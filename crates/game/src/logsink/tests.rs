@@ -103,6 +103,10 @@ fn the_kept_file_of_a_match_is_found_by_the_digits_of_its_id() {
         "match-20261211-101500-abcd0124.mgm",
         "match-20261211-101500-abcd0123.mgm.tmp",
         "notes-abcd0123.mgm",
+        // Q390: a name that only begins and ends like a match file's is
+        // not one, though it sorts after the real one.
+        "match-notes-abcd0123.mgm",
+        "match-20261211-999999-abcd0123.mgm",
     ] {
         std::fs::write(folder.join(name), b"x").expect("a file in the test folder");
     }
@@ -110,6 +114,11 @@ fn the_kept_file_of_a_match_is_found_by_the_digits_of_its_id() {
         kept_file_name(&folder, &id).as_deref(),
         Some("match-20261211-101500-abcd0123.mgm")
     );
+    // Q390: the 8 digits count in either letter case, as a renamed file
+    // can have them; the newest by name is the one found.
+    let capitals = "match-20261212-101500-ABCD0123.mgm";
+    std::fs::write(folder.join(capitals), b"x").expect("a file in the test folder");
+    assert_eq!(kept_file_name(&folder, &id).as_deref(), Some(capitals));
     let other = MatchId([0xFF; 16]);
     assert_eq!(kept_file_name(&folder, &other), None);
     let _ = std::fs::remove_dir_all(&folder);

@@ -129,10 +129,10 @@ A state is left only by the exits listed for it.
 | --- | --- | --- | --- | --- |
 | **Lobby** | A host opens a lobby; a joiner is welcomed; all players asked for a rematch | Pick a free colour; toggle ready; chat; leave. The host also edits the match settings and, once every seat is filled and ready, starts the match | none | Start (host) -> Ban if draft/ban is on, else Build 1. Leave or lost connection -> main menu |
 | **Ban** | The match starts with draft/ban on | Pick up to the match's bans per player (section 4.4), 2 to start; confirm; chat; camera does not apply | 30 s; none when the build timer is No limit (section 4.4) | All picks revealed and checked (a player whose list breaks the rules forfeits, R7.11), shown until the host's `Phase` arrives, 2 s later (R7.9) -> Build 1. Timer end confirms the current picks |
-| **Build n** | Ban is done, or the match starts without it (n = 1); a counted round n - 1 ended and the match goes on; with three or more players, also a round n - 1 that was not confirmed or had a plan that breaks the rules, when the match goes on (Q86) | Buy, place, move, rotate and sell this round's packs; undo; buy techs; inspect any pack; lock in; move the camera; chat | the build timer of section 4.4: 60 s to start online, none to start against the AI; shortened by the last player timer (section 4.4) | The local player has locked in (the timer end locks in automatically) and every player's commitment has arrived -> Reveal n |
-| **Reveal n** | Every commitment for round n is in | Move the camera; select and inspect packs; chat. Nothing that changes a plan; the Build screen stays up with every control that changes the plan disabled (Q130), and a banner says "Waiting for the other player" until the plans arrive | none (the waiting allowance, R7.14) | Every plan revealed, checked and applied -> Battle n. A plan that breaks the rules (R7.11): its player forfeits and the battle is not run; if two or more teams are left -> Build n + 1 (Q86) |
+| **Build n** | Ban is done, or the match starts without it (n = 1); a counted round n - 1 ended and the match goes on | Buy, place, move, rotate and sell this round's packs; undo; buy techs; inspect any pack; lock in; move the camera; chat | the build timer of section 4.4: 60 s to start online, none to start against the AI; shortened by the last player timer (section 4.4) | The local player has locked in (the timer end locks in automatically) and every player's commitment has arrived -> Reveal n |
+| **Reveal n** | Every commitment for round n is in | Move the camera; select and inspect packs; chat. Nothing that changes a plan; the Build screen stays up with every control that changes the plan disabled (Q130), and a banner says "Waiting for the other player" until the plans arrive | none (the waiting allowance, R7.14) | Every plan revealed, checked and applied -> Battle n. A plan that breaks the rules (R7.11): its player forfeits; if two or more teams are left the battle is fought without them (A176), otherwise it is not run -> Game over |
 | **Battle n** (attempt 0 or 1) | Reveal n is done; or a round that was not verified is replayed | Watch; move the camera; inspect units; choose a battle speed; chat. No action changes the fight | at most the match's longest battle (section 4.4), 2,700 ticks to start | The battle is over on this client (R8.15) -> Result n |
-| **Result n** | Battle n is over on this client | Read the result; move the camera over the final field; continue; chat | 10 s, counted from the moment the status is final (R7.22; Q325) | When the screen is done (R7.22): verified and the match goes on -> Build n + 1, on the host's `Phase`; verified and the match is decided (R8.30) -> Game over; not verified on attempt 0 -> Battle n attempt 1, on the host's `Phase`; not verified on attempt 1 -> Game over with no winner; not confirmed (no LP changes; the absent player forfeits) -> Game over if that leaves one team or none, as it always does in a duel, otherwise Build n + 1, on the host's `Phase` (Q86) |
+| **Result n** | Battle n is over on this client | Read the result; move the camera over the final field; continue; chat | 10 s, counted from the moment the status is final (R7.22; Q325) | When the screen is done (R7.22): verified and the match goes on -> Build n + 1, on the host's `Phase`; verified and the match is decided (R8.30) -> Game over; not verified on attempt 0 -> Battle n attempt 1, on the host's `Phase`; not verified on attempt 1 -> Game over with no winner; not confirmed, which only a duel's round can be (R7.13; no LP changes; the absent player forfeits) -> Game over |
 | **Game over** | See above; or a surrender or a forfeit that ends the match, from any state after the lobby (R7.21) | See the outcome; ask for a rematch; save the match file; chat; go to the main menu | none | All players asked for a rematch -> Lobby (same seats, colours and settings). Main menu -> leaves the session |
 
 Rules that hold in every state after the lobby:
@@ -140,7 +140,7 @@ Rules that hold in every state after the lobby:
 - **Surrender.** A player can surrender from the escape menu in Ban, Build, Reveal and Battle (R7.21).
   The host puts surrenders in order; when one takes effect that player is out, and in a duel every client moves to Game over with the other player as winner and the reason "surrendered".
   "Leave match" is a surrender followed by leaving the session.
-- **Forfeit.** A player forfeits when they are gone (their connection closed, or their waiting allowance ran out, R7.14) during Ban, Build or Reveal; when they send a plan that breaks the rules (R7.11); or when they are gone at the end of a Result screen, unless that round already settled the match (section 7.6).
+- **Forfeit.** A player forfeits when they are gone (their connection closed, or their waiting allowance ran out, R7.14) during Ban, Build or Reveal; with three or more players, when they are gone in Battle before their `last` digest arrived (R7.13); when they send a plan that breaks the rules (R7.11); or when they are gone at the end of a Result screen, unless that round already settled the match (section 7.6).
   A player who forfeits is out, as after a surrender, with the reason shown and logged.
   With three or more players a player who leaves or forfeits is out like a player at 0 LP, from wherever the match stood, and the match goes on while two or more teams are left (Q86).
 - **The escape menu** opens over Ban, Build, Reveal, Battle and Result. **The settings screen** opens from the escape menu, and from buttons on the Lobby and Game over screens.
@@ -380,6 +380,10 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   "Within distance r" means `dist_sq <= (raw r) x (raw r)` in `i64`; "closer than r" uses `<`.
   No rule compares distances any other way.
 - **R6.13 Length.** `len(dx, dy)` = the integer square root (rounded down) of dx x dx + dy x dy on raw values in `i64`; the result is a raw `Fx`.
+- **R6.30 Whole numbers.** `a.floor()` is the largest whole number at or below a: raw a shifted right by 16 bits (an arithmetic shift, which rounds towards negative infinity, so -2.5 gives -3).
+  `a.ceil()` is the smallest whole number at or above a: `a.floor()`, plus 1 when any of a's 16 fraction bits is set (so -2.5 gives -2).
+  Both give an `i32`, are exact for every `Fx`, leave a whole number as it is, and never round towards zero.
+  No step of the tick uses them: they serve the code around a battle (placing packs, laying out the fixed scenarios, writing a number on a screen), and they were added in place of the same arithmetic written out by hand, so no battle changes (A178, Q394).
 - **R6.14 Step along a direction.** To move a distance s from p towards q: let (dx, dy) = q - p (the saturating subtraction of R6.8) and l = `len(dx, dy)`.
   If l = 0 the step is (0, 0).
   Otherwise the step is (dx x s / l, dy x s / l), each computed in `i64` on raw values and truncated towards zero.
@@ -763,9 +767,9 @@ Two things never change, so that clients of different versions can still tell ea
 
 ### 7.4 Planning: commit, then reveal
 
-- **R7.7 Phases.** The host sends `Phase` to start the ban phase, each build phase (except one that follows a plan that breaks the rules, R7.11), and a replay.
+- **R7.7 Phases.** The host sends `Phase` to start the ban phase, each build phase, and a replay.
   A client starts that phase's timer when the message arrives, with its full time from that moment (Q94).
-  The only `Phase` messages that follow from a client's match state are: the first one after `Start`, which is (0, 0, ban) with draft/ban on and (1, 0, build) without; (1, 0, build) after the ban phase's plans were applied; (n + 1, 0, build) while the client is on, or has finished, the Result screen of a round n that was verified and did not decide the match, or, with three or more players, that was not confirmed while the match goes on (Q86); and (n, 1, replay) while it is on, or has finished, the Result screen of round n, attempt 0, not verified.
+  The only `Phase` messages that follow from a client's match state are: the first one after `Start`, which is (0, 0, ban) with draft/ban on and (1, 0, build) without; (1, 0, build) after the ban phase's plans were applied; (n + 1, 0, build) while the client is on, or has finished, the Result screen of a round n that was verified and did not decide the match; and (n, 1, replay) while it is on, or has finished, the Result screen of round n, attempt 0, not verified.
   Any other is a protocol error (R7.19).
   A client whose local player is out while the match goes on (three or more players) no longer moves through the phases itself: for it, every `Phase` for a later round, attempt or phase than the one it is in follows, and it keeps watching to the end of the match (Q174).
 - **R7.8 Commit.** When a player locks in (or their timer ends), the client encodes the plan to bytes P, draws a 32-byte nonce N from the random source, and sends `Commit` with commitment = BLAKE3(`mgd/plan/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, `phase` as one byte, the player's slot as one byte, N, P).
@@ -781,9 +785,8 @@ Two things never change, so that clients of different versions can still tell ea
 - The hash inputs in this section are plain concatenations of the listed byte strings, with BLAKE3 in its plain hashing mode; the text labels are ASCII without a terminator; `match_id` is its 16 bytes and a nonce its 32 bytes.
 - **R7.11 A plan that breaks the rules.** A revealed plan is invalid if it does not match its commitment, does not decode, leaves bytes over, or fails validation.
   Every client reaches the same verdict from the same bytes: every player whose plan is invalid forfeits, with the reason "sent a plan that breaks the rules", and the failing entry is logged.
-  The battle is not run.
-  If that leaves no team in the match (both plans of a duel were invalid), the match is a draw.
-  If it leaves two or more teams (only possible with three or more players), the plans that passed stay applied and the match goes on (Q86): after a build phase every client goes on to build phase n + 1 by itself, with no `Phase` from the host; after the ban phase the bans that passed are shown and the host sends `Phase` (1, 0, build) as usual.
+  If that leaves one team in the match, as in a duel, that team wins; if it leaves none (both plans of a duel were invalid), the match is a draw; either way the battle is not run.
+  If it leaves two or more teams (only possible with three or more players), the plans that passed stay applied and the round goes on without the players who forfeited (Q86, A176; treemom: "remove offending player"): after a build phase Battle n follows as after any reveal, with no units of a player who forfeited (R8.14) and its seeds made from the nonces of the plans that passed (R7.9, R16.6), and the round counts like any other; after the ban phase the bans that passed are shown and the host sends `Phase` (1, 0, build) as usual.
 
 ### 7.5 Confirming the outcome
 
@@ -802,9 +805,14 @@ Two things never change, so that clients of different versions can still tell ea
   After the Result screen the host sends `Phase` (n, 1, replay) and every client runs the battle again as attempt 1.
   If attempt 1 is also not verified, its Result screen says that the match cannot be completed instead, a second report is written, and the match ends with "Match ended: results could not be verified" and no winner.
   With more than two players the same rule holds: a majority never overrules a minority.
-  With three or more players, a round in which one player's digest differed and another player is gone before their `last` digest arrived is not verified, not "not confirmed", on every client, and is replayed (Q175); the player who is gone still forfeits when the Result screen ends (section 7.6), before the replay.
-- **R7.13 Not confirmed.** If another player is gone (R7.14) before their `last` digest arrived, the round is **not confirmed**: the Result screen shows the result this client computed, saying that the other player disconnected and the round does not count (section 10.7), no LP changes are applied, its statistics are discarded as for a round that is not verified, and that player forfeits when the Result screen ends, which ends a duel with the remaining player as winner; with three or more players the match goes on while two or more teams are left (Q86).
-  This also holds if that player's earlier digests had differed (there is nobody left to replay with; the mismatch report and the `mismatch` event are still written, Q180), unless another player's digest differed as well (R7.12; Q175).
+  With three or more players, a round in which one player's digest differed and another player is gone before their `last` digest arrived is not verified on every client and is replayed (Q175); the player who is gone has forfeited by then (R7.13).
+- **R7.13 Not confirmed.** In a duel, if the other player is gone (R7.14) before their `last` digest arrived, the round is **not confirmed**: the Result screen shows the result this client computed, saying that the other player disconnected and the round does not count (section 10.7), no LP changes are applied, its statistics are discarded as for a round that is not verified, and that player forfeits when the Result screen ends, which ends the match with the remaining player as winner.
+  This also holds if that player's earlier digests had differed (there is nobody left to replay with; the mismatch report and the `mismatch` event are still written, Q180).
+  With three or more players no round is "not confirmed" (A177; treemom: "it's best to just continue play and cause a loss for them"): a player who is gone in Battle before their `last` digest arrived, in a round robin before the one of every board, forfeits at once, as a player who surrenders in Battle is out at once (R7.21).
+  The battle goes on with their units in it, their digests are no longer compared, and the round is verified or not by the digests of the players still in the match (R7.12); with no other person left in it, the round counts when the battle has ended, as against the AI.
+  If a digest of theirs had differed before they were gone, the mismatch report and the `mismatch` event are still written for that board (Q180), and the round is judged without them all the same.
+  If the forfeit leaves one team in the match, the match is over at once, as after a surrender.
+  An AI seat is gone only on a client that lost the host (section 7.6); it sends no digest, so in Battle it forfeits at once there, with the other players.
   A player who is gone after their `last` digest arrived changes nothing about the round: it is verified or not as usual, and the rule for a player gone in Result applies (section 7.6).
 - LP changes are applied in exactly one case: the round is verified (or, against the AI, the battle has ended).
   A round that is not verified or not confirmed never decides a match by life points.
@@ -812,7 +820,7 @@ Two things never change, so that clients of different versions can still tell ea
   The timer starts when the status is final: verified, not verified (with every `last` digest in), or not confirmed.
   The screen is done when the timer ends, or earlier when the local player and every other player who is not gone have sent `Continue` for this round and attempt; a `Continue` that arrives while the local battle still runs is kept for the Result screen (Q94).
   Then:
-  - if the status is verified and the round decided the match (R8.30), or it is not verified on attempt 1, or it is not confirmed and the absent player's forfeit leaves one team or none (always so in a duel, Q86): Game over, on every client by itself;
+  - if the status is verified and the round decided the match (R8.30), or it is not verified on attempt 1, or it is not confirmed, where the absent player's forfeit ends the duel (R7.13): Game over, on every client by itself;
   - otherwise the host sends the next `Phase` (R7.7) when its own screen is done.
     A client whose screen is done before that message arrives shows "Waiting for the host..." on the Result screen; a `Phase` that arrives while the Result screen is still counting ends the screen at once.
 - A client never adopts another client's result, winner or state (HR3).
@@ -846,7 +854,7 @@ Two things never change, so that clients of different versions can still tell ea
   [Later: reconnect.]
 - **Outcome (NE4).** When a player is gone: in the lobby, the seat is emptied (or, if the host is gone, the joiner returns to the main menu).
   In Ban, Build or Reveal, they forfeit at once.
-  In Battle, R7.13.
+  In Battle, R7.13: in a duel the battle finishes and the round is not confirmed; with three or more players they forfeit at once unless their `last` digest has arrived, and then the rule for Result applies.
   In Result: if the round already settled the match (it is verified and decided it, or it is not verified on attempt 1), nothing changes; otherwise they forfeit when the screen ends.
   In Game over, the rematch button is disabled.
   Every case shows a banner naming what happened and writes a `connection_lost` or `player_late` event and, where they forfeit, a `forfeit` event.
@@ -2887,6 +2895,7 @@ The log folder alone can be moved, with the `log_dir` key of the settings file o
 These folders contain the operating system's user name, so a full path is never written to a log, sent over the network or shown on a screen; the interface shows file names only and offers "Open data folder" (HR7).
 
 A settings file that cannot be used (section 12.11) is renamed `settings.toml.bad` (replacing an older one), defaults are used, and a `settings_reset` event is written.
+The settings file is written to `settings.toml.tmp` beside it, which then replaces it; when the write or the replacing fails, the temporary file is removed and the settings file stays as it was (Q391).
 
 **Did the last run close cleanly (Q230).** Once it holds its log lock (section 13.2), `game` writes `logs/INSTANCE.running`, holding the UTC start time in the format of section 13.2, and deletes it when the game closes through Quit or the window's close button.
 If that file is already there for the instance name it got, the previous run of that instance ended some other way (a crash, or a freeze the system ended): `game` writes an `unclean_exit` event, offers a report on the main menu (section 10.2), and then writes the file afresh.
@@ -2942,8 +2951,11 @@ A panic on any thread writes one diagnostics line at level error with the messag
 The hook then waits until the log has written the line, except on the log's own writing thread, and the default behaviour follows.
 Our code never puts a path or a name in a panic's message.
 
-**Connections (Q297).** A connection that fails or closes is written at level warn, as codes and never with an address: `net` writes `could not bind` when the sockets of a session cannot be bound, and `could not connect` and `connection closed` when a connection cannot be made or the network library closes one this side did not close; `game` writes `connection closed` for every closed event it hands to `session`.
+**Connections (Q297).** A connection that fails or closes is written at level warn, as codes and never with an address: `net` writes `could not bind` when the sockets of a session cannot be bound, and `could not connect` when a connection cannot be made; `game` writes `connection closed` for every closed event it hands to `session`.
+That is the one line of a close: `net` writes no line of its own for a connection that closes, so a connection that cannot be made writes `could not connect` and then `connection closed`, sockets that cannot be bound `could not bind` and then `connection closed`, and any other close that reaches `session` `connection closed` alone (Q392).
+A close that `session` is never handed writes no line: one still waiting when the game drops its transport, as it does on leaving a session, starting another or quitting.
 Each of these lines has the fields `connection` (the connection's number), `reason` (`peer`, `timed_out` or `failed`, the reasons of section 5.2) and `code` (the peer's close code, or `-`), except `could not bind`, which has `connection` alone for a connect and no field for hosting.
+The `connection` of a line of `net` is the transport's own number for the connection; in `connection closed` it is the number `session` knows the connection by, and the line has one more field, `transport_connection`, the transport's own number, so that the two lines of a failed connect can be matched (Q392).
 
 **What a log may never contain (HR7, Q12):** display names, chat text, network addresses (outside the diagnostics file with network diagnostics on), user or machine names, full paths.
 Players appear only as their slot.
@@ -3006,6 +3018,8 @@ A replay, the bench scene and the sandbox write `app_started` and display events
 ### 13.3 The match file
 
 Every match is recorded as it is played, in `matches/match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` (UTC start time and the first 8 hexadecimal digits of the match ID).
+A file is taken for a match file by its name alone, and one rule says which names are: the clean-up of `matches/`, the Replays screen (section 10.16), the files a feedback form offers (section 13.10) and "Save match file" all use it (Q390).
+The rule is that form and nothing else: `match-`, the 8 digits of a date, `-`, the 6 digits of a time of day, `-`, 8 hexadecimal digits in either letter case, and `.mgm`; the game writes those digits in lower case, and a name's digits and a match ID's are compared without regard to letter case.
 `session` produces the file's contents and `gamelog` writes them: the whole file is written again (to a temporary file that then replaces it) after every Result screen and at Game over; a Result screen that ends in Game over gives one write, holding the outcome (Q92).
 The 20 newest are kept, checked at start and after every write of a match file (Q85); "Save match file" on the Game over screen moves the file to `matches/kept/`, where it is never deleted automatically.
 "Newest" is by file name, which sorts by start time, and the file just written is never deleted.
@@ -3026,8 +3040,8 @@ Its fields, in order, with the encodings of section 7.2:
 7. `bans`: a list in slot order, empty when draft/ban is off or the match ended before the bans were revealed, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string: the ban list as it was revealed).
 8. `rounds`: a list of rounds, each: `round` (`u32`); `plans`: a list, in slot order, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string, as it was revealed, valid or not; a build plan carries its `levels`, R8.21), with one item per player who revealed; `attempts`: a list of `attempt` (`u8`), `final_tick` (`u32`), `digest` (16 bytes, the local final digest), `status` (`u8`: 1 verified, 2 not verified, 3 not confirmed, 4 not finished).
    A round gets its entry when every `Reveal` of it is in; a round that ended earlier has none.
-   A round whose plans were invalid has its plans and an empty `attempts` list.
-   An attempt whose status never became final on this client has `status` 4, the tick it had reached and 16 zero bytes as `digest`: the match ended first, through a surrender, or because this client was itself told it is gone. (When another player is gone during a battle, the battle finishes here and the attempt is not confirmed, status 3.)
+   A round whose reveal ended the match, a plan having been invalid (R7.11), has its plans and an empty `attempts` list; one that was fought without the player of an invalid plan has its attempts like any other.
+   An attempt whose status never became final on this client has `status` 4, the tick it had reached and 16 zero bytes as `digest`: the match ended first, through a surrender, through the forfeit of a player gone during the battle (R7.13, three or more players), or because this client was itself told it is gone. (When the other player of a duel is gone during a battle, the battle finishes here and the attempt is not confirmed, status 3; with three or more players no attempt has status 3, R7.13.)
    For such an attempt `battle_ended` is written if the battle had ended, and no `round_result`.
    Against the AI, and in a file written by `mech-harness play`, a finished battle has `status` 1.
 9. `outcome`: `u8` (0 not finished, 1 won, 2 draw, 3 could not be verified); `winner_team`: `u8` (255 for none); `reason`: `u8` (0 none, 1 life points, 2 surrender, 3 forfeit, 4 both out, 5 both plans invalid); `out_slot`: `u8`, the player who surrendered or forfeited (255 for none); `out_reason`: `u8`, why that player forfeited (0 none or a surrender, 1 left, 2 connection lost, 3 overdue, 4 protocol error, 5 invalid plan).
@@ -3061,12 +3075,13 @@ The re-run of a round robin's board gives the stepper the pair and the players o
 ### 13.4 The mismatch report
 
 When a round is not verified (R7.12), each client, once the round's status is final (every `last` digest is in, or the player is gone), runs that battle again from the recorded inputs and writes `reports/mismatch-XXXXXXXX-rN-aM.json` (the first 8 digits of the match ID, the round, the attempt).
+With three or more players a report is also written for a round that is verified, when a digest of a player who forfeited in that battle for being gone had differed (R7.13).
 The report type is defined in `protocol`.
 The re-run is a function of `session` that takes the round's recorded inputs and the digests seen (in a round robin also the round's pairs and the players who were out when the attempt's boards were created, which the match file records too, section 16.9) and returns the report, touching nothing else; `game` calls it on the worker thread of section 5.3 and hands the result to `gamelog`, and tests call it directly.
 It is one JSON object:
 
 - `match`, `round`, `attempt`, `player` (the local slot);
-- `match_file`: a whole match file (its 12 header bytes included) as it stands at this point, every seat's `name` emptied (section 13.3), as hexadecimal: the rounds up to and including this one, this attempt with the status it has (2, or 3 in the case of R7.13), and `outcome` 0;
+- `match_file`: a whole match file (its 12 header bytes included) as it stands at this point, every seat's `name` emptied (section 13.3), as hexadecimal: the rounds up to and including this one, this attempt with the status it has (2; in the cases of R7.13, 3 in a duel and 1 with three or more players), and `outcome` 0;
 - `first_bad_tick`: the lowest tick at which a received digest differed from the local one (it can be 0), a digest with no counterpart counting at the tick section 7.5 gives it; when no received digest differed (a round not confirmed, R7.13), the local final tick (Q181);
 - `digests`: a list of `player`, `tick`, `last`, `digest`, holding every digest sent (with the local slot) and received in the round;
 - `self_consistent`: whether the second run reproduced every digest this client sent during the battle, with the same tick, `last` flag and value (Q184);
@@ -3088,13 +3103,13 @@ A headless command-line program (DV1, DV4):
 - `mech-harness run FILE`: replays a match file and prints one line per digest (`digest ROUND ATTEMPT TICK HEX`, for the same ticks as R6.28), one per finished battle (`result ROUND ATTEMPT OUTCOME WINNER_TEAM LP...`, with every player's life points after the round in slot order, players who are out included, Q192), one for each plan that its own validation finds invalid (`forfeit ROUND SLOT invalid_plan`, with round 0 for a ban list, Q187), and a last line `end OUTCOME WINNER_TEAM REASON`.
   The words are those of the event log (section 13.2): OUTCOME is `win`, `draw` or `timeout` in a `result` line, and `win`, `draw`, `not_verified` or `unfinished` in the `end` line; REASON is a `match_ended` reason; a team is its number; anything that does not apply is `-`.
   An attempt with `status` 4 is run to the tick the file records and gets `digest` lines but no `result` line.
-  A round whose plans include an invalid one but which records attempts has those attempts ignored (Q189).
+  A round in which an invalid plan ended the match (R7.11: fewer than two teams were left) but which records attempts has those attempts ignored (Q189); with two or more teams left, the round's attempts are replayed without the players who forfeited (A176).
   Life points change only after an attempt with `status` 1, so the LP of a `result` line for status 2 or 3 are unchanged.
   The `end` line is read from the file's field 9, since a surrender or a forfeit exists only there: `end not_verified - not_verified` for `outcome` 3 and `end unfinished - -` for `outcome` 0.
   Console output of the tools, the usage texts included, is outside the interface's text table.
   Run twice, or on two machines, the output must be byte-for-byte identical.
 - `mech-harness verify FILE`: the same, comparing each attempt's final tick and final digest against those recorded in the file (attempts with `status` 4 are not compared), each AI seat's ban list against the empty list (the AI never bans) and each AI seat's plan against the one the builder makes again from the state at the start of that build phase (Q188), and, where the file says the match was decided on life points (reason `lp`; a draw in which both players reach 0 LP has the reason `both_out` and is not part of this check, Q193), that the replayed life points decide it the same way.
-  A round with an invalid plan but recorded attempts is a difference (Q189).
+  A round in which an invalid plan ended the match but which records attempts is a difference (Q189).
   It prints exactly what `run` prints; each difference goes to the error stream as a line `difference: ...`, and it exits with status 1 on any difference (Q190).
 - `mech-harness xp FILE`: replays a match file as `run` does and prints, for each round that counted and each placed pack, one line `xp ROUND SLOT PACK KIND LEVEL XP THRESHOLD` with the values after that round's battle, in slot and purchase order (A149).
   A round counted when one of its attempts has `status` 1; a round robin's round prints its lines once, after its boards.
@@ -3719,7 +3734,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   The Battle state ends on a client when every board's battle is over (R8.15).
   A board that ends first stays on screen in its final state.
 - **R16.8 Round result.** Each board's result is that of R8.16 between its two players.
-  A round is verified only when every board is verified; if any board is not verified, the round is not verified (R7.12) and every board is fought again as attempt 1; it is not confirmed as R7.13 says.
+  A round is verified only when every board is verified; if any board is not verified, the round is not verified (R7.12) and every board is fought again as attempt 1; no round is "not confirmed": a player gone before their `last` digest of every board arrived forfeits at once (R7.13).
   LP changes are applied, all at once, only when the round is verified.
 - **Statistics.** Each pack's statistics come from the board it fought on (section 8.8).
 - **The AI.** The counter-picking builder of R8.33 counts as "the opposing army" the units it fought in the last battle that counted, a copy's included.
@@ -3851,6 +3866,8 @@ Mockups of each changed screen come before the screen packages, as in the first 
 - A replay of a match file (13.3: `--replay`, and `run` and `verify` of the harness) uses what the file records, so that it matches the live match also when a player went out mid-round.
   In a free-for-all and a round robin, a player who is in the match and has no plan in a round's list is out from the start of that round: a player out before the round's commitments reveals no plan (a duel's file ends in the round a player goes out).
   A plan revealed by a player who went out after committing stays applied, and the attempt's `out` puts them out.
+  A player whose plan is not valid is out as the replay applies the round's plans (R7.11), and the round's attempts are replayed without them, as the live match fought them (A176); a round whose reveal ended the match holds no attempt.
+  A replay judges a plan by its bytes alone, as the file holds no commitment: a plan that was invalid only because it did not match its commitment, and whose bytes are a valid plan, is applied, and that round's battles can then differ from the match's (Q411).
   A round robin's pairs are those of the round's `pairs`; a replay works none out.
   Before a replay creates an attempt's battle or boards, it puts out every player of that attempt's `out` who is not out yet: their plans stay applied, they have no units (R8.14), and in a round robin a copy of them is still their army as it stood (R16.6).
   After the last round it puts out every player of `out_at_end`.
@@ -3864,7 +3881,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
     A player with no plan in a round's list, and the players of an attempt's `out`, are out as said above.
     Where the file's reason is `lp`, `verify` checks that the replayed points decide the match as the file says, a draw included (R16.3).
   - **`run` on a round robin** prints, for each round, after its `forfeit` lines, one line `pairs ROUND BOARD SEAT0 SEAT1 KIND` per board of the round's `pairs`, in board order: the slots of board seats 0 and 1, and KIND `pair`, or `copy` when board seat 1 is a copy of that player (R16.5).
-    A round with a plan that is not valid has its `pairs` lines and no battle.
+    A round with a plan that is not valid has its `forfeit` and `pairs` lines, and then the attempts the file holds for it, fought without that player (R7.11).
     Then, for each attempt, every board in board order, one after another: its digests as lines `digest ROUND ATTEMPT TICK HEX BOARD` and its result as a line `result ROUND ATTEMPT OUTCOME WINNER_TEAM BOARD`, with no life points; and after the last board one line `round ROUND ATTEMPT TICK HEX LP...`: the tick on which the last board ended, the round's digest as the match file holds it, and every player's life points after the round in slot order.
     An attempt with `status` 4 has every board run to the tick the file records, or to its end if that comes first, and gets `digest` lines and no `result` or `round` line.
     `verify` compares the tick and digest of each `round` line with the file's attempt, and each AI seat's plan as section 13.5 says, the counter-picking builder knowing the battle of its own board (section 16.3).

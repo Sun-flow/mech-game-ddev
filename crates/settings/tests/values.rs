@@ -6,32 +6,20 @@ use settings::{
     TeamPatterns, ValueRange,
 };
 
-fn expected(min: u32, max: u32, step: u32, default: u32) -> ValueRange {
-    ValueRange {
-        min,
-        max,
-        step,
-        default,
-    }
+fn expected(min: u32, max: u32, default: u32) -> ValueRange {
+    ValueRange { min, max, default }
 }
 
+/// Section 12.11's rows: the lowest value, the highest and the default. A
+/// row has no step (Q396).
 #[test]
 fn every_range_matches_the_table() {
-    assert_eq!(range(NumberSetting::FrameCap), expected(30, 360, 1, 0));
-    assert_eq!(
-        range(NumberSetting::InterfaceScale),
-        expected(75, 150, 1, 100)
-    );
-    assert_eq!(range(NumberSetting::PanSpeed), expected(25, 300, 1, 100));
-    assert_eq!(range(NumberSetting::ZoomSpeed), expected(25, 300, 1, 100));
-    assert_eq!(
-        range(NumberSetting::RotationSpeed),
-        expected(30, 180, 1, 90)
-    );
-    assert_eq!(
-        range(NumberSetting::CameraEasingMs),
-        expected(0, 300, 1, 100)
-    );
+    assert_eq!(range(NumberSetting::FrameCap), expected(30, 360, 0));
+    assert_eq!(range(NumberSetting::InterfaceScale), expected(75, 150, 100));
+    assert_eq!(range(NumberSetting::PanSpeed), expected(25, 300, 100));
+    assert_eq!(range(NumberSetting::ZoomSpeed), expected(25, 300, 100));
+    assert_eq!(range(NumberSetting::RotationSpeed), expected(30, 180, 90));
+    assert_eq!(range(NumberSetting::CameraEasingMs), expected(0, 300, 100));
 }
 
 #[test]

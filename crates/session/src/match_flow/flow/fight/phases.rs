@@ -38,15 +38,15 @@ impl Match {
                 Some((fight.round, 1, PhaseKind::Replay))
             }
             AttemptStatus::NotVerified | AttemptStatus::NotFinished => None,
-            // A round that is not confirmed ends a duel (R7.13). With more
-            // than two players the match can go on, and the spec does not
-            // say how (the first milestone has two): here the round simply
-            // did not count, and the next build phase follows as after a
-            // verified round.
-            AttemptStatus::Verified | AttemptStatus::NotConfirmed => self
-                .decided
-                .is_none()
-                .then_some((fight.round.saturating_add(1), 0, PhaseKind::Build)),
+            // "Not confirmed, which only a duel's round can be" (section
+            // 4.1): the absent player's forfeit ends the match when the
+            // screen does (R7.13), and no `Phase` follows.
+            AttemptStatus::NotConfirmed => None,
+            AttemptStatus::Verified => self.decided.is_none().then_some((
+                fight.round.saturating_add(1),
+                0,
+                PhaseKind::Build,
+            )),
         }
     }
 

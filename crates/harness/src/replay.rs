@@ -197,7 +197,7 @@ impl Replaying<'_> {
         let Some(nonces) = nonces else {
             if !file_round.attempts.is_empty() {
                 self.differ(format!(
-                    "round {} has a battle although a plan is not valid",
+                    "round {} has a battle although a plan that is not valid ended the match",
                     file_round.round
                 ));
             }
@@ -264,8 +264,9 @@ impl Replaying<'_> {
     /// R7.9 and R7.11: each revealed plan, in slot order, is decoded,
     /// validated and applied; a player whose plan is not valid is out and
     /// gets a `forfeit` line. The nonces of the plans applied, each with its
-    /// player, in slot order, or `None` when a plan was not valid and no
-    /// battle is run.
+    /// player, in slot order, or `None` when no battle is run: a plan was
+    /// not valid and that left fewer than two teams in the match. With two
+    /// or more left the round goes on without those players (A176).
     fn apply_plans(&mut self, file_round: &FileRound) -> Option<Vec<(Slot, Nonce)>> {
         let mut nonces = Vec::new();
         let mut all_valid = true;
@@ -281,7 +282,8 @@ impl Replaying<'_> {
                 self.forfeit(file_round.round, slot);
             }
         }
-        all_valid.then_some(nonces)
+        let goes_on = matches!(match_decision(&self.state), MatchDecision::Undecided);
+        (all_valid || goes_on).then_some(nonces)
     }
 
     /// Whether the plan of `revealed` decodes and is valid; if so it is

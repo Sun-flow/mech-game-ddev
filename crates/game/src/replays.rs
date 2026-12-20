@@ -161,30 +161,11 @@ fn group<Z: TimeZone>(folder: &Path, saved: bool, game_version: &str, zone: &Z) 
 
 /// The start time a match file's name gives, in UTC: the name is
 /// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` (section 13.3). `None` for any
-/// other name.
+/// other name, by `gamelog`'s one rule for a match file's name (Q390).
 pub fn start_of(name: &str) -> Option<NaiveDateTime> {
-    let rest = name.strip_prefix("match-")?.strip_suffix(".mgm")?;
-    let bytes = rest.as_bytes();
-    let well_formed = bytes.len() == 24
-        && bytes[8] == b'-'
-        && bytes[15] == b'-'
-        && bytes[..8]
-            .iter()
-            .chain(&bytes[9..15])
-            .all(u8::is_ascii_digit)
-        && bytes[16..]
-            .iter()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte));
-    if !well_formed {
-        return None;
-    }
-    let number = |range: std::ops::Range<usize>| rest.get(range)?.parse::<u32>().ok();
-    let year = i32::try_from(number(0..4)?).ok()?;
-    NaiveDate::from_ymd_opt(year, number(4..6)?, number(6..8)?)?.and_hms_opt(
-        number(9..11)?,
-        number(11..13)?,
-        number(13..15)?,
-    )
+    let [year, month, day, hour, minute, second] = gamelog::MatchFileName::parse(name)?.start();
+    NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month, day)?
+        .and_hms_opt(hour, minute, second)
 }
 
 /// A UTC time in the time zone `zone`, to the minute.

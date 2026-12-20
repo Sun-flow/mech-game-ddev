@@ -4,11 +4,24 @@ use protocol::hash::{MatchId, ai_seed};
 use sim::{Rng, Slot};
 
 /// R8.31: the separate xoshiro256++ generator the AI uses for one round.
-pub(crate) struct Draws {
+///
+/// It is public for the one caller outside a round plan, the sandbox, which
+/// places its packs with [`find_position`](crate::find_position) from a
+/// generator seeded with its own seed (section 13.7).
+#[derive(Debug)]
+pub struct Draws {
     rng: Rng,
 }
 
 impl Draws {
+    /// A generator seeded with `seed` (R6.23), for a caller that is not an
+    /// AI's round: the sandbox (section 13.7).
+    pub fn from_seed(seed: u64) -> Draws {
+        Draws {
+            rng: Rng::from_seed(seed),
+        }
+    }
+
     /// R8.31: the generator of the AI in `slot` for `round`, seeded with
     /// `protocol`'s AI seed.
     pub(crate) fn for_round(match_id: &MatchId, round: u32, slot: Slot) -> Draws {

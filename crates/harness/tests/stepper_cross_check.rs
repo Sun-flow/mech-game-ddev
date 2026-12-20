@@ -184,6 +184,7 @@ fn fixture(name: &str) -> (String, MatchFile) {
     let table = match name {
         "leaver-ffa" => support::leavers::free_for_all_with_a_leaver(),
         "leaver-rr" => support::leavers::round_robin_with_leavers(),
+        "offender-rr" => support::leavers::round_robin_with_an_offender(),
         other => panic!("no match {other}"),
     };
     let file = support::leavers::live_end(&table).file;
@@ -251,7 +252,7 @@ fn section_16_9_the_harness_and_the_stepper_rebuild_a_played_round_robin_alike()
 /// a round robin with a bye, give the same lines from both.
 #[test]
 fn section_16_9_the_harness_and_the_stepper_agree_on_the_matches_with_leavers() {
-    for name in ["leaver-ffa", "leaver-rr"] {
+    for name in ["leaver-ffa", "leaver-rr", "offender-rr"] {
         let (path, file) = fixture(name);
         let has_someone_out = file
             .rounds
@@ -263,7 +264,10 @@ fn section_16_9_the_harness_and_the_stepper_agree_on_the_matches_with_leavers() 
         assert_eq!(lines_of_the_harness(&path), from_the_stepper, "{name}");
         assert!(from_the_stepper.contains("\nresult 1 "), "{name}");
         let has_a_bye = from_the_stepper.contains(" copy\n");
-        assert_eq!(has_a_bye, name == "leaver-rr", "{name}");
+        assert_eq!(has_a_bye, name != "leaver-ffa", "{name}");
+        // A176: the round with a plan that is not valid has its battles.
+        let has_a_forfeit = from_the_stepper.contains("forfeit 1 7 invalid_plan\n");
+        assert_eq!(has_a_forfeit, name == "offender-rr", "{name}");
     }
 }
 

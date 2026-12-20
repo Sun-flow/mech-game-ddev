@@ -23,6 +23,7 @@ The Open section holds only open rows, or "Nothing is open." with nothing after 
 | Q408 | `shield-v-ranged` wins 0%, also with the barrier's 3,500. | Rewrite it as a mixed army with Shields against the same gold without; until answered it stays. |
 | Q409 | `mixed-even` wins 95% against a band of 35% to 65%. | Drop the check, as `mixes` measures mixed armies; until answered it stays. |
 | Q410 | The spread of worth of the first 13 kinds is 1.09 at 2,000 gold against a target of 1.0. | No change. |
+| Q411 | A match file holds each revealed plan and no commitment, so a replay cannot see a plan that was invalid only because it did not match its commitment (a changed client, or a bug). Since A176 a round with such a plan is fought without its player when three or more play; where the plan's bytes are a valid plan, a replay applies it, and that round's battles in `verify`, the Replays screen and a mismatch report's re-run can differ from the match's (another seed, and another army for a copy of that player). Should the match file record which plans every client found invalid? | No: leave the file as it is. `verify` reports the difference, which is true of such a match, and the case needs a client that cheats. Recording it means a new field of the match file (13.3) for rounds and for the ban lists, which have had the same gap since section 16. |
 
 ## Answered
 

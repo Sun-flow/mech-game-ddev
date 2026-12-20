@@ -615,7 +615,11 @@ async fn join_host(
     match first_of(reports.closed(), open_stream(&endpoint, host)).await {
         Either::First(()) => {}
         Either::Second(Err(reason)) => {
-            report_closed(&reports, connection, reason, "could not connect").await;
+            // Section 13.2 (Q297): why, as codes. The close itself is
+            // written by whoever polls the event (Q392).
+            let (word, code) = close_reason_fields(reason);
+            warn!(connection = connection.0, reason = %word, code = %code, "could not connect");
+            let _ = reports.send(closed_report(connection, reason)).await;
         }
         Either::Second(Ok((conn, send, recv))) => {
             run_connection(conn, send, recv, connection, reports).await;
@@ -679,22 +683,11 @@ async fn run_connection(
     if let Some(reason) = ending {
         // The reader ends with the connection; its messages come first.
         let _ = reader.await;
-        report_closed(&reports, connection, reason, "connection closed").await;
+        // No diagnostics line here: `game` writes the one line of a close
+        // when it polls this event, with this number and the session's
+        // (section 13.2, Q392).
+        let _ = reports.send(closed_report(connection, reason)).await;
     }
-}
-
-/// Reports a connection closed, or one that could not be made, after the
-/// diagnostics line that says `what` happened and why, as codes (section
-/// 13.2, Q297).
-async fn report_closed(
-    reports: &mpsc::Sender<Report>,
-    connection: ConnectionId,
-    reason: CloseReason,
-    what: &'static str,
-) {
-    let (word, code) = close_reason_fields(reason);
-    warn!(connection = connection.0, reason = %word, code = %code, "{what}");
-    let _ = reports.send(closed_report(connection, reason)).await;
 }
 
 /// Closes a connection from this side with a close number (R7.3) and no
