@@ -79,14 +79,15 @@ Several branches are open at once, and each merge must leave the others mergeabl
 
 - **No shared cell that every branch rewrites.** `status.md` holds no count that changes on each branch, such as the test gate's; a branch records its own counts in its log entry, under Verified.
 - **Patch notes are written at release** from one file per branch in `patch-notes/` (check 18; [decision note](decisions/2026-12-19-patch-notes-at-release.md)).
-  No branch re-dates a `status.md` item it only saw true, or writes under "Open" in `open-questions.md` beyond its rows.
+  No branch re-dates a `status.md` item it only saw true.
 - **Files that only gain rows merge themselves.** `.gitattributes` marks `PATCH_NOTES.md`, `SPECS-decisions.md`, `context/questions-answered.md` and `context/brief.md` `merge=union`: when a session merges `main` into its branch, git keeps both sides' new lines.
   Add lines at the end of their table or section, one row per line.
   An existing row edited next to another branch's new rows can come back twice, old and new: check 14 fails on a row number, row or heading that appears twice, and the session keeps the right one by hand.
   GitHub's own merge does not use this setting, so merge `main` into the branch before asking for a merge.
 - **An index that can be worked out is printed, not kept.** The spec's index by source is `python3 context/spec_index.py`.
-- **Numbers are claimed in the work file.** A branch that adds decision rows (`A`) or questions (`Q`) lists them in its work file's `Numbers:` line before writing them, taking the next free numbers after every claim on other open branches (check.py lists them).
-  Check 15 fails on a number that two open branches claim or write, or that `main` already uses, and prints the next free numbers; it reads only what `git fetch` brought, adding about 0.3 s.
+- **Open questions have one file per package or branch** in [open-questions/](open-questions/README.md), and a package's are numbered by it, as in `P52.1` (check 19; [decision note](decisions/2026-12-20-open-questions-per-package.md)).
+- **Other numbers are claimed in the work file.** A branch that adds decision rows (`A`), or questions (`Q`) for work that is not a package, lists them in its `Numbers:` line before writing them, taking the next free numbers after every claim on other open branches.
+  Check 15 fails on a number that two open branches claim or write, or a claimed one that `main` already uses, and prints the next free numbers; it reads only what `git fetch` brought.
 - **Spec text two open packages both change merges first, alone.** The spec change goes in a small pull request of its own, merged before either package's code; spec before code still holds.
 - **Sweeps run between waves.** A change across many crates (renames, visibility, formatting) starts only when no package branch is open, or merges first with every open branch merging `main` right after.
   A milestone's build plan says which package owns which files, as "Code conventions for parallel work" below did for the first; the next milestone's plan has one table like it.
@@ -118,7 +119,7 @@ Reference games and the old code are evidence for design notes, never rules.
 | --- | --- |
 | What treemom asked for, in treemom's words | [brief.md](brief.md) |
 | A requirement and how it is checked | [definition-of-done.md](definition-of-done.md) |
-| Something unclear, with a default | [open-questions.md](open-questions.md); once answered, its row moves to [questions-answered.md](questions-answered.md) |
+| Something unclear, with a default | a row in its package's or branch's file of [open-questions/](open-questions/README.md); once answered, the row moves to [questions-answered.md](questions-answered.md) |
 | An answer or choice from treemom | a note in [decisions/](decisions/README.md) |
 | What the old repository contains, and old lessons | [legacy.md](legacy.md) |
 | Which tests cover each kept legacy row | [legacy-coverage.md](legacy-coverage.md) |

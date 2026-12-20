@@ -19,7 +19,7 @@ status: <draft | stable | superseded by file>
 
 ## Open questions
 
-<Question numbers from open-questions.md, or "none".>
+<Question numbers from open-questions/, or "none".>
 
 ## Related
 
