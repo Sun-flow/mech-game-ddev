@@ -2951,7 +2951,8 @@ The hook then waits until the log has written the line, except on the log's own 
 Our code never puts a path or a name in a panic's message.
 
 **Connections (Q297).** A connection that fails or closes is written at level warn, as codes and never with an address: `net` writes `could not bind` when the sockets of a session cannot be bound, and `could not connect` when a connection cannot be made; `game` writes `connection closed` for every closed event it hands to `session`.
-A close writes that one line: `net` writes no line of its own for a connection that closes, so a connection that cannot be made writes `could not connect` and then `connection closed`, and any other close `connection closed` alone (Q392).
+That is the one line of a close: `net` writes no line of its own for a connection that closes, so a connection that cannot be made writes `could not connect` and then `connection closed`, sockets that cannot be bound `could not bind` and then `connection closed`, and any other close that reaches `session` `connection closed` alone (Q392).
+A close that `session` is never handed writes no line: one still waiting when the game drops its transport, as it does on leaving a session, starting another or quitting.
 Each of these lines has the fields `connection` (the connection's number), `reason` (`peer`, `timed_out` or `failed`, the reasons of section 5.2) and `code` (the peer's close code, or `-`), except `could not bind`, which has `connection` alone for a connect and no field for hosting.
 The `connection` of a line of `net` is the transport's own number for the connection; in `connection closed` it is the number `session` knows the connection by, and the line has one more field, `transport_connection`, the transport's own number, so that the two lines of a failed connect can be matched (Q392).
 
