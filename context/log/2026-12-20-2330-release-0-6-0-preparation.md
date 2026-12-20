@@ -1,7 +1,7 @@
 # Prepared the 0.6.0 release: script fix, a tech text, patch rows tidied
 
 - Date and who: 2026-12-20, an agent session (thread "Build and release 0.6.0")
-- PR and branch: not opened yet, `claude/project-thread-uwqf3y`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/166, `claude/project-thread-uwqf3y`
 - Input: treemom, project thread, 2026-12-20: prepare what can be prepared for 0.6.0 while the last package is finished. A rehearsal of `release.py prepare 0.6.0 --no-push` on a scratch branch gave the three findings below.
 - Changed:
   - `context/release.py`: the Current release row that `prepare` writes into `context/status.md` is shorter ("tagged `vX.Y.Z` (record)", "once published (date)"). The old row took the file from 742 to 763 words, over its limit of 750, so check 10 failed and `prepare` stopped before pushing. What the row said is in the release record. `context/test_release.py` holds the row to at most four words more than the one it replaces.
