@@ -512,6 +512,7 @@ pub(super) mod testing {
             tested: Vec::new(),
             poisons: false,
             burns: false,
+            missed: false,
         }
     }
 

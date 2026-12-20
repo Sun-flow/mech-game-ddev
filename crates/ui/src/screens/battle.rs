@@ -23,7 +23,7 @@ use protocol::message::{BattleSpeed, SeatKind};
 use session::view::{BattleView, MatchView, PhaseView, Place, PlayMode, RoundBoard, SyncLine};
 use session::{Command, PresentationEvent};
 use settings::{Action, Bindings};
-use sim::{BattleEvent, BattleState, Fx, Unit, UnitId};
+use sim::{BattleEvent, BattleState, Fx, Unit, UnitId, UnitKind};
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::paint_tick;
@@ -195,6 +195,11 @@ texts! {
     /// Section 10.6: a unit's card, a frozen unit's status (A159).
     pub(crate) const CARD_FROZEN: TextEntry = entry("battle.card.frozen", "Frozen");
 
+    /// Section 10.6: a unit's card, an Interceptor's chance to shoot down
+    /// the next rocket it shoots at (R8.7, A186).
+    pub(crate) const CARD_INTERCEPTION: TextEntry =
+        entry("battle.card.interception", "Interception N%");
+
     /// Section 10.6 (UI16): a unit's card, its pack's level beside its kind.
     pub(crate) const CARD_LEVEL: TextEntry = entry("battle.card.level", "Lv N");
 
@@ -212,6 +217,9 @@ const SPEED_PLACEHOLDER: &str = "SPEED";
 
 /// The placeholder of a poisoned unit's stacks: "Poison xN".
 const STACKS: &str = "xN";
+
+/// The placeholder of an Interceptor's chance: "Interception N%".
+const CHANCE: &str = "N%";
 
 /// The placeholder of a maximum: "HP N of MAX".
 const MAX: &str = "MAX";
@@ -242,6 +250,18 @@ pub(crate) fn statuses(unit: &Unit) -> Option<String> {
         names.push(text(&CARD_FROZEN).to_owned());
     }
     (!names.is_empty()).then(|| names.join(" · "))
+}
+
+/// Section 10.6: "for an Interceptor the line "Interception N%" with N its
+/// chance to shoot down the next rocket it shoots at" (R8.7, A186): 100 at
+/// the start of a battle, 20 less for each rocket it has shot down, never
+/// under 20. `None` for any other kind, whose card has no such line.
+pub(crate) fn interception(unit: &Unit) -> Option<String> {
+    (unit.kind == UnitKind::Interceptor).then(|| {
+        // The N of "N%" touches the sign, so the whole word is replaced.
+        let chance = format!("{}%", unit.interception_chance());
+        fill(&CARD_INTERCEPTION, &[(CHANCE, &chance)])
+    })
 }
 
 /// Section 10.6: the battle clock counts down from the match's longest
@@ -1172,6 +1192,9 @@ fn unit_card(
                     });
                     if let Some(statuses) = statuses(unit) {
                         ui.label(statuses);
+                    }
+                    if let Some(interception) = interception(unit) {
+                        ui.label(interception);
                     }
                     ui.label(small_muted(text(&CARD_THIS_ROUND)));
                     ui.label(fill(

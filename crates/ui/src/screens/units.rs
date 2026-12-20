@@ -627,7 +627,7 @@ texts! {
         ),
         entry(
             "units.play.interceptor",
-            "Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell.",
+            "Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Each rocket one shoots down makes its next shot at a rocket less sure, by 20 points down to 20%, and a rocket it misses flies on. Flak Burst turns a downed rocket against the units around where it fell.",
         ),
         entry(
             "units.play.echo",

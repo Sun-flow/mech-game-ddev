@@ -157,6 +157,18 @@ fn section_10_15_the_details_of_the_echo() {
     ));
 }
 
+/// Section 10.15 with A186: the Interceptor's playstyle says that its
+/// interception fades: "Each rocket one shoots down makes its next shot at
+/// a rocket less sure, by 20 points down to 20%, and a rocket it misses
+/// flies on."
+#[test]
+fn section_10_15_the_interceptors_playstyle_tells_of_the_fading_interception() {
+    assert_eq!(
+        playstyle(UnitKind::Interceptor),
+        "Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Each rocket one shoots down makes its next shot at a rocket less sure, by 20 points down to 20%, and a rocket it misses flies on. Flak Burst turns a downed rocket against the units around where it fell."
+    );
+}
+
 /// Section 10.15 with A159: the Seeder is listed after the Echo, the last
 /// kind of tier 2, with its summary, its playstyle, its stats, a dash
 /// where its damage would stand, and its eight techs.

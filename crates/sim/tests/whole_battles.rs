@@ -196,3 +196,106 @@ fn the_tech_scenarios_set_the_behaviour_techs_off() {
         "the Shield's barrier (Reflective Barrier)"
     );
 }
+
+/// Six Interceptors in front of six Artillery, with a Sentinel each side to
+/// keep the battle going: rockets fly from the first second.
+fn interceptors_under_fire(seed: u64) -> sim::BattleState {
+    let mut units = vec![
+        placed(0, UnitKind::Sentinel, 500, 700),
+        placed(1, UnitKind::Sentinel, 500, 1_000),
+    ];
+    units.extend((0..6).map(|i| placed(0, UnitKind::Interceptor, 400 + 40 * i, 640)));
+    units.extend((0..6).map(|i| placed(1, UnitKind::Artillery, 400 + 40 * i, 1_100)));
+    duel(&[], &units, seed)
+}
+
+/// R8.7 (A186) in a whole battle: Interceptors shoot rockets down and, once
+/// they have, miss some; a rocket that was missed is never shot at again,
+/// by anybody; and no Interceptor's count is other than the rockets it shot
+/// down.
+#[test]
+fn r8_7_in_a_battle_interceptors_miss_and_a_missed_rocket_is_left_alone() {
+    let result = run(interceptors_under_fire(7), 900);
+
+    let mut shot_down = std::collections::BTreeMap::new();
+    let mut missed = Vec::new();
+    for (_, event) in &result.events {
+        match *event {
+            BattleEvent::RocketIntercepted {
+                interceptor,
+                projectile,
+                ..
+            } => {
+                assert!(
+                    !missed.contains(&projectile),
+                    "a missed rocket was shot down"
+                );
+                *shot_down.entry(interceptor).or_insert(0u16) += 1;
+            }
+            BattleEvent::InterceptionMissed { projectile, .. } => {
+                assert!(
+                    !missed.contains(&projectile),
+                    "a missed rocket was shot at again"
+                );
+                missed.push(projectile);
+            }
+            _ => {}
+        }
+    }
+    assert!(!shot_down.is_empty(), "no rocket was shot down");
+    assert!(!missed.is_empty(), "no shot at a rocket missed");
+    // The first shot of every Interceptor is made at 100: it cannot be the
+    // one that missed.
+    for (_, event) in &result.events {
+        match *event {
+            BattleEvent::RocketIntercepted { .. } => break,
+            BattleEvent::InterceptionMissed { .. } => {
+                panic!("a miss before any rocket was shot down")
+            }
+            _ => {}
+        }
+    }
+    for unit in &result.last.units {
+        let expected = shot_down.get(&unit.id).copied().unwrap_or(0);
+        assert_eq!(unit.intercepts, expected, "unit {:?}", unit.id);
+    }
+}
+
+/// R8.7 (A186): the count starts at 0 in every battle. The battle after one
+/// in which Interceptors shot rockets down is created with every count at
+/// 0, so every Interceptor's first shot is made at 100 again.
+#[test]
+fn r8_7_every_battle_starts_with_every_interceptors_count_at_0() {
+    let first = run(interceptors_under_fire(7), 900);
+    assert!(first.last.units.iter().any(|unit| unit.intercepts > 0));
+
+    let next = interceptors_under_fire(8);
+    assert!(next.units.iter().all(|unit| unit.intercepts == 0));
+    assert!(
+        next.units
+            .iter()
+            .all(|unit| unit.interception_chance() == 100)
+    );
+    assert!(next.projectiles.is_empty());
+}
+
+/// Section 6.1 with R8.7: the rolls of the fading interception come from
+/// the battle's generator alone, so the same battle run twice gives the
+/// same state after every tick, and another seed another battle.
+#[test]
+fn r8_7_the_same_battle_with_misses_run_twice_gives_the_same_states() {
+    let first = run(interceptors_under_fire(7), 900);
+    let second = run(interceptors_under_fire(7), 900);
+    assert!(
+        first
+            .events
+            .iter()
+            .any(|(_, event)| matches!(event, BattleEvent::InterceptionMissed { .. }))
+    );
+    assert!(first.states == second.states, "the states differ");
+    assert_eq!(first.events, second.events);
+    assert_eq!(first.last, second.last);
+
+    let other = run(interceptors_under_fire(8), 900);
+    assert!(first.states != other.states);
+}

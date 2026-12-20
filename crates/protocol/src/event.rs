@@ -24,8 +24,8 @@ use crate::words::word_enum;
 pub enum EventLevel {
     /// The events of the table of section 13.2.
     Normal,
-    /// Also `unit_died`, `unit_spawned`, `barrier_broken` and
-    /// `rocket_intercepted`.
+    /// Also `unit_died`, `unit_spawned`, `barrier_broken`,
+    /// `rocket_intercepted` and `interception_missed`.
     Detail,
 }
 
@@ -590,6 +590,12 @@ pub enum EventKind {
         /// The Interceptor.
         unit: UnitId,
     },
+    /// Detail level. `tick` is in the context. An Interceptor's shot at a
+    /// rocket missed (R8.7, A186).
+    InterceptionMissed {
+        /// The Interceptor.
+        unit: UnitId,
+    },
 }
 
 impl EventKind {
@@ -632,17 +638,19 @@ impl EventKind {
             EventKind::UnitSpawned { .. } => "unit_spawned",
             EventKind::BarrierBroken { .. } => "barrier_broken",
             EventKind::RocketIntercepted { .. } => "rocket_intercepted",
+            EventKind::InterceptionMissed { .. } => "interception_missed",
         }
     }
 
-    /// The level at which the event is written: detail for the last four,
+    /// The level at which the event is written: detail for the last five,
     /// normal for the rest.
     pub fn level(&self) -> EventLevel {
         match self {
             EventKind::UnitDied { .. }
             | EventKind::UnitSpawned { .. }
             | EventKind::BarrierBroken { .. }
-            | EventKind::RocketIntercepted { .. } => EventLevel::Detail,
+            | EventKind::RocketIntercepted { .. }
+            | EventKind::InterceptionMissed { .. } => EventLevel::Detail,
             _ => EventLevel::Normal,
         }
     }

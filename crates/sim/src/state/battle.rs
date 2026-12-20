@@ -4,7 +4,7 @@
 //! of them must be added to the canonical bytes too; a test fails
 //! otherwise (HR9).
 
-use crate::data::{ProjectileKind, Tech, UnitKind, Wall};
+use crate::data::{ProjectileKind, Tech, UnitKind, Wall, rule_constants};
 use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
 
 /// Everything that determines the outcome of a battle (section 6.5). It is
@@ -229,6 +229,9 @@ pub struct Unit {
     pub frost_ticks: u16,
     /// Remaining ticks of being frozen (R17.20).
     pub frozen_ticks: u16,
+    /// Rockets it has shot down in this battle (R8.7, A186); 0 for a kind
+    /// that is not an Interceptor.
+    pub intercepts: u16,
 }
 
 impl Unit {
@@ -244,6 +247,18 @@ impl Unit {
     /// intercepts.
     pub fn is_frozen(&self) -> bool {
         self.frozen_ticks > 0
+    }
+
+    /// R8.7 (A186): an Interceptor's chance to shoot down the next rocket
+    /// it shoots at, in points of 100: 100 less 20 for each rocket it has
+    /// shot down in this battle, never under 20. The rule and the unit card
+    /// both ask here.
+    pub fn interception_chance(&self) -> u8 {
+        let constants = rule_constants();
+        let lost = u32::from(constants.interception_chance_step) * u32::from(self.intercepts);
+        let left = 100_u32.saturating_sub(lost);
+        // At most 100, so it fits.
+        left.max(u32::from(constants.interception_chance_floor)) as u8
     }
 
     /// R8.14: a unit at full strength, as a battle creates it: alive, at
@@ -291,6 +306,7 @@ impl Unit {
             fire_ticks: 0,
             frost_ticks: 0,
             frozen_ticks: 0,
+            intercepts: 0,
         }
     }
 }
@@ -329,6 +345,9 @@ pub struct Projectile {
     pub poisons: bool,
     /// Whether a hit may set the unit burning (Incendiary Rounds, R8.8).
     pub burns: bool,
+    /// Whether an Interceptor has shot at it and missed: no Interceptor
+    /// shoots at it again (R8.7, A186).
+    pub missed: bool,
 }
 
 /// One delayed blast (section 6.5): the second blast of a pulse whose owner

@@ -110,6 +110,11 @@ pub struct RuleConstants {
     /// Reflective Barrier: the fraction of the projectile's damage returned:
     /// 3/20 (R8.9).
     pub reflective_barrier: Ratio,
+    /// Interception: the points of chance, of 100, an Interceptor loses for
+    /// each rocket it has shot down in this battle: 20 (R8.7, A186).
+    pub interception_chance_step: u8,
+    /// Interception: the least points of chance, of 100: 20.
+    pub interception_chance_floor: u8,
     /// Aftershock: ticks from a pulse's splash to its delayed blast: 30
     /// (R8.8, A148).
     pub aftershock_ticks: u16,
@@ -232,6 +237,8 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     unstoppable_speed: ratio(6, 5),
     evasion_chance: 4_194_304,
     reflective_barrier: ratio(3, 20),
+    interception_chance_step: 20,
+    interception_chance_floor: 20,
     aftershock_ticks: 30,
     aftershock_damage: ratio(1, 2),
     toxin_chance: 8_388_608,
@@ -350,6 +357,8 @@ mod tests {
         assert_eq!(constants.unstoppable_speed, ratio(6, 5));
         assert_eq!(constants.evasion_chance, 4_194_304);
         assert_eq!(constants.reflective_barrier, ratio(3, 20));
+        assert_eq!(constants.interception_chance_step, 20);
+        assert_eq!(constants.interception_chance_floor, 20);
         assert_eq!(constants.aftershock_ticks, 30);
         assert_eq!(constants.aftershock_damage, ratio(1, 2));
         assert_eq!(constants.toxin_chance, 8_388_608);

@@ -893,6 +893,13 @@ fn detail_events_carry_tick_unit_and_kind() {
         ),
         with_battle_context(json!({"ev": "rocket_intercepted", "unit": 9}))
     );
+    assert_eq!(
+        json_of(
+            battle_context(),
+            EventKind::InterceptionMissed { unit: UnitId(9) }
+        ),
+        with_battle_context(json!({"ev": "interception_missed", "unit": 9}))
+    );
 }
 
 /// R6.19: ID 0 means "no unit", a killer that does not apply.

@@ -170,6 +170,28 @@ fn section_13_5_the_counter_suite_holds_the_echo_checks() {
     }
 }
 
+/// Section 13.5 (Q407, A187): "Its `interceptor-v-artillery` (2 packs of
+/// Sentinels and 3 of Interceptors against 2 of Sentinels and 2 of
+/// Artillery) needs the Interceptor side to win at least 65% while losing
+/// at least 20% of its value"; its win has no upper end.
+#[test]
+fn section_13_5_interceptor_v_artillery_must_win_and_pay_for_it() {
+    use serde_json::json;
+    let matchup = counter("interceptor-v-artillery");
+    assert_eq!(
+        matchup["a"],
+        json!({"packs": [["Sentinel", 2], ["Interceptor", 3]]})
+    );
+    assert_eq!(
+        matchup["b"],
+        json!({"packs": [["Sentinel", 2], ["Artillery", 2]]})
+    );
+    assert_eq!(
+        matchup["expect"],
+        json!({"a_win_min": 65, "a_lost_min": 20})
+    );
+}
+
 /// Section 13.5 (Q405, A185): "Its `berserker-v-artillery` (2 packs of
 /// Sentinels and 3 of Berserkers against 2 of Sentinels and 2 of Artillery)
 /// places the Berserkers in the middle line, behind their Sentinels", and

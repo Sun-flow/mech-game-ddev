@@ -217,6 +217,7 @@ pub(super) fn unit(id: UnitId, kind: UnitKind, pos: [f32; 2]) -> Unit {
         fire_ticks: 0,
         frost_ticks: 0,
         frozen_ticks: 0,
+        intercepts: 0,
     }
 }
 

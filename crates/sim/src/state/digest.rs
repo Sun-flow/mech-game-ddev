@@ -101,6 +101,7 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         fire_ticks,
         frost_ticks,
         frozen_ticks,
+        intercepts,
     } = unit;
     put_u32(out, id.0);
     out.push(owner.0);
@@ -134,6 +135,7 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     put_u16(out, *fire_ticks);
     put_u16(out, *frost_ticks);
     put_u16(out, *frozen_ticks);
+    put_u16(out, *intercepts);
 }
 
 /// Appends the canonical bytes of one projectile to `out`, as
@@ -155,6 +157,7 @@ pub fn write_projectile_bytes(projectile: &Projectile, out: &mut Vec<u8>) {
         tested,
         poisons,
         burns,
+        missed,
     } = projectile;
     put_u32(out, id.0);
     out.push(team.0);
@@ -171,6 +174,7 @@ pub fn write_projectile_bytes(projectile: &Projectile, out: &mut Vec<u8>) {
     put_list(out, tested, |unit, out| put_u32(out, unit.0));
     out.push(u8::from(*poisons));
     out.push(u8::from(*burns));
+    out.push(u8::from(*missed));
 }
 
 /// Appends the canonical bytes of one delayed blast to `out`: its fields in
@@ -381,6 +385,7 @@ mod tests {
             fire_ticks: 0x2D2E,
             frost_ticks: 0x2F30,
             frozen_ticks: 0x3132,
+            intercepts: 0x3334,
         }
     }
 
@@ -423,6 +428,7 @@ mod tests {
         b.extend([0x2E, 0x2D]); // 30 fire_ticks, u16
         b.extend([0x30, 0x2F]); // 31 frost_ticks, u16
         b.extend([0x32, 0x31]); // 32 frozen_ticks, u16
+        b.extend([0x34, 0x33]); // 33 intercepts, u16
         b
     }
 
@@ -449,6 +455,7 @@ mod tests {
             tested: vec![UnitId(0x0000_0031), UnitId(0x0000_0030)],
             poisons: true,
             burns: false,
+            missed: true,
         }
     }
 
@@ -470,6 +477,7 @@ mod tests {
         b.extend([0x31, 0, 0, 0, 0x30, 0, 0, 0]);
         b.push(1); // 14 poisons
         b.push(0); // 15 burns
+        b.push(1); // 16 missed
         b
     }
 
@@ -605,8 +613,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        // 108 with no damagers, and 4 for each of the two.
-        assert_eq!(bytes.len(), 108 + 2 * 4);
+        // 110 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 110 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -625,7 +633,7 @@ mod tests {
     #[test]
     fn r6_26_a_projectiles_bytes_are_its_fields_in_table_order() {
         let bytes = projectile_bytes(&sample_projectile());
-        assert_eq!(bytes.len(), 41 + 4 + 8 + 2);
+        assert_eq!(bytes.len(), 41 + 4 + 8 + 3);
         assert_eq!(bytes, sample_projectile_bytes());
 
         let mut untested = sample_projectile();
@@ -635,10 +643,11 @@ mod tests {
         untested.slows = false;
         untested.poisons = false;
         untested.burns = true;
+        untested.missed = false;
         let bytes = projectile_bytes(&untested);
-        assert_eq!(bytes.len(), 47);
+        assert_eq!(bytes.len(), 48);
         assert_eq!(bytes[9], 1);
-        assert_eq!(bytes[38..], [1, 0, 2, 0, 0, 0, 0, 0, 1]);
+        assert_eq!(bytes[38..], [1, 0, 2, 0, 0, 0, 0, 0, 1, 0]);
     }
 
     #[test]
@@ -870,24 +879,24 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            119 + 2 * 1_307 + 2 * 108 + 55 + 24 + 23 + 2 * (1 + 4 + cells)
+            119 + 2 * 1_307 + 2 * 110 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
         );
         let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_307 + 4;
-        assert_eq!(bytes[units_at..units_at + 108], unit_bytes(&state.units[0]));
+        assert_eq!(bytes[units_at..units_at + 110], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 108..units_at + 216],
+            bytes[units_at + 110..units_at + 220],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 220..units_at + 220 + 55],
+            bytes[units_at + 224..units_at + 224 + 56],
             projectile_bytes(&state.projectiles[0])
         );
         assert_eq!(
-            bytes[units_at + 279..units_at + 279 + 24],
+            bytes[units_at + 284..units_at + 284 + 24],
             blast_bytes(&state.delayed_blasts[0])
         );
         assert_eq!(
-            bytes[units_at + 307..units_at + 307 + 23],
+            bytes[units_at + 312..units_at + 312 + 23],
             ground_bytes(&state.grounds[0])
         );
     }
@@ -900,7 +909,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 33] = [
+        let changes: [fn(&mut Unit); 34] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -934,6 +943,7 @@ mod tests {
             |u| u.fire_ticks += 1,
             |u| u.frost_ticks += 1,
             |u| u.frozen_ticks += 1,
+            |u| u.intercepts += 1,
         ];
         let mut seen = vec![base.clone()];
         for change in changes {
@@ -963,7 +973,7 @@ mod tests {
 
         let projectile = sample_projectile();
         let base = projectile_bytes(&projectile);
-        let changes: [fn(&mut Projectile); 18] = [
+        let changes: [fn(&mut Projectile); 19] = [
             |p| p.id.0 += 1,
             |p| p.team.0 += 1,
             |p| p.attacker.0 += 1,
@@ -982,6 +992,7 @@ mod tests {
             |p| p.tested.push(UnitId(9)),
             |p| p.poisons = !p.poisons,
             |p| p.burns = !p.burns,
+            |p| p.missed = !p.missed,
         ];
         let mut seen = vec![base];
         for change in changes {

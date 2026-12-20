@@ -618,6 +618,54 @@ fn section_10_6_the_card_names_the_units_statuses() {
     assert!(!shows_part(&harness, "Frozen"));
 }
 
+/// Section 10.6 (R8.7, A186): "for an Interceptor the line "Interception
+/// N%" with N its chance to shoot down the next rocket it shoots at ... so
+/// "Interception 100%" at the start of a battle and "Interception 60%"
+/// after two rockets"; no other kind has the line.
+#[test]
+fn section_10_6_the_card_shows_an_interceptors_chance() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let mut unit = battle.unit(UnitId(HALCYON_FIRST)).expect("a unit").clone();
+    unit.intercepts = 2;
+    assert_eq!(interception(&unit), None, "a Sentinel has no such line");
+    unit.kind = UnitKind::Interceptor;
+    let line = |count: u16| {
+        let mut unit = unit.clone();
+        unit.intercepts = count;
+        interception(&unit).expect("an Interceptor's line")
+    };
+    assert_eq!(line(0), "Interception 100%");
+    assert_eq!(line(1), "Interception 80%");
+    assert_eq!(line(2), "Interception 60%");
+    assert_eq!(line(3), "Interception 40%");
+    assert_eq!(line(4), "Interception 20%");
+    assert_eq!(line(5), "Interception 20%");
+    assert!(
+        TEXT.contains(&CARD_INTERCEPTION),
+        "{}",
+        CARD_INTERCEPTION.key
+    );
+
+    // On screen: the hovered Interceptor's card shows the line, and another
+    // kind's card does not.
+    let mut battle = sample_battle(&sample);
+    let guard = battle.unit_mut(UnitId(HALCYON_FIRST)).expect("a unit");
+    guard.kind = UnitKind::Interceptor;
+    guard.intercepts = 2;
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    let arena = harness.state().state.arena_view;
+    harness.hover_at(on_screen(arena, unit_pos(&battle, HALCYON_FIRST)));
+    harness.run_ok();
+    assert!(shows(&harness, "Interceptor"));
+    assert!(shows(&harness, "Interception 60%"));
+    harness.hover_at(on_screen(arena, unit_pos(&battle, 4)));
+    harness.run_ok();
+    assert!(shows(&harness, "Shield"));
+    assert!(!shows_part(&harness, "Interception"));
+}
+
 /// Section 10.6 (UI16): the card adds the pack's level and a line with the
 /// pack's damage dealt and kills for this round, summed over its units,
 /// dead or alive, and for the match, this round included; for any player's
