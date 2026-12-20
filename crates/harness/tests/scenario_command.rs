@@ -36,6 +36,8 @@ fn listed_names() -> Vec<&'static str> {
     let mut names = scenario::names();
     assert_eq!(names.last(), Some(&"ffa4-1"));
     names.extend(["ffa4-3000", "rr8-4000", "rr8-1"]);
+    // Section 13.8: the third milestone's scenario comes last.
+    names.push("third-1");
     names
 }
 

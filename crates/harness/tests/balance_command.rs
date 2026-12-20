@@ -115,3 +115,93 @@ fn the_committed_counter_suite_is_valid() {
         assert!(matchup["b"]["packs"].is_array());
     }
 }
+
+/// The matchup `id` of the committed counter suite.
+fn counter(id: &str) -> serde_json::Value {
+    let suite = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("suites/counters.json");
+    let text = std::fs::read_to_string(suite).expect("the suite is committed");
+    let root: serde_json::Value = serde_json::from_str(&text).expect("JSON");
+    root["matchups"]
+        .as_array()
+        .expect("matchups")
+        .iter()
+        .find(|matchup| matchup["id"] == id)
+        .unwrap_or_else(|| panic!("no counter {id}"))
+        .clone()
+}
+
+/// Section 13.5: "The counter suite gains: `echo-v-chaff` (2 Sentinel packs
+/// and 3 Echo packs against 2 Sentinel packs and 6 Chaff packs) and
+/// `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo
+/// side to win at least 65%; `striker-v-echo`, `dragoon-v-echo` and
+/// `berserker-v-echo` (3 packs against 3 Echo packs), each needing the
+/// first side to win at least 65% while losing at least 15% of its value."
+#[test]
+fn section_13_5_the_counter_suite_holds_the_echo_checks() {
+    use serde_json::json;
+    for (id, swarm) in [
+        ("echo-v-chaff", "Chaff"),
+        ("echo-v-skirmisher", "Skirmisher"),
+    ] {
+        let matchup = counter(id);
+        assert_eq!(
+            matchup["a"],
+            json!({"packs": [["Sentinel", 2], ["Echo", 3]]})
+        );
+        assert_eq!(
+            matchup["b"],
+            json!({"packs": [["Sentinel", 2], [swarm, 6]]})
+        );
+        assert_eq!(matchup["expect"], json!({"a_win_min": 65}), "{id}");
+    }
+    for (id, kind) in [
+        ("striker-v-echo", "Striker"),
+        ("dragoon-v-echo", "Dragoon"),
+        ("berserker-v-echo", "Berserker"),
+    ] {
+        let matchup = counter(id);
+        assert_eq!(matchup["a"], json!({"packs": [[kind, 3]]}));
+        assert_eq!(matchup["b"], json!({"packs": [["Echo", 3]]}));
+        assert_eq!(
+            matchup["expect"],
+            json!({"a_win_min": 65, "a_lost_min": 15}),
+            "{id}"
+        );
+    }
+}
+
+/// Section 13.5 (Q369, A167): "the counter `berserker-v-artillery` places
+/// its Berserkers there", on the flank.
+#[test]
+fn section_13_5_berserker_v_artillery_places_its_berserkers_on_the_flank() {
+    use serde_json::json;
+    let matchup = counter("berserker-v-artillery");
+    assert_eq!(
+        matchup["a"]["packs"],
+        json!([["Sentinel", 2], {"kind": "Berserker", "count": 3, "flank": true}])
+    );
+}
+
+/// Section 13.5: a suite file with a levelled pack and a pack on the flank
+/// runs, and names both in the side's label.
+#[test]
+fn section_13_5_a_suite_with_a_level_and_a_flank_runs() {
+    let path = scratch("level-flank.json");
+    std::fs::write(
+        &path,
+        r#"{"name": "t", "seeds": 1, "walls": [0], "matchups": [
+            {"id": "levelled",
+             "a": {"packs": [{"kind": "Striker", "count": 1, "level": 2},
+                             {"kind": "Scout", "flank": true}]},
+             "b": {"packs": [["Chaff", 1]]}}]}"#,
+    )
+    .expect("the suite is written");
+    let output = harness(&["balance", path.to_str().expect("a path")]);
+    assert_eq!(output.status.code(), Some(0));
+    let text = String::from_utf8(output.stdout).expect("text");
+    // 400 gold of Strikers at level 2 and 100 of Scouts.
+    assert!(
+        text.contains("| levelled | 1xstriker.L2+1xscout.flank | 1xchaff | 500 | 100 |"),
+        "{text}"
+    );
+}

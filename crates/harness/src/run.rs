@@ -19,6 +19,8 @@ const MOST_VERSION_BYTES: usize = 32;
 struct NotReplayed {
     /// The lines of the part that could be replayed.
     lines: String,
+    /// The `xp` lines of that part.
+    xp: String,
     /// The file's `game_version`, when that is why it was not read.
     other_version: Option<String>,
 }
@@ -55,6 +57,23 @@ pub fn verify_command(args: &[String]) -> u8 {
     }
 }
 
+/// `mech-harness xp FILE`: replays the file and prints each placed pack's
+/// level and experience after every round that counted (section 13.5). A
+/// file that cannot be read or replayed to its end is answered as `run`
+/// answers it, with the lines of the part that could be replayed.
+pub fn xp_command(args: &[String]) -> u8 {
+    let [path] = args else {
+        return usage();
+    };
+    match replay_file(path) {
+        Ok(replayed) => print_all(&replayed.xp),
+        Err(mut not_replayed) => {
+            not_replayed.lines = std::mem::take(&mut not_replayed.xp);
+            cannot_read(&not_replayed)
+        }
+    }
+}
+
 /// Reads and replays the match file at `path`. When it cannot be read, is
 /// of another game version, or cannot be replayed to its end, the error holds
 /// the lines of the part that could be replayed: none for a file that is not
@@ -62,10 +81,12 @@ pub fn verify_command(args: &[String]) -> u8 {
 fn replay_file(path: &str) -> Result<Replay, NotReplayed> {
     let file = read_match_file(path).map_err(|other_version| NotReplayed {
         lines: String::new(),
+        xp: String::new(),
         other_version,
     })?;
     replay(&file).map_err(|cannot| NotReplayed {
         lines: cannot.lines,
+        xp: cannot.xp,
         other_version: None,
     })
 }

@@ -419,3 +419,90 @@ fn section_13_1_play_gives_status_1_when_the_file_cannot_be_written() {
     assert_eq!(output.status.code(), Some(1));
     assert!(!output.stderr.is_empty());
 }
+
+/// `play` with `--starting-gold GOLD`, or without the option: its status
+/// and the file it wrote.
+fn play_with_starting_gold(name: &str, gold: Option<&str>) -> (Option<i32>, Option<MatchFile>) {
+    let out = fresh_path(name);
+    let mut args = vec![
+        "play",
+        "--seed",
+        "5",
+        "--rounds",
+        "1",
+        "--builder",
+        "random",
+        "--builder",
+        "counter",
+        "--out",
+        &out,
+    ];
+    if let Some(gold) = gold {
+        args.extend(["--starting-gold", gold]);
+    }
+    let output = harness(&args);
+    let file = std::fs::read(&out)
+        .ok()
+        .map(|bytes| decode_match_file(&bytes).expect("the match file can be read"));
+    (output.status.code(), file)
+}
+
+/// Section 13.5: "`--starting-gold G` sets the Starting gold setting
+/// (R17.13) to 0, 100 or 200; without it the setting is 100"; the match is
+/// played with it and its file verifies (AC93).
+#[test]
+fn section_13_5_play_takes_the_starting_gold() {
+    for (gold, expected) in [
+        (None, 100),
+        (Some("0"), 0),
+        (Some("100"), 100),
+        (Some("200"), 200),
+    ] {
+        let name = format!("play-starting-gold-{expected}-{}", gold.is_some());
+        let (status, file) = play_with_starting_gold(&name, gold);
+        assert_eq!(status, Some(0), "{gold:?}");
+        let file = file.expect("the match file was written");
+        assert_eq!(file.settings.starting_gold, expected, "{gold:?}");
+        let path = temp_path(&name).to_string_lossy().into_owned();
+        assert_eq!(
+            harness(&["verify", &path]).status.code(),
+            Some(0),
+            "{gold:?}"
+        );
+    }
+    // The gold changes what the builders can buy in round 1 (R8.20).
+    let (_, none) = play_with_starting_gold("play-starting-gold-a", Some("0"));
+    let (_, most) = play_with_starting_gold("play-starting-gold-b", Some("200"));
+    let plans = |file: Option<MatchFile>| file.expect("written").rounds[0].plans.clone();
+    assert_ne!(plans(none), plans(most));
+}
+
+/// Section 13.5: a Starting gold that is not 0, 100 or 200, or given
+/// twice, is an argument not understood.
+#[test]
+fn section_13_1_play_with_a_starting_gold_it_does_not_offer_gives_status_2() {
+    for gold in ["50", "300", "-100", "lots", ""] {
+        let (status, file) = play_with_starting_gold("play-starting-gold-refused", Some(gold));
+        assert_eq!(status, Some(2), "{gold}");
+        assert!(file.is_none(), "{gold}");
+    }
+    let out = fresh_path("play-starting-gold-twice");
+    let usage = usage_of(&[
+        "play",
+        "--seed",
+        "1",
+        "--rounds",
+        "1",
+        "--builder",
+        "random",
+        "--builder",
+        "random",
+        "--starting-gold",
+        "100",
+        "--starting-gold",
+        "100",
+        "--out",
+        &out,
+    ]);
+    assert!(usage.contains("--starting-gold G"), "{usage}");
+}

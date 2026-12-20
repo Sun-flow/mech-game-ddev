@@ -172,7 +172,11 @@ impl Lobby {
     /// Sections 13.5 and 16.9: the lobby a match of AI seats starts from:
     /// every seat of `layout` an AI, walls random, no draft/ban. The file's
     /// `ai_builder` setting holds slot 0's builder.
-    pub(super) fn of_ai_seats(layout: LayoutId, builders: [AiBuilder; 2]) -> Lobby {
+    pub(super) fn of_ai_seats(
+        layout: LayoutId,
+        builders: [AiBuilder; 2],
+        starting_gold: u16,
+    ) -> Lobby {
         let seat = |slot: u8| Seat {
             slot,
             kind: SeatKind::Ai,
@@ -189,6 +193,7 @@ impl Lobby {
                     walls: WALLS_RANDOM,
                     draft_ban: false,
                     ai_builder: builders[0],
+                    starting_gold,
                     ..MatchSettings::against_ai_start()
                 },
                 seats: (0..seat_count(layout)).map(seat).collect(),

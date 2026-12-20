@@ -8,11 +8,43 @@ use sim::scenario::place_pack;
 use sim::state::create_battle;
 use sim::{BattleState, Fx, LayoutId, Rng, Slot, Tech, UnitKind, Vec2, WallLayoutId};
 
+/// Packs of one kind that a side fields alike: at one level, in the kind's
+/// line or on the flank.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Packs {
+    /// The kind.
+    pub kind: UnitKind,
+    /// How many packs.
+    pub count: u32,
+    /// The level of each (R17.6): 1 unless a suite file says otherwise.
+    pub level: u32,
+    /// Whether they stand on the flank, beside the lines (section 13.5).
+    pub flank: bool,
+}
+
+impl Packs {
+    /// `count` packs of `kind` at level 1, in the kind's line.
+    pub fn plain(kind: UnitKind, count: u32) -> Packs {
+        Packs {
+            kind,
+            count,
+            level: 1,
+            flank: false,
+        }
+    }
+
+    /// The gold they cost: a pack's cost for the pack and again for each
+    /// level above 1 (R17.10).
+    pub fn cost(&self) -> u32 {
+        pack(self.kind).cost * self.count * self.level
+    }
+}
+
 /// One side's army: packs of each kind, and the techs it owns.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Side {
-    /// Pack counts, in the order given.
-    pub packs: Vec<(UnitKind, u32)>,
+    /// Its packs, in the order given.
+    pub packs: Vec<Packs>,
     /// Kinds placed in another line than [`line_of`] gives them.
     pub lines: Vec<(UnitKind, usize)>,
     /// Owned techs, in the order given; a tech the kind cannot have is
@@ -24,7 +56,10 @@ impl Side {
     /// The side with `packs`, each kind in its own line, and no techs.
     pub fn of_packs(packs: Vec<(UnitKind, u32)>) -> Side {
         Side {
-            packs,
+            packs: packs
+                .into_iter()
+                .map(|(kind, count)| Packs::plain(kind, count))
+                .collect(),
             ..Side::default()
         }
     }
@@ -34,27 +69,33 @@ impl Side {
         Side::of_packs(vec![(kind, count)])
     }
 
-    /// The gold the side costs: its packs, and its techs at the price of
-    /// section 12.4 (200 + 200 for each tech already owned for that kind).
+    /// The gold the side costs: its packs with their levels, and its techs
+    /// at the price of section 12.4 (200 + 200 for each tech already owned
+    /// for that kind).
     pub fn cost(&self) -> u32 {
-        let packs: u32 = self
-            .packs
-            .iter()
-            .map(|&(kind, count)| pack(kind).cost * count)
-            .sum();
+        let packs: u32 = self.packs.iter().map(Packs::cost).sum();
         let techs: u32 = (0..self.techs.len())
             .map(|index| tech_price(&self.techs[..index], self.techs[index].0))
             .sum();
         packs + techs
     }
 
-    /// A short label: `3xStriker+range_boost`.
+    /// A short label: `3xStriker+Striker:range_boost`; packs above level
+    /// 1 end in `.L` and their level, packs on the flank in `.flank`.
     pub fn label(&self) -> String {
         let mut parts: Vec<String> = self
             .packs
             .iter()
-            .filter(|(_, count)| *count > 0)
-            .map(|&(kind, count)| format!("{count}x{}", kind.name()))
+            .filter(|packs| packs.count > 0)
+            .map(|packs| {
+                let level = if packs.level > 1 {
+                    format!(".L{}", packs.level)
+                } else {
+                    String::new()
+                };
+                let flank = if packs.flank { ".flank" } else { "" };
+                format!("{}x{}{level}{flank}", packs.count, packs.kind.name())
+            })
             .collect();
         parts.extend(
             self.techs
@@ -138,6 +179,9 @@ const LINE_DEPTHS: [i32; 3] = [80, 160, 260];
 /// The gap between two lines, and between two packs of a line.
 const GAP: i32 = 10;
 
+/// How far beyond the end of the side's longest line its flank starts.
+const FLANK_GAP: i32 = 300;
+
 /// The y of the middle of the arena, where each line is centred.
 const MIDDLE_Y: i32 = 1_260;
 
@@ -187,50 +231,87 @@ fn owned_techs(side: &Side) -> Vec<OwnedTech> {
         .collect()
 }
 
-/// Places the packs of one side for the player in `slot`, line by line.
+/// One pack to place: its kind and its level.
+type Placing = (UnitKind, u32);
+
+/// Places the packs of one side for the player in `slot`, line by line,
+/// then those of the flank: a row of their own at the front line's depth,
+/// on the side of larger y, the first [`FLANK_GAP`] beyond the furthest
+/// any line of the side reaches along y and each further one [`GAP`]
+/// beyond the one before. The seed moves the lines and, with them, where
+/// the flank starts.
 fn place_side(state: &mut MatchState, slot: Slot, side: &Side, rng: &mut Rng) {
+    let placings = |wanted: &dyn Fn(&Packs) -> bool| -> Vec<Placing> {
+        side.packs
+            .iter()
+            .filter(|packs| wanted(packs))
+            .flat_map(|packs| std::iter::repeat_n((packs.kind, packs.level), packs.count as usize))
+            .collect()
+    };
     // Depth of the front edge of the next row, from the middle line.
     let mut depth = 0;
+    // How far from the middle of the arena, along y, any line reaches.
+    let mut reach = 0;
     for (line, &least) in LINE_DEPTHS.iter().enumerate() {
-        let kinds: Vec<UnitKind> = side
-            .packs
-            .iter()
-            .filter(|&&(kind, _)| side.line(kind) == line)
-            .flat_map(|&(kind, count)| std::iter::repeat_n(kind, count as usize))
-            .collect();
-        if kinds.is_empty() {
+        let in_line = placings(&|packs| !packs.flank && side.line(packs.kind) == line);
+        if in_line.is_empty() {
             continue;
         }
         depth = depth.max(least);
         let jitter = i32::try_from(rng.next_u64() % (2 * JITTER_Y + 1)).unwrap_or(0)
             - i32::try_from(JITTER_Y).unwrap_or(0);
-        for row in split_rows(&kinds) {
-            let row_depth = row.iter().map(|&kind| along_x(kind)).max().unwrap_or(0);
-            for (kind, y) in row_positions(&row, MIDDLE_Y + jitter) {
+        for row in split_rows(&in_line) {
+            let row_depth = row
+                .iter()
+                .map(|&(kind, _)| along_x(kind))
+                .max()
+                .unwrap_or(0);
+            for ((kind, level), y) in row_positions(&row, MIDDLE_Y + jitter) {
                 // The pack's centre, `depth` + half its depth from the middle.
                 let behind = depth + along_x(kind) / 2;
-                if let Some(centre) = find_place(state, slot, kind, behind, y) {
-                    place_pack(state, slot, kind, centre, true);
-                }
+                place_at(state, slot, (kind, level), behind, y);
+                reach = reach.max((y - MIDDLE_Y).abs() + along_y(kind) / 2);
             }
             depth += row_depth + GAP;
         }
     }
+    let mut edge = MIDDLE_Y + reach + FLANK_GAP;
+    for (kind, level) in placings(&|packs| packs.flank) {
+        let behind = LINE_DEPTHS[0] + along_x(kind) / 2;
+        place_at(state, slot, (kind, level), behind, edge + along_y(kind) / 2);
+        edge += along_y(kind) + GAP;
+    }
 }
 
-/// The kinds of one line split into rows no longer than [`LONGEST_LINE`].
-fn split_rows(kinds: &[UnitKind]) -> Vec<Vec<UnitKind>> {
-    let mut rows: Vec<Vec<UnitKind>> = vec![Vec::new()];
+/// Places one rotated pack at its level, `behind` from the middle line at
+/// `y`, or further back where that is not a valid place ([`find_place`]);
+/// a pack that finds no place is left out.
+fn place_at(state: &mut MatchState, slot: Slot, (kind, level): Placing, behind: i32, y: i32) {
+    let Some(centre) = find_place(state, slot, kind, behind, y) else {
+        return;
+    };
+    place_pack(state, slot, kind, centre, true);
+    if let Some(placed) = state
+        .player_mut(slot)
+        .and_then(|player| player.packs.last_mut())
+    {
+        placed.level = level.max(1);
+    }
+}
+
+/// The packs of one line split into rows no longer than [`LONGEST_LINE`].
+fn split_rows(placings: &[Placing]) -> Vec<Vec<Placing>> {
+    let mut rows: Vec<Vec<Placing>> = vec![Vec::new()];
     let mut length = 0;
-    for &kind in kinds {
-        let extent = along_y(kind) + GAP;
+    for &placing in placings {
+        let extent = along_y(placing.0) + GAP;
         if length + extent > LONGEST_LINE && !rows.last().is_none_or(Vec::is_empty) {
             rows.push(Vec::new());
             length = 0;
         }
         length += extent;
         if let Some(row) = rows.last_mut() {
-            row.push(kind);
+            row.push(placing);
         }
     }
     rows
@@ -238,12 +319,12 @@ fn split_rows(kinds: &[UnitKind]) -> Vec<Vec<UnitKind>> {
 
 /// The y of each pack's centre in a row centred on `centre_y`: the first
 /// pack in the middle, then one on each side in turn.
-fn row_positions(row: &[UnitKind], centre_y: i32) -> Vec<(UnitKind, i32)> {
+fn row_positions(row: &[Placing], centre_y: i32) -> Vec<(Placing, i32)> {
     let mut low = centre_y; // lowest y taken so far
     let mut high = centre_y; // highest y taken so far
     let mut out = Vec::with_capacity(row.len());
-    for (index, &kind) in row.iter().enumerate() {
-        let extent = along_y(kind);
+    for (index, &placing) in row.iter().enumerate() {
+        let extent = along_y(placing.0);
         let y = if index == 0 {
             low = centre_y - extent / 2;
             high = low + extent;
@@ -257,7 +338,7 @@ fn row_positions(row: &[UnitKind], centre_y: i32) -> Vec<(UnitKind, i32)> {
             low -= GAP + extent;
             y
         };
-        out.push((kind, y));
+        out.push((placing, y));
     }
     out
 }
@@ -307,13 +388,12 @@ mod tests {
     #[test]
     fn cost_counts_packs_and_rising_tech_prices() {
         let side = Side {
-            packs: vec![(UnitKind::Striker, 3), (UnitKind::Artillery, 1)],
             techs: vec![
                 (UnitKind::Striker, Tech::RangeBoost),
                 (UnitKind::Striker, Tech::RapidFire),
                 (UnitKind::Artillery, Tech::BlastRadius),
             ],
-            ..Side::default()
+            ..Side::of_packs(vec![(UnitKind::Striker, 3), (UnitKind::Artillery, 1)])
         };
         assert_eq!(side.cost(), 600 + 300 + 200 + 400 + 200);
     }
@@ -335,6 +415,106 @@ mod tests {
         }
         for tech in Tech::ALL {
             assert_eq!(tech_named(tech.identifier()), Some(tech));
+        }
+    }
+
+    /// Section 13.5: "`balance` places the Echo in the back line with the
+    /// Ranger and the Seeder in the middle line with the Striker".
+    #[test]
+    fn section_13_5_the_echo_stands_in_the_back_line_and_the_seeder_in_the_middle_line() {
+        assert_eq!(line_of(UnitKind::Echo), line_of(UnitKind::Ranger));
+        assert_eq!(line_of(UnitKind::Echo), 2);
+        assert_eq!(line_of(UnitKind::Seeder), line_of(UnitKind::Striker));
+        assert_eq!(line_of(UnitKind::Seeder), 1);
+    }
+
+    /// Section 13.5: a pack with `"level": N` is created at that level, and
+    /// costs its pack's cost once per level (R17.10).
+    #[test]
+    fn section_13_5_a_pack_with_a_level_is_created_at_that_level_and_costs_it() {
+        let a = Side {
+            packs: vec![
+                Packs::plain(UnitKind::Striker, 1),
+                Packs {
+                    level: 2,
+                    ..Packs::plain(UnitKind::Echo, 2)
+                },
+            ],
+            ..Side::default()
+        };
+        assert_eq!(a.cost(), 200 + 2 * 200 * 2);
+        assert_eq!(a.label(), "1xstriker+2xecho.L2");
+        let battle = build_battle(&a, &Side::mono(UnitKind::Chaff, 1), 0, 0, 1);
+        let levels = |kind: UnitKind| -> Vec<u8> {
+            battle
+                .units
+                .iter()
+                .filter(|unit| unit.owner.0 == 0 && unit.kind == kind)
+                .map(|unit| unit.level)
+                .collect()
+        };
+        assert_eq!(levels(UnitKind::Striker), vec![1; 3]);
+        assert_eq!(levels(UnitKind::Echo), vec![2; 4]);
+        let echo = battle
+            .units
+            .iter()
+            .find(|unit| unit.kind == UnitKind::Echo)
+            .expect("an Echo");
+        // R17.7: HP doubles at level 2.
+        assert_eq!(battle.stats_of(echo).max_hp, Fx::from_int(1_400));
+    }
+
+    /// Section 13.5: packs on the flank stand in a row of their own at the
+    /// front line's depth, on the side of larger y, the first 300 beyond
+    /// the furthest any line of the side reaches and each further one 10
+    /// beyond the one before; the lines stand as they do without them.
+    #[test]
+    fn section_13_5_a_flank_pack_stands_beside_the_lines_at_the_front_depth() {
+        let lines = vec![(UnitKind::Sentinel, 2), (UnitKind::Artillery, 1)];
+        let plain = Side::of_packs(lines.clone());
+        let mut flanked = Side::of_packs(lines);
+        flanked.packs.push(Packs {
+            flank: true,
+            ..Packs::plain(UnitKind::Berserker, 2)
+        });
+        let enemy = Side::mono(UnitKind::Chaff, 1);
+        for (slot, seed) in [(0u8, 1u64), (1, 7)] {
+            let without = build_battle(&plain, &enemy, slot, 0, seed);
+            let with = build_battle(&flanked, &enemy, slot, 0, seed);
+            let of_side = |battle: &BattleState, flank: bool| -> Vec<Vec2> {
+                battle
+                    .units
+                    .iter()
+                    .filter(|unit| unit.owner.0 == slot)
+                    .filter(|unit| (unit.kind == UnitKind::Berserker) == flank)
+                    .map(|unit| unit.pos)
+                    .collect()
+            };
+            assert_eq!(of_side(&with, false), of_side(&without, false));
+            let reach = of_side(&with, false)
+                .iter()
+                .map(|pos| pos.y)
+                .max()
+                .expect("units in the lines");
+            let berserkers = of_side(&with, true);
+            assert_eq!(
+                berserkers.len(),
+                2 * pack(UnitKind::Berserker).size as usize
+            );
+            let lowest = berserkers.iter().map(|pos| pos.y).min().expect("placed");
+            // The pack's edge is 300 beyond the lines' furthest pack edge,
+            // so its units are at least that far beyond their units.
+            assert!(lowest >= reach + Fx::from_int(FLANK_GAP), "slot {slot}");
+            assert!(lowest < reach + Fx::from_int(FLANK_GAP + 60), "slot {slot}");
+            // The front line's depth: no unit further than its pack's
+            // depth behind the 80 of the front line.
+            let deepest = LINE_DEPTHS[0] + along_x(UnitKind::Berserker);
+            for pos in &berserkers {
+                let from_x = pos.x - Fx::from_int(MIDDLE_X);
+                let from_middle = Fx::from_raw(from_x.raw().abs());
+                assert!(from_middle >= Fx::from_int(LINE_DEPTHS[0]), "slot {slot}");
+                assert!(from_middle <= Fx::from_int(deepest), "slot {slot}");
+            }
         }
     }
 }
