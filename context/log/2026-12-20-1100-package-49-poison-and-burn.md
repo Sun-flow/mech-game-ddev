@@ -1,7 +1,7 @@
 # Package 49: Poison and Burn
 
 - Date and who: 2026-12-19 and 2026-12-20, a Claude session in the project thread, with a subagent (Fable, medium effort) that wrote the spec move, the code and the tests, and a second reader (Opus, high effort)
-- PR and branch: opened with this entry, `claude/project-thread-uwqf3y`, in one pull request with packages 46, 48 and 50 (treemom asked for them stacked so that they merge cleanly, project thread, 2026-12-20)
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/153, `claude/project-thread-uwqf3y`, in one pull request with packages 46, 48 and 50 (treemom asked for them stacked so that they merge cleanly, project thread, 2026-12-20)
 - Input: treemom asked for every package of `SPECS.md` 17.13 to be built by subagents on Fable at medium effort (project thread, 2026-12-19); package 49 is 17.8 (R17.14, R17.15)
 - Changed: `SPECS.md`: 17.8 moved into 6.4 to 6.6, R8.8, R8.10, R8.11, R8.14, 8.13 (examples 21 to 23), 9.3, 10.6, 12.3, 12.4, 12.9; `crates/sim`: techs 33 Toxin and 34 Incendiary Rounds, `projectile/status.rs` (the rolls on a hit), `attack/timers.rs` (damage over time in step 4), five unit fields and two projectile fields in the state and the digest; `crates/render`: the two marks on the health bar; `crates/ui`: the two techs' texts; tests in `ai` and `protocol`
 - Player-facing: 4 rows in `patch-notes/2026-12-20-1100-package-49-poison-and-burn.md` (Techs, Screens)
