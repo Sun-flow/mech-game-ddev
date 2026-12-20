@@ -361,3 +361,19 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q367 | Shield barrier HP | 3,500 (was 2,500); the Shield is still meant to lose every one-kind matchup. | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
 | Q368 | Overwhelm | Counts at most 6 Chaff (was 10). | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
 | Q369 | The berserker-v-artillery counter | Measured with the Berserkers on a flank, in package 52. | [2026-12-19-balance-review.md](decisions/2026-12-19-balance-review.md) |
+| Q382 | A round robin's boards and the host's longest battle | A board runs as long as the host chose (it always ran 90 s). | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q383 | A dialog opening without focus on its safe button | Both kinds of dialog use the one focus rule that has no gap. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q384 | The first frame drawn before the theme | The theme is applied before the first pass. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q385 | With more than two players: a plan that breaks the rules, a round not confirmed | A rule is designed (the offending player loses); its form is Q398. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q386 | A pressed icon button's outline | In the text colour for both the Mute and the Units button. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q387 | A zero change on the Result screen | A number for life points as for points. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q388 | A timeout's three wordings | Kept as they are. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q389 | Dialog buttons on one line or wrapping | Every dialog wraps its buttons. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q390 | Which file names are a match file | One rule for every reader: the form the game writes, in either letter case. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q391 | A failed settings save's temporary file | Removed on failure. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q392 | Two warning lines for one closed connection | One line with both numbers. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q393 | Life-point losses in a replayed free-for-all round | Dropped, as in the live match. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q394 | Rounding a fixed-point number to a whole number | Two operations of the number type, named in section 6. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q395 | The sandbox's own copy of the AI's placement search | The sandbox uses the AI's search. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q396 | The unused step of a number setting | The field is removed; a slider for number settings is shown to her as a mockup first. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
+| Q397 | A second pass over the simulation's rule code | Yes, after the playtest 2 packages merge. | [2026-12-20-refactor-pass-findings.md](decisions/2026-12-20-refactor-pass-findings.md) |
