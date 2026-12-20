@@ -3,7 +3,7 @@
 
 use super::delayed_blast::{count_down_delayed_blasts, leave_delayed_blast};
 use super::status::roll_statuses;
-use crate::attack::{Blow, deal_damage};
+use crate::attack::{Area, Blow, deal_damage, hit_enemies_around};
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, step_towards, within};
@@ -438,21 +438,21 @@ fn splash(
     spared: Option<UnitId>,
     in_splash: &mut Vec<usize>,
 ) {
-    frame.events.push(BattleEvent::Splash {
-        pos: centre,
+    let area = Area {
+        team: projectile.team,
+        centre,
         radius: projectile.splash_radius,
-    });
-    frame
-        .grid
-        .units_within(state, centre, projectile.splash_radius, in_splash);
-    for &index in in_splash.iter() {
-        let unit = &state.units[index];
-        if unit.team == projectile.team || Some(unit.id) == spared {
-            continue;
-        }
-        let victim = unit.id;
-        strike(state, frame, projectile, victim);
-    }
+    };
+    hit_enemies_around(
+        state,
+        frame,
+        area,
+        spared,
+        in_splash,
+        |state, frame, victim| {
+            strike(state, frame, projectile, victim);
+        },
+    );
     // Aftershock: a pulse that lands its splash leaves a delayed blast there.
     leave_delayed_blast(state, projectile, centre);
 }

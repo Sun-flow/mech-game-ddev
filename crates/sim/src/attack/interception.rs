@@ -1,6 +1,6 @@
 //! Tick step 5: interception (SPECS.md rule R8.7).
 
-use super::{Blow, deal_damage, pay_cooldown};
+use super::{Area, Blow, deal_damage, hit_enemies_around, pay_cooldown};
 use crate::data::{ProjectileKind, Tech, UnitKind};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, ProjectileId, TeamId, Vec2, dist_sq, within};
@@ -106,21 +106,22 @@ fn flak_burst(
     rocket: &Rocket,
     in_burst: &mut Vec<usize>,
 ) {
-    frame.events.push(BattleEvent::Splash {
-        pos: rocket.pos,
+    let area = Area {
+        team: interceptor.team,
+        centre: rocket.pos,
         radius: rocket.splash_radius,
-    });
-    frame
-        .grid
-        .units_within(state, rocket.pos, rocket.splash_radius, in_burst);
-    for &index in in_burst.iter() {
-        let victim = &state.units[index];
-        if victim.team == interceptor.team {
-            continue;
-        }
-        let blow = Blow::new(victim.id, interceptor.id, rocket.damage, false);
-        deal_damage(state, frame, blow);
-    }
+    };
+    hit_enemies_around(
+        state,
+        frame,
+        area,
+        None,
+        in_burst,
+        |state, frame, victim| {
+            let blow = Blow::new(victim, interceptor.id, rocket.damage, false);
+            deal_damage(state, frame, blow);
+        },
+    );
 }
 
 #[cfg(test)]

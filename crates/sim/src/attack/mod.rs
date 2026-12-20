@@ -2,6 +2,7 @@
 //! projectile and the instant shot (SPECS.md section 8.5 and rule R8.8,
 //! "Creation").
 
+mod area;
 mod attacks;
 mod damage;
 mod experience;
@@ -11,6 +12,8 @@ mod launch;
 mod rate;
 mod timers;
 
+pub(crate) use area::Area;
+pub(crate) use area::hit_enemies_around;
 pub(crate) use attacks::make_attacks;
 pub(crate) use damage::Blow;
 pub(crate) use damage::deal_damage;

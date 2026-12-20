@@ -1,6 +1,6 @@
 //! Tick step 8: kill effects (SPECS.md rule R8.10).
 
-use crate::attack::{Blow, deal_damage};
+use crate::attack::{Area, Blow, deal_damage, hit_enemies_around};
 use crate::data::{Tech, UnitKind, pack, rule_constants, scavenge_offsets};
 use crate::num::{Fx, UnitId, Vec2};
 use crate::state::{BattleEvent, BattleState, Death, TickFrame, Unit, confine_position};
@@ -87,25 +87,24 @@ fn death_throes(
     lookup: &mut Lookup,
 ) {
     let constants = rule_constants();
-    frame.events.push(BattleEvent::Splash {
-        pos: victim.pos,
+    let area = Area {
+        team: victim.team,
+        centre: victim.pos,
         radius: constants.death_throes_radius,
-    });
-    lookup.units_within(state, frame, victim.pos, constants.death_throes_radius);
-    for &index in &lookup.found {
-        let other = &state.units[index];
-        if other.team == victim.team {
-            continue;
-        }
+    };
+    // The units spawned earlier in this step are in reach too.
+    lookup.refresh(state, frame);
+    let found = &mut lookup.found;
+    hit_enemies_around(state, frame, area, None, found, |state, frame, other| {
         let blow = Blow {
-            victim: other.id,
+            victim: other,
             attacker: victim.id,
             amount: constants.death_throes_damage,
             ignores_armour: false,
             death_throes: true,
         };
         deal_damage(state, frame, blow);
-    }
+    });
 }
 
 /// R8.10, Expendable: every living Chaff of the owner of `victim` within 40

@@ -1,6 +1,8 @@
 //! Tick step 6: attacks (SPECS.md rule R8.11).
 
-use super::{Blow, create_projectile, deal_damage, pay_cooldown, shoot_instantly};
+use super::{
+    Area, Blow, create_projectile, deal_damage, hit_enemies_around, pay_cooldown, shoot_instantly,
+};
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::ground::{launch_canisters, units_to_pick_from};
@@ -213,25 +215,26 @@ fn melee_attack(
     let mut removed = deal_damage(state, frame, blow);
 
     if stats.splash_radius > Fx::ZERO {
-        frame.events.push(BattleEvent::Splash {
-            pos: target.pos,
-            radius: stats.splash_radius,
-        });
         let cleaves = unit.kind == UnitKind::Bruiser && state.unit_has_tech(&unit, Tech::Cleave);
         // The units around the target take 7/10 of the blow (A145).
         let splash_damage = damage.scaled(rule_constants().melee_splash);
-        frame
-            .grid
-            .units_within(state, target.pos, stats.splash_radius, nearby);
-        for &other in nearby.iter() {
-            let victim = &state.units[other];
-            if victim.team == unit.team || victim.id == target.id {
-                continue;
-            }
-            let victim = victim.id;
-            let blow = Blow::new(victim, unit.id, splash_damage, cleaves);
-            removed += deal_damage(state, frame, blow);
-        }
+        let area = Area {
+            team: unit.team,
+            centre: target.pos,
+            radius: stats.splash_radius,
+        };
+        let spared = Some(target.id);
+        hit_enemies_around(
+            state,
+            frame,
+            area,
+            spared,
+            nearby,
+            |state, frame, victim| {
+                let blow = Blow::new(victim, unit.id, splash_damage, cleaves);
+                removed += deal_damage(state, frame, blow);
+            },
+        );
     }
 
     if unit.kind == UnitKind::Berserker
