@@ -161,11 +161,11 @@ fn a183_the_handle_is_at_the_numbers_place() {
 }
 
 /// The track starts 8 points inside the control and ends 8 points before
-/// the value's column of 112 points.
+/// the value's column of 124 points.
 #[test]
 fn a183_the_track_is_inside_the_control() {
     let rect = Rect::from_min_size(egui::pos2(500.0, 40.0), egui::vec2(320.0, 44.0));
     let track = slider_track(rect);
     assert_eq!(track.min, 508.0);
-    assert_eq!(track.max, 700.0);
+    assert_eq!(track.max, 688.0);
 }

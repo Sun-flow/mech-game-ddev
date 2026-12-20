@@ -257,8 +257,8 @@ pub struct ValueRange {
 /// The range of a number setting, from the table of section 12.11. The
 /// settings screen and the loader read the same row. The row has no step
 /// (Q396): a loaded number keeps any whole value in its range (Q119), and
-/// the steps the Settings screen moves a number by (section 10.9) are the
-/// screen's own.
+/// the Settings screen's sliders offer every one of them (section 10.9,
+/// A183).
 pub fn range(setting: NumberSetting) -> ValueRange {
     let (min, max, default) = match setting {
         NumberSetting::FrameCap => (30, 360, 0),

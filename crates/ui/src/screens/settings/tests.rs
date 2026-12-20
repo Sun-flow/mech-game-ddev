@@ -111,6 +111,16 @@ fn press_track(harness: &mut Harness<'_, Shown<Rec>>, label: &str, x: f32) {
     harness.run_ok();
 }
 
+/// Presses and lets go at `x` on the slider named `label` within one frame,
+/// as a tap on a touchpad sends them.
+fn tap_track(harness: &mut Harness<'_, Shown<Rec>>, label: &str, x: f32) {
+    let (_, y) = track_of(harness, label);
+    let at = egui::pos2(x, y);
+    harness.drag_at(at);
+    harness.drop_at(at);
+    harness.run_ok();
+}
+
 fn applied(harness: &Harness<'_, Shown<Rec>>) -> Vec<Settings> {
     requests(harness)
         .into_iter()
@@ -658,6 +668,20 @@ fn a183_space_and_enter_do_nothing_on_a_slider() {
 /// is nearest to the pointer, the lowest number at the left end and the
 /// highest at the right" (A183), with real pointer presses; the change is
 /// staged, marked "changed", and waits for Apply.
+/// A183: a press and its release that reach the screen in one frame set
+/// the number as a longer press does.
+#[test]
+fn a183_a_tap_within_one_frame_sets_the_number_there() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Display));
+    let scale = |harness: &Harness<'_, Shown<Rec>>| staged(harness).display.interface_scale;
+    let (track, _) = track_of(&mut harness, "Interface scale");
+    tap_track(&mut harness, "Interface scale", track.max);
+    assert_eq!(scale(&harness), 150);
+    tap_track(&mut harness, "Interface scale", track.min);
+    assert_eq!(scale(&harness), 75);
+}
+
 #[test]
 fn a183_a_press_on_the_track_sets_the_number_there() {
     let view = menu_view();

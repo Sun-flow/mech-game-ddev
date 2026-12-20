@@ -9,8 +9,8 @@
 use egui::accesskit::Role;
 use egui::text::LayoutJob;
 use egui::{
-    Align2, Color32, EventFilter, FontFamily, FontId, Id, Key, Modifiers, Painter, Rangef, Rect,
-    Response, RichText, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, WidgetInfo,
+    Align2, Color32, EventFilter, FontFamily, FontId, Id, Key, Modifiers, Painter, PointerButton,
+    Rangef, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, WidgetInfo,
 };
 
 use super::context::ScreenContext;
@@ -220,8 +220,8 @@ impl SliderRange {
 const SLIDER_INSET_POINTS: f32 = 8.0;
 
 /// The width of the column the value is written in, at the slider's right:
-/// room for the longest value, "90° per second".
-const SLIDER_VALUE_POINTS: f32 = 112.0;
+/// room for the longest value, "180° per second".
+const SLIDER_VALUE_POINTS: f32 = 124.0;
 
 /// Between the track and the value's column, in points.
 const SLIDER_GAP_POINTS: f32 = 8.0;
@@ -309,6 +309,14 @@ pub(crate) fn slider(
         {
             set = Some(range.value_near(at.x, track));
         }
+    } else if response.clicked_by(PointerButton::Primary)
+        && let Some(at) = response.interact_pointer_pos()
+        && at.x <= track.max + SLIDER_GAP_POINTS
+    {
+        // A press and its release in one frame, as a tap on a touchpad
+        // sends them: the button is no longer down, and the click says
+        // where it was.
+        set = Some(range.value_near(at.x, track));
     }
     focus::scroll_into_view(&response);
     if ui.is_rect_visible(rect) {
