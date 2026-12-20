@@ -110,16 +110,16 @@ fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Zone> {
     ))
 }
 
-/// The whole number at or below `value`.
+/// The whole number at or below `value` (R6.30).
 fn whole_part(value: Fx) -> i64 {
-    i64::from(value.raw()).div_euclid(i64::from(Fx::ONE.raw()))
+    i64::from(value.floor())
 }
 
-/// R8.34: half of `length`, rounded up to a whole number.
+/// R8.34: half of `length`, rounded up to a whole number. Half of the
+/// whole number at or above `length` (R6.30), rounded up, is the same
+/// number: no whole number lies between a half and its length rounded up.
 fn half_rounded_up(length: Fx) -> i64 {
-    let two = 2 * i64::from(Fx::ONE.raw());
-    let raw = i64::from(length.raw());
-    raw.div_euclid(two) + i64::from(raw.rem_euclid(two) != 0)
+    (i64::from(length.ceil()) + 1).div_euclid(2)
 }
 
 /// The point (`x`, `y`), when both fit an `Fx`.
@@ -169,6 +169,8 @@ fn scan_positions(
 #[cfg(test)]
 mod tests {
     use super::find_position;
+    use super::half_rounded_up;
+    use super::whole_part;
     use crate::draws::Draws;
     use protocol::hash::{MatchId, ai_seed};
     use sim::rules::{MatchState, PlacedPack, PlannedPack, new_match};
@@ -256,6 +258,27 @@ mod tests {
 
     fn draws() -> Draws {
         Draws::for_round(&MATCH, 2, AI)
+    }
+
+    /// Q394: the two whole numbers of R8.34 are taken with `Fx`'s `floor`
+    /// and `ceil` (R6.30) and are the numbers the arithmetic written out
+    /// by hand gave: for every raw value around zero, below it too, and at
+    /// both ends of the type.
+    #[test]
+    fn r8_34_the_whole_numbers_are_those_worked_out_by_hand() {
+        let one = i64::from(Fx::ONE.raw());
+        let near_zero = -5 * 65_536 - 3..=5 * 65_536 + 3;
+        let ends = (i32::MIN..=i32::MIN + 3).chain(i32::MAX - 3..=i32::MAX);
+        for raw in near_zero.chain(ends) {
+            let value = Fx::from_raw(raw);
+            let wide = i64::from(raw);
+            assert_eq!(whole_part(value), wide.div_euclid(one), "{raw}");
+            assert_eq!(
+                half_rounded_up(value),
+                wide.div_euclid(2 * one) + i64::from(wide.rem_euclid(2 * one) != 0),
+                "{raw}"
+            );
+        }
     }
 
     #[test]

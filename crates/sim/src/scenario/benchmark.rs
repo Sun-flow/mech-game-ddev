@@ -204,7 +204,9 @@ pub(super) fn ffa4_3000() -> Scenario {
     let mut state = create_battle(&match_state, ROUND_SEED);
     if let Some(first_seat) = seats.first() {
         let zone = first_seat.deploy_zone;
-        let length = (zone.max.x - zone.min.x).raw() / Fx::ONE.raw();
+        // A zone's length is never below zero, so the whole number at or
+        // below it (R6.30) is the one the division by hand gave.
+        let length = (zone.max.x - zone.min.x).floor();
         // 100 in a zone 1,620 long, as 25 in the 420 of `ffa-5000`.
         let in_a_row = ((length - 2 * FFA_ROW_MARGIN) / FFA_SPACING + 1).max(1) as u32;
         for (seat, turns) in seats.iter().zip(0u8..) {
