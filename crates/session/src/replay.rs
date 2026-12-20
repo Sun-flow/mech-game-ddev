@@ -432,7 +432,7 @@ impl Stepper {
     ) -> CountedAttempt {
         let results: Vec<RoundResult> = boards
             .iter()
-            .map(|(pair, battle)| result_on(pair.as_ref(), battle))
+            .map(|(pair, battle)| result_on(self.state.layout, pair.as_ref(), battle))
             .collect();
         let scores_points = scores_points(self.state.layout);
         let lp_before = self.life_points();
@@ -487,7 +487,7 @@ impl Stepper {
             result: results
                 .into_iter()
                 .next()
-                .unwrap_or_else(|| result_on(None, battle)),
+                .unwrap_or_else(|| result_on(self.state.layout, None, battle)),
             lp,
             points,
             confirmation,

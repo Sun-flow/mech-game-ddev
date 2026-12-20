@@ -24,6 +24,7 @@ use sim::rules::{MatchState, RoundResult, round_result};
 use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot};
 
+use super::points::scores_points;
 use super::round_robin::{board_result, counted_units, create_board, is_round_robin};
 
 /// A board that was fought: who fought on it, and its battle. The pair is
@@ -104,20 +105,29 @@ pub fn create_round_battle(
 }
 
 /// R8.16: the result of a battle that is over, fought on the board of
-/// `pair`: on a round robin's board "that of R8.16 between its two
-/// players", a copy losing nothing (R16.5, R16.8); for the one battle of
-/// every other mode, that of all its players, with the LP losses R8.16
-/// lists.
+/// `pair` in a match on `layout`: on a round robin's board "that of R8.16
+/// between its two players", a copy losing nothing (R16.5, R16.8); for the
+/// one battle of every other mode, that of all its players, with the LP
+/// losses R8.16 lists, or with none in a match played for points, where
+/// "R8.16's LP losses ... do not apply" (R16.3).
 ///
-/// The stepper counts with it, the game's replay shows a board's result
-/// with it as soon as that board is over (R16.7), and the live match takes
-/// each board's result from it, there without the LP losses when the match
-/// is played for points (R16.3).
-pub fn result_on(pair: Option<&PairingBoard>, battle: &BattleState) -> RoundResult {
-    match pair {
+/// The one place a board's result comes from (A175): the live match takes
+/// each board's result from it, the stepper counts with it, and the game's
+/// replay shows a board's result with it as soon as that board is over
+/// (R16.7).
+pub fn result_on(
+    layout: LayoutId,
+    pair: Option<&PairingBoard>,
+    battle: &BattleState,
+) -> RoundResult {
+    let mut result = match pair {
         Some(pair) => board_result(pair, battle),
         None => round_result(battle),
+    };
+    if scores_points(layout) {
+        result.lp_losses.clear();
     }
+    result
 }
 
 /// The units whose statistics a round counts (section 8.8): those of the
