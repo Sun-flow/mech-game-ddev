@@ -28,8 +28,6 @@ A preference stated a second time is marked "(repeated)", and the session propos
 - treemom once merged a pull request in the same minute as a push to its branch, and that commit was left out.
   After any merge, compare `origin/main` with the branch head before assuming everything landed, and never leave a temporary file on a branch that is ready to merge. (2026-12-09)
 - A workflow file added on a branch runs on GitHub's runners when its trigger names that branch, and a running job's log cannot be read through the API. (2026-12-09)
-- CI runs on pull requests only, so `main` itself has no check runs.
-  To see whether `main` is green, read the newest passing pull request run whose head holds the same code. (2026-12-11)
 - A game started from an agent's desktop app on Windows can see a redirected copy of `%APPDATA%`.
   Start it from Explorer or a plain terminal to read the real logs and settings ([final-review.md](deliverables/final-review.md), Results). (2026-12-11)
 - In a shallow clone `python3 context/check.py` reports false commit-order failures.
@@ -67,6 +65,7 @@ A preference stated a second time is marked "(repeated)", and the session propos
   A change to the match file's layout needs a raised version too: the Replays screen (`SPECS.md` 10.16) tells an older file apart only by its version, and lists one of the same version as "Cannot be read" (2026-12-13). (2026-12-11)
 - **Codes that look like IDs.** `check.py` reads a capital letter followed by a number as a definition-of-done ID or a question number anywhere in this folder.
   Playtest entries therefore write severities as `sev1` to `sev4` and testers as `tester-1`; new codes follow that pattern. (2026-12-11)
+  A package's open question has a dot and a second number (`P52.1`), which a definition-of-done `P` item never has; written outside a code span it needs its row ([open-questions/](open-questions/README.md)). (2026-12-20)
 - **A tester's data folder** (`logs/`, `matches/`, `reports/`) and settings file (`SPECS.md` 13.1) are never committed: the settings file holds the display name, the diagnostics file holds network addresses when network diagnostics are on, and a bug can leak more than the spec allows.
   A playtest entry names files by file name only. (2026-12-11)
 - **Pushing for treemom.** GitHub declines a push whose commits carry a private author address.
