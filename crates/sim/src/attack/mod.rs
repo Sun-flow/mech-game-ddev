@@ -5,6 +5,7 @@
 mod area;
 mod attacks;
 mod damage;
+mod evasion;
 mod experience;
 mod instant;
 mod interception;
@@ -17,6 +18,7 @@ pub(crate) use area::hit_enemies_around;
 pub(crate) use attacks::make_attacks;
 pub(crate) use damage::Blow;
 pub(crate) use damage::deal_damage;
+pub(crate) use evasion::evades;
 pub(crate) use instant::shoot_instantly;
 pub(crate) use interception::intercept_rockets;
 pub(crate) use launch::create_projectile;

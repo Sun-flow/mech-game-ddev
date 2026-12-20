@@ -1,7 +1,7 @@
 //! The instant shot (SPECS.md rule R8.11, sub-step 4, "Instant shot").
 
-use super::{Blow, deal_damage};
-use crate::data::{Tech, UnitKind, rule_constants};
+use super::{Blow, deal_damage, evades};
+use crate::data::Tech;
 use crate::num::Fx;
 use crate::projectile::{absorb, nearest_barrier_touched};
 use crate::state::{BattleEvent, BattleState, TickFrame, Unit};
@@ -40,10 +40,7 @@ pub(crate) fn shoot_instantly(
     });
 
     // 2. Evasion: the roll of R8.8.
-    let evades = target.kind == UnitKind::Scout
-        && state.unit_has_tech(target, Tech::Evasion)
-        && state.rng.chance(rule_constants().evasion_chance);
-    if evades {
+    if evades(state, target) {
         frame.events.push(BattleEvent::Dodged {
             unit: target.id,
             projectile: None,

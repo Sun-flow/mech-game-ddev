@@ -3,8 +3,8 @@
 
 use super::delayed_blast::{count_down_delayed_blasts, leave_delayed_blast};
 use super::status::roll_statuses;
-use crate::attack::{Area, Blow, deal_damage, hit_enemies_around};
-use crate::data::{Tech, UnitKind, rule_constants};
+use crate::attack::{Area, Blow, deal_damage, evades, hit_enemies_around};
+use crate::data::{Tech, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, step_towards, within};
 use crate::state::{BattleEvent, BattleState, Projectile, TickFrame, UniformGrid, Unit};
@@ -366,10 +366,7 @@ fn meet_unit(
     // splashes and uses the projectile or its pierce up.
     let unit = state.units[touched.index].clone();
 
-    let evades = unit.kind == UnitKind::Scout
-        && state.unit_has_tech(&unit, Tech::Evasion)
-        && state.rng.chance(rule_constants().evasion_chance);
-    if evades {
+    if evades(state, &unit) {
         projectile.tested.push(unit.id);
         frame.events.push(BattleEvent::Dodged {
             unit: unit.id,
