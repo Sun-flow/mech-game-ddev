@@ -250,28 +250,24 @@ pub struct ValueRange {
     pub min: u32,
     /// The highest value.
     pub max: u32,
-    /// The step between values the settings screen offers.
-    pub step: u32,
     /// The default.
     pub default: u32,
 }
 
 /// The range of a number setting, from the table of section 12.11. The
-/// settings screen and the loader read the same row.
+/// settings screen and the loader read the same row. The row has no step
+/// (Q396): a loaded number keeps any whole value in its range (Q119), and
+/// the steps the Settings screen moves a number by (section 10.9) are the
+/// screen's own.
 pub fn range(setting: NumberSetting) -> ValueRange {
-    let (min, max, step, default) = match setting {
-        NumberSetting::FrameCap => (30, 360, 1, 0),
-        NumberSetting::InterfaceScale => (75, 150, 1, 100),
-        NumberSetting::PanSpeed | NumberSetting::ZoomSpeed => (25, 300, 1, 100),
-        NumberSetting::RotationSpeed => (30, 180, 1, 90),
-        NumberSetting::CameraEasingMs => (0, 300, 1, 100),
+    let (min, max, default) = match setting {
+        NumberSetting::FrameCap => (30, 360, 0),
+        NumberSetting::InterfaceScale => (75, 150, 100),
+        NumberSetting::PanSpeed | NumberSetting::ZoomSpeed => (25, 300, 100),
+        NumberSetting::RotationSpeed => (30, 180, 90),
+        NumberSetting::CameraEasingMs => (0, 300, 100),
     };
-    ValueRange {
-        min,
-        max,
-        step,
-        default,
-    }
+    ValueRange { min, max, default }
 }
 
 /// The longest display name, in characters.
