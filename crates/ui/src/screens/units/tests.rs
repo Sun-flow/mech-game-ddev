@@ -126,7 +126,7 @@ fn section_10_15_the_details_of_the_echo() {
     assert!(shows(&harness, "A slow shot that bursts over an area."));
     assert!(shows(
         &harness,
-        "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only once every two and a half seconds, so fast units that reach it win."
+        "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only three shots every five seconds, so fast units that reach it win."
     ));
     assert_eq!(
         summary(UnitKind::Echo),
@@ -136,7 +136,7 @@ fn section_10_15_the_details_of_the_echo() {
         ("HP", "700"),
         ("Damage", "160"),
         ("Range", "280"),
-        ("Attacks/s", "0.4"),
+        ("Attacks/s", "0.6"),
         ("Move speed", "75"),
         ("Splash radius", "15"),
     ] {

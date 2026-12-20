@@ -389,4 +389,14 @@ Every question treemom has answered, moved here from its file of [open-questions
 | Q379 | The shop's stat block as icons | Approved as built; the Units guide keeps names as lines. | [2026-12-20-playtest-2-readings.md](decisions/2026-12-20-playtest-2-readings.md) |
 | Q380 | Where the Sniper says "instant" | A projectile speed row in every kind's stats; the Sniper's reads "instant". | [2026-12-20-playtest-2-readings.md](decisions/2026-12-20-playtest-2-readings.md) |
 | Q381 | A tech card names one level | Approved as built: the next level to buy, or the level reached. | [2026-12-20-playtest-2-readings.md](decisions/2026-12-20-playtest-2-readings.md) |
+| Q399 | The Echo's worth, -4.6 and -3.1 per 100 gold | Attacks per second 0.4 to 0.6. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
+| Q400 | The Seeder's worth, -7.5 and -4.5 | Left for the playtest; no number changes. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
+| Q401 | Cryo Canisters and Wide Canisters | No change. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
+| Q402 | Twin Launch adds 3 points | Left for the tech redesign pass. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
+| Q403 | The Echo's Range, Hardened Frame and Slow Shells add 0 to 1 point | Left for the tech redesign pass. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
+| Q404 | `dragoon-v-echo`: the Dragoons lose 14% where 15% is asked | No change of its own; it passes with Q399's change. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
+| Q405 | `berserker-v-artillery` wins 20% with the Berserkers on the flank | The check places them in the middle line, behind their Sentinels. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
+| Q408 | `shield-v-ranged` wins 0% | Rewritten: a mixed army with Shields must beat a ranged army where the same gold without Shields does worse. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
+| Q409 | `mixed-even` wins 95% against a band of 35% to 65% | Kept, with a side B that the `mixes` fit rates even with side A. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
+| Q410 | The spread of worth of the first 13 kinds is 1.09 at 2,000 gold | No change. | [2026-12-20-playtest-2-balance.md](decisions/2026-12-20-playtest-2-balance.md) |
 | Q412 | Should the number settings of the Settings screen be sliders, as in the mockup? | Yes, sliders as shown: any whole number by a drag, Left and Right by 1, no step per setting. | [2026-12-20-number-settings-sliders.md](decisions/2026-12-20-number-settings-sliders.md) |

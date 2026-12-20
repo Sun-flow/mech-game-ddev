@@ -247,7 +247,7 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         damage: whole(160),
         range: whole(280),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(2, 5),
+        attacks_per_second: Fx::from_decimal(3, 5),
         projectile: Some(ProjectileKind::Pulse),
         projectile_speed: whole(250),
         move_speed: whole(75),
@@ -318,7 +318,7 @@ mod tests {
             row(UnitKind::Berserker, 1000, 135, 60, 0, (3, 2), None, 0, 130, 15, 15, 0, 0, 0),
             row(UnitKind::Shield, 1300, 60, 100, 0, (1, 2), None, 0, 55, 15, 40, 0, 80, 3500),
             row(UnitKind::Interceptor, 600, 120, 250, 0, (6, 5), Some(Bullet), 450, 100, 10, 0, 0, 0, 0),
-            row(UnitKind::Echo, 700, 160, 280, 0, (2, 5), Some(Pulse), 250, 75, 12, 0, 15, 0, 0),
+            row(UnitKind::Echo, 700, 160, 280, 0, (3, 5), Some(Pulse), 250, 75, 12, 0, 15, 0, 0),
             row(UnitKind::Seeder, 900, 0, 220, 0, (1, 4), Some(Canister), 250, 70, 12, 0, 40, 0, 0),
         ]
     }
@@ -429,7 +429,7 @@ mod tests {
             row(UnitKind::Berserker, 98_304, 1_310_720, 283_989, None, 20250, true, 66, 3000),
             row(UnitKind::Shield, 32_768, 3_932_160, 120_149, None, 3000, true, 150, 2600),
             row(UnitKind::Interceptor, 78_643, 1_638_404, 218_453, Some(983_040), 14400, false, 66, 1800),
-            row(UnitKind::Echo, 26_214, 4_915_275, 163_840, Some(546_133), 6400, false, 100, 1400),
+            row(UnitKind::Echo, 39_322, 3_276_766, 163_840, Some(546_133), 9600, false, 100, 1400),
             row(UnitKind::Seeder, 16_384, 7_864_320, 152_917, Some(546_133), 0, true, 100, 1800),
         ]
     }

@@ -2166,7 +2166,7 @@ Below, two columns:
 | Dragoon | An armoured frontline unit that shoots back. | Dragoons tank like a lighter Sentinel and still fire at medium range. Their armour makes them strong against moderate ranged fire such as Rangers'; heavy hits and Snipers are their problem. Fortify makes them tougher still. |
 | Berserker | Melee that attacks faster the more it is hurt. | Berserkers grow more dangerous as they lose HP and are fastest close to death. Send them into the enemy's line: Lifesteal keeps them going, Unstoppable catches units that run, and Death Throes punishes enemies that kill them up close. |
 | Interceptor | Shoots down rockets; otherwise a moderate ranged unit. | Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell. |
-| Echo | A slow shot that bursts over an area. | Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only once every two and a half seconds, so fast units that reach it win. |
+| Echo | A slow shot that bursts over an area. | Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only three shots every five seconds, so fast units that reach it win. |
 | Seeder | Lays ground that slows, burns or freezes; deals no damage itself. | It fights from the middle of your army, ahead of your long-range units and behind your front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights. |
 | Artillery | Slow rockets with a large splash: crushes clumps, helpless up close. | Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters. |
 | Shield | Projects a barrier that stops shots aimed at the units inside it. | A Shield's barrier absorbs bullets, lasers, rockets and Sniper shots until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves. |
@@ -2274,6 +2274,7 @@ A kind whose projectile is "canister" is ranged and creates no projectile either
 "Instant" and "canister" are not projectile kinds of the battle state (section 6.5), as no projectile has them.
 All values are before techs.
 The numbers changed for the third milestone (A145 to A147, A160 to A166) are recorded with their reasons in section 17.1, the Echo's row (A148) in section 17.4, and the Seeder's (A159) in section 17.9.
+The Echo's attacks per second were 0.4 until treemom's answer to Q399 (A184).
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2290,7 +2291,7 @@ The numbers changed for the third milestone (A145 to A147, A160 to A166) are rec
 | Berserker | 1,000 | 135 | 60 | 0 | 1.5 | none | 0 | 130 | 15 | 15 | 0 | 0 | 0 |
 | Shield | 1,300 | 60 | 100 | 0 | 0.5 | none | 0 | 55 | 15 | 40 | 0 | 80 | 3,500 |
 | Interceptor | 600 | 120 | 250 | 0 | 1.2 | bullet | 450 | 100 | 10 | 0 | 0 | 0 | 0 |
-| Echo | 700 | 160 | 280 | 0 | 0.4 | pulse | 250 | 75 | 12 | 0 | 15 | 0 | 0 |
+| Echo | 700 | 160 | 280 | 0 | 0.6 | pulse | 250 | 75 | 12 | 0 | 15 | 0 | 0 |
 | Seeder | 900 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
 
 ### 12.2 Packs
@@ -2871,7 +2872,7 @@ The nominal interval is 30 divided by the rate; the game uses the raw interval o
 | Berserker | 98,304 | 20 | 1,310,720 | 283,989 | - | 202.5 | 66 | 3,000 |
 | Shield | 32,768 | 60 | 3,932,160 | 120,149 | - | 30 | 150 | 2,600 |
 | Interceptor | 78,643 | 25 | 1,638,404 | 218,453 | 983,040 | 144 | 66 | 1,800 |
-| Echo | 26,214 | 75 | 4,915,275 | 163,840 | 546,133 | 64 | 100 | 1,400 |
+| Echo | 39,322 | 50 | 3,276,766 | 163,840 | 546,133 | 96 | 100 | 1,400 |
 | Seeder | 16,384 | 120 | 7,864,320 | 152,917 | 546,133 (canister) | 0 | 100 | 1,800 |
 
 ### 12.14 The data against the domain rules
@@ -3167,7 +3168,12 @@ A headless command-line program (DV1, DV4):
   It is not run by CI.
   **The counter suite** is the suite file `crates/harness/suites/counters.json`: one matchup for each designed counter, with its band (`context/design/balance-testing.md`).
   For the Echo (section 12.1) it holds `echo-v-chaff` (2 packs of Sentinels and 3 of Echoes against 2 of Sentinels and 6 of Chaff) and `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo side to win at least 65%; and `striker-v-echo`, `dragoon-v-echo` and `berserker-v-echo` (3 packs against 3 packs of Echoes), each needing the first side to win at least 65% while losing at least 15% of its value.
-  Its `berserker-v-artillery` (2 packs of Sentinels and 3 of Berserkers against 2 of Sentinels and 2 of Artillery) places the Berserkers on the flank (Q369, A167).
+  Its `berserker-v-artillery` (2 packs of Sentinels and 3 of Berserkers against 2 of Sentinels and 2 of Artillery) places the Berserkers in the middle line, behind their Sentinels (Q405, A185; they stood on the flank from A167 until then, and no check of the suite uses the flank now); the Berserker side must win at least 65% while losing at least 15% of its value.
+  Its `shield-v-ranged` is two matchups against one ranged army, 2 packs of Sentinels and 5 of Rangers (Q408, A185).
+  In `shield-v-ranged`, 2 packs of Shields in the front line with 2 packs of Strikers and 2 of Rangers behind them must win at least 65% while losing at least 15% of their value.
+  In `shield-v-ranged-without`, the same army with the Shields' 600 gold spent on 3 packs of Sentinels must win at most 50%.
+  A suite file has no band that compares two matchups, so "the same gold without Shields does worse" is held by those two bands, 15 points apart.
+  Its `mixed-even` sets 2 packs of Sentinels, 2 of Strikers and 1 of Artillery against 2 packs of Dragoons, 1 of Strikers, 1 of Rangers and 1 of Artillery, an army that the `mixes` fit rates within 2.0 points of the first (12.0 and 10.6 at 2,000 gold), the only one of ten such armies measured inside the band (Q409, A185; the army is a reading for treemom to confirm); the first side must win between 35% and 65%.
 
 ### 13.6 The benchmark: `mech-bench`
 
@@ -4089,6 +4095,7 @@ Its row of section 12.1:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Echo | 700 | 160 | 280 | 0 | 0.4 | pulse | 250 | 75 | 12 | 0 | 15 | 0 | 0 |
 
+Its attacks per second are 0.6 since treemom's answer to Q399 (A184): section 12.1 holds, and the 0.4 above is the record of its first number.
 The splash radius is treemom's answer to Q354: "15 radius".
 With a fresh pack of 18 Chaff standing 12.5 apart in 3 rows of 6, a burst on a front-row unit reaches 4 of them and one on a middle-row unit 5 (at radius 25 it would be 9 and 11, at 30, 13 and 15).
 
@@ -4114,6 +4121,7 @@ Range, Hardened Frame, High-Caliber and Slow Shells each gain the Echo in their 
   A pulse is a ring of radius 4, never smaller than 3 pixels.
   A delayed blast shows a thin ring at its radius that closes to its centre over the second it waits (with reduced motion: a still ring), then the splash ring of section 12.9.
 - **The Units guide (section 10.15)** gains the Echo: summary "A slow shot that bursts over an area."; how it is played: "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only once every two and a half seconds, so fast units that reach it win."
+  With 0.6 attacks per second (A184) the text of section 10.15 reads "it fires only three shots every five seconds" in place of "it fires only once every two and a half seconds"; the wording is our reading, for treemom to confirm.
   The summaries and texts of the Striker, Ranger, Berserker, Sniper and Chaff are revised with their rules by the packages that change them, and treemom reads them in those pull requests.
 - **The AI (R8.33).** The Echo's category is ranged.
 
@@ -4358,6 +4366,7 @@ Package 51 moved its rules into the sections they belong to: R17.16 First target
   - `balance` places the Echo in the back line with the Ranger and the Seeder in the middle line with the Striker; a pack in a suite file may carry `"level": N`.
   - The counter suite gains: `echo-v-chaff` (2 Sentinel packs and 3 Echo packs against 2 Sentinel packs and 6 Chaff packs) and `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo side to win at least 65%; `striker-v-echo`, `dragoon-v-echo` and `berserker-v-echo` (3 packs against 3 Echo packs), each needing the first side to win at least 65% while losing at least 15% of its value.
   - A pack in a suite file may stand on a flank, beside the lines; the counter `berserker-v-artillery` places its Berserkers there (Q369, A167), as a player rushing Artillery does.
+    Since treemom's answer to Q405 (A185) they stand in the middle line; section 13.5 holds.
   - `mech-harness xp FILE` replays a match file and prints, for each round that counted and each placed pack, one line `xp ROUND SLOT PACK KIND LEVEL XP THRESHOLD` with the values after that round's battle, in slot and purchase order; PACK is the pack's first unit ID.
     Its output is the same on every run.
 - **Golden scenarios (section 13.8)** gain `third-1`: a duel of 4,000 gold a side that fields Echoes with Aftershock, Rangers with Toxin and Pierce, Skirmishers with Incendiary Rounds, a Sniper, Seeders with all five of their own techs, and one level 2 pack on each side.
@@ -4380,7 +4389,7 @@ Their mark is "Third", the third milestone.
 | AC93 | Third | With Starting gold at 100, every client gives each player 300 gold in round 1, and the match file replays to the same digests. | UN25 |
 | AC94 | Third | For a Build screen state with enemy packs known, the first targets of R17.16 equal the targets the battle's units hold after its first tick when the enemy adds no pack; each unit is drawn facing its target. | UI17 |
 | AC95 | Playtest | The info box in the lower right corner shows a pack's level with its diamonds, experience, stats with icons, DPS and projectile speed among them, damage and kills and its techs as tiles; while Level up is hovered or focused each stat a level raises shows its gain as "+N"; a level and a tech level can be bought from it with the mouse and with the keyboard; an opponent's pack shows their techs; a selected pack draws arrowed lines to the packs it aims at. | UI16, UI17 |
-| AC96 | Third | `mech-harness balance` passes the counter checks of section 17.11, and its reports before and after the milestone's numbers are in package 52's pull request. | UN21, UN25 |
+| AC96 | Third | `mech-harness balance` passes the counter checks of sections 13.5 and 17.11, three of them as changed by A185, and its reports before and after the milestone's numbers are in package 52's pull request. | UN21, UN25 |
 | AC97 | Third | A Seeder's canister lands where its target stood when it was fired and lays ground for 60 ticks, 120 with Lingering Ground, within 40 of that point, 50 with Wide Canisters: a unit of either team standing in it moves at half speed; with Incendiary Canisters it loses 20 each 15 ticks it stands there, in one disc or in two; with Cryo Canisters it is frozen for 22 ticks after each 45 ticks it stands there, and neither moves nor attacks while frozen. The Seeder earns no experience and no kill from its own team's units. A unit that stands on a burning ground of 60 ticks for all of its time loses 80, the last 20 on the ground's last tick; a unit whose 45th tick of standing on freezing ground is that ground's last tick is frozen for the full 22 ticks after the ground is gone. | UN26 |
 | AC98 | Third | With seeds chosen by hand from R6.24, a Seeder with three enemies in range fires at the one the draw names, not the nearest; with Twin Launch it fires a second canister at another of them, and one canister when only one enemy is in range. | UN26 |
 
