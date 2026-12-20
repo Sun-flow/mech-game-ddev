@@ -111,10 +111,11 @@ pub fn create_round_battle(
 /// losses R8.16 lists, or with none in a match played for points, where
 /// "R8.16's LP losses ... do not apply" (R16.3).
 ///
-/// The one place a board's result comes from (A175): the live match takes
-/// each board's result from it, the stepper counts with it, and the game's
-/// replay shows a board's result with it as soon as that board is over
-/// (R16.7).
+/// The one place `session` and the game take a board's result from (A175):
+/// the live match takes each board's result from it, the stepper counts
+/// with it, and the game's replay shows a board's result with it as soon as
+/// that board is over (R16.7). The harness's replay works its own out, as
+/// the second opinion it is (Q287).
 pub fn result_on(
     layout: LayoutId,
     pair: Option<&PairingBoard>,
