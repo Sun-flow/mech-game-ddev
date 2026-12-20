@@ -404,7 +404,6 @@ fn section_13_7_a_crowded_zone_is_filled_as_the_sandbox_own_copy_of_r8_34_did() 
         placed_packs += placed.len();
         sum = places_sum(sum, &placed);
     }
-    // 130 packs asked for each seed; 10 find a place.
     // 22 packs asked for each seed; the 10 Snipers find a place.
     assert_eq!(placed_packs, 40);
     assert_eq!(sum, 0x1a47_47b7_75d9_e5fd);

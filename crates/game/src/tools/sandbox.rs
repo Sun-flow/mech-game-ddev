@@ -1,7 +1,8 @@
 //! The sandbox's battle (SPECS.md section 13.7): Run places the packs of the
 //! setup with the AI's placement rule (R8.34), which is `ai`'s own search
-//! (`ai::find_position`, Q395), from one generator seeded with the seed, side 0 first, then side 1, kinds in the order of section 12.1,
-//! leaving out a pack for which the rule finds no place; it applies every
+//! (`ai::find_position`, Q395), from one generator seeded with the seed,
+//! side 0 first, then side 1, kinds in the order of section 12.1, leaving
+//! out a pack for which the rule finds no place; it applies every
 //! checked tech in the order of section 12.3, without gold or the limits of
 //! R8.22; and it creates the battle with the seed as round seed. `game`
 //! shows it through a view it builds itself, with `PlayMode::Sandbox`.
