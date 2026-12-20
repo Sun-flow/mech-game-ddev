@@ -349,9 +349,9 @@ def status_update(status, old, new, date):
     if len(row_re.findall(status)) != 1:
         raise ReleaseError("context/status.md: no single Current release row for %s" % old)
     row = (
-        "| {v} | in the [record](releases/{v}.md): the merge commit of the release pull request, tagged `v{v}` "
+        "| {v} | tagged `v{v}` ([record](releases/{v}.md)) "
         "| Windows, Linux zips on [GitHub Releases]({u}/releases/tag/v{v}) "
-        "| when the release workflow publishes `v{v}`; what changed is in `PATCH_NOTES.md` ({d}) |"
+        "| once published ({d}) |"
     ).format(v=new, u=REPO_URL, d=date)
     status = row_re.sub(lambda _m: row, status)
     status, count = re.subn(r"0\.2\.0 to " + re.escape(old) + r" go", "0.2.0 to %s go" % new, status)

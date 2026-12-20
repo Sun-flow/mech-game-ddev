@@ -40,7 +40,6 @@ How these notes are kept:
 | New | Units | The Sniper's shot is instant: it lands the moment the Sniper fires, with nothing in flight, shown as a thin line in the Sniper's colour. A barrier in the way still stops it, an evading Scout can still dodge it, and it never hits the units between the Sniper and its target. |
 | New | Units | A Ranger's shot passes through the first unit it hits and goes on to the next one, which takes 70% of its damage. |
 | New | Techs | Eleven techs can be bought up to three times for a unit kind: Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius and Fortify. The second and the third purchase each add half of what the first did: Range gives +40, then +20 and +20; Hardened Frame gives 20% more HP, then 10% and 10%. Each purchase costs 200 more than the one before for that kind, as any tech does. Every other tech is still bought once. |
-| Changed | Screens | The card of a tech that has levels keeps its cost and Buy until all three are bought, and only then shows "Owned". |
 | Changed | Techs | The AI opponent buys tech levels too. |
 | Changed | Techs | Pierce lets a Ranger's shot pass through two more units, four in all; it loses 30% of its damage each time it passes through one. |
 

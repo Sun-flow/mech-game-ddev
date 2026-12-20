@@ -177,5 +177,17 @@ class GatherRowsTest(unittest.TestCase):
             release.gather_rows(self.TABLE + "\nA closing line.\n", [("x.md", "| A3 | three |\n")], "t.md")
 
 
+class StatusRowTest(unittest.TestCase):
+    def test_the_new_row_adds_at_most_four_words(self):
+        # status.md is read by every session and has a word limit (check 10);
+        # the release must not push it over.
+        old_row = "| 0.5.0 | `6e2b4b7` ([record](releases/0.5.0.md)) | Windows, Linux zips on [GitHub Releases](u) | yes (2026-12-16) |"
+        status = "x\n" + old_row + "\nWindows builds: 0.2.0 to 0.5.0 go out unsigned\n"
+        new = release.status_update(status, "0.5.0", "0.6.0", "2026-12-20")
+        self.assertIn("| 0.6.0 | tagged `v0.6.0` ([record](releases/0.6.0.md)) |", new)
+        self.assertIn("0.2.0 to 0.6.0 go", new)
+        self.assertLessEqual(len(new.split()) - len(status.split()), 4)
+
+
 if __name__ == "__main__":
     unittest.main()
