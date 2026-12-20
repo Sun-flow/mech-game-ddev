@@ -29,7 +29,7 @@ use settings::{Action, BindError, KeyChord, Settings};
 
 use self::rows::{Kind, Page, Row};
 use crate::base::context::{ScreenContext, text};
-use crate::base::controls::{self, Step, dialog, primary_button, stepper};
+use crate::base::controls::{self, Step, dialog, primary_button, slider, stepper};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{CANCEL, NUMBER, fill, key_label, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
@@ -100,6 +100,7 @@ struct Conflict {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Intent {
     Step(Row, Step),
+    Set(Row, u32),
     Change(Action, usize),
     Clear(Action, usize),
     OpenDataFolder,
@@ -244,6 +245,7 @@ fn carry_out(context: &mut ScreenContext<'_, '_>, state: &mut State, intent: Int
     let requests = &mut context.out.requests;
     match intent {
         Intent::Step(row, step) => row.step(&mut state.staged, app, step),
+        Intent::Set(row, value) => row.set_number(&mut state.staged, value),
         Intent::Change(action, slot) => {
             state.waiting = Some(Waiting {
                 action,
@@ -655,12 +657,30 @@ impl PageDrawer<'_, '_> {
                 )
                 .inner;
             match row.kind() {
-                Kind::Choice | Kind::Number(_) => {
+                Kind::Choice => {
                     let value = row.value_text(self.staged, self.app);
                     let name = text(row_text(row));
                     let (_, step) = stepper(ui, name, Some(label.id), &value, true, control_width);
                     if let Some(step) = step {
                         self.intents.push(Intent::Step(row, step));
+                    }
+                }
+                // Section 10.9 (A183): a number is set on a slider.
+                Kind::Number(range) => {
+                    let words = row.value_text(self.staged, self.app);
+                    let name = text(row_text(row));
+                    let value = row.number(self.staged);
+                    let (_, set) = slider(
+                        ui,
+                        name,
+                        Some(label.id),
+                        &words,
+                        range,
+                        value,
+                        control_width,
+                    );
+                    if let Some(value) = set {
+                        self.intents.push(Intent::Set(row, value));
                     }
                 }
                 Kind::Text(limit) => {

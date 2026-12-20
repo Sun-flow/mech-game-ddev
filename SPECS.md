@@ -1929,6 +1929,9 @@ Opened inside a match, the match keeps running underneath and nothing here can c
 
 **Contents.** A page list at the left: Display, Controls, Interface, Network, Logging.
 The settings of the chosen page, each with its label and current value (section 12.11).
+A number setting (the frame-rate cap, the interface scale, pan speed, zoom speed, rotation speed and camera easing) is a slider: a track with a handle on it, and the value in words at the right, both inside the width the other controls have (A183).
+The track is in the control outline colour, the part left of the handle and the handle itself in the text colour, and a slider with focus has the focus ring around the track and the value.
+Every other setting keeps its box with the value between two arrows.
 "Reset this page" on each page; "Reset everything"; Apply; Back.
 Numbers read "N%", "N° per second", "N ms" and "N fps", and Settings opens on the page it was last left on (Q121).
 
@@ -1968,7 +1971,12 @@ If the saved monitor is gone, the primary monitor is used, or the first one the 
 `display.toggle_fullscreen` switches between windowed and borderless (from exclusive, to windowed) at once, without the keep-or-revert dialog, and saves the mode; it works on every screen, also while a menu is open, but not while a text field has focus, and it does nothing while the dialog "Keep these settings?" is showing, since the display is that dialog's to keep or revert (Q215).
 The lists of monitors and modes are read again when monitors change.
 
-**Controls.** Up and Down in the page list; Tab to a setting; Left and Right change it, and Space or Enter steps it forward (percentages in steps of 1, rotation speed in steps of 10, easing in steps of 10 ms, the frame-rate cap in steps of 10, with "Off" as the step below 30; a value between steps, as the file may hold, goes to the next step in the direction of the change; a choice goes round at its ends and a number stops at them; Q119); Enter on Reset (then confirm), Apply or Back; Escape is Back.
+**Controls.** Up and Down in the page list; Tab to a setting.
+On a box with two arrows, Left and Right change the value, Space or Enter steps it forward, and it goes round at its ends.
+On a slider, a press on the track or a drag along it sets the whole number whose place on the track is nearest to the pointer, the lowest number at the left end and the highest at the right; Left and Right change the number by 1, again and again while the key is held, and stop at the ends; Space and Enter do nothing there (A183).
+The frame-rate cap's slider has "Off" as its left end, one place below 30.
+No number setting has a step of its own: before A183 the percentages moved in steps of 1 and the other numbers in steps of 10 (Q119).
+Enter on Reset (then confirm), Apply or Back; Escape is Back.
 
 ### 10.10 Escape menu
 
@@ -2769,7 +2777,7 @@ A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they
 | Display | Resolution and refresh rate (exclusive only) | the modes the monitor reports | the monitor's current mode | yes |
 | Display | Vertical sync | on, off | on | yes |
 | Display | Frame-rate cap | off, or 30 to 360 | off | yes |
-| Display | Interface scale | 75% to 150% in steps of 1% (Q119; A156) | 100% | yes |
+| Display | Interface scale | 75% to 150% (Q119; A156) | 100% | yes |
 | Controls | Key bindings | section 12.10 | section 12.10 | yes |
 | Controls | Pan speed | 25% to 300% | 100% | yes |
 | Controls | Zoom speed | 25% to 300% | 100% | yes |

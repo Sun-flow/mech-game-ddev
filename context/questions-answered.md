@@ -389,3 +389,4 @@ Every question treemom has answered, moved here from [open-questions.md](open-qu
 | Q379 | The shop's stat block as icons | Approved as built; the Units guide keeps names as lines. | [2026-12-20-playtest-2-readings.md](decisions/2026-12-20-playtest-2-readings.md) |
 | Q380 | Where the Sniper says "instant" | A projectile speed row in every kind's stats; the Sniper's reads "instant". | [2026-12-20-playtest-2-readings.md](decisions/2026-12-20-playtest-2-readings.md) |
 | Q381 | A tech card names one level | Approved as built: the next level to buy, or the level reached. | [2026-12-20-playtest-2-readings.md](decisions/2026-12-20-playtest-2-readings.md) |
+| Q412 | Should the number settings of the Settings screen be sliders, as in the mockup? | Yes, sliders as shown: any whole number by a drag, Left and Right by 1, no step per setting. | [2026-12-20-number-settings-sliders.md](decisions/2026-12-20-number-settings-sliders.md) |

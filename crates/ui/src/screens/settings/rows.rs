@@ -9,7 +9,7 @@ use settings::values::{NumberSetting, range};
 use settings::{DiagLevel, DisplayMode, EventLevel, HealthBars, Settings, TeamPatterns};
 
 use crate::base::context::text as words;
-use crate::base::controls::{Step, step_choice};
+use crate::base::controls::{SliderRange, Step, step_choice};
 use crate::base::pieces::{MAX_NAME_CHARS, NUMBER, fill};
 use crate::base::text::TextEntry;
 use crate::frame::{AppStatus, Monitor, VideoMode};
@@ -101,27 +101,12 @@ pub(crate) enum Row {
 pub(crate) enum Kind {
     /// One of a list of values, stepped through with Left, Right and Space.
     Choice,
-    /// A number with a range and a step.
-    Number(NumberSpec),
+    /// A whole number of a range, set on a slider (A183).
+    Number(SliderRange),
     /// Text typed in a field, at most this many characters.
     Text(usize),
     /// The key-binding list.
     Bindings,
-}
-
-/// The numbers a number row offers (section 10.9: rotation speed in steps of
-/// 10, easing in steps of 10 ms, the frame-rate cap in steps of 10, with
-/// "Off" as the step below 30; percentages step by 1, treemom's answer).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub(crate) struct NumberSpec {
-    /// The lowest number.
-    pub min: u32,
-    /// The highest number.
-    pub max: u32,
-    /// The step between numbers.
-    pub step: u32,
-    /// Whether 0, "Off", is the step below the lowest number.
-    pub off_below: bool,
 }
 
 /// Where one value lives in the settings: how it is read and how it is
@@ -208,8 +193,8 @@ enum Value {
     Bindings,
     /// Off or on.
     Flag(Place<bool>),
-    /// A number with its range and step.
-    Number(Place<u32>, NumberSpec),
+    /// A number with its range.
+    Number(Place<u32>, SliderRange),
     /// Text of at most this many characters.
     Text(Place<String>, usize),
     /// One of a fixed list of values.
@@ -279,15 +264,16 @@ impl Row {
     /// Where the row's value lives in the settings and how it is offered:
     /// the one table every question about a row's value is answered from.
     fn value(self) -> Value {
-        let number = |place, setting, step, off_below| {
+        // Section 10.9 (A183): no number has a step of its own, and the
+        // frame-rate cap alone has "Off" below its lowest number.
+        let number = |place, setting| {
             let range = range(setting);
             Value::Number(
                 place,
-                NumberSpec {
+                SliderRange {
                     min: range.min,
                     max: range.max,
-                    step,
-                    off_below,
+                    off_below: setting == NumberSetting::FrameCap,
                 },
             )
         };
@@ -296,38 +282,22 @@ impl Row {
             Row::Monitor => Value::Monitor,
             Row::Resolution => Value::Resolution,
             Row::Vsync => Value::Flag(place!(display.vsync)),
-            Row::FrameCap => number(place!(display.frame_cap), NumberSetting::FrameCap, 10, true),
+            Row::FrameCap => number(place!(display.frame_cap), NumberSetting::FrameCap),
             Row::InterfaceScale => number(
                 place!(display.interface_scale),
                 NumberSetting::InterfaceScale,
-                1,
-                false,
             ),
             Row::Bindings => Value::Bindings,
-            Row::PanSpeed => number(
-                place!(controls.pan_speed),
-                NumberSetting::PanSpeed,
-                1,
-                false,
-            ),
-            Row::ZoomSpeed => number(
-                place!(controls.zoom_speed),
-                NumberSetting::ZoomSpeed,
-                1,
-                false,
-            ),
+            Row::PanSpeed => number(place!(controls.pan_speed), NumberSetting::PanSpeed),
+            Row::ZoomSpeed => number(place!(controls.zoom_speed), NumberSetting::ZoomSpeed),
             Row::RotationSpeed => number(
                 place!(controls.rotation_speed),
                 NumberSetting::RotationSpeed,
-                10,
-                false,
             ),
             Row::EdgeScrolling => Value::Flag(place!(controls.edge_scrolling)),
             Row::CameraEasing => number(
                 place!(controls.camera_easing_ms),
                 NumberSetting::CameraEasingMs,
-                10,
-                false,
             ),
             Row::ArrowsMovePacks => Value::Flag(place!(controls.arrows_move_packs)),
             Row::ReducedMotion => Value::Flag(place!(interface.reduced_motion)),
@@ -418,10 +388,11 @@ impl Row {
         }
     }
 
-    /// Sets the row's number in `settings`, for a number row.
-    fn set_number(self, settings: &mut Settings, value: u32) {
-        if let Value::Number(place, _) = self.value() {
-            *(place.get_mut)(settings) = value;
+    /// Sets the row's number in `settings`, for a number row: `value`, or
+    /// the nearest number the row's slider has a place for.
+    pub(crate) fn set_number(self, settings: &mut Settings, value: u32) {
+        if let Value::Number(place, range) = self.value() {
+            *(place.get_mut)(settings) = range.value_at(range.place_of(value));
         }
     }
 
@@ -433,9 +404,9 @@ impl Row {
         }
     }
 
-    /// Moves the row's value one step in `settings`: the next or previous
-    /// choice, going round at either end, or the next or previous number,
-    /// stopping at either end. Text and the bindings are not stepped.
+    /// Moves a choice row's value one step in `settings`: the next or
+    /// previous choice, going round at either end. A number is set on its
+    /// slider ([`Row::set_number`]); text and the bindings are not stepped.
     pub(crate) fn step(self, settings: &mut Settings, app: &AppStatus<'_>, step: Step) {
         match self.kind() {
             Kind::Choice => {
@@ -443,11 +414,7 @@ impl Row {
                 let index = self.choice_index(settings, app);
                 self.set_choice(settings, app, step_choice(index, count, step));
             }
-            Kind::Number(spec) => {
-                let value = step_number(spec, self.number(settings), step);
-                self.set_number(settings, value);
-            }
-            Kind::Text(_) | Kind::Bindings => {}
+            Kind::Number(_) | Kind::Text(_) | Kind::Bindings => {}
         }
     }
 
@@ -650,39 +617,6 @@ pub(crate) fn video_mode_text(mode: &VideoMode) -> String {
             ("R", &hertz),
         ],
     )
-}
-
-/// The number one step from `value`: the next multiple of the step above or
-/// below it, kept inside the range; below the lowest number, "Off" (0)
-/// where the row has it, and from "Off" forward the lowest number.
-pub(crate) fn step_number(spec: NumberSpec, value: u32, step: Step) -> u32 {
-    let NumberSpec {
-        min,
-        max,
-        step: size,
-        off_below,
-    } = spec;
-    let size = size.max(1);
-    match step {
-        Step::Forward => {
-            if off_below && value < min {
-                return min;
-            }
-            let next = (value / size + 1) * size;
-            next.clamp(min, max)
-        }
-        Step::Back => {
-            if off_below && value <= min {
-                return 0;
-            }
-            let below = if value.is_multiple_of(size) {
-                value.saturating_sub(size)
-            } else {
-                value - value % size
-            };
-            below.clamp(min, max)
-        }
-    }
 }
 
 /// A number as its row shows it: "100%", "90° per second", "100 ms", "Off"
