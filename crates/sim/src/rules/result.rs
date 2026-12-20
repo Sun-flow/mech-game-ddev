@@ -5,7 +5,7 @@ use super::experience::record_experience;
 use super::{MatchState, StatTotals};
 use crate::data::{UnitKind, pack};
 use crate::num::{Slot, TeamId};
-use crate::state::{BattlePlayer, BattleState, Unit};
+use crate::state::{BattlePlayer, BattleState, TeamsLeft, Unit, teams_left};
 
 /// How a round ended (R8.16). The event log writes `win`, `draw` and
 /// `timeout` (section 13.2).
@@ -68,19 +68,19 @@ pub enum MatchDecision {
 
 /// R8.16: the round result of a battle that is over.
 pub fn round_result(battle: &BattleState) -> RoundResult {
-    match teams_with_a_living_unit(&battle.units).as_slice() {
-        [] => RoundResult {
+    match battle.living_teams() {
+        TeamsLeft::None => RoundResult {
             outcome: RoundOutcome::Draw,
             winner_team: None,
             lp_losses: lp_losses(battle, |_| 0),
         },
-        [winner] => {
-            let survivors_value = living_units_value(&battle.units, *winner);
+        TeamsLeft::One(winner) => {
+            let survivors_value = living_units_value(&battle.units, winner);
             RoundResult {
                 outcome: RoundOutcome::Win,
-                winner_team: Some(*winner),
+                winner_team: Some(winner),
                 lp_losses: lp_losses(battle, |player| {
-                    if player.team == *winner {
+                    if player.team == winner {
                         0
                     } else {
                         survivors_value
@@ -88,7 +88,7 @@ pub fn round_result(battle: &BattleState) -> RoundResult {
                 }),
             }
         }
-        _ => RoundResult {
+        TeamsLeft::Several => RoundResult {
             outcome: RoundOutcome::Timeout,
             winner_team: None,
             lp_losses: lp_losses(battle, |player| {
@@ -96,18 +96,6 @@ pub fn round_result(battle: &BattleState) -> RoundResult {
             }),
         },
     }
-}
-
-/// The teams that have a living unit, in ascending order, each once.
-fn teams_with_a_living_unit(units: &[Unit]) -> Vec<TeamId> {
-    let mut teams: Vec<TeamId> = units
-        .iter()
-        .filter(|unit| unit.alive)
-        .map(|unit| unit.team)
-        .collect();
-    teams.sort_unstable();
-    teams.dedup();
-    teams
 }
 
 /// What every player of the battle loses, in the battle's order of players
@@ -195,15 +183,15 @@ fn add_unit_statistics(totals: &mut StatTotals, unit: &Unit) {
 
 /// R8.30: whether the match is decided.
 pub fn match_decision(state: &MatchState) -> MatchDecision {
-    let mut teams_still_in = state
+    let teams_still_in = state
         .players
         .iter()
         .filter(|player| !player.out)
         .map(|player| player.team);
-    match teams_still_in.next() {
-        None => MatchDecision::Draw,
-        Some(team) if teams_still_in.all(|other| other == team) => MatchDecision::Won(team),
-        Some(_) => MatchDecision::Undecided,
+    match teams_left(teams_still_in) {
+        TeamsLeft::None => MatchDecision::Draw,
+        TeamsLeft::One(team) => MatchDecision::Won(team),
+        TeamsLeft::Several => MatchDecision::Undecided,
     }
 }
 

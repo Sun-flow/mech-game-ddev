@@ -402,6 +402,30 @@ pub struct FieldCell {
     pub label: UnitId,
 }
 
+/// How many teams are left among those a rule looks at: the teams with a
+/// living unit in a battle (R8.15, R8.16), or those with a player who is
+/// not out in a match (R8.30).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum TeamsLeft {
+    /// No team.
+    None,
+    /// Exactly this team.
+    One(TeamId),
+    /// Two or more teams.
+    Several,
+}
+
+/// How many different teams `teams` names, which may name a team many
+/// times. It stops reading at the first team that differs from the first.
+/// The end of a battle, the round result and the end of the match ask it.
+pub(crate) fn teams_left(mut teams: impl Iterator<Item = TeamId>) -> TeamsLeft {
+    match teams.next() {
+        None => TeamsLeft::None,
+        Some(first) if teams.any(|team| team != first) => TeamsLeft::Several,
+        Some(first) => TeamsLeft::One(first),
+    }
+}
+
 impl BattlePlayer {
     /// R17.7: the player's effective stats of `kind` at `level`: the
     /// header's at level 1, and the row of `levelled` above it. A level
@@ -474,6 +498,16 @@ impl BattleState {
             .map(|stats| stats.radius)
             .max()
             .unwrap_or(Fx::ZERO)
+    }
+
+    /// How many teams have a living unit (R8.15, R8.16).
+    pub(crate) fn living_teams(&self) -> TeamsLeft {
+        teams_left(
+            self.units
+                .iter()
+                .filter(|unit| unit.alive)
+                .map(|unit| unit.team),
+        )
     }
 
     /// Whether the player in `slot` owns `tech` for `kind`.
