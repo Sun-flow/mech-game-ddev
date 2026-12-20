@@ -170,16 +170,72 @@ fn section_13_5_the_counter_suite_holds_the_echo_checks() {
     }
 }
 
-/// Section 13.5 (Q369, A167): "the counter `berserker-v-artillery` places
-/// its Berserkers there", on the flank.
+/// Section 13.5 (Q405, A177): "Its `berserker-v-artillery` (2 packs of
+/// Sentinels and 3 of Berserkers against 2 of Sentinels and 2 of Artillery)
+/// places the Berserkers in the middle line, behind their Sentinels", and
+/// "the Berserker side must win at least 65% while losing at least 15% of
+/// its value".
 #[test]
-fn section_13_5_berserker_v_artillery_places_its_berserkers_on_the_flank() {
+fn section_13_5_berserker_v_artillery_places_its_berserkers_in_the_middle_line() {
     use serde_json::json;
     let matchup = counter("berserker-v-artillery");
     assert_eq!(
-        matchup["a"]["packs"],
-        json!([["Sentinel", 2], {"kind": "Berserker", "count": 3, "flank": true}])
+        matchup["a"],
+        json!({"packs": [["Sentinel", 2], ["Berserker", 3]], "lines": [["Berserker", 1]]})
     );
+    assert_eq!(
+        matchup["b"],
+        json!({"packs": [["Sentinel", 2], ["Artillery", 2]]})
+    );
+    assert_eq!(
+        matchup["expect"],
+        json!({"a_win_min": 65, "a_lost_min": 15})
+    );
+}
+
+/// Section 13.5 (Q408, A177): "`shield-v-ranged` is two matchups against one
+/// ranged army, 2 packs of Sentinels and 5 of Rangers": 2 packs of Shields
+/// in the front line with 2 of Strikers and 2 of Rangers "must win at least
+/// 65% while losing at least 15% of their value", and "the same army with
+/// the Shields' 600 gold spent on 3 packs of Sentinels must win at most
+/// 50%".
+#[test]
+fn section_13_5_shield_v_ranged_is_the_same_army_with_and_without_shields() {
+    use serde_json::json;
+    let ranged = json!({"packs": [["Sentinel", 2], ["Ranger", 5]]});
+    let with = counter("shield-v-ranged");
+    assert_eq!(
+        with["a"],
+        json!({"packs": [["Shield", 2], ["Striker", 2], ["Ranger", 2]], "lines": [["Shield", 0]]})
+    );
+    assert_eq!(with["b"], ranged);
+    assert_eq!(with["expect"], json!({"a_win_min": 65, "a_lost_min": 15}));
+    let without = counter("shield-v-ranged-without");
+    assert_eq!(
+        without["a"],
+        json!({"packs": [["Sentinel", 3], ["Striker", 2], ["Ranger", 2]]})
+    );
+    assert_eq!(without["b"], ranged);
+    assert_eq!(without["expect"], json!({"a_win_max": 50}));
+}
+
+/// Section 13.5 (Q409, A177): "`mixed-even` sets 2 packs of Sentinels, 2 of
+/// Strikers and 1 of Artillery against 2 packs of Dragoons, 1 of Strikers,
+/// 1 of Rangers and 1 of Artillery"; "the first side must win between 35%
+/// and 65%".
+#[test]
+fn section_13_5_mixed_even_sets_two_armies_the_fit_rates_even() {
+    use serde_json::json;
+    let matchup = counter("mixed-even");
+    assert_eq!(
+        matchup["a"],
+        json!({"packs": [["Sentinel", 2], ["Striker", 2], ["Artillery", 1]]})
+    );
+    assert_eq!(
+        matchup["b"],
+        json!({"packs": [["Dragoon", 2], ["Striker", 1], ["Ranger", 1], ["Artillery", 1]]})
+    );
+    assert_eq!(matchup["expect"], json!({"a_win_min": 35, "a_win_max": 65}));
 }
 
 /// Section 13.5: a suite file with a levelled pack and a pack on the flank
