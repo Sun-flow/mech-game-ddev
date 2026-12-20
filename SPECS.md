@@ -3835,6 +3835,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
   In a free-for-all and a round robin, a player who is in the match and has no plan in a round's list is out from the start of that round: a player out before the round's commitments reveals no plan (a duel's file ends in the round a player goes out).
   A plan revealed by a player who went out after committing stays applied, and the attempt's `out` puts them out.
   A player whose plan is not valid is out as the replay applies the round's plans (R7.11), and the round's attempts are replayed without them, as the live match fought them (A176); a round whose reveal ended the match holds no attempt.
+  A replay judges a plan by its bytes alone, as the file holds no commitment: a plan that was invalid only because it did not match its commitment, and whose bytes are a valid plan, is applied, and that round's battles can then differ from the match's (Q399).
   A round robin's pairs are those of the round's `pairs`; a replay works none out.
   Before a replay creates an attempt's battle or boards, it puts out every player of that attempt's `out` who is not out yet: their plans stay applied, they have no units (R8.14), and in a round robin a copy of them is still their army as it stood (R16.6).
   After the last round it puts out every player of `out_at_end`.
