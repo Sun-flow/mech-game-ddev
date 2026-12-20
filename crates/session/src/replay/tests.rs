@@ -558,9 +558,11 @@ fn r7_9_the_battle_of_an_attempt_is_created_from_the_plans_and_the_seed_of_their
     }
 }
 
-/// R7.11: a player whose plan is not valid is out. Section 13.3: the
-/// battle of such a round is not run. A plan of a player who is out is not
-/// looked at afterwards.
+/// R7.11: a player whose plan is not valid is out; "if that leaves one
+/// team in the match, as in a duel, that team wins ...; either way the
+/// battle is not run". Section 13.3: such a round has no attempt, and one
+/// a file holds all the same is not replayed. A plan of a player who is
+/// out is not looked at afterwards.
 #[test]
 fn r7_11_a_plan_that_is_not_valid_puts_its_player_out_and_the_round_has_no_battle() {
     let mut round_1 = duel_round(vec![attempt(0, AttemptStatus::Verified)]);
@@ -586,6 +588,43 @@ fn r7_11_a_plan_that_is_not_valid_puts_its_player_out_and_the_round_has_no_battl
     // 0's Sniper pack of round 1 cannot be placed a second time.
     let begun = stepper.begin_round(&file.rounds[1]).expect("round 2");
     assert_eq!(begun.forfeits, [Slot(0)]);
+}
+
+/// R7.11 with three or more players (A176): "the round goes on without the
+/// players who forfeited ...: after a build phase Battle n follows as after
+/// any reveal, with no units of a player who forfeited (R8.14) and its
+/// seeds made from the nonces of the plans that passed". Section 16.9: "the
+/// round's attempts are replayed without them, as the live match fought
+/// them".
+#[test]
+fn r7_11_a_round_of_a_free_for_all_is_replayed_without_the_player_of_a_plan_that_is_not_valid() {
+    let mut round = FileRound {
+        plans: (0..4)
+            .map(|slot| revealed(slot, 1, &plan_of(LayoutId::Ffa4, slot, true)))
+            .collect(),
+        ..sniper_round(LayoutId::Ffa4, 0..4)
+    };
+    round.plans[2].plan = vec![0xFF; 3];
+    let file = file_on(LayoutId::Ffa4, Vec::new(), vec![round]);
+    let mut stepper = Stepper::start(&file, None).expect("a free-for-all");
+    let begun = stepper.begin_round(&file.rounds[0]).expect("round 1");
+    assert_eq!(begun.forfeits, [Slot(2)]);
+    assert_eq!(slots_out(&stepper), [2]);
+    assert_eq!(
+        begun.nonces,
+        Some(vec![
+            (Slot(0), nonce(0, 1)),
+            (Slot(1), nonce(1, 1)),
+            (Slot(3), nonce(3, 1)),
+        ])
+    );
+    let run = stepper
+        .battle(&begun, &file.rounds[0].attempts[0])
+        .expect("the round's battle");
+    let seed = round_seed(&MATCH, 1, 0, &[nonce(0, 1), nonce(1, 1), nonce(3, 1)]);
+    assert_eq!(run.battle(), &create_battle(stepper.state(), seed));
+    let owners: Vec<Slot> = run.battle().units.iter().map(|unit| unit.owner).collect();
+    assert_eq!(owners, [Slot(0), Slot(1), Slot(3)]);
 }
 
 /// Section 16.9: "In a free-for-all and a round robin, a player who is in

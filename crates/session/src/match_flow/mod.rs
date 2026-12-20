@@ -70,6 +70,7 @@ pub(crate) use flow::boards_created_from;
 pub(crate) use flow::confirmation_of;
 pub(crate) use flow::context;
 pub(crate) use flow::first_phase_awaited;
+pub(crate) use flow::gone_players_forfeit;
 pub(crate) use flow::has_person;
 pub(crate) use flow::lobby_state;
 pub(crate) use flow::match_id;

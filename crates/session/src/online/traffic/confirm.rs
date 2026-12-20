@@ -10,7 +10,7 @@ use sim::Slot;
 
 use super::post;
 use crate::match_flow;
-use crate::match_flow::{MatchSnap, snapshot};
+use crate::match_flow::{MatchSnap, Step, snapshot};
 use crate::online::state::{Battle, BoardDigests, Online};
 use crate::report::ReportRequest;
 use crate::session::Session;
@@ -93,18 +93,40 @@ fn compare_received(battle: &mut Battle, match_id: MatchId, session: &mut Sessio
     }
 }
 
+/// R7.13 with three or more players: the other people still in the match
+/// who are gone before their `last` digest arrived, in a round robin
+/// before the one of every board, in slot order. Each "forfeits at once, as
+/// a player who surrenders in Battle is out at once", so that no round is
+/// "not confirmed" there (A177). A duel has none: its round is not
+/// confirmed, and that player forfeits when the Result screen ends.
+///
+/// Whether a `last` digest arrived before its player was gone is the same
+/// on every client: the host relays both, in one order.
+fn absent(battle: &Battle, snap: &MatchSnap) -> Vec<Slot> {
+    let in_battle = matches!(snap.step, Step::Battle { .. } | Step::Result { .. });
+    if !in_battle || snap.players.len() <= 2 || battle.settled {
+        return Vec::new();
+    }
+    snap.others_in()
+        .filter(|player| player.gone && !battle.has_last(player.slot, &snap.boards))
+        .map(|player| player.slot)
+        .collect()
+}
+
 /// Section 7.5: how the confirmation of the local battle ended, once that
 /// is final: every other player still in the match either sent their
 /// `last` digest or is gone.
 ///
 /// - Verified: every digest of every other player equals the local one.
 /// - Not verified (R7.12): a digest differed or had no counterpart.
-/// - Not confirmed (R7.13): a player was gone before their `last` digest
-///   arrived, "also ... if that player's earlier digests had differed
-///   (there is nobody left to replay with)".
+/// - Not confirmed (R7.13): the other player of a duel was gone before
+///   their `last` digest arrived, "also ... if that player's earlier
+///   digests had differed (there is nobody left to replay with)".
 ///
-/// With more than two players a difference with a player who is still
-/// there outweighs a player who is gone: that round can be replayed.
+/// With three or more players nobody is gone before their `last` digest
+/// here: such a player has forfeited ([`absent`]), is out, and is not
+/// compared with, so the round is verified or not "by the digests of the
+/// players still in the match" (R7.13).
 ///
 /// In a round robin the local battle is over when every board is, a
 /// player's `last` digest is one per board, and "a round is verified only
@@ -134,11 +156,12 @@ fn status(battle: &Battle, snap: &MatchSnap) -> Option<AttemptStatus> {
 }
 
 /// Compares what can be compared and, when the confirmation of the local
-/// battle is final, tells the match flow (section 7.5). A round in which a
-/// digest differed gets its mismatch report (section 13.4): in a round
-/// robin "one report is written for each board that differs" (section
-/// 16.9). `true` when the flow was told, so that what follows from it is
-/// looked at again.
+/// battle is final, tells the match flow (section 7.5). Before that, with
+/// three or more players, a player gone before their `last` digest arrived
+/// forfeits (R7.13). A round in which a digest differed gets its mismatch
+/// report (section 13.4): in a round robin "one report is written for each
+/// board that differs" (section 16.9). `true` when the flow was told, so
+/// that what follows from it is looked at again.
 pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
     let Some(watch) = &mut online.watch else {
         return false;
@@ -150,6 +173,14 @@ pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
     let battle = &mut watch.battle;
     if snap.current() != Some((battle.round, battle.attempt)) {
         return false;
+    }
+    let absent = absent(battle, &snap);
+    if !absent.is_empty() {
+        // The match may be over with this, or go on with them out: either
+        // way it is read again before anything is compared.
+        battle.note_forfeited(&absent);
+        match_flow::gone_players_forfeit(session, &absent);
+        return true;
     }
     compare_received(battle, match_id, session);
     if battle.settled {
@@ -170,9 +201,11 @@ pub(super) fn step(online: &mut Online, session: &mut Session) -> bool {
 /// Section 13.4: asks for the mismatch report of each board of `battle` on
 /// which a digest of another player still in the match differed, in board
 /// order, and writes its `mismatch` event: in a round robin "one report is
-/// written for each board that differs" (section 16.9). R7.12 and R7.13:
-/// "the mismatch report is still written" when a player whose digests had
-/// differed is gone.
+/// written for each board that differs" (section 16.9). R7.13: "the
+/// mismatch report and the `mismatch` event are still written" when a
+/// player whose digests had differed is gone, in a duel, and with three or
+/// more players for one who forfeited in this battle for being gone,
+/// though the round is judged without them.
 ///
 /// `created_from` is what a round robin's re-run is handed
 /// ([`match_flow::boards_created_from`]), read before the flow was told
@@ -188,7 +221,11 @@ fn request_reports(
     let mut differing: Vec<&BoardDigests> = battle
         .boards
         .iter()
-        .filter(|board| snap.others_in().any(|player| board.differed(player.slot)))
+        .filter(|board| {
+            let others_in = snap.others_in().map(|player| player.slot);
+            let mut compared = others_in.chain(battle.forfeited().iter().copied());
+            compared.any(|slot| board.differed(slot))
+        })
         .collect();
     differing.sort_by_key(|board| board.board);
     for board in differing {
