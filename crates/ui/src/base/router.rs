@@ -36,6 +36,7 @@ use protocol::feedback::FeedbackScreen;
 use session::Command;
 use session::view::{Place, PlayMode};
 use settings::Action;
+use settings::Settings;
 
 use super::context::{ScreenContext, ScreenRequest};
 use super::pieces::{ChatState, Looks, show_chat, show_docked_chat};
@@ -122,6 +123,19 @@ impl Ui {
         Ui::default()
     }
 
+    /// Section 10.1, "The first frame" (A180): puts the theme and the
+    /// interface scale of `settings` on `ctx`. `game` calls it before it
+    /// begins each of the library's passes, so the first frame is already
+    /// laid out with the theme and at the player's scale; the library takes
+    /// a new scale only when a pass begins. It changes nothing when `ctx`
+    /// already holds both.
+    pub fn prepare(ctx: &egui::Context, settings: &Settings) {
+        if !theme::is_applied(ctx) {
+            theme::apply(ctx);
+        }
+        scale::apply(ctx, settings.display.interface_scale);
+    }
+
     /// Section 5.4, step 5: one frame of the interface, drawn into `ctx`
     /// between the caller's begin and end of the library's frame. It shows
     /// the screen of the view's place (`Screen::for_place`), with Settings,
@@ -139,7 +153,11 @@ impl Ui {
     pub(crate) fn frame_in(&mut self, ui: &mut egui::Ui, input: &UiInput<'_>) -> UiOutput {
         let ctx = ui.ctx().clone();
         if !theme::is_applied(&ctx) {
+            // The caller did not call `prepare`: the pass has begun under
+            // the library's own style, which `ui` holds a copy of, so the
+            // theme is put on both and this pass is drawn with it (A180).
             theme::apply(&ctx);
+            ui.set_style(ctx.global_style());
         }
         scale::apply(&ctx, input.settings.display.interface_scale);
 

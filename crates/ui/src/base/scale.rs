@@ -58,10 +58,11 @@ pub(crate) fn zoom(scale_percent: u32) -> f32 {
 }
 
 /// Sets the interface scale on the context: its zoom factor, which the
-/// library applies from the next frame. Nothing changes when it already
-/// holds this scale. The router calls it each frame with the setting in
-/// effect, so a changed scale takes effect at once after Apply (section
-/// 10.9).
+/// library applies when its next pass begins. Nothing changes when it
+/// already holds this scale. [`Ui::prepare`](super::router::Ui::prepare)
+/// calls it before each pass and the router in each frame, with the
+/// setting in effect, so a changed scale takes effect at once after Apply
+/// (section 10.9).
 pub(crate) fn apply(ctx: &egui::Context, scale_percent: u32) {
     let zoom = zoom(scale_percent);
     if ctx.zoom_factor() != zoom {

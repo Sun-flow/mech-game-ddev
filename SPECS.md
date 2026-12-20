@@ -1610,6 +1610,11 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
   Game over keeps its own wording (section 10.8).
 - **Menus block input (W6).** While a menu or dialog is open, no key or click reaches the game or the camera.
   Escape closes it and returns focus to the control that opened it.
+- **Dialogs (A179).** Every dialog, whatever its buttons, follows one rule.
+  Each time it opens, keyboard focus is on its safe button, the one Escape answers (Cancel, Revert, "Keep editing"), also when the dialog before it went away with no answer, as "Keep these settings?" does when its countdown runs out.
+  Its buttons stand on one line and wrap onto the next where the dialog is not wide enough for them.
+- **Icon buttons (A181).** An icon button that stays pressed in (Mute while that player is muted, the Units icon while the guide is open) is drawn in the background colour with a full outline in the text colour, so the state does not rest on colour (W4).
+- **The first frame (A180).** The theme of section 12.12 and the interface scale of the settings are in force from the first frame the game draws: no frame shows the interface library's own text sizes, spacing or colours, or the interface at another scale.
 - **Names.** Another player's display name is shown as received, with control characters removed; it is never longer than 24 characters (R7.3).
   Before a name is known the seat shows "Player" and the slot number plus 1.
 
@@ -1856,7 +1861,7 @@ With reduced motion on, splash rings, death marks and hit flashes are not drawn,
 
 ### 10.7 Round result
 
-**Contents.** A panel in the centre of the screen: "Round n result"; the headline: "NAME wins the round" with the swatch, or "Draw", or "Time ran out: draw"; for each player a line with name, LP before, the change, LP after, and for the loser "survivors worth X"; on a timeout each line shows "N enemy units alive: -N"; the status line, empty for a verified round; "Damage this round", a bar chart (UI10); Continue with the countdown.
+**Contents.** A panel in the centre of the screen: "Round n result"; the headline: "NAME wins the round" with the swatch, or "Draw", or "Time ran out: draw"; for each player a line with name, LP before, the change ("-730"; "-0" when the round took no life points from that player, A182), LP after, and for the loser "survivors worth X"; on a timeout each line shows "N enemy units alive: -N"; the status line, empty for a verified round; "Damage this round", a bar chart (UI10); Continue with the countdown.
 The final state of the field stays visible around the panel, and the camera still works.
 There is no status row and no speed control: nothing plays on this screen (Q196).
 
@@ -1872,7 +1877,7 @@ It shows while the round is being checked, and is not shown once the round is no
 **States of the status line (HR3).** What a player sees depends on the debug tools (section 10.1; Q203).
 - Checking: Continue disabled; the countdown has not started (R7.22).
   Each player's line shows the change and LP after as this client computed them, with no mark.
-  With the debug tools on, the status line reads "Checking with the other player...", a change reads as "-730 (pending)" and LP after as "pending", and a pending change of 0 reads "no change".
+  With the debug tools on, the status line reads "Checking with the other player...", a change reads as "-730 (pending)" and LP after as "pending", and a pending change of 0 reads "-0" (A182).
 - Verified, and against the AI: nothing is shown.
   The status and the result code are in the log and the debug overlay (A94).
 - Not verified: the headline reads "Round not counted", each player's line shows the LP unchanged with "no change", and the status line shows a warning icon and "This round does not count and will be replayed."; on attempt 1, "The replay does not count either. The match cannot be completed." With the debug tools on, the sentences are those first written for R7.12: "The two games computed different results. This round does not count and will be replayed.", on attempt 1 "The two games computed different results again. This match cannot be completed.", each followed by "A report was saved in the reports folder."
@@ -2006,7 +2011,7 @@ Chat is hidden while the settings or the escape menu is open (Q110).
   The panel's list, Mute buttons and field are stops in the lobby's own Tab order (Q111).
 
 The Mute button is an icon button showing a speaker, with the tooltip "Mute NAME" or "Unmute NAME".
-While that player is muted it stays drawn pressed in, its speaker is drawn in the warning colour, and the speaker carries a slash, so the state does not rest on colour (W4).
+While that player is muted it stays drawn pressed in (section 10.1), its speaker is drawn in the warning colour, and the speaker carries a slash, so the state does not rest on colour (W4).
 A muted player's messages are not shown and their name is marked "muted".
 A mute lasts as long as the session with that player (the lobby, the match and its rematches) and is not saved.
 On the host it ends when that player leaves; the other clients know a seat only by its name, so on them it ends when the seat empties, when another name sits in it, or when the player is gone from the match; a rematch keeps it (Q177).
@@ -2133,7 +2138,7 @@ The icon is on the main menu, in its top right corner (section 10.2), on the esc
 It shows the same in every place: what it shows comes from the data tables of section 12 and from this section's texts, never from the match, and the stats are each kind's before techs (Q234).
 
 **Contents.** A panel anchored to the window's top right corner, 16 points from each edge, as wide as 1,000 points or the window less 32 points, whichever is less, and as tall as the window less 32 points.
-Its header holds the heading "Units", the line "Every kind, before techs" in small muted text, and at its top right the Units icon drawn pressed in, so on the main menu and the Build screen it lies over the icon that opened it.
+Its header holds the heading "Units", the line "Every kind, before techs" in small muted text, and at its top right the Units icon drawn pressed in (section 10.1), so on the main menu and the Build screen it lies over the icon that opened it.
 Below, two columns:
 - The list, at the left: the 15 kinds in the order of section 12.2, under the headings "Tier 1", "Tier 2" and "Tier 3", each item the kind's shape in the local player's team colour (the first team entry outside a match) and the kind's name.
   A kind banned in the match is listed as any other.
@@ -3829,7 +3834,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
   The camera keeps its focus and zoom; on the player's own board it is turned so that their half is at the bottom, and on another board as board seat 0 sees it.
   A player who is out starts on board 1.
   The units-alive list at the lower left shows the players of the board in view.
-- **Result (10.7).** Free-for-all: a line per player with points before, "+N" and points after, and the line "NAME reached N points", N being the points to win, when the round decides the match.
+- **Result (10.7).** Free-for-all: a line per player with points before, "+N" ("+0" for a player who gained none) and points after, and the line "NAME reached N points", N being the points to win, when the round decides the match.
   On a timeout the headline is "Time ran out", with the line "Survivors give points to their owner" under it, in place of "Time ran out: draw" (Q318).
   Round robin: one block per board in a column, the local player's first, each with its headline ("NAME wins the board", "Draw", "Time ran out: draw") and its two players' lines; on a copy's board the copy is named "Copy of NAME" and has no LP line.
   Beside the column, the damage chart of the board in view (Q278).
