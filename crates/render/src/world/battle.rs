@@ -465,12 +465,15 @@ fn share_of(part: f32, whole: f32) -> f32 {
 }
 
 /// Sections 12.9 and 12.11, Health bars: "never, impaired, always". An
-/// impaired unit has lost HP, or is poisoned or burning (A169).
+/// impaired unit has lost HP, or is poisoned, burning or frozen (A169).
 fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) -> bool {
     match setting {
         HealthBars::Always => true,
         HealthBars::Impaired => {
-            unit.hp < stats.max_hp || unit.poison_stacks > 0 || unit.burn_ticks > 0
+            unit.hp < stats.max_hp
+                || unit.poison_stacks > 0
+                || unit.burn_ticks > 0
+                || unit.frozen_ticks > 0
         }
         HealthBars::Never => false,
     }

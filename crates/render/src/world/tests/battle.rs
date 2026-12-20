@@ -316,7 +316,7 @@ fn section_10_6_below_half_the_health_bars_outline_is_notched() {
 
 /// Section 12.11, Health bars: "never, impaired, always". Section 12.9: with
 /// Impaired the bar is drawn for a unit that has lost HP, or that is
-/// poisoned or burning at full HP (A169).
+/// poisoned, burning or frozen at full HP (A169).
 #[test]
 fn section_12_11_health_bars_follow_the_setting() {
     let full = battle(vec![unit(id(0, 1), UnitKind::Sentinel, [500.0, 500.0])]);
@@ -334,7 +334,9 @@ fn section_12_11_health_bars_follow_the_setting() {
     poisoned.units[0].poison_stacks = 1;
     let mut burning = full.clone();
     burning.units[0].burn_ticks = 30;
-    for state in [&poisoned, &burning] {
+    let mut frozen = full.clone();
+    frozen.units[0].frozen_ticks = 22;
+    for state in [&poisoned, &burning, &frozen] {
         assert!(has_bar(state, HealthBars::Always));
         assert!(has_bar(state, HealthBars::Impaired));
         assert!(!has_bar(state, HealthBars::Never));
@@ -1408,7 +1410,14 @@ fn section_12_9_a_frozen_unit_has_a_ring_at_five_quarters_of_its_radius() {
     let light = world_colours().light;
     let mut frozen = unit(id(0, 1), UnitKind::Sentinel, [300.0, 300.0]);
     frozen.frozen_ticks = 1;
-    let list = frame_between(&battle(vec![frozen]), 0.0);
+    // Without its health bar, which a frozen unit shows with Impaired and
+    // which is light too (A169).
+    let list = frame_of(
+        &battle(vec![frozen]),
+        &[],
+        0.0,
+        &bar_settings(HealthBars::Never),
+    );
     let ring = corners_of(&list, light);
     assert!(ring.len() > 50);
     for p in ring {
