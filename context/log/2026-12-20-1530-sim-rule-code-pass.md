@@ -1,7 +1,7 @@
 # The consolidation pass over the simulation's rule code (Q397)
 
 - Date and who: 2026-12-20, a Claude session in the project thread (Fable) leading three subagents (Fable, medium effort), one per area of `crates/sim`; a second reading of the whole diff by a subagent (Opus, high effort)
-- PR and branch: not opened when this entry was written, `claude/project-thread-6xmw86`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/160, `claude/project-thread-6xmw86`
 - Input: treemom approved a second consolidation pass, over `crates/sim` only, once the playtest 2 packages were on `main` (Q397, [decision note](../decisions/2026-12-20-refactor-pass-findings.md)); behaviour-preserving, the golden digests must not move
 - Changed: `crates/sim` only, 40 files, 767 lines added and 652 removed; no data value, no re-export of `lib.rs`, no other crate
   - `state/battle.rs`: `unit_has_tech`, the one question "this unit's owner has this tech", used by attacks, projectiles, grounds and movement; `living_teams`
