@@ -312,7 +312,7 @@ texts! {
         ),
         entry(
             "build.effect.death_throes",
-            "When it dies, enemy units within 40 take 150 damage, reduced by armour.",
+            "When it dies, enemy units within 60 take 250 damage, reduced by armour.",
         ),
         entry(
             "build.effect.charge",
