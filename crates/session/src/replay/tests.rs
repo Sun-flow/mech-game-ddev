@@ -19,7 +19,7 @@ use sim::{
 };
 
 use super::{BattleRun, CannotReplay, Stepper, stop_tick};
-use crate::match_flow::{ban_vote, board_result, create_board};
+use crate::match_flow::{ban_vote, board_result, create_board, result_on};
 use crate::support::leavers::{free_for_all_with_a_leaver, live_end, round_robin_with_leavers};
 use crate::support::{Seeded, VERSION, config, digest_of};
 use crate::view::{Confirmation, Place};
@@ -805,6 +805,36 @@ fn r16_3_a_free_for_all_gains_points_and_takes_no_life_points() {
     assert_eq!(points(&stepper), [100, 0, 0, 0]);
     assert_eq!(life_points(&stepper), [3_000; 4]);
     assert!(slots_out(&stepper).is_empty());
+}
+
+/// R16.3: "A round's result lists no LP loss there, in a live match and in
+/// a replay of its match file alike" (A175), though R8.16 by itself lists
+/// one for every player who lost the battle.
+#[test]
+fn r16_3_a_replayed_free_for_all_round_lists_no_life_point_loss() {
+    let file = file_on(
+        LayoutId::Ffa4,
+        Vec::new(),
+        vec![sniper_round(LayoutId::Ffa4, 0..4)],
+    );
+    let mut stepper = Stepper::start(&file, None).expect("a free-for-all");
+    let begun = stepper.begin_round(&file.rounds[0]).expect("round 1");
+    let held = &file.rounds[0].attempts[0];
+    let mut run = stepper.battle(&begun, held).expect("valid plans");
+    run.run_to_end();
+    assert!(!round_result(run.battle()).lp_losses.is_empty());
+
+    for status in [AttemptStatus::NotVerified, AttemptStatus::Verified] {
+        let counted = stepper.count(status, run.battle());
+        assert_eq!(counted.result.lp_losses, []);
+        assert_eq!(counted.result.outcome, round_result(run.battle()).outcome);
+    }
+    assert_eq!(result_on(LayoutId::Ffa4, None, run.battle()).lp_losses, []);
+    // A duel's result keeps what R8.16 lists.
+    assert_eq!(
+        result_on(LayoutId::Duel, None, run.battle()),
+        round_result(run.battle())
+    );
 }
 
 /// The life points of every player after round 1 of a match on

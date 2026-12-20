@@ -16,7 +16,7 @@
 use protocol::StateDigest;
 use protocol::event::{LpChange, PairingBoard};
 use sim::state::{BattleStatus, TickFrame, step};
-use sim::{BattleEvent, BattleState, RoundResult, Slot, UnitId, Vec2};
+use sim::{BattleEvent, BattleState, LayoutId, RoundResult, Slot, UnitId, Vec2};
 
 use super::super::round_boards::{self, Fought, board_number, result_on};
 use crate::match_flow::fault::corrupt_if_due;
@@ -106,18 +106,11 @@ impl Board {
         &self.frame.events
     }
 
-    /// R8.16: the result of the board's battle, which is over: that of
-    /// [`result_on`], which the stepper counts a replayed board with too.
-    /// `scores_points` says the match is played for points: then "R8.16's
-    /// LP losses ... do not apply" (R16.3), and the live match lists none.
-    /// This is the one thing a live board's result differs in from a
-    /// replayed one's, which keeps what R8.16 lists.
-    pub(super) fn result(&self, scores_points: bool) -> RoundResult {
-        let mut result = result_on(self.pair.as_ref(), &self.battle);
-        if scores_points {
-            result.lp_losses.clear();
-        }
-        result
+    /// R8.16: the result of the board's battle, which is over, in a match
+    /// on `layout`: that of [`result_on`], which the stepper counts a
+    /// replayed board with too (A175).
+    pub(super) fn result(&self, layout: LayoutId) -> RoundResult {
+        result_on(layout, self.pair.as_ref(), &self.battle)
     }
 
     /// The life points a board's `round_result` lists, from those of every

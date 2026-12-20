@@ -761,6 +761,22 @@ fn r16_6_a_player_who_went_out_has_no_units_and_their_copy_still_fights() {
     assert_eq!(positions(&battle, 5).len(), 2);
 }
 
+/// R16.6: "A board is fought under the match's settings (section 4.4), as
+/// the one battle of the other modes is: it ends at the match's longest
+/// battle (R8.15), not always at 2,700 ticks" (A174). The host's choices are
+/// 2,700, 3,600 and 5,400 ticks (section 4.4).
+#[test]
+fn r16_6_a_board_ends_at_the_matchs_longest_battle() {
+    for ticks in [2_700, 3_600, 5_400] {
+        let mut state = two_armies();
+        state.rules.longest_battle_ticks = ticks;
+        let (_, battle) = create_board(&state, &MATCH, 0, &board(3, 2, 5, false), &[]);
+        assert_eq!(battle.longest_battle_ticks, ticks);
+        let (_, against_a_copy) = create_board(&state, &MATCH, 0, &board(4, 5, 2, true), &[]);
+        assert_eq!(against_a_copy.longest_battle_ticks, ticks);
+    }
+}
+
 /// Marks every unit of `owner` dead.
 fn kill_all_of(battle: &mut BattleState, owner: u8) {
     for unit in battle

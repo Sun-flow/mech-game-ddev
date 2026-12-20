@@ -116,7 +116,7 @@ impl BoardsShown {
             if board.end.is_none() && board.runner.is_done(None) {
                 let battle = board.runner.battle();
                 board.end = Some((
-                    result_on(board.pair.as_ref(), battle),
+                    result_on(state.layout, board.pair.as_ref(), battle),
                     damage_rows(state, battle),
                 ));
             }

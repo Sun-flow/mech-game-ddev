@@ -3568,6 +3568,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
 
 - **R16.2 Distance fields.** There is one per team with a player who is not out (R8.2); their refresh keeps the rule of section 6.6, so teams 0 to 3 rebuild on four different ticks of every six.
 - **R16.3 Points, not life points (Q246).** treemom: "surviving units give points to their owner, totaling at 3000. the first player to reach 3000 wins the game." In a free-for-all no player has LP, R8.16's LP losses and R8.30's rule on 0 LP do not apply, and nobody goes out except by surrendering or forfeiting.
+  A round's result lists no LP loss there, in a live match and in a replay of its match file alike (A175).
   Every player starts with 0 points.
   After each round that counts (R7.12), every player who was in the battle gains the sum of the unit values (section 12.2) of their own units alive in the final state, units spawned by Scavenge counting as Chaff, whether one team, none or several were left.
   Then, if any player has the match's points to win (section 4.4), 3,000 to start, or more, the player with the most points wins the match; if two or more share the most, the match is a draw with no winner.
@@ -3600,6 +3601,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   Only the real player's LP can change: if the copy wins the board, the real player loses the value of the copy's survivors as R8.16 says; if the real player wins, nobody else loses LP; a timeout costs the real player 1 LP per living unit of the copy.
   The copy's statistics count for nobody.
 - **R16.6 The battles.** Each pair's battle is created by R8.14 on the duel arena with the round's walls, from that pair's two players only, or from the player and the copy.
+  A board is fought under the match's settings (section 4.4), as the one battle of the other modes is: it ends at the match's longest battle (R8.15), not always at 2,700 ticks (A174).
   The player in board seat 1 has their army turned a half turn about the arena's centre: every unit that R8.23 places at (x, y) in that player's plans stands at (1,440 - x, 2,520 - y).
   Plans are validated in the planning frame (R8.24), before the turn.
   Each battle has its own seed: the first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/board/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, the board number as one byte, the N of the pair's two players in slot order, or for a copy the N of the real player and then that of the copied player); a player with no plan applied this round adds no N. The pairs stand for the whole round: a player who goes out after they were worked out has no units on their board (R8.14), which is fought all the same, and a copy of such a player is still their army as it stood.
