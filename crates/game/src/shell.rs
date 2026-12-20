@@ -9,7 +9,6 @@
 //! the display mode changes and what is written where are the core's, and
 //! are tested there without a window.
 
-use std::path::Path;
 use std::process::{Child, Command, ExitCode, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -421,7 +420,7 @@ impl Shell {
                 self.core.clipboard_read(text);
             }
             Effect::OpenFolder(folder) => {
-                if let Some(child) = open_folder(&folder) {
+                if let Some(child) = launch(&Launch::Folder(folder)) {
                     self.opened.push(child);
                 }
             }
@@ -761,9 +760,10 @@ fn centred(monitor: &MonitorHandle, size: PhysicalSize<u32>) -> PhysicalPosition
     )
 }
 
-/// Starts the system's browser or file manager for the feedback form
-/// (section 13.10), the same way as "Open data folder". The address and the
-/// path are never logged: the path holds the user's name.
+/// Starts the system's browser or file manager: for the feedback form
+/// (section 13.10) and for "Open data folder" (section 13.1). The address
+/// and the path are never logged: the path holds the user's name, so a
+/// failure is logged without it (section 13.2).
 fn launch(launch: &Launch) -> Option<Child> {
     let (program, arguments) = launch_command(launch, cfg!(windows));
     let started = Command::new(program)
@@ -777,32 +777,9 @@ fn launch(launch: &Launch) -> Option<Child> {
         Err(error) => {
             let what = match launch {
                 Launch::Browser(_) => "the browser",
-                Launch::ShowFile(_) => "the file manager",
+                Launch::ShowFile(_) | Launch::Folder(_) => "the file manager",
             };
             tracing::warn!(kind = ?error.kind(), "{what} could not be started");
-            None
-        }
-    }
-}
-
-/// Asks the system's file manager to show `folder` (section 13.1). The path
-/// holds the user's name: a failure is logged without it (section 13.2).
-fn open_folder(folder: &Path) -> Option<Child> {
-    let program = if cfg!(windows) {
-        "explorer"
-    } else {
-        "xdg-open"
-    };
-    let started = Command::new(program)
-        .arg(folder)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
-    match started {
-        Ok(child) => Some(child),
-        Err(error) => {
-            tracing::warn!(kind = ?error.kind(), "the file manager could not be started");
             None
         }
     }

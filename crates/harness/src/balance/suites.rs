@@ -5,7 +5,7 @@ use serde_json::Value;
 use sim::data::{pack, techs_for};
 use sim::{Rng, Tech, UnitKind};
 
-use super::army::{Side, kind_name, kind_named, tech_name, tech_named};
+use super::army::{Side, kind_named, tech_named, tech_price};
 
 /// What a matchup is expected to give, from side A's point of view; every
 /// bound is optional.
@@ -68,6 +68,19 @@ pub struct Matchup {
     pub tech: Option<TechCase>,
 }
 
+impl Matchup {
+    /// A matchup with no bands, outside the `techs` suite.
+    fn plain(id: String, a: Side, b: Side) -> Matchup {
+        Matchup {
+            id,
+            a,
+            b,
+            expect: Expect::default(),
+            tech: None,
+        }
+    }
+}
+
 /// A matchup of the `techs` suite: the kind's base army, with one tech or
 /// with the tech's gold in packs or as it is, against a reference army.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,6 +137,20 @@ pub struct Suite {
     pub fit: bool,
 }
 
+impl Suite {
+    /// A suite whose report has neither the grids nor the fit.
+    fn plain(name: &str, seeds: u32, walls: Vec<u8>, matchups: Vec<Matchup>) -> Suite {
+        Suite {
+            name: name.to_string(),
+            seeds,
+            walls,
+            matchups,
+            grid: false,
+            fit: false,
+        }
+    }
+}
+
 /// The options the command line may give a built-in suite.
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
@@ -160,22 +187,16 @@ fn matrix(budget: u32, seeds: u32, walls: Vec<u8>) -> Suite {
     let mut matchups = Vec::new();
     for (i, &a) in UnitKind::ALL.iter().enumerate() {
         for &b in &UnitKind::ALL[i..] {
-            matchups.push(Matchup {
-                id: format!("{}-v-{}", kind_name(a), kind_name(b)),
-                a: Side::mono(a, budget / pack(a).cost),
-                b: Side::mono(b, budget / pack(b).cost),
-                expect: Expect::default(),
-                tech: None,
-            });
+            matchups.push(Matchup::plain(
+                format!("{}-v-{}", a.name(), b.name()),
+                Side::mono(a, budget / pack(a).cost),
+                Side::mono(b, budget / pack(b).cost),
+            ));
         }
     }
     Suite {
-        name: "matrix".to_string(),
-        seeds,
-        walls,
-        matchups,
         grid: true,
-        fit: false,
+        ..Suite::plain("matrix", seeds, walls, matchups)
     }
 }
 
@@ -214,40 +235,32 @@ fn techs(seeds: u32, walls: Vec<u8>) -> Suite {
         for (tech, extra) in cases {
             for (reference, &(name, packs)) in REFERENCES.iter().enumerate() {
                 let label = match (tech, extra) {
-                    (Some(tech), _) => tech_name(tech).to_string(),
+                    (Some(tech), _) => tech.identifier().to_string(),
                     (None, true) => "gold".to_string(),
                     (None, false) => "base".to_string(),
                 };
+                let a = Side {
+                    techs: tech.map(|t| (kind, t)).into_iter().collect(),
+                    ..Side::of_packs(base_army(kind, if extra { extra_packs(kind) } else { 0 }))
+                };
+                let case = TechCase {
+                    kind,
+                    tech,
+                    extra,
+                    reference,
+                };
                 matchups.push(Matchup {
-                    id: format!("{}:{label}-v-{name}", kind_name(kind)),
-                    a: Side {
-                        packs: base_army(kind, if extra { extra_packs(kind) } else { 0 }),
-                        techs: tech.map(|t| (kind, t)).into_iter().collect(),
-                        ..Side::default()
-                    },
-                    b: Side {
-                        packs: packs.to_vec(),
-                        ..Side::default()
-                    },
-                    expect: Expect::default(),
-                    tech: Some(TechCase {
-                        kind,
-                        tech,
-                        extra,
-                        reference,
-                    }),
+                    tech: Some(case),
+                    ..Matchup::plain(
+                        format!("{}:{label}-v-{name}", kind.name()),
+                        a,
+                        Side::of_packs(packs.to_vec()),
+                    )
                 });
             }
         }
     }
-    Suite {
-        name: "techs".to_string(),
-        seeds,
-        walls,
-        matchups,
-        grid: false,
-        fit: false,
-    }
+    Suite::plain("techs", seeds, walls, matchups)
 }
 
 /// `count` pairs of random armies of `budget` gold each. Army n of a pair
@@ -256,21 +269,17 @@ fn techs(seeds: u32, walls: Vec<u8>) -> Suite {
 /// bought, if one can be paid for, and otherwise a random pack that can.
 fn mixes(budget: u32, count: u32, walls: Vec<u8>) -> Suite {
     let matchups = (1..=count)
-        .map(|pair| Matchup {
-            id: format!("mix-{pair}"),
-            a: random_army(budget, u64::from(pair) * 2),
-            b: random_army(budget, u64::from(pair) * 2 + 1),
-            expect: Expect::default(),
-            tech: None,
+        .map(|pair| {
+            Matchup::plain(
+                format!("mix-{pair}"),
+                random_army(budget, u64::from(pair) * 2),
+                random_army(budget, u64::from(pair) * 2 + 1),
+            )
         })
         .collect();
     Suite {
-        name: "mixes".to_string(),
-        seeds: 1,
-        walls,
-        matchups,
-        grid: false,
         fit: true,
+        ..Suite::plain("mixes", 1, walls, matchups)
     }
 }
 
@@ -291,7 +300,7 @@ pub fn random_army(budget: u32, seed: u64) -> Side {
                 .filter(|&&(k, _)| k == kind)
                 .map(|&(_, t)| t)
                 .collect();
-            let price = 200 + 200 * u32::try_from(owned.len()).unwrap_or(0);
+            let price = tech_price(&side.techs, kind);
             let free: Vec<Tech> = techs_for(kind)
                 .iter()
                 .copied()
@@ -332,8 +341,7 @@ pub fn from_json(text: &str) -> Result<Suite, String> {
     let name = root
         .get("name")
         .and_then(Value::as_str)
-        .ok_or("no \"name\"")?
-        .to_string();
+        .ok_or("no \"name\"")?;
     let seeds = root.get("seeds").and_then(Value::as_u64).unwrap_or(4);
     let seeds = u32::try_from(seeds).map_err(|_| "\"seeds\" too large")?;
     let walls = match root.get("walls") {
@@ -373,27 +381,19 @@ pub fn from_json(text: &str) -> Result<Suite, String> {
                 .and_then(Value::as_u64)
                 .and_then(|v| u32::try_from(v).ok())
         };
+        let expect = Expect {
+            a_win_min: bound("a_win_min"),
+            a_win_max: bound("a_win_max"),
+            a_lost_min: bound("a_lost_min"),
+            a_lost_max: bound("a_lost_max"),
+        };
+        let (a, b) = (side("a")?, side("b")?);
         matchups.push(Matchup {
-            a: side("a")?,
-            b: side("b")?,
-            expect: Expect {
-                a_win_min: bound("a_win_min"),
-                a_win_max: bound("a_win_max"),
-                a_lost_min: bound("a_lost_min"),
-                a_lost_max: bound("a_lost_max"),
-            },
-            tech: None,
-            id,
+            expect,
+            ..Matchup::plain(id, a, b)
         });
     }
-    Ok(Suite {
-        name,
-        seeds,
-        walls,
-        matchups,
-        grid: false,
-        fit: false,
-    })
+    Ok(Suite::plain(name, seeds, walls, matchups))
 }
 
 /// A side: `{"packs": [["Kind", count], ...], "techs": [["Kind", "tech_id"], ...],
@@ -413,9 +413,10 @@ fn side_from_json(value: &Value) -> Result<Side, String> {
                 .collect(),
         }
     };
+    let kind_of = |name: &str| kind_named(name).ok_or_else(|| format!("no kind \"{name}\""));
     let mut side = Side::default();
     for (name, count) in pairs("packs")? {
-        let kind = kind_named(&name).ok_or_else(|| format!("no kind \"{name}\""))?;
+        let kind = kind_of(&name)?;
         let count = count
             .as_u64()
             .and_then(|c| u32::try_from(c).ok())
@@ -423,7 +424,7 @@ fn side_from_json(value: &Value) -> Result<Side, String> {
         side.packs.push((kind, count));
     }
     for (name, line) in pairs("lines")? {
-        let kind = kind_named(&name).ok_or_else(|| format!("no kind \"{name}\""))?;
+        let kind = kind_of(&name)?;
         let line = line
             .as_u64()
             .filter(|&l| l <= 2)
@@ -431,7 +432,7 @@ fn side_from_json(value: &Value) -> Result<Side, String> {
         side.lines.push((kind, usize::try_from(line).unwrap_or(0)));
     }
     for (name, tech) in pairs("techs")? {
-        let kind = kind_named(&name).ok_or_else(|| format!("no kind \"{name}\""))?;
+        let kind = kind_of(&name)?;
         let tech_id = tech.as_str().unwrap_or_default();
         let tech = tech_named(tech_id).ok_or_else(|| format!("no tech \"{tech_id}\""))?;
         if !techs_for(kind).contains(&tech) {

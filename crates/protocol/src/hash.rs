@@ -52,6 +52,15 @@ impl StateDigest {
 /// is a multiple of this, and of the final state.
 pub const DIGEST_EVERY_TICKS: u32 = 30;
 
+/// R6.28: whether a digest is taken of the state at this tick count: of the
+/// final state (`last`), and otherwise at every multiple of
+/// [`DIGEST_EVERY_TICKS`], tick 0 included. The live match, the replays, the
+/// harness's golden lines and the check of a received `Digest` (R7.19) all ask
+/// here.
+pub fn digest_due(tick: u32, last: bool) -> bool {
+    last || tick.is_multiple_of(DIGEST_EVERY_TICKS)
+}
+
 /// Bytes as lower-case hexadecimal digits, two per byte: a digest is 32
 /// digits, a commitment 64 (sections 6.7 and 13.2).
 pub fn to_hex(bytes: &[u8]) -> String {
@@ -90,11 +99,26 @@ fn hex_digit_value(digit: u8) -> Option<u8> {
 
 /// BLAKE3 in its plain hashing mode over the concatenation of `parts`.
 fn hash_of(parts: &[&[u8]]) -> [u8; 32] {
+    hash_of_list(parts, [])
+}
+
+/// BLAKE3 in its plain hashing mode over the concatenation of `parts` and
+/// then of `list`: the nonces or digests that some inputs end with, however
+/// many there are.
+fn hash_of_list<'a>(parts: &[&[u8]], list: impl IntoIterator<Item = &'a [u8]>) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     for part in parts {
         hasher.update(part);
     }
+    for item in list {
+        hasher.update(item);
+    }
     *hasher.finalize().as_bytes()
+}
+
+/// The nonces as the byte strings a hash takes, in the order given.
+fn nonce_bytes(nonces: &[Nonce]) -> impl Iterator<Item = &[u8]> {
+    nonces.iter().map(|nonce| nonce.0.as_slice())
 }
 
 /// The first `N` bytes of a hash.
@@ -106,9 +130,16 @@ fn first_bytes<const N: usize>(hash: &[u8; 32]) -> [u8; N] {
     out
 }
 
-/// The first 8 bytes of a hash, read as a little-endian `u64`.
+/// The first 8 bytes of a hash, read as a little-endian `u64`: every seed
+/// is one.
 fn first_u64(hash: &[u8; 32]) -> u64 {
     u64::from_le_bytes(first_bytes(hash))
+}
+
+/// The seed that `parts` give: the first 8 bytes, as a little-endian `u64`,
+/// of their BLAKE3 hash.
+fn seed_of(parts: &[&[u8]]) -> u64 {
+    first_u64(&hash_of(parts))
 }
 
 /// R6.27: the digest of a state from its canonical bytes
@@ -159,11 +190,10 @@ pub fn plan_commitment(
 /// as one byte, then the nonce of every player whose plan was applied this
 /// round, in slot order).
 pub fn round_seed(match_id: &MatchId, round: u32, attempt: u8, nonces: &[Nonce]) -> u64 {
-    let round_bytes = round.to_le_bytes();
-    let attempt_bytes = [attempt];
-    let mut parts: Vec<&[u8]> = vec![b"mgd/seed/1", &match_id.0, &round_bytes, &attempt_bytes];
-    parts.extend(nonces.iter().map(|nonce| nonce.0.as_slice()));
-    first_u64(&hash_of(&parts))
+    first_u64(&hash_of_list(
+        &[b"mgd/seed/1", &match_id.0, &round.to_le_bytes(), &[attempt]],
+        nonce_bytes(nonces),
+    ))
 }
 
 /// R7.10 and R16.1: the wall layout of a match on `layout` whose `walls`
@@ -172,7 +202,7 @@ pub fn round_seed(match_id: &MatchId, round: u32, attempt: u8, nonces: &[Nonce])
 /// little-endian `u64`, of BLAKE3(`mgd/walls/1`, `match_id`). For the duel
 /// that is number 1 + (v % 5). A layout that allows no walls has none.
 pub fn random_wall_layout(layout: LayoutId, match_id: &MatchId) -> WallLayoutId {
-    let v = first_u64(&hash_of(&[b"mgd/walls/1", &match_id.0]));
+    let v = seed_of(&[b"mgd/walls/1", &match_id.0]);
     sim::data::layout(layout).random_wall_layout(v)
 }
 
@@ -196,12 +226,7 @@ pub fn walls_in_use(layout: LayoutId, walls_setting: u8, match_id: &MatchId) -> 
 /// as a little-endian `u64`, of BLAKE3(`mgd/ai/1`, the match ID, the round as
 /// `u32` little-endian, the AI's slot as one byte).
 pub fn ai_seed(match_id: &MatchId, round: u32, slot: u8) -> u64 {
-    first_u64(&hash_of(&[
-        b"mgd/ai/1",
-        &match_id.0,
-        &round.to_le_bytes(),
-        &[slot],
-    ]))
+    seed_of(&[b"mgd/ai/1", &match_id.0, &round.to_le_bytes(), &[slot]])
 }
 
 /// R16.9: the nonce of an AI seat of an online match for one round: the 32
@@ -221,18 +246,14 @@ pub fn ai_nonce(match_id: &MatchId, round: u32, attempt: u8, slot: u8) -> Nonce 
 /// the same count: the first 8 bytes, as a little-endian `u64`, of
 /// BLAKE3(`mgd/bans/1`, the match ID).
 pub fn ban_order_seed(match_id: &MatchId) -> u64 {
-    first_u64(&hash_of(&[b"mgd/bans/1", &match_id.0]))
+    seed_of(&[b"mgd/bans/1", &match_id.0])
 }
 
 /// R16.4: the seed of the generator that pairs one round of a round robin:
 /// the first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/pairs/1`, the
 /// match ID, the round as `u32` little-endian).
 pub fn pairs_seed(match_id: &MatchId, round: u32) -> u64 {
-    first_u64(&hash_of(&[
-        b"mgd/pairs/1",
-        &match_id.0,
-        &round.to_le_bytes(),
-    ]))
+    seed_of(&[b"mgd/pairs/1", &match_id.0, &round.to_le_bytes()])
 }
 
 /// R16.6: the seed of one board's battle: the first 8 bytes, as a
@@ -244,16 +265,15 @@ pub fn pairs_seed(match_id: &MatchId, round: u32) -> u64 {
 /// copy the N of the real player and then that of the copied player", as the
 /// caller orders them; "a player with no plan applied this round adds no N".
 pub fn board_seed(match_id: &MatchId, round: u32, attempt: u8, board: u8, nonces: &[Nonce]) -> u64 {
-    let round_bytes = round.to_le_bytes();
-    let attempt_and_board = [attempt, board];
-    let mut parts: Vec<&[u8]> = vec![
-        b"mgd/board/1",
-        &match_id.0,
-        &round_bytes,
-        &attempt_and_board,
-    ];
-    parts.extend(nonces.iter().map(|nonce| nonce.0.as_slice()));
-    first_u64(&hash_of(&parts))
+    first_u64(&hash_of_list(
+        &[
+            b"mgd/board/1",
+            &match_id.0,
+            &round.to_le_bytes(),
+            &[attempt, board],
+        ],
+        nonce_bytes(nonces),
+    ))
 }
 
 /// Section 16.9: the digest the match file holds for an attempt of a round
@@ -261,7 +281,6 @@ pub fn board_seed(match_id: &MatchId, round: u32, attempt: u8, board: u8, nonces
 /// digest in board order, 16 bytes each). The round's result code (R6.27) is
 /// its start.
 pub fn round_digest(board_digests: &[StateDigest]) -> StateDigest {
-    let mut parts: Vec<&[u8]> = vec![b"mgd/round/1"];
-    parts.extend(board_digests.iter().map(|digest| digest.0.as_slice()));
-    StateDigest(first_bytes(&hash_of(&parts)))
+    let digests = board_digests.iter().map(|digest| digest.0.as_slice());
+    StateDigest(first_bytes(&hash_of_list(&[b"mgd/round/1"], digests)))
 }

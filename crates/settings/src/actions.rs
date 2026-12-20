@@ -7,109 +7,76 @@ use std::sync::OnceLock;
 
 use crate::bindings::KeyChord;
 
-/// A rebindable control. The variants are in the order of the table of
-/// section 12.10; a variant's name is the action's name in upper camel case
-/// (`CameraPanUp` is `camera.pan_up`).
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub enum Action {
-    /// `camera.pan_up`.
-    CameraPanUp,
-    /// `camera.pan_down`.
-    CameraPanDown,
-    /// `camera.pan_left`.
-    CameraPanLeft,
-    /// `camera.pan_right`.
-    CameraPanRight,
-    /// `camera.rotate_left`.
-    CameraRotateLeft,
-    /// `camera.rotate_right`.
-    CameraRotateRight,
-    /// `camera.zoom_in`.
-    CameraZoomIn,
-    /// `camera.zoom_out`.
-    CameraZoomOut,
-    /// `camera.recentre`.
-    CameraRecentre,
-    /// `camera.reset_rotation`.
-    CameraResetRotation,
-    /// `build.rotate`.
-    BuildRotate,
-    /// `build.sell`.
-    BuildSell,
-    /// `build.undo`.
-    BuildUndo,
-    /// `build.toggle_grid`.
-    BuildToggleGrid,
-    /// `build.next_pack`.
-    BuildNextPack,
-    /// `build.previous_pack`.
-    BuildPreviousPack,
-    /// `build.lock_in`.
-    BuildLockIn,
-    /// `battle.speed_up`.
-    BattleSpeedUp,
-    /// `battle.speed_down`.
-    BattleSpeedDown,
-    /// `battle.inspect_next`.
-    BattleInspectNext,
-    /// `battle.inspect_previous`.
-    BattleInspectPrevious,
-    /// `battle.next_board`: a round robin's next board tab (section 16.8).
-    BattleNextBoard,
-    /// `battle.previous_board`: a round robin's previous board tab (section
-    /// 16.8).
-    BattlePreviousBoard,
-    /// `chat.open`.
-    ChatOpen,
-    /// `gameover.rematch`.
-    GameoverRematch,
-    /// `display.toggle_fullscreen`.
-    DisplayToggleFullscreen,
-    /// `feedback.open`.
-    FeedbackOpen,
-    /// `debug.overlay`.
-    DebugOverlay,
-    /// `debug.panel`.
-    DebugPanel,
+/// Declares the actions from the rows of the table of section 12.10, in its
+/// order: the variant, the action's name, its first default key as the
+/// settings file writes it, and when it is active. [`Action`], its `COUNT`
+/// and `ALL`, and the rows of [`action_table`] all come from this one list.
+macro_rules! actions {
+    ($($(#[$note:meta])* $variant:ident = $name:literal, $key:literal, $when:ident;)+) => {
+        /// A rebindable control. The variants are in the order of the table
+        /// of section 12.10; a variant's name is the action's name in upper
+        /// camel case (`CameraPanUp` is `camera.pan_up`).
+        #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+        pub enum Action {
+            $(
+                #[doc = concat!("`", $name, "`.")]
+                $(#[$note])*
+                $variant,
+            )+
+        }
+
+        impl Action {
+            /// The number of actions.
+            pub const COUNT: usize = [$($name),+].len();
+
+            /// Every action in the order of the table of section 12.10.
+            pub const ALL: [Action; Action::COUNT] = [$(Action::$variant),+];
+        }
+
+        /// The rows of section 12.10 as constants: the action, its name,
+        /// its first default key and when it is active, in the order of
+        /// [`Action::ALL`]. The second default keys are in
+        /// [`SECOND_DEFAULTS`].
+        const ROWS: [(Action, &str, &str, ActiveWhen); Action::COUNT] =
+            [$((Action::$variant, $name, $key, ActiveWhen::$when)),+];
+    };
+}
+
+actions! {
+    CameraPanUp = "camera.pan_up", "KeyW", Field;
+    CameraPanDown = "camera.pan_down", "KeyS", Field;
+    CameraPanLeft = "camera.pan_left", "KeyA", Field;
+    CameraPanRight = "camera.pan_right", "KeyD", Field;
+    CameraRotateLeft = "camera.rotate_left", "KeyQ", Field;
+    CameraRotateRight = "camera.rotate_right", "KeyE", Field;
+    CameraZoomIn = "camera.zoom_in", "Equal", Field;
+    CameraZoomOut = "camera.zoom_out", "Minus", Field;
+    CameraRecentre = "camera.recentre", "Space", Field;
+    CameraResetRotation = "camera.reset_rotation", "End", Field;
+    BuildRotate = "build.rotate", "KeyR", Build;
+    BuildSell = "build.sell", "KeyZ", Build;
+    BuildUndo = "build.undo", "Ctrl+KeyZ", Build;
+    BuildToggleGrid = "build.toggle_grid", "KeyG", Build;
+    BuildNextPack = "build.next_pack", "Period", Build;
+    BuildPreviousPack = "build.previous_pack", "Comma", Build;
+    BuildLockIn = "build.lock_in", "Ctrl+Enter", Build;
+    BattleSpeedUp = "battle.speed_up", "BracketRight", Battle;
+    BattleSpeedDown = "battle.speed_down", "BracketLeft", Battle;
+    BattleInspectNext = "battle.inspect_next", "Period", Battle;
+    BattleInspectPrevious = "battle.inspect_previous", "Comma", Battle;
+    /// A round robin's next board tab (section 16.8).
+    BattleNextBoard = "battle.next_board", "PageDown", Battle;
+    /// A round robin's previous board tab (section 16.8).
+    BattlePreviousBoard = "battle.previous_board", "PageUp", Battle;
+    ChatOpen = "chat.open", "KeyT", Chat;
+    GameoverRematch = "gameover.rematch", "KeyR", GameOver;
+    DisplayToggleFullscreen = "display.toggle_fullscreen", "F11", Everywhere;
+    FeedbackOpen = "feedback.open", "F8", Everywhere;
+    DebugOverlay = "debug.overlay", "F3", Debug;
+    DebugPanel = "debug.panel", "F4", DebugOffline;
 }
 
 impl Action {
-    /// The number of actions.
-    pub const COUNT: usize = 29;
-
-    /// Every action in the order of the table of section 12.10.
-    pub const ALL: [Action; Action::COUNT] = [
-        Action::CameraPanUp,
-        Action::CameraPanDown,
-        Action::CameraPanLeft,
-        Action::CameraPanRight,
-        Action::CameraRotateLeft,
-        Action::CameraRotateRight,
-        Action::CameraZoomIn,
-        Action::CameraZoomOut,
-        Action::CameraRecentre,
-        Action::CameraResetRotation,
-        Action::BuildRotate,
-        Action::BuildSell,
-        Action::BuildUndo,
-        Action::BuildToggleGrid,
-        Action::BuildNextPack,
-        Action::BuildPreviousPack,
-        Action::BuildLockIn,
-        Action::BattleSpeedUp,
-        Action::BattleSpeedDown,
-        Action::BattleInspectNext,
-        Action::BattleInspectPrevious,
-        Action::BattleNextBoard,
-        Action::BattlePreviousBoard,
-        Action::ChatOpen,
-        Action::GameoverRematch,
-        Action::DisplayToggleFullscreen,
-        Action::FeedbackOpen,
-        Action::DebugOverlay,
-        Action::DebugPanel,
-    ];
-
     /// The action's name, as the settings file writes it: `camera.pan_up`.
     pub fn name(self) -> &'static str {
         self.row().name
@@ -196,177 +163,6 @@ pub struct ActionRow {
     /// When it is active.
     pub active_when: ActiveWhen,
 }
-
-/// The rows of section 12.10 as constants: the action, its name, its first
-/// default key as the settings file writes it and when it is active. The
-/// order is that of [`Action::ALL`]. The second default keys are in
-/// [`SECOND_DEFAULTS`].
-const ROWS: [(Action, &str, &str, ActiveWhen); Action::COUNT] = [
-    (
-        Action::CameraPanUp,
-        "camera.pan_up",
-        "KeyW",
-        ActiveWhen::Field,
-    ),
-    (
-        Action::CameraPanDown,
-        "camera.pan_down",
-        "KeyS",
-        ActiveWhen::Field,
-    ),
-    (
-        Action::CameraPanLeft,
-        "camera.pan_left",
-        "KeyA",
-        ActiveWhen::Field,
-    ),
-    (
-        Action::CameraPanRight,
-        "camera.pan_right",
-        "KeyD",
-        ActiveWhen::Field,
-    ),
-    (
-        Action::CameraRotateLeft,
-        "camera.rotate_left",
-        "KeyQ",
-        ActiveWhen::Field,
-    ),
-    (
-        Action::CameraRotateRight,
-        "camera.rotate_right",
-        "KeyE",
-        ActiveWhen::Field,
-    ),
-    (
-        Action::CameraZoomIn,
-        "camera.zoom_in",
-        "Equal",
-        ActiveWhen::Field,
-    ),
-    (
-        Action::CameraZoomOut,
-        "camera.zoom_out",
-        "Minus",
-        ActiveWhen::Field,
-    ),
-    (
-        Action::CameraRecentre,
-        "camera.recentre",
-        "Space",
-        ActiveWhen::Field,
-    ),
-    (
-        Action::CameraResetRotation,
-        "camera.reset_rotation",
-        "End",
-        ActiveWhen::Field,
-    ),
-    (
-        Action::BuildRotate,
-        "build.rotate",
-        "KeyR",
-        ActiveWhen::Build,
-    ),
-    (Action::BuildSell, "build.sell", "KeyZ", ActiveWhen::Build),
-    (
-        Action::BuildUndo,
-        "build.undo",
-        "Ctrl+KeyZ",
-        ActiveWhen::Build,
-    ),
-    (
-        Action::BuildToggleGrid,
-        "build.toggle_grid",
-        "KeyG",
-        ActiveWhen::Build,
-    ),
-    (
-        Action::BuildNextPack,
-        "build.next_pack",
-        "Period",
-        ActiveWhen::Build,
-    ),
-    (
-        Action::BuildPreviousPack,
-        "build.previous_pack",
-        "Comma",
-        ActiveWhen::Build,
-    ),
-    (
-        Action::BuildLockIn,
-        "build.lock_in",
-        "Ctrl+Enter",
-        ActiveWhen::Build,
-    ),
-    (
-        Action::BattleSpeedUp,
-        "battle.speed_up",
-        "BracketRight",
-        ActiveWhen::Battle,
-    ),
-    (
-        Action::BattleSpeedDown,
-        "battle.speed_down",
-        "BracketLeft",
-        ActiveWhen::Battle,
-    ),
-    (
-        Action::BattleInspectNext,
-        "battle.inspect_next",
-        "Period",
-        ActiveWhen::Battle,
-    ),
-    (
-        Action::BattleInspectPrevious,
-        "battle.inspect_previous",
-        "Comma",
-        ActiveWhen::Battle,
-    ),
-    (
-        Action::BattleNextBoard,
-        "battle.next_board",
-        "PageDown",
-        ActiveWhen::Battle,
-    ),
-    (
-        Action::BattlePreviousBoard,
-        "battle.previous_board",
-        "PageUp",
-        ActiveWhen::Battle,
-    ),
-    (Action::ChatOpen, "chat.open", "KeyT", ActiveWhen::Chat),
-    (
-        Action::GameoverRematch,
-        "gameover.rematch",
-        "KeyR",
-        ActiveWhen::GameOver,
-    ),
-    (
-        Action::DisplayToggleFullscreen,
-        "display.toggle_fullscreen",
-        "F11",
-        ActiveWhen::Everywhere,
-    ),
-    (
-        Action::FeedbackOpen,
-        "feedback.open",
-        "F8",
-        ActiveWhen::Everywhere,
-    ),
-    (
-        Action::DebugOverlay,
-        "debug.overlay",
-        "F3",
-        ActiveWhen::Debug,
-    ),
-    (
-        Action::DebugPanel,
-        "debug.panel",
-        "F4",
-        ActiveWhen::DebugOffline,
-    ),
-];
 
 /// Every state, to ask which contexts make an action active.
 const ALL_STATES: [InputState; 8] = [

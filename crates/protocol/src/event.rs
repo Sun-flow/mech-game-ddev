@@ -248,6 +248,46 @@ pub struct PairingBoard {
     pub copy: bool,
 }
 
+impl PairingBoard {
+    /// R16.4 and R16.5: whether the player in `slot` fights on this board
+    /// as themselves: in board seat 0, or in board seat 1 when that seat
+    /// is no copy of them. The player a copy is made of does not fight on
+    /// the copy's board.
+    ///
+    /// Whoever asks which board is a player's own asks this: the match
+    /// flow and the view of `session`, the screens of `ui`, and the world
+    /// and the replay of `game`.
+    pub fn is_fought_by(&self, slot: Slot) -> bool {
+        self.seat0 == slot || self.is_turned_for(slot)
+    }
+
+    /// R16.6: whether the player in `slot` fights on this board from board
+    /// seat 1, as themselves: the seat whose army is turned a half turn
+    /// about the arena's centre. The camera of `game` and the unit counts
+    /// of the Battle screen show such a player's board turned.
+    pub fn is_turned_for(&self, slot: Slot) -> bool {
+        self.seat1 == slot && !self.copy
+    }
+
+    /// R16.5: whether the army in board seat 1 is a copy of the player in
+    /// `slot`. The screens name that side "copy of NAME", and it has no
+    /// life points to lose and no statistics that count.
+    pub fn has_copy_of(&self, slot: Slot) -> bool {
+        self.copy && self.seat1 == slot
+    }
+
+    /// The other side of this board as the player in `slot`, who fights
+    /// on it, sees it: the opponent's slot, and whether it is a copy of
+    /// that player (R16.5).
+    pub fn opponent_of(&self, slot: Slot) -> (Slot, bool) {
+        if self.seat0 == slot {
+            (self.seat1, self.copy)
+        } else {
+            (self.seat0, false)
+        }
+    }
+}
+
 /// One player's place in `match_ended` (R16.11).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Placing {

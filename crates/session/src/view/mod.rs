@@ -13,6 +13,7 @@
 //! is from the `local_slot` of the lobby and match views (section 5.4, "The
 //! local player").
 
+mod boards;
 mod lobby;
 mod match_view;
 mod online;
@@ -20,6 +21,12 @@ mod phases;
 mod result;
 mod round_robin;
 
+#[cfg(test)]
+mod tests;
+
+pub use boards::BattleOutcome;
+pub use boards::RoundBoard;
+pub use boards::RoundOutcomes;
 pub use lobby::LobbyView;
 pub use match_view::EscapeOptions;
 pub use match_view::MatchCheck;
@@ -53,13 +60,23 @@ pub use result::ResultClock;
 pub use result::ResultView;
 pub use result::RoundStatistics;
 pub use result::RoundSummary;
+pub use result::StandingChange;
 pub use round_robin::BoardOutcome;
 pub use round_robin::BoardView;
 pub use round_robin::RoundBoards;
 pub use round_robin::RoundRobinView;
+pub use round_robin::own_pair;
 
 pub use crate::match_flow::OutHow;
 pub use crate::match_flow::WentOut;
+/// Section 16.1: whether a match on a layout is a round robin, fought on
+/// one board per pair: what a screen of a match or of a replay shows
+/// follows from it.
+pub use crate::match_flow::is_round_robin;
+/// R16.3: whether a match on a layout is played for points, with no life
+/// points: what a screen shows of a match, or of a lobby's settings before
+/// it, follows from it.
+pub use crate::match_flow::scores_points;
 
 /// The whole view: where the session is, and what an online session adds.
 #[derive(Clone, PartialEq, Eq, Debug)]

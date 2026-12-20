@@ -3,9 +3,9 @@
 //! 16.9 adds for the second milestone.
 
 use super::Scenario;
-use super::armies::{add_unit, finish, kind_of_unit, own_every_tech_of, point};
+use super::armies::{add_army, finish, own_every_tech_of, point};
 use crate::data::{LayoutId, UnitKind, WallLayoutId, layout};
-use crate::num::{Fx, Slot, UnitId, Vec2};
+use crate::num::{Fx, Slot, Vec2};
 use crate::rules::new_match;
 use crate::state::{BattleState, create_battle};
 
@@ -71,35 +71,55 @@ const FFA_5000_ARMY: [(UnitKind, u32); 13] = [
     (UnitKind::Sniper, 6),
 ];
 
+/// A benchmark scenario of `state`, whose units are all in: the units are
+/// put in order and the fields built ([`finish`]), and it runs [`TICKS`].
+fn benchmark(name: &'static str, mut state: BattleState) -> Scenario {
+    finish(&mut state);
+    Scenario {
+        name,
+        ticks: TICKS,
+        state,
+    }
+}
+
 /// Section 9.3, `duel-2000`: the `duel` layout with wall layout 2; each
 /// player has 1,000 units in 64-unit columns, slot 1 the mirror image of
 /// slot 0; both own every tech of every kind.
 pub(super) fn duel_2000() -> Scenario {
-    let mut match_state = new_match(LayoutId::Duel, WallLayoutId(2));
-    for slot in [Slot(0), Slot(1)] {
+    let pair = [Slot(0), Slot(1)];
+    benchmark(
+        DUEL_2000,
+        battle_in_duel_columns(LayoutId::Duel, pair, 1_000),
+    )
+}
+
+/// The battle of `duel-2000` and of each board of `rr8-4000`: the two
+/// players of `pair` alone (R16.6) on `layout`, whose arena is the duel's,
+/// with wall layout 2 and round seed 1; both own every tech of every kind,
+/// and each has the first `count` units of the army of `duel-2000`, the
+/// first of the pair standing as slot 0 of `duel-2000` and the second as
+/// its slot 1.
+fn battle_in_duel_columns(layout: LayoutId, pair: [Slot; 2], count: u32) -> BattleState {
+    let mut match_state = new_match(layout, WallLayoutId(2));
+    match_state
+        .players
+        .retain(|player| pair.contains(&player.slot));
+    for slot in pair {
         for kind in UnitKind::ALL {
             own_every_tech_of(&mut match_state, slot, kind);
         }
     }
     let mut state = create_battle(&match_state, ROUND_SEED);
-    add_duel_columns(&mut state, Slot(0), false, 1_000);
-    add_duel_columns(&mut state, Slot(1), true, 1_000);
-    finish(&mut state);
-    Scenario {
-        name: DUEL_2000,
-        ticks: TICKS,
-        state,
-    }
+    add_duel_columns(&mut state, pair[0], false, count);
+    add_duel_columns(&mut state, pair[1], true, count);
+    state
 }
 
 /// Section 9.3, `duel-2000`: the first `count` units of the army, for the
 /// player in `slot`, in 64-unit columns from the back edge of the duel's
 /// slot 0, or `mirrored` as its slot 1 stands.
 fn add_duel_columns(state: &mut BattleState, slot: Slot, mirrored: bool, count: u32) {
-    for p in 0..count {
-        let Some(kind) = kind_of_unit(&DUEL_2000_ARMY, p) else {
-            continue;
-        };
+    add_army(state, slot, &DUEL_2000_ARMY, count, |p| {
         // p is at most 1,000, so these are small whole numbers.
         let column = (p / 64) as i32;
         let row = (p % 64) as i32;
@@ -108,8 +128,19 @@ fn add_duel_columns(state: &mut BattleState, slot: Slot, mirrored: bool, count: 
         } else {
             36 + 24 * column
         };
-        let pos = point(x, 84 + 24 * row);
-        add_unit(state, UnitId::from_parts(slot, p + 1), kind, pos);
+        point(x, 84 + 24 * row)
+    });
+}
+
+/// Where unit `p` (from 0) stands in the pattern of `ffa-5000`, in a zone
+/// whose corner of lowest x and y is `lowest`, in rows of `in_a_row` along
+/// x: 18 + 16 x (p % `in_a_row`) along the row, 48 + 16 x (p / `in_a_row`)
+/// from the zone's edge.
+fn ffa_place(lowest: Vec2, p: u32, in_a_row: u32) -> Vec2 {
+    // p is under 1,000, so these are small whole numbers.
+    Vec2 {
+        x: lowest.x + Fx::from_int(FFA_ROW_MARGIN + FFA_SPACING * (p % in_a_row) as i32),
+        y: lowest.y + Fx::from_int(FFA_EDGE_MARGIN + FFA_SPACING * (p / in_a_row) as i32),
     }
 }
 
@@ -120,23 +151,11 @@ pub(super) fn ffa_5000() -> Scenario {
     let mut state = create_battle(&match_state, ROUND_SEED);
     for seat in layout(LayoutId::Test8).seats {
         let lowest = seat.deploy_zone.min;
-        for p in 0u32..625 {
-            let Some(kind) = kind_of_unit(&FFA_5000_ARMY, p) else {
-                continue;
-            };
-            let pos = Vec2 {
-                x: lowest.x + Fx::from_int(FFA_ROW_MARGIN + FFA_SPACING * (p % 25) as i32),
-                y: lowest.y + Fx::from_int(FFA_EDGE_MARGIN + FFA_SPACING * (p / 25) as i32),
-            };
-            add_unit(&mut state, UnitId::from_parts(seat.slot, p + 1), kind, pos);
-        }
+        add_army(&mut state, seat.slot, &FFA_5000_ARMY, 625, |p| {
+            ffa_place(lowest, p, 25)
+        });
     }
-    finish(&mut state);
-    Scenario {
-        name: FFA_5000,
-        ticks: TICKS,
-        state,
-    }
+    benchmark(FFA_5000, state)
 }
 
 /// Section 16.9: the army of `ffa-5000` "scaled by 6/5 (every count
@@ -189,28 +208,12 @@ pub(super) fn ffa4_3000() -> Scenario {
         // 100 in a zone 1,620 long, as 25 in the 420 of `ffa-5000`.
         let in_a_row = ((length - 2 * FFA_ROW_MARGIN) / FFA_SPACING + 1).max(1) as u32;
         for (seat, turns) in seats.iter().zip(0u8..) {
-            for p in 0..units {
-                let Some(kind) = kind_of_unit(&army, p) else {
-                    continue;
-                };
-                // p < 750, so these are small whole numbers.
-                let along = FFA_ROW_MARGIN + FFA_SPACING * (p % in_a_row) as i32;
-                let inward = FFA_EDGE_MARGIN + FFA_SPACING * (p / in_a_row) as i32;
-                let for_slot_0 = Vec2 {
-                    x: zone.min.x + Fx::from_int(along),
-                    y: zone.min.y + Fx::from_int(inward),
-                };
-                let pos = quarter_turns(for_slot_0, turns);
-                add_unit(&mut state, UnitId::from_parts(seat.slot, p + 1), kind, pos);
-            }
+            add_army(&mut state, seat.slot, &army, units, |p| {
+                quarter_turns(ffa_place(zone.min, p, in_a_row), turns)
+            });
         }
     }
-    finish(&mut state);
-    Scenario {
-        name: FFA4_3000,
-        ticks: TICKS,
-        state,
-    }
+    benchmark(FFA4_3000, state)
 }
 
 /// Section 16.9, `rr8-4000`: four boards of the duel arena with wall layout
@@ -226,24 +229,8 @@ pub(super) fn rr8_4000() -> Vec<Scenario> {
     (0..RR8_4000_BOARDS)
         .map(|board| {
             let pair = [Slot(2 * board), Slot(2 * board + 1)];
-            let mut match_state = new_match(LayoutId::Rr8, WallLayoutId(2));
-            match_state
-                .players
-                .retain(|player| pair.contains(&player.slot));
-            for slot in pair {
-                for kind in UnitKind::ALL {
-                    own_every_tech_of(&mut match_state, slot, kind);
-                }
-            }
-            let mut state = create_battle(&match_state, ROUND_SEED);
-            add_duel_columns(&mut state, pair[0], false, RR8_4000_UNITS);
-            add_duel_columns(&mut state, pair[1], true, RR8_4000_UNITS);
-            finish(&mut state);
-            Scenario {
-                name: RR8_4000,
-                ticks: TICKS,
-                state,
-            }
+            let state = battle_in_duel_columns(LayoutId::Rr8, pair, RR8_4000_UNITS);
+            benchmark(RR8_4000, state)
         })
         .collect()
 }

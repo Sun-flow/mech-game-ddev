@@ -12,8 +12,8 @@ use settings::{Action, DisplayMode, KeyChord, Settings};
 use super::rows::{NumberSpec, Page, Row, modes, number_text, step_number, video_mode_text};
 use super::*;
 use crate::base::access::harness::{
-    Checks, Driven, Fixture, Shown, arrow_walk_down, check_screen, check_screen_with, chord, drive,
-    focused_label, has_text, menu_view, press, requests, screen_harness, tab_cycle,
+    Checks, Driven, Fixture, Shown, arrow_walk_down, check_screen, check_screen_with, chord, click,
+    drive, focused_label, has_text, menu_view, press, requests, screen_harness, tab_cycle,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
@@ -78,11 +78,6 @@ fn press_on(harness: &mut Harness<'_, Shown<Rec>>, label: &str, key: Key) {
         .focus();
     harness.run_ok();
     press(harness, Modifiers::NONE, key);
-}
-
-fn click(harness: &mut Harness<'_, Shown<Rec>>, label: &str) {
-    harness.get_by_label(label).click();
-    harness.run_ok();
 }
 
 fn applied(harness: &Harness<'_, Shown<Rec>>) -> Vec<Settings> {
@@ -688,6 +683,53 @@ fn section_12_11_the_choices() {
     assert_eq!(shown(Row::DiagLevel), "Warn");
     assert_eq!(shown(Row::FrameCap), "Off");
     assert_eq!(shown(Row::InterfaceScale), "100%");
+}
+
+/// Every row with a stepped value: a step changes that row's value and no
+/// other row's, copying the row back undoes it, and a choice row walks its
+/// choices in order and comes round to where it began.
+#[test]
+fn section_10_9_a_step_changes_its_own_row_alone() {
+    let app = crate::base::access::harness::app_status();
+    let start = Settings::default();
+    let mut stepped_rows = 0;
+    for row in Row::ALL {
+        let count = match row.kind() {
+            Kind::Choice => row.choices(&start, &app).len(),
+            Kind::Number(_) => 2,
+            Kind::Text(_) | Kind::Bindings => continue,
+        };
+        // A row with one choice (no monitor is listed here) has no step.
+        if count < 2 {
+            continue;
+        }
+        stepped_rows += 1;
+        let mut stepped = start.clone();
+        row.step(&mut stepped, &app, Step::Forward);
+        for other in Row::ALL {
+            assert_eq!(
+                other.differs(&stepped, &start),
+                other == row,
+                "{row:?} stepped, {other:?} asked"
+            );
+        }
+        row.copy(&start, &mut stepped);
+        assert_eq!(stepped, start, "{row:?}");
+        if row.kind() == Kind::Choice {
+            let first = row.choice_index(&start, &app);
+            let mut round = start.clone();
+            for steps in 0..count {
+                assert_eq!(
+                    row.choice_index(&round, &app),
+                    (first + steps) % count,
+                    "{row:?}"
+                );
+                row.step(&mut round, &app, Step::Forward);
+            }
+            assert_eq!(round, start, "{row:?}");
+        }
+    }
+    assert_eq!(stepped_rows, 17);
 }
 
 /// "Exclusive mode unavailable (Wayland): the option is not offered, and a

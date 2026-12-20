@@ -12,8 +12,8 @@ use sim::Slot;
 use super::chat::{CLOSED_FADE_MS, CLOSED_SHOW_MS, COUNT_FROM, MESSAGE_LIMIT, closed_opacity};
 use super::*;
 use crate::base::access::harness::{
-    Fixture, LargerMatch, SampleMatch, ban_phase, check_screen, chord, focused_label, menu_view,
-    press, screen_harness, tab_cycle, test_looks,
+    Fixture, LargerMatch, SampleMatch, ban_phase, check_screen, chord, click, focused_label,
+    menu_view, press, screen_harness, tab_cycle, test_looks,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenContext;
@@ -584,8 +584,7 @@ fn section_16_8_the_standings_fold_and_open() {
     let mut harness = larger_harness(&view);
     let heading = harness.get_by_label("Standings").rect();
     assert_eq!(labels_below(&harness, heading.bottom()).len(), 9, "open");
-    harness.get_by_label("Standings").click();
-    harness.run_ok();
+    click(&mut harness, "Standings");
     let heading = harness.get_by_label("Standings").rect();
     assert!(
         labels_below(&harness, heading.bottom()).is_empty(),
@@ -629,8 +628,7 @@ fn section_16_8_the_build_standings_start_folded_and_mark_who_locked_in() {
         labels_below(&harness, heading.bottom()).is_empty(),
         "folded"
     );
-    harness.get_by_label("Standings").click();
-    harness.run_ok();
+    click(&mut harness, "Standings");
     let heading = harness.get_by_label("Standings").rect();
     assert_eq!(
         labels_below(&harness, heading.bottom()),
@@ -772,8 +770,7 @@ fn section_10_10_a_dialog_opened_by_the_mouse_starts_on_cancel() {
         Confirming::default(),
         confirming,
     );
-    harness.get_by_label("Sell").click();
-    harness.run_ok();
+    click(&mut harness, "Sell");
     assert!(harness.state().state.open);
     assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
     press(&mut harness, Modifiers::NONE, Key::Tab);
@@ -794,14 +791,10 @@ fn section_10_10_the_buttons_answer() {
         Confirming::default(),
         confirming,
     );
-    harness.get_by_label("Sell").click();
-    harness.run_ok();
-    harness.get_by_label("Sell pack").click();
-    harness.run_ok();
-    harness.get_by_label("Sell").click();
-    harness.run_ok();
-    harness.get_by_label("Cancel").click();
-    harness.run_ok();
+    click(&mut harness, "Sell");
+    click(&mut harness, "Sell pack");
+    click(&mut harness, "Sell");
+    click(&mut harness, "Cancel");
     assert_eq!(
         harness.state().state.answers,
         [Answer::Confirmed, Answer::Cancelled]
@@ -965,8 +958,7 @@ fn section_10_11_the_closed_state() {
     for shown in ["message 4", "message 7", "old"] {
         assert!(harness.query_by_label(shown).is_some(), "{shown}");
     }
-    harness.get_by_label("old").click();
-    harness.run_ok();
+    click(&mut harness, "old");
     assert!(harness.state().state.chat.is_open());
     // A click opens the panel with focus in the field too, though the
     // library drops focus on a click in the frame the panel opens.
@@ -1085,8 +1077,7 @@ fn section_10_11_mute_and_unmute() {
     );
     harness.run_ok();
     assert!(harness.query_by_label("Mute Kestrel").is_none());
-    harness.get_by_label("Mute Halcyon").click();
-    harness.run_ok();
+    click(&mut harness, "Mute Halcyon");
     assert_eq!(
         harness.state().state.commands,
         [Command::SetMuted {
@@ -1108,8 +1099,7 @@ fn section_10_11_mute_and_unmute() {
     );
     harness.run_ok();
     assert!(harness.query_by_label("muted").is_some());
-    harness.get_by_label("Unmute Halcyon").click();
-    harness.run_ok();
+    click(&mut harness, "Unmute Halcyon");
     assert_eq!(
         harness.state().state.commands,
         [Command::SetMuted {

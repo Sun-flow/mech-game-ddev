@@ -32,9 +32,9 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use protocol::envelope::MAX_MESSAGE_LEN;
 use protocol::{CloseCode, Invite, PathKind};
 
+use crate::shared::{check_length, event_connection};
 use crate::transport::{
     CloseReason, ConnectError, ConnectionId, HostError, SendError, Transport, TransportEvent,
 };
@@ -147,9 +147,7 @@ impl Transport for MemoryTransport {
     }
 
     fn send(&mut self, connection: ConnectionId, message: &[u8]) -> Result<(), SendError> {
-        if message.len() > MAX_MESSAGE_LEN {
-            return Err(SendError::TooLong);
-        }
+        check_length(message)?;
         self.network.lock().send(self.key, connection, message)?;
         self.bytes_sent = self
             .bytes_sent
@@ -379,7 +377,6 @@ impl NetworkState {
     }
 
     fn close(&mut self, key: EndpointKey, connection: ConnectionId, reason: CloseReason) {
-        let now_ms = self.now_ms;
         let Some(endpoint) = self.endpoints.get_mut(&key) else {
             return;
         };
@@ -387,11 +384,18 @@ impl NetworkState {
             return;
         };
         endpoint.discard_waiting_events_of(connection);
-        let arrival_ms = open.last_arrival_ms.max(now_ms);
+        self.tell_peer_closed(&open, reason);
+    }
+
+    /// Tells the peer of a connection this side has left that it closed,
+    /// for `reason`. A close draws no delay of its own: the `Closed`
+    /// arrives with the last item this side sent, and not before now.
+    fn tell_peer_closed(&mut self, open: &OpenConnection, reason: CloseReason) {
         let closed = TransportEvent::Closed {
             connection: open.peer.connection,
             reason,
         };
+        let arrival_ms = open.last_arrival_ms.max(self.now_ms);
         self.deliver(open.peer, arrival_ms, closed);
     }
 
@@ -402,13 +406,8 @@ impl NetworkState {
         if let Some(invite) = endpoint.invite {
             self.hosts.remove(&invite.endpoint_id);
         }
-        let now_ms = self.now_ms;
         for open in endpoint.connections.into_values() {
-            let failed = TransportEvent::Closed {
-                connection: open.peer.connection,
-                reason: CloseReason::Failed,
-            };
-            self.deliver(open.peer, open.last_arrival_ms.max(now_ms), failed);
+            self.tell_peer_closed(&open, CloseReason::Failed);
         }
     }
 
@@ -452,16 +451,6 @@ impl NetworkState {
             0
         };
         u64::from(base_ms) + u64::from(extra_ms)
-    }
-}
-
-/// The connection an event is about.
-fn event_connection(event: &TransportEvent) -> ConnectionId {
-    match event {
-        TransportEvent::Connected { connection, .. }
-        | TransportEvent::Message { connection, .. }
-        | TransportEvent::Closed { connection, .. }
-        | TransportEvent::PathChanged { connection, .. } => *connection,
     }
 }
 

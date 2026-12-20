@@ -78,14 +78,7 @@ impl Loss {
 
     /// The reason the match file and the `forfeit` event record.
     fn out_reason(self) -> OutReason {
-        match self {
-            Loss::Closed | Loss::TimedOut | Loss::Silent | Loss::TurnedAway => {
-                OutReason::ConnectionLost
-            }
-            Loss::Left => OutReason::Left,
-            Loss::Offence { .. } => OutReason::ProtocolError,
-            Loss::Overdue => OutReason::Overdue,
-        }
+        super::out_reason(self.gone_reason())
     }
 
     /// The code the host closes the connection with, unless the transport
@@ -256,11 +249,7 @@ pub(super) fn message(
     let Link::Host(host) = &mut online.link else {
         return;
     };
-    let Some(peer) = host
-        .peers
-        .iter_mut()
-        .find(|peer| peer.connection == connection)
-    else {
+    let Some(peer) = host.peer_mut(connection) else {
         return;
     };
     peer.line.heard_ms = now_ms;
@@ -317,13 +306,7 @@ pub(super) fn message(
             CloseCode::ProtocolError,
             "a host-only type from a client",
         ),
-        Message::Ping(ping) => {
-            let pong = Message::Pong(wire::Pong {
-                from: FROM_HOST,
-                n: ping.n,
-            });
-            post::send(session, connection, &pong);
-        }
+        Message::Ping(ping) => post::pong(session, connection, FROM_HOST, ping.n),
         Message::Pong(pong) => peer.line.answered(pong.n, now_ms),
         Message::Leave(_) => lose(online, session, connection, Loss::Left),
         Message::Chat(chat) => {
@@ -358,8 +341,38 @@ fn first_message(
     connection: ConnectionId,
     decoded: Result<Message, DecodeError>,
 ) {
-    let hello = match decoded {
-        Ok(Message::Hello(hello)) => hello,
+    let Some(hello) = hello_of(online, session, connection, decoded) else {
+        return;
+    };
+    let refused = refusal_before_seating(session, &hello);
+    // What the host said before this `Hello` goes out first, to the clients
+    // seated then: after it, the list holds only what seating the joiner
+    // says.
+    super::flush(online, session);
+    let seat = match refused {
+        Some(reason) => Err(reason),
+        None => match_flow::seat_joiner(session, &hello.name).ok_or(RefuseReason::MatchFull),
+    };
+    match seat {
+        Ok(slot) => welcome(online, session, connection, slot),
+        Err(reason) => {
+            // "After a Refuse the host closes the connection (code 0)."
+            refuse(session, connection, reason);
+            lose(online, session, connection, Loss::TurnedAway);
+        }
+    }
+}
+
+/// The `Hello` a connection's first message is. Anything else is a protocol
+/// error that closes the connection (R7.3, R7.19), and `None`.
+fn hello_of(
+    online: &mut Online,
+    session: &mut Session,
+    connection: ConnectionId,
+    decoded: Result<Message, DecodeError>,
+) -> Option<wire::Hello> {
+    match decoded {
+        Ok(Message::Hello(hello)) => Some(hello),
         Ok(_) => {
             offence(
                 online,
@@ -368,7 +381,7 @@ fn first_message(
                 CloseCode::ProtocolError,
                 "a first message that is not Hello",
             );
-            return;
+            None
         }
         Err(error) => {
             // "A host whose first message from a joiner has another protocol
@@ -384,10 +397,15 @@ fn first_message(
                 error.close_code(),
                 error.detail(),
             );
-            return;
+            None
         }
-    };
-    let refused = if hello.game_version != session.config.game_version {
+    }
+}
+
+/// R7.6: why a joiner is refused whatever seats are empty: another game
+/// version, or a match that has started.
+fn refusal_before_seating(session: &Session, hello: &wire::Hello) -> Option<RefuseReason> {
+    if hello.game_version != session.config.game_version {
         Some(RefuseReason::VersionDiffers)
     } else if matches!(match_flow::at(session), At::Match { .. }) {
         // "Refuse 3 from Start until the players are back in the lobby
@@ -395,24 +413,13 @@ fn first_message(
         Some(RefuseReason::AlreadyStarted)
     } else {
         None
-    };
-    // What the host said before this `Hello` goes out first, to the clients
-    // seated then: after it, the list holds only what seating the joiner
-    // says.
-    super::flush(online, session);
-    let seat = match refused {
-        Some(reason) => Err(reason),
-        None => match_flow::seat_joiner(session, &hello.name).ok_or(RefuseReason::MatchFull),
-    };
-    let slot = match seat {
-        Ok(slot) => slot,
-        Err(reason) => {
-            // "After a Refuse the host closes the connection (code 0)."
-            refuse(session, connection, reason);
-            lose(online, session, connection, Loss::TurnedAway);
-            return;
-        }
-    };
+    }
+}
+
+/// R7.6: the joiner the match flow just seated in `slot` is sent `Welcome`,
+/// every other client the `Lobby` that seating it said, and its connection
+/// becomes that seat's.
+fn welcome(online: &mut Online, session: &mut Session, connection: ConnectionId, slot: Slot) {
     // The match flow seated the joiner and said the `Lobby` that follows,
     // to nobody in particular. It is taken from the list here, so that it
     // goes out once, after `Welcome`, and never to the joiner: a `Lobby`
@@ -437,11 +444,7 @@ fn first_message(
     let Link::Host(host) = &mut online.link else {
         return;
     };
-    if let Some(peer) = host
-        .peers
-        .iter_mut()
-        .find(|peer| peer.connection == connection)
-    {
+    if let Some(peer) = host.peer_mut(connection) {
         peer.slot = Some(slot);
         // "From Welcome on, each side of a connection sends Ping every 2 s".
         peer.line = Line::open(peer.line.path, session.now_ms);
@@ -463,7 +466,7 @@ fn refuse(session: &mut Session, connection: ConnectionId, reason: RefuseReason)
 /// Section 7.3: answers a connection that arrives while this client hosts
 /// no lobby any more with `Refuse` 4, "the host closed the lobby", and
 /// closes it.
-pub(super) fn turn_away(session: &mut Session, connection: ConnectionId) {
+pub(in crate::online) fn turn_away(session: &mut Session, connection: ConnectionId) {
     refuse(session, connection, RefuseReason::LobbyClosed);
     post::close(session, connection, CloseCode::Normal);
 }

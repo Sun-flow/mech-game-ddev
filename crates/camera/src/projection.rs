@@ -132,8 +132,9 @@ pub fn side_fit(scene: &Scene, view: ViewRect) -> f32 {
     fit_height(around, start_rotation(scene), view)
 }
 
-/// The centre of a rectangle.
-fn centre_of(rectangle: WorldRect) -> WorldPoint {
+/// The centre of a rectangle: where the camera's focus starts and resets
+/// to, and what the side view is measured from.
+pub(crate) fn centre_of(rectangle: WorldRect) -> WorldPoint {
     WorldPoint {
         x: (rectangle.min.x + rectangle.max.x) / 2.0,
         y: (rectangle.min.y + rectangle.max.y) / 2.0,

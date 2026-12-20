@@ -9,20 +9,20 @@
 //! 1 for a player who is out.
 
 use egui::accesskit::Role;
-use egui::{Align2, Id, Rect, Response, Sense, Stroke, StrokeKind, TextStyle, Ui, WidgetInfo};
+use egui::{Align2, Id, Rect, Response, Sense, Stroke, TextStyle, Ui, WidgetInfo};
 use protocol::MatchId;
 use protocol::event::PairingBoard;
-use session::view::{BoardView, MatchView};
+use session::view::{MatchView, RoundBoard};
 use settings::{Action, TeamPatterns};
 
 use super::{
     BOARD_TAB, Looks, NAME, NUMBER, SWATCH_POINTS, copy_of, fill, match_entry, match_name,
-    own_pair, paint_swatch,
+    paint_entry_swatch, text_width,
 };
 use crate::base::context::ScreenContext;
 use crate::base::focus::{Group, GroupAxis};
 use crate::base::theme::{
-    COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, colour, font,
+    COLOURS, ITEM_SPACING_POINTS, choice_outline, colour, font, paint_control_box,
 };
 
 /// What a screen with board tabs keeps from one frame to the next: where
@@ -64,33 +64,30 @@ const TAB_PADDING_POINTS: f32 = 8.0;
 /// The width of the tick on the pressed tab, with its space, in points.
 const TICK_POINTS: f32 = 14.0;
 
-/// The local player's own board this round: the one they fight on as
-/// themselves (R16.4, R16.5); `None` for a player who is out or unpaired.
-pub fn own_board(view: &MatchView<'_>) -> Option<u8> {
-    let robin = view.round_robin.as_deref()?;
-    let out = view
-        .state
-        .player(view.local_slot)
-        .is_none_or(|player| player.out);
-    if out {
-        return None;
-    }
-    own_pair(robin.pairs, view.local_slot).map(|pair| pair.board)
+/// Section 16.8: a round robin's boards in the order of their tabs, each
+/// with its pair: "the local player's own board is shown first", the
+/// others in board order. Empty outside a round robin's battle and its
+/// Result screen: the one battle of every other mode has no tab.
+pub fn boards_in_tab_order<'a>(view: &MatchView<'a>) -> Vec<(PairingBoard, RoundBoard<'a>)> {
+    let own = view.own_board();
+    let boards = view.boards();
+    let paired = || {
+        boards
+            .iter()
+            .filter_map(|board| Some((board.pair?, *board)))
+    };
+    paired()
+        .filter(|(pair, _)| Some(pair.board) == own)
+        .chain(paired().filter(|(pair, _)| Some(pair.board) != own))
+        .collect()
 }
 
-/// Section 16.8: the tabs, one per board of the battle: "the local
-/// player's own board is shown first", the others in board order. Empty
-/// outside a round robin's battle and its Result screen.
+/// Section 16.8: the tabs, one per board of a round robin's battle, in
+/// the order of [`boards_in_tab_order`].
 pub fn tab_order(view: &MatchView<'_>) -> Vec<PairingBoard> {
-    let Some(robin) = view.round_robin.as_deref() else {
-        return Vec::new();
-    };
-    let own = own_board(view);
-    let pairs = robin.boards.iter().map(|board| board.pair);
-    pairs
-        .clone()
-        .filter(|pair| Some(pair.board) == own)
-        .chain(pairs.filter(|pair| Some(pair.board) != own))
+    boards_in_tab_order(view)
+        .into_iter()
+        .map(|(pair, _)| pair)
         .collect()
 }
 
@@ -112,11 +109,7 @@ pub fn shown_board(
         })
         .map(|chosen| chosen.board)
         .filter(exists);
-    let in_view = view
-        .round_robin
-        .as_deref()
-        .and_then(|robin| robin.board_in_view)
-        .filter(exists);
+    let in_view = view.board_in_view().filter(exists);
     chosen
         .or(in_view)
         .or_else(|| order.first().map(|pair| pair.board))
@@ -159,16 +152,6 @@ pub fn step_boards(context: &ScreenContext<'_, '_>, view: &MatchView<'_>, round:
         };
         choose(context.egui, view, round, attempt, order[next].board);
     }
-}
-
-/// The board `board` of the battle, when there is one.
-pub fn shown_board_view<'a>(view: &MatchView<'a>, board: u8) -> Option<BoardView<'a>> {
-    view.round_robin
-        .as_deref()?
-        .boards
-        .iter()
-        .find(|each| each.pair.board == board)
-        .copied()
 }
 
 /// Section 16.8 (Q277): the words of a tab, "2 Kestrel v Halcyon" or "4
@@ -219,15 +202,10 @@ pub fn board_tabs(
     }
     let ctx = ui.ctx().clone();
     let shown = shown_board(&ctx, view, round, attempt);
-    let own = own_board(view);
+    let own = view.own_board();
     let words: Vec<String> = order.iter().map(|pair| board_words(view, pair)).collect();
     let body = font(&TextStyle::Body);
-    let width_of = |ui: &Ui, words: &str| {
-        ui.painter()
-            .layout_no_wrap(words.to_string(), body.clone(), egui::Color32::WHITE)
-            .size()
-            .x
-    };
+    let width_of = |ui: &Ui, words: &str| text_width(ui, words, body.clone());
     let swatches = 2.0 * SWATCH_POINTS + ITEM_SPACING_POINTS;
     let spacing = ui.spacing().item_spacing.x;
     let widths = |fit: Fit, ui: &Ui| -> Vec<f32> {
@@ -321,19 +299,11 @@ impl Tab<'_> {
         } else {
             COLOURS.panel
         };
-        painter.rect_filled(rect, CORNER_RADIUS_POINTS, colour(fill_colour));
-        let (width, outline) = if self.pressed {
-            (2.0, colour(COLOURS.text))
-        } else if response.hovered() {
-            (1.0, colour(COLOURS.text))
-        } else {
-            (1.0, colour(CONTROL_OUTLINE))
-        };
-        painter.rect_stroke(
+        paint_control_box(
+            painter,
             rect,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(width, outline),
-            StrokeKind::Inside,
+            colour(fill_colour),
+            choice_outline(self.pressed, response.hovered()),
         );
         let mut left = rect.left() + TAB_PADDING_POINTS;
         if self.fit != Fit::Number {
@@ -342,14 +312,7 @@ impl Tab<'_> {
                     egui::pos2(left, rect.center().y - SWATCH_POINTS / 2.0),
                     egui::Vec2::splat(SWATCH_POINTS),
                 );
-                if let Some(team) = (looks.team)(match_entry(view, slot)) {
-                    let ink = (looks.pattern)(
-                        team.pattern,
-                        weight,
-                        SWATCH_POINTS / 2.0 * ui.ctx().pixels_per_point(),
-                    );
-                    paint_swatch(painter, swatch, team, &ink);
-                }
+                paint_entry_swatch(painter, swatch, looks, match_entry(view, slot), weight);
                 left += SWATCH_POINTS + ITEM_SPACING_POINTS / 2.0;
             }
             left += ITEM_SPACING_POINTS;

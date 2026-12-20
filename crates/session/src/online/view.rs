@@ -135,37 +135,34 @@ fn banner(watch: &Watch, snap: &MatchSnap, now_ms: u64) -> Option<Banner> {
 fn waiting_for(watch: &Watch, snap: &MatchSnap) -> [bool; Slot::COUNT] {
     let exchange = &watch.exchange;
     let all_committed = exchange.all_committed(snap);
-    let mut waiting = [false; Slot::COUNT];
-    for player in &snap.players {
-        let awaited = player.person
-            && !player.out
-            && player.slot != snap.local
+    people_in_the_match(snap, |slot| {
+        slot != snap.local
             && if all_committed {
-                !exchange.has_revealed(player.slot)
+                !exchange.has_revealed(slot)
             } else {
-                !exchange.has_committed(player.slot)
-            };
-        if let Some(flag) = waiting.get_mut(usize::from(player.slot.0)) {
-            *flag = awaited;
+                !exchange.has_committed(slot)
+            }
+    })
+}
+
+/// A flag per slot that is set for each person still in the match of whom
+/// `holds` is true: an AI seat and a player who is out never have it.
+fn people_in_the_match(snap: &MatchSnap, holds: impl Fn(Slot) -> bool) -> [bool; Slot::COUNT] {
+    let mut flags = [false; Slot::COUNT];
+    for player in &snap.players {
+        if let Some(flag) = flags.get_mut(usize::from(player.slot.0)) {
+            *flag = player.person && !player.out && holds(player.slot);
         }
     }
-    waiting
+    flags
 }
 
 /// Section 16.8 (Q321): the people whose `Commit` of this build phase is
 /// held, the local player's included once they have locked in.
 fn locked_in(watch: &Watch, snap: &MatchSnap) -> [bool; Slot::COUNT] {
-    let mut locked = [false; Slot::COUNT];
-    for player in &snap.players {
-        let held = player.person
-            && !player.out
-            && (watch.exchange.has_committed(player.slot)
-                || (player.slot == snap.local && local_locked_in(snap)));
-        if let Some(flag) = locked.get_mut(usize::from(player.slot.0)) {
-            *flag = held;
-        }
-    }
-    locked
+    people_in_the_match(snap, |slot| {
+        watch.exchange.has_committed(slot) || (slot == snap.local && local_locked_in(snap))
+    })
 }
 
 /// Whether the local player has locked in the plan of this build phase.

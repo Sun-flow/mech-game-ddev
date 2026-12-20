@@ -9,6 +9,8 @@ use protocol::event::Placing;
 use protocol::match_file::{FilePlacing, OutReason};
 use sim::{LayoutId, Slot, TeamId};
 
+use super::points::scores_points;
+
 /// How a player went out of a match (R8.30), as Game over names it (section
 /// 16.7): "0 LP in round n", "surrendered in round n", "forfeited in round
 /// n".
@@ -48,9 +50,10 @@ pub(crate) enum PlacingRule {
 impl PlacingRule {
     /// The rule of a match on `layout`.
     pub(crate) fn of(layout: LayoutId) -> PlacingRule {
-        match layout {
-            LayoutId::Ffa4 => PlacingRule::Points,
-            LayoutId::Duel | LayoutId::Test8 | LayoutId::Rr8 => PlacingRule::WhenOut,
+        if scores_points(layout) {
+            PlacingRule::Points
+        } else {
+            PlacingRule::WhenOut
         }
     }
 }

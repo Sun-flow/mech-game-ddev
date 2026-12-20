@@ -9,9 +9,37 @@
 
 use protocol::event::PairingBoard;
 use protocol::match_file::AttemptStatus;
-use sim::{BattleState, RoundOutcome, RoundResult, TeamId, UnitId, Vec2};
+use sim::{BattleState, RoundOutcome, RoundResult, Slot, TeamId, UnitId, Vec2};
 
 use super::DamageRow;
+use super::MatchView;
+
+/// R16.4 and R16.5: the pair of `pairs` in which the player in `slot`
+/// fights as themselves this round ([`PairingBoard::is_fought_by`]).
+/// `None` for a player with no board.
+pub fn own_pair(pairs: &[PairingBoard], slot: Slot) -> Option<&PairingBoard> {
+    pairs.iter().find(|pair| pair.is_fought_by(slot))
+}
+
+impl<'a> MatchView<'a> {
+    /// R16.4 and R16.5: the pairs of the round being planned or fought, in
+    /// board order. Empty in every mode but a round robin, and before its
+    /// first build phase.
+    pub fn pairs(&self) -> &'a [PairingBoard] {
+        self.round_robin.as_deref().map_or(&[], |robin| robin.pairs)
+    }
+
+    /// The local player's own board this round: the one they fight on as
+    /// themselves (R16.4, R16.5). `None` for a player who is out or
+    /// unpaired, and in every mode but a round robin.
+    pub fn own_board(&self) -> Option<u8> {
+        let local = self.local_slot;
+        if self.state.player(local).is_none_or(|player| player.out) {
+            return None;
+        }
+        own_pair(self.pairs(), local).map(|pair| pair.board)
+    }
+}
 
 /// A round robin as its screens show it (section 16.8).
 #[derive(Clone, PartialEq, Eq, Debug)]

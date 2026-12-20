@@ -71,6 +71,24 @@ fn walls_setting_allowed(layout: u8, walls: u8) -> bool {
             .is_some_and(|layout| sim::data::layout(layout).allows_walls(WallLayoutId(walls)))
 }
 
+/// Section 12.11 (A142): the settings `remembered` holds for `layout`, if
+/// it holds any and they are all valid; `remembered` is in the order of
+/// [`RememberedSettings::index`].
+fn remembered_for(
+    layout: LayoutId,
+    remembered: &[Option<MatchSettings>; 3],
+) -> Option<MatchSettings> {
+    RememberedSettings::index(layout)
+        .and_then(|index| remembered.get(index).copied().flatten())
+        .filter(|settings| settings.is_valid())
+}
+
+/// How many seats a lobby on `layout` has: one per seat of the layout
+/// (section 16.5).
+fn seat_count(layout: LayoutId) -> u8 {
+    u8::try_from(sim::data::layout(layout).seats.len()).unwrap_or(u8::MAX)
+}
+
 /// Section 4.4: the settings a lobby on `layout` opens with: the ones
 /// `remembered` holds for it, or `start`. A remembered walls setting the
 /// layout does not allow is off (R16.1); remembered settings that are not
@@ -80,10 +98,7 @@ fn opening_settings(
     remembered: &[Option<MatchSettings>; 3],
     start: MatchSettings,
 ) -> MatchSettings {
-    let Some(mut settings) = RememberedSettings::index(layout)
-        .and_then(|index| remembered.get(index).copied().flatten())
-        .filter(|settings| settings.is_valid())
-    else {
+    let Some(mut settings) = remembered_for(layout, remembered) else {
         return start;
     };
     if !walls_setting_allowed(layout as u8, settings.walls) {
@@ -100,6 +115,30 @@ fn empty(slot: u8) -> Seat {
         name: String::new(),
         colour: 0,
         ready: false,
+    }
+}
+
+/// The seat of a person who just sat down in `slot`, under `name` and with
+/// the team entry `colour`: not ready yet.
+fn person(slot: u8, name: String, colour: u8) -> Seat {
+    Seat {
+        slot,
+        kind: SeatKind::Person,
+        name,
+        colour,
+        ready: false,
+    }
+}
+
+/// The seat `slot` with an AI in it, under `name` and with the team entry
+/// `colour`: "an AI's seat reads READY whatever happens" (section 10.3).
+fn ai(slot: u8, name: &str, colour: u8) -> Seat {
+    Seat {
+        slot,
+        kind: SeatKind::Ai,
+        name: name.to_string(),
+        colour,
+        ready: true,
     }
 }
 
@@ -121,16 +160,7 @@ impl Lobby {
                     &remembered.against_ai,
                     MatchSettings::against_ai_start(),
                 ),
-                seats: vec![
-                    Seat {
-                        slot: 0,
-                        kind: SeatKind::Person,
-                        name: clean_name(name),
-                        colour: 1,
-                        ready: false,
-                    },
-                    empty(1),
-                ],
+                seats: vec![person(0, clean_name(name), 1), empty(1)],
             },
             starting: None,
             remembered: remembered.against_ai,
@@ -150,7 +180,6 @@ impl Lobby {
             colour: slot.saturating_add(1),
             ready: true,
         };
-        let count = u8::try_from(sim::data::layout(layout).seats.len()).unwrap_or(u8::MAX);
         Lobby {
             mode: PlayMode::AgainstAi,
             local_slot: Slot(0),
@@ -162,7 +191,7 @@ impl Lobby {
                     ai_builder: builders[0],
                     ..MatchSettings::against_ai_start()
                 },
-                seats: (0..count).map(seat).collect(),
+                seats: (0..seat_count(layout)).map(seat).collect(),
             },
             starting: None,
             remembered: [None; 3],
@@ -177,15 +206,8 @@ impl Lobby {
     /// A host who emptied the name field "is shown to others as "Player" and
     /// their seat number" (section 10.2), as a joiner is (R7.6).
     pub(super) fn hosted(name: &str, layout: LayoutId, remembered: &RememberedSettings) -> Lobby {
-        let mut seats = vec![Seat {
-            slot: 0,
-            kind: SeatKind::Person,
-            name: name_in_seat(name, 0),
-            colour: 1,
-            ready: false,
-        }];
-        let count = u8::try_from(sim::data::layout(layout).seats.len()).unwrap_or(u8::MAX);
-        seats.extend((1..count).map(empty));
+        let mut seats = vec![person(0, name_in_seat(name, 0), 1)];
+        seats.extend((1..seat_count(layout)).map(empty));
         Lobby {
             mode: PlayMode::Online,
             local_slot: Slot(0),
@@ -209,7 +231,7 @@ impl Lobby {
     /// "Player" and the slot number plus 1." `None` when no seat is empty,
     /// or when this is not a lobby this client hosts.
     pub(super) fn seat_joiner(&mut self, ctx: &mut Ctx<'_>, name: &str) -> Option<Slot> {
-        if self.mode != PlayMode::Online || self.local_slot != Slot(0) {
+        if !self.hosts_online() {
             return None;
         }
         let colour = self.lowest_free_colour()?;
@@ -220,13 +242,7 @@ impl Lobby {
             .filter(|seat| seat.kind == SeatKind::Empty)
             .min_by_key(|seat| seat.slot)?;
         let slot = Slot(seat.slot);
-        *seat = Seat {
-            slot: slot.0,
-            kind: SeatKind::Person,
-            name: name_in_seat(name, slot.0),
-            colour,
-            ready: false,
-        };
+        *seat = person(slot.0, name_in_seat(name, slot.0), colour);
         self.say_lobby(ctx);
         Some(slot)
     }
@@ -280,13 +296,7 @@ impl Lobby {
             .iter_mut()
             .find(|seat| seat.slot == slot.0 && seat.kind == SeatKind::Empty)
             .ok_or(Refusal::NotNow)?;
-        *seat = Seat {
-            slot: slot.0,
-            kind: SeatKind::Ai,
-            name: name.to_string(),
-            colour,
-            ready: true,
-        };
+        *seat = ai(slot.0, name, colour);
         self.say_lobby(ctx);
         Ok(())
     }
@@ -328,16 +338,12 @@ impl Lobby {
         }
         // Section 12.11: the mode chosen starts from its remembered
         // settings, where there are any; otherwise the lobby keeps its own.
-        if let Some(settings) = RememberedSettings::index(layout)
-            .and_then(|index| self.remembered.get(index).copied().flatten())
-            .filter(|settings| settings.is_valid())
-        {
+        if let Some(settings) = remembered_for(layout, &self.remembered) {
             self.state.settings = settings;
         }
         self.state.layout = layout as u8;
-        let count = u8::try_from(sim::data::layout(layout).seats.len()).unwrap_or(u8::MAX);
         let mut held = std::mem::take(&mut self.state.seats);
-        self.state.seats = (0..count)
+        self.state.seats = (0..seat_count(layout))
             .map(
                 |slot| match held.iter().position(|seat| seat.slot == slot) {
                     Some(index) => held.swap_remove(index),
@@ -378,13 +384,7 @@ impl Lobby {
             };
             let name = self.free_ai_name().unwrap_or_default();
             if let Some(seat) = self.state.seats.get_mut(index) {
-                *seat = Seat {
-                    slot: seat.slot,
-                    kind: SeatKind::Ai,
-                    name: name.to_string(),
-                    colour,
-                    ready: true,
-                };
+                *seat = ai(seat.slot, name, colour);
             }
         }
     }
@@ -397,12 +397,15 @@ impl Lobby {
         }
     }
 
-    /// Section 7.3: the lobby a joiner opens "on Welcome".
-    pub(super) fn joined(welcome: &wire::Welcome) -> Lobby {
+    /// The lobby of a joiner in `local_slot`, as the host said it stands:
+    /// the one a joiner opens "on Welcome" (section 7.3), and the one the
+    /// host's `Lobby` brings a joiner back to after a rematch (R7.16). A
+    /// joiner owns no lobby, so it holds no remembered settings.
+    pub(super) fn joined(local_slot: Slot, state: LobbyState) -> Lobby {
         Lobby {
             mode: PlayMode::Online,
-            local_slot: Slot(welcome.your_slot),
-            state: welcome.lobby.clone(),
+            local_slot,
+            state,
             starting: None,
             remembered: [None; 3],
         }
@@ -414,13 +417,10 @@ impl Lobby {
     pub(super) fn after_rematch(
         mode: PlayMode,
         local_slot: Slot,
-        mut state: LobbyState,
+        state: LobbyState,
         remembered: &RememberedSettings,
     ) -> Lobby {
-        for seat in &mut state.seats {
-            seat.ready = seat.kind == SeatKind::Ai;
-        }
-        Lobby {
+        let mut lobby = Lobby {
             mode,
             local_slot,
             state,
@@ -430,7 +430,9 @@ impl Lobby {
                 PlayMode::Online => remembered.online,
                 PlayMode::Replay | PlayMode::Sandbox => [None; 3],
             },
-        }
+        };
+        lobby.clear_ready();
+        lobby
     }
 
     /// Whether this client owns the lobby (section 7.3).

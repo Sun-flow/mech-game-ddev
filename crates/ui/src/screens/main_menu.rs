@@ -21,11 +21,11 @@ use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{alert_line, invite_font, invite_job, paint_underline, primary_button};
 use crate::base::focus;
-use crate::base::pieces::{CANCEL, MAX_NAME_CHARS, NUMBER, fill, kind_icon};
+use crate::base::pieces::{CANCEL, MAX_NAME_CHARS, NUMBER, fill, kind_icon, small_muted_points};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, HEADING_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
-    SMALL_POINTS, colour,
+    colour,
 };
 use crate::frame::AppRequest;
 
@@ -278,76 +278,54 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                         }
                     }
                     ui.add_space(ITEM_SPACING_POINTS);
-                    let full = |words: &str| {
-                        egui::Button::new(words.to_string())
-                            .min_size(egui::vec2(width, CONTROL_HEIGHT_POINTS))
+                    // A button of the column: as wide as the column, and
+                    // brought into view when it takes focus.
+                    let button = |ui: &mut Ui, enabled: bool, words: &str| {
+                        let button = egui::Button::new(words.to_string())
+                            .min_size(egui::vec2(width, CONTROL_HEIGHT_POINTS));
+                        let response = ui.add_enabled(enabled, button);
+                        focus::scroll_into_view(&response);
+                        response
                     };
-                    let hosting = online.hosting;
-                    let host = ui.add_enabled(hosting != HostingState::Starting, full(text(&HOST)));
-                    focus::scroll_into_view(&host);
-                    if host.clicked() {
+                    let host = |commands: &mut Vec<Command>| {
                         commands.push(remember(input.settings));
                         commands.push(Command::Host {
                             name: state.name.clone(),
                         });
+                    };
+                    let hosting = online.hosting;
+                    if button(ui, hosting != HostingState::Starting, text(&HOST)).clicked() {
+                        host(&mut commands);
                     }
                     if hosting == HostingState::Failed {
                         alert_line(ui, text(&HOST_FAILED));
                         let retry = ui.button(text(&RETRY));
                         focus::scroll_into_view(&retry);
                         if retry.clicked() {
-                            commands.push(remember(input.settings));
-                            commands.push(Command::Host {
-                                name: state.name.clone(),
-                            });
+                            host(&mut commands);
                         }
                     }
-                    let join = ui.add(full(text(&JOIN)));
-                    focus::scroll_into_view(&join);
+                    let join = button(ui, true, text(&JOIN));
                     if join.clicked() {
                         open_join = Some(join.id);
                     }
-                    let ai = ui.add(full(text(&PLAY_AI)));
-                    focus::scroll_into_view(&ai);
-                    if ai.clicked() {
+                    if button(ui, true, text(&PLAY_AI)).clicked() {
                         commands.push(remember(input.settings));
                         commands.push(Command::PlayAgainstAi {
                             name: state.name.clone(),
                         });
                     }
-                    let replays = ui.add(full(text(&REPLAYS)));
-                    focus::scroll_into_view(&replays);
-                    if replays.clicked() {
-                        open_replays = true;
-                    }
-                    let settings = ui.add(full(text(&SETTINGS)));
-                    focus::scroll_into_view(&settings);
-                    if settings.clicked() {
-                        open_settings = true;
-                    }
-                    let feedback = ui.add(full(text(&SEND_FEEDBACK)));
-                    focus::scroll_into_view(&feedback);
-                    if feedback.clicked() {
-                        open_feedback = true;
-                    }
+                    open_replays = button(ui, true, text(&REPLAYS)).clicked();
+                    open_settings = button(ui, true, text(&SETTINGS)).clicked();
+                    open_feedback = button(ui, true, text(&SEND_FEEDBACK)).clicked();
                     if input.app.debug_tools {
-                        let sandbox = ui.add(full(SANDBOX));
-                        focus::scroll_into_view(&sandbox);
-                        if sandbox.clicked() {
-                            open_sandbox = true;
-                        }
+                        open_sandbox = button(ui, true, SANDBOX).clicked();
                     }
-                    let quit = ui.add(full(text(&QUIT)));
-                    focus::scroll_into_view(&quit);
-                    if quit.clicked() {
+                    if button(ui, true, text(&QUIT)).clicked() {
                         requests.push(AppRequest::Quit);
                     }
                     ui.add_space(ITEM_SPACING_POINTS * 2.0);
-                    let label = ui.label(
-                        RichText::new(text(&DISPLAY_NAME))
-                            .size(SMALL_POINTS)
-                            .color(colour(COLOURS.muted_text)),
-                    );
+                    let label = ui.label(small_muted_points(text(&DISPLAY_NAME)));
                     let field = egui::TextEdit::singleline(&mut state.name)
                         .id_salt("main_menu_name")
                         .char_limit(MAX_NAME_CHARS)
@@ -397,7 +375,6 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
     column
 }
 
-/// The game version in the lower right corner, in small muted text.
 /// Section 12.11 (A142): hands the session the host's remembered match
 /// settings from the settings file, before a lobby opens.
 fn remember(settings: &settings::Settings) -> Command {
@@ -406,12 +383,11 @@ fn remember(settings: &settings::Settings) -> Command {
     )))
 }
 
+/// The game version in the lower right corner, in small muted text.
 fn draw_version(context: &mut ScreenContext<'_, '_>) {
     let words = fill(&VERSION, &[(NUMBER, context.input.app.game_version)]);
     let corner = context.ui.max_rect().shrink(PANEL_MARGIN_POINTS);
-    let text = RichText::new(words)
-        .size(SMALL_POINTS)
-        .color(colour(COLOURS.muted_text));
+    let text = small_muted_points(words);
     let galley = egui::WidgetText::from(text.clone()).into_galley(
         context.ui,
         Some(egui::TextWrapMode::Extend),
@@ -483,36 +459,8 @@ fn draw_join_panel(context: &mut ScreenContext<'_, '_>, state: &mut State, colum
     } else {
         JoinState::Idle
     };
-    let shown = match joining {
-        JoinState::Idle => Shown::Idle,
-        JoinState::Connecting => Shown::Connecting,
-        JoinState::Failed { .. } => Shown::Failed,
-    };
-    if shown != panel.shown {
-        panel.focus = match (shown, joining) {
-            (Shown::Connecting, _) => Some(PanelFocus::Cancel),
-            (
-                Shown::Failed,
-                JoinState::Failed {
-                    failure: JoinFailure::Unreachable,
-                    ..
-                },
-            ) => Some(PanelFocus::Connect),
-            (Shown::Failed, _) => Some(PanelFocus::Field),
-            _ => panel.focus,
-        };
-        panel.shown = shown;
-    }
-
-    let beside = column.right() + PANEL_MARGIN_POINTS * 2.0;
-    let room_beside = window.right() - PANEL_MARGIN_POINTS - beside;
-    let (left, width) = if room_beside >= PANEL_MIN_BESIDE_POINTS {
-        (beside, room_beside.min(PANEL_MAX_POINTS))
-    } else {
-        let width = window.width() - PANEL_MARGIN_POINTS * 2.0;
-        (window.left() + PANEL_MARGIN_POINTS, width)
-    };
-    let top = (window.top() + window.height() * 0.15).min(column.top() + TITLE_POINTS * 2.0);
+    let shown = follow_join(panel, joining);
+    let (left, top, width) = join_panel_place(window, column);
     let escape = focus::take_escape(&ctx);
     let id = Id::unique("main_menu_join_panel");
     let mut connect = false;
@@ -530,7 +478,7 @@ fn draw_join_panel(context: &mut ScreenContext<'_, '_>, state: &mut State, colum
         .frame(Frame::window(&ctx.global_style()))
         .show(&ctx, |ui| {
             ui.set_width(width - PANEL_MARGIN_POINTS * 2.0);
-            ui.label(RichText::new(text(&JOIN_TITLE)).heading());
+            ui.heading(text(&JOIN_TITLE));
             let wanted = panel.focus;
             if shown == Shown::Connecting {
                 ui.label(text(&CONNECTING));
@@ -541,39 +489,13 @@ fn draw_join_panel(context: &mut ScreenContext<'_, '_>, state: &mut State, colum
                 cancel |= cancel_button.clicked();
                 return;
             }
-            let label = ui.label(
-                RichText::new(text(&INVITE_CODE))
-                    .size(SMALL_POINTS)
-                    .color(colour(COLOURS.muted_text)),
-            );
+            let label = ui.label(small_muted_points(text(&INVITE_CODE)));
             let paste_width = crate::base::controls::button_width(ui, text(&PASTE));
             let field_width = (ui.available_width() - paste_width - ITEM_SPACING_POINTS)
                 .max(CONTROL_HEIGHT_POINTS);
             let (field, paste_button) = ui
                 .horizontal_top(|ui| {
-                    let wraps = fits_two_lines(ui, &state.invite, field_width);
-                    let mut layouter = |ui: &Ui, buffer: &dyn egui::TextBuffer, wrap: f32| {
-                        let job = if wraps {
-                            invite_job(buffer.as_str(), wrap)
-                        } else {
-                            invite_job(buffer.as_str(), f32::INFINITY)
-                        };
-                        ui.fonts_mut(|fonts| fonts.layout_job(job))
-                    };
-                    let field = egui::TextEdit::singleline(&mut state.invite)
-                        .id_salt("main_menu_invite")
-                        .font(invite_font())
-                        .text_color(colour(COLOURS.accent))
-                        .frame(Frame::NONE)
-                        .clip_text(!wraps)
-                        .char_limit(INVITE_FIELD_LIMIT)
-                        .desired_width(field_width)
-                        .layouter(&mut layouter)
-                        .show(ui)
-                        .response
-                        .response
-                        .labelled_by(label.id);
-                    paint_underline(ui.painter(), field.rect);
+                    let field = invite_field(ui, &mut state.invite, field_width, label.id);
                     let paste_button = ui.button(text(&PASTE));
                     (field, paste_button)
                 })
@@ -640,6 +562,80 @@ fn draw_join_panel(context: &mut ScreenContext<'_, '_>, state: &mut State, colum
             name: state.name.clone(),
         });
     }
+}
+
+/// What the Join panel shows for `joining`, noted in the panel. When that
+/// changes, focus goes where the player acts next: Cancel while connecting,
+/// Connect (it reads "Retry") after a host that could not be reached, the
+/// field after any other failure.
+fn follow_join(panel: &mut JoinPanel, joining: JoinState) -> Shown {
+    let shown = match joining {
+        JoinState::Idle => Shown::Idle,
+        JoinState::Connecting => Shown::Connecting,
+        JoinState::Failed { .. } => Shown::Failed,
+    };
+    if shown != panel.shown {
+        panel.focus = match (shown, joining) {
+            (Shown::Connecting, _) => Some(PanelFocus::Cancel),
+            (
+                Shown::Failed,
+                JoinState::Failed {
+                    failure: JoinFailure::Unreachable,
+                    ..
+                },
+            ) => Some(PanelFocus::Connect),
+            (Shown::Failed, _) => Some(PanelFocus::Field),
+            _ => panel.focus,
+        };
+        panel.shown = shown;
+    }
+    shown
+}
+
+/// Where the Join panel stands in `window`, as its left edge, its top and
+/// its width: beside the buttons' `column` when there is room, over them in
+/// a narrow window (section 10.2).
+fn join_panel_place(window: Rect, column: Rect) -> (f32, f32, f32) {
+    let beside = column.right() + PANEL_MARGIN_POINTS * 2.0;
+    let room_beside = window.right() - PANEL_MARGIN_POINTS - beside;
+    let (left, width) = if room_beside >= PANEL_MIN_BESIDE_POINTS {
+        (beside, room_beside.min(PANEL_MAX_POINTS))
+    } else {
+        let width = window.width() - PANEL_MARGIN_POINTS * 2.0;
+        (window.left() + PANEL_MARGIN_POINTS, width)
+    };
+    let top = (window.top() + window.height() * 0.15).min(column.top() + TITLE_POINTS * 2.0);
+    (left, top, width)
+}
+
+/// The invite code's field, `width` wide and named by the label `label`:
+/// the code in the accent colour over an underline, on two lines when it
+/// does not fit one.
+fn invite_field(ui: &mut Ui, invite: &mut String, width: f32, label: Id) -> egui::Response {
+    let wraps = fits_two_lines(ui, invite, width);
+    let mut layouter = |ui: &Ui, buffer: &dyn egui::TextBuffer, wrap: f32| {
+        let job = if wraps {
+            invite_job(buffer.as_str(), wrap)
+        } else {
+            invite_job(buffer.as_str(), f32::INFINITY)
+        };
+        ui.fonts_mut(|fonts| fonts.layout_job(job))
+    };
+    let field = egui::TextEdit::singleline(invite)
+        .id_salt("main_menu_invite")
+        .font(invite_font())
+        .text_color(colour(COLOURS.accent))
+        .frame(Frame::NONE)
+        .clip_text(!wraps)
+        .char_limit(INVITE_FIELD_LIMIT)
+        .desired_width(width)
+        .layouter(&mut layouter)
+        .show(ui)
+        .response
+        .response
+        .labelled_by(label);
+    paint_underline(ui.painter(), field.rect);
+    field
 }
 
 /// Moves focus to `target` and keeps asking until it has it: a panel

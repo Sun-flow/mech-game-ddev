@@ -12,33 +12,54 @@
 //! The stepper holds the rules; its caller holds the purpose: which rounds
 //! and attempts it wants, what it shows and what it keeps. A [`Stepper`]
 //! walks the file's rounds in order with [`Stepper::begin_round`], hands out
-//! the battle of an attempt as a [`BattleRun`], or in a round robin its
-//! boards, and takes back what an attempt that finished ended in with
-//! [`Stepper::count`] or [`Stepper::count_boards`]. It uses what the file
-//! records, a round robin's pairs and who was out at each attempt, "so that
-//! it matches the live match also when a player went out mid-round"
-//! (section 16.9). Nothing here panics on what a file holds (R5.5).
+//! the battles of an attempt with [`Stepper::attempt_boards`], and takes
+//! back what an attempt that finished ended in with
+//! [`Stepper::count_attempt`]. It uses what the file records, a round
+//! robin's pairs and who was out at each attempt, "so that it matches the
+//! live match also when a player went out mid-round" (section 16.9).
+//! Nothing here panics on what a file holds (R5.5).
+//!
+//! Every attempt is fought on boards, whatever the mode, as in a live match
+//! (`match_flow/flow/fight/boards.rs`): a duel and a free-for-all have the
+//! one battle of every player, which is board 0 (section 16.5), and a round
+//! robin has one board per pair. What differs between the modes is which
+//! boards a round has and whether the match is played for points; the
+//! battles are created and counted one way, by the rules the live match
+//! uses (`match_flow/flow/round_boards.rs`).
+//! [`Stepper::battle`] and [`Stepper::count`], and [`Stepper::boards`] and
+//! [`Stepper::count_boards`], are the same calls for a caller that knows it
+//! has one battle, or a round robin's boards.
 
 mod battle;
 #[cfg(test)]
 mod tests;
 
 use protocol::event::{LpChange, PairingBoard, PointsChange};
-use protocol::hash::round_seed;
 use protocol::match_file::{AttemptStatus, FileAttempt, FilePlan, FileRound};
 use protocol::plan::{decode_ban_list, decode_round_plan};
 use protocol::{MatchFile, MatchId, Nonce};
 use sim::rules::{
     MatchState, RoundResult, apply_bans, apply_plan, apply_round_result, begin_round,
-    new_match_with, put_out, record_statistics, round_result, validate_ban_list_up_to,
+    new_match_with, put_out, record_statistics, validate_ban_list_up_to,
 };
-use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot, WallLayoutId};
 
 pub use self::battle::BattleRun;
+/// A board that was fought: who fought on it, as [`AttemptBoard::pair`]
+/// says it, and its battle.
+pub use crate::match_flow::Fought;
+/// The digest the match file holds for an attempt whose boards are over:
+/// a replay compares it with the attempt's `digest` in the file.
+pub use crate::match_flow::attempt_digest;
+/// The units whose statistics a round counts, from the boards it was
+/// fought on.
+pub use crate::match_flow::counted;
+/// R8.16: the result of a battle that is over, fought on the board of a
+/// pair or, with none, by every player.
+pub use crate::match_flow::result_on;
 use crate::match_flow::{
-    board_result, confirmation_of, counted_units, create_board, match_bans, match_status,
-    points_gained,
+    boards_of_round, confirmation_of, create_round_battle, is_round_robin, match_bans,
+    match_status, points_gained, scores_points,
 };
 use crate::view::Confirmation;
 
@@ -70,6 +91,37 @@ pub struct RoundBegun {
     /// holds them: "a replay works none out" (section 16.9). Empty in every
     /// other mode.
     pub pairs: Vec<PairingBoard>,
+}
+
+/// One battle of an attempt, as it was created (R8.14, R16.6): the one
+/// battle of a duel or a free-for-all, or one board of a round robin.
+#[derive(Debug)]
+pub struct AttemptBoard {
+    /// In a round robin, who fights on the board (R16.4, R16.5). `None` for
+    /// the one battle of every other mode, which every player of the match
+    /// fights in and which is board 0 (section 16.5).
+    pub pair: Option<PairingBoard>,
+    /// The seed of its battle (R7.9, R16.6).
+    pub seed: u64,
+    /// Its battle.
+    pub run: BattleRun,
+}
+
+/// An attempt that finished, as the match counted it, in any mode.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CountedAttempt {
+    /// Each board's result (R8.16), in the order the boards were handed in;
+    /// on a round robin's board that "between its two players", a copy
+    /// losing nothing (R16.5, R16.8).
+    pub results: Vec<RoundResult>,
+    /// Every player's life points before and after, in slot order; empty
+    /// in a free-for-all, where "no player has LP" (R16.3).
+    pub lp: Vec<LpChange>,
+    /// In a free-for-all, the points of every player of the match before
+    /// and after, in slot order (R16.3); `None` in every other mode.
+    pub points: Option<Vec<PointsChange>>,
+    /// The Result screen's status line for the status the file recorded.
+    pub confirmation: Confirmation,
 }
 
 /// One board of a round robin's attempt, as it was created (R16.6).
@@ -155,7 +207,7 @@ impl Stepper {
             file.settings.rules(),
         );
         // R16.3: "Every player starts with 0 points."
-        let points = if layout == LayoutId::Ffa4 {
+        let points = if scores_points(layout) {
             let mut slots: Vec<Slot> = state.players.iter().map(|player| player.slot).collect();
             slots.sort_unstable();
             slots.into_iter().map(|slot| (slot, 0)).collect()
@@ -209,8 +261,7 @@ impl Stepper {
         let begun = self
             .build_phase(file_round)
             .ok_or(CannotReplay::OutOfOrder)?;
-        let round_robin = self.state.layout == LayoutId::Rr8;
-        if round_robin && begun.pairs.is_empty() && !file_round.attempts.is_empty() {
+        if self.is_round_robin() && begun.pairs.is_empty() && !file_round.attempts.is_empty() {
             return Err(CannotReplay::NoPairs);
         }
         Ok(begun)
@@ -225,8 +276,7 @@ impl Stepper {
         if self.state.round != file_round.round {
             return None;
         }
-        let round_robin = self.state.layout == LayoutId::Rr8;
-        if round_robin || self.is_free_for_all() {
+        if self.players_go_out_mid_match() {
             self.put_out_the_planless(&file_round.plans);
         }
         let mut nonces = Vec::new();
@@ -246,7 +296,7 @@ impl Stepper {
                 put_out(&mut self.state, slot);
             }
         }
-        let pairs = if round_robin {
+        let pairs = if self.is_round_robin() {
             file_round
                 .pairs
                 .iter()
@@ -263,58 +313,89 @@ impl Stepper {
         })
     }
 
-    /// The battle of `attempt` of the round just begun, as it was created
-    /// (R8.14) from the seed of R7.9. `None` when the round has no battle,
-    /// and in a round robin, whose attempts are fought on boards
-    /// ([`Stepper::boards`]).
+    /// The battles of `attempt` of the round just begun, in board order,
+    /// each as it was created: the round's boards are those
+    /// [`boards_of_round`] gives for the pairs the file holds, "those of
+    /// the round's `pairs`" (section 16.9). `None` when the round has no
+    /// battle: a plan of the round was not valid, or a round robin's round
+    /// has no pairs.
     ///
     /// Section 16.9: "Before a replay creates an attempt's battle or
     /// boards, it puts out every player of that attempt's `out` who is not
-    /// out yet: their plans stay applied, they have no units (R8.14)".
-    pub fn battle(&mut self, begun: &RoundBegun, attempt: &FileAttempt) -> Option<BattleRun> {
-        if self.state.layout == LayoutId::Rr8 {
-            return None;
-        }
-        let nonces: Vec<Nonce> = begun.nonces.as_ref()?.iter().map(|(_, n)| *n).collect();
-        self.put_out_all(&attempt.out);
-        let seed = round_seed(&self.match_id, begun.round, attempt.attempt, &nonces);
-        Some(BattleRun::new(
-            create_battle(&self.state, seed),
-            self.corrupt_tick,
-        ))
+    /// out yet: their plans stay applied, they have no units (R8.14), and
+    /// in a round robin a copy of them is still their army as it stood".
+    pub fn attempt_boards(
+        &mut self,
+        begun: &RoundBegun,
+        attempt: &FileAttempt,
+    ) -> Option<Vec<AttemptBoard>> {
+        let nonces = begun.nonces.as_ref()?;
+        self.put_out_all(attempt.out.iter().map(|slot| Slot(*slot)));
+        let boards: Vec<AttemptBoard> = boards_of_round(self.state.layout, &begun.pairs)
+            .into_iter()
+            .map(|pair| self.create(begun.round, attempt.attempt, pair, nonces))
+            .collect();
+        (!boards.is_empty()).then_some(boards)
     }
 
-    /// The boards of `attempt` of the round just begun, a round of a round
-    /// robin, in board order, each as it was created (R16.6) from the
-    /// round's pairs in the file. `None` when the round has no battle or no
-    /// pairs, and outside a round robin.
-    ///
-    /// The players of the attempt's `out` are put out first, as for
-    /// [`Stepper::battle`]; "in a round robin a copy of them is still their
-    /// army as it stood" (section 16.9).
+    /// One battle of `attempt` of `round`, as [`create_round_battle`]
+    /// creates it from the applied plans (R8.14, R16.6), with the fault
+    /// injection every battle the stepper hands out goes through.
+    fn create(
+        &self,
+        round: u32,
+        attempt: u8,
+        pair: Option<PairingBoard>,
+        nonces: &[(Slot, Nonce)],
+    ) -> AttemptBoard {
+        let (seed, battle) = create_round_battle(
+            &self.state,
+            &self.match_id,
+            round,
+            attempt,
+            pair.as_ref(),
+            nonces,
+        );
+        AttemptBoard {
+            pair,
+            seed,
+            run: BattleRun::new(battle, self.corrupt_tick),
+        }
+    }
+
+    /// [`Stepper::attempt_boards`] outside a round robin, where an attempt
+    /// has one battle: that battle. `None` when the round has no battle,
+    /// and in a round robin, whose attempts are fought on boards
+    /// ([`Stepper::boards`]); nobody is put out then.
+    pub fn battle(&mut self, begun: &RoundBegun, attempt: &FileAttempt) -> Option<BattleRun> {
+        if self.is_round_robin() {
+            return None;
+        }
+        let one = self.attempt_boards(begun, attempt)?.into_iter().next()?;
+        Some(one.run)
+    }
+
+    /// [`Stepper::attempt_boards`] in a round robin: the boards of the
+    /// round's pairs in the file, in board order (R16.6). `None` when the
+    /// round has no battle or no pairs, and outside a round robin, where
+    /// nobody is put out.
     pub fn boards(&mut self, begun: &RoundBegun, attempt: &FileAttempt) -> Option<Vec<Board>> {
-        if self.state.layout != LayoutId::Rr8 {
+        if !self.is_round_robin() {
             return None;
         }
-        let nonces = begun.nonces.as_ref()?;
-        self.put_out_all(&attempt.out);
-        if begun.pairs.is_empty() {
-            return None;
-        }
-        let boards = begun
-            .pairs
-            .iter()
-            .map(|pair| {
-                let (seed, battle) =
-                    create_board(&self.state, &self.match_id, attempt.attempt, pair, nonces);
-                Board {
-                    pair: *pair,
-                    seed,
-                    run: BattleRun::new(battle, self.corrupt_tick),
-                }
-            })
-            .collect();
-        Some(boards)
+        let boards = self.attempt_boards(begun, attempt)?;
+        Some(
+            boards
+                .into_iter()
+                .filter_map(|board| {
+                    Some(Board {
+                        pair: board.pair?,
+                        seed: board.seed,
+                        run: board.run,
+                    })
+                })
+                .collect(),
+        )
     }
 
     /// One board of a round robin for the re-run of a mismatch report, for
@@ -331,33 +412,43 @@ impl Stepper {
         out: &[Slot],
     ) -> Option<BattleRun> {
         let nonces = begun.nonces.as_ref()?;
-        for slot in out {
-            put_out(&mut self.state, *slot);
-        }
-        let (_, battle) = create_board(&self.state, &self.match_id, attempt, pair, nonces);
-        Some(BattleRun::new(battle, self.corrupt_tick))
+        self.put_out_all(out.iter().copied());
+        Some(self.create(begun.round, attempt, Some(*pair), nonces).run)
     }
 
-    /// Takes the battle of an attempt of the round just begun that finished
-    /// with `status`, outside a round robin. Section 7.5: "LP changes are
-    /// applied in exactly one case: the round is verified"; then the
-    /// round's statistics are kept (section 10.8), and its result is
-    /// applied (R8.16, R8.30) or, in a free-for-all, its points are gained
-    /// (R16.3).
-    pub fn count(&mut self, status: AttemptStatus, battle: &BattleState) -> Counted {
-        let result = round_result(battle);
-        let free_for_all = self.is_free_for_all();
+    /// Takes the boards of an attempt of the round just begun that finished
+    /// with `status`: who fought on each, and its battle, which is over.
+    ///
+    /// Section 7.5: "LP changes are applied in exactly one case: the round
+    /// is verified", and in a round robin "all at once, only when the round
+    /// is verified" (R16.8). Then the round's statistics are kept (section
+    /// 10.8), "each pack's statistics" coming "from the board it fought on"
+    /// (section 16.3), and every board's result is applied (R8.16, R8.30)
+    /// or, in a match played for points, the points are gained (R16.3).
+    pub fn count_attempt(
+        &mut self,
+        status: AttemptStatus,
+        boards: &[Fought<'_>],
+    ) -> CountedAttempt {
+        let results: Vec<RoundResult> = boards
+            .iter()
+            .map(|(pair, battle)| result_on(pair.as_ref(), battle))
+            .collect();
+        let scores_points = scores_points(self.state.layout);
         let lp_before = self.life_points();
         let points_before = self.points.clone();
         if status == AttemptStatus::Verified {
-            record_statistics(&mut self.state, battle);
-            if free_for_all {
-                self.gain_points(battle);
+            let counted = counted(boards);
+            record_statistics(&mut self.state, &counted);
+            if scores_points {
+                self.gain_points(&counted);
             } else {
-                apply_round_result(&mut self.state, &result);
+                for result in &results {
+                    apply_round_result(&mut self.state, result);
+                }
             }
         }
-        let points = free_for_all.then(|| {
+        let points = scores_points.then(|| {
             points_before
                 .iter()
                 .zip(&self.points)
@@ -368,49 +459,62 @@ impl Stepper {
                 })
                 .collect()
         });
-        let lp = if free_for_all {
+        let lp = if scores_points {
             Vec::new()
         } else {
             self.lp_changes(&lp_before)
         };
         self.match_status = match_status([self.match_status, status]);
-        Counted {
-            result,
+        CountedAttempt {
+            results,
             lp,
             points,
             confirmation: confirmation_of(Some(status)),
         }
     }
 
-    /// Takes the boards of an attempt of the round just begun, a round of a
-    /// round robin, that finished with `status`: every board's pair and its
-    /// battle, which is over. Each board's result is "that of R8.16 between
-    /// its two players", a copy losing nothing (R16.5). R16.8: "LP changes
-    /// are applied, all at once, only when the round is verified"; then
-    /// also "each pack's statistics come from the board it fought on"
-    /// (section 16.3).
+    /// [`Stepper::count_attempt`] for the one battle of an attempt outside
+    /// a round robin.
+    pub fn count(&mut self, status: AttemptStatus, battle: &BattleState) -> Counted {
+        let CountedAttempt {
+            results,
+            lp,
+            points,
+            confirmation,
+        } = self.count_attempt(status, &[(None, battle)]);
+        Counted {
+            // One board was handed in, so it has one result.
+            result: results
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| result_on(None, battle)),
+            lp,
+            points,
+            confirmation,
+        }
+    }
+
+    /// [`Stepper::count_attempt`] for the boards of a round robin's
+    /// attempt: every board's pair and its battle, which is over.
     pub fn count_boards(
         &mut self,
         status: AttemptStatus,
         boards: &[(PairingBoard, &BattleState)],
     ) -> CountedBoards {
-        let results: Vec<RoundResult> = boards
+        let fought: Vec<Fought<'_>> = boards
             .iter()
-            .map(|(pair, battle)| board_result(pair, battle))
+            .map(|(pair, battle)| (Some(*pair), *battle))
             .collect();
-        let lp_before = self.life_points();
-        if status == AttemptStatus::Verified {
-            let counted = counted_units(boards.iter().map(|(pair, battle)| (pair, *battle)));
-            record_statistics(&mut self.state, &counted);
-            for result in &results {
-                apply_round_result(&mut self.state, result);
-            }
-        }
-        self.match_status = match_status([self.match_status, status]);
+        let CountedAttempt {
+            results,
+            lp,
+            confirmation,
+            ..
+        } = self.count_attempt(status, &fought);
         CountedBoards {
             results,
-            lp: self.lp_changes(&lp_before),
-            confirmation: confirmation_of(Some(status)),
+            lp,
+            confirmation,
         }
     }
 
@@ -424,18 +528,24 @@ impl Stepper {
     /// a round robin's board needs "no earlier round's pairs ... and no
     /// earlier board" (section 16.9). Nor where the round has no battle.
     pub(crate) fn count_round(&mut self, begun: &RoundBegun, file_round: &FileRound) {
-        if matches!(self.state.layout, LayoutId::Ffa4 | LayoutId::Rr8) {
+        if scores_points(self.state.layout) || self.is_round_robin() {
             return;
         }
         let verified = file_round
             .attempts
             .iter()
             .find(|held| held.status == AttemptStatus::Verified);
-        let Some(mut run) = verified.and_then(|held| self.battle(begun, held)) else {
+        let Some(mut boards) = verified.and_then(|held| self.attempt_boards(begun, held)) else {
             return;
         };
-        run.run_to_end();
-        self.count(AttemptStatus::Verified, run.battle());
+        for board in &mut boards {
+            board.run.run_to_end();
+        }
+        let fought: Vec<Fought<'_>> = boards
+            .iter()
+            .map(|board| (board.pair, board.run.battle()))
+            .collect();
+        self.count_attempt(AttemptStatus::Verified, &fought);
     }
 
     /// The worst status among the attempts counted so far: verified while
@@ -452,7 +562,7 @@ impl Stepper {
     /// The end of the file, after its last round. Section 16.9: "After the
     /// last round it puts out every player of `out_at_end`."
     pub fn finish(&mut self, file: &MatchFile) {
-        self.put_out_all(&file.out_at_end);
+        self.put_out_all(file.out_at_end.iter().map(|slot| Slot(*slot)));
     }
 
     fn apply_ban_lists(&mut self, bans: &[FilePlan]) {
@@ -496,9 +606,9 @@ impl Stepper {
         }
     }
 
-    fn put_out_all(&mut self, slots: &[u8]) {
+    fn put_out_all(&mut self, slots: impl IntoIterator<Item = Slot>) {
         for slot in slots {
-            put_out(&mut self.state, Slot(*slot));
+            put_out(&mut self.state, slot);
         }
     }
 
@@ -516,9 +626,18 @@ impl Stepper {
         }
     }
 
-    /// R16.3: whether the match is played for points, with no life points.
-    fn is_free_for_all(&self) -> bool {
-        self.state.layout == LayoutId::Ffa4
+    /// Whether the match is a round robin: its rounds are fought on the
+    /// boards of the file's pairs (R16.4 to R16.6).
+    pub(crate) fn is_round_robin(&self) -> bool {
+        is_round_robin(self.state.layout)
+    }
+
+    /// Section 16.9: "In a free-for-all and a round robin, a player who is
+    /// in the match and has no plan in a round's list is out from the start
+    /// of that round": the modes in which a match goes on after a player
+    /// went out.
+    fn players_go_out_mid_match(&self) -> bool {
+        self.is_round_robin() || scores_points(self.state.layout)
     }
 
     /// Every player's life points, in slot order.

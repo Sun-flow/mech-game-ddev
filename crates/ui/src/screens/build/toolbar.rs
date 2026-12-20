@@ -3,6 +3,7 @@
 
 use egui::{Button, Label, Layout, Response, RichText, TextStyle, Ui};
 use session::DraftEdit;
+use session::view::own_pair;
 use settings::{Action, Bindings};
 
 use super::{Build, Press, State, hint_line, key_or_unbound, paint_warning, texts};
@@ -10,8 +11,8 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::controls::paint_tick;
 use crate::base::focus;
 use crate::base::pieces::{
-    NAME, NUMBER, fill, match_name, match_top_bar_with, opponent, own_pair, phase_timer,
-    small_muted, team_swatch, thousands,
+    NAME, NUMBER, fill, match_name, match_top_bar_with, phase_timer, small_muted, team_swatch,
+    text_width, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -84,10 +85,9 @@ struct BoardLine {
 /// "Board b against a copy of NAME", for a round robin's player with a
 /// board this round; `None` otherwise.
 fn board_line(build: &Build<'_>) -> Option<BoardLine> {
-    let robin = build.view.round_robin.as_ref()?;
     let local = build.view.local_slot;
-    let pair = own_pair(robin.pairs, local)?;
-    let (other, copy) = opponent(pair, local);
+    let pair = own_pair(build.view.pairs(), local)?;
+    let (other, copy) = pair.opponent_of(local);
     let number = pair.board.to_string();
     let name = match_name(build.view, other);
     Some(if copy {
@@ -212,16 +212,8 @@ pub(super) fn show(
     );
 
     let lock_words = text(&texts::LOCK_IN);
-    let lock_width = ui
-        .painter()
-        .layout_no_wrap(
-            lock_words.to_string(),
-            font(&TextStyle::Button),
-            colour(COLOURS.text),
-        )
-        .size()
-        .x
-        + ui.spacing().button_padding.x * 4.0;
+    let lock_width =
+        text_width(ui, lock_words, font(&TextStyle::Button)) + ui.spacing().button_padding.x * 4.0;
     let hint_width = (ui.available_width() - lock_width - ITEM_SPACING_POINTS).max(0.0);
     let notice = state
         .notice

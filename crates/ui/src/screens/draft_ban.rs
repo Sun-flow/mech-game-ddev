@@ -16,7 +16,7 @@
 use egui::accesskit::Role;
 use egui::{
     Align, Color32, EventFilter, Key, Layout, Modifiers, Rect, Response, RichText, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, UiBuilder, Vec2, WidgetInfo,
+    TextStyle, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use session::Command;
 use session::view::{BanStage, BanView, Banner, MatchView, PhaseView, Place, RevealedBan};
@@ -27,13 +27,14 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{Group, GroupAxis, scroll_into_view};
 use crate::base::pieces::{
     NUMBER, attack_rate, banner_is_alert, banner_text, faded_painter, fill, kind_name, match_entry,
-    match_name, paint_kind_icon, phase_timer, team_swatch, thousands, warning_sign, whole,
+    match_name, paint_kind_icon, phase_timer, team_swatch, text_width, thousands, warning_sign,
+    whole,
 };
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
-    PANEL_MARGIN_POINTS, colour, font,
+    BODY_POINTS, COLOURS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font,
+    outline_stroke, paint_control_box,
 };
 
 #[cfg(test)]
@@ -245,7 +246,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                     ui.add_space(ITEM_SPACING_POINTS);
                     let shown = ui
                         .vertical_centered(|ui| {
-                            ui.label(RichText::new(fill(&HEADING, &[("M", &most)])).heading());
+                            ui.heading(fill(&HEADING, &[("M", &most)]));
                             // Section 10.1, "Times" (Q300): its warning for the
                             // last 10 seconds.
                             // R4.1: no timer when the build timer is No limit.
@@ -303,17 +304,13 @@ pub(crate) fn top_centre_lines(
         ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
     let mut top = strip.center().y - line_height * lines.len() as f32 / 2.0;
     for (words, tint, alert) in lines {
-        let text_width = ui
-            .painter()
-            .layout_no_wrap(words.clone(), font(&TextStyle::Body), tint)
-            .size()
-            .x;
+        let words_width = text_width(ui, &words, font(&TextStyle::Body));
         let sign = if alert {
             BODY_POINTS + ui.spacing().item_spacing.x
         } else {
             0.0
         };
-        let width = (text_width + sign).min(strip.width());
+        let width = (words_width + sign).min(strip.width());
         let left = (strip.center().x - width / 2.0).max(strip.left());
         let line = Rect::from_min_max(
             egui::pos2(left, top),
@@ -539,18 +536,12 @@ fn card(
     } else {
         colour(COLOURS.raised)
     };
-    painter.rect_filled(rect, CORNER_RADIUS_POINTS, fill_colour);
     let outline = if banned {
-        colour(COLOURS.warning)
+        COLOURS.warning
     } else {
-        colour(CONTROL_OUTLINE)
+        CONTROL_OUTLINE
     };
-    painter.rect_stroke(
-        rect,
-        CORNER_RADIUS_POINTS,
-        Stroke::new(1.0, outline),
-        StrokeKind::Inside,
-    );
+    paint_control_box(&painter, rect, fill_colour, outline_stroke(outline));
     let icon = Rect::from_center_size(
         egui::pos2(rect.center().x, rect.top() + 8.0 + CARD_ICON_POINTS / 2.0),
         Vec2::splat(CARD_ICON_POINTS),

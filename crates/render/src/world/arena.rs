@@ -69,9 +69,7 @@ impl ArenaPlan {
             },
             centre_line,
             zone: world.outlined_zone.and_then(|slot| {
-                row.seats
-                    .iter()
-                    .find(|seat| seat.slot == slot)
+                row.seat(slot)
                     .map(|seat| Bounds::of_rect(&seat.deploy_zone))
             }),
             walls: walls.iter().map(wall_bounds).collect(),
@@ -149,10 +147,7 @@ pub(super) fn paint_lines_every(canvas: &mut Canvas, bounds: &Bounds, step: f32,
 pub(super) fn paint_lines(canvas: &mut Canvas, plan: &ArenaPlan) {
     let colour = Rgba::opaque(world_colours().deploy_zone_line);
     let [from, to] = plan.centre_line.map(|p| canvas.to_screen(p));
-    let dash = Dash {
-        on: canvas.exact_px(CENTRE_DASH.on),
-        off: canvas.exact_px(CENTRE_DASH.off),
-    };
+    let dash = canvas.dash(CENTRE_DASH);
     let width = canvas.px(CENTRE_WIDTH);
     canvas.dashed_line(from, to, width, dash, colour);
     if let Some(zone) = &plan.zone {

@@ -153,7 +153,7 @@ pub fn counted_units<'a>(
             battle
                 .units
                 .iter()
-                .filter(|unit| !(pair.copy && unit.owner == pair.seat1))
+                .filter(|unit| !pair.has_copy_of(unit.owner))
                 .cloned(),
         );
     }

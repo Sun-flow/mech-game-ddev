@@ -7,15 +7,14 @@
 //! parent module: the other three are messages. Battles have units on one
 //! side only, so each is over after one tick (R8.15) with every unit alive.
 
+use std::ops::{Deref, DerefMut};
+
 use protocol::event::{EventKind, MatchEndReason, PhaseName, Placing, PointsChange};
 use protocol::hash::plan_commitment;
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
-use protocol::message::{
-    AiBuilder, Commit, LobbyState, MatchSettings, Phase, PhaseKind, Reveal, Seat, SeatKind, Start,
-    Surrender, Welcome,
-};
+use protocol::message::{Commit, LobbyState, Phase, PhaseKind, Reveal, Start, Surrender, Welcome};
 use protocol::plan::encode_round_plan;
-use protocol::{GameEvent, MatchId, Message, Nonce};
+use protocol::{MatchId, Message, Nonce};
 use sim::data::layout;
 use sim::rules::{MatchDecision, apply_plan, begin_round, new_match};
 use sim::state::create_battle;
@@ -28,9 +27,9 @@ use super::super::{Stage, is_decided, receive, settle_round};
 use super::{PointsGain, points_decision, points_gained};
 use crate::command::Command;
 use crate::constants::FLOW_CONSTANTS;
-use crate::random::RandomSource;
-use crate::session::{Session, SessionConfig};
-use crate::view::{MatchEnd, MatchView, OutHow, PhaseView, Place, WentOut};
+use crate::session::SessionConfig;
+use crate::support::{PLAIN, Solo, person_seat};
+use crate::view::{MatchEnd, OutHow, PhaseView, WentOut};
 
 // ---------------------------------------------------------------------------
 // The pure functions.
@@ -252,46 +251,34 @@ fn nonce_of(slot: u8) -> Nonce {
     Nonce([slot + 0x10; 32])
 }
 
-/// A random source that counts up from 0 (R5.3).
-struct CountingSource(u8);
-
-impl RandomSource for CountingSource {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        for byte in bytes {
-            *byte = self.0;
-            self.0 = self.0.wrapping_add(1);
-        }
-    }
-}
-
 /// A free-for-all lobby of four people, all ready.
 fn lobby_of_four() -> LobbyState {
     LobbyState {
         layout: LayoutId::Ffa4 as u8,
-        settings: MatchSettings {
-            walls: 0,
-            draft_ban: false,
-            ai_builder: AiBuilder::Random,
-            ..MatchSettings::online_start()
-        },
+        settings: PLAIN,
         seats: (0..4)
-            .map(|slot| Seat {
-                slot,
-                kind: SeatKind::Person,
-                name: format!("Player {}", slot + 1),
-                colour: slot + 1,
-                ready: true,
-            })
+            .map(|slot| person_seat(slot, &format!("Player {}", slot + 1), slot + 1, true))
             .collect(),
     }
 }
 
 /// The session of the joiner in slot 1, with its fake clock and every game
-/// event its updates returned.
-struct Client {
-    session: Session,
-    now_ms: u64,
-    events: Vec<GameEvent>,
+/// event its updates returned: the rig the match flow's tests share, with
+/// the messages this file hands in and the views it reads.
+struct Client(Solo);
+
+impl Deref for Client {
+    type Target = Solo;
+
+    fn deref(&self) -> &Solo {
+        &self.0
+    }
+}
+
+impl DerefMut for Client {
+    fn deref_mut(&mut self) -> &mut Solo {
+        &mut self.0
+    }
 }
 
 impl Client {
@@ -301,11 +288,7 @@ impl Client {
             game_version: "0.3.0".to_string(),
             corrupt_tick: None,
         };
-        let mut client = Client {
-            session: Session::new(config, Box::new(CountingSource(0))),
-            now_ms: 1_000,
-            events: Vec::new(),
-        };
+        let mut client = Client(Solo::new(config, 1_000));
         client.hear(Message::Welcome(Welcome {
             from: 0,
             your_slot: 1,
@@ -335,21 +318,6 @@ impl Client {
             attempt: 0,
             phase,
         }));
-    }
-
-    /// Lets `dt_ms` pass and updates once.
-    fn step(&mut self, dt_ms: u64) {
-        self.now_ms += dt_ms;
-        let output = self.session.update(self.now_ms, Vec::new());
-        self.events.extend(output.game_events);
-    }
-
-    /// What the match view shows, through `read`.
-    fn in_match<R>(&self, read: impl FnOnce(&MatchView<'_>) -> R) -> R {
-        match self.session.view().place {
-            Place::Match(view) => read(&view),
-            other => panic!("the session is not in a match: {other:?}"),
-        }
     }
 
     fn phase(&self) -> PhaseName {
