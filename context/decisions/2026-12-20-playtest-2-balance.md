@@ -59,6 +59,7 @@ Q406 and Q407.
 
 ## Related
 
+- [The Interceptor's fading interception](2026-12-20-interceptor-fading.md), her later choice on Q407
 - [The balance review](2026-12-19-balance-review.md), whose A167 put the Berserkers on the flank
 - [The second playtest's answers](2026-12-18-playtest-2.md)
 - `SPECS.md` sections 12.1, 12.13, 13.5 and 17.4
