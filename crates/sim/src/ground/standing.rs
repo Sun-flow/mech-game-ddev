@@ -87,9 +87,7 @@ pub(crate) fn stand_on_grounds(state: &mut BattleState, frame: &mut TickFrame, i
     // 2. Fire.
     match on_ground.fire {
         Some((attacker, team)) => {
-            unit.fire_ticks = unit.fire_ticks.saturating_add(1);
-            if unit.fire_ticks >= constants.ground_fire_ticks {
-                unit.fire_ticks = 0;
+            if stands_a_tick(&mut unit.fire_ticks, constants.ground_fire_ticks) {
                 burn(state, frame, index, attacker, team);
             }
         }
@@ -104,14 +102,24 @@ pub(crate) fn stand_on_grounds(state: &mut BattleState, frame: &mut TickFrame, i
     if unit.frozen_ticks > 0 {
         unit.frozen_ticks -= 1;
     } else if on_ground.freezes {
-        unit.frost_ticks = unit.frost_ticks.saturating_add(1);
-        if unit.frost_ticks >= constants.ground_frost_ticks {
-            unit.frost_ticks = 0;
+        if stands_a_tick(&mut unit.frost_ticks, constants.ground_frost_ticks) {
             unit.frozen_ticks = constants.ground_frozen_ticks;
         }
     } else {
         unit.frost_ticks = 0;
     }
+}
+
+/// R17.19: one more tick on a ground that burns or freezes: `ticks` goes up
+/// by 1, and when it reaches `full` it starts again at 0 and the ground acts
+/// now: the answer is true.
+fn stands_a_tick(ticks: &mut u16, full: u16) -> bool {
+    *ticks = ticks.saturating_add(1);
+    if *ticks < full {
+        return false;
+    }
+    *ticks = 0;
+    true
 }
 
 /// R17.19 and R17.21: the unit at `index` takes the damage of a burning
