@@ -176,6 +176,18 @@ pub struct Frame {
     pub(crate) surface: wgpu::SurfaceTexture,
 }
 
+impl Frame {
+    /// The frame's (width, height) in physical pixels: the size of the
+    /// texture it is drawn to. Everything in the frame is drawn at this
+    /// size and not at the window's, because the window can have a new
+    /// size before [`Renderer::resize`] is told of it, and a pass that
+    /// reaches outside its target is an error of the graphics library.
+    pub fn size(&self) -> [u32; 2] {
+        let texture = self.target.texture();
+        [texture.width(), texture.height()]
+    }
+}
+
 impl Renderer {
     /// Creates the graphics device and the surface for the window `game`
     /// hands over, at `size`, with vertical sync on or off (section 12.11).
