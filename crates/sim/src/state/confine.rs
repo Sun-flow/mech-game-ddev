@@ -3,8 +3,8 @@
 
 use super::BattleState;
 use crate::data::Wall;
-use crate::field::{blocked_rect, blocking_wall};
-use crate::num::{Fx, Vec2, closer_than, step_towards};
+use crate::field::{blocked_rect, blocking_wall, grown_wall};
+use crate::num::{Fx, Rect, Vec2, closer_than, step_towards};
 
 /// R8.4 steps 4 to 6 for one position: where a unit of radius `radius` ends
 /// up when its new position would be `pos`.
@@ -29,10 +29,17 @@ pub(crate) fn confine_position(state: &BattleState, pos: Vec2, radius: Fx) -> Ve
         .fold(out_of_blocked_cells, |centre, wall| {
             keep_clear_of_wall(wall, centre, radius)
         });
-    Vec2 {
-        x: clamp_between(clear_of_walls.x, radius, state.arena_width - radius),
-        y: clamp_between(clear_of_walls.y, radius, state.arena_height - radius),
-    }
+    let inside_arena = Rect {
+        min: Vec2 {
+            x: radius,
+            y: radius,
+        },
+        max: Vec2 {
+            x: state.arena_width - radius,
+            y: state.arena_height - radius,
+        },
+    };
+    nearest_point_in(&inside_arena, clear_of_walls)
 }
 
 /// R8.4 step 4: a point in a blocked cell is moved straight out of that
@@ -92,22 +99,21 @@ fn leave_blocked_cells(walls: &[Wall], pos: Vec2) -> Vec2 {
 /// centre on the wall itself has no such line and stays; step 4 has already
 /// moved every centre out of the walls.
 fn keep_clear_of_wall(wall: &Wall, centre: Vec2, radius: Fx) -> Vec2 {
-    let nearest = Vec2 {
-        x: clamp_between(
-            centre.x,
-            wall.centre.x - wall.half_width,
-            wall.centre.x + wall.half_width,
-        ),
-        y: clamp_between(
-            centre.y,
-            wall.centre.y - wall.half_height,
-            wall.centre.y + wall.half_height,
-        ),
-    };
+    let nearest = nearest_point_in(&grown_wall(wall, Fx::ZERO), centre);
     if nearest == centre || !closer_than(centre, nearest, radius) {
         return centre;
     }
     nearest + step_towards(nearest, centre, radius)
+}
+
+/// The point of `rect` nearest to `p`: `p` itself when it lies in `rect`,
+/// otherwise each coordinate brought to the edge it lies beyond. Steps 5 and
+/// 6 of R8.4 both clamp with it.
+fn nearest_point_in(rect: &Rect, p: Vec2) -> Vec2 {
+    Vec2 {
+        x: clamp_between(p.x, rect.min.x, rect.max.x),
+        y: clamp_between(p.y, rect.min.y, rect.max.y),
+    }
 }
 
 /// `value` brought into [`low`, `high`]. Where the limits cross (a radius
