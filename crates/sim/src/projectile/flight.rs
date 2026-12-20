@@ -3,7 +3,7 @@
 
 use super::delayed_blast::{count_down_delayed_blasts, leave_delayed_blast};
 use super::status::roll_statuses;
-use crate::attack::{Area, Blow, deal_damage, evades, hit_enemies_around};
+use crate::attack::{Area, Blow, deal_damage, evades, hit_enemies_around, nearest_passing};
 use crate::data::{Tech, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, step_towards, within};
@@ -258,24 +258,21 @@ pub(crate) fn nearest_barrier_touched(
     b: Vec2,
     near: impl IntoIterator<Item = usize>,
 ) -> Option<(usize, Vec2)> {
-    let mut nearest: Option<(i64, usize, Vec2)> = None;
     // `near` is in ascending ID order, so only a strictly nearer unit
     // replaces an earlier one.
-    for index in near {
-        let unit = &state.units[index];
-        if unit.team == team || !unit.has_barrier() {
-            continue;
-        }
-        let distance = dist_sq(unit.pos, a);
-        if nearest.is_some_and(|(best, ..)| distance >= best) {
-            continue;
-        }
-        let radius = state.stats_of(unit).barrier_radius;
-        if let Some(approach) = touch(a, b, unit.pos, radius) {
-            nearest = Some((distance, index, approach.nearest));
-        }
-    }
-    nearest.map(|(_, index, at)| (index, at))
+    let shielded = near
+        .into_iter()
+        .map(|index| (index, &state.units[index]))
+        .filter(|(_, unit)| unit.team != team && unit.has_barrier());
+    nearest_passing(
+        shielded,
+        |(_, unit)| dist_sq(unit.pos, a),
+        |(_, unit)| {
+            let radius = state.stats_of(unit).barrier_radius;
+            touch(a, b, unit.pos, radius).map(|approach| approach.nearest)
+        },
+    )
+    .map(|((index, _), at)| (index, at))
 }
 
 /// R8.9: the barrier of the unit at `index` absorbs, at `at`, a projectile

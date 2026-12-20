@@ -10,6 +10,7 @@ mod experience;
 mod instant;
 mod interception;
 mod launch;
+mod nearest;
 mod rate;
 mod timers;
 
@@ -22,5 +23,6 @@ pub(crate) use evasion::evades;
 pub(crate) use instant::shoot_instantly;
 pub(crate) use interception::intercept_rockets;
 pub(crate) use launch::create_projectile;
+pub(crate) use nearest::nearest_passing;
 pub(crate) use rate::pay_cooldown;
 pub(crate) use timers::count_down_timers;

@@ -1,6 +1,6 @@
 //! Tick step 5: interception (SPECS.md rule R8.7).
 
-use super::{Area, Blow, deal_damage, hit_enemies_around, pay_cooldown};
+use super::{Area, Blow, deal_damage, hit_enemies_around, nearest_passing, pay_cooldown};
 use crate::data::{ProjectileKind, Tech, UnitKind};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, ProjectileId, TeamId, Vec2, dist_sq, within};
@@ -78,21 +78,16 @@ pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) 
 /// ID on a tie, which is the earlier one in the list.
 fn nearest_rocket(state: &BattleState, rockets: &[Rocket], interceptor: &Unit) -> Option<usize> {
     let range = state.stats_of(interceptor).attack_range;
-    let mut nearest: Option<(usize, i64)> = None;
-    for (place, rocket) in rockets.iter().enumerate() {
-        if rocket.team == interceptor.team || !within(interceptor.pos, rocket.pos, range) {
-            continue;
-        }
-        let distance = dist_sq(interceptor.pos, rocket.pos);
-        if nearest.is_some_and(|(_, best)| distance >= best) {
-            continue;
-        }
+    let in_range = rockets.iter().enumerate().filter(|(_, rocket)| {
+        rocket.team != interceptor.team && within(interceptor.pos, rocket.pos, range)
+    });
+    nearest_passing(
+        in_range,
+        |(_, rocket)| dist_sq(interceptor.pos, rocket.pos),
         // The wall test last: it is the costly one.
-        if has_line_of_sight(&state.walls, interceptor.pos, rocket.pos) {
-            nearest = Some((place, distance));
-        }
-    }
-    nearest.map(|(place, _)| place)
+        |(_, rocket)| has_line_of_sight(&state.walls, interceptor.pos, rocket.pos).then_some(()),
+    )
+    .map(|((place, _), ())| place)
 }
 
 /// R8.7, Flak Burst: every living enemy of the Interceptor within the
