@@ -44,6 +44,7 @@ pub use plan::RoundPlan;
 pub use plan::TechFault;
 pub use plan::apply_plan;
 pub use plan::check_placement;
+pub use plan::own_pack_boxes;
 pub use plan::pack_box;
 pub use plan::rects_overlap;
 pub use plan::validate_plan;

@@ -36,6 +36,26 @@ pub struct PlannedPack {
     pub first_unit_id: UnitId,
 }
 
+impl PlannedPack {
+    /// The pack's kind, or `None` when its number is not one of the 15: a
+    /// plan from the network is not trusted (R7.11).
+    pub fn kind(&self) -> Option<UnitKind> {
+        UnitKind::from_number(self.kind)
+    }
+
+    /// R8.24: the pack's box, or `None` when its kind does not exist.
+    pub fn pack_box(&self) -> Option<Rect> {
+        Some(pack_box(self.kind()?, self.centre, self.rotated))
+    }
+
+    /// The pack as the match state keeps it once its plan is applied in
+    /// `round` (R8.22): of `kind`, the kind its number was checked to be,
+    /// at level 1.
+    pub fn placed(&self, kind: UnitKind, round: u32) -> PlacedPack {
+        PlacedPack::new(kind, self.centre, self.rotated, self.first_unit_id, round)
+    }
+}
+
 /// One tech purchase of a round plan (R8.21).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PlannedTech {
@@ -196,15 +216,7 @@ fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Accept
         .packs
         .iter()
         .zip(&kinds)
-        .map(|(planned, &kind)| PlacedPack {
-            kind,
-            centre: planned.centre,
-            rotated: planned.rotated,
-            first_unit_id: planned.first_unit_id,
-            round: state.round,
-            level: 1,
-            xp: 0,
-        })
+        .map(|(planned, &kind)| planned.placed(kind, state.round))
         .collect();
     Ok(AcceptedPlan {
         packs,
@@ -229,7 +241,8 @@ fn check_pack_count_and_kinds(
         .iter()
         .enumerate()
         .map(|(index, planned)| {
-            UnitKind::from_number(planned.kind)
+            planned
+                .kind()
                 .filter(|&kind| !is_banned(state, kind))
                 .ok_or_else(|| PlanError::at_entry(PlanFault::Kind, index))
         })
@@ -371,12 +384,7 @@ fn techs_cost(player: &PlayerState, bought: &[OwnedTech]) -> Option<u32> {
 /// R8.24: the box of a pack: the rectangle centred on `centre` with the width
 /// and height of section 12.2, swapped when rotated.
 pub fn pack_box(kind: UnitKind, centre: Vec2, rotated: bool) -> Rect {
-    let row = pack(kind);
-    let (width, height) = if rotated {
-        (row.height, row.width)
-    } else {
-        (row.width, row.height)
-    };
+    let (width, height) = pack(kind).extent(rotated);
     let half = Vec2 {
         x: width.div_int(2),
         y: height.div_int(2),
@@ -384,6 +392,13 @@ pub fn pack_box(kind: UnitKind, centre: Vec2, rotated: bool) -> Rect {
     Rect {
         min: centre - half,
         max: centre + half,
+    }
+}
+
+impl PlacedPack {
+    /// R8.24: the pack's box.
+    pub fn pack_box(&self) -> Rect {
+        pack_box(self.kind, self.centre, self.rotated)
     }
 }
 
@@ -437,9 +452,7 @@ pub fn check_placement(
 /// `slot`. A slot without a seat in the layout has no zone.
 fn inside_deploy_zone(state: &MatchState, slot: Slot, placed: &Rect) -> bool {
     layout(state.layout)
-        .seats
-        .iter()
-        .find(|seat| seat.slot == slot)
+        .seat(slot)
         .is_some_and(|seat| rect_inside(placed, &seat.deploy_zone))
 }
 
@@ -452,18 +465,26 @@ fn overlaps_own_pack(
     earlier: &[PlannedPack],
     placed: &Rect,
 ) -> bool {
+    own_pack_boxes(state, slot, earlier).any(|other| rects_overlap(placed, &other))
+}
+
+/// R8.24: the boxes a new pack of the player in `slot` must stay clear of:
+/// those of the packs the player placed in earlier rounds, then those of
+/// `earlier`, the packs already in this round's plan, in their order. An
+/// entry of `earlier` whose kind does not exist has no box. The placement
+/// check reads it, and so can a caller looking for a free spot.
+pub fn own_pack_boxes<'a>(
+    state: &'a MatchState,
+    slot: Slot,
+    earlier: &'a [PlannedPack],
+) -> impl Iterator<Item = Rect> + 'a {
     let from_earlier_rounds = state
         .player(slot)
         .into_iter()
         .flat_map(|player| &player.packs)
-        .map(|earlier| pack_box(earlier.kind, earlier.centre, earlier.rotated));
-    let from_this_plan = earlier.iter().filter_map(|planned| {
-        let kind = UnitKind::from_number(planned.kind)?;
-        Some(pack_box(kind, planned.centre, planned.rotated))
-    });
-    from_earlier_rounds
-        .chain(from_this_plan)
-        .any(|other| rects_overlap(placed, &other))
+        .map(PlacedPack::pack_box);
+    let from_this_plan = earlier.iter().filter_map(PlannedPack::pack_box);
+    from_earlier_rounds.chain(from_this_plan)
 }
 
 /// Whether `placed` overlaps the blocked rectangle (R8.2) of a wall of the

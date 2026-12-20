@@ -118,6 +118,29 @@ pub struct PlacedPack {
     pub xp: u32,
 }
 
+impl PlacedPack {
+    /// R17.6: a pack as it is when it is bought: at level 1, without
+    /// experience. Applying a plan and the fixed scenarios place packs with
+    /// it.
+    pub fn new(
+        kind: UnitKind,
+        centre: Vec2,
+        rotated: bool,
+        first_unit_id: UnitId,
+        round: u32,
+    ) -> PlacedPack {
+        PlacedPack {
+            kind,
+            centre,
+            rotated,
+            first_unit_id,
+            round,
+            level: 1,
+            xp: 0,
+        }
+    }
+}
+
 /// A tech a player owns for one kind (domain rule 7).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct OwnedTech {
@@ -293,15 +316,8 @@ pub(super) mod test_support {
         centre: Vec2,
         round: u32,
     ) -> PlacedPack {
-        PlacedPack {
-            kind,
-            centre,
-            rotated: false,
-            first_unit_id: UnitId::from_parts(Slot(slot), counter),
-            round,
-            level: 1,
-            xp: 0,
-        }
+        let first_unit_id = UnitId::from_parts(Slot(slot), counter);
+        PlacedPack::new(kind, centre, false, first_unit_id, round)
     }
 
     /// A unit of the player in slot `owner`, whose ID has `counter`. The
