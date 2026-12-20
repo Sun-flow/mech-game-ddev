@@ -1,7 +1,7 @@
 # The refactor pass's follow-ups, the screens: one dialog rule, the theme from the first frame, pressed icon outline, "-0"
 
 - Date and who: 2026-12-20, a Claude session in the project thread (Fable, medium effort), with a second reading of the spec and code commits by a subagent (Opus, high effort)
-- PR and branch: opened with this entry, `claude/project-thread-lb9kn5`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/158, `claude/project-thread-lb9kn5`
 - Input: treemom's answers Q383, Q384, Q386, Q387 and Q389 on the page "Refactor pass: what the agents found and did not change" ([decision note](../decisions/2026-12-20-refactor-pass-findings.md))
 - Changed:
   - `SPECS.md` 10.1 (three new items: Dialogs, Icon buttons, The first frame), 10.7, 10.11, 10.15, 16.8 and `SPECS-decisions.md` A179 to A182, in commits before the code
