@@ -4,7 +4,7 @@ use session::view::{PhaseView, Place, PlayMode};
 use sim::data::{layout, pack, techs_for};
 use sim::rules::{PlannedPack, check_placement};
 use sim::state::create_battle;
-use sim::{Fx, LayoutId, Rng, Slot, TechMask, UnitId, UnitKind, Vec2, WallLayoutId};
+use sim::{Fx, LayoutId, Rng, Slot, Tech, TechLevels, UnitId, UnitKind, Vec2, WallLayoutId};
 use ui::debug::{SandboxSetup, SandboxSide, SandboxSpeed};
 
 use super::{MOST_TICKS_PER_FRAME, Sandbox, build_battle};
@@ -12,7 +12,7 @@ use super::{MOST_TICKS_PER_FRAME, Sandbox, build_battle};
 fn empty_side() -> SandboxSide {
     SandboxSide {
         packs: [0; UnitKind::COUNT],
-        techs: [TechMask(0); UnitKind::COUNT],
+        techs: [TechLevels::NONE; UnitKind::COUNT],
     }
 }
 
@@ -233,14 +233,14 @@ fn state_without_packs(state: &sim::MatchState) -> sim::MatchState {
 }
 
 /// "Every checked tech is applied in the order of section 12.3, without
-/// gold or the limits of R8.22"; a bit that is no tech of the kind is
-/// ignored.
+/// gold or the limits of R8.22"; a level for a tech that is no tech of the
+/// kind is ignored.
 #[test]
 fn section_13_7_every_checked_tech_is_applied_in_the_order_of_12_3() {
     let mut side = empty_side();
     side.packs[UnitKind::Striker as usize] = 1;
     for kind in UnitKind::ALL {
-        side.techs[kind as usize] = TechMask(u32::MAX);
+        side.techs[kind as usize] = TechLevels([1; Tech::COUNT]);
     }
     let (state, battle) = build_battle(&setup([side, empty_side()], 5));
     let expected: Vec<_> = UnitKind::ALL

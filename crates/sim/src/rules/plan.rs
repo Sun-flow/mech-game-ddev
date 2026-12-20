@@ -92,7 +92,8 @@ pub enum PlacementFault {
 pub enum TechFault {
     /// The tech number is unknown, or the tech does not apply to that kind.
     NotForKind,
-    /// The player already owns it for that kind.
+    /// The player already owns every level of it for that kind: 3 for a
+    /// tech with levels, 1 for the rest (R8.1).
     AlreadyOwned,
 }
 
@@ -264,8 +265,9 @@ fn check_techs(player: &PlayerState, techs: &[PlannedTech]) -> Result<Vec<OwnedT
     Ok(bought)
 }
 
-/// R8.22 step 4 for one tech: it applies to its kind, and the player does
-/// not own it for that kind (`bought` holds the plan's earlier techs). A
+/// R8.22 step 4 for one tech: it applies to its kind, and the player owns
+/// fewer than its levels for that kind (`bought` holds the plan's earlier
+/// techs): 3 for a tech with levels, 1 for the rest (R8.1). A
 /// pack of that kind is not needed: a tech stays owned when the last pack of
 /// its kind is sold, and a sale leaves no trace in the plan (R8.25, Q151).
 fn check_tech(
@@ -274,7 +276,13 @@ fn check_tech(
     planned: &PlannedTech,
 ) -> Result<OwnedTech, TechFault> {
     let wanted = tech_for_kind(planned).ok_or(TechFault::NotForKind)?;
-    if player.techs.contains(&wanted) || bought.contains(&wanted) {
+    let owned = player
+        .techs
+        .iter()
+        .chain(bought)
+        .filter(|&&owned| owned == wanted)
+        .count();
+    if owned >= usize::from(wanted.tech.levels()) {
         return Err(TechFault::AlreadyOwned);
     }
     Ok(wanted)
@@ -308,8 +316,8 @@ fn packs_cost(kinds: &[UnitKind]) -> Option<u32> {
 }
 
 /// R8.22 step 4: the summed cost of the plan's techs, each priced by how
-/// many techs the player then owns for its kind: those of earlier rounds and
-/// those before it in the plan. `None` when the sum does not fit.
+/// many techs and tech levels the player then owns for its kind: those of
+/// earlier rounds and those before it in the plan, each purchase counted. `None` when the sum does not fit.
 fn techs_cost(player: &PlayerState, bought: &[OwnedTech]) -> Option<u32> {
     let mut cost = 0u32;
     for (index, tech) in bought.iter().enumerate() {
@@ -1505,24 +1513,187 @@ mod tests {
     }
 
     #[test]
-    fn r8_22_step_4_a_tech_owned_for_that_kind_cannot_be_bought_again() {
-        let mut state = duel_with_strikers(1_000);
-        state.players[0].techs = vec![owned(UnitKind::Striker, Tech::RangeBoost)];
-        let range = planned_tech(UnitKind::Striker, Tech::RangeBoost);
+    fn r8_22_step_4_a_tech_with_one_level_owned_for_that_kind_cannot_be_bought_again() {
+        // A behaviour tech, and each of the three stat techs without
+        // levels (R8.1).
+        for (kind, tech) in [
+            (UnitKind::Striker, Tech::ArmourPierce),
+            (UnitKind::Sniper, Tech::Stabilizer),
+            (UnitKind::Sentinel, Tech::Barrier),
+            (UnitKind::Shield, Tech::FortressMode),
+        ] {
+            let mut state = duel_with_strikers(1_000);
+            state.players[0].techs = vec![owned(kind, tech)];
+            assert_eq!(
+                validate_plan(&state, Slot(0), &plan(&[], &[planned_tech(kind, tech)])),
+                rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(0)),
+                "{tech:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn r8_22_step_4_a_tech_with_one_level_cannot_be_bought_twice_in_one_plan() {
+        let state = duel_with_strikers(5_000);
+        let pierce = planned_tech(UnitKind::Striker, Tech::ArmourPierce);
+        let armour = planned_tech(UnitKind::Striker, Tech::ArmourBoost);
         assert_eq!(
-            validate_plan(&state, Slot(0), &plan(&[], &[range])),
-            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(0))
+            validate_plan(&state, Slot(0), &plan(&[], &[pierce, armour, pierce])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(2))
         );
     }
 
     #[test]
-    fn r8_22_step_4_a_tech_cannot_be_bought_twice_in_one_plan() {
-        let state = duel_with_strikers(5_000);
+    fn r8_22_step_4_every_behaviour_tech_is_refused_a_second_time() {
+        // AC91: "a behaviour tech is refused a second time".
+        for kind in UnitKind::ALL {
+            for &tech in crate::data::techs_for(kind) {
+                if tech.levels() != 1 {
+                    continue;
+                }
+                let state = duel_with_strikers(1_000_000);
+                let twice = [planned_tech(kind, tech); 2];
+                assert_eq!(
+                    validate_plan(&state, Slot(0), &plan(&[], &twice)),
+                    rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(1)),
+                    "{tech:?} for {kind:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn ac91_a_tech_with_levels_is_bought_three_times_at_200_400_and_600_and_no_more() {
+        // Each of the eleven techs with levels, alone for one of its kinds.
+        let mut seen = 0;
+        for kind in UnitKind::ALL {
+            for &tech in crate::data::techs_for(kind) {
+                if tech.levels() != 3 {
+                    continue;
+                }
+                seen += 1;
+                let state = duel_with_strikers(10_000);
+                let buy = planned_tech(kind, tech);
+                let left =
+                    |times: usize| validate_plan(&state, Slot(0), &plan(&[], &vec![buy; times]));
+                assert_eq!(left(1), Ok(10_000 - 200), "{tech:?} for {kind:?}");
+                assert_eq!(left(2), Ok(10_000 - 200 - 400), "{tech:?} for {kind:?}");
+                assert_eq!(
+                    left(3),
+                    Ok(10_000 - 200 - 400 - 600),
+                    "{tech:?} for {kind:?}"
+                );
+                assert_eq!(
+                    left(4),
+                    rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(3)),
+                    "{tech:?} for {kind:?}"
+                );
+            }
+        }
+        // 46 pairs of a kind and a tech with levels (section 12.3).
+        assert_eq!(seen, 46);
+    }
+
+    #[test]
+    fn r8_22_step_4_levels_owned_from_earlier_rounds_count_towards_the_three() {
+        let range = planned_tech(UnitKind::Striker, Tech::RangeBoost);
+        let own = |levels: usize| {
+            let mut state = duel_with_strikers(10_000);
+            state.players[0].techs = vec![owned(UnitKind::Striker, Tech::RangeBoost); levels];
+            state
+        };
+        // Level 2 is the second Striker purchase: 400. Level 3: 600.
+        assert_eq!(
+            validate_plan(&own(1), Slot(0), &plan(&[], &[range])),
+            Ok(9_600)
+        );
+        assert_eq!(
+            validate_plan(&own(2), Slot(0), &plan(&[], &[range])),
+            Ok(9_400)
+        );
+        // One owned and two bought now: 400 + 600; a third now is refused.
+        assert_eq!(
+            validate_plan(&own(1), Slot(0), &plan(&[], &[range, range])),
+            Ok(9_000)
+        );
+        assert_eq!(
+            validate_plan(&own(1), Slot(0), &plan(&[], &[range, range, range])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(2))
+        );
+        assert_eq!(
+            validate_plan(&own(3), Slot(0), &plan(&[], &[range])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(0))
+        );
+        // The three levels for Strikers leave Range for Rangers untouched.
+        let for_rangers = planned_tech(UnitKind::Ranger, Tech::RangeBoost);
+        assert_eq!(
+            validate_plan(&own(3), Slot(0), &plan(&[], &[for_rangers; 3])),
+            Ok(10_000 - 200 - 400 - 600)
+        );
+    }
+
+    #[test]
+    fn worked_example_14_a_level_counts_as_a_tech_in_the_cost() {
+        // Range three times for Strikers costs 200, 400 and 600, and Armour
+        // after them 800; a fourth Range is refused, and so is a second
+        // Armour Pierce.
+        let state = duel_with_strikers(2_000);
         let range = planned_tech(UnitKind::Striker, Tech::RangeBoost);
         let armour = planned_tech(UnitKind::Striker, Tech::ArmourBoost);
+        let pierce = planned_tech(UnitKind::Striker, Tech::ArmourPierce);
         assert_eq!(
-            validate_plan(&state, Slot(0), &plan(&[], &[range, armour, range])),
-            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(2))
+            validate_plan(&state, Slot(0), &plan(&[], &[range, range, range, armour])),
+            Ok(0)
+        );
+        // The levels count wherever they stand: Armour between them is the
+        // second purchase, and the last Range the fourth.
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[range, armour, range, range])),
+            Ok(0)
+        );
+        // One gold short of the fourth purchase.
+        let mut poorer = state.clone();
+        poorer.players[0].gold = 1_999;
+        assert_eq!(
+            validate_plan(&poorer, Slot(0), &plan(&[], &[range, range, range, armour])),
+            rejected(PlanFault::Gold, None)
+        );
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[range, range, range, range])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(3))
+        );
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[pierce, pierce])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(1))
+        );
+    }
+
+    #[test]
+    fn r8_22_applied_levels_stand_in_the_match_state_once_for_each_purchase() {
+        // R8.17: the techs owned in purchase order, a level being one more
+        // entry.
+        let mut state = duel_with_strikers(2_000);
+        let range = planned_tech(UnitKind::Striker, Tech::RangeBoost);
+        let frame = planned_tech(UnitKind::Striker, Tech::HardenedFrame);
+        assert_eq!(
+            apply_plan(&mut state, Slot(0), &plan(&[], &[range, frame, range])),
+            Ok(800)
+        );
+        assert_eq!(
+            state.players[0].techs,
+            [
+                owned(UnitKind::Striker, Tech::RangeBoost),
+                owned(UnitKind::Striker, Tech::HardenedFrame),
+                owned(UnitKind::Striker, Tech::RangeBoost),
+            ]
+        );
+        // The next round's third level is the fourth purchase: 800.
+        state.round = 3;
+        assert_eq!(apply_plan(&mut state, Slot(0), &plan(&[], &[range])), Ok(0));
+        assert_eq!(state.players[0].techs.len(), 4);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[range])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(0))
         );
     }
 
@@ -1818,7 +1989,7 @@ mod tests {
             &[planned_pack(UnitKind::Chaff, 0, 4, point(200, 100)), lone],
             &[
                 planned_tech(UnitKind::Striker, Tech::ArmourBoost),
-                planned_tech(UnitKind::Chaff, Tech::Frenzy),
+                planned_tech(UnitKind::Chaff, Tech::Expendable),
             ],
         )
     }
@@ -1859,7 +2030,7 @@ mod tests {
             vec![
                 owned(UnitKind::Striker, Tech::RangeBoost),
                 owned(UnitKind::Striker, Tech::ArmourBoost),
-                owned(UnitKind::Chaff, Tech::Frenzy),
+                owned(UnitKind::Chaff, Tech::Expendable),
             ]
         );
         // The last pack's counter + its size.
@@ -1919,11 +2090,12 @@ mod tests {
             ),
             rejected(PlanFault::Placement(PlacementFault::OverlapsPack), Some(0))
         );
-        // Frenzy is owned now; Overwhelm is the second Chaff tech: 400 of
+        // Expendable, which has one level, is owned now; Overwhelm is the
+        // second Chaff tech: 400 of
         // the 200 left.
-        let frenzy = planned_tech(UnitKind::Chaff, Tech::Frenzy);
+        let expendable = planned_tech(UnitKind::Chaff, Tech::Expendable);
         assert_eq!(
-            apply_plan(&mut state, Slot(0), &plan(&[], &[frenzy])),
+            apply_plan(&mut state, Slot(0), &plan(&[], &[expendable])),
             rejected(PlanFault::Tech(TechFault::AlreadyOwned), Some(0))
         );
         let overwhelm = planned_tech(UnitKind::Chaff, Tech::Overwhelm);
@@ -1990,7 +2162,7 @@ mod tests {
                 Some(1),
             ),
             (
-                with_techs(&[good.techs[0], good.techs[0]]),
+                with_techs(&[good.techs[1], good.techs[1]]),
                 PlanFault::Tech(TechFault::AlreadyOwned),
                 Some(1),
             ),

@@ -613,7 +613,7 @@ mod tests {
 
     #[test]
     fn r8_4_unstoppable_is_the_berserkers_tech_only() {
-        // The mask of another kind does not make a Striker faster: the tech
+        // The tech of another kind does not make a Striker faster: the tech
         // is asked for the unit's own kind.
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         give_techs(&mut state, 0, UnitKind::Berserker, &[Tech::Unstoppable]);

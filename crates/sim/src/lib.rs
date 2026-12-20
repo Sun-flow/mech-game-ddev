@@ -96,5 +96,5 @@ pub use state::DistanceField;
 pub use state::EffectiveStats;
 pub use state::FieldCell;
 pub use state::Projectile;
-pub use state::TechMask;
+pub use state::TechLevels;
 pub use state::Unit;
