@@ -37,7 +37,7 @@ pub(crate) fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
 
 /// Whether `unit` is a Sentinel whose owner has Taunt Aura (R8.3 step 1).
 fn taunts(state: &BattleState, unit: &Unit) -> bool {
-    unit.kind == UnitKind::Sentinel && state.has_tech(unit.owner, unit.kind, Tech::TauntAura)
+    unit.kind == UnitKind::Sentinel && state.unit_has_tech(unit, Tech::TauntAura)
 }
 
 /// R8.3 for the living unit `unit`: the target it has after this tick's

@@ -52,7 +52,7 @@ fn speed_of(state: &BattleState, unit: &Unit) -> Fx {
     // `hp x 2 < maximum HP`, with the fraction 1/2 from the data.
     let below = constants.unstoppable_below;
     let unstoppable = unit.kind == UnitKind::Berserker
-        && state.has_tech(unit.owner, unit.kind, Tech::Unstoppable)
+        && state.unit_has_tech(unit, Tech::Unstoppable)
         && i64::from(unit.hp.raw()) * below.d < i64::from(stats.max_hp.raw()) * below.n;
     if unstoppable {
         speed.scaled(constants.unstoppable_speed)
