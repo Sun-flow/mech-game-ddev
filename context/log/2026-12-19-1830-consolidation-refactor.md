@@ -15,7 +15,7 @@
   - `sim`: additions only, outside the rule code: `UnitKind::name`, `Tech::identifier`, `RoundOutcome::name`, `LayoutRow::seat`, `num::split_mix_64`, `scenario::place_pack` and `rules::unit_value` made public; the benchmark scenarios built from shared parts
   - `ai`: one function reads a pair along a zone's sides
   - tests: shared helpers in each crate's support (`session`'s `Solo`, the interface harness's `click`)
-  - `context/notes.md`: the test helpers; the first pass before the theme. `context/status.md`: the round robin's longest battle
+  - `context/notes.md`: the test helpers; the first pass before the theme
 - Player-facing: none
 - Compatibility: none
 - Verified: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`: 2,821 passed, 0 failed, 2 ignored, Linux, 2026-12-19; `python3 context/golden_digests.py`: the 1,023 lines match the base's; `python3 context/check.py`. Old against new, by the agents, all identical: `mech-harness` output of every command on all three modes and `mech-bench`'s text (times masked); the settings file, file names, report readers, hashes and decoders on generated inputs; the session's events, messages and match files on AI and online matches; every painted shape of every interface test; the stepper's results and the game's replay on 77 match files; a frame-by-frame trace of camera, world and labels in all three modes, live and replayed. The second readings found no behaviour difference. Not run: Windows; nothing was looked at on a screen; the network transport between two machines
