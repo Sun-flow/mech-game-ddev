@@ -17,7 +17,7 @@ use session::EditRefusal;
 use sim::data::{pack, techs_for, unit_stats};
 use sim::rules::{level_threshold, tech_cost};
 use sim::state::stats_at_level;
-use sim::{Fx, PackId, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
+use sim::{Fx, PackId, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
 
 use super::icons::{self, ICON_POINTS, Stat};
 use super::{Build, FieldPack, State, pack_label, put, texts};
@@ -48,6 +48,11 @@ pub(super) const TILE_POINTS: f32 = 34.0;
 pub(super) const TILES_PER_ROW: usize = 7;
 /// The stats stand in a grid of this many columns.
 const STAT_COLUMNS: usize = 3;
+/// Where each column of the stats starts, and where the last ends, as
+/// shares of the box's inner width: the third, which holds DPS with its
+/// letters and a level's gain, is the widest, and the second, which holds
+/// the short attacks per second and armour, the narrowest.
+const STAT_COLUMN_EDGES: [f32; STAT_COLUMNS + 1] = [0.0, 96.0 / 280.0, 172.0 / 280.0, 1.0];
 /// Between the box's edge and its contents.
 const MARGIN: f32 = 10.0;
 /// The first line: shape, name, count, round and level.
@@ -325,6 +330,7 @@ pub(super) fn show(
     if state.box_of != state.selection {
         state.box_of.clone_from(&state.selection);
         state.info_box = focus::Group::default();
+        state.gains_hidden = false;
     }
     // The pointer over the box is the box's, not the field's under it: a
     // backdrop under the box's own controls takes its clicks and drags
@@ -418,6 +424,8 @@ fn one_pack(
             &[(NUMBER, &round)],
         )));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            // Right to left: the diamonds stand after "Lv N" (A171).
+            paint_diamonds(ui, level_diamonds(one.level));
             let level = thousands(one.level.into());
             ui.label(RichText::new(fill(&texts::LEVEL, &[(NUMBER, &level)])).strong());
         });
@@ -449,20 +457,33 @@ fn one_pack(
         )));
     }
     let stops = one.stops();
-    if one.own && level_up(ui, xp_row, state, build, one, stops) {
-        asked = Some(Asked::Level(selected.id));
+    // The gains of a level show while the pointer or the keyboard focus is
+    // on Level up; once a level is bought, not again until it has left and
+    // come back (A171).
+    let mut gains = false;
+    if one.own {
+        let button = level_up(ui, xp_row, state, build, one, stops);
+        if button.pressed {
+            asked = Some(Asked::Level(selected.id));
+            state.gains_hidden |= button.buys;
+        }
+        if !button.pointed {
+            state.gains_hidden = false;
+        }
+        gains = button.pointed && !state.gains_hidden;
     }
     y += GAP;
 
     // 3. The stats, each an icon and the value.
-    let column = inner.width() / STAT_COLUMNS as f32;
     for (index, stat) in one.stats.iter().enumerate() {
+        let column = index % STAT_COLUMNS;
+        let (from, to) = (STAT_COLUMN_EDGES[column], STAT_COLUMN_EDGES[column + 1]);
         let cell = Rect::from_min_size(
             egui::pos2(
-                inner.left() + column * (index % STAT_COLUMNS) as f32,
+                inner.left() + inner.width() * from,
                 y + STAT_ROW * (index / STAT_COLUMNS) as f32,
             ),
-            egui::vec2(column, STAT_ROW),
+            egui::vec2(inner.width() * (to - from), STAT_ROW),
         );
         let mut ui = part(
             ui,
@@ -472,8 +493,18 @@ fn one_pack(
         );
         stat_icon(&mut ui, stat.stat, stat.name);
         ui.label(&stat.value);
-        if let Some(base) = &stat.base {
-            ui.label(small_muted(base));
+        // A level's gain stands where the base value stands.
+        match (&stat.gain, &stat.base) {
+            (Some(gain), _) if gains => {
+                let words = RichText::new(gain)
+                    .text_style(TextStyle::Small)
+                    .color(colour(COLOURS.success));
+                ui.label(words);
+            }
+            (_, Some(base)) if !gains => {
+                ui.label(small_muted(base));
+            }
+            _ => {}
         }
     }
     y += STAT_ROW * one.stats.len().div_ceil(STAT_COLUMNS) as f32;
@@ -565,8 +596,7 @@ fn tiles_builder(inner: Rect, planning: bool) -> UiBuilder {
 
 /// Level up, at the right of the line under the bar: "Level up · COST". It
 /// is faded while the pack cannot level or the player lacks the gold, and
-/// still takes a click, so the screen can say why (Q129). Returns whether
-/// it was pressed.
+/// still takes a click, so the screen can say why (Q129).
 fn level_up(
     ui: &mut Ui,
     xp_row: Rect,
@@ -574,7 +604,7 @@ fn level_up(
     build: &Build<'_>,
     one: &OnePack<'_>,
     stops: usize,
-) -> bool {
+) -> LevelUp {
     let cost = thousands(pack(one.pack.kind).cost.into());
     let words = fill(&texts::LEVEL_UP, &[(NUMBER, &cost)]);
     let small = font(&TextStyle::Small);
@@ -619,12 +649,91 @@ fn level_up(
     } else {
         shown(&mut controls, Sense::hover())
     };
-    response.clicked()
+    let focused = response.has_focus() && focus::ring_shown(ui.ctx());
+    LevelUp {
+        pressed: response.clicked(),
+        buys: can,
+        pointed: build.planning() && (response.contains_pointer() || focused),
+    }
+}
+
+/// What Level up reports for one frame.
+struct LevelUp {
+    /// It was clicked, or Enter pressed on it.
+    pressed: bool,
+    /// A press buys the level: the pack can level and the player has the
+    /// gold.
+    buys: bool,
+    /// The pointer is on it or it has the keyboard focus, while planning.
+    pointed: bool,
+}
+
+/// The most levels the box draws as diamonds (section 10.5, "Contents" 1).
+pub(super) const MOST_DIAMONDS: u32 = 5;
+/// The side of the square a diamond stands in, in points.
+const DIAMOND_POINTS: f32 = 8.0;
+
+/// How many diamonds stand beside "Lv N" for a pack of `level`: one for
+/// each level up to five, and none from level 6, where the row could no
+/// longer be counted at a glance (A171).
+pub(super) fn level_diamonds(level: u32) -> usize {
+    if (1..=MOST_DIAMONDS).contains(&level) {
+        level as usize
+    } else {
+        0
+    }
+}
+
+/// Paints `count` filled diamonds in a row, in the text colour. They
+/// repeat the number of "Lv N" and carry no label.
+fn paint_diamonds(ui: &mut Ui, count: usize) {
+    if count == 0 {
+        return;
+    }
+    let step = DIAMOND_POINTS + 2.0;
+    let size = egui::vec2(step * count as f32 - 2.0, DIAMOND_POINTS);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    let half = DIAMOND_POINTS / 2.0;
+    for index in 0..count {
+        let centre = egui::pos2(rect.left() + half + step * index as f32, rect.center().y);
+        let corners = vec![
+            centre + egui::vec2(0.0, -half),
+            centre + egui::vec2(half, 0.0),
+            centre + egui::vec2(0.0, half),
+            centre + egui::vec2(-half, 0.0),
+        ];
+        ui.painter().add(egui::Shape::convex_polygon(
+            corners,
+            colour(COLOURS.text),
+            Stroke::NONE,
+        ));
+    }
 }
 
 /// A stat's icon, with the stat's name as its tooltip and its label
 /// (R11.8).
 fn stat_icon(ui: &mut Ui, stat: Stat, name: &'static str) {
+    if stat == Stat::Dps {
+        // The letters "DPS" stand where an icon would, with the words
+        // "Damage per second" as their tooltip and label (A171).
+        let long = text(&texts::DPS_LONG);
+        let galley = ui.painter().layout_no_wrap(
+            name.to_string(),
+            FontId::proportional(TILE_TEXT_POINTS),
+            colour(COLOURS.muted_text),
+        );
+        let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::hover());
+        response.widget_info(|| WidgetInfo::labeled(Role::Image, true, long));
+        if ui.is_rect_visible(rect) {
+            ui.painter()
+                .galley(rect.min, galley, colour(COLOURS.muted_text));
+        }
+        response.on_hover_text(long);
+        return;
+    }
     let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(ICON_POINTS), Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(Role::Image, true, name));
     if ui.is_rect_visible(rect) {
@@ -724,27 +833,27 @@ fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32) {
         });
 }
 
+/// When a row of the stats is shown.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shown {
+    /// For every kind.
+    Always,
+    /// Only when the kind has some of it.
+    NotZero,
+    /// Only for a kind that is not melee (A172).
+    Ranged,
+}
+
 /// A row of the stats: its icon, its name, how to read it from a kind's
-/// stats, how to write it, and whether it is shown when the kind has none
-/// of it.
+/// stats as a whole number, how to write that number, and when it is
+/// shown.
 type StatRow = (
     Stat,
     &'static TextEntry,
-    fn(&UnitStats) -> Fx,
-    fn(Fx) -> String,
-    bool,
+    fn(&UnitStats) -> i64,
+    fn(i64) -> String,
+    Shown,
 );
-
-/// Section 10.5: "A kind whose damage is 0, the Seeder, shows a dash, "-",
-/// where its damage would stand" (A159), in the info box, the shop's stat
-/// block and the Units guide (section 10.15); any other damage is a number.
-fn damage(value: Fx) -> String {
-    if value == Fx::ZERO {
-        text(&texts::NO_DAMAGE).to_owned()
-    } else {
-        number(value)
-    }
-}
 
 /// One stat as the box, the shop's stat block and the Units guide show it.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -757,95 +866,201 @@ pub(crate) struct StatLine {
     pub(crate) value: String,
     /// The base value, the kind's own at level 1, beside a changed one.
     pub(crate) base: Option<String>,
+    /// What the next level would add, as "+600", where it adds anything
+    /// (A171). Only the info box shows it, while Level up is hovered or
+    /// focused.
+    pub(crate) gain: Option<String>,
+}
+
+/// A raw `Fx` as [`number`] writes it.
+fn raw_number(raw: i64) -> String {
+    number(Fx::from_raw(i32::try_from(raw).unwrap_or(i32::MAX)))
+}
+
+/// A raw `Fx` as [`attack_rate`] writes it.
+fn raw_rate(raw: i64) -> String {
+    attack_rate(Fx::from_raw(i32::try_from(raw).unwrap_or(i32::MAX)))
+}
+
+/// DPS in tenths: damage x attacks per second, rounded half up (section
+/// 10.5, "DPS"). The same for every kind: what one unit's attacks deal to
+/// one target in a second before armour.
+fn dps_tenths(stats: &UnitStats) -> i64 {
+    let product = i128::from(stats.damage.raw()) * i128::from(stats.attacks_per_second.raw()) * 10;
+    let one = 1_i128 << (2 * Fx::FRACTION_BITS);
+    i64::try_from((product + one / 2).div_euclid(one)).unwrap_or(i64::MAX)
+}
+
+/// Tenths with one decimal: "262.5", "240.0", "1,050.0".
+fn tenths(value: i64) -> String {
+    format!(
+        "{}.{}",
+        thousands(value.div_euclid(10)),
+        value.rem_euclid(10)
+    )
 }
 
 /// The stats of a kind with `techs` at `level`, in the order of the Units
-/// guide (section 10.15): name, effective value, and the base value beside
-/// a changed one. Minimum range, splash and the barrier only where the kind
-/// has them. Attacks per second has one decimal at least, "1.0", and the
-/// other stats keep [`number`]'s form (section 10.1, "Numbers"; Q294).
+/// guide (section 10.15): name, effective value, the base value beside a
+/// changed one, and what the next level would add. Minimum range, splash
+/// and the barrier only where the kind has them, and projectile speed only
+/// for a kind that is not melee; an instant shot's reads "instant".
+/// Attacks per second has one decimal at least, "1.0", DPS exactly one,
+/// and the other stats keep [`number`]'s form (section 10.1, "Numbers";
+/// Q294).
 pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatLine> {
     let base = unit_stats(kind);
     let now = stats_at_level(kind, techs, unit_level(level));
-    let rows: [StatRow; 10] = [
-        (Stat::Hp, &texts::HP, |s| s.hp, number, true),
-        (Stat::Damage, &texts::DAMAGE, |s| s.damage, damage, true),
-        (Stat::Range, &texts::RANGE, |s| s.range, number, true),
+    let next = stats_at_level(kind, techs, unit_level(level.saturating_add(1)));
+    let rows: [StatRow; 12] = [
         (
-            Stat::MinRange,
-            &texts::MIN_RANGE,
-            |s| s.min_range,
-            number,
-            false,
+            Stat::Hp,
+            &texts::HP,
+            |s| s.hp.raw().into(),
+            raw_number,
+            Shown::Always,
+        ),
+        (
+            Stat::Damage,
+            &texts::DAMAGE,
+            |s| s.damage.raw().into(),
+            raw_number,
+            Shown::Always,
         ),
         (
             Stat::Attacks,
             &texts::ATTACKS,
-            |s| s.attacks_per_second,
-            attack_rate,
-            true,
+            |s| s.attacks_per_second.raw().into(),
+            raw_rate,
+            Shown::Always,
+        ),
+        (Stat::Dps, &texts::DPS, dps_tenths, tenths, Shown::Always),
+        (
+            Stat::Range,
+            &texts::RANGE,
+            |s| s.range.raw().into(),
+            raw_number,
+            Shown::Always,
+        ),
+        (
+            Stat::MinRange,
+            &texts::MIN_RANGE,
+            |s| s.min_range.raw().into(),
+            raw_number,
+            Shown::NotZero,
+        ),
+        (
+            Stat::ProjectileSpeed,
+            &texts::PROJECTILE_SPEED,
+            |s| s.projectile_speed.raw().into(),
+            raw_number,
+            Shown::Ranged,
         ),
         (
             Stat::MoveSpeed,
             &texts::MOVE_SPEED,
-            |s| s.move_speed,
-            number,
-            true,
+            |s| s.move_speed.raw().into(),
+            raw_number,
+            Shown::Always,
         ),
-        (Stat::Armour, &texts::ARMOUR, |s| s.armour, number, true),
+        (
+            Stat::Armour,
+            &texts::ARMOUR,
+            |s| s.armour.raw().into(),
+            raw_number,
+            Shown::Always,
+        ),
         (
             Stat::Splash,
             &texts::SPLASH,
-            |s| s.splash_radius,
-            number,
-            false,
+            |s| s.splash_radius.raw().into(),
+            raw_number,
+            Shown::NotZero,
         ),
         (
             Stat::BarrierRadius,
             &texts::BARRIER_RADIUS,
-            |s| s.barrier_radius,
-            number,
-            false,
+            |s| s.barrier_radius.raw().into(),
+            raw_number,
+            Shown::NotZero,
         ),
         (
             Stat::BarrierHp,
             &texts::BARRIER_HP,
-            |s| s.barrier_hp,
-            number,
-            false,
+            |s| s.barrier_hp.raw().into(),
+            raw_number,
+            Shown::NotZero,
         ),
     ];
+    let instant = now.projectile == Some(ProjectileKind::InstantShot);
     rows.into_iter()
-        .filter_map(|(stat, name, value_of, write, always)| {
-            let (before, after) = (value_of(base), value_of(&now));
-            if !always && before == Fx::ZERO && after == Fx::ZERO {
+        .filter_map(|(stat, name, value_of, write, shown)| {
+            let (before, after, later) = (value_of(base), value_of(&now), value_of(&next));
+            let hidden = match shown {
+                Shown::Always => false,
+                Shown::NotZero => before == 0 && after == 0,
+                Shown::Ranged => now.projectile.is_none(),
+            };
+            if hidden {
                 return None;
+            }
+            // Section 10.5: "A kind whose damage is 0, the Seeder, shows a
+            // dash, "-", where its damage would stand and where its DPS
+            // would" (A159); no level raises a damage of 0.
+            if matches!(stat, Stat::Damage | Stat::Dps) && after == 0 {
+                return Some(StatLine {
+                    stat,
+                    name: text(name),
+                    value: text(&texts::NO_DAMAGE).to_string(),
+                    base: None,
+                    gain: None,
+                });
+            }
+            if stat == Stat::ProjectileSpeed && instant {
+                return Some(StatLine {
+                    stat,
+                    name: text(name),
+                    value: text(&texts::INSTANT).to_string(),
+                    base: None,
+                    gain: None,
+                });
             }
             Some(StatLine {
                 stat,
                 name: text(name),
                 value: write(after),
                 base: (before != after).then(|| write(before)),
+                gain: (later > after)
+                    .then(|| fill(&texts::GAIN, &[(NUMBER, &write(later - after))])),
             })
         })
         .collect()
 }
 
 /// The stats in the order of the info box and the shop's stat block
-/// (section 10.5): HP, damage, range, attacks per second, move speed and
-/// armour, and then minimum range, splash radius, barrier radius and
-/// barrier HP, each only when not 0.
+/// (section 10.5): damage, attacks per second and DPS, the first row of
+/// their grid of three columns, so that DPS stands next to both (A171);
+/// HP, armour, move speed and range; then projectile speed, minimum range,
+/// splash radius, barrier radius and barrier HP, each only where the kind
+/// has it.
 pub(crate) fn box_stats(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatLine> {
-    let optional = |line: &StatLine| {
-        matches!(
-            line.stat,
-            Stat::MinRange | Stat::Splash | Stat::BarrierRadius | Stat::BarrierHp
-        )
-    };
-    let (last, first): (Vec<StatLine>, Vec<StatLine>) = stat_lines(kind, techs, level)
-        .into_iter()
-        .partition(optional);
-    first.into_iter().chain(last).collect()
+    const ORDER: [Stat; 12] = [
+        Stat::Damage,
+        Stat::Attacks,
+        Stat::Dps,
+        Stat::Hp,
+        Stat::Armour,
+        Stat::MoveSpeed,
+        Stat::Range,
+        Stat::ProjectileSpeed,
+        Stat::MinRange,
+        Stat::Splash,
+        Stat::BarrierRadius,
+        Stat::BarrierHp,
+    ];
+    let mut lines = stat_lines(kind, techs, level);
+    lines.sort_by_key(|line| ORDER.iter().position(|&stat| stat == line.stat));
+    lines
 }
 
 /// The stats as the Units guide shows them (section 10.15): a grid of

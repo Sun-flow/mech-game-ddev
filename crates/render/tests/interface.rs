@@ -53,7 +53,7 @@ fn interface_settings() -> InterfaceSettings {
     InterfaceSettings {
         reduced_motion: false,
         team_patterns: TeamPatterns::Normal,
-        health_bars: HealthBars::Damaged,
+        health_bars: HealthBars::Impaired,
         damage_numbers: false,
     }
 }

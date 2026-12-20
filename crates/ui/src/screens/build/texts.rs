@@ -149,6 +149,20 @@ texts! {
     pub(crate) const MIN_RANGE: TextEntry = entry("build.stat.min_range", "Minimum range");
     /// A stat.
     pub(crate) const ATTACKS: TextEntry = entry("build.stat.attacks", "Attacks/s");
+    /// A stat worked from two others: damage x attacks per second (A171).
+    /// The letters stand where an icon would, and in the Units guide.
+    pub(crate) const DPS: TextEntry = entry("build.stat.dps", "DPS");
+    /// The tooltip and the label of the letters "DPS".
+    pub(crate) const DPS_LONG: TextEntry = entry("build.stat.dps_long", "Damage per second");
+    /// A stat, shown for every kind that is not melee (A172).
+    pub(crate) const PROJECTILE_SPEED: TextEntry =
+        entry("build.stat.projectile_speed", "Projectile speed");
+    /// Where the projectile speed of an instant shot would stand (the
+    /// Sniper's; R8.11).
+    pub(crate) const INSTANT: TextEntry = entry("build.stat.instant", "instant");
+    /// What a level would add to a stat, beside it while Level up is
+    /// hovered or focused (A171); N is the amount.
+    pub(crate) const GAIN: TextEntry = entry("build.box.gain", "+N");
     /// A stat.
     pub(crate) const MOVE_SPEED: TextEntry = entry("build.stat.move_speed", "Move speed");
     /// A stat.
@@ -326,11 +340,11 @@ texts! {
         ),
         entry(
             "build.effect.toxin",
-            "Each unit its shot hits has a 50% chance to gain a stack of poison.",
+            "Each unit its shot hits has a 50% chance to gain a stack of poison: 2% of its maximum HP a second for 4 s, up to 5 stacks.",
         ),
         entry(
             "build.effect.incendiary_rounds",
-            "Each hit has a 30% chance to set the unit burning.",
+            "Each hit has a 30% chance to set the unit burning: 20 damage a second for 3 s.",
         ),
         entry(
             "build.effect.incendiary_canisters",

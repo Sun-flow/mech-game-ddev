@@ -77,6 +77,37 @@ fn section_10_15_the_details_of_artillery() {
     ));
 }
 
+/// Section 10.15 (A171, A172): the guide lists DPS, damage x attacks per
+/// second, and a projectile speed for every kind that is not melee: the
+/// Artillery's rockets 300, the Sniper's "instant"; Chaff, melee, has none.
+#[test]
+fn a172_the_guide_lists_dps_and_projectile_speed() {
+    let view = menu_view();
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Chaff);
+    assert!(shows(&harness, "DPS"));
+    assert!(!shows(&harness, "Projectile speed"));
+    for _ in 0..3 {
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Sniper);
+    for words in ["DPS", "240.0", "Projectile speed", "instant"] {
+        assert!(shows(&harness, words), "{words}");
+    }
+    for _ in 0..10 {
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Artillery);
+    // 450 x 0.4.
+    for words in ["DPS", "180.0", "Projectile speed", "300"] {
+        assert!(shows(&harness, words), "{words}");
+    }
+    // The guide shows no level's gains.
+    for gain in ["+850", "+450", "+180.0"] {
+        assert!(!shows(&harness, gain), "{gain}");
+    }
+}
+
 /// Section 10.15 with A148: the Echo is listed after the Interceptor, the
 /// last kind of tier 2, with its summary, its playstyle, its stats and its
 /// six techs.
@@ -162,6 +193,9 @@ fn section_10_15_the_details_of_the_seeder() {
         ("Damage", "-"),
         ("Range", "220"),
         ("Attacks/s", "0.25"),
+        // Its DPS is a dash as well, and its canister flies at 250.
+        ("DPS", "-"),
+        ("Projectile speed", "250"),
         ("Move speed", "70"),
         ("Armour", "0"),
         ("Splash radius", "40"),

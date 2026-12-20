@@ -648,7 +648,7 @@ fn section_10_5_the_screens_texts() {
     assert_eq!(texts::tech_name(Tech::Toxin), "Toxin");
     assert_eq!(
         texts::tech_effect(Tech::Toxin),
-        "Each unit its shot hits has a 50% chance to gain a stack of poison."
+        "Each unit its shot hits has a 50% chance to gain a stack of poison: 2% of its maximum HP a second for 4 s, up to 5 stacks."
     );
     assert_eq!(
         texts::tech_name(Tech::IncendiaryRounds),
@@ -656,7 +656,7 @@ fn section_10_5_the_screens_texts() {
     );
     assert_eq!(
         texts::tech_effect(Tech::IncendiaryRounds),
-        "Each hit has a 30% chance to set the unit burning."
+        "Each hit has a 30% chance to set the unit burning: 20 damage a second for 3 s."
     );
     // Section 12.3, techs 35 to 39: the Seeder's five (A159).
     for (tech, name, effect) in [
@@ -715,9 +715,9 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 63 texts that stand alone, three numerals, a name and an effect per
+    // 68 texts that stand alone, three numerals, a name and an effect per
     // tech, 13 effects of a later level and 24 pairs of letters.
-    assert_eq!(TEXT.len(), 63 + 3 + 2 * 39 + 13 + 24);
+    assert_eq!(TEXT.len(), 68 + 3 + 2 * 39 + 13 + 24);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -2041,9 +2041,20 @@ fn un15_the_info_box_of_an_own_pack() {
         assert!(shows(&harness, words), "{words}");
     }
     // Each stat's icon has the stat's name as its label (R11.8).
-    for name in ["HP", "Range", "Attacks/s", "Move speed", "Armour"] {
+    for name in [
+        "HP",
+        "Range",
+        "Attacks/s",
+        "Move speed",
+        "Armour",
+        "Damage per second",
+        "Projectile speed",
+    ] {
         assert!(shows(&harness, name), "{name}");
     }
+    // DPS, 210 x 1.25, and the Striker's projectile speed (A171, A172).
+    assert!(shows(&harness, "262.5"));
+    assert!(shows(&harness, "400"));
     // The stat "Damage" and the row "Damage".
     assert_eq!(harness.query_all_by_label("Damage").count(), 2);
     for absent in ["Minimum range", "Splash radius", "Barrier HP"] {
@@ -2520,11 +2531,12 @@ fn section_10_5_every_tech_has_a_tile_and_every_level_an_effect() {
     assert_eq!(texts::numeral(3), "III");
 }
 
-/// Section 10.5, "Contents" 3: the box's stats in its order: HP, damage,
-/// range, attacks per second, move speed, armour, then minimum range,
-/// splash radius, barrier radius and barrier HP each only when not 0. A
-/// stat changed by a tech or a level has its base value, the kind's own at
-/// level 1, beside it.
+/// Section 10.5, "Contents" 3: the box's stats in its order: damage,
+/// attacks per second and DPS, the first row of three (A171); HP, armour,
+/// move speed and range; then projectile speed for a kind that is not
+/// melee (A172), and minimum range, splash radius, barrier radius and
+/// barrier HP each only when not 0. A stat changed by a tech or a level has
+/// its base value, the kind's own at level 1, beside it.
 #[test]
 fn section_10_5_the_stats_of_the_info_box_in_order() {
     let names = |kind, techs: &[Tech], level| -> Vec<&'static str> {
@@ -2533,14 +2545,28 @@ fn section_10_5_the_stats_of_the_info_box_in_order() {
             .map(|line| line.name)
             .collect()
     };
-    let six = ["HP", "Damage", "Range", "Attacks/s", "Move speed", "Armour"];
-    assert_eq!(names(UnitKind::Striker, &[], 1), six);
-    let mut artillery = six.to_vec();
+    let seven = [
+        "Damage",
+        "Attacks/s",
+        "DPS",
+        "HP",
+        "Armour",
+        "Move speed",
+        "Range",
+    ];
+    let mut striker = seven.to_vec();
+    striker.push("Projectile speed");
+    assert_eq!(names(UnitKind::Striker, &[], 1), striker);
+    let mut artillery = striker.clone();
     artillery.extend(["Minimum range", "Splash radius"]);
     assert_eq!(names(UnitKind::Artillery, &[], 1), artillery);
-    let mut shield = six.to_vec();
+    // A melee kind has no projectile speed (A172).
+    let mut shield = seven.to_vec();
     shield.extend(["Barrier radius", "Barrier HP"]);
     assert_eq!(names(UnitKind::Shield, &[], 1), shield);
+    let mut bruiser = seven.to_vec();
+    bruiser.push("Splash radius");
+    assert_eq!(names(UnitKind::Bruiser, &[], 1), bruiser);
     // A level 3 Sentinel: 6,600 HP, 255 damage and armour 180 (R17.7).
     let sentinel = info_box::box_stats(UnitKind::Sentinel, &[], 3);
     let line = |stat| {
@@ -2553,6 +2579,246 @@ fn section_10_5_the_stats_of_the_info_box_in_order() {
     assert_eq!(line(icons::Stat::Damage), Some(("255", Some("85"))));
     assert_eq!(line(icons::Stat::Armour), Some(("180", Some("60"))));
     assert_eq!(line(icons::Stat::Range).and_then(|(_, base)| base), None);
+}
+
+/// The line of `stat` among `lines`: its value, base value and gain.
+fn stat_of(
+    lines: &[info_box::StatLine],
+    stat: icons::Stat,
+) -> Option<(&str, Option<&str>, Option<&str>)> {
+    lines.iter().find(|line| line.stat == stat).map(|line| {
+        (
+            line.value.as_str(),
+            line.base.as_deref(),
+            line.gain.as_deref(),
+        )
+    })
+}
+
+/// Section 10.5, "DPS" (A171): damage x attacks per second of the stats
+/// shown, with one decimal, by the same formula for every kind; its base
+/// value is the kind's own at level 1.
+#[test]
+fn a171_dps_is_damage_times_attacks_per_second() {
+    let dps = |kind, techs: &[Tech], level| {
+        let lines = info_box::box_stats(kind, techs, level);
+        stat_of(&lines, icons::Stat::Dps)
+            .map(|(value, base, _)| (value.to_string(), base.map(str::to_string)))
+    };
+    let plain = |words: &str| Some((words.to_string(), None));
+    // 210 x 1.25; 800 x 0.3; 85 x 0.8.
+    assert_eq!(dps(UnitKind::Striker, &[], 1), plain("262.5"));
+    assert_eq!(dps(UnitKind::Sniper, &[], 1), plain("240.0"));
+    assert_eq!(dps(UnitKind::Sentinel, &[], 1), plain("68.0"));
+    // The Echo's pulse by the same formula: no splash, no second blast.
+    let echo = sim::data::unit_stats(UnitKind::Echo);
+    let expected = f64::from(echo.damage.raw()) * f64::from(echo.attacks_per_second.raw())
+        / (65_536.0 * 65_536.0);
+    assert_eq!(
+        dps(UnitKind::Echo, &[Tech::Aftershock], 1),
+        plain(&format!("{expected:.1}"))
+    );
+    // Rapid Fire: 210 x 1.65 = 346.5 beside 262.5; level 2: 420 x 1.25.
+    assert_eq!(
+        dps(UnitKind::Striker, &[Tech::RapidFire], 1),
+        Some(("346.5".to_string(), Some("262.5".to_string())))
+    );
+    assert_eq!(
+        dps(UnitKind::Striker, &[], 2),
+        Some(("525.0".to_string(), Some("262.5".to_string())))
+    );
+    // Thousands are grouped as everywhere: 800 x 5 x 0.3.
+    assert_eq!(
+        dps(UnitKind::Sniper, &[], 5).map(|(value, _)| value),
+        Some("1,200.0".to_string())
+    );
+}
+
+/// Sections 10.5 and 10.15 (A172): every kind that is not melee has a
+/// projectile speed, the number of section 12.1; the Sniper's reads
+/// "instant"; a melee kind has none.
+#[test]
+fn a172_projectile_speed_in_every_stat_list() {
+    for kind in UnitKind::ALL {
+        let stats = sim::data::unit_stats(kind);
+        for lines in [
+            info_box::box_stats(kind, &[], 1),
+            info_box::stat_lines(kind, &[], 1),
+        ] {
+            let line = stat_of(&lines, icons::Stat::ProjectileSpeed);
+            match stats.projectile {
+                None => assert_eq!(line, None, "{kind:?}"),
+                Some(sim::ProjectileKind::InstantShot) => {
+                    assert_eq!(line, Some(("instant", None, None)), "{kind:?}");
+                }
+                Some(_) => {
+                    let speed = crate::base::pieces::number(stats.projectile_speed);
+                    assert_eq!(line, Some((speed.as_str(), None, None)), "{kind:?}");
+                }
+            }
+        }
+    }
+    let striker = info_box::box_stats(UnitKind::Striker, &[], 1);
+    assert_eq!(
+        stat_of(&striker, icons::Stat::ProjectileSpeed),
+        Some(("400", None, None))
+    );
+    let sniper = info_box::box_stats(UnitKind::Sniper, &[], 1);
+    assert_eq!(
+        sniper
+            .iter()
+            .find(|line| line.stat == icons::Stat::ProjectileSpeed)
+            .map(|line| line.name),
+        Some("Projectile speed")
+    );
+}
+
+/// Section 10.5, "The gains of a level" (A171, R17.7): the next level adds
+/// the kind's own HP, damage and armour once more, and with the damage
+/// DPS; no other stat has a gain.
+#[test]
+fn a171_what_a_level_adds_to_each_stat() {
+    let sentinel = info_box::box_stats(UnitKind::Sentinel, &[], 1);
+    let gain = |lines: &[info_box::StatLine], stat| {
+        stat_of(lines, stat).and_then(|(_, _, gain)| gain.map(str::to_string))
+    };
+    let some = |words: &str| Some(words.to_string());
+    assert_eq!(gain(&sentinel, icons::Stat::Hp), some("+2,200"));
+    assert_eq!(gain(&sentinel, icons::Stat::Damage), some("+85"));
+    assert_eq!(gain(&sentinel, icons::Stat::Armour), some("+60"));
+    assert_eq!(gain(&sentinel, icons::Stat::Dps), some("+68.0"));
+    for stat in [
+        icons::Stat::Attacks,
+        icons::Stat::Range,
+        icons::Stat::MoveSpeed,
+        icons::Stat::Splash,
+    ] {
+        assert_eq!(gain(&sentinel, stat), None, "{stat:?}");
+    }
+    // The same from level 2 to 3; with High-Caliber the damage a level
+    // adds is the tech's too: 210 x 23/20 = 241.5. DPS goes from 603.75,
+    // written 603.8, to 905.625, written 905.6: the gain is what the
+    // written totals differ by.
+    let striker = info_box::box_stats(UnitKind::Striker, &[Tech::HighCaliber], 2);
+    assert_eq!(gain(&striker, icons::Stat::Hp), some("+600"));
+    assert_eq!(gain(&striker, icons::Stat::Damage), some("+241.5"));
+    assert_eq!(gain(&striker, icons::Stat::Dps), some("+301.8"));
+    // A Striker has no armour, and a level adds none.
+    assert_eq!(gain(&striker, icons::Stat::Armour), None);
+}
+
+/// Section 10.5, "Contents" 1 (A171): one diamond per level beside "Lv N",
+/// up to level 5; from level 6 the number stands alone.
+#[test]
+fn a171_one_diamond_per_level_up_to_five() {
+    assert_eq!(info_box::level_diamonds(1), 1);
+    assert_eq!(info_box::level_diamonds(3), 3);
+    assert_eq!(info_box::level_diamonds(5), 5);
+    assert_eq!(info_box::MOST_DIAMONDS, 5);
+    assert_eq!(info_box::level_diamonds(6), 0);
+    assert_eq!(info_box::level_diamonds(40), 0);
+    assert_eq!(info_box::level_diamonds(0), 0);
+}
+
+/// Section 10.5, "The gains of a level" (A171): while the pointer is on
+/// Level up, each stat a level would raise shows "+N" beside its value,
+/// where its base value stands, and the others show nothing new; off the
+/// button the gains go. They show also while the level cannot be bought.
+/// After a level is bought the box shows the new totals without gains
+/// until the pointer has left Level up and come back.
+#[test]
+fn a171_level_up_shows_the_gains_while_hovered() {
+    // The Strikers of round 1, with Range (200 beside its base 160).
+    let mut harness = started(|driver| strikers_xp(driver, 1_560));
+    act(&mut harness, &[Action::BuildNextPack]);
+    harness.run_ok();
+    for gain in ["+600", "+210", "+262.5"] {
+        assert!(!shows(&harness, gain), "{gain}");
+    }
+    assert!(shows(&harness, "160"));
+    let button = tile(&harness, "Level up · 200").rect();
+    hover(&mut harness, button.center());
+    for gain in ["+600", "+210", "+262.5"] {
+        assert!(shows(&harness, gain), "{gain}");
+    }
+    // No other stat gains; a base value is not shown meanwhile.
+    let painted = painted_texts(&harness);
+    assert_eq!(
+        painted
+            .iter()
+            .filter(|text| text.words.starts_with('+'))
+            .count(),
+        3,
+        "{painted:?}"
+    );
+    assert!(!shows(&harness, "160"));
+    // The gain is in the success colour and starts with a plus sign.
+    let gain = painted
+        .iter()
+        .find(|text| text.words == "+600")
+        .expect("the gain is painted");
+    assert_eq!(
+        gain.colour,
+        crate::base::theme::colour(crate::base::theme::COLOURS.success)
+    );
+
+    // Bought: the new totals, and no gains while the pointer stays.
+    tile(&harness, "Level up · 200").click();
+    harness.run_ok();
+    assert_eq!(
+        edits(&harness),
+        vec![DraftEdit::BuyLevel { pack: STRIKERS }]
+    );
+    harness.run_ok();
+    for words in ["Lv 2", "1,200", "420", "525.0"] {
+        assert!(shows(&harness, words), "{words}");
+    }
+    for gain in ["+600", "+210", "+262.5"] {
+        assert!(!shows(&harness, gain), "{gain}");
+    }
+    // Off the button and back on: what the next level would add, though
+    // the pack cannot level now.
+    let field = harness.get_by_label("Field").rect();
+    hover(&mut harness, field.left_top() + egui::vec2(20.0, 20.0));
+    hover(&mut harness, button.center());
+    assert!(
+        tile(&harness, "Level up · 200")
+            .accesskit_node()
+            .is_disabled()
+    );
+    for gain in ["+600", "+210", "+262.5"] {
+        assert!(shows(&harness, gain), "{gain}");
+    }
+    hover(&mut harness, field.left_top() + egui::vec2(20.0, 20.0));
+    assert!(!shows(&harness, "+600"));
+}
+
+/// Section 10.5, "The gains of a level" (A171): the keyboard focus on
+/// Level up shows the gains as the pointer does, and Tab onwards hides
+/// them; another player's pack has no Level up and never shows them.
+#[test]
+fn a171_level_up_shows_the_gains_while_focused() {
+    let mut harness = started(|_| {});
+    act(&mut harness, &[Action::BuildNextPack]);
+    harness.run_ok();
+    assert!(!shows(&harness, "+600"));
+    for _ in 0..12 {
+        if focused_label(&harness).as_deref() == Some("Level up · 200") {
+            break;
+        }
+        press(&mut harness, Modifiers::NONE, Key::Tab);
+    }
+    assert_eq!(focused_label(&harness).as_deref(), Some("Level up · 200"));
+    // The router notes that the keyboard is in use (A155); a screen on its
+    // own is told.
+    focus::set_keyboard_in_use(&harness.ctx, true);
+    harness.run_ok();
+    for gain in ["+600", "+210", "+262.5"] {
+        assert!(shows(&harness, gain), "{gain}");
+    }
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    harness.run_ok();
+    assert!(!shows(&harness, "+600"));
 }
 
 // ---------------------------------------------------------------------------
@@ -2901,8 +3167,10 @@ fn section_10_5_the_shop_stat_block() {
     harness.run_ok();
     assert!(shown(&harness));
     // The stats are painted with the info box's icons, in its grid of
-    // three columns (UI16): values without their names, the first three in
-    // one row and the next three under them.
+    // three columns and in its order (UI16; A171, A172): values without
+    // their names; damage, attacks per second and DPS in the first row,
+    // DPS under its letters; HP, armour and move speed under them; then
+    // range and the projectile speed.
     let painted = painted_texts(&harness);
     let at = |words: &str| {
         // The block is painted last, over everything.
@@ -2913,15 +3181,25 @@ fn section_10_5_the_shop_stat_block() {
             .rect
     };
     assert!(painted.iter().all(|text| text.words != "Range"));
-    let (hp, damage, range, base) = (at("600"), at("210"), at("200"), at("160"));
-    assert_eq!(hp.top(), damage.top());
-    assert_eq!(hp.top(), range.top());
-    assert!(hp.left() < damage.left() && damage.left() < range.left());
+    let (damage, rate, dps, letters) = (at("210"), at("1.25"), at("262.5"), at("DPS"));
+    assert_eq!(damage.top(), rate.top());
+    assert_eq!(damage.top(), dps.top());
+    assert!(damage.left() < rate.left() && rate.left() < letters.left());
+    assert!(letters.right() < dps.left() && letters.top() < dps.bottom());
+    let (hp, speed) = (at("600"), at("140"));
+    assert!(hp.top() > damage.bottom() - 1.0);
+    assert_eq!(hp.left(), damage.left());
+    assert!(speed.left() > rate.left());
+    let (range, base, projectile) = (at("200"), at("160"), at("400"));
+    assert!(range.top() > hp.bottom() - 1.0);
+    assert_eq!(range.left(), damage.left());
     assert!(base.left() > range.right() && base.top() < range.bottom());
-    let (rate, speed) = (at("1.25"), at("140"));
-    assert!(rate.top() > hp.bottom() - 1.0);
-    assert_eq!(rate.left(), hp.left());
-    assert_eq!(speed.left(), damage.left());
+    assert_eq!(projectile.top(), range.top());
+    // Both follow an icon in the second column; a glyph's own edge may
+    // differ by a point.
+    assert!((projectile.left() - rate.left()).abs() <= 1.0);
+    // The block never shows a level's gains.
+    assert!(painted.iter().all(|text| !text.words.starts_with('+')));
     let item = harness.get_by_label("Strikers").rect();
     let below = egui::pos2(item.right() + 600.0, item.center().y);
     harness.input_mut().events.push(Event::PointerMoved(below));
@@ -3093,8 +3371,8 @@ fn q294_attacks_per_second_reads_1_0_in_the_panel_and_the_stat_block() {
 }
 
 /// Section 10.5 (A159): "A kind whose damage is 0, the Seeder, shows a
-/// dash, "-", where its damage would stand, here and in the shop's stat
-/// block"; every other kind's damage is its number.
+/// dash, "-", where its damage would stand and where its DPS would, here
+/// and in the shop's stat block"; every other kind's damage is its number.
 #[test]
 fn a159_the_seeders_damage_is_a_dash_in_the_info_box_and_the_stat_block() {
     let damage = |lines: &[info_box::StatLine]| {
@@ -3107,9 +3385,19 @@ fn a159_the_seeders_damage_is_a_dash_in_the_info_box_and_the_stat_block() {
         let seeder = info_box::box_stats(UnitKind::Seeder, &[Tech::WideCanisters], level);
         assert_eq!(damage(&seeder), Some(("-".to_string(), None)), "{level}");
     }
-    // Its other stats are numbers, the splash radius its ground's.
+    // Its DPS is a dash too, with no gain of a level; its other stats are
+    // numbers, the splash radius its ground's.
     let seeder = info_box::box_stats(UnitKind::Seeder, &[], 1);
-    for (name, value) in [("HP", "900"), ("Range", "220"), ("Splash radius", "40")] {
+    for line in seeder.iter().filter(|line| line.value == "-") {
+        assert_eq!((line.base.as_ref(), line.gain.as_ref()), (None, None));
+    }
+    for (name, value) in [
+        ("DPS", "-"),
+        ("HP", "900"),
+        ("Range", "220"),
+        ("Splash radius", "40"),
+        ("Projectile speed", "250"),
+    ] {
         assert!(
             seeder
                 .iter()
@@ -3134,7 +3422,8 @@ fn a159_the_seeders_damage_is_a_dash_in_the_info_box_and_the_stat_block() {
         driver.screen.selection = vec![FIRST_NEW];
     });
     assert!(harness.query_all_by_label("Damage").count() >= 1);
-    assert_eq!(harness.query_all_by_label("-").count(), 1);
+    // Its damage and its DPS.
+    assert_eq!(harness.query_all_by_label("-").count(), 2);
 
     // The shop's stat block, which is painted, not built of labels.
     let mut harness = started(|_| {});
