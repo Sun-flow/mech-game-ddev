@@ -28,7 +28,7 @@ The numbers themselves live in `SPECS.md` section 12; the reasoning behind the o
    `python3 context/golden_digests.py` compares with the merge base locally, in a few minutes.
 6. Run the test gate (`SPECS.md` 13.8; the command is in [setup.md](../setup.md), "Commands").
    `mech-harness play` runs (13.5) with fixed seeds may be added as evidence.
-7. Add a row of Type Changed to the "Unreleased" section of PATCH_NOTES.md at the repository root.
+7. Add a row of Type Changed, Area Balance, to the branch's file in `patch-notes/` at the repository root.
 8. Write this entry, and the log entry with `Compatibility: sim` ([../log/README.md](../log/README.md)).
 
 ## Versions

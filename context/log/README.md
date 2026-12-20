@@ -18,7 +18,7 @@ Entries replace the old changelog and handoff notes.
     - PR and branch: <link>, `<branch>`
     - Input: <what was asked, and by which message or decision>
     - Changed: <files and what changed in them>
-    - Player-facing: <"none", or the rows added to PATCH_NOTES.md>
+    - Player-facing: <"none", or the file of `patch-notes/` this branch adds, named like this entry, and its rows in short>
     - Compatibility: <"none", or any of the codes below>
     - Verified: <each command and its result; what was not run>
     - Open: <what is left, questions raised>

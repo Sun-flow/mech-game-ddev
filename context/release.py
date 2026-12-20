@@ -3,12 +3,16 @@
 
     python3 context/release.py prepare 0.5.1 --summary "The fifth playtest build: ..."
         Makes the release pull request from the newest `main`: the version in
-        Cargo.toml and Cargo.lock, the Unreleased rows of PATCH_NOTES.md under
-        "0.5.1 (date)" with their Known issues, the version in README.md and
+        Cargo.toml and Cargo.lock, the rows of patch-notes/ (and of an
+        Unreleased section of PATCH_NOTES.md, if one is left) under
+        "0.5.1 (date)" with their Known issues, the files of patch-notes/
+        removed, the version in README.md and
         release/README.txt, context/status.md, the record
         context/releases/0.5.1.md and a log entry, as two commits (the claim,
         then the release) on the branch `release-0.5.1`; pushes it and opens
         the pull request with `gh` when `gh` is signed in.
+    python3 context/release.py pending
+        Prints the rows the next release will list, gathered from patch-notes/.
     python3 context/release.py tag 0.5.1
         Once treemom has merged that pull request: checks that `main` holds
         0.5.1 and pushes the tag `v0.5.1` on it, which starts
@@ -40,6 +44,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 TYPE_ORDER = ["New", "Changed", "Fixed", "Removed"]
 TABLE_HEAD = "| Type | Area | Change |\n| --- | --- | --- |"
+AREAS = ["Match", "Units", "Techs", "Balance", "Online", "Controls", "Camera", "Screens", "Settings",
+         "Performance", "Install", "Audio"]
+FRAGMENTS = "patch-notes"
 REPO_URL = "https://github.com/Sun-flow/mech-game-ddev"
 
 
@@ -120,35 +127,83 @@ def version_section(patch_notes, version):
     return patch_notes[bounds[0]:bounds[1]].rstrip() + "\n"
 
 
-def roll_patch_notes(patch_notes, old, new, date, summary):
-    """Moves the Unreleased rows under `## NEW (DATE)`; returns the new text."""
+def table_rows(text, header_start):
+    """The data rows of each table in `text` whose header row starts `header_start`."""
+    rows = []
+    inside = False
+    for line in text.replace("\r\n", "\n").splitlines():
+        if not line.startswith("|"):
+            inside = False
+            continue
+        if line.startswith("| ---"):
+            continue
+        if line.startswith("| ") and not inside and line.split("|")[1].strip() in ("Type", "Area"):
+            inside = line.startswith(header_start)
+            continue
+        if inside:
+            rows.append(line.rstrip())
+    return rows
+
+
+def check_change_row(row, where):
+    cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+    if len(cells) != 3 or not all(cells):
+        raise ReleaseError("%s: row %r does not have three filled cells" % (where, row))
+    if cells[0] not in TYPE_ORDER:
+        raise ReleaseError("%s: row type %r is not one of %s" % (where, cells[0], TYPE_ORDER))
+    if cells[1] not in AREAS:
+        raise ReleaseError("%s: area %r is not one of %s" % (where, cells[1], AREAS))
+    return TYPE_ORDER.index(cells[0])
+
+
+def read_fragments(texts):
+    """Changes and known issues from the files of patch-notes/.
+
+    `texts` is a list of (name, text), in name order; returns (changes, issues).
+    """
+    changes, issues = [], []
+    for name, text in texts:
+        found = table_rows(text, "| Type ")
+        for row in found:
+            check_change_row(row, "%s/%s" % (FRAGMENTS, name))
+        changes += found
+        issues += table_rows(text, "| Area | Issue ")
+    return changes, issues
+
+
+def roll_patch_notes(patch_notes, old, new, date, summary, fragments=()):
+    """Writes the section `## NEW (DATE)` from the rows of patch-notes/ and of
+    an Unreleased section, if one is left; returns the new text.
+
+    `fragments` is a list of (file name, text), in name order.
+    """
     nl = "\r\n" if "\r\n" in patch_notes else "\n"
     text = patch_notes.replace("\r\n", "\n")
-    bounds = section_bounds(text, r"^## Unreleased\s*$")
-    if not bounds:
-        raise ReleaseError("PATCH_NOTES.md has no '## Unreleased' section")
     if re.search(r"^## " + re.escape(new) + r" ", text, re.M):
         raise ReleaseError("PATCH_NOTES.md already has a section for %s" % new)
-    body = text[bounds[0]:bounds[1]]
+    bounds = section_bounds(text, r"^## Unreleased\s*$")
+    if bounds:
+        body = text[bounds[0]:bounds[1]]
+    else:
+        first = re.search(r"^## ", text, re.M)
+        at = first.start() if first else len(text)
+        bounds, body = (at, at), ""
     main_part, _, issues_part = body.partition("\n### Known issues")
-    rows = [
-        line for line in main_part.splitlines()
-        if line.startswith("|") and not line.startswith("| Type ") and not line.startswith("| ---")
-    ]
+    rows = table_rows(main_part, "| Type ")
+    for row in rows:
+        check_change_row(row, "PATCH_NOTES.md, Unreleased")
+    more_rows, more_issues = read_fragments(list(fragments))
+    rows += more_rows
     if not rows:
-        raise ReleaseError("PATCH_NOTES.md: the Unreleased section has no rows")
+        raise ReleaseError("no rows to release: patch-notes/ holds no change and PATCH_NOTES.md no Unreleased row")
 
-    def kind(row):
-        cell = row.strip("|").split("|")[0].strip()
-        if cell not in TYPE_ORDER:
-            raise ReleaseError("PATCH_NOTES.md: row type %r is not one of %s" % (cell, TYPE_ORDER))
-        return TYPE_ORDER.index(cell)
-
-    rows.sort(key=kind)  # stable: the order within a type is kept
+    rows.sort(key=lambda row: TYPE_ORDER.index(row.strip("|").split("|")[0].strip()))  # stable
     rows = [row.replace("the new version", new) for row in rows]
 
     if issues_part.strip():
         issues = "### Known issues" + issues_part.rstrip()
+        if more_issues:
+            issues += "\n" + "\n".join(more_issues)
         issues = issues.replace("this version", new)
     else:
         issues = "\n".join([
@@ -160,17 +215,31 @@ def roll_patch_notes(patch_notes, old, new, date, summary):
             "| --- | --- | --- |",
             "| Online | A %s player and a %s player cannot play each other. | Both download %s. |" % (old, new, new),
             "| Screens | Replays saved by %s are listed but cannot be watched. | None. |" % old,
+            *[row.replace("this version", new) for row in more_issues],
         ])
 
     intro = "Every player in a match needs %s." % new
     if summary:
         intro = summary.strip() + " " + intro
     section = "\n".join([
-        "## Unreleased", "", TABLE_HEAD, "",
         "## %s (%s)" % (new, date), "", intro, "", TABLE_HEAD, *rows, "", issues, "", "",
     ])
     result = text[:bounds[0]] + section + text[bounds[1]:]
     return result.replace("\n", nl)
+
+
+def pending_table(patch_notes, fragments):
+    """What the next release would list, for `release.py pending`."""
+    bounds = section_bounds(patch_notes.replace("\r\n", "\n"), r"^## Unreleased\s*$")
+    body = patch_notes.replace("\r\n", "\n")[bounds[0]:bounds[1]] if bounds else ""
+    rows = table_rows(body.partition("\n### Known issues")[0], "| Type ")
+    more_rows, issues = read_fragments(list(fragments))
+    rows += more_rows
+    rows.sort(key=lambda row: check_change_row(row, "pending"))
+    out = [TABLE_HEAD, *rows]
+    if issues:
+        out += ["", "| Area | Issue | Workaround |", "| --- | --- | --- |", *issues]
+    return "\n".join(out) + "\n"
 
 
 def readme_txt_title(readme_txt, old, new):
@@ -313,7 +382,11 @@ def cmd_prepare(args):
     write("Cargo.toml", set_workspace_version(read("Cargo.toml"), old, new))
     lock, crates = set_lock_versions(read("Cargo.lock"), old, new)
     write("Cargo.lock", lock)
-    write("PATCH_NOTES.md", roll_patch_notes(read("PATCH_NOTES.md"), old, new, date, args.summary))
+    fragments = fragment_files()
+    write("PATCH_NOTES.md", roll_patch_notes(read("PATCH_NOTES.md"), old, new, date, args.summary,
+                                             [(name, read(rel)) for name, rel in fragments]))
+    for _name, rel in fragments:
+        git("rm", "-q", rel)
     readme = read("README.md")
     readme = replace_once(readme, "version %s." % old, "version %s." % new, "README.md")
     for system in ("windows", "linux"):
@@ -333,7 +406,8 @@ def cmd_prepare(args):
         "- PR and branch: the release pull request, `{b}`.\n"
         "- Input: treemom chose to release {v}.\n"
         "- Changed: the `game` version and the {n} workspace crates {o} to {v} (`Cargo.toml`, `Cargo.lock`); "
-        "the Unreleased rows of `PATCH_NOTES.md` under \"{v} ({d})\" with their Known issues; the version in "
+        "the rows of `patch-notes/` (its files removed) under \"{v} ({d})\" of `PATCH_NOTES.md` with their "
+        "Known issues; the version in "
         "`README.md` and `release/README.txt`; `context/status.md`; the record `context/releases/{v}.md`.\n"
         "- Player-facing: the {v} section of `PATCH_NOTES.md`.\n"
         "- Compatibility: {v} does not play {o} (the version check, `SPECS.md` R7.6); replays of {o} are "
@@ -378,6 +452,21 @@ def open_pull_request(new, old, date, branch):
               % (result.stderr.strip(), owner, repo, branch))
         return
     print("Pull request: %s" % result.stdout.strip())
+
+
+def fragment_files():
+    """[(name, path relative to the root)] of the files in patch-notes/, by name."""
+    folder = path(FRAGMENTS)
+    if not os.path.isdir(folder):
+        return []
+    return [(name, "%s/%s" % (FRAGMENTS, name)) for name in sorted(os.listdir(folder))
+            if name.endswith(".md") and name != "README.md"]
+
+
+def cmd_pending(_args):
+    fragments = fragment_files()
+    print(pending_table(read("PATCH_NOTES.md"), [(name, read(rel)) for name, rel in fragments]), end="")
+    print("(%d file(s) in %s/)" % (len(fragments), FRAGMENTS), file=sys.stderr)
 
 
 def cmd_tag(args):
@@ -509,6 +598,8 @@ def main(argv=None):
     p.add_argument("--final-review", help="the record's Final review cells: 'RESULT | WHERE'")
     p.add_argument("--no-push", action="store_true", help="make the commits but do not push")
     p.set_defaults(func=cmd_prepare)
+    p = sub.add_parser("pending", help="print the rows the next release will list")
+    p.set_defaults(func=cmd_pending)
     p = sub.add_parser("tag", help="push the tag vVERSION on main")
     p.add_argument("version")
     p.set_defaults(func=cmd_tag)

@@ -4,7 +4,7 @@ One record per build given to players: what was built, from which commit, by who
 No record is written for a build that players did not get.
 
 - **Name:** `<version>.md`, the version of the `game` package (`version` in `[workspace.package]` of the root `Cargo.toml`), for example `0.2.0.md`.
-- **Added** in the pull request that sets the version and moves the "Unreleased" rows of PATCH_NOTES.md under that version's heading; `python3 context/release.py prepare VERSION` makes that pull request.
+- **Added** in the pull request that sets the version and gathers the rows of `patch-notes/` under that version's heading in PATCH_NOTES.md; `python3 context/release.py prepare VERSION` makes that pull request.
   From the release after 0.5.0 the zips are built by the Release workflow from the merge commit on `main` that the tag `vVERSION` names, and the SHA-256 of each zip is in the release's `SHA256SUMS.txt`, which the record points to.
   The record is complete before the build goes out: the workflow publishes nothing unless CI and its own start check pass, so the record says `pass` for them when it is written.
 - **Never edited once players have the build,** except to add one line at the end: `Withdrawn: <UTC date>, <why>, <what replaces it>`.
