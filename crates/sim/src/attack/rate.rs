@@ -28,7 +28,7 @@ pub(crate) fn attacks_per_second(state: &BattleState, unit: &Unit) -> Fx {
         rate = rate.ratio(d * max_hp + n * missing, d * max_hp);
     }
     // 2. Entrench.
-    if state.has_tech(unit.owner, unit.kind, Tech::Entrench) {
+    if state.unit_has_tech(unit, Tech::Entrench) {
         rate = with_stacks(
             rate,
             constants.entrench_rate_per_stack,

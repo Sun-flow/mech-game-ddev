@@ -481,6 +481,12 @@ impl BattleState {
         self.player(slot)
             .is_some_and(|player| player.techs[kind as usize].has(tech))
     }
+
+    /// Whether `unit`'s owner has `tech` for the unit's own kind: the
+    /// question every rule that a tech switches on asks about a unit.
+    pub(crate) fn unit_has_tech(&self, unit: &Unit, tech: Tech) -> bool {
+        self.has_tech(unit.owner, unit.kind, tech)
+    }
 }
 
 #[cfg(test)]
