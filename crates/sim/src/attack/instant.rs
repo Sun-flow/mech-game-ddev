@@ -41,7 +41,7 @@ pub(crate) fn shoot_instantly(
 
     // 2. Evasion: the roll of R8.8.
     let evades = target.kind == UnitKind::Scout
-        && state.has_tech(target.owner, target.kind, Tech::Evasion)
+        && state.unit_has_tech(target, Tech::Evasion)
         && state.rng.chance(rule_constants().evasion_chance);
     if evades {
         frame.events.push(BattleEvent::Dodged {
@@ -56,7 +56,7 @@ pub(crate) fn shoot_instantly(
         victim: target.id,
         attacker: shooter.id,
         amount: damage,
-        ignores_armour: state.has_tech(shooter.owner, shooter.kind, Tech::ArmourPierce),
+        ignores_armour: state.unit_has_tech(shooter, Tech::ArmourPierce),
         death_throes: false,
     };
     deal_damage(state, frame, blow);

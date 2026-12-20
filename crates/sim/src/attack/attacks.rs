@@ -75,7 +75,7 @@ fn list_attackers(
         let pays_cooldown = if has_intercepted {
             // Only Dual Weapon lets it attack in the same tick, and then
             // whatever its cooldown.
-            if !state.has_tech(unit.owner, unit.kind, Tech::DualWeapon) {
+            if !state.unit_has_tech(unit, Tech::DualWeapon) {
                 continue;
             }
             false
@@ -173,9 +173,8 @@ fn attack_damage(
     let constants = rule_constants();
     let unit = state.units[index].clone();
     let mut damage = state.stats_of(&unit).damage;
-    let has_tech = |tech: Tech| state.has_tech(unit.owner, unit.kind, tech);
 
-    if unit.kind == UnitKind::Chaff && has_tech(Tech::Overwhelm) {
+    if unit.kind == UnitKind::Chaff && state.unit_has_tech(&unit, Tech::Overwhelm) {
         frame
             .grid
             .units_within(state, unit.pos, constants.overwhelm_radius, nearby);
@@ -191,7 +190,7 @@ fn attack_damage(
     }
 
     if unit.kind == UnitKind::Bruiser
-        && has_tech(Tech::Charge)
+        && state.unit_has_tech(&unit, Tech::Charge)
         && !unit.charge_used
         && !closer_than(unit.pos, unit.start_pos, constants.charge_distance)
     {
@@ -213,7 +212,6 @@ fn melee_attack(
 ) {
     let unit = state.units[index].clone();
     let stats = *state.stats_of(&unit);
-    let has_tech = |state: &BattleState, tech: Tech| state.has_tech(unit.owner, unit.kind, tech);
     let blow_on = |victim: UnitId, amount: Fx, ignores_armour: bool| Blow {
         victim,
         attacker: unit.id,
@@ -230,7 +228,7 @@ fn melee_attack(
             pos: target.pos,
             radius: stats.splash_radius,
         });
-        let cleaves = unit.kind == UnitKind::Bruiser && has_tech(state, Tech::Cleave);
+        let cleaves = unit.kind == UnitKind::Bruiser && state.unit_has_tech(&unit, Tech::Cleave);
         // The units around the target take 7/10 of the blow (A145).
         let splash_damage = damage.scaled(rule_constants().melee_splash);
         frame
@@ -247,7 +245,7 @@ fn melee_attack(
     }
 
     if unit.kind == UnitKind::Berserker
-        && has_tech(state, Tech::Lifesteal)
+        && state.unit_has_tech(&unit, Tech::Lifesteal)
         && stats.max_hp > Fx::ZERO
     {
         // Two R6.10 ratios in this order: x 3/10, then x the fraction of its

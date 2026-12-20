@@ -68,7 +68,7 @@ pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) 
             pos: rocket.pos,
         });
 
-        if state.has_tech(interceptor.owner, interceptor.kind, Tech::FlakBurst) {
+        if state.unit_has_tech(&interceptor, Tech::FlakBurst) {
             flak_burst(state, frame, &interceptor, &rocket, &mut in_burst);
         }
     }

@@ -56,11 +56,11 @@ pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFram
         let Some(victim) = state.unit(death.victim).cloned() else {
             continue;
         };
-        let victims_owner_has = |tech: Tech| state.has_tech(victim.owner, victim.kind, tech);
         let explodes = victim.kind == UnitKind::Berserker
             && !death.by_death_throes
-            && victims_owner_has(Tech::DeathThroes);
-        let rallies = victim.kind == UnitKind::Chaff && victims_owner_has(Tech::Expendable);
+            && state.unit_has_tech(&victim, Tech::DeathThroes);
+        let rallies =
+            victim.kind == UnitKind::Chaff && state.unit_has_tech(&victim, Tech::Expendable);
 
         // 1. Death Throes.
         if explodes {
@@ -146,7 +146,7 @@ fn scavenge(
     };
     if killer.kind != UnitKind::Chaff
         || killer.team == victim.team
-        || !state.has_tech(killer.owner, killer.kind, Tech::Scavenge)
+        || !state.unit_has_tech(&killer, Tech::Scavenge)
     {
         return;
     }

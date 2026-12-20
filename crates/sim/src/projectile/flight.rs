@@ -289,13 +289,13 @@ pub(crate) fn absorb(
     at: Vec2,
 ) {
     let unit = &mut state.units[index];
-    let (barrier_unit, owner, kind) = (unit.id, unit.owner, unit.kind);
+    let barrier_unit = unit.id;
     // Armour does not apply, and the barrier stops at 0.
     let absorbed = damage.min(unit.barrier_hp);
     unit.barrier_hp -= absorbed;
     unit.damage_soaked = unit.damage_soaked.saturating_add(i64::from(absorbed.raw()));
     let broken = unit.barrier_hp <= Fx::ZERO;
-    let reflects = state.has_tech(owner, kind, Tech::ReflectiveBarrier);
+    let reflects = state.unit_has_tech(&state.units[index], Tech::ReflectiveBarrier);
 
     frame.events.push(BattleEvent::BarrierHit {
         unit: barrier_unit,
@@ -369,7 +369,7 @@ fn meet_unit(
     let unit = state.units[touched.index].clone();
 
     let evades = unit.kind == UnitKind::Scout
-        && state.has_tech(unit.owner, unit.kind, Tech::Evasion)
+        && state.unit_has_tech(&unit, Tech::Evasion)
         && state.rng.chance(rule_constants().evasion_chance);
     if evades {
         projectile.tested.push(unit.id);
