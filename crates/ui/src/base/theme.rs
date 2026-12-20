@@ -237,8 +237,9 @@ pub(crate) fn style() -> egui::Style {
 
 /// Puts the theme on the interface library's context, for both of its
 /// light and dark styles, and chooses the dark one, so the system's theme
-/// changes nothing. The router calls it when the context does not hold the
-/// theme yet ([`is_applied`]); `game` may call it once at start.
+/// changes nothing. [`Ui::prepare`](super::router::Ui::prepare) calls it
+/// before a pass begins, and the router when the context still does not
+/// hold the theme ([`is_applied`]).
 pub(crate) fn apply(ctx: &egui::Context) {
     let style = std::sync::Arc::new(style());
     ctx.set_style_of(egui::Theme::Dark, std::sync::Arc::clone(&style));

@@ -182,6 +182,83 @@ fn section_5_4_new_is_the_main_menu_with_nothing_open() {
     assert!(theme::is_applied(&harness.ctx));
 }
 
+/// Every text of a pass's picture with the size of its font.
+fn text_sizes(shapes: &[egui::epaint::ClippedShape]) -> Vec<(String, f32)> {
+    fn collect(shape: &egui::Shape, into: &mut Vec<(String, f32)>) {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, into)),
+            egui::Shape::Text(text) => {
+                if let Some(section) = text.galley.job.sections.first() {
+                    into.push((text.galley.text().to_string(), section.format.font_id.size));
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut sizes = Vec::new();
+    for clipped in shapes {
+        collect(&clipped.shape, &mut sizes);
+    }
+    sizes
+}
+
+/// Section 10.1, "The first frame" (A180): the very first pass is drawn
+/// with the theme, whether the caller prepared the context or not, and a
+/// prepared context is at the player's interface scale from that pass on.
+#[test]
+fn section_10_1_the_first_pass_is_drawn_with_the_theme() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.settings.display.interface_scale = 150;
+    for prepared in [false, true] {
+        let ctx = egui::Context::default();
+        if prepared {
+            Ui::prepare(&ctx, &fixture.settings);
+        }
+        let mut ui = Ui {
+            looks: test_looks(),
+            ..Ui::default()
+        };
+        let input = UiInput {
+            view: &view,
+            settings: &fixture.settings,
+            camera: &fixture.camera,
+            actions: &fixture.actions,
+            events: &[],
+            now_ms: fixture.now_ms,
+            app: &fixture.app,
+        };
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SMALLEST_WINDOW)),
+            ..egui::RawInput::default()
+        };
+        let mut zoom_in_pass = 0.0;
+        let mut picture = ctx.run_pass(raw, |ctx| {
+            zoom_in_pass = ctx.zoom_factor();
+            let _ = ui.frame(ctx, &input);
+        });
+        // No renderer takes this pass's textures.
+        picture.textures_delta.clear();
+        assert!(theme::is_applied(&ctx), "prepared: {prepared}");
+        let sizes = text_sizes(&picture.shapes);
+        let host = sizes
+            .iter()
+            .find(|(words, _)| words == "Host match")
+            .expect("the main menu's first button");
+        assert_eq!(host.1, theme::BODY_POINTS, "prepared: {prepared}");
+        // The library's own sizes: small, body and button, heading.
+        for (words, size) in &sizes {
+            assert!(
+                ![9.0, 12.5, 18.0].contains(size),
+                "{words:?} is drawn at {size} points in the first pass (prepared: {prepared})"
+            );
+        }
+        if prepared {
+            assert_eq!(zoom_in_pass, 1.5);
+        }
+    }
+}
+
 /// Section 5.4: the screen on top is the screen of the session's place.
 #[test]
 fn section_5_4_each_place_shows_its_screen() {

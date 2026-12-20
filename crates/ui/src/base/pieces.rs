@@ -68,7 +68,7 @@ use super::focus;
 use super::scale::MATCH_BAR_HEIGHT_POINTS;
 use super::text::{TextEntry, entry, texts};
 use super::theme::{
-    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, SMALL_POINTS, colour, font, outline_stroke,
+    BODY_POINTS, COLOURS, DIVIDER, ITEM_SPACING_POINTS, colour, font, outline_stroke,
     paint_control_box,
 };
 
@@ -480,17 +480,6 @@ pub(crate) const MAX_NAME_CHARS: usize = protocol::message::MAX_NAME_CHARS;
 pub(crate) fn small_muted(words: impl Into<String>) -> RichText {
     RichText::new(words)
         .text_style(TextStyle::Small)
-        .color(colour(COLOURS.muted_text))
-}
-
-/// Small muted text with its size written out. Once the theme is applied it
-/// reads exactly as [`small_muted`] does; in a pass drawn before that (the
-/// router's first), a text style still has the library's own size and this
-/// one already has the theme's, so the places that wrote the size out keep
-/// doing so.
-pub(crate) fn small_muted_points(words: impl Into<String>) -> RichText {
-    RichText::new(words)
-        .size(SMALL_POINTS)
         .color(colour(COLOURS.muted_text))
 }
 
@@ -1218,7 +1207,8 @@ pub(crate) fn hold_first_focus(ctx: &egui::Context, id: Id, opens: bool, first: 
 /// The shell of a question over the screen, which the two dialogs share
 /// ([`confirmation_dialog`] and the screens' own
 /// [`dialog`](super::controls::dialog)): the screen behind is dimmed and
-/// takes no input, and Tab stays inside (W6). It shows `message` and, under
+/// takes no input, and Tab stays inside (W6). Both put [`dialog_buttons`]
+/// in it. It shows `message` and, under
 /// it, what `buttons` adds, which is told whether the dialog opens this
 /// frame and returns the answer a button gave; Escape answers `on_escape`.
 /// It sets the frame's `menu_open`, so no action reaches the game. Once
@@ -1250,7 +1240,7 @@ pub(crate) fn question_over_screen<T>(
 
 /// A confirmation over the screen (section 10.10, "Confirming"): the
 /// question, the action's button and Cancel, with focus on Cancel when it
-/// opens. Tab stays inside it, the screen behind is dimmed and takes no
+/// opens ([`dialog_buttons`]). Tab stays inside it, the screen behind is dimmed and takes no
 /// input, and Escape cancels (W6). A screen calls it every frame while its
 /// confirmation is open, with an `id_salt` of its own, and stops when the
 /// answer is not [`Answer::Waiting`]; focus then goes back to what opened
@@ -1262,22 +1252,42 @@ pub(crate) fn confirmation_dialog(
     action: &str,
 ) -> Answer {
     let id = Id::unique(("confirmation_dialog", id_salt));
-    let answer = question_over_screen(context, id, question, Answer::Cancelled, |ui, opens| {
-        ui.horizontal(|ui| {
-            let confirm = ui.button(action);
-            let cancel = ui.button(text(&CANCEL));
-            hold_first_focus(ui.ctx(), id, opens, &cancel);
-            if confirm.clicked() {
-                Some(Answer::Confirmed)
-            } else if cancel.clicked() {
-                Some(Answer::Cancelled)
-            } else {
-                None
-            }
-        })
-        .inner
+    let buttons = [action, text(&CANCEL)];
+    let answer = question_over_screen(context, id, question, 1, |ui, opens| {
+        dialog_buttons(ui, id, opens, &buttons, 1)
     });
-    answer.unwrap_or(Answer::Waiting)
+    match answer {
+        None => Answer::Waiting,
+        Some(0) => Answer::Confirmed,
+        Some(_) => Answer::Cancelled,
+    }
+}
+
+/// The button row of every dialog (section 10.1, "Dialogs"; A179): the
+/// `buttons` on one line that wraps where the dialog is too narrow, with
+/// focus held on button `safe` from the frame the dialog `id` opens
+/// ([`hold_first_focus`]). It returns the index of the button pressed.
+pub(crate) fn dialog_buttons(
+    ui: &mut Ui,
+    id: Id,
+    opens: bool,
+    buttons: &[&str],
+    safe: usize,
+) -> Option<usize> {
+    ui.horizontal_wrapped(|ui| {
+        let mut pressed = None;
+        for (index, words) in buttons.iter().enumerate() {
+            let button = ui.button(*words);
+            if index == safe {
+                hold_first_focus(ui.ctx(), id, opens, &button);
+            }
+            if button.clicked() {
+                pressed = Some(index);
+            }
+        }
+        pressed
+    })
+    .inner
 }
 
 /// The size of an icon button, such as Mute, in points: square, as high as
@@ -1285,49 +1295,54 @@ pub(crate) fn confirmation_dialog(
 pub(crate) const ICON_BUTTON_POINTS: f32 = super::theme::CONTROL_HEIGHT_POINTS;
 
 /// Section 10.11: the Mute button, an icon button showing a speaker. While
-/// `muted` it is drawn pressed in (sunk to the background colour), its
-/// speaker in the warning colour and slashed, so the state does not rest on
+/// `muted` it is drawn pressed in (sunk to the background colour, outlined
+/// in the text colour), its speaker in the warning colour and slashed, so the state does not rest on
 /// colour (W4); otherwise raised, with the speaker's sound waves in the
 /// text colour. `tooltip` names it ("Mute NAME" or "Unmute NAME") on hover
 /// and on keyboard focus.
 pub(crate) fn mute_button(ui: &mut Ui, sense: Sense, muted: bool, tooltip: &str) -> Response {
-    icon_button(
-        ui,
-        sense,
-        tooltip,
-        muted.then_some(COLOURS.muted_text),
-        |painter, rect| paint_speaker(painter, rect, muted),
-    )
+    icon_button(ui, sense, tooltip, muted, |painter, rect| {
+        paint_speaker(painter, rect, muted)
+    })
 }
 
 /// An icon button: a square one control high that is named by `name`, its
 /// tooltip on hover and on keyboard focus (R11.7) and its accessibility
-/// label. It is drawn raised with the controls' outline, or, with
-/// `pressed` holding an outline colour, pressed in: sunk to the background
-/// colour under that outline, and reported as selected. `paint` draws the
+/// label. It is drawn raised with the controls' outline, or, `pressed`,
+/// pressed in (section 10.1, "Icon buttons"; A181): sunk to the background
+/// colour under a full outline in the text colour, and reported as
+/// selected. `paint` draws the
 /// icon over the box. [`mute_button`] and [`units_icon_button`] are the
 /// two.
 fn icon_button(
     ui: &mut Ui,
     sense: Sense,
     name: &str,
-    pressed: Option<Rgb>,
+    pressed: bool,
     paint: impl FnOnce(&Painter, Rect),
 ) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_POINTS), sense);
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, pressed.is_some(), name)
+        egui::WidgetInfo::selected(egui::accesskit::Role::Button, true, pressed, name)
     });
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        let (fill, outline) = match pressed {
-            Some(outline) => (COLOURS.background, outline),
-            None => (COLOURS.raised, super::theme::CONTROL_OUTLINE),
-        };
+        let (fill, outline) = icon_button_box(pressed);
         paint_control_box(painter, rect, colour(fill), outline_stroke(outline));
         paint(painter, rect);
     }
     focus::tooltip(response, name)
+}
+
+/// The fill and the outline of an icon button's box (section 10.1, "Icon
+/// buttons"; A181): pressed in, the background colour under the text
+/// colour; raised, the raised colour under the controls' outline.
+fn icon_button_box(pressed: bool) -> (Rgb, Rgb) {
+    if pressed {
+        (COLOURS.background, COLOURS.text)
+    } else {
+        (COLOURS.raised, super::theme::CONTROL_OUTLINE)
+    }
 }
 
 /// The speaker of the Mute button: a box and a cone; with sound waves when
@@ -1381,7 +1396,7 @@ pub(crate) fn units_icon_button(ui: &mut Ui, pressed: bool) -> Response {
         ui,
         Sense::click(),
         text(&UNITS_ICON),
-        pressed.then_some(COLOURS.text),
+        pressed,
         |painter, rect| paint_book(painter, rect, colour(COLOURS.text)),
     )
 }

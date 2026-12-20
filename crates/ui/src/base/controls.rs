@@ -142,10 +142,11 @@ fn paint_stepper(painter: &Painter, rect: Rect, value: &str, enabled: bool) {
     );
 }
 
-/// A dialog over the screen with a message and its buttons, for the
-/// questions whose second button is not the base's "Cancel" (section 10.9:
-/// "Discard" and "Keep editing", "Keep" and "Revert"). When it opens, focus
-/// is on button `safe`, which Escape also answers (W6); Tab stays inside it
+/// A dialog over the screen with a message and buttons of the screen's
+/// choosing (section 10.9: "Discard" and "Keep editing", "Keep" and
+/// "Revert", "Swap" and "Cancel"). Each time it opens,
+/// focus is on button `safe`, which Escape also answers (W6), by the rule
+/// every dialog follows (section 10.1, "Dialogs"; A179); Tab stays inside it
 /// and the screen behind takes no input. A screen calls it every frame while
 /// the question is open and stops when it answers: the index of the button
 /// pressed. Focus then goes back to what opened it.
@@ -156,39 +157,10 @@ pub(crate) fn dialog(
     buttons: &[&str],
     safe: usize,
 ) -> Option<usize> {
-    let ctx = context.egui.clone();
     let id = Id::unique(("screens_dialog", id_salt));
-    let settled_id = id.with("settled");
-    let answer = pieces::question_over_screen(context, id, message, safe, |ui, opens| {
-        // Focus goes to the safe button when the dialog opens. A mouse
-        // click that opens the dialog takes focus away again in the same
-        // frame (the click lands outside the new button), so the request is
-        // repeated until the button has held focus once.
-        let settled = !opens && ui.data(|data| data.get_temp::<bool>(settled_id).unwrap_or(false));
-        ui.horizontal_wrapped(|ui| {
-            let mut pressed = None;
-            for (index, words) in buttons.iter().enumerate() {
-                let button = ui.button(*words);
-                if index == safe {
-                    if button.has_focus() && !opens {
-                        ui.data_mut(|data| data.insert_temp(settled_id, true));
-                    } else if !settled {
-                        button.request_focus();
-                        ui.ctx().request_repaint();
-                    }
-                }
-                if button.clicked() {
-                    pressed = Some(index);
-                }
-            }
-            pressed
-        })
-        .inner
-    });
-    if answer.is_some() {
-        ctx.data_mut(|data| data.remove::<bool>(settled_id));
-    }
-    answer
+    pieces::question_over_screen(context, id, message, safe, |ui, opens| {
+        pieces::dialog_buttons(ui, id, opens, buttons, safe)
+    })
 }
 
 /// The primary button of a screen (Connect, Apply), filled with the accent

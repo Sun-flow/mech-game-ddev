@@ -779,6 +779,152 @@ fn section_10_10_a_dialog_opened_by_the_mouse_starts_on_cancel() {
     assert_eq!(focused_label(&harness).as_deref(), Some("Cancel"));
 }
 
+/// What a test of the screens' dialog keeps: whether it is open, and what
+/// it answered.
+#[derive(Debug, Default)]
+struct Asking {
+    open: bool,
+    answers: Vec<usize>,
+}
+
+fn asking(context: &mut ScreenContext<'_, '_>, state: &mut Asking) {
+    egui::CentralPanel::default().show(context.ui, |ui| {
+        if ui.button("Apply").clicked() {
+            state.open = true;
+        }
+    });
+    if state.open {
+        let buttons = ["Keep", "Revert"];
+        if let Some(answer) =
+            crate::base::controls::dialog(context, "keep", "Keep these settings?", &buttons, 1)
+        {
+            state.open = false;
+            state.answers.push(answer);
+        }
+    }
+}
+
+/// Clicks the control named `label` with the mouse itself: the pointer
+/// moves there, the button goes down in one frame and up in the next, as a
+/// player's click does.
+fn mouse_click<S>(harness: &mut egui_kittest::Harness<'_, S>, label: &str) {
+    let pos = harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, label)
+        .rect()
+        .center();
+    harness.event(egui::Event::PointerMoved(pos));
+    harness.step();
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+        harness.step();
+    }
+    harness.run_ok();
+}
+
+/// Section 10.1, "Dialogs" (A179): a dialog that went away with no answer,
+/// as "Keep these settings?" does when its time runs out, opens the next
+/// time with focus on its safe button again, also when a mouse click opens
+/// it; so does a confirmation. (The rule the screens' dialog had before
+/// passes this too: its gap was read from the code and never shown.)
+#[test]
+fn section_10_1_a_dialog_reopened_after_no_answer_starts_on_its_safe_button() {
+    let view = menu_view();
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        Asking::default(),
+        asking,
+    );
+    for round in 0..3 {
+        mouse_click(&mut harness, "Apply");
+        assert!(harness.state().state.open);
+        assert_eq!(
+            focused_label(&harness).as_deref(),
+            Some("Revert"),
+            "round {round}"
+        );
+        // No answer: the screen stops showing the dialog.
+        harness.state_mut().state.open = false;
+        harness.run_ok();
+    }
+    assert!(harness.state().state.answers.is_empty());
+
+    let mut harness = screen_harness(
+        &view,
+        Fixture::default(),
+        100,
+        SMALLEST_WINDOW,
+        Confirming::default(),
+        confirming,
+    );
+    for round in 0..3 {
+        mouse_click(&mut harness, "Sell");
+        assert_eq!(
+            focused_label(&harness).as_deref(),
+            Some("Cancel"),
+            "round {round}"
+        );
+        harness.state_mut().state.open = false;
+        harness.run_ok();
+    }
+}
+
+/// Section 10.1, "Dialogs" (A179): the buttons of a dialog stand on one
+/// line, and wrap onto the next where the dialog is too narrow for them,
+/// in a confirmation as in the screens' dialog.
+#[test]
+fn section_10_1_a_dialogs_buttons_wrap() {
+    fn long(context: &mut ScreenContext<'_, '_>, _: &mut ()) {
+        let _ = confirmation_dialog(
+            context,
+            "long",
+            "Sell?",
+            "Sell this pack and give back all of the gold it cost you now",
+        );
+    }
+    fn short(context: &mut ScreenContext<'_, '_>, _: &mut ()) {
+        let _ = confirmation_dialog(context, "short", "Sell?", "Sell pack");
+    }
+    fn many(context: &mut ScreenContext<'_, '_>, _: &mut ()) {
+        let buttons = [
+            "Keep all of these settings",
+            "Revert to the settings before",
+            "Decide a little later",
+        ];
+        let _ = crate::base::controls::dialog(context, "many", "Keep?", &buttons, 1);
+    }
+    let view = menu_view();
+    let top = |show: fn(&mut ScreenContext<'_, '_>, &mut ()), label: &str| {
+        let harness = screen_harness(&view, Fixture::default(), 100, SMALLEST_WINDOW, (), show);
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::Button, label)
+            .rect()
+    };
+    let action = top(short, "Sell pack");
+    let cancel = top(short, "Cancel");
+    assert_eq!(action.top(), cancel.top());
+    assert!(action.right() < cancel.left());
+
+    let action = top(
+        long,
+        "Sell this pack and give back all of the gold it cost you now",
+    );
+    let cancel = top(long, "Cancel");
+    assert!(action.width() <= 480.0);
+    assert!(cancel.top() >= action.bottom(), "Cancel wraps under");
+
+    let first = top(many, "Keep all of these settings");
+    let last = top(many, "Decide a little later");
+    assert!(last.top() >= first.bottom(), "the last button wraps under");
+}
+
 /// The action's button confirms; Cancel cancels.
 #[test]
 fn section_10_10_the_buttons_answer() {
@@ -847,6 +993,18 @@ fn section_10_11_the_mute_button_names_its_state() {
     assert_eq!(
         unmute.accesskit_node().data().toggled(),
         Some(egui::accesskit::Toggled::True)
+    );
+}
+
+/// Section 10.1, "Icon buttons" (A181): pressed in, an icon button is the
+/// background colour under an outline in the text colour, whichever
+/// button it is; raised, it has the controls' outline.
+#[test]
+fn section_10_1_a_pressed_icon_button_is_outlined_in_the_text_colour() {
+    assert_eq!(icon_button_box(true), (COLOURS.background, COLOURS.text));
+    assert_eq!(
+        icon_button_box(false),
+        (COLOURS.raised, crate::base::theme::CONTROL_OUTLINE)
     );
 }
 
