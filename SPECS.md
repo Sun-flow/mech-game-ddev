@@ -1150,7 +1150,7 @@ Geometry follows section 6.2 exactly.
   The events (R6.6): `RocketIntercepted` on a success, before the events of a Flak Burst, and `InterceptionMissed` on a miss.
   Readings beyond her words, for treemom to confirm:
   - A miss spends the cooldown as a success does: the Interceptor fired and missed.
-  - With Dual Weapon a miss counts as the tick's interception, so the Interceptor may also attack a unit in that tick (R8.11), and the tech's text in section 12.3 stays as it is.
+  - With Dual Weapon a miss counts as the tick's interception, so the Interceptor may also attack a unit in that tick (R8.11), and the tech's text in section 12.3 says "shoots at a rocket" where it said "shoots down a rocket".
   - Flak Burst happens only for a rocket shot down.
   - The count does not recover within a battle.
   - At 100 no value is drawn, so a battle in which no Interceptor shoots at a second rocket uses the generator as it did before this rule.
@@ -2377,7 +2377,7 @@ Every other tech has one level.
 | 19 | `overwhelm` | Overwhelm | behaviour | Chaff | Damage +3 for each other living Chaff of the same owner within 50, counting at most 6. |
 | 20 | `armour_pierce` | Armour Pierce | behaviour | Sniper, Striker | Its shots ignore armour. |
 | 21 | `lifesteal` | Lifesteal | behaviour | Berserker | After each attack it heals 3/10 of the damage dealt x (1 - its HP fraction when it attacked), up to maximum HP. |
-| 22 | `dual_weapon` | Dual Weapon | behaviour | Interceptor | In a tick in which it shoots down a rocket it may also attack a unit; the one cooldown covers both (R8.11). |
+| 22 | `dual_weapon` | Dual Weapon | behaviour | Interceptor | In a tick in which it shoots at a rocket it may also attack a unit; the one cooldown covers both (R8.11). |
 | 23 | `entrench` | Entrench | behaviour | Skirmisher, Ranger | Attacks per second x (1 + 3/25 per stack); one stack per 30 ticks spent holding position, at most 4 (R8.6). |
 | 24 | `taunt_aura` | Taunt Aura | behaviour | Sentinel | Enemy units within 120 must target this Sentinel (R8.3). |
 | 25 | `unstoppable` | Unstoppable | behaviour | Berserker | While below half of maximum HP: ignores slow, and move speed x 6/5. |
