@@ -1,7 +1,7 @@
 # The Interceptor's interception fades, and a missed rocket flies on
 
 - Date and who: 2026-12-20, Claude (a Fable 5.2 agent), for treemom
-- PR and branch: not opened yet when this entry was written; the commits were made on a local branch on top of pull request 162 and are meant for `claude/project-thread-k76unc`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/167, `claude/project-thread-k76unc`
 - Input: treemom's note on Q407 and her choice of 2026-12-20 on a card of measured variants, "-20 per kill, floor 20%, miss is final" ([decision note](../decisions/2026-12-20-interceptor-fading.md)).
 - Changed: `SPECS.md` first, in its own commit: R8.7 rewritten, the unit's `intercepts` and the projectile's `missed` in section 6.5, the event `InterceptionMissed` in R6.6, the rolls in R6.22 and R6.25, R8.11 and worked example 18 for a miss, the card's line in 10.6, the guide's text in 10.15, the numbers in 12.4, `interception_missed` in 13.2, the check's band in 13.5. Then:
   - `sim`: the two fields, both in the digest; the roll and the miss in `attack/interception.rs`; `Unit::interception_chance`; two constants; the event.
