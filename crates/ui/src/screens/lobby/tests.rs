@@ -1024,6 +1024,198 @@ fn r16_9_no_ai_buttons_for_a_joiner_or_against_the_ai() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The level of each AI seat (R19.2).
+// ---------------------------------------------------------------------------
+
+/// An AI seat at `level`.
+fn levelled_ai(slot: u8, name: &str, colour: u8, level: AiLevel) -> Seat {
+    Seat {
+        level,
+        ..named_ai(slot, name, colour)
+    }
+}
+
+/// A free-for-all against the AI at Easy, Medium and Hard.
+fn against_ai_mixed() -> View<'static> {
+    let lobby = lobby_on(
+        2,
+        vec![
+            person(0, "Kestrel", 1, false),
+            levelled_ai(1, "Anvil", 2, AiLevel::Easy),
+            levelled_ai(2, "Bastion", 3, AiLevel::Medium),
+            levelled_ai(3, "Cinder", 4, AiLevel::Hard),
+        ],
+        settings(WALLS_OFF, false),
+    );
+    view(PlayMode::AgainstAi, 0, lobby, Ok(()), None)
+}
+
+/// A joiner's free-for-all with an AI at Hard and one at Easy.
+fn joiner_with_ai_seats() -> View<'static> {
+    let lobby = lobby_on(
+        2,
+        vec![
+            person(0, "Kestrel", 1, true),
+            person(1, "Halcyon", 2, false),
+            levelled_ai(2, "Anvil", 3, AiLevel::Hard),
+            levelled_ai(3, "Bastion", 4, AiLevel::Easy),
+        ],
+        settings(WALLS_OFF, false),
+    );
+    view(
+        PlayMode::Online,
+        1,
+        lobby,
+        Err(StartBlocked::NotAllReady),
+        None,
+    )
+}
+
+fn levels_sent(harness: &Harness<'_, Shown<Rec>>) -> Vec<(u8, AiLevel)> {
+    commands(harness)
+        .into_iter()
+        .filter_map(|command| match command {
+            Command::SetAiLevel { slot, level } => Some((slot.0, level)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn levels_remembered(harness: &Harness<'_, Shown<Rec>>) -> Vec<settings::AiLevel> {
+    requests(harness)
+        .into_iter()
+        .filter_map(|request| match request {
+            AppRequest::RememberAiLevel(level) => Some(level),
+            _ => None,
+        })
+        .collect()
+}
+
+/// R19.2 and section 10.3: "an AI seat shows its level after its name, and
+/// the host changes it there as a setting is changed: Left and Right or a
+/// click go round Easy, Medium, Hard". Against the AI the player owns the
+/// lobby. Each change asks the session for that seat's level and the
+/// settings file to keep it as `ai_level` (section 12.11).
+#[test]
+fn r19_2_an_ai_seat_shows_its_level_and_the_owner_changes_it() {
+    let view = against_ai(Ok(()));
+    let mut harness = harness(&view);
+    assert_eq!(
+        value_of(&harness, "Level of Anvil").as_deref(),
+        Some("Medium")
+    );
+    // The view stays at Medium, so each key steps from there.
+    press_on_setting(&mut harness, "Level of Anvil", Key::ArrowRight);
+    press_on_setting(&mut harness, "Level of Anvil", Key::ArrowLeft);
+    press_on_setting(&mut harness, "Level of Anvil", Key::Space);
+    harness
+        .get_by_role_and_label(Role::SpinButton, "Level of Anvil")
+        .click();
+    harness.run_ok();
+    assert_eq!(
+        levels_sent(&harness),
+        [
+            (1, AiLevel::Hard),
+            (1, AiLevel::Easy),
+            (1, AiLevel::Hard),
+            (1, AiLevel::Hard)
+        ]
+    );
+    assert_eq!(
+        levels_remembered(&harness),
+        [
+            settings::AiLevel::Hard,
+            settings::AiLevel::Easy,
+            settings::AiLevel::Hard,
+            settings::AiLevel::Hard
+        ]
+    );
+    // A level is no match setting: nothing else is asked.
+    assert!(match_settings_sent(&harness).is_empty());
+}
+
+/// R19.2: "Each AI seat has a level of its own": each seat's control shows
+/// and changes its own seat, and goes round from Hard back to Easy.
+#[test]
+fn r19_2_each_ai_seat_has_a_control_of_its_own() {
+    let view = against_ai_mixed();
+    let mut harness = harness(&view);
+    for (label, level) in [
+        ("Level of Anvil", "Easy"),
+        ("Level of Bastion", "Medium"),
+        ("Level of Cinder", "Hard"),
+    ] {
+        assert_eq!(value_of(&harness, label).as_deref(), Some(level), "{label}");
+    }
+    press_on_setting(&mut harness, "Level of Cinder", Key::ArrowRight);
+    press_on_setting(&mut harness, "Level of Anvil", Key::ArrowLeft);
+    press_on_setting(&mut harness, "Level of Bastion", Key::ArrowRight);
+    assert_eq!(
+        levels_sent(&harness),
+        [(3, AiLevel::Easy), (1, AiLevel::Hard), (2, AiLevel::Hard)]
+    );
+
+    // The host of an online lobby has one on each AI seat too.
+    let online = host_round_robin();
+    let mut harness_online = self::harness(&online);
+    press_on_setting(&mut harness_online, "Level of Bastion", Key::ArrowLeft);
+    assert_eq!(levels_sent(&harness_online), [(7, AiLevel::Easy)]);
+    assert_eq!(
+        value_of(&harness_online, "Level of Anvil").as_deref(),
+        Some("Medium")
+    );
+}
+
+/// Section 10.3: everyone but the owner of the lobby reads an AI seat's
+/// level as text and has no control for it.
+#[test]
+fn r19_2_a_joiner_reads_the_levels_and_cannot_change_them() {
+    let view = joiner_with_ai_seats();
+    let harness = harness(&view);
+    assert!(has_text(&harness, "Hard"));
+    assert!(has_text(&harness, "Easy"));
+    assert!(!has_text(&harness, "Medium"));
+    for label in ["Level of Anvil", "Level of Bastion"] {
+        assert!(
+            harness
+                .query_by_role_and_label(Role::SpinButton, label)
+                .is_none(),
+            "{label}"
+        );
+    }
+    assert!(levels_sent(&harness).is_empty());
+}
+
+/// R11.8: the lobbies with levels on their AI seats pass the checks at
+/// every scale, for the owner and for a joiner.
+#[test]
+fn r11_8_the_levels_pass_the_checks() {
+    let mixed = against_ai_mixed();
+    check_screen(&mixed, State::default, show);
+    let joiner = joiner_with_ai_seats();
+    check_screen(&joiner, State::default, show);
+}
+
+/// R19.1: "The random builder stays, for tests and the harness only: no
+/// lobby offers it", and the three levels are named.
+#[test]
+fn r19_1_the_lobby_offers_easy_medium_and_hard() {
+    assert_eq!(AI_LEVELS, [AiLevel::Easy, AiLevel::Medium, AiLevel::Hard]);
+    let names: Vec<&str> = AI_LEVELS
+        .iter()
+        .filter_map(|&level| level_text(level))
+        .map(|entry| entry.english)
+        .collect();
+    assert_eq!(names, ["Easy", "Medium", "Hard"]);
+    assert!(level_text(AiLevel::Random).is_none());
+    assert_eq!(remembered::file_level(AiLevel::Random), None);
+    for level in AI_LEVELS {
+        let kept = remembered::file_level(level).expect("a level of the file");
+        assert_eq!(remembered::seat_level(kept), level);
+    }
+}
+
 /// Section 16.8: "Terrain walls lists only the wall layouts of the chosen
 /// mode": in a free-for-all Off, Random, Centre block (7) and Four pillars
 /// (8).

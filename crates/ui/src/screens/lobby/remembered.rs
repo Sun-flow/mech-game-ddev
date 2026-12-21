@@ -3,9 +3,9 @@
 //! settings of `protocol`.
 
 use protocol::message::{
-    BANS_PER_PLAYER_CHOICES, BUILD_TIMERS_S, GOLD_PER_ROUND_CHOICES, LONGEST_BATTLE_CHOICES_S,
-    MAX_STARTING_LP, MatchSettings, PACKS_PER_ROUND_CHOICES, POINTS_TO_WIN_CHOICES,
-    STARTING_GOLD_CHOICES,
+    AiLevel, BANS_PER_PLAYER_CHOICES, BUILD_TIMERS_S, GOLD_PER_ROUND_CHOICES,
+    LONGEST_BATTLE_CHOICES_S, MAX_STARTING_LP, MatchSettings, PACKS_PER_ROUND_CHOICES,
+    POINTS_TO_WIN_CHOICES, STARTING_GOLD_CHOICES,
 };
 use session::RememberedSettings;
 use settings::{LobbyMode, LobbyTable, LobbyTables};
@@ -102,7 +102,29 @@ pub fn match_settings(table: &LobbyTable, start: MatchSettings) -> MatchSettings
     }
 }
 
-/// Every table of the settings file as the session's remembered settings.
+/// Section 12.11 (R19.2): the settings file's `ai_level` as the level of a
+/// seat.
+pub fn seat_level(level: settings::AiLevel) -> AiLevel {
+    match level {
+        settings::AiLevel::Easy => AiLevel::Easy,
+        settings::AiLevel::Medium => AiLevel::Medium,
+        settings::AiLevel::Hard => AiLevel::Hard,
+    }
+}
+
+/// A seat's level as the settings file's `ai_level`; `None` for the random
+/// builder, which no lobby offers and the file never holds (R19.1).
+pub fn file_level(level: AiLevel) -> Option<settings::AiLevel> {
+    match level {
+        AiLevel::Easy => Some(settings::AiLevel::Easy),
+        AiLevel::Medium => Some(settings::AiLevel::Medium),
+        AiLevel::Hard => Some(settings::AiLevel::Hard),
+        AiLevel::Random => None,
+    }
+}
+
+/// Every table of the settings file as the session's remembered settings,
+/// with the level a new AI seat starts at.
 pub fn remembered_settings(tables: &LobbyTables) -> RememberedSettings {
     let convert = |tables: &[Option<LobbyTable>; 3], start: MatchSettings| {
         tables
@@ -112,6 +134,7 @@ pub fn remembered_settings(tables: &LobbyTables) -> RememberedSettings {
     RememberedSettings {
         online: convert(&tables.online, MatchSettings::online_start()),
         against_ai: convert(&tables.against_ai, MatchSettings::against_ai_start()),
+        ai_level: seat_level(tables.ai_level),
     }
 }
 

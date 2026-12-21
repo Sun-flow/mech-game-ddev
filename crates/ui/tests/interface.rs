@@ -653,6 +653,10 @@ fn every_request_a_screen_makes_of_game() {
             },
             "12.11 remembered match settings",
         ),
+        (
+            AppRequest::RememberAiLevel(settings::AiLevel::Hard),
+            "12.11 the level a new AI seat starts at",
+        ),
         (AppRequest::KeepMatchFile, "10.8 Save match file"),
         (AppRequest::KeepDisplay, "10.9 Keep"),
         (AppRequest::RevertDisplay, "10.9 Revert"),
@@ -706,6 +710,7 @@ fn every_request_a_screen_makes_of_game() {
             | AppRequest::SaveDisplayName(_)
             | AppRequest::DismissNotice
             | AppRequest::RememberMatchSettings { .. }
+            | AppRequest::RememberAiLevel(_)
             | AppRequest::ApplySettings(_)
             | AppRequest::KeepMatchFile
             | AppRequest::KeepDisplay

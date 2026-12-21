@@ -12,7 +12,7 @@ mod tests;
 use egui::accesskit::Role;
 use egui::{Align2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
 use protocol::message::{
-    BANS_PER_PLAYER_CHOICES, BUILD_TIMER_NO_LIMIT, BUILD_TIMERS_S, GOLD_PER_ROUND_CHOICES,
+    AiLevel, BANS_PER_PLAYER_CHOICES, BUILD_TIMER_NO_LIMIT, BUILD_TIMERS_S, GOLD_PER_ROUND_CHOICES,
     LONGEST_BATTLE_CHOICES_S, MAX_STARTING_LP, MatchSettings, PACKS_PER_ROUND_CHOICES,
     POINTS_TO_WIN_CHOICES, STARTING_GOLD_CHOICES, STARTING_LP_CHOICES, SeatKind, WALLS_OFF,
     WALLS_RANDOM,
@@ -31,8 +31,8 @@ use crate::base::controls::{
 };
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Answer, Looks, MAX_NAME_CHARS, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill,
-    paint_entry_swatch, small_muted, team_swatch, text_width, thousands,
+    Answer, Looks, MAX_NAME_CHARS, NAME, NUMBER, TEAM_NAMES, confirmation_dialog, display_name,
+    fill, paint_entry_swatch, small_muted, team_swatch, text_width, thousands,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -414,10 +414,68 @@ fn hosts_online(lobby: &LobbyView<'_>) -> bool {
     is_host(lobby) && lobby.mode == PlayMode::Online
 }
 
+/// Whether the local player owns the lobby: the host, or the player against
+/// the AI (section 4.4). The owner changes the level of each AI seat
+/// (R19.2).
+fn owns(lobby: &LobbyView<'_>) -> bool {
+    is_host(lobby) || lobby.mode == PlayMode::AgainstAi
+}
+
+/// R19.1: the levels a lobby offers, in the order the control goes round.
+const AI_LEVELS: [AiLevel; 3] = [AiLevel::Easy, AiLevel::Medium, AiLevel::Hard];
+
+/// The width of the control of an AI seat's level, in points.
+const AI_LEVEL_POINTS: f32 = 150.0;
+
+/// The name of a level as the lobby shows it; `None` for the random
+/// builder, which no lobby offers (R19.1) and no seat of a lobby holds.
+fn level_text(level: AiLevel) -> Option<&'static TextEntry> {
+    match level {
+        AiLevel::Easy => Some(&AI_LEVEL_NAMES[0]),
+        AiLevel::Medium => Some(&AI_LEVEL_NAMES[1]),
+        AiLevel::Hard => Some(&AI_LEVEL_NAMES[2]),
+        AiLevel::Random => None,
+    }
+}
+
+/// Section 10.3 (R19.2): the level of an AI seat, after its name. For the
+/// owner of the lobby it is a value control like a match setting's, named
+/// "Level of" and the AI's name: Left and Right or a click go round Easy,
+/// Medium, Hard. Everyone else reads it as text. A change goes to the
+/// session, and to the settings file as the level a new AI seat starts
+/// at.
+fn ai_level(
+    ui: &mut Ui,
+    lobby: &LobbyView<'_>,
+    seat: &protocol::message::Seat,
+    pushed: &mut Vec<Pushed>,
+) {
+    let Some(shown) = level_text(seat.level) else {
+        return;
+    };
+    if !owns(lobby) {
+        ui.label(small_muted(text(shown)));
+        return;
+    }
+    let slot = Slot(seat.slot);
+    let label = fill(&AI_LEVEL, &[(NAME, &display_name(&seat.name, slot))]);
+    let width = AI_LEVEL_POINTS.min(ui.available_width() * 0.5);
+    let (response, step) = stepper(ui, &label, None, text(shown), true, width);
+    response.on_hover_text(label);
+    if let Some(step) = step {
+        let level = cycle(&AI_LEVELS, seat.level, step);
+        pushed.push(Pushed::Command(Command::SetAiLevel { slot, level }));
+        if let Some(level) = remembered::file_level(level) {
+            pushed.push(Pushed::Request(AppRequest::RememberAiLevel(level)));
+        }
+    }
+}
+
 /// One seat of the seat list: its number, the team swatch, the name, "host"
-/// on seat 0 of an online lobby or "AI" after an AI's made-up name, READY or
-/// "...", and the host's "Add AI" on an empty seat or "Remove" on an AI's
-/// (sections 10.3 and 16.8). Returns the command a button asked for.
+/// on seat 0 of an online lobby or "AI" and the seat's level after an AI's
+/// made-up name (R19.2), READY or "...", and the host's "Add AI" on an empty
+/// seat or "Remove" on an AI's (sections 10.3 and 16.8). Returns the command
+/// a button asked for.
 fn seat_row(
     ui: &mut Ui,
     looks: &Looks,
@@ -470,6 +528,7 @@ fn seat_row(
                         team_swatch(ui, looks, seat.colour, weight);
                         ui.label(display_name(&seat.name, slot));
                         ui.label(small_muted(text(&AI_MARK)));
+                        ai_level(ui, lobby, seat, pushed);
                     }
                     SeatKind::Person => {
                         team_swatch(ui, looks, seat.colour, weight);
@@ -1216,6 +1275,15 @@ texts! {
     pub const REMOVE_AI: TextEntry = entry("lobby.remove_ai", "Remove");
     /// Section 16.8 (Q285): the mark after an AI's made-up name.
     pub const AI_MARK: TextEntry = entry("lobby.ai_mark", "AI");
+    /// R19.2: the name of the control of an AI seat's level; NAME is the
+    /// AI's name.
+    pub const AI_LEVEL: TextEntry = entry("lobby.ai_level", "Level of NAME");
+    /// R19.1: the levels' names, in the order the control goes round.
+    pub const AI_LEVEL_NAMES: [TextEntry; 3] = [
+        entry("lobby.ai_level.easy", "Easy"),
+        entry("lobby.ai_level.medium", "Medium"),
+        entry("lobby.ai_level.hard", "Hard"),
+    ];
     /// A match setting.
     pub(crate) const DRAFT_BAN: TextEntry = entry("lobby.draft_ban", "Draft/ban");
     /// Off: no walls, draft/ban off.
