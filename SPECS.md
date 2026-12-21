@@ -1701,7 +1701,9 @@ Escape does nothing on the main menu when no panel is open.
 - Own name (A190): the field in the player's own seat holds the seat's name and follows it while the field has no focus.
   Enter, or moving focus away, sends what was typed if it differs from the seat's name: everyone in the lobby sees the new name in the seat list and beside the player's chat lines, the earlier ones included, and the settings file keeps it as the main menu's field would (section 10.2).
   The name is cleaned as section 7.3 says, so an empty field gives "Player" and the seat's number, and the field then shows that.
+  Escape in the field puts the seat's name back and sends nothing; that press does not ask to leave the lobby.
   It is there against the AI too, and whether the player is ready or not.
+  Against the AI an emptied name stays empty in the seat, as it does when that lobby opens with an empty name, and is shown as "Player" and the seat's number (section 10.1).
 - Entry taken: a swatch another player holds is marked "taken" and cannot be picked; the arrow keys still stop on it (Q115).
 - Rematch: reached from Game over with the same seats, entries and settings, nobody ready.
 - A setting changed: every READY clears.
@@ -1714,7 +1716,7 @@ Escape does nothing on the main menu when no panel is open.
 | Copy | Enter | Copies the invite to the clipboard; nothing is copied before it is pressed (Q113) |
 | Match settings | Tab to each; Left and Right or Space change it: Left and Right each flip Draft/ban, Last player timer and AI builder, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it | Sent to all players at once |
 | More settings | Enter or Space | Opens or closes the fold, for this player only |
-| Own name | type; Enter, or moving focus away, saves | Changes this player's name, for everyone; saved in the settings file (A190) |
+| Own name | type; Enter, or moving focus away, saves; Escape puts the name back | Changes this player's name, for everyone; saved in the settings file (A190) |
 | Team entry | arrow keys, Enter | Changes this player's colour and pattern, for everyone |
 | Settings | Enter | Settings; Back returns here. The lobby keeps running underneath |
 | Ready | Enter | Toggles ready |
