@@ -408,6 +408,33 @@ fn r7_6_the_display_name_is_trimmed_stripped_and_cut() {
     );
 }
 
+/// Section 10.3 (A190): against the AI the player changes their name in the
+/// lobby too; it is cleaned, the AI's seat and every ready stay, and in a
+/// match the command is refused.
+#[test]
+fn section_10_3_the_name_changes_in_the_lobby_against_the_ai() {
+    let mut run = Run::new();
+    run.ok(Command::PlayAgainstAi {
+        name: "Player 1".to_string(),
+    });
+    let seats = |run: &Run| match run.session.view().place {
+        Place::Lobby(lobby) => lobby.lobby.seats.clone(),
+        other => panic!("not in the lobby: {other:?}"),
+    };
+    let before = seats(&run);
+    run.ok(Command::SetReady(true));
+    run.ok(Command::SetName("  Kestrel\u{7} ".to_string()));
+    let after = seats(&run);
+    assert_eq!(after[0].name, "Kestrel");
+    assert!(after[0].ready);
+    assert_eq!(after[1], before[1]);
+    run.ok(Command::StartMatch);
+    assert_eq!(
+        run.refused(Command::SetName("Wren".to_string())),
+        Refusal::NotNow
+    );
+}
+
 /// Section 10.3: the controls of the lobby and the reason each is refused.
 #[test]
 fn section_10_3_the_lobby_against_the_ai_and_its_refusals() {

@@ -1061,6 +1061,81 @@ fn section_7_3_a_joiners_colour_and_ready_show_on_both_clients() {
     );
 }
 
+/// Section 7.3 (A190): the host gives a seat the name of its `SetName`,
+/// cleaned as the name of a `Hello` is, and says the lobby; nobody's ready
+/// changes; the host changes its own name the same way, with no message.
+#[test]
+fn section_7_3_the_host_applies_set_name_and_keeps_every_ready() {
+    let (mut table, mut wire) = lobby_with_wire();
+    let mut lobby = joined_lobby(false);
+    let said = |lobby: &LobbyState| {
+        vec![Message::Lobby(wire::Lobby {
+            from: 0,
+            lobby: lobby.clone(),
+        })]
+    };
+    let set_name = |name: &str| {
+        Message::SetName(wire::SetName {
+            from: 1,
+            name: name.to_string(),
+        })
+    };
+    wire.say(Message::SetReady(wire::SetReady {
+        from: 1,
+        ready: true,
+    }));
+    table.step(FRAME_MS);
+    lobby.seats[1].ready = true;
+    assert_eq!(wire.take(), said(&lobby));
+
+    wire.say(set_name("  Wren\u{7} "));
+    table.step(FRAME_MS);
+    lobby.seats[1].name = "Wren".to_string();
+    assert_eq!(wire.take(), said(&lobby));
+    assert_eq!(table.lobby(0), Some((Slot(0), lobby.clone())));
+
+    // The name the seat holds already changes nothing.
+    wire.say(set_name("Wren"));
+    table.step(FRAME_MS);
+    assert_eq!(wire.take(), Vec::new());
+
+    // "An empty one becomes "Player" and the slot number plus 1."
+    wire.say(set_name("   "));
+    table.step(FRAME_MS);
+    lobby.seats[1].name = "Player 2".to_string();
+    assert_eq!(wire.take(), said(&lobby));
+
+    // Two seats may hold the same name.
+    wire.say(set_name("Player 1"));
+    table.step(FRAME_MS);
+    lobby.seats[1].name = "Player 1".to_string();
+    assert_eq!(wire.take(), said(&lobby));
+
+    table.ok(0, Command::SetName(" Kestrel ".to_string()));
+    table.step(FRAME_MS);
+    lobby.seats[0].name = "Kestrel".to_string();
+    assert_eq!(wire.take(), said(&lobby));
+    assert_eq!(table.lobby(0), Some((Slot(0), lobby)));
+    assert_eq!(wire.closed, None);
+}
+
+/// The same between two sessions: a joiner's name goes to the host as
+/// `SetName`, within the limits, and shows on both clients when the host's
+/// `Lobby` comes back.
+#[test]
+fn section_7_3_a_joiners_new_name_shows_on_both_clients() {
+    let mut table = Table::duel_lobby(1, fixed_delay(50));
+    table.ok(1, Command::SetReady(true));
+    table.ok(1, Command::SetName(format!(" Wren\n{} ", "x".repeat(40))));
+    assert_eq!(table.lobby(1), Some((Slot(1), joined_lobby(false))));
+    table.run(FRAME_MS, 200);
+    let mut lobby = joined_lobby(false);
+    lobby.seats[1].ready = true;
+    lobby.seats[1].name = format!("Wren{}", "x".repeat(20));
+    assert_eq!(table.lobby(0), Some((Slot(0), lobby.clone())));
+    assert_eq!(table.lobby(1), Some((Slot(1), lobby)));
+}
+
 /// "Start is possible when every seat of the layout is filled and ready,
 /// the host's own included."
 #[test]
@@ -3739,10 +3814,14 @@ fn r7_19_messages_about_something_over_are_ignored() {
         unreachable!()
     };
     let ignored = vec![
-        // "SetColour or SetReady after Start".
+        // "SetColour, SetReady or SetName after Start".
         Message::SetReady(wire::SetReady {
             from: 1,
             ready: false,
+        }),
+        Message::SetName(wire::SetName {
+            from: 1,
+            name: "Wren".to_string(),
         }),
         Message::SetColour(wire::SetColour { from: 1, colour: 6 }),
         // "Anything about a round, attempt or phase that is already over":
@@ -4060,6 +4139,10 @@ fn r7_19_protocol_errors_of_the_host_in_the_lobby() {
         vec![Message::SetReady(wire::SetReady {
             from: 0,
             ready: true,
+        })],
+        vec![Message::SetName(wire::SetName {
+            from: 0,
+            name: "Wren".to_string(),
         })],
         vec![Message::Leave(wire::Leave { from: 0 })],
         vec![Message::Welcome(wire::Welcome {

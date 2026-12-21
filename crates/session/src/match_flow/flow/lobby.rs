@@ -513,6 +513,26 @@ impl Lobby {
         }
     }
 
+    /// Section 7.3 (A190): the owner of the lobby gives a seat its new name,
+    /// cleaned as a joiner's is (R7.6), and says the lobby if it changed.
+    /// Nobody's ready changes. Against the AI an empty name stays empty,
+    /// as it does when that lobby opens: the interface shows it as "Player"
+    /// and the seat's number.
+    pub(super) fn set_name(&mut self, ctx: &mut Ctx<'_>, slot: Slot, name: &str) {
+        let name = if self.mode == PlayMode::Online {
+            name_in_seat(name, slot.0)
+        } else {
+            clean_name(name)
+        };
+        let Some(seat) = self.person_seat_mut(slot) else {
+            return;
+        };
+        if seat.name != name {
+            seat.name = name;
+            self.say_lobby(ctx);
+        }
+    }
+
     /// The seat in `slot`, if a person sits in it.
     fn person_seat_mut(&mut self, slot: Slot) -> Option<&mut Seat> {
         self.state
@@ -535,7 +555,8 @@ impl Lobby {
     /// it (section 10.3).
     ///
     /// The owner of the lobby applies its own choices at once. A joiner's
-    /// colour and ready go to the host as `SetColour` and `SetReady` and
+    /// colour, ready and name go to the host as `SetColour`, `SetReady` and
+    /// `SetName` and
     /// take effect when the host's `Lobby` comes back.
     pub(super) fn command(
         &mut self,
@@ -563,6 +584,17 @@ impl Lobby {
                     ctx.outgoing.push(Message::SetReady(wire::SetReady {
                         from: local.0,
                         ready,
+                    }));
+                }
+            }
+            Command::SetName(name) => {
+                if self.paces() {
+                    self.set_name(ctx, local, &name);
+                } else {
+                    // "The sender applies the limits" (section 7.2).
+                    ctx.outgoing.push(Message::SetName(wire::SetName {
+                        from: local.0,
+                        name: clean_name(&name),
                     }));
                 }
             }

@@ -136,6 +136,11 @@ B0.16 (2026-12-21 UTC, project thread, on the outlines of B0.15):
 > let's try a thicker outline, and consider re-implementing a minimum unit size.
 
 [Recorded in A189.]
+B0.17 (2026-12-21 UTC, project thread):
+
+> allow players to change display name in lobby
+
+[Recorded in A190.]
 
 ## B1. The project
 
