@@ -44,6 +44,7 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 - [ ] The second playtest's unit changes and new rules: the changed numbers, the Sniper's instant shot, the Ranger's pass-through shot, Poison and Burn, `SPECS.md` 17.1 to 17.3 and 17.8 (UN24, UN25)
 - [ ] The Echo, `SPECS.md` 17.4 (UN21)
 - [ ] The ground-effect kind and ground effects, `SPECS.md` 17.9 (UN26)
+- [ ] The AI's difficulty levels, `SPECS.md` section 19 (UN27)
 - [ ] Levels and experience, tech levels and starting gold, `SPECS.md` 17.5 to 17.7 (UN22, UN23)
 - [ ] The info box and the targets shown before battle, `SPECS.md` 17.10, and the Health bars setting, `SPECS.md` 12.11 (UI16, UI17, UI18)
 
