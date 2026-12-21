@@ -11,19 +11,41 @@ How these notes are kept:
 - **Known issues** lists what a player may run into in that version, with a way around it where there is one. An issue that is fixed later gets a **Fixed** row in that later version.
 - Changes nobody can see while playing (code, tests, tools for developers) are left out.
 
-## Unreleased
+## 0.6.0 (2026-12-21)
+
+Playtest 2: unit levels and experience, three-level techs, two new units (the Echo and the Seeder), poison, burning and ground effects, a smaller info box, and a balance pass. Every player in a match needs 0.6.0.
 
 | Type | Area | Change |
 | --- | --- | --- |
-| Changed | Controls | The yellow focus ring, and the brighter outline of the focused button, show only once you use the keyboard (Tab, or the arrow keys or Enter on a menu); a mouse click hides them again. With "Arrow keys move packs" on they always show. |
-| Fixed | Controls | Pressing Apply in Settings moves the keyboard focus to Back, and Save match file keeps it, instead of losing it. |
-| Changed | Settings | The interface scale goes up to 150% (it was 200%); a larger saved value becomes 150%. |
-| Fixed | Screens | Pack names on the Build field no longer draw over each other: a crowded label moves up, or hides when there is no room. |
-| Fixed | Screens | A chat line sent during Build appears over the field, not over the shop. |
-| Fixed | Screens | The ban cards and the Game over panels keep a margin from the window's left edge. |
-| Fixed | Screens | At large interface scales the lobby's colour names wrap onto two rows and the "More settings" line wraps, instead of running into each other or off the edge. |
-| Fixed | Settings | The Controls page explains Space on its own line: it presses buttons in menus and dialogs, and recentres the camera in a match. A screen mode with no known refresh rate no longer shows "0 Hz". |
 | New | Screens | On the Build screen your units face the enemy they will aim at first, and a selected pack, yours or an opponent's, draws dashed arrows to the packs it will aim at; a thicker arrow means more of its units. |
+| New | Units | The Sniper's shot is instant: it lands the moment the Sniper fires, with nothing in flight, shown as a thin line in the Sniper's colour. A barrier in the way still stops it, an evading Scout can still dodge it, and it never hits the units between the Sniper and its target. |
+| New | Units | A Ranger's shot passes through the first unit it hits and goes on to the next one, which takes 70% of its damage. |
+| New | Techs | Eleven techs can be bought up to three times for a unit kind: Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius and Fortify. The second and the third purchase each add half of what the first did: Range gives +40, then +20 and +20; Hardened Frame gives 20% more HP, then 10% and 10%. Each purchase costs 200 more than the one before for that kind, as any tech does. Every other tech is still bought once. |
+| New | Units | A new unit, the Echo: tier 2, a pack of 2 for 200 gold. Its slow pulse bursts over a small area when it hits, which clears Chaff and Skirmishers from behind a front line; it fires only three shots every five seconds, so sturdy or fast units beat it. Interceptors do not shoot its pulse down. |
+| New | Techs | The Echo can buy Range, Armour, Hardened Frame, High-Caliber, Slow Shells and a new tech, Aftershock: one second after its shot bursts, a second blast in the same area deals half the shot's damage. |
+| New | Match | Every player starts with 100 extra gold, so round 1 has 300. The host can set Starting gold to 0, 100 or 200 under More settings in the lobby. |
+| New | Units | Packs earn experience from kills and assists. A pack with enough experience can be levelled for its cost: level 2 doubles its units' HP, damage and armour, level 3 triples them. The AI levels its packs too. |
+| New | Techs | Toxin, a Ranger tech: each unit its shot hits has a 50% chance to gain a stack of poison. A stack takes 2% of the unit's maximum HP a second, whatever its armour; up to 5 stacks add up, and they last 4 seconds from the newest. A unit that dies of it counts as the Ranger's kill. |
+| New | Techs | Incendiary Rounds, a Skirmisher tech: each hit has a 30% chance to set the unit burning, which takes 20 HP a second for 3 seconds, whatever its armour. A new burn starts the 3 seconds again; burns do not add up. |
+| New | Screens | A poisoned unit shows a small triangle pointing down at the left end of its health bar, and a burning unit a small chevron pointing up at the right end. |
+| New | Screens | The info box: select a pack on the Build screen and a box in the lower right corner of the field shows its kind and unit count, the round it was bought, its level with an experience bar, its stats as small icons with numbers (hover an icon for its name), its damage and kills last round and in the match, and one tile for each of its kind's techs. It replaces the panel that sat at the bottom of the field. |
+| New | Screens | Level up is a button in the info box: it shows the price and is faded until the pack has enough experience and you have the gold. |
+| New | Screens | Select an opponent's pack to see its level, its stats with its techs counted, its damage and kills, and the techs its owner has bought for that kind. |
+| New | Screens | In a battle, a unit's card shows its level and a line with its whole pack's damage and kills, this round and in the match, for your units and your opponents'. |
+| New | Screens | The info box shows DPS next to damage and attacks per second. |
+| New | Screens | Hovering Level up shows what the level would add to each stat, as "+N" in green. |
+| New | Screens | A row of diamonds beside "Lv N" shows a pack's level, up to level 5. |
+| New | Units | Every stat block (info box, shop, Units guide) shows projectile speed; the Sniper's reads "instant". DPS is in the shop's stat block and the Units guide too. |
+| New | Units | The Seeder, a tier 2 pack of 2 for 200 gold, drawn as a semicircle. It deals no damage: every 4 seconds it launches a canister at a random enemy in its range of 220, and where the canister lands the ground slows every unit standing on it to half speed for 2 seconds, your own units too. It has 900 HP and fights from the middle of your army. |
+| New | Techs | Incendiary Canisters, a Seeder tech: its ground burns, and a unit standing on it loses 40 HP a second, whatever its armour. It burns your own units as well, and those give no experience and count as no kill. |
+| New | Techs | Cryo Canisters, a Seeder tech: a unit that has stood on its ground for 1.5 seconds is frozen for 0.75 seconds: it does not move or attack. |
+| New | Techs | Twin Launch, a Seeder tech: each launch fires a second canister at a second enemy in range. |
+| New | Techs | Wide Canisters, a Seeder tech with three levels: the ground's radius goes from 40 to 50, 55 and 60. |
+| New | Techs | Lingering Ground, a Seeder tech with three levels: the ground lasts 4, 5 and 6 seconds. |
+| New | Screens | A canister in flight and the ground it lays are drawn on the field, and a frozen unit shows a ring. In a battle, a unit's card names its statuses: Poison with its stacks, Burning, Frozen. |
+| New | Screens | An Interceptor's card in battle shows its chance to shoot down the next rocket, as "Interception 60%". |
+| Changed | Controls | The yellow focus ring, and the brighter outline of the focused button, show only once you use the keyboard (Tab, or the arrow keys or Enter on a menu); a mouse click hides them again. With "Arrow keys move packs" on they always show. |
+| Changed | Settings | The interface scale goes up to 150% (it was 200%); a larger saved value becomes 150%. |
 | Changed | Balance | Chaff HP 100 to 110. |
 | Changed | Balance | Sentinel damage 100 to 85, and splash radius 20 to 12. |
 | Changed | Balance | Bruiser splash radius 25 to 15. |
@@ -37,11 +59,45 @@ How these notes are kept:
 | Changed | Balance | The Splash tech: Sentinel and Bruiser splash radius +15 to +10; Berserker splash radius +15 to "becomes 12"; Artillery stays +15. |
 | Changed | Balance | Overwhelm counts at most 10 to at most 6 other Chaff nearby, so it adds at most +18 damage instead of +30. |
 | Changed | Units | Melee splash is weaker: the units around the one a Sentinel, Bruiser or Berserker hits take 70% of the blow, while the unit it aims at still takes all of it. Artillery shells still splash at full damage. |
-| New | Units | The Sniper's shot is instant: it lands the moment the Sniper fires, with nothing in flight, shown as a thin line in the Sniper's colour. A barrier in the way still stops it, an evading Scout can still dodge it, and it never hits the units between the Sniper and its target. |
-| New | Units | A Ranger's shot passes through the first unit it hits and goes on to the next one, which takes 70% of its damage. |
-| New | Techs | Eleven techs can be bought up to three times for a unit kind: Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius and Fortify. The second and the third purchase each add half of what the first did: Range gives +40, then +20 and +20; Hardened Frame gives 20% more HP, then 10% and 10%. Each purchase costs 200 more than the one before for that kind, as any tech does. Every other tech is still bought once. |
 | Changed | Techs | The AI opponent buys tech levels too. |
 | Changed | Techs | Pierce lets a Ranger's shot pass through two more units, four in all; it loses 30% of its damage each time it passes through one. |
+| Changed | Online | The online protocol changed: every player needs this version to play together. |
+| Changed | Techs | The AI opponent can buy Toxin and Incendiary Rounds. |
+| Changed | Screens | Techs are bought from the info box's tiles: hover or focus a tile for a card with what its next level does and its cost, and click it to buy. A tile shows I, II or III for the levels you own. |
+| Changed | Screens | The shop's stat block shows a kind's stats as the same icons, three to a row. |
+| Changed | Settings | Health bars choices are now Never, Impaired and Always. Impaired (it was "When damaged") also shows the bar of a poisoned or burning unit at full health. A saved "When damaged" choice becomes Impaired. |
+| Changed | Screens | The stats in the info box and the shop's stat block are in a new order: damage, attacks per second and DPS first. |
+| Changed | Screens | The Draft/ban screen, the shop and the Units guide list 15 kinds. The Seeder's damage and DPS show as a dash. With Health bars set to Impaired, a frozen unit shows its bar. |
+| Changed | Units | The AI opponent can buy Seeders and their techs. |
+| Changed | Match | In a match of three or more players, a player who disconnects during a battle is out at once, and the round still counts for everyone else. The round did not count for anybody. |
+| Changed | Match | In a match of three or more players, a round in which a player's plan breaks the rules is fought without that player and counts. The round was skipped. |
+| Changed | Screens | On the Result screen a player who lost no life points in the round reads "-0" where it read "no change". A round that does not count still reads "no change". |
+| Changed | Screens | The Mute button of a muted player has a bright outline, like the Units icon while the guide is open. |
+| Changed | Screens | On the Draft/ban screen the Seeder's damage shows as a dash, as it does in the shop and the Units guide. |
+| Changed | Settings | The number settings (frame-rate cap, interface scale, camera speeds and easing) are sliders: drag for any value, or use Left and Right to change it by 1. |
+| Changed | Units | Interceptors no longer shoot down every rocket. Each rocket an Interceptor shoots down lowers its chance for the next by 20 points, from 100% to no less than 20%, until the battle ends. A rocket it misses flies on and lands, and no Interceptor shoots at it again. |
+| Changed | Screens | The Units guide's text for the Interceptor says that its interception fades. |
+| Fixed | Controls | Pressing Apply in Settings moves the keyboard focus to Back, and Save match file keeps it, instead of losing it. |
+| Fixed | Screens | Pack names on the Build field no longer draw over each other: a crowded label moves up, or hides when there is no room. |
+| Fixed | Screens | A chat line sent during Build appears over the field, not over the shop. |
+| Fixed | Screens | The ban cards and the Game over panels keep a margin from the window's left edge. |
+| Fixed | Screens | At large interface scales the lobby's colour names wrap onto two rows and the "More settings" line wraps, instead of running into each other or off the edge. |
+| Fixed | Settings | The Controls page explains Space on its own line: it presses buttons in menus and dialogs, and recentres the camera in a match. A screen mode with no known refresh rate no longer shows "0 Hz". |
+| Fixed | Match | In a round robin, battles last as long as the lobby's "Longest battle" setting says (90 s, 2 min or 3 min). They always stopped at 90 seconds. |
+| Fixed | Screens | The very first frame at start is drawn in the game's own look and at your interface scale. It flickered in a plain look for one frame. |
+| Fixed | Settings | On Linux, changing the display mode (Borderless, Fullscreen, F11) no longer causes a graphics error and a lost frame as the window changes size. |
+| Fixed | Screens | A saved match file whose name has capital letters in its 8-digit ID now shows on the Replays screen. |
+| Fixed | Settings | A settings save that fails no longer leaves a `settings.toml.tmp` file behind. |
+| Fixed | Techs | Death Throes' card gives the numbers the game uses: enemy units within 60 take 250 damage. It said within 40 and 150. |
+
+### Known issues
+
+The known issues of 0.5.0 still apply. Also:
+
+| Area | Issue | Workaround |
+| --- | --- | --- |
+| Online | A 0.5.0 player and a 0.6.0 player cannot play each other. | Both download 0.6.0. |
+| Screens | Replays saved by 0.5.0 are listed but cannot be watched. | None. |
 
 ## 0.5.0 (2026-12-16)
 

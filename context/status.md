@@ -26,7 +26,7 @@ FR is the Results section of [final-review.md](deliverables/final-review.md).
 
 | Version | Commit | Platforms | Given to players |
 | --- | --- | --- | --- |
-| 0.5.0 | `6e2b4b7` ([record](releases/0.5.0.md)) | Windows, Linux zips on [GitHub Releases](https://github.com/Sun-flow/mech-game-ddev/releases/tag/v0.5.0) | yes (2026-12-16) |
+| 0.6.0 | tagged `v0.6.0` ([record](releases/0.6.0.md)) | Windows, Linux zips on [GitHub Releases](https://github.com/Sun-flow/mech-game-ddev/releases/tag/v0.6.0) | once published (2026-12-21) |
 
 Each released build gets a record in [releases/](releases/README.md); player-facing changes wait in `patch-notes/` until the release writes them into `PATCH_NOTES.md`.
 
@@ -42,7 +42,7 @@ The first unticked box of [todo.md](todo.md).
 | Rendering | The OpenGL fallback's memory saws up to 737 MB on integrated graphics, over budget 7's 500 MB; Vulkan is flat | (2026-12-11) | FR |
 | Performance | No budget run on a reference-class machine | (2026-12-11) | FR, Not run |
 | Final review | Not run: a life-point ending between two machines, joins and both clients' logs (B7.3, B7.5), B7.4 on Windows, B7.6, reduced motion; the virtual-screen run's defects are fixed (A155 to A158), the Build top bar at 150% seen whole | (2026-12-18) | [log](log/2026-12-18-2330-virtual-screen-fixes.md) |
-| Release | Windows builds are unsigned, and 0.2.0 to 0.5.0 go to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
+| Release | Windows builds are unsigned, and 0.2.0 to 0.6.0 go to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
 | Release | The Linux zip needs glibc 2.39 or newer, as it was built on Ubuntu 24.04 | (2026-12-12) | [record](releases/0.3.0.md) |
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
 | Feedback | The Feedback screen's look, F8 on screen, and a real browser and file manager starting from it have not been seen (AC69 to AC71 are playtest checks) | (2026-12-11) | [log](log/2026-12-11-1500-package-36-feedback.md) |
