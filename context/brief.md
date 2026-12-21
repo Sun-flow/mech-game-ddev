@@ -115,6 +115,12 @@ B0.13 (2026-12-16 UTC, project thread, after the second playtest; a tester's nam
 
 [Led to Q338 to Q359, recorded as A145 to A154: the third milestone, SPECS.md section 17.]
 
+B0.14 (2026-12-21 UTC, project thread, after 0.6.0):
+
+> unit levels need to be visible in some way, perhaps placing the diamonds over the unit itself in the ui? and an upwards arrow over units that indicates it can level
+
+[Recorded as A188: `SPECS.md` sections 10.5, 10.6 and 12.9.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
