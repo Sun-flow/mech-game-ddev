@@ -4671,12 +4671,15 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
   The pool of round n holds every card whose first round is n or less, but:
   - a card that names one kind (Swarm Drop, a variant) is left out when that kind is banned;
   - a variant is in the pool whatever the armies hold (A208; treemom: "certain variant cards could be offered for unowned units, opening up new play strategies"; which variants is Q440, and the default is all of them);
+  - a card that needs a kind of one tier (Heavy Drop tier 3; Surplus Stock and Bulk Order tier 1; the drops that ask for a tier 2 kind, and Wild Drop) is left out when every kind of that tier is banned;
   - a template card (R20.5) is left out when no kind is open to it.
 - **R20.4 The draw (A203).** treemom: "default to truly random offers (of valid tiered cards for the round)".
   The offer of round n is drawn with a xoshiro256++ generator (R6.23, R6.24) seeded with the first 8 bytes, read as a little-endian `u64`, of BLAKE3(`mgd/cards/1`, the 16-byte match ID, n as `u32` little-endian, the round seed of round n - 1 as `u64` little-endian: that of its last attempt, R7.9).
+  In a round robin, where each board has a seed of its own (R16.6), it is the value R7.9's formula gives over every player whose plan was applied, though no battle uses it.
   Four times, one card is picked at random (R8.31's "pick one of n at random") from the pool in the order of section 20.4, and leaves the pool; a pool of fewer than four cards is offered whole.
   The offer is the cards in the order drawn, positions 1 to 4.
   Every player of the match is offered the same four (A203), and every client works the offer out itself: nothing of it is sent.
+  The offer is worked out once, when the build phase starts, and stands for the round whoever goes out during it, as R16.4's pairs do.
   Other ways of drawing (the proposal's "ruleset 1": at least one free card, at most two that name a kind, no two of one category) are later lobby settings, built and tested separately; the settings field `card_ruleset` (`u8`) is 0 for this draw and any other value is a protocol error until then.
 - **R20.5 Template cards.** A template card (the kind upgrades of section 20.6 and Mass-Produced) is one card of the pool, and its kind is drawn with it: straight after the card is picked, one of the kinds open to it is picked at random, in the order of section 12.1.
   A kind is open to a template when it is not banned, the template applies to it (its row of section 20.4), and at least one player who is not out has placed a pack of it.
@@ -4684,7 +4687,8 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
 - **R20.6 Taking one, or skipping (A202).** A player takes at most one card of the offer and pays its cost, or takes none: a skip, which gives 50 gold.
   treemom: "players should be given the option to "skip" all cards (taking none) for +50 gold".
   A plan that names no card is a skip, so a player who does nothing by the end of the build phase has skipped.
-- **R20.7 Held cards.** The match state (R8.17) gains, per player, the cards held, in the order taken: each is the card's number, the kind it was offered or chosen with (255 when it has none) and the round it was taken in.
+- **R20.7 Held cards.** The match state (R8.17) gains, per player, the cards held, in the order taken: each is `card` (`u8`, its number of section 20.4), `kind` (`u8`), `tech` (`u8`, the tech chosen with it, 255 for none), `round` (`u8`, the round it was taken in) and `used` (yes or no, for Field Research).
+  `kind` is the kind a template was drawn with, the kind the player chose, or the kind Wild Drop drew; for every other card, a variant included, it is 255.
   A card that is not repeatable (section 20.4) cannot be taken by a player who holds it, with the same kind for a template card; the offer still shows it to that player, marked "Held" (Q439).
   A repeatable card is held once for each time it was taken.
   Unless its row says "this round", a card's effect holds from the round it is taken in to the end of the match: a price it changes holds for the other purchases of the same plan, and a change to units holds from that round's battle.
@@ -4694,29 +4698,46 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
   - `card_tech`: `u8`, the tech chosen for a card that asks for one (its number of section 12.3), 255 otherwise;
   - `card_pack`: `u32`, the `first_unit_id` of the pack chosen for a card that asks for one, 0 otherwise;
   - `drops`: the packs that arrive without a purchase this round (R20.14), each as an entry of `packs`;
-  - `moves`: packs of earlier rounds moved this round (R20.21), each `first_unit_id` (`u32`), `centre` (x, y as `Fx`), `rotated` (yes or no);
-  - `recalls`: packs of earlier rounds sold this round (R20.22), each a `first_unit_id`;
-  - `beacon`: a list of at most one beacon (R20.23), each three points as x, y (`Fx`): the circle's centre, the bend and the end.
+  - `moves`: packs of earlier rounds moved this round (R20.23), each `first_unit_id` (`u32`), `centre` (x, y as `Fx`), `rotated` (yes or no);
+  - `recalls`: packs of earlier rounds sold this round (R20.24), each a `first_unit_id`;
+  - `beacon`: a list of at most one beacon (R20.25), each three points as x, y (`Fx`): the circle's centre, the bend and the end.
   It is exchanged, committed and revealed like the rest of the plan, so opponents learn a player's card when the plans are revealed and see every held card from then on.
+  A card that asks for a choice enters the draft only when its choice is complete; until then the draft holds a skip.
+  Prices and `paid` follow from the plan as it stands: taking, changing or dropping a card prices every pack, tech and level of the draft again (R20.16).
   Taking a card, changing it and going back to a skip are edits of R8.25: each is refused when it would leave the plan invalid (a card dropped while a fourth pack bought on its extra deployment stands), is explained when the player tries it, and is undone by Undo like any other.
-  In a round with no offer, and with the setting off, every one of these fields must be empty or hold its "none" value.
+  In a round with no offer, and with the setting off, every one of these fields must be empty or hold its "none" value; `card` 0 is then not a skip and gives no gold.
 
 ### 20.2 Checking a plan with a card
 
 - **R20.9 What is paid is what is refunded (A205).** treemom: "undo/sell/refund should always refund based on the value truly paid for a unit. each pack should track its true cost, and only return that exactly when sold or undone."
-  Each placed pack gains `paid` (`u32`), part of the match state: the gold paid for it when it was bought, after every price change in force then, plus the gold paid for each level bought for it.
+  Each placed pack gains `paid` (`u32`), part of the match state: the price of the pack in the plan that bought it, as that plan was checked (R20.16), plus the gold paid for each level bought for it.
   A pack that arrived as a drop or a free copy has `paid` 0; a level a card grants adds nothing to it.
-  Selling a pack bought this round (R8.25) returns its `paid`, not the cost of section 12.2; Recall (R20.22) returns it for a pack of an earlier round.
+  Selling a pack bought this round (R8.25) returns its `paid`, not the cost of section 12.2; Recall (R20.24) returns it for a pack of an earlier round.
   This rule holds with the setting off as well, where `paid` is always the costs of sections 12.2 and R17.10.
-- **R20.10 The order of checks.** R8.22 gains a step 0, before its step 1, and its other steps read what step 0 set:
-  0. `card` is 0 to 4 and no more than the offer's length; the card can be taken (R20.7); `card_kind`, `card_tech` and `card_pack` hold what the card's row asks for and "none" otherwise; the card is added to the player's held cards; a skip adds 50 to the player's gold.
-     A plan that fails this step is rejected with the reason `card`.
-  1. The packs per round are the match's plus those of the player's cards (R20.20); `drops` are not counted.
-  2. and 3. hold for `packs` and then for `drops`, which take unit IDs after the packs'; `moves` and `recalls` are applied before either (R20.21, R20.22), and each `drops` entry must be one the player's cards give this round (R20.14), all of them present.
-  4. Techs and levels as written, at the prices of R20.16.
-  5. The cost of the card is added to the packs', the techs' and the levels'; the total is not more than the player's gold, the skip's 50 and a recall's refund included.
-- **R20.11 Gold at the start of a round.** After the grant of R8.20, in this order, for each held card in the order taken: Supply Line, War Chest, an Investment that falls due, and Interest, which reads the gold the player kept from the round before, before any grant.
-  Gold given after a battle (Salvage Rights, Consolation Fund) is added when the round result is applied (R8.16), for a round that counts (R7.12).
+- **R20.10 The order of checks.** R8.22 gains steps before its step 1, and its other steps read what they set.
+  A plan that fails one is rejected with the reason named and, for a list, the index of the entry.
+  - **0a, the card (`card`).** `card` is 0 to 4 and no more than the offer's length; the card can be taken (R20.7); `card_kind`, `card_tech` and `card_pack` hold what the card's row asks for (R20.14, R20.18) and "none" otherwise; the card is added to the player's held cards.
+    In a round with an offer, `card` 0 is a skip and adds 50 to the player's gold.
+    A card that acts on packs when taken (Drill, Battlefield Promotion, War College, Veteran) acts here, on packs placed in earlier rounds only.
+  - **0b, recalls (`recall`), then moves (`move`).** R20.24 and R20.23; a pack recalled cannot be moved.
+  - **1.** The packs per round are the match's plus those of the player's cards (R20.20); `drops` are not counted.
+  - **2 and 3.** These hold for `packs` and `drops` together (`drop` for an entry of `drops`): each list's unit IDs ascend, every one is at or above the player's next free ID at the start of the round, and no two entries of the two lists overlap; the next free ID becomes the highest used plus 1.
+    The entries of `drops` are exactly those the player's cards give this round (R20.14, R20.17).
+  - **4.** Techs and levels as written, at the prices of R20.16.
+  - **4b, the beacon (`beacon`).** R20.25.
+  - **5.** The cost of the card is added to the packs', the techs' and the levels'; the total is not more than the player's gold, the skip's 50 and a recall's refund included.
+- **R20.11 Gold from cards.** At the start of a round, after the grant of R8.20, for each held card in the order taken:
+  - **Supply Line:** +40, from the round after it was taken.
+  - **War Chest:** +100, from the round after it was taken.
+  - **Investment:** +300 once, at the start of the round two after the one it was taken in.
+  - **Interest:** a tenth, rounded down, of the gold the player held when the round before ended, after-battle gold included and before this round's grants, at most 50.
+
+  When a round result is applied (R8.16), for a round that counts (R7.12):
+  - **Salvage Rights:** each player gains `salvage` (`u32`) in the battle state's header, 0 at the start: when a unit dies and its killer (R8.12) belongs to another team, the killer's owner's `salvage` rises by the unit value of the dead unit's kind (section 12.2, whatever its level; a unit spawned by a tech counts as its kind does).
+    The holder gains `salvage` / 10, rounded down, at most 75; in a round robin, from their own board.
+  - **Consolation Fund:** +50 when the battle on the holder's board ended with living units of exactly one team, and not theirs.
+    A draw, a timeout and a free-for-all give none.
+
   A player who is out receives none of it.
 
 ### 20.3 Costs and first rounds
@@ -4725,7 +4746,7 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
   A card's cost is free, 50, 100, 200 or 300 gold, and its first round is 2 for a free card or one of 50, 3 for 100, 5 for 200 and 7 for 300, unless its row gives another.
   Standardized Manufacturing costs 400, treemom's number, with first round 5 (Q449).
 - **R20.13 Cards that pay every round (A207).** treemom: "these cards shouldn't pay themselves off for 2-3 full rounds".
-  A card that gives gold or lowers a price for the rest of the match costs about three rounds of what it yields, is never free, and has first round 3 whatever its cost.
+  A card that gives gold or lowers a price for the rest of the match costs about three rounds of what it yields, is never free, and has first round 3 whatever its cost; Standardized Manufacturing is the exception (R20.12).
   A change to an economy card's numbers keeps to this.
   Surplus Stock and Bulk Order hold treemom's numbers, which do not fit it yet (Q450).
 
@@ -4757,7 +4778,7 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | # | Identifier | Name | Cost | First round | Again | Open to | Text |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 11 | `reinforced` | Reinforced | free | 2 | no | every kind | Maximum HP +10%. |
-| 12 | `swift` | Swift | free | 2 | no | every kind but a Shield with Fortress Mode | Move speed +15%. |
+| 12 | `swift` | Swift | free | 2 | no | every kind | Move speed +15%. |
 | 13 | `sharpened` | Sharpened | 50 | 2 | no | every kind but the Seeder | Damage +10%. |
 | 14 | `extended` | Extended | 50 | 2 | no | ranged kinds | Attack range +30. |
 | 15 | `rapid` | Rapid | 100 | 3 | no | every kind | Attacks per second +15%. |
@@ -4852,7 +4873,8 @@ No variant is repeatable and none asks for a choice.
   Its level is the card's (1 unless the text says more), with `xp` 0.
   A card that asks for a kind takes one of the tier it names that is not banned; Twin Drop gives two entries of the one kind.
   Heavy Drop's tech is one tech of section 12.3 for the chosen kind, added to the player's techs at its first level without payment; it counts as owned for later costs (R8.22 step 4).
-  A plan that takes a drop card must place every pack it gives; where the deploy zone has no room for one, the card cannot be taken.
+  Heavy Drop's tech is one the player does not own; a kind whose every tech they own cannot be chosen.
+  Taking a drop card places each of its packs at once, at the spot R8.25 gives a bought pack, and the player moves them from there; with no room for all of them the edit is refused, so a draft never holds a drop that is not placed.
 - **R20.15 Wild Drop (A206).** treemom: "random for each player seeded on their id or something, it's cool for variance to happen here".
   Its kind is picked for each player apart: one of the tier 2 kinds that are not banned, in the order of section 12.1, picked at random with a generator seeded as R20.4's with the player's slot as one more byte at the end.
   The offer shows each player their own kind.
@@ -4861,20 +4883,22 @@ No variant is repeatable and none asks for a choice.
 
 - **R20.16 Prices.** A price is worked out in this order, each step on the result of the one before:
   - **A pack:** the cost of section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100 with Mass-Produced for its kind; then x 3/2 with Elite for its kind, so an Elite pack of tier 2 costs 300, and 150 when it is Mass-Produced as well (Q442).
-  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 for each unused Field Research, each of which is used up by the purchase; never below 100.
+  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 for each unused Field Research, each of which is used up by the purchase (its `used` becomes yes), the plan's techs taking them in the order bought; never below 100.
   - **A level (R17.10):** the pack's cost of section 12.2, halved with Field Academy.
+  Each step is rounded down to whole gold: a tier 1 Elite pack with Surplus Stock costs 112.
   The price a pack or a level was bought at is what its `paid` gains (R20.9).
 - **R20.17 Bulk Order (A207).** treemom: "every third time a player purchases a tier 1 pack, a free copy of the last one arrives".
-  The match state counts, per player, the tier 1 packs bought since the card was taken; selling one bought this round takes it off the count again.
-  Each time the count reaches a multiple of 3, the pack that brought it there gives one drop of its kind (R20.14), placed in the same round.
+  The match state gains, per player, `bulk_count` (`u32`): the tier 1 packs bought since the card was taken, those of the plan that takes it included; selling one bought this round takes it off the count again.
+  Each time the count reaches a multiple of 3, the pack that brought it there gives one drop of its kind (R20.14), placed at once as a drop card's is; with no room for it the purchase is refused.
   A free copy is not a purchase: it is not counted, and it does not count towards the packs per round.
-- **R20.18 Experience and levels from cards.** Drill adds half of the chosen pack's next threshold (R17.10), rounded down, to its `xp`; War College adds 360 to every pack the player owns.
+- **R20.18 Experience and levels from cards.** Drill, War College, Battlefield Promotion and Veteran act on packs placed in earlier rounds only, before the plan's `levels` (R20.10), and a pack already at the highest level cannot be chosen for a level.
+  Drill adds half of the chosen pack's next threshold (R17.10), rounded down, to its `xp`; War College adds 360 to every pack the player owns.
   Battlefield Promotion and Veteran add 1 to a pack's `level` without taking experience from it; Elite sets the `level` of a pack to 2 when it is bought.
   Veteran's cost is half the cost of section 12.2 for each pack of the kind the player has placed in earlier rounds, and it cannot be taken with none (Q448).
   Drilled Crews multiplies the experience a pack receives after a battle (R17.9) by 5/4, rounded down.
-  Mastery sets one tech the player owns for the chosen kind, one that has levels, to level 3: the levels it adds are applied at the end of the kind's purchase order and count as owned for later costs.
-  Prototype adds one tech for a kind, at its first level, whose price for the player (R20.16) is 400 or less, without payment; it counts as owned.
-  Cross-Training lets the chosen kind buy the chosen tech, at the usual price, though section 12.3 does not list the kind for it: one of Range (ranged kinds only), Armour, Hardened Frame, Overdrive and High-Caliber (Q447).
+  Mastery sets one tech the player owns for the chosen kind, one that has levels and is below level 3, to level 3: the levels it adds are applied at the end of the kind's purchase order and count as owned for later costs.
+  Prototype adds one tech that section 12.3 lists for the chosen kind and the player does not own, at its first level, whose price for the player (R20.16, an unused Field Research not counted and not used up) is 400 or less, without payment; it counts as owned.
+  Cross-Training lets the chosen kind buy the chosen tech, at the usual price, though section 12.3 does not list the kind for it; the held card's `tech` records it for the match: one of Range (ranged kinds only), Armour, Hardened Frame, Overdrive and High-Caliber (Q447).
 
 ### 20.7 Kind upgrades and army-wide cards
 
@@ -4896,68 +4920,76 @@ No variant is repeatable and none asks for a choice.
 
   A kind card changes the units of its kind; an army-wide card every unit of the player; a unit spawned by Scavenge is changed as its kind is.
   Mass-Produced changes every unit of the kind the player owns, those of packs bought before the card too (Q443).
-  The battle state's header (section 6.5) gains, per player, the held cards as (`card` `u8`, `kind` `u8`), so the digest covers them.
+  The inputs of a battle (R8.14) gain each player's held cards and beacon, and the battle state's header (section 6.5) gains, per player and after its last field, the held cards as a `u32` count and then (`card` `u8`, `kind` `u8`, `tech` `u8`) each, so the digest covers them.
+  A copy in a round robin (R16.5) fights with the copied player's cards and beacon, and for board seat 1 a beacon's three points are turned as R16.6 turns units.
+  Every field this section adds to a unit, a ground or a player is written after the last field of its struct in section 6.5, in the order of this section's rules.
 - **R20.20 Packs per round.** A player's packs per round are the match's, plus 1 for each Extra Deployment held, plus 2 for each Rapid Deployment taken this round.
   treemom made Extra Deployment repeatable without a limit.
-- **Army-wide rules in battle.** Each holds for every unit of a player who holds the card.
-  - **Opening Volley:** a unit's first attack of the battle (the first time it is an attacker in R8.11, a canister launch not counting) has its damage x 3/2, splash and pass-through included.
-  - **Deployment Shields:** each unit gains `shield_hp` (`Fx`), set to maximum HP / 10 when the battle is created; in R8.12 the amount left after armour is taken from `shield_hp` first and only the rest from HP.
-    Damage that ignores armour is absorbed the same way; the shield never comes back.
-  - **Adrenaline:** while the battle's `tick` is below 150, the unit's attacks per second are x 5/4.
-  - **Last Stand:** when a unit whose HP is below 3/10 of its maximum takes damage, the amount after armour is x 3/4, and never below the least damage of a hit.
-  - **Field Repairs:** each unit gains `unhit_ticks` (`u16`), 0 at the start, set to 0 whenever it takes damage and raised by 1 in step 4 of each tick otherwise; in step 4, when it is 90 or more and a multiple of 15, the unit's HP rises by maximum HP / 100, up to maximum HP.
-  - **Attrition Doctrine:** from tick 900 on, the damage of the unit's attacks is x 5/4.
+- **R20.21 Army-wide rules in battle.** Each holds for every unit of a player who holds the card.
+  - **Opening Volley:** each unit gains `attacked` (`u8`), 0 at the start and 1 after its first attack in step 6 (a canister launch and an interception not counting); the damage of that first attack is x 3/2, splash and pass-through included.
+  - **Attrition Doctrine:** from tick 900 on, the damage of the unit's attacks made in step 6 is x 5/4; poison, burn, grounds, Flak Burst and Death Throes are not changed.
+  - Both are applied in R8.11 after Charge and every other change to an attack's damage, Opening Volley first.
+  - **Adrenaline:** while the battle's `tick` is below 150, the unit's attacks per second are x 5/4, applied after every other change to its rate (rage, Entrench, Expendable).
+  - **Deployment Shields:** each unit gains `shield_hp` (`Fx`), set to maximum HP / 10 when the battle is created; the shield never comes back.
+  - **Last Stand:** holds for a unit whose HP is below 3/10 of its maximum when the damage arrives.
+  - **Damage, in order (R8.12):** the amount is multiplied by the target's mark (R20.27); armour is taken off, with the least damage of a hit as R8.12 has it; Last Stand makes it x 3/4, never below 1; `shield_hp` takes what it can; the rest is removed from HP.
+    Damage that ignores armour skips only the armour step.
+    What the shield takes counts for the victim's `damage_soaked` and for nothing else.
+  - **Field Repairs:** each unit gains `unhit_ticks` (`u16`), 0 at the start, set to 0 whenever damage reaches the unit, its shield included; when it is 90 or more and a multiple of 15, the unit's HP rises by maximum HP / 100, up to maximum HP.
+- **R20.22 The order in step 4.** Cooldowns and Expendable; poison; burn; grounds (slow, fire, frost, then toxic, R20.29); Static Barrier; `mark_ticks`, `chill_ticks` and `chill_immune` fall; then `unhit_ticks` rises by 1 for a unit no damage has reached since the last step 4, and Field Repairs heals.
 
 ### 20.8 Deployment
 
 The deploy zones of a duel are the two halves of the arena (section 12.5), so no card grows a zone or places a pack outside it (A209).
 
-- **R20.21 Moving packs of earlier rounds.** With Redeploy taken this round a plan's `moves` may hold up to 2 entries, and with Mobile Command held 1 more.
+- **R20.23 Moving packs of earlier rounds.** With Redeploy taken this round a plan's `moves` may hold up to 2 entries, and with Mobile Command held 1 more.
   Each names a pack the player placed in an earlier round, no pack twice, and gives it a new centre and rotation; the moves are applied before the round's packs are checked, and the board after them must be valid (R8.24).
   R8.27's lock otherwise holds.
-- **R20.22 Recall.** With Recall taken this round `recalls` holds at most one pack the player placed in an earlier round.
+- **R20.24 Recall.** With Recall taken this round `recalls` holds at most one pack the player placed in an earlier round.
   The pack leaves the army with its level and experience, the player's gold rises by its `paid` (R20.9), and its statistics stay in the match's totals.
   The player keeps the techs of its kind (R8.25).
-- **R20.23 Beacons (A209).** treemom: "draw a line with one angle allowed that governs the movement path of units contained within some area, either as a single-use card or a reusable power each round".
+- **R20.25 Beacons (A209).** treemom: "draw a line with one angle allowed that governs the movement path of units contained within some area, either as a single-use card or a reusable power each round".
   With Mobile Beacon taken this round, or Command Beacon held, a plan may hold one beacon: a circle of radius 80 whose centre lies in the player's deploy zone, and a path of two straight legs, from the centre to the bend and from the bend to the end, both points inside the arena.
   Neither leg may cross a wall's blocked rectangle (R8.2).
-  Each unit of the player that starts the battle within 80 of the centre gains a route: the bend, then the end.
-  In step 3 (R8.4) a unit with a route that would advance moves at its speed straight towards the route's next point, not down the distance field; within 20 of the point it takes the next, and after the end it has no route.
-  A unit holds and attacks as usual when a target is within its attack range, and retreats as usual; a route is dropped at tick 900.
+  Each unit of the player that starts the battle within 80 of the centre gains `route_left` (`u8`: 2, then 1, then 0; 0 for every other unit); the two points are read from the beacon in the header.
+  In step 3 a unit whose wish by R8.4 is to hold or to step away does so; any other wish, while `route_left` is above 0, is replaced: the unit moves at its speed straight towards the route's next point, or, when its walking line to the point is not clear (R8.4), follows the distance field for that tick.
+  Within 20 of the point `route_left` falls by 1.
+  At tick 900, before that tick's movement, every `route_left` becomes 0.
   The radius, that units fight on the way and the wall rule are our readings (Q446).
   A beacon is shown to every player from the reveal on, in its owner's colour.
 
 ### 20.9 Variants
 
 A variant changes what the units of its kind do, for the player who holds it, and stacks with the kind's techs.
-Three statuses are new; poison, burn, slow, freeze and grounds are those of sections 8.5, R8.11 and R17.19.
+Three statuses are new; poison, burn, slow, freeze and grounds are those of R8.5, R8.11 and R17.14 to R17.20.
 
-- **R20.24 Armour loss.** Each unit gains `armour_lost` (`Fx`), 0 at the start of a battle; its armour in R8.12 is its stat less `armour_lost`, never below 0.
+- **R20.26 Armour loss.** Each unit gains `armour_lost` (`Fx`), 0 at the start of a battle; its armour in R8.12 is its stat less `armour_lost`, never below 0.
   A hit by a Skirmisher with Corrosive Darts adds 2, and a blow by a Berserker with Rending Blades adds 5 to its target (treemom: "should have armor shred instead, 5 per hit"), after the hit's damage.
   Whether the two should differ more is Q451.
-- **R20.25 Mark.** Each unit gains `mark_ticks` (`u16`) and `mark_pct` (`u8`), 0 at the start.
+- **R20.27 Mark.** Each unit gains `mark_ticks` (`u16`) and `mark_pct` (`u8`), 0 at the start.
   A hit by a Scout with Tracer Rounds sets them to 90 and 15, and a Sniper's shot with Hunter's Mark to 150 and 25, after the hit's damage; a mark is not replaced by a weaker one while it lasts.
   `mark_ticks` falls by 1 in step 4; while it is above 0 every amount of damage the unit takes is x (100 + `mark_pct`) / 100 before armour.
-- **R20.26 Chill.** Each unit gains `chill` (`u8`), `chill_ticks` (`u16`) and `chill_immune` (`u16`), 0 at the start.
-  A chill, while `chill_immune` is 0, adds points to `chill` and sets `chill_ticks`: a Striker's hit with Cryo Rounds 3 points and 90 ticks, a Ranger's with Frost Bolts 5 points and 120 ticks, for every unit the shot hits (treemom: "should be able to trigger freeze").
-  At 15 points the unit's `frozen_ticks` becomes 22 (R17.20), `chill` 0 and `chill_immune` 90.
+- **R20.28 Chill.** Each unit gains `chill` (`u8`), `chill_ticks` (`u16`) and `chill_immune` (`u16`), 0 at the start.
+  A chill, while `chill_immune` is 0, adds points to `chill` and raises `chill_ticks` to at least its number: a Striker's hit with Cryo Rounds 3 points and 90 ticks, a Ranger's with Frost Bolts 5 points and 120 ticks, for every unit the shot hits (treemom: "should be able to trigger freeze").
+  At 15 points the unit's `frozen_ticks` becomes at least 22 (R17.20), `chill` 0 and `chill_immune` 90.
   In step 4 `chill_ticks` and `chill_immune` fall by 1, and `chill` becomes 0 when `chill_ticks` reaches 0.
   Frost Bolts also sets the `slow_ticks` of each unit hit to 60 (R8.5).
-- **R20.27 Toxic ground (A208).** A ground (R17.18) gains `toxic` (`u8`).
-  Each unit gains `toxic_stand` (`u16`): in step 4, while it stands on a toxic ground of any player it rises by 1, and each time it reaches 30 it becomes 0 and the unit gains a stack of poison as Toxin gives one (R17.14), from the ground's owner; off such ground it is 0.
-  Like every ground it acts on both sides, with R17.21 for a player's own units.
+- **R20.29 Toxic ground (A208).** A ground (R17.18) gains `toxic` (yes or no) and `slows` (yes or no).
+  A Seeder's ground has `slows` yes; a ground a card creates (Toxic Swarm, Toxic Pulse, Incendiary Shells) has `slows` no, and R17.19's slow reads the field.
+  Each unit gains `toxic_stand` (`u16`): in step 4, while it stands on a toxic ground of any player it rises by 1, and each time it reaches 30 it becomes 0 and the unit gains a stack of poison as Toxin gives one (R17.14), its `poison_by` the `attacker` of the first toxic ground in list order that holds the unit; off such ground it is 0.
+  Like every ground it acts on both sides, and R17.21 also covers poison damage whose `poison_by` is a unit of the victim's own team.
   - **Toxic Swarm:** treemom: "leave toxic pool on the ground, poisoning units that walk thru it. pool lasts 10 seconds and affects allies."
-    When a Chaff of a holder dies, a spawned one included, a toxic ground of radius 15 is created where it was, lying 300 ticks.
+    When a Chaff of a holder dies, a spawned one included, a toxic ground of radius 15 is created where it was when R8.10 handles the death, after the kind's own death techs, with `delay` 0, lying 300 ticks.
     That the pool comes from a death, its radius and the stack a second are our readings (Q445).
   - **Toxic Pulse:** treemom: "let this leave a poison pool for 3 seconds".
-    When a holder's pulse lands its splash, every unit the splash reaches gains a stack of poison, and a toxic ground of the pulse's splash radius is created at the point, lying 90 ticks; an Aftershock blast gives neither (Q444).
+    When a holder's pulse lands its splash, by a hit or at the end of its flight (as R8.8 has it for Aftershock), the unit hit and every unit the splash reaches, if still alive, gain a stack of poison, and a toxic ground of the pulse's splash radius is created at the splash's centre with `delay` 1, so it lies its full 90 ticks from the next tick; an Aftershock blast gives neither (Q444).
   - **Toxic Canisters:** a holder's Seeder grounds are toxic, beside what their techs make them.
-- **R20.28 The other variants.**
+- **R20.30 The other variants.**
   - **Scorch Flak, Flame Lance:** a hit on a unit by a holder's Interceptor or Dragoon sets its burn as Incendiary Rounds does on a success (R17.14), without a roll.
   - **Concussive Blows:** a holder's Sentinel sets the `slow_ticks` of its target and of every unit its splash reaches to 60.
-  - **Shock Hammer:** each Bruiser gains `blows` (`u8`), raised by 1 with each attack; on every third the target's `frozen_ticks` becomes 15 if the blow did not kill it.
-  - **Static Barrier:** an enemy unit within the barrier radius of a holder's Shield that has a barrier has `slow_ticks` of at least 2, as on a ground (R17.19).
-  - **Incendiary Shells:** when a holder's Artillery shell bursts, a burning ground (R17.19) of the shell's splash radius is created at the point, lying 60 ticks.
+  - **Shock Hammer:** each Bruiser gains `blows` (`u8`), raised by 1 with each attack; on every third the target's `frozen_ticks` becomes at least 15 if the blow did not kill it.
+  - **Static Barrier:** in step 4 (R20.22), an enemy unit within the barrier radius of a holder's Shield that has a barrier has `slow_ticks` of at least 2, as on a ground (R17.19).
+  - **Incendiary Shells:** when a holder's Artillery shell lands its splash, by a hit or at the end of its flight, a burning ground (R17.19) of the shell's splash radius is created at the splash's centre with `delay` 1, so it lies its full 60 ticks from the next tick.
   A status a variant gives counts for the statistics and the experience of the unit that gave it, as R17.15 has it.
 - **Looks.** A marked unit shows a small ring above its health bar, a unit that has lost armour a broken chevron at the bar's middle, both in the light marks colour; a toxic ground is drawn as a ground with a dotted edge; none relies on colour.
   The unit card (section 10.6) names them: "Marked", "Armour -N", "Chilled".
@@ -4974,7 +5006,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   The panel folds to a tab that names the card taken, and opens again with a click or `build.cards`; it folds by itself at the first purchase after a choice.
   Arrow keys move between the cards and Skip; Space or Enter takes; Escape folds the panel.
   After Lock in the panel shows the choice and nothing in it can be changed.
-- **Drops** wait in a tray beside the shop until placed, and are placed as a bought pack is.
+- **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved like a pack of this round; they have no Sell.
 - **Moves, Recall and beacons.** With a move left, a pack of an earlier round can be grabbed and turned as one of this round; with Recall, its info box has "Sell · N" with its `paid`; with a beacon, the button "Beacon" in the top bar starts drawing: a click sets the circle, a second the bend, a third the end, and Escape drops the last point.
 - **Held cards.** Each player's cards show as a row of small tiles beside their name, on the Build, Battle and Round result screens, in the order taken; hovering or focusing a tile opens the card.
   An info box's stats are those after cards, and its tech row gains the kind's variant, when held, as a tile.
@@ -4987,13 +5019,14 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
 
 - **Protocol.** `Lobby`'s settings gain `cards` (yes/no) and `card_ruleset` (`u8`), and the round plan the fields of R20.8.
   The protocol version is raised by one from whatever it is when package 65 is built (R7.2).
-  Budget 9 of section 9.3 becomes "a round plan is under 700 bytes": the fields of R20.8 add at most 7 bytes for the card and its choices, 3 x 16 for drops, 3 x 14 for moves, 5 for a recall and 25 for a beacon.
+  Budget 9 of section 9.3 becomes "a round plan is under 700 bytes at 3 packs a round, plus 16 for each further pack or drop and 5 for each level bought": the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 16 for three drops, 1 + 3 x 15 for three moves, 1 + 4 for a recall and 1 + 30 for a beacon, 138 in all.
 - **The match file (section 13.3)** records the two settings; the plans carry the rest, and a replay works every offer out again.
   A file of an older version is told apart by its version, as before.
 - **Logging.** `card_offered` (round, the four card numbers and kinds) and `card_taken` (round, slot, card, kind, or a skip), written at the reveal.
 - **The AI (section 8.12) (Q441).** At every level: of the cards of the offer it can take and pay for after keeping 200 gold, it picks one at random with its generator (R8.31), drawn before anything else of the round; with none it skips.
   It never takes Redeploy, Recall, Mobile Command or a beacon card.
-  A choice a card asks for is made at random among the valid ones; a drop is placed as a bought pack is (R8.34, or section 19.4).
+  A choice a card asks for is made at random among the valid ones; a drop is placed straight after the card is chosen, and a free copy straight after the purchase that brings it, as a bought pack is (R8.34, or section 19.4); where no place is found the card is not taken, or the purchase not made.
+  Wherever section 8.12 or 19 names a cost or the packs per round, the AI reads R20.16 and R20.20.
 - **The harness (section 13.5).** `mech-harness play` and `verify` handle cards as the game does.
   `mech-harness cards --seed S --rounds N` prints the offers of a match.
   `mech-harness balance` gains `--card NAME[:KIND]` for either side, so a suite can fight a board with and without a card.
@@ -5011,7 +5044,7 @@ Their mark is "Cards".
 
 | # | Mark | Criterion | Covers |
 | --- | --- | --- | --- |
-| AC119 | Cards | With the setting on, every round from 2 offers the same four cards to every player on every client, and a replay of the match file works out the same offers; with it off no offer shows and a match's digests are those of a build without this section. | UN31, UI27 |
+| AC119 | Cards | With the setting on, every round from 2 offers the same four cards to every player on every client, and a replay of the match file works out the same offers; with it off no offer shows, and every golden scenario ends on the same tick with the same survivors, HP and statistics as before this section was built. | UN31, UI27 |
 | AC120 | Cards | A plan that takes a card pays its cost; a plan that takes none gains 50 gold; a plan naming a card that cannot be taken is rejected with the reason `card`. | UN31 |
 | AC121 | Cards | A card of every cost step is in no offer before its first round, a card naming a banned kind is in none, and over 1,000 seeds every card of the pool is drawn. | UN31 |
 | AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a recalled pack returns the gold paid for it and its levels; a drop and a granted level return nothing. | UN32 |
@@ -5032,7 +5065,7 @@ Packages 65 to 70 change the simulation or plan checking, so the game version is
 | 65 | The base: the card table as data, the offer's draw, the plan's fields and step 0, held cards in the match state, costs and the skip, `paid` and refunds, the settings, the protocol version and the match file | `sim`, `protocol`, `session` | 4.4, 7.2, 8.9, 13.3, 20.1 to 20.4 | none | Deep |
 | 66 | Unit drops; prices, gold grants and Bulk Order; experience, levels and techs from cards | `sim`, `session` | 8.9, 12, 20.5, 20.6 | 65 | Deep |
 | 67 | Kind upgrades and army-wide cards: stat changes, the battle state's header, the six battle rules | `sim` | 6.5, 6.6, 8.1, 8.5, 20.7 | 65 | Deep |
-| 68 | Variants: armour loss, mark, chill, toxic ground and the other nine, with their marks' data | `sim` | 6.5, 6.6, 8.5, 8.6, 20.9 | 65 | Deep |
+| 68 | Variants: armour loss, mark, chill, toxic ground and the other six, with their marks' data | `sim` | 6.5, 6.6, 8.4, 8.5, 8.6, 20.9 | 65 | Deep |
 | 69 | Deployment: packs per round, moves, Recall and beacons | `sim`, `session` | 8.4, 8.9, 20.8 | 65 | Deep |
 | 70 | The AI's card choice; `play`, `verify`, `cards` and `balance --card` | `ai`, `harness` | 8.12, 13.5, 19, 20.11 | 66 | Standard |
 | 71 | Screens: mockups for treemom first, then the offer panel, the tray, moves, Recall, the beacon, held cards, statistics, the lobby setting, the guide page, the looks and texts | `ui`, `render`, `game` | 10, 11, 12.9, 20.10 | 65 for the panel; 66 to 69 for what each adds | Standard |
