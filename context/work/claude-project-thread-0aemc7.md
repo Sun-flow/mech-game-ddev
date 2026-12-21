@@ -1,6 +1,6 @@
 # Spec the reinforcement cards (SPECS.md section 20)
 
-- Branch: `claude/project-thread-0aemc7`. PR: not opened yet.
+- Branch: `claude/project-thread-0aemc7`. PR: 175 (draft).
 - State: section 20 written, second reading by Opus at high effort applied (25 findings); treemom approved the design proposal on 2026-12-21 and asked for a spec and package definitions.
 - Next action: record treemom's answers to Q439 to Q451 when they come, then close out.
 - Sim: no (spec only; the packages it defines change the simulation)
