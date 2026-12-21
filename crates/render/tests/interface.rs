@@ -139,13 +139,8 @@ fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
         health_bar_gap: 0.5,
         // "Each mark is twice as wide and twice as high as the bar is high".
         status_mark: 2.0,
-        level_diamond: 0.4,
-        level_diamond_min_px: 2.0,
-        level_diamond_gap_px: 2.0,
-        level_edge_px: 1.0,
-        level_edge_from_px: 4.0,
-        level_line: 0.25,
-        level_line_min_px: 1.0,
+        level_outline: [1.0 / 8.0, 3.0 / 16.0, 1.0 / 4.0],
+        level_outline_min_px: [1.0, 1.5, 2.0],
         splash_ring_ms: 300,
         death_mark_ms: 600,
         // Section 10.6: "a unit's fill lightens for 100 ms when it is hit".
@@ -195,6 +190,9 @@ fn section_12_12_the_world_colours_are_part_of_the_look_table() {
         deploy_zone_line: Rgb::hex(0x8FA3B8),
         death_mark: Rgb::hex(0xA9B4C2),
         min_range: Rgb::hex(0xFF4D4D),
+        level_silver: Rgb::hex(0xB8C2CF),
+        level_gold: Rgb::hex(0xFFC83D),
+        level_ruby: Rgb::hex(0xE8274B),
         pattern_ink: Rgb::hex(0x14171C),
     };
     assert_eq!(

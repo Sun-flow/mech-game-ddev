@@ -6,10 +6,9 @@ use settings::{HealthBars, InterfaceSettings};
 use sim::{DelayedBlast, EffectiveStats, Ground, Projectile, ProjectileKind, Unit, UnitId};
 
 use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
-use super::level_marks::paint_level;
 use super::memory::{MarkKind, Memory};
 use super::planning::{paint_min_range, paint_range_circles};
-use super::unit_look::{UnitAt, UnitLooks, paint_unit, team_paint};
+use super::unit_look::{UnitAt, UnitLooks, paint_level_outline, paint_unit, team_paint};
 use crate::frame::{BattleScene, World};
 use crate::look::{Rgb, Triangle, look, proportions, world_colours};
 
@@ -150,6 +149,8 @@ pub(super) fn paint(
             centre: drawn.centre,
             facing: drawn.facing,
         };
+        // Section 12.9 (A188): the level outline, under the unit.
+        paint_level_outline(canvas, looks, &unit, drawn.unit.level);
         paint_unit(canvas, looks, settings.team_patterns, &unit, &paint);
     }
     for drawn in units.iter().filter(|drawn| drawn.unit.is_frozen()) {
@@ -185,11 +186,6 @@ pub(super) fn paint(
                 paint_health_bar(canvas, drawn, stats);
             }
         }
-    }
-    // Section 10.6 (A188): a unit's level, with or without a health bar.
-    for drawn in units {
-        let level = u32::from(drawn.unit.level);
-        paint_level(canvas, drawn.unit.kind, drawn.centre, level);
     }
 }
 

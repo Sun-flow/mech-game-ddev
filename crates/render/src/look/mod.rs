@@ -159,24 +159,12 @@ pub struct Proportions {
     /// The width and the height of the poison mark and of the burn mark at
     /// the ends of the health bar, in heights of the bar: 2.
     pub status_mark: f32,
-    /// A level diamond's width and height, in r: 2/5, so five are as wide
-    /// as the health bar (A188).
-    pub level_diamond: f32,
-    /// A level diamond is never less than this many pixels wide: 2.
-    pub level_diamond_min_px: f32,
-    /// How far the diamonds' lowest corners stand above the top of the
-    /// health bar's place, in pixels: 2.
-    pub level_diamond_gap_px: f32,
-    /// How far the ink under a level diamond reaches beyond it, in pixels:
-    /// 1.
-    pub level_edge_px: f32,
-    /// A level diamond stands on ink from this width on, in pixels: 4.
-    pub level_edge_from_px: f32,
-    /// The line over the diamonds of a level above 5: its height, and its
-    /// distance from their top, in widths of a diamond: 1/4.
-    pub level_line: f32,
-    /// That line is never less than this many pixels high: 1.
-    pub level_line_min_px: f32,
+    /// How far a level outline reaches beyond the unit's shape, in r, for
+    /// silver, gold and ruby: 1/8, 3/16 and 1/4 (A188).
+    pub level_outline: [f32; 3],
+    /// A level outline is never less than this many pixels wide, for
+    /// silver, gold and ruby: 1, 1.5 and 2.
+    pub level_outline_min_px: [f32; 3],
     /// How long a splash ring is drawn, in milliseconds: 300.
     pub splash_ring_ms: u32,
     /// How long a death mark is drawn, in milliseconds: 600.
@@ -258,6 +246,14 @@ pub struct WorldColours {
     /// ground within a unit's minimum range, where it cannot fire (sections
     /// 10.5 and 10.6, A128).
     pub min_range: Rgb,
+    /// Level, silver: `#B8C2CF`, the level outline of a unit of level 2 in
+    /// battle (section 12.9, A188).
+    pub level_silver: Rgb,
+    /// Level, gold: `#FFC83D`, the level outline of a unit of level 3.
+    pub level_gold: Rgb,
+    /// Level, ruby: `#E8274B`, the level outline of a unit of level 4 or
+    /// more.
+    pub level_ruby: Rgb,
     /// The ink a team's pattern is drawn in, inside the shape: `#14171C`
     /// (section 12.6).
     pub pattern_ink: Rgb,

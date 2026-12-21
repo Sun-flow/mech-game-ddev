@@ -1434,139 +1434,114 @@ fn section_12_9_a_frozen_unit_has_a_ring_at_five_quarters_of_its_radius() {
 }
 
 // ---------------------------------------------------------------------------
-// Sections 10.6 and 12.9: the level diamonds (A188).
+// Sections 10.6 and 12.9: the level outline (A188).
 // ---------------------------------------------------------------------------
 
-/// A Sentinel of slot 0 at (500, 500) at `level`, with `share` of its HP.
-fn sentinel_at_level(level: u8, share: i64) -> BattleState {
-    let mut state = sentinel_with_hp(share);
-    state.units[0].level = level;
-    state
+/// A Sentinel of slot 0 at (500, 500) at `level`, facing +x: the centre of
+/// the arena is at (720, 1,260), so it is given a target straight ahead.
+fn sentinel_at_level(level: u8) -> BattleState {
+    let mut sentinel = unit(id(0, 1), UnitKind::Sentinel, [500.0, 500.0]);
+    sentinel.level = level;
+    sentinel.target = id(1, 1);
+    let far = unit(id(1, 1), UnitKind::Chaff, [900.0, 500.0]);
+    battle(vec![sentinel, far])
 }
 
-/// The smallest rectangle round every corner painted in `colour`: left,
-/// top, right, bottom.
-fn extent_of(list: &DrawList, colour: Rgb) -> [f32; 4] {
-    corners_of(list, colour).iter().fold(
-        [f32::MAX, f32::MAX, f32::MIN, f32::MIN],
-        |[left, top, right, bottom], p| {
-            [
-                left.min(p[0]),
-                top.min(p[1]),
-                right.max(p[0]),
-                bottom.max(p[1]),
-            ]
-        },
-    )
-}
-
-fn close_to(found: [f32; 4], wanted: [f32; 4]) -> bool {
-    found.iter().zip(wanted).all(|(a, b)| close(*a, b, 1e-3))
-}
-
-/// Section 12.9: "a row of filled level diamonds, one for each level ...
-/// 2 r / 5 wide and as high ... side by side, corner to corner ... its
-/// lowest corners 2 pixels above the top of the health bar's place". For
-/// the Sentinel at (500, 500), r = 20: the bar's place is from y 465 to
-/// 470, so the row stands from 455 to 463, each diamond 8 wide; three are
-/// centred at x 492, 500 and 508.
+/// Section 12.9: "its own shape, turned as it is, drawn larger under it in
+/// a level colour ... silver at level 2, gold at level 3 and ruby from
+/// level 4 on ... It reaches r / 8 beyond the shape in silver, 3 r / 16 in
+/// gold and r / 4 in ruby". The Sentinel is a square with its corners on
+/// the circle of r = 20, so its sides are 14.14 from its centre; the
+/// outline's are 15.9, 16.8 and 17.7 from it.
 #[test]
-fn section_12_9_a_unit_shows_one_diamond_for_each_level_above_its_bars_place() {
-    let list = frame_of(&sentinel_at_level(3, 100), &[], 0.0, &settings());
-    let light = world_colours().light;
-    for x in [492.0, 500.0, 508.0] {
-        assert_eq!(top_rgb_at(&list, [x, 459.0]), Some(light), "{x}");
+fn section_12_9_a_levelled_unit_has_an_outline_in_its_levels_colour_and_width() {
+    let colours = world_colours();
+    let side = 20.0 / std::f32::consts::SQRT_2;
+    for (level, colour, reach) in [
+        (2, colours.level_silver, 1.0 / 8.0),
+        (3, colours.level_gold, 3.0 / 16.0),
+        (4, colours.level_ruby, 1.0 / 4.0),
+        (9, colours.level_ruby, 1.0 / 4.0),
+    ] {
+        let list = frame_of(&sentinel_at_level(level), &[], 0.0, &settings());
+        let edge = side * (1.0 + reach);
+        // The border shows on every side, just inside its edge, and
+        // nothing is painted just beyond it.
+        for [dx, dy] in [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]] {
+            let inside = [500.0 + dx * (edge - 0.3), 500.0 + dy * (edge - 0.3)];
+            let beyond = [500.0 + dx * (edge + 0.3), 500.0 + dy * (edge + 0.3)];
+            assert_eq!(
+                top_rgb_at(&list, inside),
+                Some(colour),
+                "{level} {inside:?}"
+            );
+            assert_eq!(top_at(&list, beyond), None, "{level} {beyond:?}");
+        }
+        // The unit itself is drawn over it, unchanged.
+        assert_eq!(
+            top_rgb_at(&list, [500.0, 500.0 + side - 0.5]),
+            Some(entry_colour(1))
+        );
+        // The outline is the whole square, the unit over its middle.
+        let whole = (2.0 * edge) * (2.0 * edge);
+        assert!(close(area_of(&list, colour), whole, 0.5), "{level}");
     }
-    let found = extent_of(&list, light);
-    assert!(close_to(found, [488.0, 455.0, 512.0, 463.0]), "{found:?}");
-    // Three diamonds of 8 by 8, each half its square.
-    assert!(close(area_of(&list, light), 3.0 * 32.0, 1e-2));
-    // Each stands on ink that is a pixel larger all round, so the row
-    // shows on another unit too.
-    assert_eq!(top_rgb_at(&list, [500.0, 454.0]), Some(ink()));
-    assert_eq!(top_rgb_at(&list, [486.9, 459.0]), Some(ink()));
-    // Nothing between the row and the bar's place, nor beside the row.
-    assert_eq!(top_at(&list, [496.0, 464.5]), None);
-    assert_eq!(top_at(&list, [516.0, 459.0]), None);
 }
 
-/// Section 12.9: "A unit of level 1 shows no level diamond."
+/// Section 12.9: "A unit of level 1 has no outline."
 #[test]
-fn section_12_9_a_unit_of_level_1_shows_no_diamond() {
-    let list = frame_of(&sentinel_at_level(1, 100), &[], 0.0, &settings());
-    assert!(!painted(&list, world_colours().light));
+fn section_12_9_a_unit_of_level_1_has_no_outline() {
+    let list = frame_of(&sentinel_at_level(1), &[], 0.0, &settings());
+    let colours = world_colours();
+    for colour in [colours.level_silver, colours.level_gold, colours.level_ruby] {
+        assert!(!painted(&list, colour));
+    }
+    let side = 20.0 / std::f32::consts::SQRT_2;
+    assert_eq!(top_at(&list, [500.0 + side + 0.5, 500.0]), None);
 }
 
-/// Section 12.9: "five are as wide as the health bar": 2 r, from x 480 to
-/// 520 for the Sentinel.
+/// Section 12.9: "never less than 1, 1.5 and 2 pixels". Zoomed out to 0.2
+/// pixels per unit the Sentinel's r is 4 pixels, and r / 8, 3 r / 16 and
+/// r / 4 are 0.5, 0.75 and 1, so the outlines are 1, 1.5 and 2 wide: the
+/// square's sides are 2.83 x (4 + width) / 4 from its centre.
 #[test]
-fn section_12_9_five_diamonds_are_as_wide_as_the_health_bar() {
-    let list = frame_of(&sentinel_at_level(5, 100), &[], 0.0, &settings());
-    let found = extent_of(&list, world_colours().light);
-    assert!(close_to(found, [480.0, 455.0, 520.0, 463.0]), "{found:?}");
-}
-
-/// Section 12.9: "never less than 2 pixels", and "A level diamond 4 pixels
-/// wide or more stands on a diamond in the ink colour". Zoomed out to 0.2
-/// pixels per unit, 2 r / 5 is 1.6 pixels, so a diamond is 2 wide and high
-/// and stands on no ink: nothing is painted round the row.
-#[test]
-fn section_12_9_a_diamond_is_never_less_than_2_pixels_and_then_has_no_edge() {
+fn section_12_9_an_outline_is_never_less_than_its_least_width() {
+    let colours = world_colours();
     let camera = camera([500.0, 500.0], 5_000.0, 0.0);
     let settings = settings();
-    let state = sentinel_at_level(2, 100);
-    let list = paint_once(&input(
-        &camera,
-        &settings,
-        Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
-    ));
-    let [left, top, right, bottom] = extent_of(&list, world_colours().light);
-    assert!(close(bottom - top, 2.0, 1e-3), "{top} {bottom}");
-    assert!(close(right - left, 4.0, 1e-3), "{left} {right}");
-    for p in [
-        [left - 0.5, (top + bottom) / 2.0],
-        [(left + right) / 2.0, top - 0.5],
-        [(left + right) / 2.0, bottom + 0.5],
+    for (level, colour, width) in [
+        (2, colours.level_silver, 1.0),
+        (3, colours.level_gold, 1.5),
+        (4, colours.level_ruby, 2.0),
     ] {
-        assert_eq!(top_at(&list, p), None, "{p:?}");
+        let state = sentinel_at_level(level);
+        let list = paint_once(&input(
+            &camera,
+            &settings,
+            Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
+        ));
+        let corners = corners_of(&list, colour);
+        let left = corners.iter().map(|p| p[0]).fold(f32::MAX, f32::min);
+        let right = corners.iter().map(|p| p[0]).fold(f32::MIN, f32::max);
+        let wanted = 2.0 * (4.0 + width) / std::f32::consts::SQRT_2;
+        assert!(close(right - left, wanted, 1e-2), "{level}: {left} {right}");
     }
 }
 
-/// Section 12.9: "A unit of level 6 or more shows five level diamonds and
-/// a line over them, as wide as the row, a quarter of a diamond high ...
-/// and as far above their top". For the Sentinel: the row from y 455 to
-/// 463, the line from 451 to 453, both from x 480 to 520.
+/// Section 12.9: the outline is the unit's "own shape, turned as it is":
+/// a Striker's triangle points the way the unit faces, and so does its
+/// outline, which reaches beyond the tip and not behind the centre line.
 #[test]
-fn section_12_9_from_level_6_a_unit_shows_five_diamonds_under_a_line() {
-    let light = world_colours().light;
-    for level in [6, 40] {
-        let list = frame_of(&sentinel_at_level(level, 100), &[], 0.0, &settings());
-        let found = extent_of(&list, light);
-        assert!(close_to(found, [480.0, 451.0, 520.0, 463.0]), "{found:?}");
-        assert!(close(area_of(&list, light), 5.0 * 32.0 + 40.0 * 2.0, 1e-2));
-        assert_eq!(top_rgb_at(&list, [481.0, 452.0]), Some(light));
-        assert_eq!(top_rgb_at(&list, [519.0, 452.0]), Some(light));
-    }
-}
-
-/// Section 10.6: "above a unit of level 2 or more, the diamonds of its
-/// level, with or without a health bar": the row stands where it stood,
-/// over the bar of a unit that has lost HP, and with the bars off.
-#[test]
-fn section_10_6_the_diamonds_stand_with_or_without_a_health_bar() {
-    let light = world_colours().light;
-    let hurt = frame_of(&sentinel_at_level(2, 75), &[], 0.0, &settings());
-    assert_eq!(top_rgb_at(&hurt, [482.0, 467.5]), Some(light));
-    let never = frame_of(
-        &sentinel_at_level(2, 75),
-        &[],
-        0.0,
-        &bar_settings(HealthBars::Never),
-    );
-    assert_eq!(top_at(&never, [482.0, 467.5]), None);
-    for list in [&hurt, &never] {
-        for x in [496.0, 504.0] {
-            assert_eq!(top_rgb_at(list, [x, 459.0]), Some(light), "{x}");
-        }
-    }
+fn section_12_9_the_outline_turns_with_the_unit() {
+    let mut striker = unit(id(0, 1), UnitKind::Striker, [500.0, 500.0]);
+    striker.level = 3;
+    striker.target = id(1, 1);
+    let far = unit(id(1, 1), UnitKind::Chaff, [900.0, 500.0]);
+    let list = frame_of(&battle(vec![striker, far]), &[], 0.0, &settings());
+    let gold = world_colours().level_gold;
+    // The tip is at x 510; the outline's at 510 + 10 x 3 / 16.
+    assert_eq!(top_rgb_at(&list, [511.0, 500.0]), Some(gold));
+    assert_eq!(top_at(&list, [512.5, 500.0]), None);
+    // Behind the triangle's base, at x 495 less the same share: nothing.
+    assert_eq!(top_at(&list, [492.0, 500.0]), None);
 }

@@ -134,6 +134,9 @@ fn world_colour_rows() -> Vec<(&'static str, Rgb)> {
         deploy_zone_line,
         death_mark,
         min_range,
+        level_silver,
+        level_gold,
+        level_ruby,
         pattern_ink: _,
     } = *world_colours();
     vec![
@@ -146,6 +149,9 @@ fn world_colour_rows() -> Vec<(&'static str, Rgb)> {
         ("light_marks", light),
         ("death_mark", death_mark),
         ("minimum_range", min_range),
+        ("level_silver", level_silver),
+        ("level_gold", level_gold),
+        ("level_ruby", level_ruby),
         ("debug_reachable_cell", debug_reachable),
         ("debug_unreached_cell", debug_unreached),
         ("debug_uniform_grid", debug_uniform_grid),

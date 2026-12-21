@@ -13,7 +13,7 @@ use sim::{Slot, UnitKind};
 
 use super::canvas::{Canvas, Placement, Rgba};
 use super::clip::clip_mesh;
-use crate::look::{Triangle, inside_rim_mesh, kind_mesh, look, world_colours};
+use crate::look::{Rgb, Triangle, inside_rim_mesh, kind_mesh, look, proportions, world_colours};
 use crate::team::{Pattern, pattern_mesh, pattern_proportions, team};
 
 /// Sizes are kept in steps of a quarter of a pixel.
@@ -184,4 +184,45 @@ fn placement(canvas: &Canvas, unit: &UnitAt, radius: f32) -> Placement {
         axis_x: transform.direction([fx * radius, fy * radius]),
         axis_y: transform.direction([-fy * radius, fx * radius]),
     }
+}
+
+/// Section 12.9 (A188): the colour of the level outline of a unit of
+/// `level` and its place in the look table's widths: silver at level 2,
+/// gold at level 3, ruby from level 4; none at level 1.
+pub(super) fn level_outline(level: u8) -> Option<(usize, Rgb)> {
+    let colours = world_colours();
+    match level {
+        0 | 1 => None,
+        2 => Some((0, colours.level_silver)),
+        3 => Some((1, colours.level_gold)),
+        _ => Some((2, colours.level_ruby)),
+    }
+}
+
+/// Draws the level outline of a unit of `level` (section 12.9, A188): its
+/// shape, turned as it is, larger by the outline's width all round, in the
+/// level's colour. The unit is drawn over it, so the colour shows as a
+/// border. Nothing at level 1, nor for a unit wholly outside the view.
+pub(super) fn paint_level_outline(
+    canvas: &mut Canvas,
+    looks: &UnitLooks,
+    unit: &UnitAt,
+    level: u8,
+) {
+    let Some((step, colour)) = level_outline(level) else {
+        return;
+    };
+    let p = proportions();
+    let radius = look(unit.kind).radius;
+    let radius_px = radius * canvas.pixels_per_unit();
+    if radius_px <= 0.0 {
+        return;
+    }
+    let width_px = (p.level_outline[step] * radius_px).max(p.level_outline_min_px[step]);
+    let grown = radius * (radius_px + width_px) / radius_px;
+    let placement = placement(canvas, unit, grown);
+    if !canvas.is_visible(placement.centre, radius_px + width_px) {
+        return;
+    }
+    canvas.placed(looks.fill(unit.kind), &placement, Rgba::opaque(colour));
 }
