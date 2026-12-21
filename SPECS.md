@@ -188,6 +188,7 @@ They hold for the whole match, a rematch keeps them, `Lobby` and `Start` carry t
 Their fields in `Lobby` make the protocol version 3 (R7.2); clients of version 2 and 3 refuse each other as section 7.3 says.
 Starting gold (R17.13) and the round plan's `levels` (R8.21) make it version 4; clients of versions 3 and 4 refuse each other the same way.
 `SetName` (section 7.2; A190) makes it version 5; clients of versions 4 and 5 refuse each other the same way.
+The level of each AI seat in `Lobby`, in place of the setting `ai_builder` (R19.3), makes it version 6; clients of versions 5 and 6 refuse each other the same way.
 
 | Setting | Values | Starts at online | Starts at against the AI | Changes the simulation |
 | --- | --- | --- | --- | --- |
@@ -203,8 +204,8 @@ Starting gold (R17.13) and the round plan's `levels` (R8.21) make it version 4; 
 | Starting gold | 0, 100, 200 | 100 | 100 | yes: plan checking (R8.22) |
 | Packs per round | 2, 3, 4, 5 | 3 | 3 | yes: plan checking (R8.22) |
 | Longest battle | 90 s, 2 min, 3 min: 2,700, 3,600 or 5,400 ticks | 90 s | 90 s | yes |
-| AI builder (with an AI seat) | Random, Counter-picking | Random | Random | no: the AI's plans are inputs like any player's |
 
+The setting "AI builder" was removed with the counter-picking builder (R19.2): each AI seat has a level of its own, which is no match setting (section 8.12).
 A host whose settings file remembers a match they hosted in a mode starts that mode's lobby from it instead (section 12.11).
 At the values a lobby starts at online, but for Starting gold (R17.13), a battle is the same as before A142.
 The balance numbers and the AI builders were measured at those values only, but for Starting gold, with which they were measured at 0 (R17.13).
@@ -236,7 +237,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `sim` | The `Fx` type; the data tables of section 12 (the single source of every game number, CQ12); the match state and plan validation (R8.17 to R8.29); the battle state, the tick procedure and its events; the canonical bytes of the state; the generator; the round result and match-end rules; the fixed scenarios of sections 9.3 and 13.8 | nothing | none |
 | `protocol` | Network messages and their envelope; encoding and decoding; BLAKE3 digests, commitments and seeds; the invite code; the match file's layout; the game-event type, the mismatch-report type and the feedback-file type (plain data, sections 13.2, 13.4 and 13.10) | `sim` | `serde`, `postcard`, `blake3` |
 | `net` | The `Transport` interface; the iroh transport; the in-memory transport for tests | `protocol` | `iroh`, `tokio` |
-| `ai` | The two builders of section 8.12 | `sim`, `protocol` | none |
+| `ai` | The AI's levels and the random builder of section 8.12 | `sim`, `protocol` | none |
 | `session` | The lobby and the match state machine of section 4 for one client, headless: it takes messages, the current time and a random source as input, steps the battle, and produces messages, game events, presentation events, the match file's contents, and a view of the match for the interface; it also holds the stepper that rebuilds a match from its match file, which the game's replay drives (section 13.3), and the re-run function that builds a mismatch report (section 13.4), which drives the same stepper (Q287) | `sim`, `protocol`, `net` (the types of the `Transport` interface only), `ai` | none |
 | `gamelog` | Everything written to the data folder: game events as JSON lines, diagnostics through `tracing`, match files, mismatch reports, feedback files; the folders and file names of section 13.1 | `sim` (read-only types: the events and reports of `protocol` are made of them), `protocol` | `serde`, `serde_json`, `tracing-subscriber`, `tracing-log`, `directories` |
 | `settings` | Client settings, the input-action table and key bindings; the TOML file | none | `serde`, `toml`, `directories` |
@@ -627,7 +628,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 ### 7.2 Messages on the wire
 
-- **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone, 4 since the third, 5 since `SetName`: section 4.4); the message type as one byte; one zero byte; the payload length as `u32` little-endian.
+- **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone, 4 since the third, 5 since `SetName`, 6 since the AI's levels: section 4.4); the message type as one byte; one zero byte; the payload length as `u32` little-endian.
   The payload is the message's fields in the listed order, encoded with postcard 1 (`serde` derive on a struct with exactly those fields).
   The payload is at most 65,536 bytes.
   On the stream, envelopes follow each other with nothing between them: a reader takes 12 bytes, checks them, then takes the payload.
@@ -642,7 +643,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
   A list: its count as a variable-length integer, then the items.
   A group of fields: the fields in order, nothing between them. (The canonical bytes of the state digest, R6.26, and the hash inputs below do not use postcard; they are fixed-width as stated there.)
 - **R7.3 Bad input.** A wrong first four bytes, a different protocol version, a reserved byte that is not zero, an unknown type, a length over the limit, a payload that does not decode, bytes left over after decoding, or a value outside the range its field allows (a `name` of more than 24 characters and a `Chat` text of more than 200 are such values, Q74): the receiver closes that connection with the close code 1, "protocol error" (for a version difference, code 2, "version"), logs it, and does not panic (CQ9).
-  The range check covers the fields for which this section gives a range or a list of choices: `from` (R7.4), slots, colours, `walls`, the layout, the `phase` of `Commit` and `Reveal`, and `seats` (in slot order, at most 8, an empty seat with colour 0 and no name).
+  The range check covers the fields for which this section gives a range or a list of choices: `from` (R7.4), slots, colours, `walls`, the layout, the `phase` of `Commit` and `Reveal`, and `seats` (in slot order, at most 8, an empty seat with colour 0 and no name, a `level` of 1 to 3 on an AI seat and 0 on any other).
   Attempt numbers, ticks and whether a round fits the match are left to R7.19, and the number of seats is not checked against the layout.
   Bytes beyond the length the header gives count as bytes left over, and fewer as a payload that does not decode.
   A reserved byte that is not zero is found before the version is compared, so it is a protocol error (code 1) even from another version.
@@ -663,7 +664,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 1 | `Hello` | joiner to host | `game_version`: text; `name`: text, at most 24 characters |
 | 2 | `Welcome` | host to joiner | `your_slot`: `u8`; `lobby`: the `Lobby` fields below |
 | 3 | `Refuse` | host to joiner | `reason`: `u8` (1 version differs, 2 match is full, 3 match already started, 4 lobby closed); `host_version`: text |
-| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), `ai_builder` (`u8`: 0 random, 1 counter-picking), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 90, 120 or 180), `starting_gold` (`u16`: 0, 100 or 200; R17.13); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
+| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 90, 120 or 180), `starting_gold` (`u16`: 0, 100 or 200; R17.13); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `level` (`u8`: the level of an AI seat, 1 Easy, 2 Medium or 3 Hard, and 0 for a person or an empty seat; any other value, 4 included, is a protocol error; R19.1, R19.3), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
 | 5 | `SetColour` | client to host | `colour`: `u8`, 1 to 8 |
 | 6 | `SetReady` | client to host | `ready`: yes/no |
 | 7 | `Start` | host to all | `match_id`: 16 bytes; then the `Lobby` fields as they stand |
@@ -1387,38 +1388,122 @@ Geometry follows section 6.2 exactly.
 
 The AI is a player whose plans are produced by code instead of a person (UN12).
 It follows every rule a player follows: its plan goes through R8.22 like any other, it may buy at most the match's packs per round, and its unspent gold carries over.
-The host picks its builder in the lobby: **random** or **counter-picking**.
+Each AI seat plays at a level of its own: **Easy**, **Medium** or **Hard** (R19.1, R19.2).
 It never bans a kind, never chats, locks in as soon as every human player has locked in, continues at once on the Result screen, and always agrees to a rematch.
 
+The rules numbered R19 were written in section 19 and moved here by package 62 under their own numbers; where section 19 and this section differ, this section holds.
+Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) is a first number from reasoning, not a measurement (section 19).
+
+- **R19.1 The levels (Q413, Q415).** An AI seat plays at one of three levels, Easy, Medium or Hard.
+  A fourth level above Hard is kept for a builder that fights its candidate boards: its number is reserved, it has no name yet and no lobby offers it.
+  The **random builder** stays, for tests and the harness only: no lobby offers it.
+  Numbers, wherever a level is stored: 0 the random builder, 1 Easy, 2 Medium, 3 Hard, 4 reserved.
+  The counter-picking builder that the first milestone had is removed.
+- **R19.4 What holds at every level (Q418).** The generator is R8.31's, and every random choice below is "pick one of n at random" of R8.31, drawn in the order the rules are written and only when a rule says so, so every client and every replay makes the same plans.
+- **In order.** The random builder and Easy buy before the packs: levels (the next bullet but one), then techs (R8.32); then packs (R8.33 for the random builder, R19.18 and R19.19 for Easy), each placed as it is bought (R8.34, R19.12).
+  Medium and Hard work out the anchor (R19.13), Hard then decides whether it saves (R19.19); then they buy packs (R19.18), each placed as it is bought (R19.15, R19.14); then levels and techs with the gold left (R19.21).
 - **R8.31 Its own generator.** For each round the AI uses a separate xoshiro256++ generator (R6.23, R6.24) seeded with the first 8 bytes, read as a little-endian `u64`, of BLAKE3(`mgd/ai/1`, the 16-byte match ID, the round as `u32` little-endian, the AI's slot as one byte).
   "Pick one of n at random" means index `next value % n` into the list in the stated order; a value is drawn also when n is 1.
   Its plans are therefore the same on every replay of the match file.
-- **Levels before techs (R17.10).** Before R8.32, for each of its placed packs in purchase order that can level and whose cost is not more than the gold it has left: it picks one of two at random (R8.31), and on the first it buys the level.
+- **Levels before techs (R17.10; R19.20, Q423), the random builder and Easy.** Before R8.32, for each of its placed packs in purchase order that can level and whose cost is not more than the gold it has left: it picks one of two at random (R8.31), and on the first it buys the level.
   The gold left is the G of R8.32.
-- **R8.32 Techs first.** Let G be the AI's gold.
+- **R8.32 Techs first, the random builder and Easy (R19.20).** Let G be the AI's gold.
   Budget = G / 3 (whole-number division); spent = 0.
   Five times: if the AI has no placed pack, stop.
   Pick at random one of the kinds it has a placed pack of (listed in the order of section 12.1).
   List the techs for that kind it can still buy a level of (in the order of section 12.3; R8.22 step 4, counting the techs bought so far this round); if the list is empty, continue.
   Let the cost be that of R8.22 step 4; if the cost is more than its remaining gold (G less the techs bought so far this round), or spent + cost is more than the budget, continue.
   Otherwise pick one tech from the list at random and buy it.
-- **R8.33 Packs.** Let B be the AI's gold after the techs.
-  While it has bought fewer than 3 packs: choose a pack kind by its builder (below) from the packs that are not banned and cost no more than its remaining gold (listed by kind in the order of section 12.1); if there is none, stop.
-  Place it (R8.34); if no position is found, stop (techs already bought stay in the plan).
-  The AI does not check the unit-counter limit of R8.22 step 2, which no match reaches.
-  - **Random builder:** pick one of the affordable packs at random.
-  - **Counter-picking builder:** the kinds belong to four categories (a data table in `sim`, which the interface also reads): frontline (Sentinel, Bruiser, Dragoon), ranged (Striker, Ranger, Artillery, Sniper, Echo), support (Shield, Interceptor, Seeder), swarm (Chaff, Skirmisher, Scout, Berserker).
-    The target shares are frontline 35, ranged 35, support 15, swarm 15.
-    If the last round that counted was won by another team (a draw or a timeout does not count as lost), adjust them from the opposing army that fought it (every unit the opponents fielded at the start of that battle, counted by category, N in total): if ranged units x 5 > N x 2, then support + 15, swarm + 10, ranged - 15, frontline - 10; if frontline units x 5 > N x 2, then ranged + 15, frontline - 15; if swarm units x 5 > N x 2, then frontline + 10, ranged + 5, swarm - 15 (each adjustment applies independently).
-    Then pick the category with the largest value of (share x B - 100 x gold spent on packs of that category this round; techs do not count), preferring frontline, ranged, support, swarm in that order on a tie.
-    Pick at random one of the affordable packs in that category; if it has none, pick at random among all affordable packs.
-- **R8.34 Placement.** The pack is not rotated.
-  Let hw and hh be half the pack's width and half its height, each rounded up to a whole number, and let the zone run from x0 to x1 and from y0 to y1, its edges rounded down to whole numbers.
+- **R8.33 Packs of the random builder, and the categories.** While the random builder has bought fewer than the match's packs per round: it lists the kinds that are not banned and cost no more than its remaining gold, in the order of section 12.1; if there is none, it stops; it picks one of them at random and places it (R8.34); if no position is found, it stops (techs already bought stay in the plan).
+  No level checks the unit-counter limit of R8.22 step 2, which no match reaches.
+  The kinds belong to four **categories** (a data table in `sim`, which the interface also reads): frontline (Sentinel, Bruiser, Dragoon), ranged (Striker, Ranger, Artillery, Sniper, Echo), support (Shield, Interceptor, Seeder), swarm (Chaff, Skirmisher, Scout, Berserker).
+  Their **shares** are frontline 35, ranged 35, support 15, swarm 15; Easy's choice (R19.18) and the need of a kind's score (R19.17) read them.
+- **R8.34 Placement of the random builder, and of Easy (R19.12).** The random builder's pack is not rotated; Easy's is wide (R19.7).
+  Let hw and hh be half the pack's width and half its height as it is turned, each rounded up to a whole number, and let the zone run from x0 to x1 and from y0 to y1, its edges rounded down to whole numbers.
   Up to 20 times, drawing x before y: x = (x0 + x1) / 2 (whole-number division) + (`next value % 101`) - 50, and y = y0 + hh + `next value % (y1 - y0 - 2 x hh + 1)`; the first position that is valid (R8.24) is used.
   If the zone is shorter along y than the pack (y1 - y0 - 2 x hh + 1 is 0 or less), no random tries are drawn.
   If none is valid, scan y from y0 + hh to y1 - hh in steps of 10, and for each y scan x from x0 + hw to x1 - hw in steps of 10, both ends included, and use the first valid position.
   If there is none, the pack is not bought.
   All of these positions are whole numbers.
+  In a zone that is longer along x, "x" is read as the coordinate along the shorter side and "y" as the one along the longer side (section 16.2).
+
+**What a level reads.**
+
+- **R19.5 The opponent it is about to fight (Q417).** treemom: "it should match what the human would see, so the last round board of the upcoming opponent".
+  In a duel the opponent is the other player.
+  In a round robin it is the player this round's pairs give the AI (R16.4); an unpaired AI reads the player whose army it will fight a copy of (R16.5; our reading).
+  In a free-for-all it is every other player who is not out, for the kinds they field; for positions it is the facing seat alone (section 16.1), and nobody when that player is out (our reading).
+  In `test-8` it is every other player who is not out for the kinds, and nobody for positions (our reading, P62.9).
+  What is read is the opponent's board as it stood in the last battle: every pack they placed in an earlier round, with its kind, centre, rotation and level, and the techs they own.
+  Their plan for the round being built is never read, as a person never sees it.
+  In round 1, and against an opponent with no pack, there is nothing to read.
+- **R19.6 What each level reads (Q416).** Easy reads nothing of its opponent, and neither does the random builder.
+  Medium reads the kinds and the positions.
+  Hard reads those and the pack levels and the techs.
+
+**The field as the AI measures it.**
+
+- **R19.7 Across and depth.** In the AI's deploy zone, **across** is the coordinate along the zone's longer side, from a0 to a1, and **depth** is the distance from the zone's **front edge**, the end of its shorter side that is nearer the arena's centre.
+  A zone as long one way as the other counts as longer along y.
+  A pack is **wide** when the longer side of its box lies across, and **deep** when it lies along the depth; `rotated` is set to whichever gives that in the seat's zone, and a pack whose box is square is not rotated.
+  ha and hd are half of the pack's box across and along the depth, as it is turned, each rounded up to a whole number.
+  All positions the AI chooses are whole numbers, and a position is that of the pack's centre.
+- **R19.8 Where an opponent's pack stands across.** For a duel and for the facing seat of a free-for-all, it is the coordinate of the pack's centre along the AI zone's longer side.
+  For a round robin it is 2,520 less that coordinate, because one of the two fights turned a half turn (R16.6).
+  A coordinate that is not a whole number is rounded down first (our reading, P62.2).
+- **R19.9 Mass.** The mass of a set of packs is the sum of (across x cost) over the packs divided by the sum of their costs, in whole-number division.
+- **R19.10 Roles.** A data table in `sim`, beside the categories: each kind's role and each role's row depth, the fast kinds and the long-range kinds, in section 12.15.
+- **R19.11 Clear.** A position is clear when it is valid (R8.24) and the pack's box, grown by 10 on every side, overlaps no box of the AI's other packs, placed or bought earlier this round.
+
+**Placement.**
+
+- **R19.12 Easy (Q419, Q420).** R8.34 as written, with the pack wide instead of not rotated.
+- **R19.13 The anchor, Medium and Hard.** Worked out once per round, before any pack is bought.
+  Let the target be the mass of the opponent's packs whose positions are read (R19.5), or the middle of the zone, (a0 + a1) / 2, when there are none; it is kept between a0 + 300 and a1 - 300.
+  In a zone shorter than 600 across the target is the middle of the zone (our reading, P62.3).
+  If the AI has packs from earlier rounds, the anchor is their mass moved towards the target by at most 150; otherwise it is the target.
+  So the army starts opposite the opponent's mass, stays together, and drifts towards it over the rounds.
+- **R19.14 A pack's place in its row (Q419, Q420).** The pack is wide.
+  Its depth is its role's row depth, and its across positions are tried in the order anchor, anchor + 20, anchor - 20, anchor + 40, anchor - 40 and so on, leaving out those where the box would leave the zone, until both sides are used up; the first clear position is used.
+  If the row has none, the same is tried 70 deeper, and again, while the box stays inside the zone.
+  If that finds none, R19.12 places it; if that finds none either, the pack is not bought and no more packs are bought this round.
+- **R19.15 Flanks (Q421).** Before R19.14, for a pack of a fast kind, when no pack was sent to a flank earlier this round.
+  An opponent's pack is **exposed** when its kind is long-range and no pack of theirs with the role Screen or Front stands within 250 of it across; only packs whose positions are read count (R19.5).
+  If the opponent has an exposed pack: Hard flanks; Medium picks one of three at random and flanks on the first.
+  The flank side is the half of the zone, split at its middle, opposite which the opponent's packs cost less, the lower half on a tie; the lower half holds the packs whose place across is less than (a0 + a1) / 2 (our reading, P62.4).
+  The pack is deep, at depth hd + 20, and its across positions are tried from 60 + ha inside that end of the zone, moving 20 towards the middle each time, eleven positions in all; the first clear one is used.
+  If none is clear, R19.14 places it, and the pack was not sent to a flank: a later fast pack of the round tries again, Medium drawing again (our reading, P62.8).
+  Easy never flanks.
+
+**Buying packs.**
+
+- **R19.16 The counter table (Q422).** A data table in `sim` and in section 12.16: for each kind against each kind, a whole number from -2 to +2, and 0 against itself.
+- **R19.17 A kind's score, Medium and Hard.**
+  1. **Counter.** If there are opponent packs to read: the sum over them of (the table's number for this kind against the pack's kind x the pack's weight x 10), divided by the sum of the weights, truncated towards zero; otherwise 0.
+     For Medium a pack's weight is its cost.
+     For Hard it is cost x level x (2 + the tech levels the opponent owns for its kind) / 2.
+  2. **Need.** Plus 6 if the kind's category (R8.33) is below its share: 100 x the cost of the AI's packs of that category is less than the share x (the cost of all the AI's packs + this kind's cost), counting packs placed and bought this round.
+  3. **Repeat.** Less 4 for each pack of this kind bought earlier this round.
+- **R19.18 Choosing (Q422).** While the AI has bought fewer than the match's packs per round: list the kinds that are not banned and cost no more than its remaining gold, in the order of section 12.1; if there is none, stop.
+  - **Easy:** after the round's first pack, the pick of R19.19 comes here.
+    Then the category with the largest value of (share x B - 100 x gold spent on packs of that category this round; techs do not count), B being its gold when the pack buying starts, preferring frontline, ranged, support, swarm in that order on a tie; then one of the affordable kinds of that category at random, or of all affordable kinds if it has none.
+  - **Medium:** order the list by score, highest first, the dearer kind first on a tie and then the order of section 12.1; pick one of the first three at random (of all, if fewer).
+  - **Hard:** the first of that order.
+  Then place the pack (R19.12 for Easy; R19.15 and R19.14 for Medium and Hard); if no position is found, stop.
+- **R19.19 Gold left unspent (Q424).** Easy: before each pack after the round's first, it picks one of four at random, and on the first it buys no more packs this round; the value is drawn once the list of R19.18 is known not to be empty, and before the kind is picked (our reading, P62.5).
+  Medium spends all it can.
+  Hard may save: before buying, it scores every kind that is not banned and costs no more than its gold plus the next round's grant; if the best of them, by the order of R19.18, costs more than its gold, scores at least 8 above the best kind it can afford, the AI has a pack from an earlier round, and it bought a pack in the round before, it buys nothing this round.
+  When it can afford no kind, it does not save (our reading, P62.6).
+  At the settings a lobby starts at, every pack is affordable from round 1, so Hard saves only in matches with less gold.
+
+**Levels and techs.**
+
+- **R19.20 Easy (Q423).** Before the packs: the coin flip per pack (the bullet "Levels before techs" above), then R8.32.
+- **R19.21 Medium and Hard (Q423).** After the packs, with the gold left.
+  Order the kinds the AI has packs of by the cost of those packs, placed and bought this round, highest first, then the order of section 12.1; take the first three.
+  For each in turn: every pack of the kind from an earlier round, in purchase order, that can level and whose level costs no more than the gold left, gets one level; then the kind's techs that can still be bought a level of, in the order of section 12.3, are bought while the cost (R8.22 step 4) is no more than the gold left, at most two for the kind this round.
+  The techs are taken in one pass down that order, one level each (our reading, P62.7).
+  A round in which Hard saves (R19.19) buys none.
 
 ### 8.13 Worked examples
 
@@ -1688,7 +1773,7 @@ Escape does nothing on the main menu when no panel is open.
 
 ### 10.3 Lobby
 
-**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), AI builder (Random or Counter-picking; shown only with an AI seat) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
+**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min") (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
 
 **States.**
 - Opened: focus is on Ready (Q112).
@@ -1714,7 +1799,7 @@ Escape does nothing on the main menu when no panel is open.
 | --- | --- | --- |
 | Leave | Escape, then confirm ("Leave the lobby?", also against the AI; for the host of an online lobby: "Close the lobby? The other player returns to the main menu."; Q115) | The main menu; if the host leaves, the lobby closes for everyone |
 | Copy | Enter | Copies the invite to the clipboard; nothing is copied before it is pressed (Q113) |
-| Match settings | Tab to each; Left and Right or Space change it: Left and Right each flip Draft/ban, Last player timer and AI builder, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it | Sent to all players at once |
+| Match settings | Tab to each; Left and Right or Space change it: Left and Right each flip Draft/ban and Last player timer, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it | Sent to all players at once |
 | More settings | Enter or Space | Opens or closes the fold, for this player only |
 | Own name | type; Enter, or moving focus away, saves; Escape puts the name back | Changes this player's name, for everyone; saved in the settings file (A190) |
 | Team entry | arrow keys, Enter | Changes this player's colour and pattern, for everyone |
@@ -2802,7 +2887,6 @@ A lobby opens on the duel with the duel's table, and as section 4.4 says where t
 [lobby.online_duel]
 walls = 0                    # the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows
 draft_ban = false
-ai_builder = "random"        # "random", "counter"
 build_timer_s = 60           # 30, 60, 90, 120, 180, or 0 for No limit
 last_player_timer = false
 starting_lp = 3000           # 1 to 10,000
@@ -2815,6 +2899,7 @@ starting_gold = 100          # 0, 100, 200
 ```
 
 In a `[lobby]` table a value that is not one of its setting's values, or a walls setting the mode does not allow, takes the value section 4.4 starts the setting at.
+The key `ai_builder` of a `[lobby]` table went with the setting (R19.2): a file that still holds it is read as any file with an unknown key, and the key is not written again.
 
 The value `damaged` of `health_bars` is the choice the Settings screen names Impaired: the file keeps the word it had when the choice was "When damaged", so a file an older build wrote reads as before and `version` stays 1 (A169).
 
@@ -2958,6 +3043,49 @@ The numbers were recomputed by hand for this check (S7).
 | 16. A banned kind is absent from purchases | R8.29, R8.22 step 1 |
 | 17. Same inputs, same state on every client | Section 6; confirmed by digests (R6.29) |
 | 18. No real person in examples | Examples use slot numbers ("player 0", "player 1") and the placeholder NAME |
+
+### 12.15 The AI's roles
+
+What the AI's placement reads of each kind (R19.10, section 8.12); no battle reads it.
+Every kind has one role, and a role's row depth is the depth of R19.7 at which Medium and Hard first try a pack of it (R19.14).
+
+| Role | Kinds | Row depth |
+| --- | --- | --- |
+| Screen | Chaff | 40 |
+| Front | Sentinel, Bruiser, Dragoon, Berserker, Scout | 110 |
+| Support | Shield | 180 |
+| Line | Striker, Ranger, Skirmisher, Interceptor, Echo, Seeder | 260 |
+| Back | Artillery, Sniper | 400 |
+
+The **fast** kinds are Scout, Skirmisher and Berserker.
+The **long-range** kinds are Ranger, Artillery, Sniper, Interceptor and Echo.
+
+### 12.16 The AI's counter table
+
+What the AI's buying reads of each kind against each kind (R19.16, R19.17); no battle reads it.
+The number is the row kind's against the column kind, in the order of section 12.1: a whole number from -2 to +2, and 0 against itself.
+
+It is filled from `mech-harness balance matrix --seeds 2`, by the row kind's win share W against the column kind: 75 or more gives +2, 60 to 74 gives +1, 41 to 59 gives 0, 26 to 40 gives -1, 25 or less gives -2.
+Package 62 ran it on commit `927f5260`, whose simulation is that of version 0.6.1; the matrix it printed is kept with the project's files as `balance/ai-counter-table-2026-12-21/matrix.md`.
+A balance change runs the matrix again and changes the table with it (`context/balance/README.md`).
+
+| | Str | Sen | Ran | Sco | Bru | Art | Cha | Sni | Ski | Dra | Ber | Shi | Int | Ech | See |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Striker | 0 | +2 | 0 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 |
+| Sentinel | -2 | 0 | -2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 | -2 | +2 | +2 | +2 | +2 |
+| Ranger | 0 | +2 | 0 | -2 | +2 | -2 | -2 | +2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 |
+| Scout | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 | +2 |
+| Bruiser | -2 | +2 | -2 | -2 | 0 | +2 | +2 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 |
+| Artillery | +2 | -2 | +2 | -2 | -2 | 0 | -2 | -2 | 0 | -2 | -2 | -2 | -2 | +2 | +2 |
+| Chaff | +2 | -2 | +2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 |
+| Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 |
+| Skirmisher | +2 | -2 | +2 | 0 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | +2 | +2 |
+| Dragoon | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 |
+| Berserker | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 |
+| Shield | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | +2 |
+| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 |
+| Echo | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | 0 | +2 |
+| Seeder | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | 0 |
 
 ## 13. Dev tools, logging and test environment
 
@@ -3107,9 +3235,9 @@ Its fields, in order, with the encodings of section 7.2:
 1. `game_version`: text.
 2. `match_id`: 16 bytes.
 3. `layout`: `u8`.
-4. `settings`: `walls` (`u8`), `draft_ban` (yes/no), `ai_builder` (`u8`), then the settings of section 4.4, as in `Lobby` (A142), `starting_gold` included (R17.13).
+4. `settings`: `walls` (`u8`), `draft_ban` (yes/no), then the settings of section 4.4, as in `Lobby` (A142), `starting_gold` included (R17.13).
 5. `walls_in_use`: `u8`, the wall layout 1 to 5, or 0 for none.
-6. `seats`: a list of `slot` (`u8`), `team` (`u8`), `kind` (`u8`: 0 person, 1 AI), `colour` (`u8`), `builder` (`u8`: for an AI seat the builder it used, 0 random or 1 counter-picking; 0 for a person), `name` (text: the name the match showed for the seat, at most 24 characters; A133).
+6. `seats`: a list of `slot` (`u8`), `team` (`u8`), `kind` (`u8`: 0 person, 1 AI), `colour` (`u8`), `builder` (`u8`: for an AI seat the level it played at by the numbers of R19.1, 0 the random builder, which only the harness writes, 1 Easy, 2 Medium or 3 Hard; 0 for a person), `name` (text: the name the match showed for the seat, at most 24 characters; A133).
 7. `bans`: a list in slot order, empty when draft/ban is off or the match ended before the bans were revealed, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string: the ban list as it was revealed).
 8. `rounds`: a list of rounds, each: `round` (`u32`); `plans`: a list, in slot order, of `slot` (`u8`), `nonce` (32 bytes), `plan` (byte string, as it was revealed, valid or not; a build plan carries its `levels`, R8.21), with one item per player who revealed; `attempts`: a list of `attempt` (`u8`), `final_tick` (`u32`), `digest` (16 bytes, the local final digest), `status` (`u8`: 1 verified, 2 not verified, 3 not confirmed, 4 not finished).
    A round gets its entry when every `Reveal` of it is in; a round that ended earlier has none.
@@ -3122,10 +3250,10 @@ Its fields, in order, with the encodings of section 7.2:
    With `reason` 5 (both plans invalid), `out_slot` is 255 and `out_reason` 0.
 
 A match file contains every input of the match, so replaying it reproduces every battle (DV4); section 16.9 adds each round's `pairs`, each attempt's `out` and `out_at_end`, which a file of any mode holds (A134).
-An AI seat's nonces and plans are stored like a person's; a replay also produces them again from R8.31, with the seat's `builder`, and compares.
+An AI seat's nonces and plans are stored like a person's; a replay also produces them again from R8.31, at the level of the seat's `builder` and with the opponent that level reads (R19.5), and compares.
 Of personal information it holds only each seat's display name (A133): no chat and no addresses.
 A copy of a match file inside a mismatch report (section 13.4) or a feedback file (section 13.10) has every seat's `name` emptied.
-Reading a match file refuses one that breaks a range or a rule of the list above: an empty seat, a builder for a person, bans or plans out of slot order, an attempt above 1, a `digest` that is not zero with `status` 4, or a break of the rules of field 9; an `outcome` of 1 with `winner_team` 255 is not refused.
+Reading a match file refuses one that breaks a range or a rule of the list above: an empty seat, a builder for a person, a builder of 4 or above, bans or plans out of slot order, an attempt above 1, a `digest` that is not zero with `status` 4, or a break of the rules of field 9; an `outcome` of 1 with `winner_team` 255 is not refused.
 
 **Replaying in the game.** `mech-game --replay FILE` opens the file and shows its battles on the Battle screen, in order, one per round (the attempt that counted, or the last one).
 A replay is started from the Replays screen (section 10.16) or with `--replay`.
@@ -3202,7 +3330,7 @@ A headless command-line program (DV1, DV4):
   `mech-harness scenario --list` prints their names, one per line.
 - `mech-harness play --seed N --rounds R --builder A --builder B --out FILE`: plays an offline match between two AI players on the `duel` layout, walls random, without draft/ban, until it is decided or R rounds were played, and writes its match file.
   With no person in the match the battles run at 1x and each Result screen ends in the same update (Q91).
-  A and B are `random` or `counter`, for slot 0 and slot 1 (this is the one case where two seats have different builders; the file's `ai_builder` setting then holds A).
+  A and B are `random`, `easy`, `medium` or `hard`, for slot 0 and slot 1, each written as its seat's `builder` in the file (section 13.3); `counter` is no longer understood (R19.1).
   Everything follows from N: the random source handed to `session` is a generator of section 6.4 seeded with N, giving each of its values as 8 bytes, little-endian; `session` draws the match ID first (16 bytes), then in each round the nonces in slot order (32 bytes each).
   The options come in any order, each once, and `--builder` exactly twice, the first for slot 0; `--rounds 0` is an argument not understood.
   `--starting-gold G` may be given once: it sets the Starting gold setting (R17.13) to G, which is 0, 100 or 200, and any other value is an argument not understood; without it the setting is 100, the value a lobby starts at.
@@ -3783,7 +3911,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   Section 12.4 gains "Points that win a free-for-all: 3,000".
 - **The AI.** R8.34 places a pack along the zone's longer side and near the middle of its shorter side: in it, read "x" as the coordinate along the shorter side and "y" as the one along the longer side.
   For the duel, whose zones are longer along y, this is R8.34 unchanged.
-  The counter-picking builder of R8.33 counts as "the opposing army" every unit of every other team at the start of the last battle that counted.
+  The opponent an AI reads in a free-for-all is R19.5's: every other player who is not out for the kinds, and the facing seat alone for positions.
 
 ### 16.3 Round robin
 
@@ -3817,7 +3945,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   A round is verified only when every board is verified; if any board is not verified, the round is not verified (R7.12) and every board is fought again as attempt 1; no round is "not confirmed": a player gone before their `last` digest of every board arrived forfeits at once (R7.13).
   LP changes are applied, all at once, only when the round is verified.
 - **Statistics.** Each pack's statistics come from the board it fought on (section 8.8).
-- **The AI.** The counter-picking builder of R8.33 counts as "the opposing army" the units it fought in the last battle that counted, a copy's included.
+- **The AI.** The opponent an AI reads in a round robin is R19.5's: the player this round's pairs give it, or the player whose army it will fight a copy of.
 
 ### 16.4 AI players in an online match
 
@@ -3833,7 +3961,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   The AIs of a match against the AI with no network, a duel's included, are named the same way, in slot order, so a duel's AI is Anvil unless the player's name is Anvil (A136).
   The name is written in the match file as any seat's is, so the Replays screen and the replay name the AI (section 10.16).
 - **Against the AI, offline.** "Play against the AI" offers the three layouts.
-  In a free-for-all the player has three AI opponents, and in a round robin seven; the host's AI builder applies to all of them.
+  In a free-for-all the player has three AI opponents, and in a round robin seven; each plays at its seat's level (R19.2), which is Medium for every AI seat until package 63 builds the lobby's control.
   The player changes the layout there as a host does (section 16.5); every seat but the player's is then an AI again, each taking the lowest free colour in slot order.
 
 ### 16.5 Changes to the protocol
@@ -3964,7 +4092,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
     A round with a plan that is not valid has its `forfeit` and `pairs` lines, and then the attempts the file holds for it, fought without that player (R7.11).
     Then, for each attempt, every board in board order, one after another: its digests as lines `digest ROUND ATTEMPT TICK HEX BOARD` and its result as a line `result ROUND ATTEMPT OUTCOME WINNER_TEAM BOARD`, with no life points; and after the last board one line `round ROUND ATTEMPT TICK HEX LP...`: the tick on which the last board ended, the round's digest as the match file holds it, and every player's life points after the round in slot order.
     An attempt with `status` 4 has every board run to the tick the file records, or to its end if that comes first, and gets `digest` lines and no `result` or `round` line.
-    `verify` compares the tick and digest of each `round` line with the file's attempt, and each AI seat's plan as section 13.5 says, the counter-picking builder knowing the battle of its own board (section 16.3).
+    `verify` compares the tick and digest of each `round` line with the file's attempt, and each AI seat's plan as section 13.5 says, each AI reading the opponent of R19.5 from the round's pairs (section 16.3).
     Where the file's reason is `lp`, the replayed life points are judged with the players of `out_at_end` out.
     Before that, `verify` reports as a difference every player the replay itself has out that `out_at_end` does not list.
 - **Replaying in the game (13.3).** A replay of a free-for-all shows the points it works out, on the standings and the Result screen.
@@ -4502,6 +4630,12 @@ Package 64 reports what the levels do with them (section 19.8), and a change to 
 Nothing here changes the simulation: an AI's plan is an input like any player's, and it passes R8.22 as before.
 
 **Readings for treemom to confirm.** Where her answers left a point open, this section says "our reading" and the pull request lists them.
+
+**Moved by package 62.** R19.1 and R19.4 to R19.21 (sections 19.2 to 19.6) now live in section 8.12 under their own numbers, with the readings package 62 made while building them (P62.2 to P62.9); the roles of R19.10 in section 12.15 and the counter table of R19.16 in section 12.16; the seat's `level`, the settings without `ai_builder` and the protocol version in sections 4.4 and 7.2; the match file's `settings` and `builder` in section 13.3; `play --builder`'s four names in section 13.5; where this section and those differ, they hold.
+The protocol version is 6, not the 5 that R19.3 names, which `SetName` had taken (P62.1).
+The setting "AI builder" is gone from sections 4.4 and 10.3, and its key from section 12.11.
+Still here for package 63: the level on each AI seat in the lobby and how the host changes it, `ai_level` in the settings file with its version, a rematch keeping each level (R19.2), and the wording of sections 10.3 and 16.4; until it is built, every AI seat a lobby makes plays at Medium.
+Still here for package 64: `mech-harness ladder` (section 19.7).
 
 ### 19.1 The levels and where they are chosen
 
