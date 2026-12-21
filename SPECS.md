@@ -1745,12 +1745,17 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   A target that is a unit of no placed pack does not occur on the Build screen.
   The Battle screen draws no focus lines.
   No health bars are drawn on the Build screen, whatever the Health bars setting, since every planned unit is at full health; they show in battle only (Q209).
-- Level marks (UI19, A188): every unit of a pack of level 2 or more, any player's, shows the pack's level above it as the level diamonds of section 12.9, which repeat the info box's.
+- Level marks (UI19, A188): the label above a pack's box carries the pack's level after its name and round, for every player's packs.
+  A pack of level 2 to 5 shows one small filled diamond for each level, in the text colour, as "Chaff · R1" followed by three diamonds at level 3; these repeat the info box's diamonds (A171).
+  From level 6 the label reads "Chaff · R1 · Lv 6" and carries no diamonds, as the info box draws none; at level 1 it carries nothing.
   An own pack shows the level it has with the levels bought this round, as the info box does (Q139); another player's pack the level it had in the last battle.
-  Every unit of an own pack that can level (R17.10), counting the levels bought this round, shows the level-up arrow of section 12.9 above it while the player plans, and no longer once the plan is locked in.
+  The label of an own pack of an earlier round that can level (R17.10), counting the levels bought this round, ends in the level-up arrow while the player plans, and no longer once the plan is locked in.
+  The level-up arrow points up and is 9 points wide and 10 high, in the success colour: its head is a triangle over its whole width and its upper half, and its shaft, below, is a third of its width.
   The arrow does not wait for the gold: it says that the experience is there, and Level up in the info box says whether the level can be paid.
   Another player's packs show no arrow.
-  The marks are drawn over the units of every pack and under the range circles and the focus lines.
+  A diamond is 6 points wide and high, the diamonds a quarter of a diamond apart; the diamonds and the arrow each stand 4 points after what is before them, and they count in the label's width, so labels still never overlap (A157).
+  The diamonds and the arrow differ by shape and by place, so neither relies on colour.
+  The Build screen draws no level marks over the units themselves: over every unit of a pack of small units they cover the units and each other at the usual zoom, as the first build of A188 showed; over units they show in battle only (section 10.6).
 - A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in, at the right end.
   While the grid is shown, Grid looks pressed in and carries the tick of section 10.1 (Q128, Q294).
   The hint line is one line of small muted text between Sell and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
@@ -2641,15 +2646,13 @@ Each mark is twice as wide and twice as high as the bar is high, so never less t
 The marks are part of the health bar: they are drawn when the bar is, by the Health bars setting.
 With the setting at Impaired the bar is drawn for a unit whose HP is below its maximum, whose `poison_stacks` is above 0 or whose `burn_ticks` is above 0, so a poisoned or burning unit always shows its bar and its mark, also at full HP, as a Berserker that Lifesteal healed to full can be (A169).
 A frozen unit, whose `frozen_ticks` is above 0, shows its bar the same way: a reading of A169, "statuses should also reveal the health bar", made by package 53, for treemom to confirm.
-A unit of level 2 or more shows its level above it, on the Build screen and in battle (A188): a row of filled level diamonds, one for each level, up to level 5.
-A level diamond is 2 r / 5 wide and as high, never less than 5 pixels; the diamonds stand side by side, corner to corner, so five are as wide as the health bar.
-The row is upright on the screen and centred over the unit, its lowest corners one health bar's height above the top of the health bar's place, whether or not the bar is drawn.
-A unit of level 6 or more shows one level diamond and, to its right, its level as a number in the digit shapes of section 13.7, the two centred over the unit together, the number standing on the line of the diamond's lowest corner: a longer row cannot be counted at a glance (section 10.5).
-A level diamond is in the light marks colour and stands on a diamond in the ink colour that is 1 pixel larger all round, so it shows on the ground and on another unit alike; the digits are in the light marks colour.
+A unit of level 2 or more shows its level above it in battle (A188): a row of filled level diamonds, one for each level, up to level 5.
+A level diamond is 2 r / 5 wide and as high, never less than 2 pixels; the diamonds stand side by side, corner to corner, so five are as wide as the health bar.
+The row is upright on the screen and centred over the unit, its lowest corners 2 pixels above the top of the health bar's place, whether or not the bar is drawn.
+A unit of level 6 or more shows five level diamonds and a line over them: as wide as the row, a quarter of a diamond high and never less than 1 pixel, and as far above the diamonds' top.
+The diamonds and the line are in the light marks colour; a level diamond 4 pixels wide or more stands on a diamond in the ink colour that is 1 pixel larger all round, so it shows on the ground and on another unit alike.
 A unit of level 1 shows no level diamond, and so does a unit spawned by Scavenge, whose level is 1 (R17.7).
-The level-up arrow of the Build screen (section 10.5) points up and is 4 r / 5 wide and as high, never less than 9 pixels: its head is a triangle over its whole width and its upper half, and its shaft, below, is a third of its width.
-It is in the success colour (section 12.12) on the same edge in the ink colour, upright on the screen and centred over the unit; its foot is one health bar's height above the top of the unit's level diamonds or number, and for a unit of level 1 where the lowest corners of the diamonds would be.
-The diamonds and the arrow differ by shape and by place, so neither relies on colour.
+On the Build screen a pack's level stands in its label, not over its units (section 10.5).
 A splash ring is drawn at the splash radius for 300 ms; a death mark, an X of the unit's size in the colour `#A9B4C2`, for 600 ms.
 A damage number rises by 12 points during its 0.6 s and fades over the last 0.2 s.
 Projectiles, in world units and never smaller than 2 pixels: a bullet is a dot of radius 2, a laser a line 12 long and 1.5 wide along its direction, a rocket a diamond 8 long and 4 wide.
@@ -2871,14 +2874,14 @@ The mockups (section 15) may change these colours through a change to this table
 | Walls | `#6B7686` | a wall's fill (3.6 : 1 on the ground) |
 | Deploy-zone line | `#8FA3B8` | the centre line and the outline of the local player's deploy zone (6.4 : 1 on the ground) |
 | Grid | `#262B33` | the Build screen's optional grid (section 10.5) |
-| Light marks | `#E8ECF1` | health bars, level diamonds (section 12.9), splash rings, the arc of a barrier's HP, the cross on packs dragged onto an invalid spot, the edge of a wall, range circles (sections 10.5 and 10.6), and the debug views' unit IDs and hit discs |
+| Light marks | `#E8ECF1` | health bars, the level diamonds of a battle (section 12.9), splash rings, the arc of a barrier's HP, the cross on packs dragged onto an invalid spot, the edge of a wall, range circles (sections 10.5 and 10.6), and the debug views' unit IDs and hit discs |
 | Death mark | `#A9B4C2` | the X where a unit died (section 12.9) |
 | Minimum range | `#FF4D4D` | the outline and see-through fill of the ground within a unit's minimum range, where it cannot fire (sections 10.5 and 10.6; A128) |
 | Debug: reachable cell | `#5AB0FF` | a cell of the distance field view (section 13.7) that a path reaches, more opaque the nearer it is to a source |
 | Debug: unreached cell | `#FF5C8A` | a cell of the distance field view that no path reaches, or a blocked one |
 | Debug: uniform grid | `#E8B84A` | the uniform grid view (section 13.7) |
 
-Three theme colours are drawn in the world, and `game` hands them to `render` with each frame of the Build screen, so each is said once, in the theme: the success colour and the warning colour of the packs (section 10.5), the success colour being the level-up arrow's too (section 12.9; A188), and the focus ring colour `#FFD23F` of the selection's corner brackets, as the mockups draw them (Q212).
+Three theme colours are drawn in the world, and `game` hands them to `render` with each frame of the Build screen, so each is said once, in the theme: the success colour and the warning colour of the packs (section 10.5), and the focus ring colour `#FFD23F` of the selection's corner brackets, as the mockups draw them (Q212).
 A wall is drawn as the mockups draw it (Q208): filled in the wall colour, crossed by diagonal lines in the ground colour, 2 pixels wide and 12 pixels apart along the screen's x, and edged by a line one pixel wide in the light colour.
 Outside the arena the view shows the colour of that row, with the arena's edge line along the boundary, on every screen that shows the arena (Q207).
 
