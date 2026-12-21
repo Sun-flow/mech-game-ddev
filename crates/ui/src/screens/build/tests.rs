@@ -715,9 +715,10 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 68 texts that stand alone, three numerals, a name and an effect per
-    // tech, 13 effects of a later level and 24 pairs of letters.
-    assert_eq!(TEXT.len(), 68 + 3 + 2 * 39 + 13 + 24);
+    // 69 texts that stand alone, the label of a pack from level 6 the
+    // newest (A188), three numerals, a name and an effect per tech, 13
+    // effects of a later level and 24 pairs of letters.
+    assert_eq!(TEXT.len(), 69 + 3 + 2 * 39 + 13 + 24);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -3460,4 +3461,106 @@ fn q300_the_build_timer_warns_in_its_last_10_seconds() {
     let harness = started(|driver| driver.timer_left_ms = None);
     assert!(harness.query_by_label("Build time").is_none());
     assert!(warning_signs(&harness).is_empty());
+}
+
+/// The level mark of the pack of `kind` on the field of `state`, with the
+/// plan buying `levels`, in `stage`.
+fn level_mark_of(
+    state: &MatchState,
+    levels: Vec<sim::UnitId>,
+    stage: BuildStage,
+    kind: UnitKind,
+) -> LevelMark {
+    let plan = sim::RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+        levels,
+    };
+    let view = match_view(state, &plan, stage, false);
+    let Place::Match(in_match) = &view.place else {
+        panic!("a match");
+    };
+    let PhaseView::Build(phase) = &in_match.phase else {
+        panic!("the build phase");
+    };
+    let build = Build::new(in_match, phase);
+    let pack = build
+        .packs
+        .iter()
+        .find(|pack| pack.kind == kind)
+        .expect("a pack of the kind");
+    build.level_mark(pack)
+}
+
+/// Section 10.5, "Level marks" (A188): a pack's label carries one diamond
+/// for each level from level 2 to 5, any player's pack; from level 6 it
+/// says "Lv N" instead, and at level 1 it carries nothing.
+#[test]
+fn a188_a_packs_label_carries_its_level() {
+    let mut state = match_state();
+    let mark =
+        |state: &MatchState, kind| level_mark_of(state, Vec::new(), BuildStage::Planning, kind);
+    assert_eq!(mark(&state, UnitKind::Striker).diamonds(), 0);
+    state.players[0].packs[0].level = 2;
+    state.players[1].packs[0].level = 5;
+    assert_eq!(mark(&state, UnitKind::Striker).diamonds(), 2);
+    assert_eq!(mark(&state, UnitKind::Artillery).diamonds(), 5);
+    state.players[1].packs[0].level = 6;
+    assert_eq!(mark(&state, UnitKind::Artillery).diamonds(), 0);
+    assert_eq!(field_label(UnitKind::Striker, 2, 1), "Strikers · R2");
+    assert_eq!(field_label(UnitKind::Striker, 2, 5), "Strikers · R2");
+    assert_eq!(field_label(UnitKind::Striker, 2, 6), "Strikers · R2 · Lv 6");
+    assert_eq!(
+        field_label(UnitKind::Artillery, 12, 14),
+        "Artillery · R12 · Lv 14"
+    );
+}
+
+/// Section 10.5, "Level marks" (A188): the label of an own pack that can
+/// level (R17.10: 1,440 for Strikers at level 1) ends in the level-up
+/// arrow while the player plans, whatever their gold; not once the plan is
+/// locked in, and never on another player's pack.
+#[test]
+fn a188_the_label_of_an_own_pack_that_can_level_carries_the_arrow() {
+    let mut state = match_state();
+    let mark = |state: &MatchState, stage, kind| level_mark_of(state, Vec::new(), stage, kind);
+    state.players[0].packs[0].xp = 1_439;
+    assert!(!mark(&state, BuildStage::Planning, UnitKind::Striker).can_level);
+    state.players[0].packs[0].xp = 1_440;
+    state.players[0].gold = 0;
+    assert!(mark(&state, BuildStage::Planning, UnitKind::Striker).can_level);
+    assert!(!mark(&state, BuildStage::LockedIn, UnitKind::Striker).can_level);
+    // The Rangers have no experience; the opponent's Artillery has plenty.
+    assert!(!mark(&state, BuildStage::Planning, UnitKind::Ranger).can_level);
+    state.players[1].packs[0].xp = u32::MAX;
+    assert!(!mark(&state, BuildStage::Planning, UnitKind::Artillery).can_level);
+}
+
+/// Section 10.5, "Level marks" (A188; Q139): an own pack's label counts
+/// the levels bought this round: with the experience of one level, buying
+/// it leaves level 2 and no arrow; with that of two (1,440 and 5,760), the
+/// arrow stays after the first.
+#[test]
+fn a188_a_label_counts_the_levels_bought_this_round() {
+    let mut state = match_state();
+    let bought = vec![sim::UnitId(STRIKERS.0)];
+    state.players[0].packs[0].xp = 1_440;
+    let one = level_mark_of(
+        &state,
+        bought.clone(),
+        BuildStage::Planning,
+        UnitKind::Striker,
+    );
+    assert_eq!((one.level, one.can_level), (2, false));
+    state.players[0].packs[0].xp = 1_440 + 5_760;
+    let two = level_mark_of(&state, bought, BuildStage::Planning, UnitKind::Striker);
+    assert_eq!((two.level, two.can_level), (2, true));
+    // Another player's plan is not known: their pack shows the level it had.
+    let other = level_mark_of(
+        &state,
+        vec![sim::UnitId(STRIKERS.0)],
+        BuildStage::Planning,
+        UnitKind::Artillery,
+    );
+    assert_eq!(other.level, 1);
 }

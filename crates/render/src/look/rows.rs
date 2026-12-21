@@ -48,6 +48,8 @@ static PROPORTIONS: Proportions = Proportions {
     health_bar_min_px: 3.0,
     health_bar_gap: 1.0 / 2.0,
     status_mark: 2.0,
+    level_outline: [1.0 / 4.0, 5.0 / 16.0, 3.0 / 8.0],
+    level_outline_min_px: 2.0,
     splash_ring_ms: 300,
     death_mark_ms: 600,
     hit_flash_ms: 100,
@@ -83,6 +85,9 @@ static WORLD_COLOURS: WorldColours = WorldColours {
     deploy_zone_line: Rgb::hex(0x8FA3B8),
     death_mark: Rgb::hex(0xA9B4C2),
     min_range: Rgb::hex(0xFF4D4D),
+    level_silver: Rgb::hex(0xB8C2CF),
+    level_gold: Rgb::hex(0xFFE680),
+    level_ruby: Rgb::hex(0xE8274B),
     pattern_ink: Rgb::hex(0x14171C),
 };
 
