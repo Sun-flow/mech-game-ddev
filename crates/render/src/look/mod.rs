@@ -159,6 +159,20 @@ pub struct Proportions {
     /// The width and the height of the poison mark and of the burn mark at
     /// the ends of the health bar, in heights of the bar: 2.
     pub status_mark: f32,
+    /// A level diamond's width and height, in r: 2/5, so five are as wide
+    /// as the health bar (A188).
+    pub level_diamond: f32,
+    /// A level diamond is never less than this many pixels wide: 5.
+    pub level_diamond_min_px: f32,
+    /// The level-up arrow's width and height, in r: 4/5.
+    pub level_arrow: f32,
+    /// The level-up arrow is never less than this many pixels wide: 9.
+    pub level_arrow_min_px: f32,
+    /// The width of the arrow's shaft, in widths of the arrow: 1/3.
+    pub level_arrow_shaft: f32,
+    /// How far the ink under a level diamond and under the level-up arrow
+    /// reaches beyond it, in pixels: 1.
+    pub level_edge_px: f32,
     /// How long a splash ring is drawn, in milliseconds: 300.
     pub splash_ring_ms: u32,
     /// How long a death mark is drawn, in milliseconds: 600.

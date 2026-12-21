@@ -37,6 +37,28 @@ pub fn can_level(placed: &PlacedPack) -> bool {
     u64::from(placed.xp) >= level_threshold(placed.kind, placed.level)
 }
 
+/// R8.22, the step between 4 and 5, for one pack: the level and the
+/// experience of the pack `named`, of `kind`, at `level` with `xp`, after
+/// the entries of `levels` that name it, each taking its threshold from
+/// the experience and adding 1 to the level. It is what a screen shows for
+/// an own pack while the plan is a draft (Q139), and it checks nothing: an
+/// entry the pack has not the experience for leaves it with none.
+pub fn after_levels(
+    kind: UnitKind,
+    level: u32,
+    xp: u32,
+    named: UnitId,
+    levels: &[UnitId],
+) -> (u32, u64) {
+    let bought = levels.iter().filter(|&&each| each == named);
+    bought.fold((level, u64::from(xp)), |(level, xp), _| {
+        (
+            level.saturating_add(1),
+            xp.saturating_sub(level_threshold(kind, level)),
+        )
+    })
+}
+
 /// A pack of an earlier round after the levels a plan buys for it.
 pub(super) struct LevelledPack {
     /// Its place in the player's placed packs.
@@ -223,6 +245,22 @@ mod tests {
         let placed = state.players[0].packs[0];
         assert_eq!((placed.level, placed.xp), (1, 0));
         assert!(!can_level(&placed));
+    }
+
+    /// R8.22 and Q139: a pack after the levels a plan names for it: each
+    /// takes its threshold, 1,440 and then 5,760 for Strikers, and entries
+    /// naming other packs do not count.
+    #[test]
+    fn r8_22_after_levels_each_entry_takes_its_threshold_and_adds_a_level() {
+        use super::after_levels;
+        let (own, other) = (UnitId(7), UnitId(9));
+        let after = |xp, levels: &[UnitId]| after_levels(UnitKind::Striker, 1, xp, own, levels);
+        assert_eq!(after(1_500, &[]), (1, 1_500));
+        assert_eq!(after(1_500, &[other]), (1, 1_500));
+        assert_eq!(after(1_500, &[own]), (2, 60));
+        assert_eq!(after(7_300, &[own, other, own]), (3, 100));
+        // It checks nothing: a level the pack cannot pay leaves it none.
+        assert_eq!(after(100, &[own]), (2, 0));
     }
 
     #[test]

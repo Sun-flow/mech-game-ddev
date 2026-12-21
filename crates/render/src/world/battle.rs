@@ -6,6 +6,7 @@ use settings::{HealthBars, InterfaceSettings};
 use sim::{DelayedBlast, EffectiveStats, Ground, Projectile, ProjectileKind, Unit, UnitId};
 
 use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
+use super::level_marks::paint_level;
 use super::memory::{MarkKind, Memory};
 use super::planning::{paint_min_range, paint_range_circles};
 use super::unit_look::{UnitAt, UnitLooks, paint_unit, team_paint};
@@ -184,6 +185,11 @@ pub(super) fn paint(
                 paint_health_bar(canvas, drawn, stats);
             }
         }
+    }
+    // Section 10.6 (A188): a unit's level, with or without a health bar.
+    for drawn in units {
+        let level = u32::from(drawn.unit.level);
+        paint_level(canvas, drawn.unit.kind, drawn.centre, level);
     }
 }
 

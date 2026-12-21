@@ -128,6 +128,17 @@ fn section_12_9_the_proportions_and_times() {
         health_bar_gap: 1.0 / 2.0,
         // "Each mark is twice as wide and twice as high as the bar is high".
         status_mark: 2.0,
+        // "A level diamond is 2 r / 5 wide and as high, never less than 5
+        // pixels".
+        level_diamond: 2.0 / 5.0,
+        level_diamond_min_px: 5.0,
+        // "4 r / 5 wide and as high, never less than 9 pixels ... its
+        // shaft, below, is a third of its width".
+        level_arrow: 4.0 / 5.0,
+        level_arrow_min_px: 9.0,
+        level_arrow_shaft: 1.0 / 3.0,
+        // "a diamond in the ink colour that is 1 pixel larger all round".
+        level_edge_px: 1.0,
         splash_ring_ms: 300,
         death_mark_ms: 600,
         // Section 10.6: "a unit's fill lightens for 100 ms when it is hit".

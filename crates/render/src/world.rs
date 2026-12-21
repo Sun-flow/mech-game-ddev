@@ -21,6 +21,7 @@ mod clip;
 mod debug;
 mod digits;
 mod gpu;
+mod level_marks;
 mod memory;
 mod paint;
 mod planning;

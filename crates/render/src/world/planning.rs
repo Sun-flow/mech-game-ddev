@@ -6,7 +6,7 @@
 
 use settings::TeamPatterns;
 use sim::data::layout;
-use sim::rules::pack_box;
+use sim::rules::{after_levels, level_threshold, pack_box};
 use sim::state::pack_unit_positions;
 use sim::{
     FirstTarget, MatchState, OwnedTech, PackId, PlacedPack, Slot, Tech, UnitId, UnitKind, Vec2,
@@ -16,6 +16,7 @@ use super::canvas::fx;
 
 use super::arena::ArenaPlan;
 use super::canvas::{Bounds, Canvas, Dash, Rgba, ScreenBox, add, direction, point, sub};
+use super::level_marks::{paint_level, paint_level_up};
 use super::memory::Memory;
 use super::unit_look::{UnitAt, UnitLooks, UnitPaint, paint_unit, team_paint};
 use crate::frame::{PlanningScene, World};
@@ -90,6 +91,13 @@ struct PackDraw {
     /// centre is turned: its units stand turned about that centre too
     /// (R16.6).
     turned: bool,
+    /// The level its units show (section 10.5, A188): an own pack's with
+    /// the levels the draft buys for it, another player's as the match
+    /// state has it; 1 for a pack of the draft.
+    level: u32,
+    /// Whether its units show the level-up arrow: an own pack that can
+    /// level (R17.10), counting the draft's levels, while the player plans.
+    can_level: bool,
 }
 
 impl PackDraw {
@@ -125,17 +133,25 @@ impl PackDraw {
 /// of earlier rounds by slot, then the draft's.
 fn packs_of(scene: &PlanningScene<'_>) -> Vec<PackDraw> {
     let locked = scene.match_state.players.iter().flat_map(|player| {
-        player.packs.iter().map(|pack| PackDraw {
-            id: PackId(pack.first_unit_id.0),
-            owner: player.slot,
-            kind: pack.kind,
-            centre: pack.centre,
-            rotated: pack.rotated,
-            offset: [0.0, 0.0],
-            style: PackStyle::Plain,
-            turned: scene
-                .board
-                .is_some_and(|board| board.opponent == player.slot),
+        let own = player.slot == scene.owner;
+        let bought: &[UnitId] = if own { &scene.draft.levels } else { &[] };
+        player.packs.iter().map(move |pack| {
+            let (level, xp) =
+                after_levels(pack.kind, pack.level, pack.xp, pack.first_unit_id, bought);
+            PackDraw {
+                id: PackId(pack.first_unit_id.0),
+                owner: player.slot,
+                kind: pack.kind,
+                centre: pack.centre,
+                rotated: pack.rotated,
+                offset: [0.0, 0.0],
+                style: PackStyle::Plain,
+                turned: scene
+                    .board
+                    .is_some_and(|board| board.opponent == player.slot),
+                level,
+                can_level: own && scene.draft_movable && xp >= level_threshold(pack.kind, level),
+            }
         })
     });
     let draft = scene.draft.packs.iter().filter_map(|pack| {
@@ -156,6 +172,8 @@ fn packs_of(scene: &PlanningScene<'_>) -> Vec<PackDraw> {
             offset: drag.map_or([0.0, 0.0], |drag| point(drag.delta)),
             style,
             turned: false,
+            level: 1,
+            can_level: false,
         })
     });
     locked.chain(draft).collect()
@@ -334,6 +352,15 @@ pub(super) fn paint(
         }
         if pack.style == PackStyle::Invalid {
             paint_cross(canvas, screen_box.centre);
+        }
+    }
+    // Section 10.5: the level marks, over the units of every pack.
+    for pack in &packs {
+        for centre in pack.unit_centres() {
+            paint_level(canvas, pack.kind, centre, pack.level);
+            if pack.can_level {
+                paint_level_up(canvas, pack.kind, centre, pack.level, scene.colours.movable);
+            }
         }
     }
     for &(id, range, _) in scene.ranges {

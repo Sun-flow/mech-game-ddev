@@ -15,9 +15,11 @@ use egui::{
 use session::DraftEdit;
 use session::EditRefusal;
 use sim::data::{pack, techs_for, unit_stats};
-use sim::rules::{level_threshold, tech_cost};
+use sim::rules::{after_levels, level_threshold, tech_cost};
 use sim::state::stats_at_level;
-use sim::{Fx, PackId, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
+use sim::{
+    Fx, PackId, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitId, UnitKind, UnitStats,
+};
 
 use super::icons::{self, ICON_POINTS, Stat};
 use super::{Build, FieldPack, State, pack_label, put, texts};
@@ -246,16 +248,12 @@ fn tile_gap() -> f32 {
 /// and for an own pack after the levels this round's plan buys for it, each
 /// taking its threshold (R8.22; Q139).
 fn level_and_xp(build: &Build<'_>, pack: &FieldPack) -> (u32, u64) {
-    let (mut level, mut xp) = (pack.level, u64::from(pack.xp));
-    if pack.owner == build.slot() {
-        for bought in &build.plan().levels {
-            if bought.0 == pack.id.0 {
-                xp = xp.saturating_sub(level_threshold(pack.kind, level));
-                level = level.saturating_add(1);
-            }
-        }
-    }
-    (level, xp)
+    let bought: &[UnitId] = if pack.owner == build.slot() {
+        &build.plan().levels
+    } else {
+        &[]
+    };
+    after_levels(pack.kind, pack.level, pack.xp, UnitId(pack.id.0), bought)
 }
 
 /// The level of `pack` as a unit's `level`.

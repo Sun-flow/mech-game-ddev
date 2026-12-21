@@ -139,7 +139,7 @@ pub struct PlanningBoard {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PlanningColours {
     /// The success colour: the outline and the ground tint of a pack that
-    /// can still be moved.
+    /// can still be moved, and the level-up arrow (section 12.9, A188).
     pub movable: Rgb,
     /// The warning colour: packs dragged over an invalid spot.
     pub invalid: Rgb,
