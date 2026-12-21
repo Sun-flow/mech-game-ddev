@@ -725,20 +725,34 @@ mod tests {
     fn r19_15_eleven_flank_places_are_tried_and_no_more() {
         let ai = field(LayoutId::Duel, 1);
         let mut state = match_on(LayoutId::Duel);
-        // Dragoons, rotated, are 30 along x and 142.5 along y. At x 768
-        // and y 150 and 300 they cover y 78.75 to 371.25: the Scouts'
-        // eleven places, 78 to 278, all overlap; a twelfth would not be
-        // clear before 399.25.
+        // A Dragoon, rotated, is 30 along x and 142.5 along y: at x 768
+        // and y 150 it covers y 78.75 to 221.25. A Sniper at y 255 covers
+        // 245 to 265. Scouts (18 across, and 10 clear) need 28 on either
+        // side of their place: the first nine places, 78 to 238, are not
+        // clear of the Dragoon, and the tenth and eleventh, 258 and 278,
+        // not of the Sniper. The twelfth, 298, is clear from 270 on.
         give(
             &mut state,
             Slot(1),
             &[
                 pack_at(UnitKind::Dragoon, point(768, 150), true),
-                pack_at(UnitKind::Dragoon, point(768, 300), true),
+                pack_at(UnitKind::Sniper, point(768, 255), false),
             ],
         );
+        let taken = board(&state, &[]);
+        for place in 0..11 {
+            let y = 78 + 20 * place;
+            assert!(
+                !taken.is_clear(UnitKind::Scout, point(768, y), false),
+                "place {} at {y}",
+                place + 1
+            );
+        }
+        // The twelfth place is clear, and is not tried: the pack is not
+        // placed on the flank.
+        assert!(taken.is_clear(UnitKind::Scout, point(768, 298), false));
         assert_eq!(
-            flank_place(&ai, board(&state, &[]), UnitKind::Scout, FlankSide::Lower),
+            flank_place(&ai, taken, UnitKind::Scout, FlankSide::Lower),
             None
         );
         // One pack alone covers 78.75 to 221.25: Scouts (18 across, and 10
