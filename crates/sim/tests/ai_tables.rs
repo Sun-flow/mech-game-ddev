@@ -12,7 +12,11 @@ use sim::data::{Role, counter, is_fast, is_long_range, role};
 /// to the next heading.
 fn section(heading: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../SPECS.md");
-    let spec = fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"));
+    // A Windows checkout may end its lines with a carriage return and a line
+    // feed; the headings and rows are looked for with line feeds alone.
+    let spec = fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"))
+        .replace("\r\n", "\n");
     let start = spec
         .find(&format!("\n{heading}\n"))
         .unwrap_or_else(|| panic!("no heading {heading:?}"));
