@@ -1500,10 +1500,10 @@ fn section_12_9_a_unit_of_level_1_has_no_outline() {
     assert_eq!(top_at(&list, [500.0 + side + 0.5, 500.0]), None);
 }
 
-/// Section 12.9: "never less than 1, 1.5 and 2 pixels". Zoomed out to 0.2
-/// pixels per unit the Sentinel's r is 4 pixels, and r / 8, 3 r / 16 and
-/// r / 4 are 0.5, 0.75 and 1, so the outlines are 1, 1.5 and 2 wide: the
-/// square's sides are 2.83 x (4 + width) / 4 from its centre.
+/// Section 12.9: "never less than 1 pixel". Zoomed out to 0.2 pixels per
+/// unit the Sentinel's r is 4 pixels, and r / 8, 3 r / 16 and r / 4 are
+/// 0.5, 0.75 and 1, so each outline is 1 wide: the square's sides are
+/// 2.83 x (4 + 1) / 4 from its centre.
 #[test]
 fn section_12_9_an_outline_is_never_less_than_its_least_width() {
     let colours = world_colours();
@@ -1511,8 +1511,8 @@ fn section_12_9_an_outline_is_never_less_than_its_least_width() {
     let settings = settings();
     for (level, colour, width) in [
         (2, colours.level_silver, 1.0),
-        (3, colours.level_gold, 1.5),
-        (4, colours.level_ruby, 2.0),
+        (3, colours.level_gold, 1.0),
+        (4, colours.level_ruby, 1.0),
     ] {
         let state = sentinel_at_level(level);
         let list = paint_once(&input(

@@ -162,9 +162,8 @@ pub struct Proportions {
     /// How far a level outline reaches beyond the unit's shape, in r, for
     /// silver, gold and ruby: 1/8, 3/16 and 1/4 (A188).
     pub level_outline: [f32; 3],
-    /// A level outline is never less than this many pixels wide, for
-    /// silver, gold and ruby: 1, 1.5 and 2.
-    pub level_outline_min_px: [f32; 3],
+    /// A level outline is never less than this many pixels wide: 1.
+    pub level_outline_min_px: f32,
     /// How long a splash ring is drawn, in milliseconds: 300.
     pub splash_ring_ms: u32,
     /// How long a death mark is drawn, in milliseconds: 600.

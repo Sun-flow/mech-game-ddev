@@ -49,7 +49,7 @@ static PROPORTIONS: Proportions = Proportions {
     health_bar_gap: 1.0 / 2.0,
     status_mark: 2.0,
     level_outline: [1.0 / 8.0, 3.0 / 16.0, 1.0 / 4.0],
-    level_outline_min_px: [1.0, 1.5, 2.0],
+    level_outline_min_px: 1.0,
     splash_ring_ms: 300,
     death_mark_ms: 600,
     hit_flash_ms: 100,

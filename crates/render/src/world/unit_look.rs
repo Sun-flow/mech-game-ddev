@@ -218,7 +218,7 @@ pub(super) fn paint_level_outline(
     if radius_px <= 0.0 {
         return;
     }
-    let width_px = (p.level_outline[step] * radius_px).max(p.level_outline_min_px[step]);
+    let width_px = (p.level_outline[step] * radius_px).max(p.level_outline_min_px);
     let grown = radius * (radius_px + width_px) / radius_px;
     let placement = placement(canvas, unit, grown);
     if !canvas.is_visible(placement.centre, radius_px + width_px) {
