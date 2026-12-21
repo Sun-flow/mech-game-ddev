@@ -118,6 +118,7 @@ pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit
         fire_ticks: 0,
         frost_ticks: 0,
         frozen_ticks: 0,
+        intercepts: 0,
     }
 }
 

@@ -268,27 +268,34 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
             },
             "rocket_intercepted",
         ),
+        (
+            EventKind::InterceptionMissed {
+                unit: UnitId(0x0000_0005),
+            },
+            "interception_missed",
+        ),
     ]
 }
 
 #[test]
 fn section_13_2_event_names() {
     let events = every_event();
-    // 29 events in the table, `pairings` of section 16.9, 4 at the detail
+    // 29 events in the table, `pairings` of section 16.9, 5 at the detail
     // level.
-    assert_eq!(events.len(), 34);
+    assert_eq!(events.len(), 35);
     for (event, name) in events {
         assert_eq!(event.name(), name, "{event:?}");
     }
 }
 
 #[test]
-fn section_13_2_the_last_four_are_detail_events() {
+fn section_13_2_the_last_five_are_detail_events() {
     let detail = [
         "unit_died",
         "unit_spawned",
         "barrier_broken",
         "rocket_intercepted",
+        "interception_missed",
     ];
     for (event, name) in every_event() {
         let expected = if detail.contains(&name) {

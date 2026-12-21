@@ -140,7 +140,7 @@ fn count_per_player(battle: &BattleState, counted: impl Fn(&Unit) -> bool) -> Ve
 }
 
 /// Section 13.2, the detail level: the game event of a tick's presentation
-/// event, for the four that have one.
+/// event, for the five that have one.
 fn detail_event(battle: &BattleState, event: &BattleEvent) -> Option<EventKind> {
     match *event {
         BattleEvent::Died { victim, killer, .. } => Some(EventKind::UnitDied {
@@ -155,6 +155,9 @@ fn detail_event(battle: &BattleState, event: &BattleEvent) -> Option<EventKind> 
         BattleEvent::BarrierBroken { unit } => Some(EventKind::BarrierBroken { unit }),
         BattleEvent::RocketIntercepted { interceptor, .. } => {
             Some(EventKind::RocketIntercepted { unit: interceptor })
+        }
+        BattleEvent::InterceptionMissed { interceptor, .. } => {
+            Some(EventKind::InterceptionMissed { unit: interceptor })
         }
         _ => None,
     }

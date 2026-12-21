@@ -557,6 +557,7 @@ fn projectile(kind: ProjectileKind, pos: [f32; 2], step: [f32; 2]) -> Projectile
         tested: Vec::new(),
         poisons: false,
         burns: false,
+        missed: false,
     }
 }
 

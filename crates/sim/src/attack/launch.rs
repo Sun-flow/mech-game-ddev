@@ -57,6 +57,7 @@ pub(crate) fn create_projectile(
         tested: Vec::new(),
         poisons: state.unit_has_tech(&unit, Tech::Toxin),
         burns: state.unit_has_tech(&unit, Tech::IncendiaryRounds),
+        missed: false,
     };
 
     state.next_projectile_id = state.next_projectile_id.saturating_add(1);
@@ -137,6 +138,7 @@ mod tests {
                 tested: Vec::new(),
                 poisons: false,
                 burns: false,
+                missed: false,
             }
         );
         assert_eq!(state.next_projectile_id, 2);

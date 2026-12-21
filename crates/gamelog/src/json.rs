@@ -235,7 +235,9 @@ fn event_fields(kind: &EventKind) -> Value {
         EventKind::UnitSpawned { unit, kind } => {
             json!({"unit": unit.0, "kind": kind_name(*kind)})
         }
-        EventKind::BarrierBroken { unit } | EventKind::RocketIntercepted { unit } => {
+        EventKind::BarrierBroken { unit }
+        | EventKind::RocketIntercepted { unit }
+        | EventKind::InterceptionMissed { unit } => {
             json!({"unit": unit.0})
         }
     }

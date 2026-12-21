@@ -104,4 +104,14 @@ pub enum BattleEvent {
         /// whose barrier absorbed it.
         end: Vec2,
     },
+    /// An Interceptor shot at a rocket and missed; the rocket flies on
+    /// (R8.7, A186).
+    InterceptionMissed {
+        /// The Interceptor.
+        interceptor: UnitId,
+        /// The rocket.
+        projectile: ProjectileId,
+        /// Where the rocket was.
+        pos: Vec2,
+    },
 }

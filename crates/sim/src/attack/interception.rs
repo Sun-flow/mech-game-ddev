@@ -16,14 +16,24 @@ struct Rocket {
     splash_radius: Fx,
 }
 
-/// Step 5, interception: Interceptors shoot down rockets (R8.7). Each
-/// Interceptor that does is noted in `frame.intercepted` for step 6.
+/// R8.7 with R6.25: the roll's n, of 16,777,216, for a chance of `points`
+/// in 100, rounded to the nearest whole number: 13,421,773 for 80,
+/// 10,066,330 for 60, 6,710,886 for 40 and 3,355,443 for 20.
+fn roll_of(points: u8) -> u32 {
+    ((1_u32 << 24) * u32::from(points) + 50) / 100
+}
+
+/// Step 5, interception: Interceptors shoot at rockets, and shoot them down
+/// or miss (R8.7, A186). Each Interceptor that shoots, hit or miss, is noted
+/// in `frame.intercepted` for step 6.
 pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) {
     // The rockets still in flight, in ID order. Most ticks have none.
+    // A rocket that an Interceptor has missed is through: nobody shoots at
+    // it again.
     let mut rockets: Vec<Rocket> = state
         .projectiles
         .iter()
-        .filter(|projectile| projectile.kind == ProjectileKind::Rocket)
+        .filter(|projectile| projectile.kind == ProjectileKind::Rocket && !projectile.missed)
         .map(|projectile| Rocket {
             id: projectile.id,
             team: projectile.team,
@@ -53,14 +63,41 @@ pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) 
         let Some(nearest) = nearest_rocket(state, &rockets, &interceptor) else {
             continue;
         };
+        // Whichever way the shot goes, the rocket leaves the list: shot
+        // down, or through.
         let rocket = rockets.remove(nearest);
+
+        // It shoots: the cooldown is spent and step 6 is told, hit or miss.
+        pay_cooldown(state, index);
+        frame.intercepted.push(interceptor.id);
+
+        // The chance fades with each rocket it has shot down. At 100 no
+        // value is drawn from the generator.
+        let points = interceptor.interception_chance();
+        let hit = points >= 100 || state.rng.chance(roll_of(points));
+        if !hit {
+            // The rocket flies on and lands as any rocket (R8.8).
+            if let Some(projectile) = state
+                .projectiles
+                .iter_mut()
+                .find(|projectile| projectile.id == rocket.id)
+            {
+                projectile.missed = true;
+            }
+            frame.events.push(BattleEvent::InterceptionMissed {
+                interceptor: interceptor.id,
+                projectile: rocket.id,
+                pos: rocket.pos,
+            });
+            continue;
+        }
 
         // The rocket is removed at once.
         state
             .projectiles
             .retain(|projectile| projectile.id != rocket.id);
-        pay_cooldown(state, index);
-        frame.intercepted.push(interceptor.id);
+        let unit = &mut state.units[index];
+        unit.intercepts = unit.intercepts.saturating_add(1);
         frame.events.push(BattleEvent::RocketIntercepted {
             interceptor: interceptor.id,
             projectile: rocket.id,
@@ -124,7 +161,7 @@ mod tests {
     use super::super::damage::testing::rocket;
     use super::*;
     use crate::data::{ProjectileKind, Tech, UnitKind};
-    use crate::num::{Fx, ProjectileId, TeamId, UnitId, Vec2};
+    use crate::num::{Fx, ProjectileId, Rng, TeamId, UnitId, Vec2};
     use crate::state::{BattleEvent, Death, Unit};
     use crate::testing::{SLOT_1, battle, frame_of, give_techs, point, unit, wall};
 
@@ -565,6 +602,273 @@ mod tests {
         assert_eq!(rocket_ids(&state), vec![2]);
         assert_eq!(frame.intercepted, vec![UnitId(GUARD)]);
         assert_eq!(cooldown(&state, SLOT_1 | 2), Fx::ZERO);
+    }
+
+    /// The generator after `draws` values from `seed`.
+    fn rng_after(seed: u64, draws: u32) -> Rng {
+        let mut rng = Rng::from_seed(seed);
+        for _ in 0..draws {
+            rng.next_u64();
+        }
+        rng
+    }
+
+    /// Seed 1's first value has the top 24 bits 13,616,592 (section 6.4),
+    /// which fails a roll of 80%; seed 2's has 12,838,517, which passes it.
+    const MISSES_AT_80: u64 = 1;
+    const HITS_AT_80: u64 = 2;
+
+    /// The scene with the guard having shot down `count` rockets already and
+    /// the generator seeded with `seed`.
+    fn faded(more: Vec<Unit>, rockets: &[Vec2], count: u16, seed: u64) -> BattleState {
+        let mut state = scene(more, rockets);
+        state.units[0].intercepts = count;
+        state.rng = Rng::from_seed(seed);
+        state
+    }
+
+    #[test]
+    fn r8_7_the_chance_is_100_less_20_for_each_rocket_shot_down_and_never_under_20() {
+        let chance = |count: u16| {
+            let mut guard = guard();
+            guard.intercepts = count;
+            guard.interception_chance()
+        };
+
+        assert_eq!([0, 1, 2, 3, 4, 5].map(chance), [100, 80, 60, 40, 20, 20]);
+        assert_eq!(chance(6), 20);
+        assert_eq!(chance(u16::MAX), 20);
+    }
+
+    #[test]
+    fn r8_7_the_rolls_are_the_chances_as_parts_of_two_to_the_24th_to_the_nearest() {
+        // 16,777,216 x 80 / 100 = 13,421,772.8, and so on.
+        assert_eq!(roll_of(80), 13_421_773);
+        assert_eq!(roll_of(60), 10_066_330);
+        assert_eq!(roll_of(40), 6_710_886);
+        assert_eq!(roll_of(20), 3_355_443);
+    }
+
+    #[test]
+    fn r8_7_at_100_no_value_is_drawn_from_the_generator() {
+        let mut state = faded(Vec::new(), &[point(600, 500)], 0, MISSES_AT_80);
+
+        run(&mut state);
+
+        // It cannot miss, and the generator is where it was.
+        assert!(state.projectiles.is_empty());
+        assert_eq!(state.rng, rng_after(MISSES_AT_80, 0));
+    }
+
+    #[test]
+    fn r8_7_below_100_each_shot_draws_one_value() {
+        for seed in [MISSES_AT_80, HITS_AT_80] {
+            let mut state = faded(Vec::new(), &[point(600, 500)], 1, seed);
+
+            run(&mut state);
+
+            assert_eq!(state.rng, rng_after(seed, 1));
+        }
+    }
+
+    #[test]
+    fn r8_7_a_rocket_shot_down_raises_the_interceptors_count_by_one() {
+        let mut fresh = scene(Vec::new(), &[point(600, 500)]);
+        run(&mut fresh);
+        assert_eq!(fresh.units[0].intercepts, 1);
+        assert_eq!(fresh.units[0].interception_chance(), 80);
+
+        let mut state = faded(Vec::new(), &[point(600, 500)], 1, HITS_AT_80);
+        let frame = run(&mut state);
+
+        assert!(state.projectiles.is_empty());
+        assert_eq!(state.units[0].intercepts, 2);
+        assert_eq!(
+            frame.events,
+            vec![BattleEvent::RocketIntercepted {
+                interceptor: UnitId(GUARD),
+                projectile: ProjectileId(1),
+                pos: point(600, 500),
+            }]
+        );
+    }
+
+    #[test]
+    fn r8_7_the_count_stops_at_its_largest_value() {
+        // Seed 1's third value has the top 24 bits 1,680,253: it passes a
+        // roll of 20%.
+        let mut state = faded(Vec::new(), &[point(600, 500)], u16::MAX, 1);
+        state.rng = rng_after(1, 2);
+
+        run(&mut state);
+
+        assert!(state.projectiles.is_empty());
+        assert_eq!(state.units[0].intercepts, u16::MAX);
+    }
+
+    #[test]
+    fn r8_7_a_miss_spends_the_cooldown_and_marks_the_rocket() {
+        let mut state = faded(Vec::new(), &[point(600, 500)], 1, MISSES_AT_80);
+        let mut expected = state.projectiles[0].clone();
+        expected.missed = true;
+
+        let frame = run(&mut state);
+
+        // The rocket is as it was, but for the mark.
+        assert_eq!(state.projectiles, vec![expected]);
+        // It fired and missed: the cooldown is spent, and step 6 is told.
+        assert_eq!(cooldown(&state, GUARD), INTERVAL);
+        assert_eq!(frame.intercepted, vec![UnitId(GUARD)]);
+        // A miss is not a rocket shot down.
+        assert_eq!(state.units[0].intercepts, 1);
+        assert_eq!(
+            frame.events,
+            vec![BattleEvent::InterceptionMissed {
+                interceptor: UnitId(GUARD),
+                projectile: ProjectileId(1),
+                pos: point(600, 500),
+            }]
+        );
+    }
+
+    #[test]
+    fn r8_7_a_missed_rocket_is_not_tried_again_by_a_second_interceptor() {
+        // The guard misses; the second Interceptor, fresh and free, could
+        // reach the rocket and leaves it alone.
+        let second = unit(2, UnitKind::Interceptor, point(650, 500));
+        let mut state = faded(vec![second], &[point(600, 500)], 1, MISSES_AT_80);
+
+        let frame = run(&mut state);
+
+        assert_eq!(rocket_ids(&state), vec![1]);
+        assert!(state.projectiles[0].missed);
+        assert_eq!(frame.intercepted, vec![UnitId(GUARD)]);
+        assert_eq!(cooldown(&state, 2), Fx::ZERO);
+        assert_eq!(state.unit(UnitId(2)).unwrap().intercepts, 0);
+        assert_eq!(state.rng, rng_after(MISSES_AT_80, 1));
+    }
+
+    #[test]
+    fn r8_7_a_missed_rocket_is_not_tried_again_in_a_later_tick() {
+        // A marked rocket in reach of two free Interceptors, one of them the
+        // one that missed it.
+        let second = unit(2, UnitKind::Interceptor, point(650, 500));
+        let mut state = faded(vec![second], &[point(600, 500)], 1, MISSES_AT_80);
+        state.projectiles[0].missed = true;
+        let before = state.clone();
+
+        let frame = run(&mut state);
+
+        assert_eq!(state, before);
+        assert!(frame.intercepted.is_empty());
+        assert!(frame.events.is_empty());
+    }
+
+    #[test]
+    fn r8_7_an_interceptor_shoots_at_the_nearest_rocket_that_was_not_missed() {
+        // Rocket 1 is nearer and through; rocket 2 is shot down.
+        let mut state = scene(Vec::new(), &[point(550, 500), point(700, 500)]);
+        state.projectiles[0].missed = true;
+
+        run(&mut state);
+
+        assert_eq!(rocket_ids(&state), vec![1]);
+    }
+
+    #[test]
+    fn r8_7_a_missed_rocket_flies_on_and_lands() {
+        // The rocket flies at a Striker of the guard's side, 40 away, 10 a
+        // tick. The guard misses it in the first tick; a second, fresh
+        // Interceptor stands beside its path all the way.
+        let second = unit(2, UnitKind::Interceptor, point(580, 540));
+        let victim = unit(3, UnitKind::Striker, point(560, 500));
+        let mut state = faded(vec![second, victim], &[point(600, 500)], 1, MISSES_AT_80);
+        state.projectiles[0].step = point(-10, 0);
+        let mut frame = frame_of(&state);
+        let mut events = Vec::new();
+
+        for _ in 0..6 {
+            crate::state::step(&mut state, &mut frame);
+            events.extend(frame.events.iter().copied());
+        }
+
+        assert!(state.projectiles.is_empty());
+        assert!(
+            state.unit(UnitId(3)).unwrap().hp < Fx::from_int(600),
+            "the rocket landed on the Striker"
+        );
+        let missed = events
+            .iter()
+            .filter(|event| matches!(event, BattleEvent::InterceptionMissed { .. }))
+            .count();
+        assert_eq!(missed, 1);
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, BattleEvent::RocketIntercepted { .. }))
+        );
+        assert_eq!(state.unit(UnitId(2)).unwrap().intercepts, 0);
+    }
+
+    #[test]
+    fn r8_7_each_interceptor_has_its_own_count() {
+        // The guard has shot down four rockets and shoots at 20%; the second
+        // Interceptor has shot down none and cannot miss. The guard takes
+        // rocket 1 and misses (seed 1's first value fails 20% too); the
+        // second takes rocket 2.
+        let second = unit(2, UnitKind::Interceptor, point(650, 500));
+        let mut state = faded(
+            vec![second],
+            &[point(600, 500), point(600, 540)],
+            4,
+            MISSES_AT_80,
+        );
+
+        run(&mut state);
+
+        assert_eq!(rocket_ids(&state), vec![1]);
+        assert_eq!(state.unit(UnitId(GUARD)).unwrap().intercepts, 4);
+        assert_eq!(state.unit(UnitId(2)).unwrap().intercepts, 1);
+        // Only the guard rolled.
+        assert_eq!(state.rng, rng_after(MISSES_AT_80, 1));
+    }
+
+    #[test]
+    fn r8_7_only_a_rocket_shot_down_bursts_with_flak_burst() {
+        let bystander = unit(SLOT_1 | 2, UnitKind::Chaff, point(610, 500));
+        let mut state = faded(vec![bystander], &[point(600, 500)], 1, MISSES_AT_80);
+        give_techs(&mut state, 0, UnitKind::Interceptor, &[Tech::FlakBurst]);
+
+        let frame = run(&mut state);
+
+        // A miss: the rocket is whole, nobody is hurt and nothing bursts.
+        assert_eq!(rocket_ids(&state), vec![1]);
+        assert_eq!(
+            state.unit(UnitId(SLOT_1 | 2)).unwrap().hp,
+            Fx::from_int(110)
+        );
+        assert!(frame.deaths.is_empty());
+        assert_eq!(frame.events.len(), 1);
+        assert!(matches!(
+            frame.events[0],
+            BattleEvent::InterceptionMissed { .. }
+        ));
+
+        // The same scene with a roll that passes: it bursts.
+        let bystander = unit(SLOT_1 | 2, UnitKind::Chaff, point(610, 500));
+        let mut state = faded(vec![bystander], &[point(600, 500)], 1, HITS_AT_80);
+        give_techs(&mut state, 0, UnitKind::Interceptor, &[Tech::FlakBurst]);
+
+        let frame = run(&mut state);
+
+        assert!(state.projectiles.is_empty());
+        assert!(!state.unit(UnitId(SLOT_1 | 2)).unwrap().alive);
+        assert!(
+            frame
+                .events
+                .iter()
+                .any(|event| matches!(event, BattleEvent::Splash { .. }))
+        );
     }
 
     #[test]

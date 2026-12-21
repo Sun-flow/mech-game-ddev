@@ -1574,6 +1574,10 @@ fn r6_28_a_digest_at_tick_0_every_30th_tick_and_the_final_state() {
         detail("rocket_intercepted"),
         presented(|event| matches!(event, sim::BattleEvent::RocketIntercepted { .. }))
     );
+    assert_eq!(
+        detail("interception_missed"),
+        presented(|event| matches!(event, sim::BattleEvent::InterceptionMissed { .. }))
+    );
 }
 
 // ---------------------------------------------------------------------------

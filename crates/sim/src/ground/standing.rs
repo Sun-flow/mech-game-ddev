@@ -925,6 +925,7 @@ mod tests {
             tested: Vec::new(),
             poisons: false,
             burns: false,
+            missed: false,
         };
         for (frozen_ticks, intercepted) in [(0, true), (1, false)] {
             let mut state = battle(

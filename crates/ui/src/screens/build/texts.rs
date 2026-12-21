@@ -296,7 +296,7 @@ texts! {
         ),
         entry(
             "build.effect.dual_weapon",
-            "In a tick in which it shoots down a rocket it may also attack a unit; the one cooldown covers both.",
+            "In a tick in which it shoots at a rocket it may also attack a unit; the one cooldown covers both.",
         ),
         entry(
             "build.effect.entrench",

@@ -1848,6 +1848,7 @@ fn logged_of_battles_on(table: &Table, client: usize) -> Vec<GameEvent> {
                     | "unit_spawned"
                     | "barrier_broken"
                     | "rocket_intercepted"
+                    | "interception_missed"
                     | "battle_ended"
                     | "round_result"
             )

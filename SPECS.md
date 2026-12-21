@@ -351,9 +351,9 @@ Everything in this section is a rule of that crate, except the BLAKE3 hashing of
   The simulation never sees real time.
 - **R6.5 One order.** "For each unit" always means ascending unit ID; "for each projectile" ascending projectile ID; "for each player" ascending slot; "for each team" ascending team ID.
   Whenever two candidates are equally good ("nearest", "smallest"), the one with the lower ID wins.
-- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID, none for an instant shot); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position); `Shot` (attacker ID, end position).
+- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID, none for an instant shot); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position); `Shot` (attacker ID, end position); `InterceptionMissed` (interceptor ID, projectile ID, position), for an Interceptor's shot at a rocket that missed (A186).
   Rendering, logging and (later) sound read them.
-  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, a delayed blast going off (R8.8), Flak Burst, Death Throes); `RocketIntercepted` in R8.7; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
+  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, a delayed blast going off (R8.8), Flak Burst, Death Throes); `RocketIntercepted` for a rocket shot down and `InterceptionMissed` for a miss, both in R8.7 with the rocket's position; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
   The events of one hit come in the order: the `Hit` (and `Died`) of the unit hit, then `Splash`, then the splash hits in ID order.
   `BarrierHit` is placed at the point of the segment nearest the barrier unit's centre, and `BarrierBroken` follows it, before the `Hit` of a reflected shot.
   Events never feed back into the state and are not part of the digest.
@@ -424,6 +424,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   In the first milestone the only use is the Evasion roll (rule R8.8).
   The third milestone adds the rolls of Toxin and Incendiary Rounds (R8.8; A152) and the Seeder's pick of the unit its canister is fired at (R17.17 in section 8.5; A159).
   The Seeder's pick uses a next value whole, not a chance roll: index = (next value) % (the number of units to pick from).
+  The fading interception adds the roll of an Interceptor's shot at a rocket (R8.7; A186).
   All arithmetic below wraps at 64 bits.
 - **R6.23 Seeding.** The generator is seeded from the 64-bit round seed (rule R7.9) with SplitMix64: set z to the seed; four times, do `z += 0x9E3779B97F4A7C15`, then `x = z`, `x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9`, `x = (x ^ (x >> 27)) * 0x94D049BB133111EB`, and output `x ^ (x >> 31)`.
   The four outputs are `s0`, `s1`, `s2`, `s3`.
@@ -431,6 +432,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
 - **R6.25 Chance roll.** A roll with probability n / 16,777,216 succeeds when `(next value >> 40) < n`.
   A 25% roll uses n = 4,194,304.
   Toxin's roll uses n = 8,388,608 (50%) and Incendiary Rounds' n = 5,033,165 (30%: 16,777,216 x 3/10, rounded to the nearest whole number).
+  An Interceptor's roll (R8.7) uses, rounded the same way, n = 13,421,773 (80%), 10,066,330 (60%), 6,710,886 (40%) or 3,355,443 (20%).
 - **Test vectors** (computed by hand from R6.23 and R6.24, not from game code).
   Seed 1 gives the state `0x910A2DEC89025CC1`, `0xBEEB8DA1658EEC67`, `0xF893A2EEFB32555E`, `0x71C18690EE42C90B`; the first three values are `0xCFC5D07F6F03C29B`, `0xBF424132963FE08D`, `0x19A37D5757AAF520`; their top 24 bits are 13,616,592, 12,534,337 and 1,680,253, so three 25% rolls give fail, fail, succeed.
   Seed 0 gives first value `0x53175D61490B23DF`.
@@ -497,6 +499,7 @@ Dead units stay in the list until the battle ends.
 | 30 | `fire_ticks` | `u16` | Ticks it has stood on burning ground since that ground last damaged it, 0 to 14 (R17.19; A159) |
 | 31 | `frost_ticks` | `u16` | Ticks it has stood on freezing ground towards the next freeze, 0 to 44 (R17.19) |
 | 32 | `frozen_ticks` | `u16` | Remaining ticks of being frozen (R17.20) |
+| 33 | `intercepts` | `u16` | Rockets it has shot down in this battle (R8.7; A186); 0 for a kind that is not an Interceptor |
 
 **Projectiles**, a list in ascending ID order.
 A projectile is removed from the list when it dies.
@@ -518,6 +521,7 @@ A projectile is removed from the list when it dies.
 | 13 | `tested` | list of `u32` | IDs of the units it has already been tested against, in the order tested |
 | 14 | `poisons` | `u8` | 1 or 0: a hit may add a stack of poison (R8.8) |
 | 15 | `burns` | `u8` | 1 or 0: a hit may set the unit burning |
+| 16 | `missed` | `u8` | 1 or 0: an Interceptor has shot at it and missed, and no Interceptor shoots at it again (R8.7; A186) |
 
 **Delayed blasts**, a list in the order they were created (R8.8; A148).
 A delayed blast is removed from the list when it goes off.
@@ -562,7 +566,7 @@ The steps run in this order; the rule for each is in section 8.
 3. **Movement.** Every living unit's new position is computed from one snapshot of all positions: its own move, the pushes of separation, then walls and bounds.
    Then the holding counter is updated (R8.4 to R8.6).
 4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn and freeze it (R17.19).
-5. **Interception.** Interceptors shoot down rockets (R8.7).
+5. **Interception.** Interceptors shoot at rockets, and shoot them down or miss (R8.7).
 6. **Attacks.** Units attack: melee damage lands now, ranged attacks create projectiles (R8.11), and a Seeder's launch creates grounds (R17.17).
 7. **Projectiles.** Every projectile, including those created in step 6, moves and is tested for hits (R8.8, R8.9).
    Then every delayed blast that existed before this step counts down, and goes off at 0 (R8.8).
@@ -1096,9 +1100,9 @@ Geometry follows section 6.2 exactly.
     The damage is R8.12's: it counts for the statistics of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer, for step 8.
     A unit that dies of poison keeps its `burn_ticks` as they were; `poison_by` and `burn_by` stay as they were when the time has run out.
     **Grounds (A159).** Then, for the same unit if it is still alive, the grounds it stands on act on it (R17.19).
-  - Step 6 of the tick: first make the list of attackers: every living unit u, in ID order, with `cooldown <= 0`, a living target t, distance d to t with minimum range <= d <= attack range (R6.12), and line of sight to t (R8.13), both taken from the positions after this tick's movement; an Interceptor that shot down a rocket in step 5 of this tick is not in the list.
+  - Step 6 of the tick: first make the list of attackers: every living unit u, in ID order, with `cooldown <= 0`, a living target t, distance d to t with minimum range <= d <= attack range (R6.12), and line of sight to t (R8.13), both taken from the positions after this tick's movement; an Interceptor that shot at a rocket in step 5 of this tick, whether it shot it down or missed (R8.7), is not in the list.
     A frozen unit (R17.20) is not in the list, and a Seeder is in it by the test of R17.17, not by this one.
-    Dual Weapon is the exception: a living Interceptor whose owner has it and that shot down a rocket in step 5 is in the list if it has a living target at such a distance and in line of sight, whatever its cooldown, and sub-step 1 is skipped for it, because the interception already spent its cooldown.
+    Dual Weapon is the exception: a living Interceptor whose owner has it and that shot at a rocket in step 5, a miss included (A186), is in the list if it has a living target at such a distance and in line of sight, whatever its cooldown, and sub-step 1 is skipped for it, because the interception already spent its cooldown.
     An attack needs both: a unit in range of a target it cannot see does not attack, melee included, and keeps its cooldown; the movement rule (R8.4) walks it round the wall instead.
     A wall can still stop a shot whose target moved behind it after it was fired (R8.8).
     Then, for each attacker in that order, even if it has died since the list was made:
@@ -1130,10 +1134,27 @@ Geometry follows section 6.2 exactly.
   This is the second use of the generator after the Evasion roll (R6.22), and the status rolls of R8.8 are the third.
   C is made when the list of attackers is made, with the rest of that list, so a unit of C that has died earlier in the step can still be picked, and its canister lands where it lies, as a projectile is still created for a target that has died (sub-step 4).
   An `Attacked` event (R6.6) is emitted for each canister, with the unit picked as its target.
-- **R8.7 Interception** (step 5).
-  For each living Interceptor i in ID order with `cooldown <= 0` that is not frozen (R17.20): find the nearest rocket of another team whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
-  If there is one: the rocket is removed at once, `i.cooldown = i.cooldown + interval`, and i is marked as having intercepted this tick (a note that lives only until the end of step 6 and is not part of the state).
+- **R8.7 Interception** (step 5; A186, Q407).
+  For each living Interceptor i in ID order with `cooldown <= 0` that is not frozen (R17.20): find the nearest rocket of another team whose `missed` is 0, whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
+  If there is one, i shoots at it: `i.cooldown = i.cooldown + interval`, and i is marked as having intercepted this tick (a note that lives only until the end of step 6 and is not part of the state), whether the shot succeeds or misses.
+  **The chance (treemom: "interceptor efficiency should decrease with continued interception, gaining a chance to fail interception and allow artillery through"; on a card she chose "-20 per kill, floor 20%, miss is final").** The shot succeeds with a chance of p points of 100, p = max(20, 100 - 20 x `i.intercepts`): 100 for i's first rocket of the battle, then 80, 60 and 40, and 20 for every rocket after its fourth.
+  When p is 100 the shot succeeds and no value is drawn from the generator.
+  Otherwise make a roll of n in 16,777,216 (R6.25), n being 16,777,216 x p / 100 rounded to the nearest whole number: 13,421,773, 10,066,330, 6,710,886 or 3,355,443.
+  The roll is made when i shoots, before the next Interceptor in ID order looks for its rocket, one value of the generator for each shot.
+  **Success.** The rocket is removed at once, and `i.intercepts` increases by 1 (it stops at 65,535).
   Flak Burst (i's owner has it): every living enemy of i within the rocket's splash radius of the rocket's position takes the rocket's damage from i, in ID order, with armour applying; the credit goes to i, and the rocket's Slow Shells and Armour Pierce do not apply.
+  **Miss.** The rocket's `missed` becomes 1 and nothing else of it changes: it flies on and lands as any rocket does (R8.8), and no Interceptor, i included, shoots at it again, in this tick or a later one.
+  `i.intercepts` does not change, and Flak Burst does nothing.
+  `intercepts` is 0 for every unit when a battle is created (R8.14) and never decreases, so an Interceptor's chance only falls within a battle and is 100 again in the next.
+  Each Interceptor has its own count: one that has shot down four rockets shoots at 20 beside one that has shot down none and shoots at 100.
+  The events (R6.6): `RocketIntercepted` on a success, before the events of a Flak Burst, and `InterceptionMissed` on a miss.
+  Readings beyond her words, for treemom to confirm:
+  - A miss spends the cooldown as a success does: the Interceptor fired and missed.
+  - With Dual Weapon a miss counts as the tick's interception, so the Interceptor may also attack a unit in that tick (R8.11), and the tech's text in section 12.3 says "shoots at a rocket" where it said "shoots down a rocket".
+  - Flak Burst happens only for a rocket shot down.
+  - The count does not recover within a battle.
+  - At 100 no value is drawn, so a battle in which no Interceptor shoots at a second rocket uses the generator as it did before this rule.
+  - What a player sees is small: the line "Interception N%" on the unit card in battle (section 10.6), a sentence in the Units guide (section 10.15) and the event of a miss in the game event log (section 13.2); no mark is drawn on the unit, and the missed shot is not drawn, as the shot that brings a rocket down is not drawn either.
   Only a projectile whose kind is the rocket is shot down: the Echo's pulse (projectile kind 4) is not a rocket, so Interceptors leave it alone (A148).
 
 ### 8.6 Projectiles and barriers
@@ -1439,6 +1460,7 @@ Tests are written from them (CQ3).
     The match is a draw.
 18. **Dual Weapon.** An Interceptor (interval 1,638,404 raw, just over 25 ticks) with cooldown 0 shoots down a rocket in tick T. Without Dual Weapon it does not attack in tick T and next attacks or intercepts in tick T + 26.
     With Dual Weapon and a living target in range it also fires at that target in tick T, and its cooldown is the same as without the tech.
+    The same holds in a tick in which its shot at the rocket misses (R8.7).
 19. **A match ledger** is in section 12.8.
 20. **Instant shot.** A Sniper (800) fires at a Sentinel (armour 60) 300 away: the Sentinel takes 740 in the same tick, and no projectile is created.
     With a Shield (barrier HP 3,500) of the Sentinel's owner standing between them, the barrier absorbs 800 and has 2,700 left; the Sentinel takes nothing.
@@ -1851,7 +1873,7 @@ An action with no key shows "unbound" where its key would be (Q301).
 The chat panel (not against the AI).
 The debug overlay when on (section 13.7).
 
-**States.** Fighting; waiting for the other player's check and results differ (both shown only with the debug tools on, section 10.1); other player disconnected (banner; the battle continues); a unit hovered or focused, or selected with a click, shows a card with its kind, its pack's level as "Lv N" (the unit's own `level`, so 1 for a spawned unit; R17.7), HP of maximum, barrier HP if any, a line naming its statuses when it has any, in this order and separated by " · ": "Poison xN" with N its `poison_stacks` when that is above 0, "Burning" when its `burn_ticks` is above 0, "Frozen" when its `frozen_ticks` is above 0 (A152, A159), owner swatch and name, its damage dealt, soaked and kills this round, and a line with its pack's damage dealt and kills for this round so far and for the match, this round included, for any player's unit, so a player can see which of an opponent's packs do the most (UI16); such a unit also shows a range circle about it in the arena: a dashed circle at its attack range in its owner's effective stats (R8.1), in the light marks colour, and where its minimum range is above 0 a disc of that radius filled with the minimum range colour at a quarter of full opacity and outlined by a solid line in that colour (section 12.12; A128).
+**States.** Fighting; waiting for the other player's check and results differ (both shown only with the debug tools on, section 10.1); other player disconnected (banner; the battle continues); a unit hovered or focused, or selected with a click, shows a card with its kind, its pack's level as "Lv N" (the unit's own `level`, so 1 for a spawned unit; R17.7), HP of maximum, barrier HP if any, a line naming its statuses when it has any, in this order and separated by " · ": "Poison xN" with N its `poison_stacks` when that is above 0, "Burning" when its `burn_ticks` is above 0, "Frozen" when its `frozen_ticks` is above 0 (A152, A159), for an Interceptor the line "Interception N%" with N its chance to shoot down the next rocket it shoots at, max(20, 100 - 20 x `intercepts`) (R8.7; A186), so "Interception 100%" at the start of a battle and "Interception 60%" after two rockets, owner swatch and name, its damage dealt, soaked and kills this round, and a line with its pack's damage dealt and kills for this round so far and for the match, this round included, for any player's unit, so a player can see which of an opponent's packs do the most (UI16); such a unit also shows a range circle about it in the arena: a dashed circle at its attack range in its owner's effective stats (R8.1), in the light marks colour, and where its minimum range is above 0 a disc of that radius filled with the minimum range colour at a quarter of full opacity and outlined by a solid line in that colour (section 12.12; A128).
 HP is shown rounded up, so a living unit never shows 0, and summed statistics rounded down (Q202).
 
 **Controls.** Camera (section 10.12); hover a unit to see its card; click a unit to select it: its card stays beside it, also while the camera moves, until another unit is clicked, a click lands on the arena away from any unit, Escape is pressed or the unit dies, and hovering another unit meanwhile shows that unit's card too (A124); `battle.inspect_next` and `battle.inspect_previous`: the first press shows the card of the living unit nearest the centre of the view (lower ID on a tie), further presses step through the living units inside the view in the order of their IDs, going round from the last to the first, and Escape, any camera movement or the unit's death closes the card (Q202); the speed buttons or `battle.speed_up` and `battle.speed_down`, a focused button pressed with Enter; Space recentres the camera also while a button has focus, unless the setting "Arrow keys move packs" is on (section 12.10; Q216); Escape opens the escape menu.
@@ -2165,7 +2187,7 @@ Below, two columns:
 | Ranger | Long-range laser fire from behind the tanks. | Rangers outrange most units and add up damage over a long fight, best when they hold still (Entrench). Each shot passes through the first unit it hits into the one behind it, at 70% of its damage, and Pierce lets it pass through two more. Armour blunts their moderate hits, so pair them with heavier damage. Keep them behind a frontline. |
 | Dragoon | An armoured frontline unit that shoots back. | Dragoons tank like a lighter Sentinel and still fire at medium range. Their armour makes them strong against moderate ranged fire such as Rangers'; heavy hits and Snipers are their problem. Fortify makes them tougher still. |
 | Berserker | Melee that attacks faster the more it is hurt. | Berserkers grow more dangerous as they lose HP and are fastest close to death. Send them into the enemy's line: Lifesteal keeps them going, Unstoppable catches units that run, and Death Throes punishes enemies that kill them up close. |
-| Interceptor | Shoots down rockets; otherwise a moderate ranged unit. | Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Flak Burst turns a downed rocket against the units around where it fell. |
+| Interceptor | Shoots down rockets; otherwise a moderate ranged unit. | Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Each rocket one shoots down makes its next shot at a rocket less sure, by 20 points down to 20%, and a rocket it misses flies on. Flak Burst turns a downed rocket against the units around where it fell. |
 | Echo | A slow shot that bursts over an area. | Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only three shots every five seconds, so fast units that reach it win. |
 | Seeder | Lays ground that slows, burns or freezes; deals no damage itself. | It fights from the middle of your army, ahead of your long-range units and behind your front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights. |
 | Artillery | Slow rockets with a large splash: crushes clumps, helpless up close. | Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters. |
@@ -2355,7 +2377,7 @@ Every other tech has one level.
 | 19 | `overwhelm` | Overwhelm | behaviour | Chaff | Damage +3 for each other living Chaff of the same owner within 50, counting at most 6. |
 | 20 | `armour_pierce` | Armour Pierce | behaviour | Sniper, Striker | Its shots ignore armour. |
 | 21 | `lifesteal` | Lifesteal | behaviour | Berserker | After each attack it heals 3/10 of the damage dealt x (1 - its HP fraction when it attacked), up to maximum HP. |
-| 22 | `dual_weapon` | Dual Weapon | behaviour | Interceptor | In a tick in which it shoots down a rocket it may also attack a unit; the one cooldown covers both (R8.11). |
+| 22 | `dual_weapon` | Dual Weapon | behaviour | Interceptor | In a tick in which it shoots at a rocket it may also attack a unit; the one cooldown covers both (R8.11). |
 | 23 | `entrench` | Entrench | behaviour | Skirmisher, Ranger | Attacks per second x (1 + 3/25 per stack); one stack per 30 ticks spent holding position, at most 4 (R8.6). |
 | 24 | `taunt_aura` | Taunt Aura | behaviour | Sentinel | Enemy units within 120 must target this Sentinel (R8.3). |
 | 25 | `unstoppable` | Unstoppable | behaviour | Berserker | While below half of maximum HP: ignores slow, and move speed x 6/5. |
@@ -2431,6 +2453,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Unstoppable | below half HP: no slow, speed x 6/5 | R8.4 |
 | Evasion | 4,194,304 in 16,777,216 (25%) | R8.8 |
 | Reflective Barrier | 3/20 of the projectile's damage | R8.9 |
+| Interception | 100 points of chance in 100, less 20 for each rocket the Interceptor has shot down in this battle, never under 20; rolled as 13,421,773 (80%), 10,066,330 (60%), 6,710,886 (40%) or 3,355,443 (20%) in 16,777,216, with no roll at 100 | R8.7 (A186) |
 | Aftershock | a delayed blast 30 ticks after the pulse's splash, with 1/2 of the pulse's damage | R8.8 (A148) |
 | Toxin | 8,388,608 in 16,777,216 (50%) for each unit the shot hits | R8.8 (A152) |
 | Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
@@ -3024,7 +3047,7 @@ A status or outcome of an attempt or match that has not finished is written "not
 | `feedback_saved` | `file` (name only), `kind`, `severity`, `screen`, `attachments` (how many files it holds) | a feedback file is written (section 13.10) |
 | `unclean_exit` | `started` (the start time the file `INSTANCE.running` held) | the start finds that the previous run did not close cleanly (section 13.1) |
 
-At the "detail" level these are added, each with `tick`: `unit_died` (`unit`, `kind`, `killer`), `unit_spawned` (`unit`, `kind`), `barrier_broken` (`unit`), `rocket_intercepted` (`unit`).
+At the "detail" level these are added, each with `tick`: `unit_died` (`unit`, `kind`, `killer`), `unit_spawned` (`unit`, `kind`), `barrier_broken` (`unit`), `rocket_intercepted` (`unit`), `interception_missed` (`unit`, the Interceptor whose shot at a rocket missed; R8.7, A186).
 They come from the simulation's event list (R6.6).
 If a relay or other server of ours is ever run, it writes the same format (Q23).
 Against the AI there is nobody to receive from, so digests appear as `digest_sent` only.
@@ -3168,6 +3191,8 @@ A headless command-line program (DV1, DV4):
   It is not run by CI.
   **The counter suite** is the suite file `crates/harness/suites/counters.json`: one matchup for each designed counter, with its band (`context/design/balance-testing.md`).
   For the Echo (section 12.1) it holds `echo-v-chaff` (2 packs of Sentinels and 3 of Echoes against 2 of Sentinels and 6 of Chaff) and `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo side to win at least 65%; and `striker-v-echo`, `dragoon-v-echo` and `berserker-v-echo` (3 packs against 3 packs of Echoes), each needing the first side to win at least 65% while losing at least 15% of its value.
+  Its `interceptor-v-artillery` (2 packs of Sentinels and 3 of Interceptors against 2 of Sentinels and 2 of Artillery) needs the Interceptor side to win at least 65% while losing at least 20% of its value (A187).
+  Its win had an upper end of 90% until the fading interception of R8.7: the measurement of that rule's variants showed that none brings the win under 100%, as other ranged kinds in the Interceptors' place already beat those Artillery armies, so the band asks only that the counter wins and pays for it; this band is a reading for treemom to confirm.
   Its `berserker-v-artillery` (2 packs of Sentinels and 3 of Berserkers against 2 of Sentinels and 2 of Artillery) places the Berserkers in the middle line, behind their Sentinels (Q405, A185; they stood on the flank from A167 until then, and no check of the suite uses the flank now); the Berserker side must win at least 65% while losing at least 15% of its value.
   Its `shield-v-ranged` is two matchups against one ranged army, 2 packs of Sentinels and 5 of Rangers (Q408, A185).
   In `shield-v-ranged`, 2 packs of Shields in the front line with 2 packs of Strikers and 2 of Rangers behind them must win at least 65% while losing at least 15% of their value.

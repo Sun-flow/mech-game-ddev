@@ -1329,6 +1329,50 @@ mod tests {
     }
 
     #[test]
+    fn dual_weapon_on_a_miss_the_interceptor_also_fires_and_the_cooldown_is_the_same() {
+        // The Interceptor has shot down one rocket, and seed 1's first
+        // value fails its roll of 80% (R8.7).
+        let mut state = interceptor_scene(true);
+        state.units[0].intercepts = 1;
+        state.rng = crate::num::Rng::from_seed(1);
+
+        let frame = steps_4_to_6(&mut state);
+
+        // The rocket (ID 1) flies on, marked; the Interceptor's own shot is
+        // ID 2, and the one cooldown covers both.
+        assert_eq!(frame.intercepted, vec![UnitId(1)]);
+        assert_eq!(state.projectiles.len(), 2);
+        assert_eq!(state.projectiles[0].id, ProjectileId(1));
+        assert!(state.projectiles[0].missed);
+        assert_eq!(state.projectiles[1].id, ProjectileId(2));
+        assert_eq!(state.projectiles[1].attacker, UnitId(1));
+        assert_eq!(state.projectiles[1].kind, ProjectileKind::Bullet);
+        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(1_638_404));
+        assert_eq!(of(&state, 1).intercepts, 1);
+    }
+
+    #[test]
+    fn without_dual_weapon_a_miss_takes_the_place_of_the_attack() {
+        let mut state = interceptor_scene(false);
+        state.units[0].intercepts = 1;
+        state.rng = crate::num::Rng::from_seed(1);
+
+        let frame = steps_4_to_6(&mut state);
+
+        // It fired at the rocket and missed: no shot at its target.
+        assert_eq!(frame.intercepted, vec![UnitId(1)]);
+        assert_eq!(state.projectiles.len(), 1);
+        assert!(state.projectiles[0].missed);
+        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(1_638_404));
+        assert!(
+            !frame
+                .events
+                .iter()
+                .any(|event| matches!(event, BattleEvent::Attacked { .. }))
+        );
+    }
+
+    #[test]
     fn dual_weapon_does_not_let_an_interceptor_killed_in_step_5_attack() {
         // Player 0's Interceptor (10 HP) shoots down rocket 1. Player 1's
         // Interceptor then shoots down rocket 2, player 0's, beside it, and

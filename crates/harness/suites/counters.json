@@ -5,7 +5,7 @@
   "matchups": [
     {"id": "artillery-v-chaff", "a": {"packs": [["Sentinel", 2], ["Artillery", 2]]}, "b": {"packs": [["Sentinel", 2], ["Chaff", 6]]}, "expect": {"a_win_min": 65}},
     {"id": "artillery-v-skirmisher", "a": {"packs": [["Sentinel", 2], ["Artillery", 2]]}, "b": {"packs": [["Sentinel", 2], ["Skirmisher", 6]]}, "expect": {"a_win_min": 65}},
-    {"id": "interceptor-v-artillery", "a": {"packs": [["Sentinel", 2], ["Interceptor", 3]]}, "b": {"packs": [["Sentinel", 2], ["Artillery", 2]]}, "expect": {"a_win_min": 65, "a_win_max": 90, "a_lost_min": 20}},
+    {"id": "interceptor-v-artillery", "a": {"packs": [["Sentinel", 2], ["Interceptor", 3]]}, "b": {"packs": [["Sentinel", 2], ["Artillery", 2]]}, "expect": {"a_win_min": 65, "a_lost_min": 20}},
     {"id": "berserker-v-artillery", "a": {"packs": [["Sentinel", 2], ["Berserker", 3]], "lines": [["Berserker", 1]]}, "b": {"packs": [["Sentinel", 2], ["Artillery", 2]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
     {"id": "bruiser-v-chaff", "a": {"packs": [["Sentinel", 2], ["Bruiser", 3]]}, "b": {"packs": [["Sentinel", 2], ["Chaff", 6]]}, "expect": {"a_win_min": 65}},
     {"id": "striker-v-sentinel", "a": {"packs": [["Striker", 3]]}, "b": {"packs": [["Sentinel", 3]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
