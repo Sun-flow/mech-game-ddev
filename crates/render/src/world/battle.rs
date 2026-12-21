@@ -139,6 +139,16 @@ pub(super) fn paint(
             paint_barrier_ring(canvas, world, drawn, stats);
         }
     }
+    // Section 12.9 (A188): every level outline lies under every unit, so
+    // that in a close formation no outline covers a neighbour.
+    for drawn in units {
+        let unit = UnitAt {
+            kind: drawn.unit.kind,
+            centre: drawn.centre,
+            facing: drawn.facing,
+        };
+        paint_level_outline(canvas, looks, &unit, drawn.unit.level);
+    }
     for drawn in units {
         let mut paint = team_paint(&world.team_entries, drawn.unit.owner, 1.0);
         if motion && memory.is_flashing(drawn.unit.id) {
@@ -149,8 +159,6 @@ pub(super) fn paint(
             centre: drawn.centre,
             facing: drawn.facing,
         };
-        // Section 12.9 (A188): the level outline, under the unit.
-        paint_level_outline(canvas, looks, &unit, drawn.unit.level);
         paint_unit(canvas, looks, settings.team_patterns, &unit, &paint);
     }
     for drawn in units.iter().filter(|drawn| drawn.unit.is_frozen()) {

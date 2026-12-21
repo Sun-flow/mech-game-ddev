@@ -1447,24 +1447,25 @@ fn sentinel_at_level(level: u8) -> BattleState {
     battle(vec![sentinel, far])
 }
 
-/// Section 12.9: "its own shape, turned as it is, drawn larger under it in
-/// a level colour ... silver at level 2, gold at level 3 and ruby from
-/// level 4 on ... It reaches r / 8 beyond the shape in silver, 3 r / 16 in
-/// gold and r / 4 in ruby". The Sentinel is a square with its corners on
-/// the circle of r = 20, so its sides are 14.14 from its centre; the
-/// outline's are 15.9, 16.8 and 17.7 from it.
+/// Section 12.9: "its own shape, turned and sized as it is drawn, in a
+/// level colour ... under it, eight times, each moved by the outline's
+/// width ... silver at level 2, gold at level 3 and ruby from level 4 on
+/// ... Its width is r / 4 in silver, 5 r / 16 in gold and 3 r / 8 in
+/// ruby". The Sentinel is a square with its corners on the circle of
+/// r = 20, so its sides are 14.14 from its centre; the outline's are 5,
+/// 6.25 and 7.5 farther out.
 #[test]
 fn section_12_9_a_levelled_unit_has_an_outline_in_its_levels_colour_and_width() {
     let colours = world_colours();
     let side = 20.0 / std::f32::consts::SQRT_2;
-    for (level, colour, reach) in [
-        (2, colours.level_silver, 1.0 / 8.0),
-        (3, colours.level_gold, 3.0 / 16.0),
-        (4, colours.level_ruby, 1.0 / 4.0),
-        (9, colours.level_ruby, 1.0 / 4.0),
+    for (level, colour, width) in [
+        (2, colours.level_silver, 5.0),
+        (3, colours.level_gold, 6.25),
+        (4, colours.level_ruby, 7.5),
+        (9, colours.level_ruby, 7.5),
     ] {
         let list = frame_of(&sentinel_at_level(level), &[], 0.0, &settings());
-        let edge = side * (1.0 + reach);
+        let edge = side + width;
         // The border shows on every side, just inside its edge, and
         // nothing is painted just beyond it.
         for [dx, dy] in [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]] {
@@ -1477,15 +1478,47 @@ fn section_12_9_a_levelled_unit_has_an_outline_in_its_levels_colour_and_width() 
             );
             assert_eq!(top_at(&list, beyond), None, "{level} {beyond:?}");
         }
+        // The border goes round the corners too: a corner of the square
+        // moved along the diagonal by the width.
+        let corner = side + width / std::f32::consts::SQRT_2 - 0.3;
+        assert_eq!(
+            top_rgb_at(&list, [500.0 + corner, 500.0 + corner]),
+            Some(colour),
+            "{level}"
+        );
         // The unit itself is drawn over it, unchanged.
         assert_eq!(
             top_rgb_at(&list, [500.0, 500.0 + side - 0.5]),
             Some(entry_colour(1))
         );
-        // The outline is the whole square, the unit over its middle.
-        let whole = (2.0 * edge) * (2.0 * edge);
-        assert!(close(area_of(&list, colour), whole, 0.5), "{level}");
+        // The outline is eight copies of the square.
+        let square = (2.0 * side) * (2.0 * side);
+        assert!(close(area_of(&list, colour), 8.0 * square, 0.5), "{level}");
     }
+}
+
+/// Section 12.9: "Every level outline of a battle is drawn before any
+/// unit, so that in a close formation no outline covers a neighbour's team
+/// colour." Two Sentinels of level 4 stand 30 apart: the second's ruby
+/// reaches 21.64 to its left, over the first's square, which still shows
+/// its team colour there.
+#[test]
+fn section_12_9_no_outline_covers_a_neighbouring_unit() {
+    let mut first = unit(id(0, 1), UnitKind::Sentinel, [500.0, 500.0]);
+    let mut second = unit(id(0, 2), UnitKind::Sentinel, [530.0, 500.0]);
+    for sentinel in [&mut first, &mut second] {
+        sentinel.level = 4;
+        sentinel.target = id(1, 1);
+    }
+    let far = unit(id(1, 1), UnitKind::Chaff, [900.0, 500.0]);
+    let list = frame_of(&battle(vec![first, second, far]), &[], 0.0, &settings());
+    assert_eq!(top_rgb_at(&list, [512.0, 500.0]), Some(entry_colour(1)));
+    assert_eq!(top_rgb_at(&list, [518.0, 500.0]), Some(entry_colour(1)));
+    // Between the two squares, at x 514.14 to 515.86, the ruby shows.
+    assert_eq!(
+        top_rgb_at(&list, [515.0, 500.0]),
+        Some(world_colours().level_ruby)
+    );
 }
 
 /// Section 12.9: "A unit of level 1 has no outline."
@@ -1500,19 +1533,19 @@ fn section_12_9_a_unit_of_level_1_has_no_outline() {
     assert_eq!(top_at(&list, [500.0 + side + 0.5, 500.0]), None);
 }
 
-/// Section 12.9: "never less than 1 pixel". Zoomed out to 0.2 pixels per
-/// unit the Sentinel's r is 4 pixels, and r / 8, 3 r / 16 and r / 4 are
-/// 0.5, 0.75 and 1, so each outline is 1 wide: the square's sides are
-/// 2.83 x (4 + 1) / 4 from its centre.
+/// Section 12.9: "never less than 2 pixels at 100% scale". Zoomed out to
+/// 0.2 pixels per unit the Sentinel's r is 4 pixels, and r / 4, 5 r / 16
+/// and 3 r / 8 are 1, 1.25 and 1.5, so each outline is 2 wide: it reaches
+/// 2.83 + 2 to each side of the centre.
 #[test]
 fn section_12_9_an_outline_is_never_less_than_its_least_width() {
     let colours = world_colours();
     let camera = camera([500.0, 500.0], 5_000.0, 0.0);
     let settings = settings();
     for (level, colour, width) in [
-        (2, colours.level_silver, 1.0),
-        (3, colours.level_gold, 1.0),
-        (4, colours.level_ruby, 1.0),
+        (2, colours.level_silver, 2.0),
+        (3, colours.level_gold, 2.0),
+        (4, colours.level_ruby, 2.0),
     ] {
         let state = sentinel_at_level(level);
         let list = paint_once(&input(
@@ -1523,14 +1556,15 @@ fn section_12_9_an_outline_is_never_less_than_its_least_width() {
         let corners = corners_of(&list, colour);
         let left = corners.iter().map(|p| p[0]).fold(f32::MAX, f32::min);
         let right = corners.iter().map(|p| p[0]).fold(f32::MIN, f32::max);
-        let wanted = 2.0 * (4.0 + width) / std::f32::consts::SQRT_2;
+        let wanted = 2.0 * (4.0 / std::f32::consts::SQRT_2 + width);
         assert!(close(right - left, wanted, 1e-2), "{level}: {left} {right}");
     }
 }
 
-/// Section 12.9: the outline is the unit's "own shape, turned as it is":
-/// a Striker's triangle points the way the unit faces, and so does its
-/// outline, which reaches beyond the tip and not behind the centre line.
+/// Section 12.9: the outline is the unit's "own shape, turned and sized
+/// as it is drawn": a Striker's triangle points the way the unit faces,
+/// and so does its outline, which reaches farther ahead of the centre, past
+/// the tip, than behind it, past the base.
 #[test]
 fn section_12_9_the_outline_turns_with_the_unit() {
     let mut striker = unit(id(0, 1), UnitKind::Striker, [500.0, 500.0]);
@@ -1539,9 +1573,10 @@ fn section_12_9_the_outline_turns_with_the_unit() {
     let far = unit(id(1, 1), UnitKind::Chaff, [900.0, 500.0]);
     let list = frame_of(&battle(vec![striker, far]), &[], 0.0, &settings());
     let gold = world_colours().level_gold;
-    // The tip is at x 510; the outline's at 510 + 10 x 3 / 16.
-    assert_eq!(top_rgb_at(&list, [511.0, 500.0]), Some(gold));
-    assert_eq!(top_at(&list, [512.5, 500.0]), None);
-    // Behind the triangle's base, at x 495 less the same share: nothing.
-    assert_eq!(top_at(&list, [492.0, 500.0]), None);
+    // The tip is at x 510; the outline's at 510 + 10 x 5 / 16.
+    assert_eq!(top_rgb_at(&list, [512.5, 500.0]), Some(gold));
+    assert_eq!(top_at(&list, [513.5, 500.0]), None);
+    // The base is at x 495, and the outline's at 495 less the same.
+    assert_eq!(top_rgb_at(&list, [492.5, 500.0]), Some(gold));
+    assert_eq!(top_at(&list, [491.0, 500.0]), None);
 }

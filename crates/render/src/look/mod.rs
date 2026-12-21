@@ -159,10 +159,11 @@ pub struct Proportions {
     /// The width and the height of the poison mark and of the burn mark at
     /// the ends of the health bar, in heights of the bar: 2.
     pub status_mark: f32,
-    /// How far a level outline reaches beyond the unit's shape, in r, for
-    /// silver, gold and ruby: 1/8, 3/16 and 1/4 (A188).
+    /// How wide a level outline is round the unit's shape, in the radius the
+    /// unit is drawn with, for silver, gold and ruby: 1/4, 5/16 and 3/8
+    /// (A188, A189).
     pub level_outline: [f32; 3],
-    /// A level outline is never less than this many pixels wide: 1.
+    /// A level outline is never less than this many logical pixels wide: 2.
     pub level_outline_min_px: f32,
     /// How long a splash ring is drawn, in milliseconds: 300.
     pub splash_ring_ms: u32,
