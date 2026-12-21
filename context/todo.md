@@ -72,7 +72,7 @@ Phases and gates are from brief B10.
 
 ## Phase 10: playtest 3
 
-- [ ] `SPECS.md` section 18 (Q426 to Q438)
+- [x] `SPECS.md` section 18 (Q426 to Q438)
 - [ ] Packages 54 to 61 (18.13)
 
 ## Later
