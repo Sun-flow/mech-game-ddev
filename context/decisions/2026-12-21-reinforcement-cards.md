@@ -60,7 +60,7 @@ Numbers she set in the proposal's tables: Surplus Stock costs 100; Mass-Produced
 
 ## Open questions
 
-Q439 to Q449, in [open-questions/reinforcement-cards.md](../open-questions/reinforcement-cards.md): the points the proposal left open, each with the default section 20 holds.
+Q439 to Q451, in [open-questions/reinforcement-cards.md](../open-questions/reinforcement-cards.md): the points the proposal left open, each with the default section 20 holds.
 
 ## Related
 

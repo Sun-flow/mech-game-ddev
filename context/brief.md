@@ -165,7 +165,7 @@ Later the same day, after reviewing the design proposal:
 
 > proposal is ready to approve for me. we should start with a spec for this and some package definitions, right? as it's a big system joining the fray and it will also need UI elements.
 
-[Led to SPECS.md section 20 and Q439 to Q449. Her changes to the proposal are in the decision note of 2026-12-21 on the reinforcement cards.]
+[Led to SPECS.md section 20 and Q439 to Q451. Her changes to the proposal are in the decision note of 2026-12-21 on the reinforcement cards.]
 
 ## B1. The project
 

@@ -4657,7 +4657,7 @@ Until a package has done so, this section is the law for what it changes, and th
 **First numbers.** Every number of a card (its cost, its first round, its effect) is a first number from arithmetic against the prices of section 12, not a measurement.
 Package 72 measures them with `mech-harness balance` before the milestone is released, and a change to one is a change to this section, proposed to treemom like any other (`context/balance/README.md`).
 
-**Readings for treemom to confirm.** Where the proposal left a point open, this section says "our reading" or names its open question (Q439 to Q449), and holds the question's default until she answers.
+**Readings for treemom to confirm.** Where the proposal left a point open, this section says "our reading" or names its open question (Q439 to Q451), and holds the question's default until she answers.
 
 ### 20.1 The offer
 
@@ -4727,6 +4727,7 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
 - **R20.13 Cards that pay every round (A207).** treemom: "these cards shouldn't pay themselves off for 2-3 full rounds".
   A card that gives gold or lowers a price for the rest of the match costs about three rounds of what it yields, is never free, and has first round 3 whatever its cost.
   A change to an economy card's numbers keeps to this.
+  Surplus Stock and Bulk Order hold treemom's numbers, which do not fit it yet (Q450).
 
 ### 20.4 The cards
 
@@ -4933,6 +4934,7 @@ Three statuses are new; poison, burn, slow, freeze and grounds are those of sect
 
 - **R20.24 Armour loss.** Each unit gains `armour_lost` (`Fx`), 0 at the start of a battle; its armour in R8.12 is its stat less `armour_lost`, never below 0.
   A hit by a Skirmisher with Corrosive Darts adds 2, and a blow by a Berserker with Rending Blades adds 5 to its target (treemom: "should have armor shred instead, 5 per hit"), after the hit's damage.
+  Whether the two should differ more is Q451.
 - **R20.25 Mark.** Each unit gains `mark_ticks` (`u16`) and `mark_pct` (`u8`), 0 at the start.
   A hit by a Scout with Tracer Rounds sets them to 90 and 15, and a Sniper's shot with Hunter's Mark to 150 and 25, after the hit's damage; a mark is not replaced by a weaker one while it lasts.
   `mark_ticks` falls by 1 in step 4; while it is above 0 every amount of damage the unit takes is x (100 + `mark_pct`) / 100 before armour.
