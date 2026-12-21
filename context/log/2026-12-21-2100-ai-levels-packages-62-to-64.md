@@ -1,7 +1,7 @@
 # Packages 62 to 64: the AI's levels Easy, Medium and Hard, a level per AI seat, and the ladder
 
 - Date and who: 2026-12-21, an agent session for treemom; each package written by an agent at medium effort and read by a second, lower-tier model
-- PR and branch: opened with this entry, `claude/project-thread-nj45jc`
+- PR and branch: [pull request 174](https://github.com/Sun-flow/mech-game-ddev/pull/174), `claude/project-thread-nj45jc`
 - Input: `SPECS.md` section 19 (pull request 172, merged by treemom on 2026-12-21 after "build it" in the project thread), from her answers to the questions on the AI builder ([decision note](../decisions/2026-12-21-ai-builder-stage-1.md)).
 - Changed:
   - `SPECS.md`, in commits before the code: the levels moved from section 19 into 4.3, 4.4, 7.2, 8.12 (rewritten), 10.3, 12.11, 12.15 and 12.16 (new: roles and counter table), 13.3, 13.5 and 16.2 to 16.4.
