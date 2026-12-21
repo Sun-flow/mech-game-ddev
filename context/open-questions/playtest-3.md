@@ -2,7 +2,7 @@
 
 | # | Question | Proposed default |
 | --- | --- | --- |
-| Q426 | The Echo becomes one unit per pack with its attack speed raised by 66% (B0.19). Which HP, damage and burst radius does the single Echo get? | 1,600 HP, 240 damage, 1.0 attacks per second, splash radius 15 to 20: the strongest of three sets measured, at -2.7 and -3.4 per 100 gold where today's pair is at -4.3 and -3.8. Section 18.2 is written on it. |
+| Q426 | The Echo becomes one unit per pack with its attack speed raised by 66% (B0.19). Which HP, damage and burst radius does the single Echo get? | 1,600 HP, 240 damage, 1.0 attacks per second, splash radius 20: the strongest of three sets measured, at -2.7 and -3.4 per 100 gold where today's pair is at -4.3 and -3.8. Section 18.2 is written on it. |
 | Q427 | The Sentinel's new tech bursts it into crawlers when it dies (B0.20). What are crawlers, and how many appear? | Chaff, as Scavenge spawns them, 4 for each Sentinel. Section 18.3 is written on it. |
 | Q428 | A right click sells a tech bought in this build phase (B0.19). Does it also take back a pack's level bought in this build phase? | Yes: a right click on Level up. Section 18.4 is written on it. |
 | Q429 | The tech marks above a pack: one small tile per tech the owner has for the kind, or one badge with a count? | One tile per tech, with its level. Section 18.5 is written on it. |

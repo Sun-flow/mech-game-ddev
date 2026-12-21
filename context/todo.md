@@ -70,9 +70,13 @@ Phases and gates are from brief B10.
 - [x] `SPECS.md` section 17; treemom answers Q338 to Q360
 - [x] Build packages 45 to 53 (`SPECS.md` 17.13)
 
+## Phase 10: playtest 3
+
+- [ ] `SPECS.md` section 18 (Q426 to Q438)
+- [ ] Packages 54 to 61 (18.13)
+
 ## Later
 
-Beyond the first milestone.
 Nothing here is started until treemom opens the next milestone.
 
 - Team modes
@@ -84,7 +88,6 @@ Nothing here is started until treemom opens the next milestone.
 - The game loads the palettes at start from files in its data folder, so colours change without a rebuild (treemom, 2026-12-11)
 - A strike-out animation for kinds as they are banned on the Draft/ban screen, before they leave the pool for the match (treemom, 2026-12-11; Q218)
 - Other languages; screen-reader support
-- The game uploads feedback reports itself, to a server we run (treemom's note on Q226, 2026-12-11)
 - A tech redesign pass: rule changes for the techs that add little in `mech-harness balance techs`, judged with their units' interactions in mind, not by the numbers alone (treemom, Q270, 2026-12-12)
 - Measure tech prices again with playtest 2's armies before changing them from 200 + 200 (treemom, Q269, 2026-12-12)
 - Reconnecting after a dropped connection; a font for names and chat in other scripts; a list for the exclusive-mode resolution (Q304)
