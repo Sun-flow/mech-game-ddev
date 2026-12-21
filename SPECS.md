@@ -4481,7 +4481,8 @@ treemom: "allow players to hover units on board and in shop after locking in. al
 
 - **R18.1 Nothing leaves the screen at Lock in.** From Lock in until the battle starts, the Reveal wait included, the Build screen shows everything it shows while planning: the top bar, the shop with every item, the arena with every mark, circle and line, the toolbar, the info box and the chat panel.
   What changes is only that no edit can be made: no purchase, sale, move, rotation, undo, tech, level or lock.
-- **Reading.** Everything that only shows works as while planning: the shop's stat block for the item under the pointer or with focus (section 10.5 said it "is not shown while locked in"; that sentence goes); selecting any pack and reading its info box; a tech tile's card; the gains of a level while Level up is hovered or focused; the range circles of the selected and the hovered pack; focus lines; the marks of section 18.5, the level-up arrow among them; the Units guide; the grid toggle; the camera and chat.
+- **Reading.** Everything that only shows works as while planning, and three older sentences go: section 10.5's that the shop's stat block "is not shown while locked in" and that the gains of a level "show only while planning", and section 12.10's limit of the wait to the camera and pack-stepping actions, which now leaves `build.toggle_grid` active too.
+  What works: the shop's stat block for the item under the pointer or with focus; selecting any pack and reading its info box; a tech tile's card; the gains of a level while Level up is hovered or focused; the range circles of the selected and the hovered pack; focus lines; the marks of section 18.5, the level-up arrow among them; the Units guide; the grid toggle; the camera and chat.
 - **Controls that edit.** Each shop item, tech tile and Level up, and Undo, Rotate and Sell, is drawn as a control that cannot be used (section 10.1), keeps its place, its tooltip and its stop in the Tab order, and can be focused.
   A click or Enter on one changes nothing and shows "Locked in" in place of the hint line for 5 seconds, as "Cannot buy" shows its reasons.
   A tech tile's card shows its cost and effect as while planning, without a second reason.
@@ -4511,8 +4512,8 @@ Its row of section 12.2:
 
 - **R18.2** The pack is one Echo, and its name is "Echo", as the Sniper's pack is "Sniper".
   Its attacks per second of 1.0 is the old 0.6 raised by 66%, to the nearest tenth; its range, speeds, radius, armour, projectile and techs are unchanged.
-  Its unit value of 200 follows from domain rule 6, so a surviving Echo takes 200 life points and gives experience as a unit worth 200 does.
-- **The breakpoints of section 17.1.** The Echo's rows read 240 and, with High-Caliber, 276; it still kills a Chaff of 110 and of 132 HP in one shot, aimed at or in its burst, and the table changes with this number.
+  Its unit value of 200 follows from domain rule 6, so a surviving Echo takes 200 life points; as a pack of one it gives its pack's whole experience when it dies (R17.8).
+- **The breakpoints of section 17.1.** The Echo's rows of the first table read 240 and, with High-Caliber, 276, and the second table's row "Bruiser, Echo | 160" splits, the Echo's reading 240; it still kills a Chaff of 110 and of 132 HP in one shot, aimed at or in its burst, and the table changes with this number.
 - **The Units guide (section 10.15):** "it fires only three shots every five seconds" becomes "it fires once a second, at one target's worth of ground".
   The wording is ours, for treemom to read in the package's pull request.
 - **Measured** with `mech-harness balance` on `main` at `0e0149e`, counter suite and `mixes` with 300 seeds at 2,000 gold and 150 at 4,000, the worth per 100 gold: today's pair -4.3 and -3.8; one Echo of 1,400 HP, 160 damage and radius 15: -4.2 and -4.1; 1,400 HP, 200 damage, radius 15: -3.5 and -3.3; 1,600 HP, 240 damage, radius 20: -2.7 and -3.4.
@@ -4534,12 +4535,15 @@ Section 12.3 then has 40 techs, the Sentinel 6, and a `tech` field allows 1 to 4
 - **R18.3 (R8.10, a fourth kill effect, after Scavenge).** When v is a Sentinel whose owner has Chaff Bay, whatever killed it: 4 new Chaff appear for v's owner.
   The i-th appears at v's position plus the i-th offset below, then moved as Scavenge moves a new position.
   Each is created as Scavenge creates a Chaff, with v's `owner`, `team` and `pack_id`, the owner's effective Chaff stats, and level 1.
-  They are living units from that moment: they count for R8.15, so a team whose last unit was that Sentinel is not yet destroyed; a survivor counts as a Chaff for life points and gold (unit value 5); its damage and kills count for the Sentinel's pack, and so does the experience it earns.
+  They are living units from that moment: they count for R8.15, so a team whose last unit was that Sentinel is not yet destroyed; a survivor counts as a Chaff for life points and for a free-for-all's points (unit value 5); its damage and kills count for the Sentinel's pack, and so does the experience it earns.
   A Chaff spawned by Chaff Bay that makes a kill spawns more only if its owner has Scavenge, as any Chaff.
-- **Offsets (section 12.7).** Raw `Fx` pairs: (463,410, 463,410), (-463,410, 463,410), (-463,410, -463,410), (463,410, -463,410): the points at distance 10 at 45, 135, 225 and 315 degrees (10 x 0.70710678 = 7.0710678, raw 463,410).
+- **Offsets (section 12.7).** Raw `Fx` pairs: (463,410, 463,410), (-463,410, 463,410), (-463,410, -463,410), (463,410, -463,410): the points at distance 10 at 45, 135, 225 and 315 degrees (10 / √2 = 7.07106781, raw 463,410).
 - **Look.** The `Spawned` events draw as Scavenge's do.
 - **The AI.** It buys Chaff Bay as it buys any behaviour tech.
-- **The largest round plan** names 195 purchases with it, at most 3 x 16 + 195 x 2 + 3 = 441 bytes, so budget 9 of section 9.3 stays "under 500 bytes".
+- **The largest round plan** names 195 purchases with it: with the five packs a host can allow (section 4.4) at most 5 x 16 + 195 x 2 + 4 = 474 bytes, the three counts and one more byte included, so budget 9 of section 9.3 stays "under 500 bytes".
+- **The battle state (section 6.5).** The tech levels of a kind become 40 `u8`, so the state's bytes and every golden digest change; AC12's "the 39 techs" reads 40.
+- **Golden scenarios and the benchmark (sections 13.8 and 9.3).** One small scenario gains a player who owns Chaff Bay and loses a Sentinel, so the spawn is seen to fire; package 55 names it.
+  `duel-2000` and `ffa-5000`, whose players own every tech, own Chaff Bay too: each Sentinel that dies there leaves 4 Chaff, package 55 measures budgets 1 to 4 and 10 again, and a budget that no longer holds goes to treemom before the package merges.
 - This is a first number from arithmetic: four Chaff are 22 gold of units for a 200 gold tech level, per Sentinel that dies.
   Package 55 measures it in the `techs` suite before the milestone is released.
 
@@ -4558,14 +4562,15 @@ treemom: "right click a tech bought during this build phase to sell it (and undo
 
   | Control | Mouse | Keys |
   | --- | --- | --- |
-  | Sell a tech level bought this build phase | right click its tile in the info box | Delete, with the tile focused |
-  | Take back a pack's level bought this build phase | right click Level up | Delete, with Level up focused |
+  | Sell a tech level bought this build phase | right click its tile in the info box | `build.sell`, with the tile focused |
+  | Take back a pack's level bought this build phase | right click Level up | `build.sell`, with Level up focused |
 
-  Delete is a fixed key (section 12.10).
+  While a tile or Level up has the keyboard focus, `build.sell` (Z by default) acts on it and not on the selected packs; with nothing there to sell it does nothing.
+  No new key is needed.
   The right button over the info box never pans the camera.
 - **What shows.** A tile with a level bought this build phase carries a small dot in the success colour in its upper right corner, and its card ends with the line "Bought this round. Right click to sell: +N gold", N being what the sale gives back.
   Level up, for a pack levelled this build phase, has the tooltip line "Right click to take the level back: +N gold".
-  A right click or Delete on a tile or Level up with nothing to sell does nothing.
+  A right click on a tile or Level up with nothing to sell does nothing.
 - Nothing of this reaches the simulation or the protocol: the plan that is sent holds what is left.
 
 ### 18.5 Marks above a pack: techs over levels, names by a setting
@@ -4622,7 +4627,8 @@ treemom: "hovering over a stat in a card should show text indicating what the st
 treemom: "make a toggle able setting (default on) to have the "time is running out" warning more obvious in the middle of the screen, for the last 15 seconds".
 
 - **R18.10 Fifteen seconds.** The warning of section 10.1 for a timer that ends a phase by itself starts when the timer shows 0:15, where it started at 0:10.
-- **R18.11 The alert (Q431).** With the setting "Timer alert" on (Interface; section 18.11; it starts on), the Build screen and the Draft/ban screen also show the alert for those 15 seconds: the warning sign and the words "Time is running out" at heading size, and under them the time left at 64 points, both in the warning colour, centred across the arena view (on Draft/ban, across the cards), with their top a quarter of the view's height below its top edge.
+- **R18.11 The alert (Q431).** Section 10.1's "no words" no longer holds for it.
+  With the setting "Timer alert" on (Interface; section 18.11; it starts on), the Build screen and the Draft/ban screen also show the alert for those 15 seconds: the warning sign and the words "Time is running out" at heading size, and under them the time left at 64 points, both in the warning colour on a backing in the panel colour at 85% opacity that reaches 12 points beyond them, a pair the contrast rule of section 11 already covers, centred across the arena view (on Draft/ban, across the cards), with their top a quarter of the view's height below its top edge.
   It is drawn over the field and its marks and under every panel, the info box and a shop stat block included.
   It takes no pointer and no focus: clicks, drags and the wheel reach what is under it.
   It does not flash, grow or move; the sign and the words carry the meaning, not the colour.
@@ -4646,7 +4652,7 @@ treemom: "post round stats and post match stats could be improved. economy share
 - **R18.13 Spent this round.** The Round result panel (section 10.7) shows, under each player's line, in small muted text: "Spent: units N · techs N · levels N", the costs of that player's plan of the round.
 - **R18.14 Dealt, soaked, kills (Q437).** "Damage this round" on the Round result and "Damage by unit kind" on Game over each gain a row of three choices above the chart, one stop in the Tab order whose arrow keys choose: "Dealt", "Soaked", "Kills", starting on "Dealt".
   The chart shows the chosen measure of the same statistics (section 8.8): rows ranked, segments divided and cells scaled by it, and its heading reads "Damage dealt", "Damage soaked" or "Kills".
-  A kind whose measure is 0 for the round has no row on the Round result.
+  Every kind fielded keeps its row, also with a measure of 0.
   The choice lasts for the screen and is not kept.
 - `session` already keeps what these need (section 10.8); the match file is unchanged, and a replay shows the same charts.
 
@@ -4660,13 +4666,13 @@ With Q432's default the button goes, so it is not repaired.
 
 **Form types (Q434).** The first control of the Feedback screen is "Form", a group of two choices: "Your experience", which it opens on, and "Report a problem".
 From the crash offer of section 10.2 it opens on "Report a problem".
-Changing the form keeps what was typed in every field both forms have.
+Each form keeps its own answers while the screen is open, and changing the form shows the other's; the Attach ticks are shared.
 
 **Your experience (Q435).** In this order, each one stop:
 
 | Control | Contents | Written as |
 | --- | --- | --- |
-| Ratings | headed "How was it? (optional)": six rows of 1 to 5 and "Skip", as today, in the order Fun, Feel, Balance, Interface, Look, Performance | `ratings` |
+| Ratings | headed "How was it? (optional)": six rows of 1 to 5 and "Skip", each row one stop as today, in the order Fun, Feel, Balance, Interface, Look, Performance | `ratings` |
 | "What did you enjoy?" | text, up to 500 characters | `enjoyed` |
 | "What frustrated or confused you?" | text, up to 500 characters | `frustrated` |
 | "Anything specific about the game, the interface, balance or bugs?" | text, up to 1,000 characters | `details` |
@@ -4689,14 +4695,14 @@ The buttons are Send, "Save only" and Cancel.
 - Not sent: "Could not send it. It is saved as FILE." with "Try again", "Send it myself" and Done, focus on "Try again".
   "Try again" uploads the same file again; "Send it myself" shows the file in the file manager, as today.
 - "Save only" saves the file and shows "Saved as FILE (N KB)." with "Send it myself" and Done.
-- A file larger than the upload limit disables Send, with the note "Too large to send. Untick a log, or save it and send it yourself."
+- A saved file larger than the upload limit is not uploaded: the message line reads "Saved as FILE, but it is too large to send. Send it yourself, or untick a log and send again." with "Send it myself" and Done, and the form's answers stay so that Send can be pressed again.
 - A build whose service address is empty shows no Send, and the line under the heading reads as it did: "The game sends nothing. It saves a file, and you choose how to send it."
 - "Send on GitHub" and its texts are removed, and with them the issue address of section 13.10.
 
 **The upload service (Q433).**
 
 - **R18.15 The request.** One HTTPS `POST` to the service address plus `/v1/feedback`, with the feedback file's bytes as the body, `Content-Type: application/json`, and the header `X-Game-Version` holding the game version.
-  It is made on the worker thread (section 5.3), once for each press, with a 30 second limit for the whole exchange, follows no redirect, and checks the server's certificate against the roots built into the game.
+  It is made on the worker thread (section 5.3), once for each press, with a 30 second limit for the whole exchange, follows no redirect, and checks the server's certificate with the client's own verifier, against the system's roots.
   A response with status 201 is success; anything else, and any failure to connect, is "Not sent", with one diagnostics line holding the status or the kind of failure, never the address of the player's machine.
   The upload limit is 8 MiB, the size of the file as saved.
 - **R18.16 The address.** A constant of `game`, of the form `https://HOST`, set in the package's pull request once treemom has made the service; it is public and may be committed.
@@ -4707,13 +4713,17 @@ The buttons are Send, "Save only" and Cancel.
   Every other method and path is answered 404.
   It keeps no sender address, no header of the request and no log of them; a limit of 30 requests an hour for one address is enforced by the host's own rule, which stores nothing of ours.
   Nothing can be read through it: files are fetched by treemom's account only, with the script `server/fetch.py`, which lists the index rows after a date and writes each object to a folder, where `mech-harness feedback` reads it.
-- **R18.18 One service for both uploads.** The path `/v1/match` is kept for the match-file upload of the AI builder's later stage, which is specified with that stage: it is sent without a press, so it needs a consent setting that feedback does not.
+- **R18.18 One service for both uploads.** The path `/v1/match` is kept for uploading each match file at Game over, a later stage of the AI builder work that treemom approved in outline on 2026-12-21 and that is specified when it is opened: it is sent without a press, so it needs a consent setting that feedback does not.
   That stage reuses R18.15's client, R18.16's address and R18.17's program and storage.
-- **R18.19 What leaves the machine (R7.17).** R7.17's last sentence becomes: "A feedback file (section 13.10) is sent by the game only when the player presses Send on the Feedback screen, to the game's own service and nowhere else; it holds what section 13.10 allows."
+- **R18.19 What leaves the machine.** Four places change with this rule.
+  Section 2.4's bullet on network traffic allows one more destination, "and, when the player presses Send on the Feedback screen, the game's own feedback service", and its sentence on the feedback file and the GitHub issue goes.
+  R7.17's first sentence becomes "The only things a client sends in a match are the messages above".
+  Sections 10.14 and 13.10 no longer say that the game opens no connection for a feedback file.
+  R7.17's last sentence becomes: "A feedback file (section 13.10) is sent by the game only when the player presses Send on the Feedback screen, to the game's own service and nowhere else; it holds what section 13.10 allows."
   The upload is the only connection the game opens besides a match's.
   What a feedback file may contain is unchanged (HR7, LG6): no display name, chat, relay address, log folder or path, and network addresses only in a diagnostics log the player ticked although the form marked it.
   The service sees the sending machine's network address, as any server does, and does not keep it.
-- **A dependency (section 2.2).** `game` gains an HTTPS client, a new row of section 2.2's table: proposed `reqwest`, at the 0.13.5 that `Cargo.lock` already holds through `iroh`, with its blocking client and `rustls`, so the build compiles no new crate.
+- **A dependency (section 2.2).** `game` gains an HTTPS client, a new row of section 2.2's table: proposed `reqwest`, at the 0.13.5 that `Cargo.lock` already holds through `iroh`, with its blocking client and `rustls` with `rustls-platform-verifier`, both already in `Cargo.lock`; the features it turns on, and any crate they add to the lock file, are listed in that commit.
   Package 60 adds the row, pinned, in its spec commit, for treemom to approve with it.
 
 **The feedback file (section 13.10), format 2.** `format` is 2.
@@ -4733,17 +4743,18 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 Proposed, Q438: a guided match against the AI.
 
 - **R18.20 Where it starts.** The main menu gains the button "Tutorial", after "Play against the AI".
-  At the first start, and until the tutorial has been finished or the line dismissed, the main menu's message line reads "New here? The tutorial takes about five minutes." with the buttons "Play the tutorial" and "Not now", and the menu's focus starts on "Play the tutorial".
+  At the first start, and until the tutorial has been finished or the line dismissed, the main menu shows, on a line of its own under the message line, "New here? The tutorial takes about five minutes." with the buttons "Play the tutorial" and "Not now", and the menu's focus starts on "Play the tutorial".
+  The line is not cleared by a key press or a click, and the message line and the crash line of section 10.2 stand above it as before.
   The settings file keeps `tutorial_seen` (section 18.11), set by "Not now", by finishing the tutorial and by leaving it.
-- **R18.21 It is a real match.** The tutorial is a match against the AI on the duel layout with the settings a lobby against the AI starts with (section 4.4), no walls, no draft, the build timer at No limit, and a fixed match seed, a constant of `game`.
-  With one seed the AI's plans are the same every time on one game version (section 8.12), so the coach can be tested against a known opponent.
-  Once the AI has difficulty levels (section 19, if it is merged), the tutorial's opponent is Easy.
+- **R18.21 It is a real match.** The tutorial is a match against the AI on the duel layout with the settings a lobby against the AI starts with (section 4.4), no walls, no draft, the build timer at No limit, and a fixed `match_id`, a constant of `game`.
+  The AI's plan of round 1 is then the same every time on one game version; later rounds differ with the battles, whose seeds take the player's nonce (R7.10), so no step's text or condition depends on what the opponent fields.
+  Once the AI has difficulty levels (the AI builder's first stage, in a pull request of its own), the tutorial's opponent is Easy.
   Nothing in `sim`, `session` or the protocol knows the match is a tutorial: every rule holds, the match file is written, and it replays as any match.
 - **R18.22 The coach.** A panel 320 points wide in the upper left corner of the arena view, over the field and under the info box, with: "Tutorial · step k of n"; the step's text, at most three lines; "Skip step" and "Leave tutorial".
   The control or area the step is about carries a highlight, an outline 2 points wide in the focus ring colour drawn 3 points outside it, which with reduced motion off fades between full and half opacity once a second.
   A step ends when its condition is met by what the player does, or by "Skip step"; nothing else is blocked, so a player may do anything the screen allows at any step, and a step whose condition is already met when it is reached is passed over.
   "Leave tutorial" asks "Leave the tutorial?" with Leave and "Keep playing", and leads to the main menu.
-  The coach panel is one stop in the Tab order, after the field.
+  The coach panel is one stop in the Tab order, after the field and the info box and before the toolbar.
 - **R18.23 The steps.** Texts are in the text table; the wording is ours, for treemom to read in the package's pull request.
 
   | # | Screen | Text | Highlight | Ends when |
@@ -4755,10 +4766,10 @@ Proposed, Q438: a guided match against the AI.
   | 5 | Build | "Spend the rest of your gold. Sturdy units in front keep your shooters alive." | the gold in the top bar | the player has less than 100 gold, or 3 packs this round |
   | 6 | Build | "Lock in when you are ready. The battle starts when both sides have." | Lock in | the plan is locked in |
   | 7 | Battle | "The battle runs by itself. Drag with the right button to pan, and use the wheel to zoom." | none | 10 seconds have passed, or the battle ends |
-  | 8 | Round result | "The loser pays life points for each enemy unit left standing. Units you bought stay for the whole match." | the life point lines | Continue is pressed |
+  | 8 | Round result | "The loser pays life points for the enemy units left standing, by their value. Units you bought stay for the whole match." | the life point lines | Continue is pressed, or the Round result closes |
   | 9 | Build, round 2 | "You can now see what the enemy fielded. Click one of their packs to inspect it. The book in the corner explains every unit." | the enemy's side of the field | an enemy pack is selected, or the Units guide is opened |
   | 10 | Build | "Techs improve every unit of one kind. Select one of your packs and buy a tech from its box." | the info box's tiles | a tech is bought |
-  | 11 | Build, from round 3 | "Units earn experience from kills. When a pack shows a green arrow, it can level up: its HP and damage rise by the kind's own again." | a pack that can level, or else none | a level is bought, or the plan is locked in |
+  | 11 | Build, from round 3 | "Units earn experience from kills. When a pack shows a green arrow, it can level up: its HP, damage and armour rise by the kind's own again." | a pack that can level, or else none | a level is bought, or the plan is locked in |
   | 12 | Build | "That is everything. Play the match out, or leave when you like." | none | "Next" |
 
   The key and button named in a step's text are those bound at that moment (section 12.10).
@@ -4783,16 +4794,17 @@ Proposed, Q438: a guided match against the AI.
   | Interface | Tutorial offer | seen, not seen | not seen | no: the main menu sets it |
 
   A missing key takes its default, so the file's `version` does not rise for these.
-- **The protocol and the match file** are unchanged by this section but for the range of `tech`, 1 to 40 (section 7.2); the layout of the battle state is unchanged.
+- **The protocol and the match file** are unchanged by this section but for the range of `tech`, 1 to 40 (section 7.2); the battle state holds 40 tech levels for a kind where it held 39 (section 18.3), so a mismatch report's state has that layout.
 - **The feedback file** is format 2 (section 18.9).
 - **The game version** is raised before any build with package 55 reaches players, as the Echo's pack and Chaff Bay change the simulation (`context/releases/README.md`); the milestone is released as 0.7.0.
 - **The harness (section 13.5).** The counter suite's Echo checks keep their armies by gold: "3 Echo packs" is three Echoes; the `techs` suite measures Chaff Bay on the `melee` army.
-  The golden scenario `third-1` fields Echoes, so its digests change with package 55.
+  Every golden digest changes with package 55 (section 18.3).
 - **Section 15.2 (Later)** loses "The game uploading feedback reports itself", which this section builds, and gains "Uploading each match file at Game over, with a consent setting (the AI builder's later stage)".
 
 ### 18.12 Acceptance criteria
 
 Their mark is "Fourth", the fourth milestone.
+AC100 to AC105 belong to the AI builder's first stage, in its own pull request.
 
 | # | Mark | Criterion | Covers |
 | --- | --- | --- | --- |
@@ -4804,7 +4816,7 @@ Their mark is "Fourth", the fourth milestone.
 | AC111 | Playtest | Resting the pointer on each stat of the info box shows its name and text, armour's with its example; the Units guide lists all twelve texts. | UI23 |
 | AC112 | Fourth | With a build timer running, the top bar's warning and, with Timer alert on, the alert show from 0:15 to 0:00 and not before; the alert is not shown after Lock in, not with the setting off, and a click at its place reaches the field. | UI24 |
 | AC113 | Fourth | For a scripted match, the Spending chart's bars equal the plans' costs summed by hand for units, techs and levels, a sold tech counting nowhere; the Round result shows each player's spending of the round; with "Soaked" and "Kills" chosen the charts rank and scale by those statistics. | UI25 |
-| AC114 | Fourth | The experience form saves a file of format 2 with `form` `experience`, `kind` `EXP` and the four texts; Send posts exactly the saved file's bytes to `/v1/feedback` of a local test server and shows "Sent" on 201 and "Could not send it" on 500 and on no answer, the file being saved in each case; a file over 8 MiB cannot be sent; with no press nothing is posted. | LG7 |
+| AC114 | Fourth | The experience form saves a file of format 2 with `form` `experience`, `kind` `EXP` and the four texts; Send posts exactly the saved file's bytes to `/v1/feedback` of a local test server and shows "Sent" on 201 and "Could not send it" on 500 and on no answer, the file being saved in each case; a saved file over 8 MiB is not posted; with no press nothing is posted. | LG7 |
 | AC115 | Fourth | The service's program, run locally, stores a valid body and one index row and answers 201; it answers 413 over 8 MiB, 400 for a body that is not a format 2 object, and 404 for every other method and path; nothing it stores holds a header or an address of the request. | LG7 |
 | AC116 | Playtest | A person who has never played finishes the tutorial's twelve steps without help; each step's highlight is on the control its text names; the match that follows plays to Game over. | UI26 |
 | AC117 | Fourth | `mech-harness balance` passes the counter checks with the Echo as one unit, and its reports before and after the milestone's numbers, with the `techs` rows of Chaff Bay, are in package 55's pull request. | UN28, UN29 |
@@ -4813,28 +4825,28 @@ Their mark is "Fourth", the fourth milestone.
 
 The fourth milestone is built as packages 54 to 61, on the rules of section 15.6 and of "Parallel branches" in `context/setup.md`.
 Only package 55 changes the simulation, and says so in its work file.
-Package 57 starts once the branch of A188 is on `main`; package 60 needs the service address from treemom before it can be finished.
+Packages 54 and 57 start once the branch of A188 is on `main`; package 60 needs the service address from treemom before it can be finished.
 
 | # | Package | Crate | Sections to read | Needs | Tier |
 | --- | --- | --- | --- | --- | --- |
-| 54 | The Build screen after Lock in; the round mark removed; the Pack names and Timer alert settings and the alert | `ui`, `settings` | 10.1, 10.4, 10.5, 10.9, 12.11, 18.1, 18.5 (R18.6, R18.8), 18.7, 18.11 | none | Standard |
-| 55 | The Echo as one unit; Chaff Bay; the harness's suites; the balance measurement of both, with a page for treemom where a number misses its target | `sim`, `ai`, `ui`, `harness` | 8.7, 12.1 to 12.3, 12.7, 13.5, 17.1, 18.2, 18.3 | none | Deep |
-| 56 | Selling a tech and taking back a level | `session`, `ui` | 8.9, 10.5, 12.10, 18.4 | none | Standard |
-| 57 | The tech line above packs | `ui` | 10.5, 18.5 (R18.7) | 54, 56, the branch of A188 | Standard |
+| 54 | The Build screen after Lock in; the round mark removed; the Pack names and Timer alert settings and the alert | `ui`, `settings` | 10.1, 10.4, 10.5, 10.9, 12.10, 12.11, 18.1, 18.5 (R18.6, R18.8), 18.7, 18.11 | the branch of A188 | Standard |
+| 55 | The Echo as one unit; Chaff Bay; the harness's suites; the balance measurement of both, with a page for treemom where a number misses its target | `sim`, `ai`, `ui`, `harness`, `bench` | 6.5, 7.2, 8.7, 9.3, 12.1 to 12.3, 12.7, 13.5, 13.8, 17.1, 18.2, 18.3 | none | Deep |
+| 56 | Selling a tech and taking back a level | `session`, `ui` | 8.9, 10.5, 12.10, 18.4 | 54 | Standard |
+| 57 | The tech line above packs | `ui` | 10.5, 18.5 (R18.7) | 54 | Standard |
 | 58 | Stat cards in the info box and the Units guide | `ui` | 10.5, 10.15, 18.6 | 56 | Light |
 | 59 | Statistics: Spending, spent this round, the measure switch | `session`, `ui` | 8.8, 10.7, 10.8, 18.8 | none | Standard |
 | 60 | Feedback: the two forms, format 2, Send, the service's program and its fetch script, the README | `protocol`, `gamelog`, `game`, `ui`, `harness`, `server/` | 7.11, 10.14, 13.2, 13.10, 18.9 | none | Deep |
 | 61 | The tutorial; the patch notes and the milestone's review | `game`, `ui`, `settings`, repository | 10.2, 10.5 to 10.8, 18.10, 18.12 | 54, 55, 56, 57, 58 | Deep |
 
-Packages 54, 55, 56, 59 and 60 run side by side; then 57 and 58; then 61.
-The package that changes the plan's draft edits (56) reads where they live before it starts: this table names `session` from R8.25's place in the build, and the code wins.
+Packages 54, 55, 59 and 60 run side by side; then 56 and 57; then 58; then 61.
+The draft plan's edits and their Undo live in `session`, which is where package 56 adds its two.
 So that the packages do not meet in one file:
 
 | Package | Owns |
 | --- | --- |
-| 54 | the Build screen's locked state in `build.rs`, `shop.rs` and `toolbar.rs`; the label's level line in `field.rs`; the top bar's warning and the alert; the three settings keys |
+| 54 | the Build screen's locked state in `build.rs`, `shop.rs`, `toolbar.rs` and `info_box.rs`; the round mark out of `field.rs`, `info_box.rs` and `texts.rs`; the label's level line in `field.rs`; the top bar's warning and the alert; the three settings keys |
 | 55 | the Echo's rows and the new tech's row in `data/`, the fourth kill effect, the spawn offsets; the suites of `harness`; in `ui` only the guide text and the pack's name |
-| 56 | the two draft edits and their Undo; in `info_box.rs`, the tiles' and Level up's right click, Delete, dot and card line |
+| 56 | the two draft edits and their Undo; in `info_box.rs`, after package 54 has merged, the tiles' and Level up's right click, `build.sell`, dot and card line |
 | 57 | the label's tech line in `field.rs`, after package 54 has merged |
 | 58 | the stat cells' cards in `info_box.rs`, after package 56 has merged; the Units guide's cards and group |
 | 59 | the Round result and Game over charts |
