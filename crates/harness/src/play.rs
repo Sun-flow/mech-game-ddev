@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use protocol::MatchFile;
 use protocol::match_file::{MatchOutcome, encode_match_file};
-use protocol::message::{AiBuilder, MatchSettings, STARTING_GOLD_CHOICES};
+use protocol::message::{AiLevel, MatchSettings, STARTING_GOLD_CHOICES};
 use session::{RandomSource, Session, SessionConfig};
 use sim::{LayoutId, Rng};
 
@@ -27,7 +27,7 @@ const MOST_UPDATES_PER_ROUND: u32 = 10_000;
 struct PlayArgs {
     seed: u64,
     rounds: u32,
-    builders: [AiBuilder; 2],
+    builders: [AiLevel; 2],
     /// Section 16.9: "without it the layout is `duel`".
     layout: LayoutId,
     /// Section 13.5: the Starting gold setting, 100 without the option.
@@ -47,8 +47,8 @@ pub fn play_command(args: &[String]) -> u8 {
 }
 
 /// Reads the options, in any order: `--seed` a decimal `u64`, `--rounds` a
-/// decimal number from 1, `--builder` twice (slot 0's first), each `random`
-/// or `counter`, `--out` once, and `--layout` at most once: `duel`, `ffa-4`
+/// decimal number from 1, `--builder` twice (slot 0's first), each `random`,
+/// `easy`, `medium` or `hard`, `--out` once, and `--layout` at most once: `duel`, `ffa-4`
 /// or `rr-8` (section 16.9), and `--starting-gold` at most once: 0, 100 or
 /// 200 (section 13.5). Anything else is not understood.
 fn parse(args: &[String]) -> Option<PlayArgs> {
@@ -88,11 +88,13 @@ fn parse(args: &[String]) -> Option<PlayArgs> {
     })
 }
 
-/// A builder's name on the command line.
-fn builder(name: &str) -> Option<AiBuilder> {
+/// A level's name on the command line (section 13.5; R19.1).
+fn builder(name: &str) -> Option<AiLevel> {
     match name {
-        "random" => Some(AiBuilder::Random),
-        "counter" => Some(AiBuilder::CounterPicking),
+        "random" => Some(AiLevel::Random),
+        "easy" => Some(AiLevel::Easy),
+        "medium" => Some(AiLevel::Medium),
+        "hard" => Some(AiLevel::Hard),
         _ => None,
     }
 }

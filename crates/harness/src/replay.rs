@@ -29,14 +29,14 @@
 
 mod boards;
 
-use ai::LastRound;
+use ai::Opponent;
 use protocol::MatchFile;
 use protocol::event::PairingBoard;
 use protocol::hash::{battle_digest, digest_due, round_digest, round_seed, to_hex};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchOutcome, NOBODY,
 };
-use protocol::message::{AiBuilder, SeatKind};
+use protocol::message::{AiLevel, SeatKind};
 use protocol::plan::{decode_ban_list, decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Nonce, StateDigest};
 use session::match_flow::{
@@ -90,7 +90,6 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
             WallLayoutId(file.walls_in_use),
             file.settings.rules(),
         ),
-        last_rounds: Vec::new(),
         points: Vec::new(),
         out: Replay::default(),
     };
@@ -123,9 +122,6 @@ struct Replaying<'a> {
     file: &'a MatchFile,
     /// The match state as the clients held it.
     state: MatchState,
-    /// R8.33: per AI seat's slot, what its builder knows of the last round
-    /// that counted.
-    last_rounds: Vec<(Slot, LastRound)>,
     /// R16.3: the points gained so far in a free-for-all, per player who
     /// gained any; a player not in the list has 0.
     points: Vec<(Slot, u32)>,
@@ -144,7 +140,7 @@ impl Replaying<'_> {
             if !self.is_in(slot) {
                 continue;
             }
-            if self.builder_of(slot).is_some() && ban.plan != encode_ban_list(&[]) {
+            if self.level_of(slot).is_some() && ban.plan != encode_ban_list(&[]) {
                 self.differ(format!(
                     "the ban list of the AI in slot {} is not its own",
                     ban.slot
@@ -233,28 +229,35 @@ impl Replaying<'_> {
         }
     }
 
-    /// Section 13.3: "a replay also produces them again from R8.31, with the
-    /// seat's `builder`, and compares". The AI plans from the state at the
-    /// start of the build phase, before any plan of the round is applied.
+    /// Section 13.3: "a replay also produces them again from R8.31, at the
+    /// level of the seat's `builder` and with the opponent that level reads
+    /// (R19.5), and compares". The AI plans from the state at the start of
+    /// the build phase, before any plan of the round is applied; in a round
+    /// robin the opponent is the one the round's `pairs` give it.
     fn check_ai_plans(&mut self, file_round: &FileRound) {
         for revealed in &file_round.plans {
             let slot = Slot(revealed.slot);
-            let Some(builder) = self.builder_of(slot) else {
+            let Some(level) = self.level_of(slot) else {
                 continue;
             };
             if !self.is_in(slot) {
                 continue;
             }
-            let expected = ai::plan_round(
-                &self.state,
-                &self.file.match_id,
-                slot,
-                builder,
-                &self.last_round_of(slot),
-            );
+            let paired_with = file_round.pairs.iter().find_map(|pair| {
+                let pair = PairingBoard::from(*pair);
+                if pair.seat0 == slot {
+                    Some(pair.seat1)
+                } else if pair.seat1 == slot && !pair.copy {
+                    Some(pair.seat0)
+                } else {
+                    None
+                }
+            });
+            let opponent = Opponent::of_round(&self.state, slot, paired_with);
+            let expected = ai::plan_round(&self.state, &self.file.match_id, slot, level, &opponent);
             if revealed.plan != encode_round_plan(&expected) {
                 self.differ(format!(
-                    "the plan of the AI in slot {} in round {} is not its builder's",
+                    "the plan of the AI in slot {} in round {} is not its level's",
                     revealed.slot, file_round.round
                 ));
             }
@@ -411,7 +414,6 @@ impl Replaying<'_> {
                 }
             }
             self.xp_lines(round);
-            self.remember_for_the_ai(&ended);
         }
         // The attempt's own line: the result of the one battle, with the
         // life points or the points after it; a round robin's boards have
@@ -532,36 +534,6 @@ impl Replaying<'_> {
         Fought {
             battle,
             final_digest: digest,
-        }
-    }
-
-    /// R8.33: after a round that counted, every AI seat remembers it: the
-    /// one battle of a duel or a free-for-all; in a round robin the board
-    /// it was a real player of, as its counter-picking builder "counts as
-    /// the opposing army the units it fought in the last battle that
-    /// counted, a copy's included" (section 16.3).
-    fn remember_for_the_ai(&mut self, ended: &[EndedBoard]) {
-        for seat in &self.file.seats {
-            if seat.kind != SeatKind::Ai {
-                continue;
-            }
-            let slot = Slot(seat.slot);
-            let Some(player) = self.state.player(slot) else {
-                continue;
-            };
-            let own = ended.iter().find(|board| {
-                board
-                    .pair
-                    .is_none_or(|pair| pair.seat0 == slot || (pair.seat1 == slot && !pair.copy))
-            });
-            let Some(own) = own else {
-                continue;
-            };
-            let known = LastRound::of_battle(&own.battle, &own.result, player.team);
-            match self.last_rounds.iter_mut().find(|(held, _)| *held == slot) {
-                Some((_, last)) => *last = known,
-                None => self.last_rounds.push((slot, known)),
-            }
         }
     }
 
@@ -749,23 +721,14 @@ impl Replaying<'_> {
         self.out.lines.push_str(&line);
     }
 
-    /// The builder of the AI seat in `slot`, or `None` for a person or a
-    /// slot with no seat.
-    fn builder_of(&self, slot: Slot) -> Option<AiBuilder> {
+    /// The level of the AI seat in `slot` (section 13.3, field 6), or `None`
+    /// for a person or a slot with no seat.
+    fn level_of(&self, slot: Slot) -> Option<AiLevel> {
         self.file
             .seats
             .iter()
             .find(|seat| seat.slot == slot.0 && seat.kind == SeatKind::Ai)
             .map(|seat| seat.builder)
-    }
-
-    /// What the AI in `slot` knows of the last round that counted.
-    fn last_round_of(&self, slot: Slot) -> LastRound {
-        self.last_rounds
-            .iter()
-            .find(|(held, _)| *held == slot)
-            .map(|(_, last)| *last)
-            .unwrap_or_default()
     }
 
     /// Whether the player in `slot` is in the match and not out.
