@@ -367,6 +367,13 @@ fn own_name_field(
         own.text.clone_from(&shown);
         own.seen = Some(shown.clone());
     }
+    // Escape in the field puts the seat's name back and sends nothing; the
+    // press is taken, so it does not ask to leave the lobby. egui takes
+    // focus from a field on Escape before the frame.
+    let cancelled = own.editing && focus::take_escape(ui.ctx());
+    if cancelled {
+        own.text.clone_from(&shown);
+    }
     let width = OWN_NAME_POINTS.min(ui.available_width() * 0.5);
     let field = egui::TextEdit::singleline(&mut own.text)
         .id_salt("lobby_own_name")
@@ -383,7 +390,7 @@ fn own_name_field(
     let field = field.on_hover_text(text(&OWN_NAME));
     focus::scroll_into_view(&field);
     own.editing = field.has_focus();
-    if field.lost_focus() {
+    if field.lost_focus() && !cancelled {
         let typed = own.text.trim().to_string();
         // What the lobby will show: an empty name is "Player" and the
         // seat's number (section 7.3).

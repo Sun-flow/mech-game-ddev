@@ -17,7 +17,7 @@ use protocol::message::{
     Start, Surrender, Welcome, decode_foreign_refuse, decode_message, encode_message,
 };
 
-/// A whole message of protocol version 4 with a hand-written payload.
+/// A whole message of protocol version 5 with a hand-written payload.
 fn raw_message(message_type: u8, payload: &[u8]) -> Vec<u8> {
     let mut bytes = header_bytes(5, message_type, payload.len());
     bytes.extend_from_slice(payload);

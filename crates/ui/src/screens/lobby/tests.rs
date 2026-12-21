@@ -1377,3 +1377,22 @@ fn section_10_3_an_emptied_name_is_player_and_the_seat_number() {
     assert_eq!(names_sent(&harness), vec![String::new()]);
     assert_eq!(own_name(&harness), "Player 2");
 }
+
+/// Escape in the field puts the seat's name back and sends nothing, and
+/// that press does not ask to leave the lobby.
+#[test]
+fn section_10_3_escape_in_the_name_field_puts_the_name_back() {
+    let view = joiner();
+    let mut harness = harness(&view);
+    type_in_own_name(&mut harness, "Fox");
+    assert_eq!(own_name(&harness), "WrenFox");
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    harness.run_ok();
+    assert_eq!(own_name(&harness), "Wren");
+    assert!(names_sent(&harness).is_empty());
+    assert!(requests(&harness).is_empty());
+    assert!(!has_text(&harness, "Leave the lobby?"));
+    // With the field left, Escape is Leave again.
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert!(has_text(&harness, "Leave the lobby?"));
+}
