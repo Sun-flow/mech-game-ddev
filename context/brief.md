@@ -115,6 +115,20 @@ B0.13 (2026-12-16 UTC, project thread, after the second playtest; a tester's nam
 
 [Led to Q338 to Q359, recorded as A145 to A154: the third milestone, SPECS.md section 17.]
 
+B0.14 (2026-12-21 UTC, project thread):
+
+> The AI builder is pretty terrible, so I'd like to spend some time improving it. Ultimately, I'd like it to have a few important features:
+>
+> * scalable difficulty / intelligence (can start with levels like easy, medium, hard)
+> * ability to learn from existing player boards and their success -- use strong boards from real games to inform understandings of unit strength
+> * as such, im curious about methods for online games to live-report game statistics at the end of their matches, to a database we can use to sample them for dummy boards the AI player can learn from
+> * Open to training of a local model on positioning methods, for it to be able to play in the host's machine (no credit cost for player or dev)
+> * ability to submit games to a database that can be drawn from for positioning insights and drafts of strong boards -- can also inform testing layouts
+> * I noticed currently that the AI builder loves turning its units vertically. can you explain why? It seems very consistent, yet there is a lot of strength in horizontal units too. The AI builder should have some sense of placement, and not just create a wide line of units slipped between one another.
+> * Early implementations could rely on build zone heuristics or other decision making trees, rather than any agent underlying actions.
+
+[Led to a plan in stages, to which she said "yes, great plan", and to Q413 to Q425, recorded as A191: the difficulty levels, SPECS.md section 19.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
