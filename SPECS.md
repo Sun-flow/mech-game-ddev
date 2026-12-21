@@ -3335,6 +3335,15 @@ A headless command-line program (DV1, DV4):
   The options come in any order, each once, and `--builder` exactly twice, the first for slot 0; `--rounds 0` is an argument not understood.
   `--starting-gold G` may be given once: it sets the Starting gold setting (R17.13) to G, which is 0, 100 or 200, and any other value is an argument not understood; without it the setting is 100, the value a lobby starts at.
   It stops at the first match file that is decided or holds the asked rounds, and writes it; it gives up with status 1 after 10,000 updates without a new match file; it writes no event log and prints nothing when it works (Q191).
+- `mech-harness ladder [--seeds N]` (Q425): plays duels between every two of the four builders `random`, `easy`, `medium` and `hard`, each match as `play` plays one: on the `duel` layout, walls random, without draft/ban, at the settings a lobby starts at, Starting gold 100 among them.
+  Each of the six pairs plays the seeds 1 to N, each seed twice, once with either one in slot 0, so a pair plays 2N matches; a seed is what `play` takes as `--seed`.
+  N is 100 unless `--seeds N` is given, once; `--seeds 0`, a value that is not a decimal number and any other argument are arguments not understood.
+  A match is played until it is decided or 100 rounds were played, as `play --rounds 100` plays it; a match not decided by then counts as a draw (P64.1).
+  It prints one table in Markdown and nothing else: a row and a column for each builder, in the order above, the first column holding the row's name.
+  A cell holds the row's share of its 2N matches against the column that the row won, as a percentage with one decimal, rounded half up, then the pair's draws in brackets, as in `62.5% (3)`; a builder's cell against itself is `-`.
+  The matches run on several threads and are counted in the order of pair, seed and slot, so the output is the same, byte for byte, on every run (AC105).
+  A match that reaches no match file, as `play` gives up on one, prints "The match did not reach a match file." to the error stream and no table, and the command exits with status 1.
+  No share is a pass mark (Q425), and it is not run by CI.
 
 - `mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]`: runs a balance suite of headless battles and prints its tables in Markdown (a developer tool for balance work, outside the match flow; `context/balance/README.md` gives the procedure it serves).
   SUITE is `matrix` (each kind against each kind, itself included, each side G gold of packs of its one kind, default 1,200), `techs` (each kind's army, two packs of Sentinels and 600 gold of the kind, against three reference armies of 1,000 gold, as it is, with each of its techs, and with 200 gold more of its packs, so that what a tech adds stands beside what its price in packs adds), `mixes` (N pairs of random armies of G gold each, default 200 pairs of 2,000, with a least-squares fit of each kind's worth per 100 gold to the results) or the path of a JSON suite file, which lists matchups, each with two sides (packs, techs, and optionally the line a kind stands in) and optional expected bands for side A's win percentage and its share of value lost.
@@ -4635,7 +4644,9 @@ Nothing here changes the simulation: an AI's plan is an input like any player's,
 The protocol version is 6, not the 5 that R19.3 names, which `SetName` had taken (P62.1).
 The setting "AI builder" is gone from sections 4.4 and 10.3, and its key from section 12.11.
 Still here for package 63: the level on each AI seat in the lobby and how the host changes it, `ai_level` in the settings file with its version, a rematch keeping each level (R19.2), and the wording of sections 10.3 and 16.4; until it is built, every AI seat a lobby makes plays at Medium.
-Still here for package 64: `mech-harness ladder` (section 19.7).
+
+**Moved by package 64.** `mech-harness ladder` (section 19.7) now lives in section 13.5, with what package 64 settled while building it: the seeds are 1 to N, the cell's form, and the 100 rounds after which a match counts as a draw (P64.1); where this section and section 13.5 differ, section 13.5 holds.
+AC105 stays in section 19.8.
 
 ### 19.1 The levels and where they are chosen
 
