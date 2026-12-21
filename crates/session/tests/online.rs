@@ -27,8 +27,8 @@ use protocol::hash::plan_commitment;
 use protocol::invite::{encode_invite, parse_invite};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use protocol::message::{
-    self as wire, AiBuilder, BattleSpeed, GoneReason, LobbyState, MatchSettings, PhaseKind,
-    RefuseReason, Seat, encode_message,
+    self as wire, BattleSpeed, GoneReason, LobbyState, MatchSettings, PhaseKind, RefuseReason,
+    Seat, encode_message,
 };
 use protocol::plan::encode_round_plan;
 use protocol::report::report_file_name;
@@ -68,7 +68,6 @@ const RESULT_MS: u64 = session::FLOW_CONSTANTS.result_screen_ms as u64;
 const WITH_BANS: MatchSettings = MatchSettings {
     walls: 0,
     draft_ban: true,
-    ai_builder: AiBuilder::Random,
     ..MatchSettings::online_start()
 };
 

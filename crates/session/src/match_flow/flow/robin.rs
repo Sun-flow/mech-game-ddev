@@ -8,6 +8,7 @@
 
 use protocol::event::{EventKind, PairingBoard};
 use protocol::match_file::AttemptStatus;
+use sim::Slot;
 
 use super::Ctx;
 use super::fight::{Board, put_round};
@@ -76,6 +77,22 @@ impl Match {
                 boards: self.robin.pairs.clone(),
             },
         );
+    }
+
+    /// R19.5: the player the AI in `slot` reads this round in a round
+    /// robin: "the player this round's pairs give the AI, or the player
+    /// whose army it will fight a copy of". `None` when the round's pairs
+    /// hold no board the AI fights on, and in every other mode.
+    pub(super) fn paired_with(&self, slot: Slot) -> Option<Slot> {
+        self.robin.pairs.iter().find_map(|pair| {
+            if pair.seat0 == slot {
+                Some(pair.seat1)
+            } else if pair.seat1 == slot && !pair.copy {
+                Some(pair.seat0)
+            } else {
+                None
+            }
+        })
     }
 
     /// The boards of the round the match is in, in board order, each with

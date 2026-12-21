@@ -8,7 +8,6 @@
 
 use std::ops::{Deref, DerefMut};
 
-use ai::LastRound;
 use protocol::event::{EventKind, LpChange, PairingBoard};
 use protocol::hash::round_digest;
 use protocol::match_file::AttemptStatus;
@@ -16,7 +15,6 @@ use protocol::message::{SeatKind, Surrender};
 use protocol::report::ReportDigest;
 use protocol::{GameEvent, MatchFile, Message, MismatchReport, Nonce, StateDigest};
 use sim::rules::{MatchState, StatTotals, round_result};
-use sim::state::create_battle;
 use sim::{BattleState, LayoutId, RoundOutcome, RoundResult, Slot, UnitKind};
 
 use super::super::{Stage, open_online_lobby_on, receive, round_robin, settle_round};
@@ -136,15 +134,15 @@ impl Rig {
             .to_vec()
     }
 
-    /// What the counter-picking builder of the AI in `slot` knows of the
-    /// last round that counted (R8.33).
-    fn last_round_of(&self, slot: u8) -> LastRound {
+    /// The player the AI in `slot` reads for the round the match is in
+    /// (R19.5).
+    fn read_by(&self, slot: u8) -> Option<Slot> {
         let Stage::Match(game) = &self.session.flow.stage else {
             panic!("not in a match");
         };
         let player = game.player(Slot(slot)).expect("a player");
         assert_eq!(player.kind, SeatKind::Ai);
-        player.last_round
+        game.paired_with(Slot(slot))
     }
 
     /// Steps until the battle has begun; what it wrote at its start is
@@ -275,29 +273,14 @@ fn own_board(boards: &[Shown], slot: Slot) -> &Shown {
         .expect("every player in the match has a board")
 }
 
-/// What an AI on `board` must know of the round: whether another team won
-/// its board, and the army of the other seat of its board, counted from
-/// that player's placed packs in the match state (R8.33, section 16.3).
-fn known_of(state: &MatchState, board: &Shown, ai: Slot) -> LastRound {
-    let other = if board.pair.seat0 == ai {
+/// R19.5: the player an AI on `board` reads in a round robin: "the player
+/// this round's pairs give the AI, or the player whose army it will fight a
+/// copy of", which is the other seat of its own board.
+fn read_on(board: &Shown, ai: Slot) -> Slot {
+    if board.pair.seat0 == ai {
         board.pair.seat1
     } else {
         board.pair.seat0
-    };
-    let mut army = state.clone();
-    army.players.retain(|player| player.slot == other);
-    for player in &mut army.players {
-        // A copy fights also when the player it copies is out.
-        if board.pair.copy && board.pair.seat1 == other {
-            player.out = false;
-        }
-    }
-    let team = state.player(ai).expect("the AI").team;
-    let result = board.result.as_ref().expect("the board is over");
-    LastRound {
-        won_by_another_team: result.outcome == RoundOutcome::Win
-            && result.winner_team != Some(team),
-        opposing_army: ai::opposing_army(&create_battle(&army, 0), team),
     }
 }
 
@@ -502,12 +485,12 @@ fn r16_6_to_r16_8_a_round_of_eight_is_four_boards_settled_at_once() {
         assert_eq!(outcome.outcome, Some(result.outcome));
         assert_eq!(outcome.winner_team, result.winner_team);
     }
-    // Section 16.3: each AI knows the units it fought on its own board.
+    // R19.5: each AI reads the player its own board pairs it with.
     for slot in 1..8 {
         let board = own_board(&boards, Slot(slot));
         assert_eq!(
-            rig.last_round_of(slot),
-            known_of(&state, board, Slot(slot)),
+            rig.read_by(slot),
+            Some(read_on(board, Slot(slot))),
             "slot {slot}"
         );
     }
@@ -517,9 +500,8 @@ fn r16_6_to_r16_8_a_round_of_eight_is_four_boards_settled_at_once() {
 /// surrenders during the battle of round 1, so round 2 pairs seven. "An
 /// unpaired player fights a copy of another player's army on the next
 /// board"; "only the real player's LP can change"; "the copy's statistics
-/// count for nobody"; and the counter-picking builder "counts as the
-/// opposing army the units it fought in its last battle, a copy's included"
-/// (section 16.3). Every board of round 2 is built again from the match
+/// count for nobody"; and an unpaired AI reads "the player whose army it
+/// will fight a copy of" (R19.5). Every board of round 2 is built again from the match
 /// file by the re-run of section 13.4 (section 16.9).
 #[test]
 fn r16_5_the_unpaired_of_seven_fights_a_copy_that_costs_nobody_else() {
@@ -640,18 +622,19 @@ fn r16_5_the_unpaired_of_seven_fights_a_copy_that_costs_nobody_else() {
     expected.sort();
     assert_eq!(slots, expected);
 
-    // Section 16.3: the unpaired AI fought the copy's units; the copied AI
-    // knows its own board, not the copy's.
+    // R19.5: the unpaired AI reads "the player whose army it will fight a
+    // copy of"; the copied AI reads the player of its own board, not the
+    // unpaired one.
     for slot in 1..8 {
         let board = own_board(&boards, Slot(slot));
         assert_eq!(
-            rig.last_round_of(slot),
-            known_of(&state, board, Slot(slot)),
+            rig.read_by(slot),
+            Some(read_on(board, Slot(slot))),
             "slot {slot}"
         );
     }
-    let unpaired = rig.last_round_of(copy.seat0.0);
-    assert_ne!(unpaired.opposing_army, ai::CategoryCounts::default());
+    assert_eq!(rig.read_by(copy.seat0.0), Some(copy.seat1));
+    assert_ne!(rig.read_by(copy.seat1.0), Some(copy.seat0));
 
     // Section 16.9: the re-run builds every board of both rounds again,
     // the copy's included, from the match file, the round's pairs and who

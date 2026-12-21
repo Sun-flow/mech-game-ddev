@@ -7,7 +7,7 @@ use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePair, FilePlan, FileRound, MatchOutcome, NOBODY,
     OutReason,
 };
-use protocol::message::{AiBuilder, MatchSettings};
+use protocol::message::{AiLevel, MatchSettings};
 use protocol::plan::{encode_ban_list, encode_round_plan};
 use protocol::{MatchFile, MatchId, Nonce, StateDigest};
 use sim::data::layout;
@@ -37,7 +37,6 @@ fn file_on(layout_id: LayoutId, bans: Vec<FilePlan>, rounds: Vec<FileRound>) -> 
         settings: MatchSettings {
             walls: 0,
             draft_ban: false,
-            ai_builder: AiBuilder::Random,
             ..MatchSettings::online_start()
         },
         walls_in_use: 0,
@@ -256,7 +255,7 @@ fn played_duel(seed: u64) -> (MatchFile, Vec<i32>, Vec<bool>) {
     };
     let mut session = Session::new(config, Box::new(Seeded(seed)));
     session
-        .start_ai_only_match([AiBuilder::Random, AiBuilder::CounterPicking])
+        .start_ai_only_match([AiLevel::Random, AiLevel::Hard])
         .expect("a session at the main menu");
     let mut file = None;
     let mut now_ms = 0;
@@ -341,7 +340,7 @@ fn r17_9_a_replayed_duel_holds_the_live_matchs_levels_and_experience() {
     };
     let mut session = Session::new(config, Box::new(Seeded(7)));
     session
-        .start_ai_only_match([AiBuilder::Random, AiBuilder::CounterPicking])
+        .start_ai_only_match([AiLevel::Random, AiLevel::Hard])
         .expect("a session at the main menu");
     let mut file = None;
     let mut now_ms = 0;

@@ -3,11 +3,10 @@
 //! the passing of time and the events' context (SPECS.md sections 4.1, 5.4
 //! and 13.2).
 
-use ai::LastRound;
 use protocol::event::{EventKind, EventSeat, PhaseName, Placing};
 use protocol::hash::walls_in_use;
 use protocol::match_file::{AttemptStatus, FileSeat, OutReason};
-use protocol::message::{self as wire, AiBuilder, BattleSpeed, LobbyState, PhaseKind, SeatKind};
+use protocol::message::{self as wire, AiLevel, BattleSpeed, LobbyState, PhaseKind, SeatKind};
 use protocol::{EventContext, GameEvent, MatchId, Message};
 use sim::rules::{begin_round, new_match_with};
 use sim::{LayoutId, MatchState, Slot, TeamId, UnitKind};
@@ -86,8 +85,9 @@ pub(super) struct Player {
     pub(super) name: String,
     /// The team entry of the lobby's seat.
     pub(super) colour: u8,
-    /// For an AI seat, the builder that makes its plans (section 8.12).
-    pub(super) builder: AiBuilder,
+    /// For an AI seat, the level that makes its plans (R19.1, section
+    /// 8.12): the lobby seat's.
+    pub(super) level: AiLevel,
     /// The chosen battle speed (R7.18).
     pub(super) speed: BattleSpeed,
     /// Whether the player asked for a rematch (R7.16). The AI always agrees
@@ -95,9 +95,6 @@ pub(super) struct Player {
     pub(super) wants_rematch: bool,
     /// Why the player is gone, once they are (section 7.6).
     pub(super) gone: Option<OutReason>,
-    /// For an AI seat, what its counter-picking builder knows of the last
-    /// round that counted (R8.33).
-    pub(super) last_round: LastRound,
     /// When and how the player went out (R8.30), once they are out: what
     /// the placings (R16.11) and Game over's table (section 16.7) go by.
     pub(super) went_out: Option<WentOut>,
@@ -191,21 +188,15 @@ pub(super) fn note_who_went_out(state: &MatchState, players: &mut [Player], how:
 
 /// The players of a match as it starts (section 7.3), in slot order: one
 /// per player of `state`, each with what the lobby's seat of that slot
-/// holds. `builders` is that of [`Match::begin`].
-fn players_at_start(
-    state: &MatchState,
-    lobby: &LobbyState,
-    builders: Option<[AiBuilder; 2]>,
-) -> Vec<Player> {
+/// holds.
+fn players_at_start(state: &MatchState, lobby: &LobbyState) -> Vec<Player> {
     state
         .players
         .iter()
         .map(|player| {
             let seat = lobby.seats.iter().find(|seat| seat.slot == player.slot.0);
             let kind = seat.map_or(SeatKind::Empty, |seat| seat.kind);
-            let own_builder = builders
-                .and_then(|builders| builders.get(usize::from(player.slot.0 % 2)).copied())
-                .unwrap_or(lobby.settings.ai_builder);
+            let own_level = seat.map_or(AiLevel::Random, |seat| seat.level);
             Player {
                 slot: player.slot,
                 team: player.team,
@@ -213,17 +204,16 @@ fn players_at_start(
                 name: seat.map(|seat| seat.name.clone()).unwrap_or_default(),
                 colour: seat.map_or(0, |seat| seat.colour),
                 // Section 13.3: "0 for a person".
-                builder: if kind == SeatKind::Ai {
-                    own_builder
+                level: if kind == SeatKind::Ai {
+                    own_level
                 } else {
-                    AiBuilder::Random
+                    AiLevel::Random
                 },
                 // Section 7.3: "Every player's battle speed is 1 at
                 // Start."
                 speed: BattleSpeed::X1,
                 wants_rematch: kind == SeatKind::Ai,
                 gone: None,
-                last_round: LastRound::default(),
                 went_out: None,
                 points: 0,
             }
@@ -241,7 +231,7 @@ fn file_seats(players: &[Player]) -> Vec<FileSeat> {
             team: player.team.0,
             kind: player.kind,
             colour: player.colour,
-            builder: player.builder,
+            builder: player.level,
             // Section 13.3, field 6: the name the match showed for the
             // seat (A133).
             name: player.name.clone(),
@@ -257,22 +247,19 @@ pub(super) fn timer_ms(elapsed_ms: u64) -> u32 {
 
 impl Match {
     /// `Start` (section 7.3): the match of `lobby` with the ID `match_id`,
-    /// in its first phase. `builders` gives the AI seats with an even slot
-    /// its first builder and those with an odd slot its second (sections
-    /// 13.5 and 16.9); otherwise an AI seat uses the lobby's setting. `None`
-    /// when the lobby's layout is not one of the game's.
+    /// in its first phase. An AI seat plays at its lobby seat's level
+    /// (R19.2). `None` when the lobby's layout is not one of the game's.
     pub(super) fn begin(
         ctx: &mut Ctx<'_>,
         mode: PlayMode,
         local_slot: Slot,
         lobby: LobbyState,
         match_id: MatchId,
-        builders: Option<[AiBuilder; 2]>,
     ) -> Option<Match> {
         let layout = LayoutId::from_number(lobby.layout)?;
         let walls = walls_in_use(layout, lobby.settings.walls, &match_id);
         let state = new_match_with(layout, walls, lobby.settings.rules());
-        let players = players_at_start(&state, &lobby, builders);
+        let players = players_at_start(&state, &lobby);
         let record = MatchRecord::start(
             &ctx.config.game_version,
             match_id,

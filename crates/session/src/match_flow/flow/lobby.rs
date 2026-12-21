@@ -1,7 +1,7 @@
 //! The Lobby state (SPECS.md sections 4.1, 4.3, 7.3 and 10.3).
 
 use protocol::message::{
-    self as wire, AiBuilder, LobbyState, MAX_COLOUR, MatchSettings, Seat, SeatKind, WALLS_OFF,
+    self as wire, AiLevel, LobbyState, MAX_COLOUR, MatchSettings, Seat, SeatKind, WALLS_OFF,
     WALLS_RANDOM,
 };
 use protocol::{MatchId, Message};
@@ -112,6 +112,7 @@ fn empty(slot: u8) -> Seat {
     Seat {
         slot,
         kind: SeatKind::Empty,
+        level: AiLevel::Random,
         name: String::new(),
         colour: 0,
         ready: false,
@@ -124,6 +125,7 @@ fn person(slot: u8, name: String, colour: u8) -> Seat {
     Seat {
         slot,
         kind: SeatKind::Person,
+        level: AiLevel::Random,
         name,
         colour,
         ready: false,
@@ -132,10 +134,13 @@ fn person(slot: u8, name: String, colour: u8) -> Seat {
 
 /// The seat `slot` with an AI in it, under `name` and with the team entry
 /// `colour`: "an AI's seat reads READY whatever happens" (section 10.3).
+/// It plays at Medium (section 16.4): the lobby has no control for a
+/// seat's level until package 63 builds it (R19.2).
 fn ai(slot: u8, name: &str, colour: u8) -> Seat {
     Seat {
         slot,
         kind: SeatKind::Ai,
+        level: AiLevel::Medium,
         name: name.to_string(),
         colour,
         ready: true,
@@ -170,16 +175,14 @@ impl Lobby {
     }
 
     /// Sections 13.5 and 16.9: the lobby a match of AI seats starts from:
-    /// every seat of `layout` an AI, walls random, no draft/ban. The file's
-    /// `ai_builder` setting holds slot 0's builder.
-    pub(super) fn of_ai_seats(
-        layout: LayoutId,
-        builders: [AiBuilder; 2],
-        starting_gold: u16,
-    ) -> Lobby {
+    /// every seat of `layout` an AI, walls random, no draft/ban. "The seats
+    /// with an even slot use A and those with an odd slot B", which are
+    /// `levels[0]` and `levels[1]`.
+    pub(super) fn of_ai_seats(layout: LayoutId, levels: [AiLevel; 2], starting_gold: u16) -> Lobby {
         let seat = |slot: u8| Seat {
             slot,
             kind: SeatKind::Ai,
+            level: levels[usize::from(slot % 2)],
             name: String::new(),
             colour: slot.saturating_add(1),
             ready: true,
@@ -192,7 +195,6 @@ impl Lobby {
                 settings: MatchSettings {
                     walls: WALLS_RANDOM,
                     draft_ban: false,
-                    ai_builder: builders[0],
                     starting_gold,
                     ..MatchSettings::against_ai_start()
                 },
