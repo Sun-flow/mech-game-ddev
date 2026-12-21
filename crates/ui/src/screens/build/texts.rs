@@ -69,6 +69,10 @@ texts! {
     /// The label above a pack's box: its pack name and the round it was bought,
     /// "Strikers · R2" (A99). NAME is the pack's name, N the round.
     pub(crate) const PACK_LABEL: TextEntry = entry("build.pack_label", "NAME · RN");
+    /// A pack's label on the field from level 6: the label and "Lv N", as
+    /// "Strikers · R2 · Lv 6" (A188). LABEL is the label, LEVEL the level.
+    pub(crate) const PACK_LABEL_LEVEL: TextEntry =
+        entry("build.pack_label_level", "LABEL · Lv LEVEL");
     /// Toolbar.
     pub(crate) const UNDO: TextEntry = entry("build.undo", "Undo");
     /// Toolbar.

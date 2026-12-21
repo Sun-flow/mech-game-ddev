@@ -140,11 +140,12 @@ fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
         // "Each mark is twice as wide and twice as high as the bar is high".
         status_mark: 2.0,
         level_diamond: 0.4,
-        level_diamond_min_px: 5.0,
-        level_arrow: 0.8,
-        level_arrow_min_px: 9.0,
-        level_arrow_shaft: 1.0 / 3.0,
+        level_diamond_min_px: 2.0,
+        level_diamond_gap_px: 2.0,
         level_edge_px: 1.0,
+        level_edge_from_px: 4.0,
+        level_line: 0.25,
+        level_line_min_px: 1.0,
         splash_ring_ms: 300,
         death_mark_ms: 600,
         // Section 10.6: "a unit's fill lightens for 100 ms when it is hit".

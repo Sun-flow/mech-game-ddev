@@ -59,13 +59,6 @@ fn decimal_digits(number: u32) -> Vec<u8> {
         .collect()
 }
 
-/// The width and the height `number` is written in, in physical pixels.
-pub(super) fn number_size(canvas: &Canvas, number: u32) -> [f32; 2] {
-    let (w, space) = (canvas.exact_px(WIDTH), canvas.exact_px(SPACE));
-    let digits = decimal_digits(number).len() as f32;
-    [digits * (w + space) - space, canvas.exact_px(HEIGHT)]
-}
-
 /// Writes `number` in decimal, centred on `top_centre` (physical pixels),
 /// its top there, upright on the screen.
 pub(super) fn paint_number(canvas: &mut Canvas, number: u32, top_centre: [f32; 2], colour: Rgba) {

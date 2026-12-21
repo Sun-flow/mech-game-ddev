@@ -162,17 +162,21 @@ pub struct Proportions {
     /// A level diamond's width and height, in r: 2/5, so five are as wide
     /// as the health bar (A188).
     pub level_diamond: f32,
-    /// A level diamond is never less than this many pixels wide: 5.
+    /// A level diamond is never less than this many pixels wide: 2.
     pub level_diamond_min_px: f32,
-    /// The level-up arrow's width and height, in r: 4/5.
-    pub level_arrow: f32,
-    /// The level-up arrow is never less than this many pixels wide: 9.
-    pub level_arrow_min_px: f32,
-    /// The width of the arrow's shaft, in widths of the arrow: 1/3.
-    pub level_arrow_shaft: f32,
-    /// How far the ink under a level diamond and under the level-up arrow
-    /// reaches beyond it, in pixels: 1.
+    /// How far the diamonds' lowest corners stand above the top of the
+    /// health bar's place, in pixels: 2.
+    pub level_diamond_gap_px: f32,
+    /// How far the ink under a level diamond reaches beyond it, in pixels:
+    /// 1.
     pub level_edge_px: f32,
+    /// A level diamond stands on ink from this width on, in pixels: 4.
+    pub level_edge_from_px: f32,
+    /// The line over the diamonds of a level above 5: its height, and its
+    /// distance from their top, in widths of a diamond: 1/4.
+    pub level_line: f32,
+    /// That line is never less than this many pixels high: 1.
+    pub level_line_min_px: f32,
     /// How long a splash ring is drawn, in milliseconds: 300.
     pub splash_ring_ms: u32,
     /// How long a death mark is drawn, in milliseconds: 600.

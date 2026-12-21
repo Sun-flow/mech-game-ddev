@@ -1466,30 +1466,28 @@ fn close_to(found: [f32; 4], wanted: [f32; 4]) -> bool {
 
 /// Section 12.9: "a row of filled level diamonds, one for each level ...
 /// 2 r / 5 wide and as high ... side by side, corner to corner ... its
-/// lowest corners one health bar's height above the top of the health
-/// bar's place". For the Sentinel at (500, 500), r = 20: the bar's place
-/// is from y 465 to 470, so the row stands from 452 to 460, each diamond 8
-/// wide; three are centred at x 492, 500 and 508.
+/// lowest corners 2 pixels above the top of the health bar's place". For
+/// the Sentinel at (500, 500), r = 20: the bar's place is from y 465 to
+/// 470, so the row stands from 455 to 463, each diamond 8 wide; three are
+/// centred at x 492, 500 and 508.
 #[test]
 fn section_12_9_a_unit_shows_one_diamond_for_each_level_above_its_bars_place() {
     let list = frame_of(&sentinel_at_level(3, 100), &[], 0.0, &settings());
     let light = world_colours().light;
     for x in [492.0, 500.0, 508.0] {
-        assert_eq!(top_rgb_at(&list, [x, 456.0]), Some(light), "{x}");
+        assert_eq!(top_rgb_at(&list, [x, 459.0]), Some(light), "{x}");
     }
-    assert!(close_to(
-        extent_of(&list, light),
-        [488.0, 452.0, 512.0, 460.0]
-    ));
+    let found = extent_of(&list, light);
+    assert!(close_to(found, [488.0, 455.0, 512.0, 463.0]), "{found:?}");
     // Three diamonds of 8 by 8, each half its square.
     assert!(close(area_of(&list, light), 3.0 * 32.0, 1e-2));
     // Each stands on ink that is a pixel larger all round, so the row
     // shows on another unit too.
-    assert_eq!(top_rgb_at(&list, [500.0, 451.0]), Some(ink()));
-    assert_eq!(top_rgb_at(&list, [486.9, 456.0]), Some(ink()));
+    assert_eq!(top_rgb_at(&list, [500.0, 454.0]), Some(ink()));
+    assert_eq!(top_rgb_at(&list, [486.9, 459.0]), Some(ink()));
     // Nothing between the row and the bar's place, nor beside the row.
-    assert_eq!(top_at(&list, [500.0, 463.0]), None);
-    assert_eq!(top_at(&list, [516.0, 456.0]), None);
+    assert_eq!(top_at(&list, [496.0, 464.5]), None);
+    assert_eq!(top_at(&list, [516.0, 459.0]), None);
 }
 
 /// Section 12.9: "A unit of level 1 shows no level diamond."
@@ -1505,13 +1503,15 @@ fn section_12_9_a_unit_of_level_1_shows_no_diamond() {
 fn section_12_9_five_diamonds_are_as_wide_as_the_health_bar() {
     let list = frame_of(&sentinel_at_level(5, 100), &[], 0.0, &settings());
     let found = extent_of(&list, world_colours().light);
-    assert!(close_to(found, [480.0, 452.0, 520.0, 460.0]), "{found:?}");
+    assert!(close_to(found, [480.0, 455.0, 520.0, 463.0]), "{found:?}");
 }
 
-/// Section 12.9: "never less than 5 pixels". Zoomed out to 0.2 pixels per
-/// unit, 2 r / 5 is 1.6 pixels, so a diamond is 5 wide and high.
+/// Section 12.9: "never less than 2 pixels", and "A level diamond 4 pixels
+/// wide or more stands on a diamond in the ink colour". Zoomed out to 0.2
+/// pixels per unit, 2 r / 5 is 1.6 pixels, so a diamond is 2 wide and high
+/// and stands on no ink: nothing is painted round the row.
 #[test]
-fn section_12_9_a_diamond_is_never_less_than_5_pixels() {
+fn section_12_9_a_diamond_is_never_less_than_2_pixels_and_then_has_no_edge() {
     let camera = camera([500.0, 500.0], 5_000.0, 0.0);
     let settings = settings();
     let state = sentinel_at_level(2, 100);
@@ -1521,27 +1521,32 @@ fn section_12_9_a_diamond_is_never_less_than_5_pixels() {
         Some(duel_world(battle_scene(&state, &[], 0.0, &[]))),
     ));
     let [left, top, right, bottom] = extent_of(&list, world_colours().light);
-    assert!(close(bottom - top, 5.0, 1e-3), "{top} {bottom}");
-    assert!(close(right - left, 10.0, 1e-3), "{left} {right}");
+    assert!(close(bottom - top, 2.0, 1e-3), "{top} {bottom}");
+    assert!(close(right - left, 4.0, 1e-3), "{left} {right}");
+    for p in [
+        [left - 0.5, (top + bottom) / 2.0],
+        [(left + right) / 2.0, top - 0.5],
+        [(left + right) / 2.0, bottom + 0.5],
+    ] {
+        assert_eq!(top_at(&list, p), None, "{p:?}");
+    }
 }
 
-/// Section 12.9: "A unit of level 6 or more shows one level diamond and, to
-/// its right, its level as a number in the digit shapes of section 13.7,
-/// the two centred over the unit together, the number standing on the line
-/// of the diamond's lowest corner". A diamond of 8, a gap of 2 and a digit
-/// 6 wide and 10 high: from x 492 to 508, the digit from y 450 to 460.
+/// Section 12.9: "A unit of level 6 or more shows five level diamonds and
+/// a line over them, as wide as the row, a quarter of a diamond high ...
+/// and as far above their top". For the Sentinel: the row from y 455 to
+/// 463, the line from 451 to 453, both from x 480 to 520.
 #[test]
-fn section_12_9_from_level_6_a_unit_shows_one_diamond_and_the_number() {
-    let list = frame_of(&sentinel_at_level(6, 100), &[], 0.0, &settings());
+fn section_12_9_from_level_6_a_unit_shows_five_diamonds_under_a_line() {
     let light = world_colours().light;
-    let found = extent_of(&list, light);
-    assert!(close_to(found, [492.0, 450.0, 508.0, 460.0]), "{found:?}");
-    // The one diamond, and the left side of the 6, which a 5 also has but
-    // only a 6 has below its middle.
-    assert_eq!(top_rgb_at(&list, [496.0, 456.0]), Some(light));
-    assert_eq!(top_rgb_at(&list, [502.5, 457.5]), Some(light));
-    // No second diamond: the 6 is open between its strokes.
-    assert_eq!(top_at(&list, [505.0, 452.5]), None);
+    for level in [6, 40] {
+        let list = frame_of(&sentinel_at_level(level, 100), &[], 0.0, &settings());
+        let found = extent_of(&list, light);
+        assert!(close_to(found, [480.0, 451.0, 520.0, 463.0]), "{found:?}");
+        assert!(close(area_of(&list, light), 5.0 * 32.0 + 40.0 * 2.0, 1e-2));
+        assert_eq!(top_rgb_at(&list, [481.0, 452.0]), Some(light));
+        assert_eq!(top_rgb_at(&list, [519.0, 452.0]), Some(light));
+    }
 }
 
 /// Section 10.6: "above a unit of level 2 or more, the diamonds of its
@@ -1561,8 +1566,7 @@ fn section_10_6_the_diamonds_stand_with_or_without_a_health_bar() {
     assert_eq!(top_at(&never, [482.0, 467.5]), None);
     for list in [&hurt, &never] {
         for x in [496.0, 504.0] {
-            assert_eq!(top_rgb_at(list, [x, 456.0]), Some(light), "{x}");
+            assert_eq!(top_rgb_at(list, [x, 459.0]), Some(light), "{x}");
         }
-        assert_eq!(top_at(list, [500.0, 463.0]), None);
     }
 }
