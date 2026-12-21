@@ -155,6 +155,18 @@ B0.18 (2026-12-21 UTC, project thread):
 > * Early implementations could rely on build zone heuristics or other decision making trees, rather than any agent underlying actions.
 
 [Led to a plan in stages, to which she said "yes, great plan", and to Q413 to Q425, recorded as A191: the difficulty levels, SPECS.md section 19.]
+B0.21 (2026-12-21 UTC, project thread):
+
+> mechabellum-style reinforcement card system, offering players the ability to draft 1 of 4 randomly offered options for an overall "buff" card, which can take the shape of stat buffs for units, economy upgrades like cheaper units of certain types, extra deployments per round, global buffs for the army, and variant cards that offer improvements to unit's base abilities (like applying burn, poison, chill/freeze, etc). brainstorm multiple categories of reinforcement options, and propose a set of cards for each category. some will be easy to fill out and others will be harder. Each card can have an associated cost to it based on its strength and impact, and stronger cards can be offered later in the game. some cards should be free, and players should be given the option to "skip" all cards (taking none) for +50 gold.
+
+Later the same day, after reviewing the design proposal:
+
+> undo/sell/refund should always refund based on the value truly paid for a unit. each pack should track its true cost, and only return that exactly when sold or undone.
+
+> proposal is ready to approve for me. we should start with a spec for this and some package definitions, right? as it's a big system joining the fray and it will also need UI elements.
+
+[Led to SPECS.md section 20 and Q439 to Q449. Her changes to the proposal are in the decision note of 2026-12-21 on the reinforcement cards.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
