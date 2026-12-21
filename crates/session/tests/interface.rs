@@ -269,6 +269,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
         ),
         (Command::SetColour(3), "10.3 Team entry"),
         (Command::SetReady(true), "10.3 Ready"),
+        (Command::SetName("Wren".to_string()), "10.3 Own name"),
         (
             Command::SetMatchSettings(MatchSettings {
                 walls: 6,
@@ -315,7 +316,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
 #[test]
 fn sections_4_1_and_10_every_player_action_is_a_command() {
     let commands = every_command();
-    assert_eq!(commands.len(), 25);
+    assert_eq!(commands.len(), 26);
     for (command, _named_in) in &commands {
         match command {
             Command::Host { .. }
@@ -326,6 +327,7 @@ fn sections_4_1_and_10_every_player_action_is_a_command() {
             | Command::Remember(_)
             | Command::SetColour(_)
             | Command::SetReady(_)
+            | Command::SetName(_)
             | Command::SetMatchSettings(_)
             | Command::SetLayout(_)
             | Command::StartMatch

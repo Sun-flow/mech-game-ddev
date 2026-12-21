@@ -359,10 +359,12 @@ fn section_10_3_the_seat_list() {
     let view = host_online(Err(StartBlocked::NotAllReady));
     let harness = harness(&view);
     for words in [
-        "Lobby", "Players", "Seat 1", "Seat 2", "Kestrel", "Wren", "host", "READY", "...",
+        "Lobby", "Players", "Seat 1", "Seat 2", "Wren", "host", "READY", "...",
     ] {
         assert!(has_text(&harness, words), "{words}");
     }
+    // The player's own name is a field (A190).
+    assert_eq!(own_name(&harness), "Kestrel");
 }
 
 /// An empty seat waits for a player; in a lobby against the AI the AI's seat
@@ -1262,4 +1264,116 @@ fn section_10_3_points_in_a_free_for_all_and_bans_with_draft_ban() {
         sent.last().map(|settings| settings.bans_per_player),
         Some(3)
     );
+}
+
+// ---------------------------------------------------------------------------
+// The player's own name (section 10.3, A190).
+// ---------------------------------------------------------------------------
+
+/// The label of the field of the player's own name.
+const OWN_NAME_FIELD: &str = "Your display name";
+
+/// The text the field of the player's own name holds.
+fn own_name(harness: &Harness<'_, Shown<Rec>>) -> String {
+    harness
+        .get_by_role_and_label(Role::TextInput, OWN_NAME_FIELD)
+        .value()
+        .unwrap_or_default()
+}
+
+/// Gives the field focus and types `typed` after what it holds.
+fn type_in_own_name(harness: &mut Harness<'_, Shown<Rec>>, typed: &str) {
+    harness
+        .get_by_role_and_label(Role::TextInput, OWN_NAME_FIELD)
+        .focus();
+    harness.run_ok();
+    if !typed.is_empty() {
+        harness
+            .get_by_role_and_label(Role::TextInput, OWN_NAME_FIELD)
+            .type_text(typed);
+        harness.run_ok();
+    }
+}
+
+/// The names the screen asked the session to set.
+fn names_sent(harness: &Harness<'_, Shown<Rec>>) -> Vec<String> {
+    commands(harness)
+        .into_iter()
+        .filter_map(|command| match command {
+            Command::SetName(name) => Some(name),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Section 10.3 (A190): the player's own seat holds their name in a text
+/// field, for the host, a joiner and against the AI; another player's name
+/// is not a field.
+#[test]
+fn section_10_3_the_own_name_is_a_field_in_the_own_seat() {
+    for (view, own) in [
+        (host_online(Err(StartBlocked::NotAllReady)), "Kestrel"),
+        (joiner(), "Wren"),
+        (against_ai(Ok(())), "Kestrel"),
+    ] {
+        let harness = harness(&view);
+        assert_eq!(own_name(&harness), own);
+        assert_eq!(
+            harness.query_all_by_role(Role::TextInput).count(),
+            1,
+            "one field: the own name"
+        );
+    }
+    let view = joiner();
+    let harness = harness(&view);
+    assert!(has_text(&harness, "Kestrel"), "the host's name is a label");
+}
+
+/// Enter sends what was typed, once, and asks for it to be saved in the
+/// settings file; the field keeps it.
+#[test]
+fn section_10_3_enter_sends_the_new_name_and_saves_it() {
+    let view = joiner();
+    let mut harness = harness(&view);
+    type_in_own_name(&mut harness, " Fox ");
+    assert!(names_sent(&harness).is_empty(), "nothing before Enter");
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    harness.run_ok();
+    assert_eq!(names_sent(&harness), vec!["Wren Fox".to_string()]);
+    assert_eq!(
+        requests(&harness),
+        vec![AppRequest::SaveDisplayName("Wren Fox".to_string())]
+    );
+    assert_eq!(own_name(&harness), "Wren Fox");
+}
+
+/// Moving focus away sends it too; a name that was not changed sends
+/// nothing.
+#[test]
+fn section_10_3_moving_focus_away_sends_a_changed_name_only() {
+    let view = host_online(Err(StartBlocked::NotAllReady));
+    let mut harness = harness(&view);
+    type_in_own_name(&mut harness, "");
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    assert!(names_sent(&harness).is_empty(), "unchanged");
+    assert!(requests(&harness).is_empty());
+
+    type_in_own_name(&mut harness, "2");
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(names_sent(&harness), vec!["Kestrel2".to_string()]);
+}
+
+/// An emptied field sends the empty name, which the lobby shows as
+/// "Player" and the seat's number, and the field then shows that.
+#[test]
+fn section_10_3_an_emptied_name_is_player_and_the_seat_number() {
+    let view = joiner();
+    let mut harness = harness(&view);
+    type_in_own_name(&mut harness, "");
+    press(&mut harness, Modifiers::COMMAND, Key::A);
+    press(&mut harness, Modifiers::NONE, Key::Backspace);
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    harness.run_ok();
+    assert_eq!(names_sent(&harness), vec![String::new()]);
+    assert_eq!(own_name(&harness), "Player 2");
 }

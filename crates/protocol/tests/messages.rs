@@ -13,13 +13,13 @@ use protocol::hash::{Commitment, MatchId, Nonce, StateDigest};
 use protocol::message::{
     AiBuilder, BattleSpeed, Chat, Commit, Continue, Digest, ForeignRefuse, Gone, GoneReason, Hello,
     Leave, Lobby, LobbyState, MatchSettings, Message, MessageType, Phase, PhaseKind, Ping, Pong,
-    Refuse, RefuseReason, Rematch, Reveal, Seat, SeatKind, SetColour, SetReady, Speed, Start,
-    Surrender, Welcome, decode_foreign_refuse, decode_message, encode_message,
+    Refuse, RefuseReason, Rematch, Reveal, Seat, SeatKind, SetColour, SetName, SetReady, Speed,
+    Start, Surrender, Welcome, decode_foreign_refuse, decode_message, encode_message,
 };
 
 /// A whole message of protocol version 4 with a hand-written payload.
 fn raw_message(message_type: u8, payload: &[u8]) -> Vec<u8> {
-    let mut bytes = header_bytes(4, message_type, payload.len());
+    let mut bytes = header_bytes(5, message_type, payload.len());
     bytes.extend_from_slice(payload);
     bytes
 }
@@ -143,6 +143,10 @@ fn one_of_each() -> Vec<Message> {
             from: 1,
             speed: BattleSpeed::X4,
         }),
+        Message::SetName(SetName {
+            from: 1,
+            name: "NAME".to_string(),
+        }),
     ]
 }
 
@@ -152,7 +156,7 @@ fn one_of_each() -> Vec<Message> {
 #[test]
 fn section_13_8_every_message_round_trips() {
     let messages = one_of_each();
-    assert_eq!(messages.len(), 20);
+    assert_eq!(messages.len(), 21);
     for message in messages {
         let bytes = encode_message(&message);
         assert_eq!(decode_message(&bytes), Ok(message.clone()), "{message:?}");
@@ -170,7 +174,7 @@ fn message_types_and_header_types_agree() {
         );
         let bytes = encode_message(&message);
         assert_eq!(bytes[6], number, "{message:?}");
-        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x04, 0x00]);
+        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x05, 0x00]);
         assert_eq!(bytes[7], 0);
         let payload_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
         assert_eq!(payload_len as usize, bytes.len() - HEADER_LEN);
@@ -178,12 +182,12 @@ fn message_types_and_header_types_agree() {
 }
 
 #[test]
-fn message_type_numbers_outside_1_to_20_are_none() {
+fn message_type_numbers_outside_1_to_21_are_none() {
     assert_eq!(MessageType::from_number(0), None);
-    assert_eq!(MessageType::from_number(21), None);
+    assert_eq!(MessageType::from_number(22), None);
     assert_eq!(MessageType::from_number(100), None);
     assert_eq!(MessageType::from_number(255), None);
-    for n in 1..=20 {
+    for n in 1..=21 {
         assert_eq!(
             MessageType::from_number(n).map(MessageType::number),
             Some(n)
@@ -217,7 +221,9 @@ fn r7_4_sender_is_the_from_field() {
     let senders: Vec<u8> = one_of_each().iter().map(Message::sender).collect();
     assert_eq!(
         senders,
-        vec![255, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1]
+        vec![
+            255, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1
+        ]
     );
 }
 
@@ -231,7 +237,7 @@ fn ping_bytes() {
     assert_eq!(
         bytes,
         vec![
-            0x4D, 0x47, 0x44, 0x31, 0x04, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
+            0x4D, 0x47, 0x44, 0x31, 0x05, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
         ]
     );
 }
@@ -453,7 +459,7 @@ fn r7_3_fewer_bytes_than_the_header_is_truncated() {
 
 #[test]
 fn r7_3_fewer_bytes_than_the_header_says_is_truncated() {
-    let mut bytes = header_bytes(4, 18, 3);
+    let mut bytes = header_bytes(5, 18, 3);
     bytes.extend_from_slice(&[1, 0xAC]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::Truncated));
 }
@@ -495,7 +501,7 @@ fn r7_3_reserved_byte_not_zero() {
 
 #[test]
 fn r7_3_unknown_type() {
-    for message_type in [0_u8, 21, 99, 100, 255] {
+    for message_type in [0_u8, 22, 99, 100, 255] {
         assert_eq!(
             decode_message(&raw_message(message_type, &[1])),
             Err(DecodeError::UnknownType {
@@ -507,12 +513,12 @@ fn r7_3_unknown_type() {
 
 #[test]
 fn r7_3_length_over_the_limit() {
-    let mut bytes = header_bytes(4, 14, MAX_PAYLOAD_LEN + 1);
+    let mut bytes = header_bytes(5, 14, MAX_PAYLOAD_LEN + 1);
     bytes.extend_from_slice(&[0, 0]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::TooLong));
 
     let huge = encode_header(Header {
-        version: 4,
+        version: 5,
         message_type: 14,
         payload_len: u32::MAX,
     });
@@ -803,15 +809,15 @@ fn section_16_5_digest_board_is_0_to_4() {
     }
 }
 
-/// Section 4.4 (A142, A151): protocol version 4; a client of version 3, 2
-/// or 1 is refused with close code 2, whatever its message.
+/// Section 4.4 (A142, A151, A190): protocol version 5; a client of version
+/// 4, 3, 2 or 1 is refused with close code 2, whatever its message.
 #[test]
-fn section_4_4_protocol_version_4_refuses_versions_3_2_and_1() {
-    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 4);
+fn section_4_4_protocol_version_5_refuses_versions_4_3_2_and_1() {
+    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 5);
     for message in one_of_each() {
         let mut bytes = encode_message(&message);
-        assert_eq!(&bytes[4..6], &[0x04, 0x00], "{message:?}");
-        for older in [3, 2, 1] {
+        assert_eq!(&bytes[4..6], &[0x05, 0x00], "{message:?}");
+        for older in [4, 3, 2, 1] {
             bytes[4] = older;
             let error = decode_message(&bytes);
             let found = u16::from(older);
@@ -970,6 +976,24 @@ fn r7_3_a_name_over_24_characters_is_refused() {
     assert_out_of_range(&hello_named("é".repeat(30)));
 }
 
+/// Section 7.2 (A190): `SetName` carries a name under the same limit, and
+/// travels as `from`, then the text.
+#[test]
+fn section_7_2_set_name_carries_a_name_of_at_most_24_characters() {
+    let named = |name: String| Message::SetName(SetName { from: 1, name });
+    assert_eq!(
+        encode_message(&named("Wren".to_string()))[12..],
+        [1, 4, b'W', b'r', b'e', b'n']
+    );
+    assert_round_trips(&named(String::new()));
+    assert_round_trips(&named("é".repeat(24)));
+    assert_out_of_range(&named("a".repeat(25)));
+    assert_out_of_range(&Message::SetName(SetName {
+        from: 8,
+        name: "Wren".to_string(),
+    }));
+}
+
 /// The seats of `Lobby`, `Welcome` and `Start` carry names under the same
 /// limit.
 #[test]
@@ -1081,7 +1105,7 @@ fn section_7_3_the_same_message_is_a_version_error_to_decode_message() {
 fn section_7_3_foreign_refuse_is_none_for_anything_else() {
     // This client's own version.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(4, 1, "0.3.0")),
+        decode_foreign_refuse(&foreign_refuse_bytes(5, 1, "0.3.0")),
         None
     );
     // Another type.
