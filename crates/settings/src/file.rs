@@ -14,8 +14,8 @@ use toml::{Table, Value};
 use crate::actions::Action;
 use crate::bindings::{Bindings, KeyChord};
 use crate::values::{
-    DiagLevel, DisplayMode, EventLevel, FILE_VERSION, HealthBars, LobbyAiBuilder, LobbyMode,
-    LobbyTable, LobbyTables, Settings, TeamPatterns, is_display_name,
+    DiagLevel, DisplayMode, EventLevel, FILE_VERSION, HealthBars, LobbyMode, LobbyTable,
+    LobbyTables, Settings, TeamPatterns, is_display_name,
 };
 
 /// The name of the temporary file a save is written to before it replaces the
@@ -118,7 +118,6 @@ choices! {
     HealthBars: "always" = Always, "damaged" = Impaired, "never" = Never;
     EventLevel: "normal" = Normal, "detail" = Detail;
     DiagLevel: "error" = Error, "warn" = Warn, "info" = Info, "debug" = Debug;
-    LobbyAiBuilder: "random" = Random, "counter" = Counter;
 }
 
 /// `[controls.bindings]`: a table with one entry per action that differs
@@ -224,7 +223,6 @@ const GROUPS: [(&str, &[Key<Settings>]); 5] = [
 const LOBBY_KEYS: &[Key<LobbyTable>] = keys! {
     "walls" => walls, "# the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows";
     "draft_ban" => draft_ban;
-    "ai_builder" => ai_builder, "# \"random\", \"counter\"";
     "build_timer_s" => build_timer_s, "# 30, 60, 90, 120, 180, or 0 for No limit";
     "last_player_timer" => last_player_timer;
     "starting_lp" => starting_lp, "# 1 to 10,000";

@@ -41,7 +41,6 @@ pub use values::DisplaySettings;
 pub use values::EventLevel;
 pub use values::HealthBars;
 pub use values::InterfaceSettings;
-pub use values::LobbyAiBuilder;
 pub use values::LobbyMode;
 pub use values::LobbyTable;
 pub use values::LobbyTables;

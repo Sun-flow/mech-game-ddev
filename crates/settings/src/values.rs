@@ -57,8 +57,6 @@ pub struct LobbyTable {
     pub walls: Option<u32>,
     /// `draft_ban`.
     pub draft_ban: Option<bool>,
-    /// `ai_builder`: "random" or "counter".
-    pub ai_builder: Option<LobbyAiBuilder>,
     /// `build_timer_s`; 0 is No limit.
     pub build_timer_s: Option<u32>,
     /// `last_player_timer`.
@@ -77,15 +75,6 @@ pub struct LobbyTable {
     pub longest_battle_s: Option<u32>,
     /// `starting_gold` (R17.13).
     pub starting_gold: Option<u32>,
-}
-
-/// `lobby.*.ai_builder`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum LobbyAiBuilder {
-    /// "random".
-    Random,
-    /// "counter": counter-picking.
-    Counter,
 }
 
 /// `[display]`.
