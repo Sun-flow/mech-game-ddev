@@ -2644,7 +2644,7 @@ A frozen unit, whose `frozen_ticks` is above 0, shows its bar the same way: a re
 A unit of level 2 or more shows its level above it, on the Build screen and in battle (A188): a row of filled level diamonds, one for each level, up to level 5.
 A level diamond is 2 r / 5 wide and as high, never less than 5 pixels; the diamonds stand side by side, corner to corner, so five are as wide as the health bar.
 The row is upright on the screen and centred over the unit, its lowest corners one health bar's height above the top of the health bar's place, whether or not the bar is drawn.
-A unit of level 6 or more shows one level diamond and, to its right, its level as a number in the digit shapes of section 13.7, the two centred over the unit together: a longer row cannot be counted at a glance (section 10.5).
+A unit of level 6 or more shows one level diamond and, to its right, its level as a number in the digit shapes of section 13.7, the two centred over the unit together, the number standing on the line of the diamond's lowest corner: a longer row cannot be counted at a glance (section 10.5).
 A level diamond is in the light marks colour and stands on a diamond in the ink colour that is 1 pixel larger all round, so it shows on the ground and on another unit alike; the digits are in the light marks colour.
 A unit of level 1 shows no level diamond, and so does a unit spawned by Scavenge, whose level is 1 (R17.7).
 The level-up arrow of the Build screen (section 10.5) points up and is 4 r / 5 wide and as high, never less than 9 pixels: its head is a triangle over its whole width and its upper half, and its shaft, below, is a third of its width.
