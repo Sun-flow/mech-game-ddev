@@ -3,7 +3,7 @@
 use protocol::envelope::{Header, encode_header};
 
 /// The settings of section 4.4 an online lobby starts at, after `walls`,
-/// `draft_ban` and `ai_builder`, in postcard (A142): build timer 60, last
+/// and `draft_ban`, in postcard (A142): build timer 60, last
 /// player timer off, 3,000 LP, 3,000 points (each `u16` 3,000 as B8 17), 2
 /// bans, 200 gold (C8 01), 3 packs, 90 s, and 100 starting gold (R17.13).
 pub const STARTING_SETTINGS_BYTES: [u8; 12] =
