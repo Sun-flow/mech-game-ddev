@@ -102,7 +102,9 @@ fn play_one(job: &Job) -> Option<Ended> {
     let file = play(&Asked::duel(job.seed, ROUNDS, builders))?;
     Some(match file.outcome {
         // A duel's teams are its slots (section 13.3).
-        MatchOutcome::Won => Ended::Won(file.winner_team),
+        // A file may name no winner with a won outcome (section 13.3):
+        // that is nobody's win.
+        MatchOutcome::Won if file.winner_team <= 1 => Ended::Won(file.winner_team),
         _ => Ended::Draw,
     })
 }

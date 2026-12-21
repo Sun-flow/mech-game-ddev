@@ -263,7 +263,12 @@ impl Flow {
                 match lobby.command(ctx, command)? {
                     // R19.2: the level the player last gave an AI seat is
                     // the one a lobby opened later starts its AI seats at.
-                    LobbyStep::Stay => self.remembered.ai_level = lobby.ai_level,
+                    // A joiner gives no seat a level, so joining keeps it.
+                    LobbyStep::Stay => {
+                        if lobby.paces() {
+                            self.remembered.ai_level = lobby.ai_level;
+                        }
+                    }
                     LobbyStep::Leave => self.stage = Stage::Menu,
                     LobbyStep::Start => self.start_match(ctx),
                 }
