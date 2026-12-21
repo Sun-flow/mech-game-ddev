@@ -121,6 +121,14 @@ B0.14 (2026-12-21 UTC, project thread, after 0.6.0):
 
 [Recorded as A188: `SPECS.md` sections 10.5, 10.6 and 12.9.]
 
+B0.15 (2026-12-21 UTC, project thread, on the pull request for B0.14, which drew diamonds over each unit in battle):
+
+> can we do a color border perhaps to indicate level? anything above level 4 should just be a danger red. I think the stars are good during build phase, for the sake of the player, but dont need to clutter the view in battle. outline/highlight units that have taken levels with silver, gold, and then ruby red as they rise in levels.
+>
+> as for the level up icons, each unit doesnt need to show the icon -- just the pack. same with stars in the build phase, only the pack needs to show the stars indicator and the level up indicator, and they should be able to exist beside each other when they need to.
+
+[Recorded in A188.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.

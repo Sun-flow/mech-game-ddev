@@ -1755,7 +1755,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   Another player's packs show no arrow.
   A diamond is 6 points wide and high, the diamonds a quarter of a diamond apart; the diamonds and the arrow each stand 4 points after what is before them, and they count in the label's width, so labels still never overlap (A157).
   The diamonds and the arrow differ by shape and by place, so neither relies on colour.
-  The Build screen draws no level marks over the units themselves: over every unit of a pack of small units they cover the units and each other at the usual zoom, as the first build of A188 showed; over units they show in battle only (section 10.6).
+  The diamonds and the arrow stand once for a pack, in its label, never over each of its units (treemom, A188); in battle a levelled unit shows its level by its outline (section 10.6).
 - A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in, at the right end.
   While the grid is shown, Grid looks pressed in and carries the tick of section 10.1 (Q128, Q294).
   The hint line is one line of small muted text between Sell and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
@@ -1876,7 +1876,7 @@ With several packs selected the box, in the same corner, reads "N packs selected
 
 **Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (1:30 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
 At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99).
-The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting: with Impaired, only above a unit that has lost HP or is poisoned, burning or frozen; A169), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned and one at its right end while it burns (section 12.9); above a unit of level 2 or more, the diamonds of its level, with or without a health bar (section 12.9; A188); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
+The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting: with Impaired, only above a unit that has lost HP or is poisoned, burning or frozen; A169), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned and one at its right end while it burns (section 12.9); around a unit of level 2 or more, a level outline in silver, gold or ruby (section 12.9; A188); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
 A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, by a heavier frame and the tick of section 10.1 (Q294), the speed in use, and who has chosen slower (R7.18).
 Each speed button has a tooltip naming the keys of `battle.speed_up` and `battle.speed_down` as bound at that moment, shown on hover and on keyboard focus as the Build toolbar's tooltips are (section 10.5); as the keys step the speed up and down rather than choose one speed each, all three buttons carry the same tooltip, "Faster: KEY · Slower: KEY", which with the default keys reads "Faster: ] · Slower: [".
 The key follows a colon and is not in brackets, as the default keys are brackets themselves.
@@ -2281,7 +2281,7 @@ The first milestone has no screen-reader support (Q16) and no sound.
 - **R11.4 Not colour alone (W4).** Teams differ by colour and pattern and are named in text.
   Health is a bar length and a shape change.
   Alerts carry an icon and words.
-  Selection is an outline shape; a pack that can still be moved carries an outline and a ground tint that a locked pack lacks; packs dragged onto an invalid spot carry a cross as well as the warning colour; a banned kind carries a cross and the word BANNED; an owned tech's tile carries its level as I, II or III as well as its outline in the success colour, and a stat's icon has its name as tooltip and label; a muted player's button is pressed in and slashed; a round that does not count carries an icon and a sentence; the lines of a chart differ by marker and dash.
+  Selection is an outline shape; a pack that can still be moved carries an outline and a ground tint that a locked pack lacks; packs dragged onto an invalid spot carry a cross as well as the warning colour; a banned kind carries a cross and the word BANNED; an owned tech's tile carries its level as I, II or III as well as its outline in the success colour, a levelled unit's outline in battle grows wider from silver to gold to ruby (section 12.9), and a stat's icon has its name as tooltip and label; a muted player's button is pressed in and slashed; a round that does not count carries an icon and a sentence; the lines of a chart differ by marker and dash.
 - **R11.5 Reduced motion (W5).** With the setting on: camera easing is off; there is no screen shake, flash, fading or animated transition; splash rings, death marks and hit flashes are not drawn.
   Units and projectiles still move, because that is the game itself.
 - **R11.6 Escape and blocking (W6).** Escape closes the open menu, panel or dialog and returns focus to the control it came from.
@@ -2646,13 +2646,12 @@ Each mark is twice as wide and twice as high as the bar is high, so never less t
 The marks are part of the health bar: they are drawn when the bar is, by the Health bars setting.
 With the setting at Impaired the bar is drawn for a unit whose HP is below its maximum, whose `poison_stacks` is above 0 or whose `burn_ticks` is above 0, so a poisoned or burning unit always shows its bar and its mark, also at full HP, as a Berserker that Lifesteal healed to full can be (A169).
 A frozen unit, whose `frozen_ticks` is above 0, shows its bar the same way: a reading of A169, "statuses should also reveal the health bar", made by package 53, for treemom to confirm.
-A unit of level 2 or more shows its level above it in battle (A188): a row of filled level diamonds, one for each level, up to level 5.
-A level diamond is 2 r / 5 wide and as high, never less than 2 pixels; the diamonds stand side by side, corner to corner, so five are as wide as the health bar.
-The row is upright on the screen and centred over the unit, its lowest corners 2 pixels above the top of the health bar's place, whether or not the bar is drawn.
-A unit of level 6 or more shows five level diamonds and a line over them: as wide as the row, a quarter of a diamond high and never less than 1 pixel, and as far above the diamonds' top.
-The diamonds and the line are in the light marks colour; a level diamond 4 pixels wide or more stands on a diamond in the ink colour that is 1 pixel larger all round, so it shows on the ground and on another unit alike.
-A unit of level 1 shows no level diamond, and so does a unit spawned by Scavenge, whose level is 1 (R17.7).
-On the Build screen a pack's level stands in its label, not over its units (section 10.5).
+A unit of level 2 or more is drawn with a level outline in battle (A188): its own shape, turned as it is, drawn larger under it in a level colour of section 12.12, so the colour shows as a border all round the shape and the unit's own look is unchanged inside.
+The outline is silver at level 2, gold at level 3 and ruby from level 4 on; no level is marked beyond ruby.
+It reaches r / 8 beyond the shape in silver, 3 r / 16 in gold and r / 4 in ruby, never less than 1, 1.5 and 2 pixels, so the three also differ by their width and not by colour alone (R11.4).
+A level outline is the one thing of a unit drawn outside the circle of its radius.
+A unit of level 1 has no outline, and so a unit spawned by Scavenge, whose level is 1 (R17.7).
+The battle draws no level diamonds, which would crowd the view (treemom, A188); the Build screen draws no level outline: there a pack's level stands in its label (section 10.5).
 A splash ring is drawn at the splash radius for 300 ms; a death mark, an X of the unit's size in the colour `#A9B4C2`, for 600 ms.
 A damage number rises by 12 points during its 0.6 s and fades over the last 0.2 s.
 Projectiles, in world units and never smaller than 2 pixels: a bullet is a dot of radius 2, a laser a line 12 long and 1.5 wide along its direction, a rocket a diamond 8 long and 4 wide.
@@ -2874,9 +2873,12 @@ The mockups (section 15) may change these colours through a change to this table
 | Walls | `#6B7686` | a wall's fill (3.6 : 1 on the ground) |
 | Deploy-zone line | `#8FA3B8` | the centre line and the outline of the local player's deploy zone (6.4 : 1 on the ground) |
 | Grid | `#262B33` | the Build screen's optional grid (section 10.5) |
-| Light marks | `#E8ECF1` | health bars, the level diamonds of a battle (section 12.9), splash rings, the arc of a barrier's HP, the cross on packs dragged onto an invalid spot, the edge of a wall, range circles (sections 10.5 and 10.6), and the debug views' unit IDs and hit discs |
+| Light marks | `#E8ECF1` | health bars, splash rings, the arc of a barrier's HP, the cross on packs dragged onto an invalid spot, the edge of a wall, range circles (sections 10.5 and 10.6), and the debug views' unit IDs and hit discs |
 | Death mark | `#A9B4C2` | the X where a unit died (section 12.9) |
 | Minimum range | `#FF4D4D` | the outline and see-through fill of the ground within a unit's minimum range, where it cannot fire (sections 10.5 and 10.6; A128) |
+| Level: silver | `#B8C2CF` | the level outline of a unit of level 2 in battle (section 12.9; A188) |
+| Level: gold | `#FFC83D` | the level outline of a unit of level 3 |
+| Level: ruby | `#E8274B` | the level outline of a unit of level 4 or more |
 | Debug: reachable cell | `#5AB0FF` | a cell of the distance field view (section 13.7) that a path reaches, more opaque the nearer it is to a source |
 | Debug: unreached cell | `#FF5C8A` | a cell of the distance field view that no path reaches, or a blocked one |
 | Debug: uniform grid | `#E8B84A` | the uniform grid view (section 13.7) |

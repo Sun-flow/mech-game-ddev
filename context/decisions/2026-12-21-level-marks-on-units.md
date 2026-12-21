@@ -1,8 +1,9 @@
 ---
-title: treemom's ask that a pack's level show on the field (A188)
+title: treemom's choices on showing a pack's level on the field (A188)
 topic: decision
 sources:
-  - treemom, project thread, 2026-12-21 (brief B0.14)
+  - treemom, project thread, 2026-12-21 04:09 UTC (brief B0.14)
+  - treemom, project thread, 2026-12-21 05:29 UTC, on pull request 169's first build (brief B0.15)
 updated: 2026-12-21
 status: stable
 ---
@@ -13,27 +14,34 @@ status: stable
 
 After 0.6.0 a pack's level could be read only in the info box, one selected pack at a time.
 treemom asked: "unit levels need to be visible in some way, perhaps placing the diamonds over the unit itself in the ui? and an upwards arrow over units that indicates it can level".
+Shown the first build, she chose: the diamonds ("stars") and the level-up arrow once for a pack on the Build screen, beside each other, and in battle no diamonds but a colour border: "outline/highlight units that have taken levels with silver, gold, and then ruby red as they rise in levels", "anything above level 4 should just be a danger red".
 Recorded as A188 and definition-of-done item UI19.
-On the Build screen the label above each pack carries its level as diamonds and, for an own pack that can level, an upward arrow; in battle a row of small diamonds stands above each unit of a levelled pack.
 
 ## Details
 
-Her words fix two things: the level's diamonds on the field, and an upward arrow on what can level.
-The rest are our readings, for her to confirm or change:
+Hers:
+
+- Build screen: the diamonds and the level-up arrow stand once for the pack, not on each unit, and side by side when both show.
+- Battle: no diamonds, which clutter the view; a levelled unit has an outline in silver, then gold, then ruby red, and the highest levels are all the red.
+
+Our readings, for her to confirm or change:
 
 | Point | Reading | Why |
 | --- | --- | --- |
-| Build screen: where | In the pack's label, after its name and round, not over every unit | The first build drew them over every unit: at the usual zoom the diamonds and arrows of a pack of Chaff or Scouts covered the units, each other and the label. She calls a pack a "unit" in B0.13, and the label is the pack's own mark on the field |
-| Battle: where | Above every unit, over the health bar's place | A pack's units part in battle, so only a mark on each follows them |
-| Battle: size | A diamond is a fifth of the unit's width and at least 2 pixels | Larger ones hid a swarm at the usual zoom; like the health bar they are read by zooming in |
+| Where the pack's marks stand | In the pack's label, after its name and round | The label is the pack's own mark on the field, and labels already keep clear of each other |
+| Which level takes which colour | Silver at level 2, gold at level 3, ruby from level 4 | Three colours "as they rise"; "anything above level 4 should just be a danger red" leaves level 4 itself open, and a fourth colour for it alone was not asked for |
+| The outline's width | Wider with each colour | So the three do not differ by colour alone (R11.4), and gold on a yellow team still reads |
+| The outline's shape | The unit's own shape, larger, under it | It turns with the unit and tells kinds apart as before |
+| Build screen outline | None | She kept the diamonds there "for the sake of the player" |
 | Level 1 | Nothing | Most packs are at level 1 |
-| Level 6 and more | The label says "Lv N"; in battle five diamonds under a line | The info box draws no row past five (A171) |
+| Level 6 and more, Build screen | The label says "Lv N" | The info box draws no row past five (A171) |
 | Whose arrow | The local player's own packs of earlier rounds, while planning | Only they can buy the level |
 | The arrow and gold | The arrow shows whenever the experience is there, also without the gold | It says the pack is ready; Level up in the info box is faded and says "Not enough gold" |
-| Colours | Diamonds in the text colour (label) and the light marks colour (battle), the arrow in the success colour | The colour of the experience bar and of a level's gains; the shapes differ, so neither relies on colour |
-| This round's levels | An own pack's label counts the levels bought this round, and its arrow goes once its experience no longer reaches the next threshold | As the info box counts them (Q139) |
+| This round's levels | An own pack's label counts the levels bought this round | As the info box counts them (Q139) |
 
-The sizes and places are in `SPECS.md` sections 10.5 and 12.9.
+Tried and dropped: diamonds and arrows over every unit of the Build screen, which covered small units and the labels at the usual zoom; a row of small diamonds over every unit in battle, which she found cluttered.
+
+The sizes, colours and places are in `SPECS.md` sections 10.5, 12.9 and 12.12.
 
 ## Open questions
 
