@@ -171,9 +171,9 @@ Each client runs its own timer from the moment it receives the phase message fro
 ### 4.3 Against the AI
 
 "Play against the AI" opens the same lobby with the AI in the second seat and no network session.
-The AI has a made-up name, as section 16.4 gives it (A136).
-Its settings start as section 4.4 says, and the player can change them before starting (Q90, A142).
-The match runs through the same state machine, with the AI's plans produced by section 8.12.
+The AI has a made-up name, as section 16.4 gives it (A136), and a level, Easy, Medium or Hard, which starts at the level the player last gave an AI seat and which the player changes on its seat (R19.2 in section 16.4).
+The match settings start as section 4.4 says, and the player can change them before starting (Q90, A142).
+The match runs through the same state machine, with the AI's plans produced by section 8.12 at its seat's level.
 `session` produces the AI's nonce, commitment and plan itself and handles them exactly as if they had arrived from another player, so the round seed, the validation and the match file are the same as in an online match.
 There is no waiting, no allowance and no chat.
 The build timer starts at No limit: the build phase lasts until the player locks in, however long that takes, so a new player can take their time with the units (A126); the player can choose a timer instead (section 4.4, A142).
@@ -205,10 +205,11 @@ The level of each AI seat in `Lobby`, in place of the setting `ai_builder` (R19.
 | Packs per round | 2, 3, 4, 5 | 3 | 3 | yes: plan checking (R8.22) |
 | Longest battle | 90 s, 2 min, 3 min: 2,700, 3,600 or 5,400 ticks | 90 s | 90 s | yes |
 
-The setting "AI builder" was removed with the counter-picking builder (R19.2): each AI seat has a level of its own, which is no match setting (section 8.12).
+The setting "AI builder" was removed with the counter-picking builder (R19.2): each AI seat has a level of its own, which is no match setting (section 8.12): the host changes it on the seat (sections 10.3 and 16.4), changing it clears no READY, and a rematch keeps it with the seats.
 A host whose settings file remembers a match they hosted in a mode starts that mode's lobby from it instead (section 12.11).
 At the values a lobby starts at online, but for Starting gold (R17.13), a battle is the same as before A142.
-The balance numbers and the AI builders were measured at those values only, but for Starting gold, with which they were measured at 0 (R17.13).
+The balance numbers were measured at those values only, but for Starting gold, with which they were measured at 0 (R17.13).
+The AI's levels are not measured: their numbers are first numbers from reasoning (section 8.12), and `mech-harness ladder` shows what they do at the values a lobby starts at (section 13.5).
 
 - **R4.1 The build timer.** Each client runs the build timer of the setting from the moment the build phase's `Phase` arrives (R7.7); with No limit there is none, and the build phase ends only when every player still in the match has locked in.
   The ban phase follows it: 30 s, and no timer when the build timer is No limit.
@@ -221,7 +222,7 @@ The balance numbers and the AI builders were measured at those values only, but 
 - **R17.13 Starting gold (Q351, A151).** A match setting: 0, 100 or 200, starting at 100 online and against the AI, shown under "More settings" in the lobby (section 10.3) after Gold per round.
   Each player starts the match with that much gold instead of 0 (R8.20), so at the values a lobby starts at round 1 has 300 gold, and later rounds grant 400, 600 and so on as before.
   It changes the simulation (plan checking), is the field `starting_gold` (`u16`) of the lobby settings (section 7.2), is recorded in the match file (section 13.3) and is remembered with the host's other settings (section 12.11).
-  The balance numbers and the AI builders were measured with 0.
+  The balance numbers were measured with 0.
 
 ## 5. Architecture
 
@@ -1773,7 +1774,7 @@ Escape does nothing on the main menu when no panel is open.
 
 ### 10.3 Lobby
 
-**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min") (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
+**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), on an AI seat "AI" and then the seat's level, "Easy", "Medium" or "Hard" (R19.2), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min") (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
 
 **States.**
 - Opened: focus is on Ready (Q112).
@@ -1781,7 +1782,7 @@ Escape does nothing on the main menu when no panel is open.
 - Waiting for players: an empty seat reads "Waiting for a player..."; Start is disabled with the reason "Waiting for all seats to be filled".
 - Not all ready: Start is disabled with "Waiting for all players to be ready".
 - All ready: Start is enabled.
-- Against the AI: seat 1 reads the AI's made-up name (section 16.4), "AI" after it, and READY; there is no invite (A136).
+- Against the AI: seat 1 reads the AI's made-up name (section 16.4), "AI" and its level after it, and READY; there is no invite (A136).
   The settings start as section 4.3 says (Q90).
 - Own name (A190): the field in the player's own seat holds the seat's name and follows it while the field has no focus.
   Enter, or moving focus away, sends what was typed if it differs from the seat's name: everyone in the lobby sees the new name in the seat list and beside the player's chat lines, the earlier ones included, and the settings file keeps it as the main menu's field would (section 10.2).
@@ -1789,8 +1790,10 @@ Escape does nothing on the main menu when no panel is open.
   Escape in the field puts the seat's name back and sends nothing; that press does not ask to leave the lobby.
   It is there against the AI too, and whether the player is ready or not.
   Against the AI an emptied name stays empty in the seat, as it does when that lobby opens with an empty name, and is shown as "Player" and the seat's number (section 10.1).
+- An AI seat's level (R19.2): for whoever owns the lobby, the host or the player against the AI, the level is a value control like a match setting's, named "Level of" and the AI's name; everyone else reads it as text.
+  A change is seen by everyone at once and clears no READY, as adding or removing an AI clears none (R16.9; our reading, P63.1).
 - Entry taken: a swatch another player holds is marked "taken" and cannot be picked; the arrow keys still stop on it (Q115).
-- Rematch: reached from Game over with the same seats, entries and settings, nobody ready.
+- Rematch: reached from Game over with the same seats, entries and settings, each AI seat at the level it had, nobody ready.
 - A setting changed: every READY clears.
 
 **Controls.**
@@ -1800,6 +1803,7 @@ Escape does nothing on the main menu when no panel is open.
 | Leave | Escape, then confirm ("Leave the lobby?", also against the AI; for the host of an online lobby: "Close the lobby? The other player returns to the main menu."; Q115) | The main menu; if the host leaves, the lobby closes for everyone |
 | Copy | Enter | Copies the invite to the clipboard; nothing is copied before it is pressed (Q113) |
 | Match settings | Tab to each; Left and Right or Space change it: Left and Right each flip Draft/ban and Last player timer, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it | Sent to all players at once |
+| An AI seat's level | Tab to each, in seat order, where the seat stands in the seat list; Left and Right or Space or a click go round Easy, Medium, Hard, from Hard back to Easy | Sent to all players at once; no READY clears; the settings file keeps the level as `ai_level` (section 12.11) |
 | More settings | Enter or Space | Opens or closes the fold, for this player only |
 | Own name | type; Enter, or moving focus away, saves; Escape puts the name back | Changes this player's name, for everyone; saved in the settings file (A190) |
 | Team entry | arrow keys, Enter | Changes this player's colour and pattern, for everyone |
@@ -2837,7 +2841,7 @@ Stored in `settings.toml` (section 13.1).
 The defaults form the file a first start writes:
 
 ```toml
-version = 1
+version = 2
 
 [display]
 mode = "windowed"            # "windowed", "borderless", "exclusive"
@@ -2877,9 +2881,16 @@ event_level = "normal"       # "normal", "detail"
 diag_level = "warn"          # "error", "warn", "info", "debug"
 log_dir = ""                 # "" is the default folder
 network_diagnostics = false
+
+[lobby]
+ai_level = "medium"          # "easy", "medium", "hard": the level a new AI seat starts at
 ```
 
-The file may also hold the host's remembered match settings (section 4.4, A142), which no first start writes: one table per kind of lobby and mode, `[lobby.online_duel]`, `[lobby.online_ffa]`, `[lobby.online_rr]`, `[lobby.ai_duel]`, `[lobby.ai_ffa]` and `[lobby.ai_rr]`.
+`ai_level` (R19.2) is the level the local player, as host or against the AI, last gave an AI seat; one key serves the online lobbies and those against the AI (our reading, P63.3).
+The game writes it when the player changes an AI seat's level, at once, as it writes a changed display name.
+It made `version` 2: a file of version 1 is read as before and its missing `ai_level` is `"medium"`; the game writes version 2, which a build from before this key sets aside as a newer file (section 13.1).
+
+The file may also hold the host's remembered match settings (section 4.4, A142), which no first start writes: one table under `[lobby]` per kind of lobby and mode, `[lobby.online_duel]`, `[lobby.online_ffa]`, `[lobby.online_rr]`, `[lobby.ai_duel]`, `[lobby.ai_ffa]` and `[lobby.ai_rr]`.
 The game writes a table when the local player, as host or against the AI, starts a match in that kind of lobby and mode, with the settings the match started with.
 A lobby opens on the duel with the duel's table, and as section 4.4 says where there is none; when the Mode setting changes, the mode chosen takes its table, or else the lobby keeps the settings it has, a walls setting the mode does not allow becoming off.
 
@@ -2901,14 +2912,14 @@ starting_gold = 100          # 0, 100, 200
 In a `[lobby]` table a value that is not one of its setting's values, or a walls setting the mode does not allow, takes the value section 4.4 starts the setting at.
 The key `ai_builder` of a `[lobby]` table went with the setting (R19.2): a file that still holds it is read as any file with an unknown key, and the key is not written again.
 
-The value `damaged` of `health_bars` is the choice the Settings screen names Impaired: the file keeps the word it had when the choice was "When damaged", so a file an older build wrote reads as before and `version` stays 1 (A169).
+The value `damaged` of `health_bars` is the choice the Settings screen names Impaired: the file keeps the word it had when the choice was "When damaged", so a file an older build wrote reads as before and `version` did not rise for it (A169).
 
 Loading: a value outside its range is clamped; a value of the wrong type, or a missing key, takes its default; unknown keys are ignored.
 No number has a step when it is loaded: every number, the interface scale included, keeps any whole value in its range (Q119).
-A negative number is read as 0 before it is clamped, and a `version` of the wrong type counts as 1.
+A negative number is read as 0 before it is clamped, and a `version` of the wrong type counts as 2.
 The window size has no range and is not clamped.
 In `[controls.bindings]`, an entry that is not two texts, or whose text is not a key, is ignored and the action keeps its defaults; a binding that conflicts with an action earlier in the table of section 12.10, or that puts Tab, Enter or Escape alone in a slot, leaves that slot empty, so the earlier action keeps a contested key.
-A file that is not valid TOML, or whose `version` is higher than 1, is set aside as section 13.1 says.
+A file that is not valid TOML, or whose `version` is higher than 2, is set aside as section 13.1 says.
 A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they apply.
 
 | Group | Setting | Values | Default | On the settings screen |
@@ -3516,7 +3527,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC18 | First | In the build phase a player can buy (the pack drops into the deploy zone at the free spot nearest its centre), move, rotate, sell and undo, select with a drag box and by keyboard; packs from earlier rounds cannot be moved, rotated or sold, and techs for their kinds can still be bought; selling the last pack of a teched kind keeps the tech; Undo retraces every edit of the build phase, a sale included; a move or rotation onto another pack, a wall or outside the deploy zone is not applied and shows the warning colour and a cross; the timer locks in automatically. | UN8, UN16 |
 | AC19 | First | With draft/ban on, each player bans up to 2 kinds, the bans are revealed together, and banned kinds are absent from both shops; with it off the phase is skipped. | UN10, UI2 |
 | AC20 | First | With each wall layout, units path around walls, shots stop at them, units behind them are not targeted while others are visible, no unit attacks a target it has no line of sight to, and a pack cannot be placed on one; with walls off there are none. | UN11 |
-| AC21 | First | A full match against the AI can be played from the main menu with each builder; every AI plan passes validation; the same match file replays to the same AI plans. | UN12 |
+| AC21 | First | A full match against the AI can be played from the main menu at each level, Easy, Medium and Hard (section 8.12); every AI plan passes validation; the same match file replays to the same AI plans. | UN12 |
 | AC22 | First | Surrender from the escape menu shows Game over on both clients, with the same player named as having surrendered also when both surrender at the same moment; when both ask for a rematch both return to the lobby with the same seats, entries and settings. | UN13 |
 | AC23 | First | Each of the 8 team entries can be picked; no two players hold the same one; units show colour and pattern, and every kind is recognisable by shape and size in greyscale, judged at 1,920 x 1,080 with the view height at half the arena fit or closer. | UN14, UI8, W4 |
 | AC24 | First | The info box's damage dealt and kills (the selected-pack panel's until package 50), and the damage soaked of the statistics behind them, equal a hand count of a scripted battle, per round and in total. | UN15, UI4 |
@@ -3962,6 +3973,13 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   Every client works out each AI's plans itself, by section 8.12 and R8.31, so nothing about an AI travels on the wire after `Start`.
   An AI's nonce for a round is BLAKE3(`mgd/ainonce/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, always 0 because plans are committed only in attempt 0 (R7.12), the AI's slot as one byte), its 32 bytes.
   An AI the host adds takes the lowest free colour and is ready; adding or removing one clears no `ready`.
+- **R19.2 One level per AI seat (Q414).** Each AI seat has a level of its own, Easy, Medium or Hard (section 8.12), and a free-for-all or a round robin can mix them.
+  In the lobby an AI seat shows its level after its name, and whoever owns the lobby, the host or the player against the AI, changes it there as a setting is changed: Left and Right or a click go round Easy, Medium, Hard (section 10.3).
+  The level travels in `Lobby` as the seat's `level` (section 7.2), so every client holds the same levels; only the owner of the lobby changes one, and no message of a joiner's does.
+  Changing a level clears no `ready` (our reading, P63.1).
+  A seat the host adds an AI to starts at the level the host last gave an AI seat, remembered in the settings file as `ai_level` (section 12.11); it starts at Medium (our reading: her option of Q413 named no starting level, and the proposal she did not pick named Medium).
+  "Play against the AI" starts every AI seat the same way, in all three layouts.
+  A rematch keeps each seat's level, and the match file records it as the seat's `builder` (section 13.3).
   An AI is never late and sends no digests: a round is checked between the people in the match.
   An AI locks in when every person who is not out has locked in, continues at once, and always agrees to a rematch.
   A match against the AI with no network keeps section 4.3 as written.
@@ -3970,8 +3988,9 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   The AIs of a match against the AI with no network, a duel's included, are named the same way, in slot order, so a duel's AI is Anvil unless the player's name is Anvil (A136).
   The name is written in the match file as any seat's is, so the Replays screen and the replay name the AI (section 10.16).
 - **Against the AI, offline.** "Play against the AI" offers the three layouts.
-  In a free-for-all the player has three AI opponents, and in a round robin seven; each plays at its seat's level (R19.2), which is Medium for every AI seat until package 63 builds the lobby's control.
+  In a free-for-all the player has three AI opponents, and in a round robin seven; each plays at its seat's level (R19.2).
   The player changes the layout there as a host does (section 16.5); every seat but the player's is then an AI again, each taking the lowest free colour in slot order.
+  An AI seat the new layout still has keeps its level, and a seat it adds starts as R19.2 says (our reading, P63.2).
 
 ### 16.5 Changes to the protocol
 
@@ -4643,7 +4662,9 @@ Nothing here changes the simulation: an AI's plan is an input like any player's,
 **Moved by package 62.** R19.1 and R19.4 to R19.21 (sections 19.2 to 19.6) now live in section 8.12 under their own numbers, with the readings package 62 made while building them (P62.2 to P62.9); the roles of R19.10 in section 12.15 and the counter table of R19.16 in section 12.16; the seat's `level`, the settings without `ai_builder` and the protocol version in sections 4.4 and 7.2; the match file's `settings` and `builder` in section 13.3; `play --builder`'s four names in section 13.5; where this section and those differ, they hold.
 The protocol version is 6, not the 5 that R19.3 names, which `SetName` had taken (P62.1).
 The setting "AI builder" is gone from sections 4.4 and 10.3, and its key from section 12.11.
-Still here for package 63: the level on each AI seat in the lobby and how the host changes it, `ai_level` in the settings file with its version, a rematch keeping each level (R19.2), and the wording of sections 10.3 and 16.4; until it is built, every AI seat a lobby makes plays at Medium.
+
+**Moved by package 63.** R19.2 now lives in section 16.4 under its own number, with the readings package 63 made while building it (P63.1 to P63.3): the level on each AI seat and its control in section 10.3, a level being no match setting in section 4.4, "Play against the AI" in section 4.3, and `ai_level` under `[lobby]` in section 12.11 with the settings file's version, now 2; where this section and those differ, they hold.
+AC100 stays in section 19.8.
 
 **Moved by package 64.** `mech-harness ladder` (section 19.7) now lives in section 13.5, with what package 64 settled while building it: the seeds are 1 to N, the cell's form, and the 100 rounds after which a match counts as a draw (P64.1); where this section and section 13.5 differ, section 13.5 holds.
 AC105 stays in section 19.8.
@@ -4783,7 +4804,7 @@ None changes the simulation.
 
 | # | Package | Crate | Sections to read | Needs | Tier |
 | --- | --- | --- | --- | --- | --- |
-| 62 | The roles and the counter table; the level numbers, protocol version 5 and the match file; the three levels' rules, with the counter-picking builder removed | `sim` (data only), `protocol`, `ai` | 7.2, 8.12, 12, 13.3, 16.2, 16.3, 19.1 to 19.6 | none | Deep |
+| 62 | The roles and the counter table; the level numbers, protocol version 6 (P62.1) and the match file; the three levels' rules, with the counter-picking builder removed | `sim` (data only), `protocol`, `ai` | 7.2, 8.12, 12, 13.3, 16.2, 16.3, 19.1 to 19.6 | none | Deep |
 | 63 | A level per AI seat in the lobby, the settings file and the match flow; the opponent an AI reads in each mode | `session`, `settings`, `ui`, `game` | 4.3, 4.4, 10.3, 12.11, 16.4, 19.1, 19.2 | 62 | Standard |
 | 64 | `play --builder`, `verify` and `ladder`; the ladder's table for treemom | `harness` | 13.5, 16.9, 19.7, 19.8 | 62 | Standard |
 
