@@ -4488,7 +4488,7 @@ Packages 48 and 49 both add fields to the unit and to the digest, one field per 
 
 ## 19. The AI's difficulty levels
 
-This section belongs to the work treemom opened on 2026-12-21 with her list for a better AI builder (brief B0.14).
+This section belongs to the work treemom opened on 2026-12-21 with her list for a better AI builder (brief B0.18).
 It is not built until it is merged.
 It is the first stage of the plan she approved: a builder made of rules alone, with difficulty levels, that turns and groups its packs.
 It is written from her answers to Q413 to Q425 (A191), each named where it applies; everything outside this section that it does not change holds as written.
@@ -4624,12 +4624,12 @@ Their mark is "Levels".
 
 | # | Mark | Criterion | Covers |
 | --- | --- | --- | --- |
-| AC99 | Levels | A lobby shows a level on each AI seat and the host changes each on its own; every client and the match file hold the same levels; a rematch keeps them. | UN12 |
-| AC100 | Levels | At every level, in each of the three layouts, every plan of a 15-round match passes validation, and the match file replays to the same AI plans. | UN12, DV4 |
-| AC101 | Levels | No pack of Easy, Medium or Hard stands with its longer side along the depth, but a pack sent to a flank. | UN27 |
-| AC102 | Levels | Medium and Hard: a test per rule of sections 19.3 to 19.6, on boards worked by hand: the anchor, the row order, a clear position, an exposed pack and the flank side, a kind's score, the saving rule, levels and techs. | UN27 |
-| AC103 | Levels | Easy never reads the opponent: its plans for a round are the same whatever the opponent has placed. | UN27 |
-| AC104 | Levels | `mech-harness ladder` prints the same table twice. | UN27 |
+| AC100 | Levels | A lobby shows a level on each AI seat and the host changes each on its own; every client and the match file hold the same levels; a rematch keeps them. | UN12 |
+| AC101 | Levels | At every level, in each of the three layouts, every plan of a 15-round match passes validation, and the match file replays to the same AI plans. | UN12, DV4 |
+| AC102 | Levels | No pack of Easy, Medium or Hard stands with its longer side along the depth, but a pack sent to a flank. | UN27 |
+| AC103 | Levels | Medium and Hard: a test per rule of sections 19.3 to 19.6, on boards worked by hand: the anchor, the row order, a clear position, an exposed pack and the flank side, a kind's score, the saving rule, levels and techs. | UN27 |
+| AC104 | Levels | Easy never reads the opponent: its plans for a round are the same whatever the opponent has placed. | UN27 |
+| AC105 | Levels | `mech-harness ladder` prints the same table twice. | UN27 |
 
 ### 19.9 Build plan
 

@@ -2,7 +2,7 @@
 title: treemom's answers on the AI builder's difficulty levels (Q413 to Q425)
 topic: decision
 sources:
-  - treemom, project thread, 2026-12-21 06:35 UTC (the ask, brief B0.14) and 10:19 UTC ("yes, great plan", to starting with the rule-based builder alone)
+  - treemom, project thread, 2026-12-21 06:35 UTC (the ask, brief B0.18) and 10:19 UTC ("yes, great plan", to starting with the rule-based builder alone)
   - treemom, page "AI builder, stage 1: difficulty levels and placement" in the project thread, read 2026-12-21 11:52 UTC
 updated: 2026-12-21
 status: stable
@@ -12,7 +12,7 @@ status: stable
 
 ## Summary
 
-treemom asked for a better AI builder (brief B0.14) and approved a plan in stages, the first of which is a builder made of rules alone, with difficulty levels, that turns and groups its packs.
+treemom asked for a better AI builder (brief B0.18) and approved a plan in stages, the first of which is a builder made of rules alone, with difficulty levels, that turns and groups its packs.
 A page asked her thirteen questions about that stage; eight stand as proposed and five differ (Q413, Q417, Q419, Q421 and Q425).
 Together they are decision A191, specified in `SPECS.md` section 19.
 The later stages (a builder that test-fights its boards, match reporting, a board database, a local model) are not decided beyond her "yes, great plan" to the order; each gets its own questions.
@@ -46,5 +46,5 @@ none
 
 ## Related
 
-- [brief.md](../brief.md), B0.14
+- [brief.md](../brief.md), B0.18
 - [definition-of-done.md](../definition-of-done.md), UN12 and UN27
