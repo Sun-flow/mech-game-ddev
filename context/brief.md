@@ -115,6 +115,12 @@ B0.13 (2026-12-16 UTC, project thread, after the second playtest; a tester's nam
 
 [Led to Q338 to Q359, recorded as A145 to A154: the third milestone, SPECS.md section 17.]
 
+B0.17 (2026-12-21 UTC, project thread):
+
+> allow players to change display name in lobby
+
+[Recorded in A190.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.

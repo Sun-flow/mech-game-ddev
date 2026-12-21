@@ -313,7 +313,7 @@ impl Flow {
     }
 
     /// Handles one message in the Lobby state (section 7.3). The host's
-    /// client applies `SetColour` and `SetReady`; a joiner takes the host's
+    /// client applies `SetColour`, `SetReady` and `SetName`; a joiner takes the host's
     /// `Lobby`, and its `Start` with the first `Phase`.
     fn hear_in_lobby(&mut self, ctx: &mut Ctx<'_>, message: &Message) {
         let Stage::Lobby(lobby) = &mut self.stage else {
@@ -327,6 +327,9 @@ impl Flow {
             }
             Message::SetReady(said) if lobby.paces() => {
                 lobby.set_ready(ctx, Slot(said.from), said.ready);
+            }
+            Message::SetName(said) if lobby.paces() => {
+                lobby.set_name(ctx, Slot(said.from), &said.name);
             }
             Message::Lobby(said) if from_host => lobby.state = said.lobby.clone(),
             Message::Start(said) if from_host => {

@@ -58,6 +58,10 @@ pub enum Command {
     SetColour(u8),
     /// Lobby, Ready (section 10.3).
     SetReady(bool),
+    /// Lobby, Own name (section 10.3, A190): the local player's new display
+    /// name, as the field holds it. The owner of the lobby cleans it as it
+    /// does a joiner's (R7.6).
+    SetName(String),
     /// Lobby, Match settings (section 10.3): the host's edit. Changing a
     /// setting clears every ready (section 7.3).
     SetMatchSettings(MatchSettings),
@@ -168,6 +172,7 @@ impl Command {
             | Command::Remember(_)
             | Command::SetColour(_)
             | Command::SetReady(_)
+            | Command::SetName(_)
             | Command::SetMatchSettings(_)
             | Command::SetLayout(_)
             | Command::StartMatch

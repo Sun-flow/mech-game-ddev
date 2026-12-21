@@ -187,6 +187,7 @@ The host chooses the match settings in the lobby (section 10.3); against the AI 
 They hold for the whole match, a rematch keeps them, `Lobby` and `Start` carry them (section 7.2) and the match file records them (section 13.3), so every client and every replay uses the same values (A142).
 Their fields in `Lobby` make the protocol version 3 (R7.2); clients of version 2 and 3 refuse each other as section 7.3 says.
 Starting gold (R17.13) and the round plan's `levels` (R8.21) make it version 4; clients of versions 3 and 4 refuse each other the same way.
+`SetName` (section 7.2; A190) makes it version 5; clients of versions 4 and 5 refuse each other the same way.
 
 | Setting | Values | Starts at online | Starts at against the AI | Changes the simulation |
 | --- | --- | --- | --- | --- |
@@ -626,7 +627,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 ### 7.2 Messages on the wire
 
-- **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone, 4 since the third: section 4.4); the message type as one byte; one zero byte; the payload length as `u32` little-endian.
+- **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone, 4 since the third, 5 since `SetName`: section 4.4); the message type as one byte; one zero byte; the payload length as `u32` little-endian.
   The payload is the message's fields in the listed order, encoded with postcard 1 (`serde` derive on a struct with exactly those fields).
   The payload is at most 65,536 bytes.
   On the stream, envelopes follow each other with nothing between them: a reader takes 12 bytes, checks them, then takes the payload.
@@ -679,6 +680,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 18 | `Ping` | client to host and host to client | `n`: `u32` |
 | 19 | `Pong` | the reply | `n`: `u32`, the value of the `Ping` it answers |
 | 20 | `Speed` | relayed | `speed`: `u8` (1, 2 or 4) |
+| 21 | `SetName` | client to host | `name`: text, at most 24 characters (A190) |
 
 The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre.
@@ -697,8 +699,8 @@ Two things never change, so that clients of different versions can still tell ea
 
   | Case | What the receiver does |
   | --- | --- |
-  | A host-only type (`Welcome`, `Refuse`, `Lobby`, `Start`, `Phase`, `Gone`) arriving at the host; `Hello` a second time; a second `Commit` or `Reveal` from the same player for the same round and phase; a second `Digest` from the same player for the same round, attempt and tick; a `Digest` whose tick is not a multiple of 30 and that is not `last`, or whose tick is over the match's longest battle in ticks (section 4.4); a `Phase` that does not follow from the receiver's match state (R7.7); a client-only type (`Hello`, `SetColour`, `SetReady`, `Leave`) arriving at a client; a second `Welcome`; `Lobby` or `Start` arriving during a match before Game over; a first message to the host that is not `Hello`; `Start` arriving anywhere but in the lobby; `Lobby` before `Welcome`; `Refuse` after `Welcome`; a `Commit`, `Reveal`, `Digest` or `Continue` for a round or attempt that has not started yet, or a `Commit` or `Reveal` whose `attempt` is not 0; a host-only type whose `from` is not the host's slot 0 | Protocol error |
-  | Anything about a round, attempt or phase that is already over (`Commit`, `Reveal`, `Digest`, `Continue`); `SetColour` or `SetReady` after `Start`; a match message (`Phase`, `Commit`, `Reveal`, `Digest`, `Continue`, `Surrender`, `Speed`) in the lobby or after the receiver reached Game over; `SetColour` for an entry another seat holds; a second `Continue` for the same round and attempt; a `Rematch` that arrives when the receiver is back in the lobby | Ignored |
+  | A host-only type (`Welcome`, `Refuse`, `Lobby`, `Start`, `Phase`, `Gone`) arriving at the host; `Hello` a second time; a second `Commit` or `Reveal` from the same player for the same round and phase; a second `Digest` from the same player for the same round, attempt and tick; a `Digest` whose tick is not a multiple of 30 and that is not `last`, or whose tick is over the match's longest battle in ticks (section 4.4); a `Phase` that does not follow from the receiver's match state (R7.7); a client-only type (`Hello`, `SetColour`, `SetReady`, `SetName`, `Leave`) arriving at a client; a second `Welcome`; `Lobby` or `Start` arriving during a match before Game over; a first message to the host that is not `Hello`; `Start` arriving anywhere but in the lobby; `Lobby` before `Welcome`; `Refuse` after `Welcome`; a `Commit`, `Reveal`, `Digest` or `Continue` for a round or attempt that has not started yet, or a `Commit` or `Reveal` whose `attempt` is not 0; a host-only type whose `from` is not the host's slot 0 | Protocol error |
+  | Anything about a round, attempt or phase that is already over (`Commit`, `Reveal`, `Digest`, `Continue`); `SetColour`, `SetReady` or `SetName` after `Start`; a match message (`Phase`, `Commit`, `Reveal`, `Digest`, `Continue`, `Surrender`, `Speed`) in the lobby or after the receiver reached Game over; `SetColour` for an entry another seat holds; a second `Continue` for the same round and attempt; a `Rematch` that arrives when the receiver is back in the lobby | Ignored |
   | `Reveal` before the receiver has every `Commit`; `Digest` for the current round and attempt at a tick the receiver's battle has not reached (handled when it gets there, or as a difference if its battle ends first, section 7.5); `Continue` before the receiver's Result screen; `Rematch` before the receiver reached Game over | Kept, and handled when the receiver gets there |
   | `Chat`, `Ping`, `Pong`, `Speed` during a match | Handled in every state |
 
@@ -756,7 +758,10 @@ Two things never change, so that clients of different versions can still tell ea
   | `Refuse` 4, or `Gone` naming the host with reason 1 while in the lobby | "The host closed the lobby." | Main menu |
   | The connection closes in the lobby without such a message | "Connection lost." | Main menu; the Join panel keeps the invite |
 
-- **Lobby.** The host's client owns the lobby: it applies `SetColour` (only an entry no other seat holds) and `SetReady`, and sends `Lobby` after every change, including its own edits of the match settings.
+- **Lobby.** The host's client owns the lobby: it applies `SetColour` (only an entry no other seat holds), `SetReady` and `SetName`, and sends `Lobby` after every change, including its own edits of the match settings.
+  A `SetName` gives the sender's seat that name, treated as the name of a `Hello` is (R7.6): trimmed, stripped of control characters, and an empty one becomes "Player" and the slot number plus 1; the host changes its own name the same way, with no message (A190).
+  A changed name leaves every `ready` as it is, and two seats may hold the same name, as two joiners with one name always could.
+  The name of a seat stays as it is from `Start` until the players are back in the lobby.
   Changing a setting clears every `ready`.
   Start is possible when every seat of the layout is filled and ready, the host's own included.
   `Start` carries a fresh `match_id` of 16 random bytes and is followed at once by the first `Phase`: (0, 0, ban) with draft/ban on, otherwise (1, 0, build).
@@ -1683,7 +1688,7 @@ Escape does nothing on the main menu when no panel is open.
 
 ### 10.3 Lobby
 
-**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), AI builder (Random or Counter-picking; shown only with an AI seat) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
+**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), AI builder (Random or Counter-picking; shown only with an AI seat) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
 
 **States.**
 - Opened: focus is on Ready (Q112).
@@ -1693,6 +1698,12 @@ Escape does nothing on the main menu when no panel is open.
 - All ready: Start is enabled.
 - Against the AI: seat 1 reads the AI's made-up name (section 16.4), "AI" after it, and READY; there is no invite (A136).
   The settings start as section 4.3 says (Q90).
+- Own name (A190): the field in the player's own seat holds the seat's name and follows it while the field has no focus.
+  Enter, or moving focus away, sends what was typed if it differs from the seat's name: everyone in the lobby sees the new name in the seat list and beside the player's chat lines, the earlier ones included, and the settings file keeps it as the main menu's field would (section 10.2).
+  The name is cleaned as section 7.3 says, so an empty field gives "Player" and the seat's number, and the field then shows that.
+  Escape in the field puts the seat's name back and sends nothing; that press does not ask to leave the lobby.
+  It is there against the AI too, and whether the player is ready or not.
+  Against the AI an emptied name stays empty in the seat, as it does when that lobby opens with an empty name, and is shown as "Player" and the seat's number (section 10.1).
 - Entry taken: a swatch another player holds is marked "taken" and cannot be picked; the arrow keys still stop on it (Q115).
 - Rematch: reached from Game over with the same seats, entries and settings, nobody ready.
 - A setting changed: every READY clears.
@@ -1705,6 +1716,7 @@ Escape does nothing on the main menu when no panel is open.
 | Copy | Enter | Copies the invite to the clipboard; nothing is copied before it is pressed (Q113) |
 | Match settings | Tab to each; Left and Right or Space change it: Left and Right each flip Draft/ban, Last player timer and AI builder, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it | Sent to all players at once |
 | More settings | Enter or Space | Opens or closes the fold, for this player only |
+| Own name | type; Enter, or moving focus away, saves; Escape puts the name back | Changes this player's name, for everyone; saved in the settings file (A190) |
 | Team entry | arrow keys, Enter | Changes this player's colour and pattern, for everyone |
 | Settings | Enter | Settings; Back returns here. The lobby keeps running underneath |
 | Ready | Enter | Toggles ready |
@@ -1970,7 +1982,7 @@ Numbers read "N%", "N° per second", "N ms" and "N fps", and Settings opens on t
 
 **Staging and Apply (ST4).** Changes on the pages are staged: nothing takes effect and nothing is written until Apply.
 Apply puts every staged change into effect and writes the settings file.
-Display, Controls, Interface and the logging levels take effect at once; the relay address at the next hosting or joining; the display name at the next hosting or joining, not in a lobby that is already open.
+Display, Controls, Interface and the logging levels take effect at once; the relay address at the next hosting or joining; the display name at the next hosting or joining, not in a lobby that is already open, where the player changes it in the lobby's own field (section 10.3; A190).
 "Reset this page" and "Reset everything" stage the defaults (key bindings included, the display name not) and also need Apply.
 The window's size in windowed mode is remembered by itself (written when the game closes and at every Apply) and is not a control; Apply keeps the window size and the log folder as they are in effect (Q121).
 A setting changed from outside the screen while it is open shows its new value in each row the player has not changed (Q121).
@@ -4417,6 +4429,7 @@ Their mark is "Third", the third milestone.
 | AC96 | Third | `mech-harness balance` passes the counter checks of sections 13.5 and 17.11, three of them as changed by A185, and its reports before and after the milestone's numbers are in package 52's pull request. | UN21, UN25 |
 | AC97 | Third | A Seeder's canister lands where its target stood when it was fired and lays ground for 60 ticks, 120 with Lingering Ground, within 40 of that point, 50 with Wide Canisters: a unit of either team standing in it moves at half speed; with Incendiary Canisters it loses 20 each 15 ticks it stands there, in one disc or in two; with Cryo Canisters it is frozen for 22 ticks after each 45 ticks it stands there, and neither moves nor attacks while frozen. The Seeder earns no experience and no kill from its own team's units. A unit that stands on a burning ground of 60 ticks for all of its time loses 80, the last 20 on the ground's last tick; a unit whose 45th tick of standing on freezing ground is that ground's last tick is frozen for the full 22 ticks after the ground is gone. | UN26 |
 | AC98 | Third | With seeds chosen by hand from R6.24, a Seeder with three enemies in range fires at the one the draw names, not the nearest; with Twin Launch it fires a second canister at another of them, and one canister when only one enemy is in range. | UN26 |
+| AC99 | Playtest | In an online lobby a joiner types a new name in its own seat and presses Enter: the host and every other player see it in the seat list and in chat, nobody's READY changes, and after leaving, the main menu's Display name field holds it; the host does the same; against the AI the seat's name changes. | UI20, NE5 |
 
 ### 17.13 Build plan
 

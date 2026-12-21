@@ -453,7 +453,11 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
     };
     let from_host = message.sender() == HOST.0;
     match &message {
-        Message::Hello(_) | Message::SetColour(_) | Message::SetReady(_) | Message::Leave(_) => {
+        Message::Hello(_)
+        | Message::SetColour(_)
+        | Message::SetReady(_)
+        | Message::SetName(_)
+        | Message::Leave(_) => {
             offence(
                 online,
                 session,
