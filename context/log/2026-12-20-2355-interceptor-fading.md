@@ -9,7 +9,7 @@
   - `ui`: the card's line "Interception N%" for an Interceptor; the guide's sentence.
   - `harness`: `suites/counters.json`, the band of `interceptor-v-artillery`.
   - `render`: nothing drawn: a shot at a rocket was not drawn before either; its test fixtures gain the fields.
-  - `context/`: the decision note, decisions A186 and A187, Q407 moved to `questions-answered.md`, the [balance entry](../balance/2026-12-20-interceptor-fading.md).
+  - `context/`: the decision note, decisions A186 and A187, Q407 moved to a file of `questions-answered/`, the [balance entry](../balance/2026-12-20-interceptor-fading.md).
 - Player-facing: `patch-notes/2026-12-20-2355-interceptor-fading.md`: Interceptors miss more with each rocket shot down; the card's line; the guide's text
 - Compatibility: sim, events
 - Verified: the gate (`SPECS.md` 13.8), Linux: fmt and clippy pass; 3,150 passed, 0 failed, 2 ignored. `python3 context/check.py` passes. `python3 context/golden_digests.py`: 2,107 lines of the comparison with `main`'s base changed, as `Sim: yes` declared; against the commit before the code all 1,043 digest lines of the 79 scenarios changed, since the unit's bytes gain a field, and no `result` line. `mech-bench`: every budget ok before and after. `mech-harness balance`: table below. Not run: Windows; `balance matrix` and `techs`; the game on screen, so the card's line and the guide's sentence have not been seen.

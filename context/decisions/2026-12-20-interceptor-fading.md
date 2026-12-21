@@ -43,7 +43,7 @@ The measurement, 24 battles a check and `mixes` at 2,000 and 4,000 gold, on the 
 | --- | --- | --- |
 | `interceptor-v-artillery`: win %, value the Interceptor side lost % | 100, 19 | 100, 32 |
 | Rockets that land in that check, % of those fired | 29 | 48 |
-| Counter bands met | 19 of 21 | 19 of 21 |
+| Counter bands met | 19 of 21 | 20 of 21 with the band of A187, 19 of 21 against the old band |
 | The Interceptor's worth per 100 gold | 2.0, 2.0 | 1.2, 1.4 |
 | The Artillery's worth per 100 gold | -1.2, -0.4 | -0.7, 0.1 |
 
