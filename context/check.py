@@ -31,7 +31,8 @@ Added later:
        (warnings)
   (18) the files of patch-notes/ are named like log entries and hold valid
        rows; a branch adds no row to an Unreleased section of PATCH_NOTES.md
-       (a release branch, `release-*`, is exempt)
+       (a release branch is exempt: `release-*`, or any branch that adds a
+       record in context/releases/)
   (19) context/open-questions.md holds no rows; each file of
        context/open-questions/ sits directly in it, is named P<package>.md
        or for its subject and holds only its own package's rows or Q rows
@@ -43,7 +44,7 @@ Added later:
        like log entries: each file holds only rows of its kind, no row is in
        two files or also in the gathered file, and a branch adds no row to
        SPECS-decisions.md or context/questions-answered.md itself (a release
-       branch, `release-*`, gathers them and is exempt)
+       branch gathers them and is exempt, as in check 18)
   (21) merging the default branch, or another open branch, into this one
        would conflict in a file this branch changes, or the default branch
        and this one both change a merge=union file, which GitHub's own merge
@@ -1297,7 +1298,8 @@ def check_patch_notes(default_branch, default_remote, failures):
             for problem in fragment_findings(os.path.basename(path), read(path)):
                 failures.append("(18) %s %s" % (path, problem))
     here = current_branch()
-    if here == default_branch or here.startswith("release-") or not os.path.exists("PATCH_NOTES.md"):
+    if (here == default_branch or is_release_branch(here, added_files(default_remote))
+            or not os.path.exists("PATCH_NOTES.md")):
         return
     base = git("merge-base", default_remote, "HEAD", check=False).strip()
     if not base:
@@ -1351,6 +1353,23 @@ def numbered_rows_at(ref):
     for content in open_question_files(ref).values():
         rows |= question_rows(content)
     return rows
+
+
+RELEASE_RECORD = re.compile(r"context/releases/\d+\.\d+\.\d+\.md")
+
+
+def is_release_branch(name, added_files):
+    """Whether a branch is a release: named `release-*`, as `release.py
+    prepare` names it, or adding a release record. A session that may push
+    only to its own branch makes the release there, under that branch's name."""
+    return name.startswith("release-") or any(RELEASE_RECORD.fullmatch(path) for path in added_files)
+
+
+def added_files(default_remote):
+    base = git("merge-base", default_remote, "HEAD", check=False).strip()
+    if not base:
+        return set()
+    return set(git("diff", "--name-only", "--diff-filter=A", base, "HEAD", check=False).split())
 
 
 def current_branch():
@@ -1445,7 +1464,7 @@ def check_pending_rows(default_branch, default_remote, failures):
     """Check 20."""
     here = current_branch()
     base = git("merge-base", default_remote, "HEAD", check=False).strip()
-    exempt = here == default_branch or here.startswith("release-") or not base
+    exempt = here == default_branch or is_release_branch(here, added_files(default_remote)) or not base
     is_question = lambda item: bool(QUESTION_ID.fullmatch(item))  # noqa: E731
     for gathered, folder, is_row_id in (
             (DECISIONS_FILE, DECISIONS_DIR, lambda item: bool(DECISION_ID.match(item))),

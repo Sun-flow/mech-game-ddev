@@ -687,5 +687,13 @@ class CommitLogTest(unittest.TestCase):
         self.assertEqual(check.parse_commit_log(""), [])
 
 
+class ReleaseBranchTest(unittest.TestCase):
+    def test_named_or_adding_a_record(self):
+        self.assertTrue(check.is_release_branch("release-0.6.0", set()))
+        self.assertTrue(check.is_release_branch("claude/some-thread", {"context/releases/0.6.0.md", "x.md"}))
+        self.assertFalse(check.is_release_branch("claude/some-thread", {"context/releases/README.md"}))
+        self.assertFalse(check.is_release_branch("claude/some-thread", set()))
+
+
 if __name__ == "__main__":
     unittest.main()
