@@ -12,10 +12,10 @@ mod tests;
 use egui::accesskit::Role;
 use egui::{Align2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
 use protocol::message::{
-    AiBuilder, BANS_PER_PLAYER_CHOICES, BUILD_TIMER_NO_LIMIT, BUILD_TIMERS_S,
-    GOLD_PER_ROUND_CHOICES, LONGEST_BATTLE_CHOICES_S, LobbyState, MAX_STARTING_LP, MatchSettings,
-    PACKS_PER_ROUND_CHOICES, POINTS_TO_WIN_CHOICES, STARTING_GOLD_CHOICES, STARTING_LP_CHOICES,
-    SeatKind, WALLS_OFF, WALLS_RANDOM,
+    BANS_PER_PLAYER_CHOICES, BUILD_TIMER_NO_LIMIT, BUILD_TIMERS_S, GOLD_PER_ROUND_CHOICES,
+    LONGEST_BATTLE_CHOICES_S, MAX_STARTING_LP, MatchSettings, PACKS_PER_ROUND_CHOICES,
+    POINTS_TO_WIN_CHOICES, STARTING_GOLD_CHOICES, STARTING_LP_CHOICES, SeatKind, WALLS_OFF,
+    WALLS_RANDOM,
 };
 use session::Command;
 use session::StartBlocked;
@@ -597,7 +597,6 @@ fn match_settings(
     let shown = Shown {
         points: layout.is_some_and(scores_points),
         bans: settings.draft_ban,
-        ai_builder: has_ai_seat(lobby.lobby),
     };
     // The summary wraps inside the column instead of running past it
     // (section 10.13; vs-3).
@@ -626,8 +625,6 @@ struct Shown {
     points: bool,
     /// Bans per player: Draft/ban is on.
     bans: bool,
-    /// AI builder: a seat is the AI's.
-    ai_builder: bool,
 }
 
 /// The settings under the fold, in the order of section 10.3. Returns the
@@ -700,25 +697,6 @@ fn more_settings(
     if let Some(step) = setting_row(ui, &LONGEST_BATTLE, &longest, host, stacked) {
         changed = Some(MatchSettings {
             longest_battle_s: cycle(&LONGEST_BATTLE_CHOICES_S, settings.longest_battle_s, step),
-            ..settings
-        });
-    }
-    if shown.ai_builder
-        && setting_row(
-            ui,
-            &AI_BUILDER,
-            builder_text(settings.ai_builder),
-            host,
-            stacked,
-        )
-        .is_some()
-    {
-        let ai_builder = match settings.ai_builder {
-            AiBuilder::Random => AiBuilder::CounterPicking,
-            AiBuilder::CounterPicking => AiBuilder::Random,
-        };
-        changed = Some(MatchSettings {
-            ai_builder,
             ..settings
         });
     }
@@ -825,9 +803,6 @@ fn more_heading(settings: &MatchSettings, shown: Shown) -> String {
     if settings.longest_battle_s != start.longest_battle_s {
         differs.push((&LONGEST_BATTLE, time_text(settings.longest_battle_s)));
     }
-    if shown.ai_builder && settings.ai_builder != start.ai_builder {
-        differs.push((&AI_BUILDER, builder_text(settings.ai_builder).to_string()));
-    }
     if differs.is_empty() {
         return text(&MORE_SETTINGS).to_string();
     }
@@ -848,14 +823,6 @@ const ITEM: &str = "ITEM";
 /// "Off" or "On".
 fn on_off(on: bool) -> &'static str {
     text(if on { &ON } else { &OFF })
-}
-
-/// An AI builder's name.
-fn builder_text(builder: AiBuilder) -> &'static str {
-    text(match builder {
-        AiBuilder::Random => &BUILDER_RANDOM,
-        AiBuilder::CounterPicking => &BUILDER_COUNTER,
-    })
 }
 
 /// A time of the match settings: "30 s", "90 s", "2 min", or "No limit"
@@ -929,11 +896,6 @@ fn setting_row(
         .1
     })
     .inner
-}
-
-/// Whether a seat of the lobby is the AI's.
-fn has_ai_seat(lobby: &LobbyState) -> bool {
-    lobby.seats.iter().any(|seat| seat.kind == SeatKind::Ai)
 }
 
 /// The name of a `walls` value as the lobby shows it: wall layouts 1 to 5
@@ -1256,12 +1218,6 @@ texts! {
     pub const AI_MARK: TextEntry = entry("lobby.ai_mark", "AI");
     /// A match setting.
     pub(crate) const DRAFT_BAN: TextEntry = entry("lobby.draft_ban", "Draft/ban");
-    /// A match setting, with an AI seat only.
-    pub(crate) const AI_BUILDER: TextEntry = entry("lobby.ai_builder", "AI builder");
-    /// AI builder.
-    pub(crate) const BUILDER_RANDOM: TextEntry = entry("lobby.ai_builder.random", "Random");
-    /// AI builder.
-    pub(crate) const BUILDER_COUNTER: TextEntry = entry("lobby.ai_builder.counter", "Counter-picking");
     /// Off: no walls, draft/ban off.
     pub(crate) const OFF: TextEntry = entry("lobby.off", "Off");
     /// On: draft/ban on.

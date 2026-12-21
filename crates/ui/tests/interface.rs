@@ -147,7 +147,6 @@ fn section_10_1_the_places_outside_a_match_have_their_screens() {
         settings: protocol::message::MatchSettings {
             walls: 0,
             draft_ban: false,
-            ai_builder: protocol::message::AiBuilder::Random,
             ..protocol::message::MatchSettings::online_start()
         },
         seats: Vec::new(),

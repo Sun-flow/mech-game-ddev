@@ -415,7 +415,6 @@ impl Rig {
         let settings = protocol::message::MatchSettings {
             walls: 0,
             draft_ban: true,
-            ai_builder: protocol::message::AiBuilder::Random,
             ..protocol::message::MatchSettings::online_start()
         };
         assert_eq!(

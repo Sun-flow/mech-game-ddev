@@ -62,7 +62,7 @@ One Cargo workspace (`SPECS.md` section 5.1):
 | `sim` | The fixed-point number type, the data tables of every game number, the match and battle state, the tick, the digest, the generator and the fixed scenarios. No dependencies, no input or output. |
 | `protocol` | Network messages and their encoding, digests and commitments, the invite code, the match file, the game-event and mismatch-report types |
 | `net` | The `Transport` interface, the iroh transport and the in-memory transport for tests |
-| `ai` | The two AI builders: random and counter-picking |
+| `ai` | The AI's levels (Easy, Medium, Hard) and the random builder kept for tests |
 | `session` | The lobby and the match state machine for one client, headless: messages, time and randomness in; messages, events and a view out |
 | `gamelog` | Everything written to the data folder: game events, diagnostics, match files, mismatch reports |
 | `settings` | Client settings, the input-action table and key bindings, the settings file |

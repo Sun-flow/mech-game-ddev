@@ -29,7 +29,7 @@ use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FileRound, FileSeat, MatchOutcome, OutReason,
     decode_match_file, encode_match_file,
 };
-use protocol::message::{AiBuilder, MatchSettings, SeatKind};
+use protocol::message::{AiLevel, MatchSettings, SeatKind};
 use protocol::{EventContext, EventKind, EventLevel, GameEvent, MatchFile, MatchId, StateDigest};
 use serde_json::{Value, json};
 
@@ -53,7 +53,6 @@ fn match_file(id: MatchId, rounds: &[u32]) -> Vec<u8> {
         settings: MatchSettings {
             walls: 0,
             draft_ban: false,
-            ai_builder: AiBuilder::Random,
             ..MatchSettings::online_start()
         },
         walls_in_use: 0,
@@ -673,7 +672,7 @@ fn a133_a_feedback_file_holds_no_display_name() {
             team: slot,
             kind: SeatKind::Person,
             colour: slot + 1,
-            builder: AiBuilder::Random,
+            builder: AiLevel::Random,
             name: format!("Kestrel{slot}"),
         })
         .collect();

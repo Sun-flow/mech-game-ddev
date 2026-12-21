@@ -923,10 +923,11 @@ fn section_10_11_enter_on_a_focused_control_does_not_open_chat() {
 
 /// A lobby of two people, as the view lends it, kept for the whole test.
 fn lobby(mode: PlayMode, online: OnlineView<'static>) -> View<'static> {
-    use protocol::message::{AiBuilder, LobbyState, MatchSettings, Seat, SeatKind};
+    use protocol::message::{AiLevel, LobbyState, MatchSettings, Seat, SeatKind};
     let seat = |slot: u8, name: &str| Seat {
         slot,
         kind: SeatKind::Person,
+        level: AiLevel::Random,
         name: name.to_string(),
         colour: slot + 1,
         ready: false,
@@ -936,7 +937,6 @@ fn lobby(mode: PlayMode, online: OnlineView<'static>) -> View<'static> {
         settings: MatchSettings {
             walls: 0,
             draft_ban: false,
-            ai_builder: AiBuilder::Random,
             ..MatchSettings::online_start()
         },
         seats: vec![seat(0, "Kestrel"), seat(1, "Halcyon")],
