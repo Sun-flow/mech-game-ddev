@@ -4485,3 +4485,161 @@ So that the pairs do not meet in one file:
 | 53 | the Seeder's rows in `data/`, the grounds and the canister rule, in files of their own; in `ui` only the guide text and the unit card's status names |
 
 Packages 48 and 49 both add fields to the unit and to the digest, one field per line, each after the other's place as section 17.11 orders them; the second to merge merges `main` first.
+
+## 19. The AI's difficulty levels
+
+This section belongs to the work treemom opened on 2026-12-21 with her list for a better AI builder (brief B0.18).
+It is not built until it is merged.
+It is the first stage of the plan she approved: a builder made of rules alone, with difficulty levels, that turns and groups its packs.
+It is written from her answers to Q413 to Q425 (A191), each named where it applies; everything outside this section that it does not change holds as written.
+The later stages (a builder that fights its candidate boards in the simulation, match reporting, a board database, a local model) are not specified here.
+
+**How this section meets the rest of the spec.** As in section 17: each package of section 19.9 moves the rules it builds from this section into the sections they belong to (4.4, 7.2, 8.12, 10.3, 12, 13.3, 13.5, 16), in its own pull request, in a commit before its code.
+Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
+
+**First numbers.** Every number of sections 19.3 to 19.7 (depths, gaps, steps, scores, shares, chances) is a first number from reasoning, not a measurement.
+Package 64 reports what the levels do with them (section 19.8), and a change to one is a change to this section, proposed to treemom like any other.
+Nothing here changes the simulation: an AI's plan is an input like any player's, and it passes R8.22 as before.
+
+**Readings for treemom to confirm.** Where her answers left a point open, this section says "our reading" and the pull request lists them.
+
+### 19.1 The levels and where they are chosen
+
+- **R19.1 The levels (Q413, Q415).** An AI seat plays at one of three levels, **Easy**, **Medium** or **Hard**.
+  A fourth level above Hard is kept for the builder that fights its candidate boards: its number is reserved, it has no name yet and no lobby offers it.
+  The counter-picking builder of R8.33 is removed.
+  The random builder stays, for tests and the harness only: no lobby offers it.
+  Numbers, wherever a level is stored: 0 the random builder, 1 Easy, 2 Medium, 3 Hard, 4 reserved.
+- **R19.2 One level per AI seat (Q414).** The match setting "AI builder" of section 4.4 is removed.
+  Each AI seat has a level of its own, and a free-for-all or round robin can mix them.
+  In the lobby (section 10.3) an AI seat shows its level after its name, and the host changes it there as a setting is changed: Left and Right or a click go round Easy, Medium, Hard.
+  A seat the host adds an AI to starts at the level the host last gave an AI seat, remembered in the settings file as `ai_level` (`"easy"`, `"medium"` or `"hard"`), which replaces `ai_builder`; it starts at `"medium"` (our reading: her option of Q413 named no starting level, and the proposal she did not pick named Medium).
+  "Play against the AI" starts every AI seat the same way.
+  A rematch keeps each seat's level.
+- **R19.3 On the wire and in files.** `Lobby`'s `settings` lose `ai_builder`, and each item of its `seats` gains `level` (`u8`) after `kind`: 1 to 3 for an AI seat, 0 for a person or an empty seat; any other value, 4 included, is a protocol error.
+  The same holds wherever a message repeats the settings or the seats.
+  The protocol version becomes 5 (R7.2).
+  In the match file (section 13.3) the `settings` lose `ai_builder`, and a seat's `builder` holds the numbers of R19.1: 0 for a person, 0 to 3 for an AI seat, 0 written only by the harness; reading refuses 4 and above.
+  A replay and `mech-harness verify` make each AI seat's plans again at the seat's level, as section 13.3 says for its builder.
+  The settings file's version is raised with the new key (section 12.11).
+- **R19.4 What does not change (Q418).** The AI never bans a kind, never chats, locks in as soon as every person has, continues at once and always agrees to a rematch.
+  Its generator is R8.31's, and every random choice below is "pick one of n at random" of R8.31, drawn in the order the rules are written and only when a rule says so, so every client and every replay makes the same plans.
+  It buys at most the match's packs per round, and its unspent gold carries over.
+
+### 19.2 What a level reads
+
+- **R19.5 The opponent it is about to fight (Q417).** treemom: "it should match what the human would see, so the last round board of the upcoming opponent".
+  In a duel the opponent is the other player.
+  In a round robin it is the player this round's pairs give the AI (R16.4); an unpaired AI reads the player whose army it will fight a copy of (R16.5; our reading).
+  In a free-for-all it is every other player who is not out, for the kinds they field; for positions it is the facing seat alone (section 16.1), and nobody when that player is out (our reading).
+  What is read is the opponent's board as it stood in the last battle: every pack they placed in an earlier round, with its kind, centre, rotation and level, and the techs they own.
+  Their plan for the round being built is never read, as a person never sees it.
+  In round 1, and against an opponent with no pack, there is nothing to read.
+- **R19.6 What each level reads (Q416).** Easy reads nothing of its opponent.
+  Medium reads the kinds and the positions.
+  Hard reads those and the pack levels and the techs.
+
+### 19.3 The field as the AI measures it
+
+- **R19.7 Across and depth.** In the AI's deploy zone, **across** is the coordinate along the zone's longer side, from a0 to a1, and **depth** is the distance from the zone's **front edge**, the end of its shorter side that is nearer the arena's centre.
+  A pack is **wide** when the longer side of its box lies across, and **deep** when it lies along the depth; `rotated` is set to whichever gives that in the seat's zone, and a pack whose box is square is not rotated.
+  ha and hd are half of the pack's box across and along the depth, as it is turned, each rounded up to a whole number.
+  All positions the AI chooses are whole numbers.
+- **R19.8 Where an opponent's pack stands across.** For a duel and for the facing seat of a free-for-all, it is the coordinate of the pack's centre along the AI zone's longer side.
+  For a round robin it is 2,520 less that coordinate, because one of the two fights turned a half turn (R16.6).
+- **R19.9 Mass.** The mass of a set of packs is the sum of (across x cost) over the packs divided by the sum of their costs, in whole-number division.
+- **R19.10 Roles.** A data table in `sim`, beside the categories:
+
+  | Role | Kinds | Row depth |
+  | --- | --- | --- |
+  | Screen | Chaff | 40 |
+  | Front | Sentinel, Bruiser, Dragoon, Berserker, Scout | 110 |
+  | Support | Shield | 180 |
+  | Line | Striker, Ranger, Skirmisher, Interceptor, Echo, Seeder | 260 |
+  | Back | Artillery, Sniper | 400 |
+
+  The **fast** kinds are Scout, Skirmisher and Berserker.
+  The **long-range** kinds are Ranger, Artillery, Sniper, Interceptor and Echo.
+- **R19.11 Clear.** A position is clear when it is valid (R8.24) and the pack's box, grown by 10 on every side, overlaps no box of the AI's other packs, placed or bought earlier this round.
+
+### 19.4 Placement
+
+- **R19.12 Easy (Q419, Q420).** R8.34 as written, with the pack wide instead of not rotated.
+- **R19.13 The anchor, Medium and Hard.** Worked out once per round, before any pack is bought.
+  Let the target be the mass of the opponent's packs whose positions are read (R19.5), or the middle of the zone, (a0 + a1) / 2, when there are none; it is kept between a0 + 300 and a1 - 300.
+  If the AI has packs from earlier rounds, the anchor is their mass moved towards the target by at most 150; otherwise it is the target.
+  So the army starts opposite the opponent's mass, stays together, and drifts towards it over the rounds.
+- **R19.14 A pack's place in its row (Q419, Q420).** The pack is wide.
+  Its depth is its role's row depth, and its across positions are tried in the order anchor, anchor + 20, anchor - 20, anchor + 40, anchor - 40 and so on, leaving out those where the box would leave the zone, until both sides are used up; the first clear position is used.
+  If the row has none, the same is tried 70 deeper, and again, while the box stays inside the zone.
+  If that finds none, R19.12 places it; if that finds none either, the pack is not bought and no more packs are bought this round.
+- **R19.15 Flanks (Q421).** Before R19.14, for a pack of a fast kind, when no pack was sent to a flank earlier this round.
+  An opponent's pack is **exposed** when its kind is long-range and no pack of theirs with the role Screen or Front stands within 250 of it across.
+  If the opponent has an exposed pack: Hard flanks; Medium picks one of three at random and flanks on the first.
+  The flank side is the half of the zone, split at its middle, opposite which the opponent's packs cost less, the lower half on a tie.
+  The pack is deep, at depth hd + 20, and its across positions are tried from 60 + ha inside that end of the zone, moving 20 towards the middle each time, eleven positions in all; the first clear one is used.
+  If none is clear, R19.14 places it.
+  Easy never flanks.
+
+### 19.5 Buying packs
+
+- **R19.16 The counter table (Q422).** A data table in `sim` and in section 12: for each kind against each kind, a whole number from -2 to +2, and 0 against itself.
+  Package 62 fills it from `mech-harness balance matrix --seeds 2` on the commit it builds on, by the row kind's win share W against the column kind: 75 or more gives +2, 60 to 74 gives +1, 41 to 59 gives 0, 26 to 40 gives -1, 25 or less gives -2.
+  A balance change runs the matrix again and changes the table with it (`context/balance/README.md` gains the step).
+- **R19.17 A kind's score, Medium and Hard.**
+  1. **Counter.** If there are opponent packs to read: the sum over them of (the table's number for this kind against the pack's kind x the pack's weight x 10), divided by the sum of the weights, truncated towards zero; otherwise 0.
+     For Medium a pack's weight is its cost.
+     For Hard it is cost x level x (2 + the tech levels the opponent owns for its kind) / 2.
+  2. **Need.** Plus 6 if the kind's category (R8.33) is below its share: 100 x the cost of the AI's packs of that category is less than the share x (the cost of all the AI's packs + this kind's cost), counting packs placed and bought this round.
+     The shares are frontline 35, ranged 35, support 15, swarm 15.
+  3. **Repeat.** Less 4 for each pack of this kind bought earlier this round.
+- **R19.18 Choosing (Q422).** While the AI has bought fewer than the match's packs per round: list the kinds that are not banned and cost no more than its remaining gold; if there is none, stop.
+  - **Easy:** the category with the largest value of (share x B - 100 x gold spent on packs of that category this round), as R8.33 has it with the shares above and no adjustment, B being its gold when the pack buying starts; then one of the affordable kinds of that category at random, or of all affordable kinds if it has none.
+  - **Medium:** order the list by score, highest first, the dearer kind first on a tie and then the order of section 12.1; pick one of the first three at random (of all, if fewer).
+  - **Hard:** the first of that order.
+  Then place the pack (section 19.4).
+- **R19.19 Gold left unspent (Q424).** Easy: before each pack after the round's first, it picks one of four at random, and on the first it buys no more packs this round.
+  Medium spends all it can.
+  Hard may save: before buying, it scores every kind that is not banned and costs no more than its gold plus the next round's grant; if the best of them costs more than its gold, scores at least 8 above the best kind it can afford, the AI has a pack from an earlier round, and it bought a pack in the round before, it buys nothing this round.
+  At the settings a lobby starts at, every pack is affordable from round 1, so Hard saves only in matches with less gold.
+
+### 19.6 Levels and techs
+
+- **R19.20 Easy (Q423).** As today, before the packs: the coin flip per pack (R17.10's bullet in section 8.12), then R8.32.
+- **R19.21 Medium and Hard (Q423).** After the packs, with the gold left.
+  Order the kinds the AI has packs of by the cost of those packs, placed and bought this round, highest first, then the order of section 12.1; take the first three.
+  For each in turn: every pack of the kind from an earlier round, in purchase order, that can level and whose level costs no more than the gold left, gets one level; then the kind's techs that can still be bought a level of, in the order of section 12.3, are bought while the cost (R8.22 step 4) is no more than the gold left, at most two for the kind this round.
+  A round in which Hard saves (R19.19) buys none.
+
+### 19.7 The harness
+
+- `mech-harness play --builder` takes `random`, `easy`, `medium` or `hard`; `counter` is no longer understood.
+- **`mech-harness ladder [--seeds N]`** (Q425) plays duels between every two of the four, N seeds each (100 unless given), each seed once with either one in slot 0, at the settings a lobby starts at with walls random, and prints one table: the row's share of matches won against the column, with draws beside it.
+  Its output is the same on every run.
+  No share is a pass mark: treemom answered "No fixed number", so the pull request of package 64 shows the table and she judges the levels by playing.
+
+### 19.8 Acceptance criteria
+
+Their mark is "Levels".
+
+| # | Mark | Criterion | Covers |
+| --- | --- | --- | --- |
+| AC100 | Levels | A lobby shows a level on each AI seat and the host changes each on its own; every client and the match file hold the same levels; a rematch keeps them. | UN12 |
+| AC101 | Levels | At every level, in each of the three layouts, every plan of a 15-round match passes validation, and the match file replays to the same AI plans. | UN12, DV4 |
+| AC102 | Levels | No pack of Easy, Medium or Hard stands with its longer side along the depth, but a pack sent to a flank. | UN27 |
+| AC103 | Levels | Medium and Hard: a test per rule of sections 19.3 to 19.6, on boards worked by hand: the anchor, the row order, a clear position, an exposed pack and the flank side, a kind's score, the saving rule, levels and techs. | UN27 |
+| AC104 | Levels | Easy never reads the opponent: its plans for a round are the same whatever the opponent has placed. | UN27 |
+| AC105 | Levels | `mech-harness ladder` prints the same table twice. | UN27 |
+
+### 19.9 Build plan
+
+Packages 62 to 64, on the rules of section 15.6 and of "Parallel branches" in `context/setup.md`.
+None changes the simulation.
+
+| # | Package | Crate | Sections to read | Needs | Tier |
+| --- | --- | --- | --- | --- | --- |
+| 62 | The roles and the counter table; the level numbers, protocol version 5 and the match file; the three levels' rules, with the counter-picking builder removed | `sim` (data only), `protocol`, `ai` | 7.2, 8.12, 12, 13.3, 16.2, 16.3, 19.1 to 19.6 | none | Deep |
+| 63 | A level per AI seat in the lobby, the settings file and the match flow; the opponent an AI reads in each mode | `session`, `settings`, `ui`, `game` | 4.3, 4.4, 10.3, 12.11, 16.4, 19.1, 19.2 | 62 | Standard |
+| 64 | `play --builder`, `verify` and `ladder`; the ladder's table for treemom | `harness` | 13.5, 16.9, 19.7, 19.8 | 62 | Standard |
+
+Package 62 first, then 63 and 64 side by side.
