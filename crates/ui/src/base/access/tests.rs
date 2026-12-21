@@ -156,6 +156,9 @@ fn section_12_12_the_world_pairs() {
         deploy_zone_line: Rgb::hex(0x8FA3B8),
         death_mark: Rgb::hex(0xA9B4C2),
         min_range: Rgb::hex(0xFF4D4D),
+        level_silver: Rgb::hex(0xB8C2CF),
+        level_gold: Rgb::hex(0xFFE680),
+        level_ruby: Rgb::hex(0xE8274B),
         pattern_ink: Rgb::hex(0x14171C),
     };
     let pairs = world_pairs(&world);
