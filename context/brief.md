@@ -129,6 +129,14 @@ B0.15 (2026-12-21 UTC, project thread, on the pull request for B0.14, which drew
 
 [Recorded in A188.]
 
+B0.16 (2026-12-21 UTC, project thread, on the outlines of B0.15):
+
+> these outlines are still quite hard to see, unfortunately.... What other ideas do you have for differentiating levels visually during battle, without cluttering the view with tiny UI elements on a per-unit basis?
+
+> let's try a thicker outline, and consider re-implementing a minimum unit size.
+
+[Recorded in A189.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.

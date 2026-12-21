@@ -39,6 +39,17 @@ Our readings, for her to confirm or change:
 | The arrow and gold | The arrow shows whenever the experience is there, also without the gold | It says the pack is ready; Level up in the info box is faded and says "Not enough gold" |
 | This round's levels | An own pack's label counts the levels bought this round | As the info box counts them (Q139) |
 
+## A thicker outline and a least unit size (A189)
+
+Shown the outlines, she wrote: "these outlines are still quite hard to see", and of the ideas offered chose: "let's try a thicker outline, and consider re-implementing a minimum unit size" (brief B0.16).
+
+| Point | Reading | Why |
+| --- | --- | --- |
+| The width | Twice the first: a quarter, five sixteenths and three eighths of the drawn radius, at least 2 pixels | The first, at 1 pixel, was hard to see |
+| One width all round | Eight copies of the shape, each moved by the width, in place of one larger copy | A larger copy of a thin shape, the Sniper's cross, showed only at the ends of its arms |
+| Order | Every outline under every unit | Drawn unit by unit, the outlines of a pack of Chaff covered their neighbours and the pack turned red |
+| Least unit size | A radius of 3 pixels, the number of the trial she dropped on 2026-12-14 | With it a pack of Chaff at the usual zoom is a block in its team colour with the level colour round it; at 2 pixels the units stay apart but the level colour takes most of the block. The cost is the one she saw then: the units of a small kind touch and cannot be counted |
+
 Tried and dropped: diamonds and arrows over every unit of the Build screen, which covered small units and the labels at the usual zoom; a row of small diamonds over every unit in battle, which she found cluttered.
 
 The sizes, colours and places are in `SPECS.md` sections 10.5, 12.9 and 12.12.

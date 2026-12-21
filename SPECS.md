@@ -2116,7 +2116,8 @@ Buttons and fields are 32 points high, and everything that can be clicked is at 
 Every screen keeps all controls visible and usable at every scale from 75% to 150% in a window of 1,280 x 720 logical pixels and larger; where a list does not fit (the shop, the tech cards, the key list, the settings) it scrolls, by wheel and by arrow keys, and panels may become narrower but never overlap.
 The wheel belongs to what is under the cursor: a panel, list or chart that scrolls takes it, also where it floats over the arena, and the camera does not zoom there; nor does it over the Build screen's info box, which does not scroll (section 10.12; A123).
 The arena view takes the space the docked panels leave.
-Units are drawn at their true size at every zoom; nothing enlarges them.
+Units are drawn at their true size, and never with a radius under 3 pixels: a unit whose radius would be drawn smaller is drawn with a radius of 3 pixels, on the Build screen and in battle, so a far zoom still shows each unit and its level outline (treemom, A189, which brings back the trial that A138 dropped).
+Nothing else enlarges them, and the larger drawing changes nothing about where a unit is or what it hits.
 
 ### 10.14 Feedback
 
@@ -2646,10 +2647,11 @@ Each mark is twice as wide and twice as high as the bar is high, so never less t
 The marks are part of the health bar: they are drawn when the bar is, by the Health bars setting.
 With the setting at Impaired the bar is drawn for a unit whose HP is below its maximum, whose `poison_stacks` is above 0 or whose `burn_ticks` is above 0, so a poisoned or burning unit always shows its bar and its mark, also at full HP, as a Berserker that Lifesteal healed to full can be (A169).
 A frozen unit, whose `frozen_ticks` is above 0, shows its bar the same way: a reading of A169, "statuses should also reveal the health bar", made by package 53, for treemom to confirm.
-A unit of level 2 or more is drawn with a level outline in battle (A188): its own shape, turned as it is, drawn larger under it in a level colour of section 12.12, so the colour shows as a border all round the shape and the unit's own look is unchanged inside.
+A unit of level 2 or more is drawn with a level outline in battle (A188): its own shape, turned and sized as it is drawn, in a level colour of section 12.12 under it, eight times, each moved by the outline's width along one of the screen's two axes or two diagonals, so the colour shows as a border of one width all round the shape, on a thin shape such as the Sniper's cross too, and the unit's own look is unchanged inside.
+Every level outline of a battle is drawn before any unit, so that in a close formation no outline covers a neighbour's team colour.
 The outline is silver at level 2, gold at level 3 and ruby from level 4 on; no level is marked beyond ruby.
-It reaches r / 8 beyond the shape in silver, 3 r / 16 in gold and r / 4 in ruby, so the three also differ by their width and not by colour alone (R11.4), and never less than 1 pixel.
-The least width is the same for all three, and small: a wider one hid the team colour of a pack of Chaff at the usual zoom, as the first build of the outline showed.
+Its width is r / 4 in silver, 5 r / 16 in gold and 3 r / 8 in ruby, r being the radius the unit is drawn with (section 10.13), so the three also differ by their width and not by colour alone (R11.4), and never less than 2 pixels at 100% scale (treemom, A189: the first outline, half as wide and 1 pixel at least, was "still quite hard to see").
+The least width is the same for all three.
 A level outline is the one thing of a unit drawn outside the circle of its radius.
 A unit of level 1 has no outline, and so a unit spawned by Scavenge, whose level is 1 (R17.7).
 The battle draws no level diamonds, which would crowd the view (treemom, A188); the Build screen draws no level outline: there a pack's level stands in its label (section 10.5).
