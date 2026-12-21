@@ -2878,7 +2878,7 @@ The mockups (section 15) may change these colours through a change to this table
 | Death mark | `#A9B4C2` | the X where a unit died (section 12.9) |
 | Minimum range | `#FF4D4D` | the outline and see-through fill of the ground within a unit's minimum range, where it cannot fire (sections 10.5 and 10.6; A128) |
 | Level: silver | `#B8C2CF` | the level outline of a unit of level 2 in battle (section 12.9; A188) |
-| Level: gold | `#FFC83D` | the level outline of a unit of level 3 |
+| Level: gold | `#FFE680` | the level outline of a unit of level 3 |
 | Level: ruby | `#E8274B` | the level outline of a unit of level 4 or more |
 | Debug: reachable cell | `#5AB0FF` | a cell of the distance field view (section 13.7) that a path reaches, more opaque the nearer it is to a source |
 | Debug: unreached cell | `#FF5C8A` | a cell of the distance field view that no path reaches, or a blocked one |
