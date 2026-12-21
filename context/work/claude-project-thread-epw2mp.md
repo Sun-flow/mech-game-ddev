@@ -5,6 +5,6 @@
 - Next action: read her answers from the page, write the decision note and the rows of `SPECS-decisions/` and `questions-answered/`, correct section 18 in a commit of its own, then the closing commit and mark the pull request ready. No package is built until she says so.
 - Sim: no. This branch changes only `SPECS.md` and `context/`; the packages it plans (the Echo's pack, selling a tech) change the simulation and say so themselves.
 - Numbers: A192 to A203, Q426 to Q438
-- Tried and ruled out: Delete as a fixed key for selling a tech (a player may have bound it; `build.sell` on the focused tile serves). AC100 to AC105, UN27, B0.18 and section 19 belong to the AI builder's branch (pull request 172).
+- Tried and ruled out: Delete as a fixed key for selling a tech (a player may have bound it; `build.sell` on the focused tile serves). AC100 to AC105, B0.18 and section 19 belong to the AI builder's branch (pull request 172).
 - Waiting on treemom: her answers to Q426 to Q438.
 - Last verified: `python3 context/check.py`, all checks passed, 2026-12-21.
