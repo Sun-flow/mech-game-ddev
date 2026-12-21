@@ -47,6 +47,7 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 - [ ] The ground-effect kind and ground effects, `SPECS.md` 17.9 (UN26)
 - [ ] Levels and experience, tech levels and starting gold, `SPECS.md` 17.5 to 17.7 (UN22, UN23)
 - [ ] The info box and the targets shown before battle, `SPECS.md` 17.10, and the Health bars setting, `SPECS.md` 12.11 (UI16, UI17, UI18)
+- [ ] A pack's level in its label and as its units' outline in battle, and the level-up arrow, `SPECS.md` 10.5, 10.6 and 12.9 (UI19)
 - [ ] The third playtest's unit changes: the Echo as one unit, the Sentinel's Chaff Bay, selling a tech or a level in its build phase, `SPECS.md` 18.2 to 18.4 (UN28, UN29, UN30)
 - [ ] The third playtest's Build screen: everything shown after Lock in, tech marks over level marks, stat cards, the timer alert, `SPECS.md` 18.1 and 18.5 to 18.7 (UI21, UI22, UI23, UI24)
 - [ ] Spending and the measure switch in the statistics, `SPECS.md` 18.8 (UI25)

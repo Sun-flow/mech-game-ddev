@@ -14,7 +14,8 @@ use session::DraftEdit;
 use sim::rules::pack_box;
 use sim::{Direction, Fx, PackId, Vec2};
 
-use super::{Build, FieldPack, State, pack_label, texts};
+use super::icons::{diamond_row_width, paint_diamond_row, paint_level_arrow};
+use super::{Build, FieldPack, State, field_label, texts};
 use crate::base::context::text;
 use crate::base::focus;
 use crate::base::pieces::world_units;
@@ -635,7 +636,16 @@ fn place_grabbed(state: &mut State, build: &Build<'_>, out: &mut UiOutput) {
     }
 }
 
-/// Above each pack's box, its name and round in small muted text (A99). The
+/// The marks of a pack's label (section 10.5, A188), in points: a level
+/// diamond's side, the level-up arrow's width and height, and the space
+/// before each.
+const LABEL_DIAMOND: f32 = 6.0;
+const LABEL_ARROW: [f32; 2] = [9.0, 10.0];
+const LABEL_SPACE: f32 = 4.0;
+
+/// Above each pack's box, its name and round in small muted text (A99),
+/// then its level as diamonds in the text colour and, for an own pack that
+/// can level, the level-up arrow in the success colour (A188). The
 /// packs being dragged carry their label along. Labels never overlap
 /// (A157): they are placed one by one, the dragged, selected and hovered
 /// packs' first, then the rest in the order the packs were bought, each
@@ -692,9 +702,18 @@ fn paint_labels(
         if !rect.expand(40.0).contains(anchor) {
             continue;
         }
-        let galley =
-            painter.layout_no_wrap(pack_label(pack.kind, pack.round), small.clone(), muted);
-        let size = galley.size();
+        let mark = build.level_mark(pack);
+        let words = field_label(pack.kind, pack.round, mark.level);
+        let galley = painter.layout_no_wrap(words, small.clone(), muted);
+        let words_size = galley.size();
+        let diamonds = diamond_row_width(mark.diamonds(), LABEL_DIAMOND);
+        let mut size = words_size;
+        if diamonds > 0.0 {
+            size.x += LABEL_SPACE + diamonds;
+        }
+        if mark.can_level {
+            size.x += LABEL_SPACE + LABEL_ARROW[0];
+        }
         let spot = (0..3)
             .map(|raise| anchor - egui::vec2(0.0, size.y * raise as f32))
             .find(|at| {
@@ -706,6 +725,21 @@ fn paint_labels(
             let label = Rect::from_min_size(egui::pos2(at.x - size.x / 2.0, at.y - size.y), size);
             placed.push(label);
             painter.galley(label.min, galley, muted);
+            let mut left = egui::pos2(label.left() + words_size.x, label.center().y);
+            if diamonds > 0.0 {
+                left.x += LABEL_SPACE;
+                let ink = colour(COLOURS.text);
+                paint_diamond_row(&painter, left, mark.diamonds(), LABEL_DIAMOND, ink);
+                left.x += diamonds;
+            }
+            if mark.can_level {
+                left.x += LABEL_SPACE;
+                let arrow = Rect::from_min_size(
+                    egui::pos2(left.x, left.y - LABEL_ARROW[1] / 2.0),
+                    LABEL_ARROW.into(),
+                );
+                paint_level_arrow(&painter, arrow, colour(COLOURS.success));
+            }
         }
     }
 }

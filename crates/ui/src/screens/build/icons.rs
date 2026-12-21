@@ -155,3 +155,55 @@ fn dashed_circle(painter: &Painter, centre: Pos2, radius: f32, stroke: Stroke) {
         painter.add(Shape::line(points, stroke));
     }
 }
+
+/// The space between two level diamonds of a row, in diamonds: a quarter.
+const DIAMOND_SPACE: f32 = 0.25;
+
+/// The width of a row of `count` level diamonds, each `size` points wide.
+pub(super) fn diamond_row_width(count: usize, size: f32) -> f32 {
+    if count == 0 {
+        0.0
+    } else {
+        size * (count as f32 * (1.0 + DIAMOND_SPACE) - DIAMOND_SPACE)
+    }
+}
+
+/// Paints `count` filled level diamonds in a row from `left`, the middle
+/// of the row's left end, each `size` points wide and high (A171, A188).
+pub(super) fn paint_diamond_row(
+    painter: &Painter,
+    left: Pos2,
+    count: usize,
+    size: f32,
+    ink: Color32,
+) {
+    let (half, step) = (size / 2.0, size * (1.0 + DIAMOND_SPACE));
+    for index in 0..count {
+        let centre = left + egui::vec2(half + step * index as f32, 0.0);
+        let corners = vec![
+            centre + egui::vec2(0.0, -half),
+            centre + egui::vec2(half, 0.0),
+            centre + egui::vec2(0.0, half),
+            centre + egui::vec2(-half, 0.0),
+        ];
+        painter.add(Shape::convex_polygon(corners, ink, Stroke::NONE));
+    }
+}
+
+/// Paints the level-up arrow in `rect` (section 10.5, A188): an arrow
+/// pointing up, its head a triangle over its whole width and its upper
+/// half, its shaft a third of its width.
+pub(super) fn paint_level_arrow(painter: &Painter, rect: Rect, ink: Color32) {
+    let (top, neck) = (rect.center_top(), rect.center().y);
+    let head = vec![
+        top,
+        Pos2::new(rect.right(), neck),
+        Pos2::new(rect.left(), neck),
+    ];
+    painter.add(Shape::convex_polygon(head, ink, Stroke::NONE));
+    let shaft = Rect::from_min_max(
+        Pos2::new(top.x - rect.width() / 6.0, neck),
+        Pos2::new(top.x + rect.width() / 6.0, rect.bottom()),
+    );
+    painter.rect_filled(shaft, 0.0, ink);
+}

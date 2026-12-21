@@ -13,7 +13,7 @@ use sim::{Slot, UnitKind};
 
 use super::canvas::{Canvas, Placement, Rgba};
 use super::clip::clip_mesh;
-use crate::look::{Triangle, inside_rim_mesh, kind_mesh, look, world_colours};
+use crate::look::{Rgb, Triangle, inside_rim_mesh, kind_mesh, look, proportions, world_colours};
 use crate::team::{Pattern, pattern_mesh, pattern_proportions, team};
 
 /// Sizes are kept in steps of a quarter of a pixel.
@@ -149,9 +149,28 @@ pub(super) struct UnitAt {
     pub facing: [f32; 2],
 }
 
-/// Draws a unit: its shape at its true size (section 10.13), turned to its
-/// facing, filled, with the pattern's ink inside the rim. A unit wholly
-/// outside the view is left out.
+/// Section 10.13 (A189): the least radius a unit is drawn with, in logical
+/// pixels, so that a far zoom still shows each unit and its level outline.
+const MIN_RADIUS_LOGICAL_PX: f32 = 3.0;
+
+/// The radius a unit of `kind` is drawn with, in world units and in pixels:
+/// its true size (section 10.13), or 3 pixels where that would be smaller
+/// (A189).
+fn drawn_radius(canvas: &Canvas, kind: UnitKind) -> (f32, f32) {
+    let true_radius = look(kind).radius;
+    let pixels_per_unit = canvas.pixels_per_unit();
+    let radius_px = (true_radius * pixels_per_unit).max(canvas.exact_px(MIN_RADIUS_LOGICAL_PX));
+    if pixels_per_unit > 0.0 {
+        (radius_px / pixels_per_unit, radius_px)
+    } else {
+        (true_radius, true_radius * pixels_per_unit)
+    }
+}
+
+/// Draws a unit: its shape at its true size, or 3 pixels in radius where
+/// that would be smaller (section 10.13, A189), turned to its facing,
+/// filled, with the pattern's ink inside the rim. A unit wholly outside the
+/// view is left out.
 pub(super) fn paint_unit(
     canvas: &mut Canvas,
     looks: &mut UnitLooks,
@@ -159,8 +178,7 @@ pub(super) fn paint_unit(
     unit: &UnitAt,
     paint: &UnitPaint,
 ) {
-    let radius = look(unit.kind).radius;
-    let radius_px = radius * canvas.pixels_per_unit();
+    let (radius, radius_px) = drawn_radius(canvas, unit.kind);
     let placement = placement(canvas, unit, radius);
     if !canvas.is_visible(placement.centre, radius_px) {
         return;
@@ -183,5 +201,71 @@ fn placement(canvas: &Canvas, unit: &UnitAt, radius: f32) -> Placement {
         centre: canvas.to_screen(unit.centre),
         axis_x: transform.direction([fx * radius, fy * radius]),
         axis_y: transform.direction([-fy * radius, fx * radius]),
+    }
+}
+
+/// Section 12.9 (A188): the colour of the level outline of a unit of
+/// `level` and its place in the look table's widths: silver at level 2,
+/// gold at level 3, ruby from level 4; none at level 1.
+pub(super) fn level_outline(level: u8) -> Option<(usize, Rgb)> {
+    let colours = world_colours();
+    match level {
+        0 | 1 => None,
+        2 => Some((0, colours.level_silver)),
+        3 => Some((1, colours.level_gold)),
+        _ => Some((2, colours.level_ruby)),
+    }
+}
+
+/// The eight ways a level outline's copies of the shape are moved, each of
+/// length 1: along the screen's axes and its diagonals.
+const OUTLINE_WAYS: [[f32; 2]; 8] = {
+    const D: f32 = std::f32::consts::FRAC_1_SQRT_2;
+    [
+        [1.0, 0.0],
+        [D, D],
+        [0.0, 1.0],
+        [-D, D],
+        [-1.0, 0.0],
+        [-D, -D],
+        [0.0, -1.0],
+        [D, -D],
+    ]
+};
+
+/// Draws the level outline of a unit of `level` (section 12.9, A188): its
+/// shape, turned and sized as it is drawn, eight times in the level's
+/// colour, each moved by the outline's width one of eight ways. The unit is
+/// drawn over them, so the colour shows as a border of the same width all
+/// round, on a thin shape too. Nothing at level 1, nor for a unit wholly
+/// outside the view.
+pub(super) fn paint_level_outline(
+    canvas: &mut Canvas,
+    looks: &UnitLooks,
+    unit: &UnitAt,
+    level: u8,
+) {
+    let Some((step, colour)) = level_outline(level) else {
+        return;
+    };
+    let p = proportions();
+    let (radius, radius_px) = drawn_radius(canvas, unit.kind);
+    if radius_px <= 0.0 {
+        return;
+    }
+    let width_px = (p.level_outline[step] * radius_px).max(canvas.exact_px(p.level_outline_min_px));
+    let placement = placement(canvas, unit, radius);
+    if !canvas.is_visible(placement.centre, radius_px + width_px) {
+        return;
+    }
+    for [dx, dy] in OUTLINE_WAYS {
+        let moved = Placement {
+            centre: [
+                placement.centre[0] + dx * width_px,
+                placement.centre[1] + dy * width_px,
+            ],
+            ..placement
+        };
+        canvas.placed(looks.fill(unit.kind), &moved, Rgba::opaque(colour));
     }
 }

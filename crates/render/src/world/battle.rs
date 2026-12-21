@@ -8,7 +8,7 @@ use sim::{DelayedBlast, EffectiveStats, Ground, Projectile, ProjectileKind, Unit
 use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
 use super::memory::{MarkKind, Memory};
 use super::planning::{paint_min_range, paint_range_circles};
-use super::unit_look::{UnitAt, UnitLooks, paint_unit, team_paint};
+use super::unit_look::{UnitAt, UnitLooks, paint_level_outline, paint_unit, team_paint};
 use crate::frame::{BattleScene, World};
 use crate::look::{Rgb, Triangle, look, proportions, world_colours};
 
@@ -138,6 +138,16 @@ pub(super) fn paint(
         if let Some(stats) = stats_of(scene, drawn.unit) {
             paint_barrier_ring(canvas, world, drawn, stats);
         }
+    }
+    // Section 12.9 (A188): every level outline lies under every unit, so
+    // that in a close formation no outline covers a neighbour.
+    for drawn in units {
+        let unit = UnitAt {
+            kind: drawn.unit.kind,
+            centre: drawn.centre,
+            facing: drawn.facing,
+        };
+        paint_level_outline(canvas, looks, &unit, drawn.unit.level);
     }
     for drawn in units {
         let mut paint = team_paint(&world.team_entries, drawn.unit.owner, 1.0);
