@@ -30,7 +30,7 @@ Our readings, for her to confirm or change:
 | --- | --- | --- |
 | Where the pack's marks stand | In the pack's label, after its name and round | The label is the pack's own mark on the field, and labels already keep clear of each other |
 | Which level takes which colour | Silver at level 2, gold at level 3, ruby from level 4 | Three colours "as they rise"; "anything above level 4 should just be a danger red" leaves level 4 itself open, and a fourth colour for it alone was not asked for |
-| The outline's width | Wider with each colour | So the three do not differ by colour alone (R11.4), and gold on a yellow team still reads |
+| The outline's width | Wider with each colour | So the three do not differ by colour alone (R11.4), and gold on a yellow team still reads; the gold is a pale one (`#FFE680`) because a fuller gold was hard to tell from the amber team colour in the game |
 | The outline's shape | The unit's own shape, larger, under it | It turns with the unit and tells kinds apart as before |
 | Build screen outline | None | She kept the diamonds there "for the sake of the player" |
 | Level 1 | Nothing | Most packs are at level 1 |
