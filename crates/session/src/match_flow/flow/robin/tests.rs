@@ -8,6 +8,7 @@
 
 use std::ops::{Deref, DerefMut};
 
+use ai::Opponent;
 use protocol::event::{EventKind, LpChange, PairingBoard};
 use protocol::hash::round_digest;
 use protocol::match_file::AttemptStatus;
@@ -144,6 +145,15 @@ impl Rig {
         let player = game.player(Slot(slot)).expect("a player");
         assert_eq!(player.kind, SeatKind::Ai);
         paired_with(&self.pairs(), Slot(slot))
+    }
+
+    /// What the AI in `slot` is given of its opponent for the round being
+    /// planned (R19.5), as the plan exchange asks for it.
+    fn opponent_of(&self, slot: u8) -> Opponent {
+        let Stage::Match(game) = &self.session.flow.stage else {
+            panic!("not in a match");
+        };
+        game.opponent_read_by(Slot(slot))
     }
 
     /// Steps until the battle has begun; what it wrote at its start is
@@ -495,6 +505,50 @@ fn r16_6_to_r16_8_a_round_of_eight_is_four_boards_settled_at_once() {
             "slot {slot}"
         );
     }
+
+    // R19.5 and R19.8 in Build 2, when there are boards to read: the
+    // `Opponent` an AI is given holds the packs of the other seat of its
+    // board, each "2,520 less that coordinate" across, the coordinate being
+    // the pack's centre along the zone's longer side, y in `rr-8`, rounded
+    // down. It is so from either seat of a board.
+    rig.after_result();
+    assert!(matches!(rig.phase(), PhaseView::Build(_)));
+    let state = rig.state();
+    assert_eq!(state.round, 2);
+    let pairs = rig.pairs();
+    assert_eq!(pairs.len(), 4);
+    let mut read_from = [0, 0];
+    for slot in 1..8 {
+        let ai = Slot(slot);
+        let pair = pairs
+            .iter()
+            .find(|pair| pair.seat0 == ai || pair.seat1 == ai)
+            .expect("every player has a board");
+        assert!(!pair.copy);
+        let (other, seat) = if pair.seat0 == ai {
+            (pair.seat1, 0)
+        } else {
+            (pair.seat0, 1)
+        };
+        read_from[seat] += 1;
+        let placed = &state.player(other).expect("the other seat").packs;
+        assert!(!placed.is_empty(), "slot {} placed a pack", other.0);
+        let expected: Vec<_> = placed
+            .iter()
+            .map(|pack| {
+                let across = 2_520 - i64::from(pack.centre.y.floor());
+                (pack.kind, pack.level, Some(across))
+            })
+            .collect();
+        let read: Vec<_> = rig
+            .opponent_of(slot)
+            .packs
+            .iter()
+            .map(|pack| (pack.kind, pack.level, pack.across))
+            .collect();
+        assert_eq!(read, expected, "slot {slot} reads slot {}", other.0);
+    }
+    assert!(read_from[0] > 0 && read_from[1] > 0, "{read_from:?}");
 }
 
 /// R16.5 through the flow, with seven players in the match: the host
