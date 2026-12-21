@@ -248,7 +248,7 @@ pub struct WorldColours {
     /// Level, silver: `#B8C2CF`, the level outline of a unit of level 2 in
     /// battle (section 12.9, A188).
     pub level_silver: Rgb,
-    /// Level, gold: `#FFC83D`, the level outline of a unit of level 3.
+    /// Level, gold: `#FFE680`, the level outline of a unit of level 3.
     pub level_gold: Rgb,
     /// Level, ruby: `#E8274B`, the level outline of a unit of level 4 or
     /// more.

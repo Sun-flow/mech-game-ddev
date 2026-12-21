@@ -86,7 +86,7 @@ static WORLD_COLOURS: WorldColours = WorldColours {
     death_mark: Rgb::hex(0xA9B4C2),
     min_range: Rgb::hex(0xFF4D4D),
     level_silver: Rgb::hex(0xB8C2CF),
-    level_gold: Rgb::hex(0xFFC83D),
+    level_gold: Rgb::hex(0xFFE680),
     level_ruby: Rgb::hex(0xE8274B),
     pattern_ink: Rgb::hex(0x14171C),
 };
