@@ -2648,7 +2648,8 @@ With the setting at Impaired the bar is drawn for a unit whose HP is below its m
 A frozen unit, whose `frozen_ticks` is above 0, shows its bar the same way: a reading of A169, "statuses should also reveal the health bar", made by package 53, for treemom to confirm.
 A unit of level 2 or more is drawn with a level outline in battle (A188): its own shape, turned as it is, drawn larger under it in a level colour of section 12.12, so the colour shows as a border all round the shape and the unit's own look is unchanged inside.
 The outline is silver at level 2, gold at level 3 and ruby from level 4 on; no level is marked beyond ruby.
-It reaches r / 8 beyond the shape in silver, 3 r / 16 in gold and r / 4 in ruby, never less than 1, 1.5 and 2 pixels, so the three also differ by their width and not by colour alone (R11.4).
+It reaches r / 8 beyond the shape in silver, 3 r / 16 in gold and r / 4 in ruby, so the three also differ by their width and not by colour alone (R11.4), and never less than 1 pixel.
+The least width is the same for all three, and small: a wider one hid the team colour of a pack of Chaff at the usual zoom, as the first build of the outline showed.
 A level outline is the one thing of a unit drawn outside the circle of its radius.
 A unit of level 1 has no outline, and so a unit spawned by Scavenge, whose level is 1 (R17.7).
 The battle draws no level diamonds, which would crowd the view (treemom, A188); the Build screen draws no level outline: there a pack's level stands in its label (section 10.5).
