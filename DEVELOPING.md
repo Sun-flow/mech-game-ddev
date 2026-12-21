@@ -50,7 +50,7 @@ Two command-line programs live beside the game:
   - `compare REPORT_A REPORT_B` names where two mismatch reports first differ;
   - `report-match REPORT --out FILE` writes out the match file a mismatch report holds, for `run` and `verify`;
   - `scenario NAME` runs a golden scenario and prints its digests, and `scenario --list` names them;
-  - `play --seed N --rounds R --builder A --builder B --out FILE` plays a match between two AI players (`random` or `counter`) and writes its match file; with `--layout ffa-4` or `--layout rr-8` it plays a free-for-all of four or a round robin of eight AI players.
+  - `play --seed N --rounds R --builder A --builder B --out FILE` plays a match between two AI players (`random`, `easy`, `medium` or `hard`) and writes its match file; with `--layout ffa-4` or `--layout rr-8` it plays a free-for-all of four or a round robin of eight AI players.
 - `mech-bench` (`cargo run --release -p bench -- ...`) measures the simulation's performance budgets: `duel-2000`, `ffa-5000`, `field`, `ffa4-3000` or `rr8-4000`, or all of them with no argument. It prints one line per budget and exits with status 1 if a first-milestone budget is over its limit. `mech-bench steps` judges no budget: for `duel-2000` and `ffa-5000` it prints the average time of each part of the tick and its share (`SPECS.md` 9.3); the bench scene's result does the same for the phases of a frame.
 
 ## Crates
