@@ -37,6 +37,26 @@ pub(super) struct Lobby {
     /// owner of the lobby chooses it, in the order of
     /// [`RememberedSettings::index`], as the settings file remembers them.
     pub(super) remembered: [Option<MatchSettings>; 3],
+    /// R19.2: the level a seat starts at when an AI is put in it: "the
+    /// level the host last gave an AI seat", Easy, Medium or Hard.
+    pub(super) ai_level: AiLevel,
+}
+
+/// R19.1: whether a lobby offers `level`: Easy, Medium and Hard. "The
+/// random builder stays, for tests and the harness only: no lobby offers
+/// it."
+fn offered(level: AiLevel) -> bool {
+    matches!(level, AiLevel::Easy | AiLevel::Medium | AiLevel::Hard)
+}
+
+/// R19.2: the level new AI seats start at, from the remembered one: "it
+/// starts at Medium", which also stands in for a level no lobby offers.
+fn starting_level(remembered: AiLevel) -> AiLevel {
+    if offered(remembered) {
+        remembered
+    } else {
+        AiLevel::Medium
+    }
 }
 
 /// What a command of the lobby leaves the session in.
@@ -134,13 +154,12 @@ fn person(slot: u8, name: String, colour: u8) -> Seat {
 
 /// The seat `slot` with an AI in it, under `name` and with the team entry
 /// `colour`: "an AI's seat reads READY whatever happens" (section 10.3).
-/// It plays at Medium (section 16.4): the lobby has no control for a
-/// seat's level until package 63 builds it (R19.2).
-fn ai(slot: u8, name: &str, colour: u8) -> Seat {
+/// It plays at `level` (R19.2).
+fn ai(slot: u8, name: &str, colour: u8, level: AiLevel) -> Seat {
     Seat {
         slot,
         kind: SeatKind::Ai,
-        level: AiLevel::Medium,
+        level,
         name: name.to_string(),
         colour,
         ready: true,
@@ -150,7 +169,8 @@ fn ai(slot: u8, name: &str, colour: u8) -> Seat {
 impl Lobby {
     /// Section 4.3: the lobby of "Play against the AI": the local player in
     /// seat 0 under `name`, the AI in the second seat, always ready, with a
-    /// made-up name (section 16.4, A136).
+    /// made-up name (section 16.4, A136), at the level the player last gave
+    /// an AI seat (R19.2).
     ///
     /// Its match settings are the duel's that `remembered` holds, or those
     /// section 4.4 starts a lobby against the AI at.
@@ -169,6 +189,7 @@ impl Lobby {
             },
             starting: None,
             remembered: remembered.against_ai,
+            ai_level: starting_level(remembered.ai_level),
         };
         lobby.seat_ai_opponents();
         lobby
@@ -178,6 +199,14 @@ impl Lobby {
     /// every seat of `layout` an AI, walls random, no draft/ban. "The seats
     /// with an even slot use A and those with an odd slot B", which are
     /// `levels[0]` and `levels[1]`.
+    ///
+    /// This is the one lobby that can hold an AI seat of the random builder,
+    /// level 0 (R19.1: "for tests and the harness only"). `Lobby` and
+    /// `Start` on the wire refuse such a seat (R19.3), so the lobby is made
+    /// only in a session with no network, where what it says is never
+    /// encoded ([`super::start_ai_only_match`]); the match file is where
+    /// level 0 is written (section 13.3). No command of a lobby gives a
+    /// seat level 0.
     pub(super) fn of_ai_seats(layout: LayoutId, levels: [AiLevel; 2], starting_gold: u16) -> Lobby {
         let seat = |slot: u8| Seat {
             slot,
@@ -202,6 +231,7 @@ impl Lobby {
             },
             starting: None,
             remembered: [None; 3],
+            ai_level: AiLevel::Medium,
         }
     }
 
@@ -229,6 +259,7 @@ impl Lobby {
             },
             starting: None,
             remembered: remembered.online,
+            ai_level: starting_level(remembered.ai_level),
         }
     }
 
@@ -285,8 +316,9 @@ impl Lobby {
     /// R16.9: the host puts an AI in the empty seat `slot`. Section 16.4:
     /// it takes "the first name of this list that no seat of the lobby
     /// holds"; like a joiner it takes the lowest free colour entry (R7.6);
-    /// an AI's seat reads READY whatever happens (section 10.3). The new
-    /// `Lobby` says it.
+    /// an AI's seat reads READY whatever happens (section 10.3). It "starts
+    /// at the level the host last gave an AI seat" (R19.2). The new `Lobby`
+    /// says it.
     ///
     /// The other seats' ready flags stay: the spec clears them for a change
     /// of a setting or of the layout (sections 7.3 and 16.5), and names
@@ -303,8 +335,36 @@ impl Lobby {
             .iter_mut()
             .find(|seat| seat.slot == slot.0 && seat.kind == SeatKind::Empty)
             .ok_or(Refusal::NotNow)?;
-        *seat = ai(slot.0, name, colour);
+        *seat = ai(slot.0, name, colour, self.ai_level);
         self.say_lobby(ctx);
+        Ok(())
+    }
+
+    /// R19.2: the owner of the lobby gives the AI in the seat `slot` the
+    /// level `level`, one of Easy, Medium and Hard, and the new `Lobby`
+    /// says it. A seat an AI is put in later starts at it. Nobody's ready
+    /// changes: the level is no match setting (section 4.4), and adding or
+    /// removing an AI clears none either (R16.9).
+    fn set_ai_level(
+        &mut self,
+        ctx: &mut Ctx<'_>,
+        slot: Slot,
+        level: AiLevel,
+    ) -> Result<(), Refusal> {
+        if !self.paces() || !offered(level) {
+            return Err(Refusal::NotNow);
+        }
+        let seat = self
+            .state
+            .seats
+            .iter_mut()
+            .find(|seat| seat.slot == slot.0 && seat.kind == SeatKind::Ai)
+            .ok_or(Refusal::NotNow)?;
+        self.ai_level = level;
+        if seat.level != level {
+            seat.level = level;
+            self.say_lobby(ctx);
+        }
         Ok(())
     }
 
@@ -373,11 +433,16 @@ impl Lobby {
     /// player's holds an AI. The AIs, a duel's included, take the made-up
     /// names "the same way, in slot order": each the first name of the list
     /// that no seat holds (A136). Each takes the lowest free colour entry,
-    /// in slot order.
+    /// in slot order. A seat that held an AI keeps its level, and any other
+    /// starts at the level the player last gave an AI seat (R19.2).
     fn seat_ai_opponents(&mut self) {
         let local = self.local_slot.0;
+        let mut held = Vec::new();
         for seat in &mut self.state.seats {
             if seat.slot != local {
+                if seat.kind == SeatKind::Ai && offered(seat.level) {
+                    held.push((seat.slot, seat.level));
+                }
                 *seat = empty(seat.slot);
             }
         }
@@ -391,7 +456,11 @@ impl Lobby {
             };
             let name = self.free_ai_name().unwrap_or_default();
             if let Some(seat) = self.state.seats.get_mut(index) {
-                *seat = ai(seat.slot, name, colour);
+                let level = held
+                    .iter()
+                    .find(|(slot, _)| *slot == seat.slot)
+                    .map_or(self.ai_level, |(_, level)| *level);
+                *seat = ai(seat.slot, name, colour, level);
             }
         }
     }
@@ -415,12 +484,14 @@ impl Lobby {
             state,
             starting: None,
             remembered: [None; 3],
+            ai_level: AiLevel::Medium,
         }
     }
 
     /// The lobby a rematch returns to (R7.16): "the same seats, colours and
     /// settings and every ready cleared". The AI's seat reads READY whatever
-    /// happens (section 10.3).
+    /// happens (section 10.3), and "a rematch keeps each seat's level"
+    /// (R19.2).
     pub(super) fn after_rematch(
         mode: PlayMode,
         local_slot: Slot,
@@ -437,6 +508,7 @@ impl Lobby {
                 PlayMode::Online => remembered.online,
                 PlayMode::Replay | PlayMode::Sandbox => [None; 3],
             },
+            ai_level: starting_level(remembered.ai_level),
         };
         lobby.clear_ready();
         lobby
@@ -627,6 +699,7 @@ impl Lobby {
             }
             Command::AddAi { slot } => self.add_ai(ctx, slot)?,
             Command::RemoveAi { slot } => self.remove_ai(ctx, slot)?,
+            Command::SetAiLevel { slot, level } => self.set_ai_level(ctx, slot, level)?,
             Command::Leave => return Ok(LobbyStep::Leave),
             _ => return Err(Refusal::NotNow),
         }

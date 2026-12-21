@@ -52,7 +52,7 @@ pub(crate) struct Online {
 
 impl Online {
     /// Whether there is no network session and none is being made.
-    pub(super) fn is_off(&self) -> bool {
+    pub(crate) fn is_off(&self) -> bool {
         matches!(self.link, Link::Off)
     }
 

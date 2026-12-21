@@ -3136,8 +3136,8 @@ fn section_12_11_a_lobby_opens_with_the_remembered_settings() {
     };
     let mut run = Run::new();
     run.ok(Command::Remember(Box::new(session::RememberedSettings {
-        online: [None; 3],
         against_ai: [Some(duel), Some(free_for_all), None],
+        ..session::RememberedSettings::default()
     })));
     run.ok(Command::PlayAgainstAi {
         name: "Player 1".to_string(),
@@ -3162,8 +3162,8 @@ fn section_12_11_a_lobby_opens_with_the_remembered_settings() {
         ..duel
     };
     run.ok(Command::Remember(Box::new(session::RememberedSettings {
-        online: [None; 3],
         against_ai: [Some(broken), None, None],
+        ..session::RememberedSettings::default()
     })));
     run.ok(Command::PlayAgainstAi {
         name: "Player 1".to_string(),

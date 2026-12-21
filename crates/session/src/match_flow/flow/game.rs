@@ -771,6 +771,7 @@ impl Match {
             | Command::CancelJoin
             | Command::PlayAgainstAi { .. }
             | Command::Remember(_)
+            | Command::SetAiLevel { .. }
             | Command::DismissNotice
             | Command::SetColour(_)
             | Command::SetReady(_)

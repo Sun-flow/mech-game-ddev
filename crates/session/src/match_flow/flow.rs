@@ -260,7 +260,9 @@ impl Flow {
             },
             Stage::Lobby(lobby) => {
                 match lobby.command(ctx, command)? {
-                    LobbyStep::Stay => {}
+                    // R19.2: the level the player last gave an AI seat is
+                    // the one a lobby opened later starts its AI seats at.
+                    LobbyStep::Stay => self.remembered.ai_level = lobby.ai_level,
                     LobbyStep::Leave => self.stage = Stage::Menu,
                     LobbyStep::Start => self.start_match(ctx),
                 }
@@ -399,6 +401,12 @@ pub(crate) fn start_ai_only_match(
     levels: [AiLevel; 2],
     starting_gold: u16,
 ) -> Result<(), Refusal> {
+    // A seat of the random builder has level 0, which no `Lobby` or `Start`
+    // on the wire may carry (R19.3): such a match exists only where nobody
+    // listens, in a session with no network (section 4.3).
+    if !session.online.is_off() {
+        return Err(Refusal::NotNow);
+    }
     let (flow, mut ctx, _) = parts(session);
     if !matches!(flow.stage, Stage::Menu) || layout == LayoutId::Test8 {
         return Err(Refusal::NotNow);
