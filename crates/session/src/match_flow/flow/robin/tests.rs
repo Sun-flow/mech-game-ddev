@@ -17,6 +17,7 @@ use protocol::{GameEvent, MatchFile, Message, MismatchReport, Nonce, StateDigest
 use sim::rules::{MatchState, StatTotals, round_result};
 use sim::{BattleState, LayoutId, RoundOutcome, RoundResult, Slot, UnitKind};
 
+use super::super::round_boards::paired_with;
 use super::super::{Stage, open_online_lobby_on, receive, round_robin, settle_round};
 use crate::command::Command;
 use crate::draft::DraftEdit;
@@ -142,7 +143,7 @@ impl Rig {
         };
         let player = game.player(Slot(slot)).expect("a player");
         assert_eq!(player.kind, SeatKind::Ai);
-        game.paired_with(Slot(slot))
+        paired_with(&self.pairs(), Slot(slot))
     }
 
     /// Steps until the battle has begun; what it wrote at its start is

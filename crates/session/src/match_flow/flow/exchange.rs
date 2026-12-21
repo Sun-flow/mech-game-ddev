@@ -1,7 +1,6 @@
 //! Planning: commit, then reveal (SPECS.md section 7.4, rules R7.8, R7.9 and
 //! R7.11), for round plans and for ban lists (R8.29).
 
-use ai::Opponent;
 use protocol::event::{EventKind, PhaseName, PlanInvalidReason};
 use protocol::hash::{ai_nonce, plan_commitment};
 use protocol::match_file::{FilePlan, OutReason};
@@ -398,7 +397,7 @@ impl Match {
                     let Some(player) = self.player(*slot) else {
                         continue;
                     };
-                    let opponent = Opponent::of_round(&self.state, *slot, self.paired_with(*slot));
+                    let opponent = self.opponent_read_by(*slot);
                     encode_round_plan(&ai::plan_round(
                         &self.state,
                         &self.match_id,

@@ -29,7 +29,6 @@
 
 mod boards;
 
-use ai::Opponent;
 use protocol::MatchFile;
 use protocol::event::PairingBoard;
 use protocol::hash::{battle_digest, digest_due, round_digest, round_seed, to_hex};
@@ -40,7 +39,8 @@ use protocol::message::{AiLevel, SeatKind};
 use protocol::plan::{decode_ban_list, decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Nonce, StateDigest};
 use session::match_flow::{
-    board_result, counted_units, create_board, match_bans, points_decision, points_gained,
+    ai_opponent, board_result, counted_units, create_board, match_bans, points_decision,
+    points_gained,
 };
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
@@ -243,17 +243,13 @@ impl Replaying<'_> {
             if !self.is_in(slot) {
                 continue;
             }
-            let paired_with = file_round.pairs.iter().find_map(|pair| {
-                let pair = PairingBoard::from(*pair);
-                if pair.seat0 == slot {
-                    Some(pair.seat1)
-                } else if pair.seat1 == slot && !pair.copy {
-                    Some(pair.seat0)
-                } else {
-                    None
-                }
-            });
-            let opponent = Opponent::of_round(&self.state, slot, paired_with);
+            // The same function the live match plans its AI seats with.
+            let pairs: Vec<PairingBoard> = file_round
+                .pairs
+                .iter()
+                .map(|pair| PairingBoard::from(*pair))
+                .collect();
+            let opponent = ai_opponent(&self.state, slot, &pairs);
             let expected = ai::plan_round(&self.state, &self.file.match_id, slot, level, &opponent);
             if revealed.plan != encode_round_plan(&expected) {
                 self.differ(format!(

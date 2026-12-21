@@ -41,6 +41,7 @@ pub use self::points::points_decision;
 pub use self::points::points_gained;
 pub use self::points::scores_points;
 pub use self::round_boards::Fought;
+pub use self::round_boards::ai_opponent;
 pub use self::round_boards::attempt_digest;
 pub use self::round_boards::board_number;
 pub use self::round_boards::boards_of_round;

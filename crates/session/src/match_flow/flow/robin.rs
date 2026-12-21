@@ -6,6 +6,7 @@
 //! The rules themselves are in `round_robin.rs`; the boards are fought as
 //! every mode's battles are, in `fight.rs`.
 
+use ai::Opponent;
 use protocol::event::{EventKind, PairingBoard};
 use protocol::match_file::AttemptStatus;
 use sim::Slot;
@@ -13,7 +14,7 @@ use sim::Slot;
 use super::Ctx;
 use super::fight::{Board, put_round};
 use super::game::{Match, MatchPhase};
-use super::round_boards::{boards_of_round, starting_board};
+use super::round_boards::{ai_opponent, boards_of_round, starting_board};
 use super::round_robin::{PairingHistory, is_round_robin};
 use crate::view::{BoardOutcome, BoardView, RoundBoards, RoundRobinView};
 
@@ -79,20 +80,11 @@ impl Match {
         );
     }
 
-    /// R19.5: the player the AI in `slot` reads this round in a round
-    /// robin: "the player this round's pairs give the AI, or the player
-    /// whose army it will fight a copy of". `None` when the round's pairs
-    /// hold no board the AI fights on, and in every other mode.
-    pub(super) fn paired_with(&self, slot: Slot) -> Option<Slot> {
-        self.robin.pairs.iter().find_map(|pair| {
-            if pair.seat0 == slot {
-                Some(pair.seat1)
-            } else if pair.seat1 == slot && !pair.copy {
-                Some(pair.seat0)
-            } else {
-                None
-            }
-        })
+    /// R19.5: what the AI in `slot` reads of the opponent it is about to
+    /// fight, for the round being planned: [`ai_opponent`] with the round's
+    /// pairs.
+    pub(super) fn opponent_read_by(&self, slot: Slot) -> Opponent {
+        ai_opponent(&self.state, slot, &self.robin.pairs)
     }
 
     /// The boards of the round the match is in, in board order, each with
