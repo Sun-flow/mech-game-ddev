@@ -4490,16 +4490,17 @@ Packages 48 and 49 both add fields to the unit and to the digest, one field per 
 
 This section belongs to the **fourth milestone**, which treemom opened on 2026-12-21 with her list after the third playtest (brief B0.19, B0.20).
 It is not built until it is merged.
-It is written on the proposed defaults of Q426 to Q438, each named where it applies; treemom's answers correct it before it is merged, and everything outside this section that it does not change holds as written.
+It is written from her answers to Q426 to Q438 of 2026-12-21 (A192 to A201), each named where it applies; everything outside this section that it does not change holds as written.
 
 **How this section meets the rest of the spec.** As in section 17: sections 4 to 13 describe the game as it is built, and each package of section 18.13 moves the rules and numbers it builds from this section into the sections they belong to, in its own pull request, in a commit before its code.
 Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
 
-**What is not here.** Two items of her list, the level-up arrow and the level diamonds that did not show in 0.6.0, are repaired ahead of this milestone by the branch of A188 and released as 0.6.1.
-Section 18.5 builds on that branch's label: it must be on `main` before package 57 starts.
+**What is not here.** Two items of her list, the level-up arrow and the level diamonds that did not show in 0.6.0, were repaired ahead of this milestone and released as 0.6.1 (A188, A189).
+Section 18.5 builds on that label.
 
 ### 18.1 The Build screen after Lock in
 
+Decision A192.
 treemom: "allow players to hover units on board and in shop after locking in. all UI in build phase should exist in waiting phase, the player should just be barred from editing anything or spending money."
 
 - **R18.1 Nothing leaves the screen at Lock in.** From Lock in until the battle starts, the Reveal wait included, the Build screen shows everything it shows while planning: the top bar, the shop with every item, the arena with every mark, circle and line, the toolbar, the info box and the chat panel.
@@ -4516,7 +4517,7 @@ treemom: "allow players to hover units on board and in shop after locking in. al
 ### 18.2 The Echo is one unit
 
 treemom: "echoes 1 unit per pack, massively improve attack speed (66%), scale stats to be reasonable for 1 unit instead of 2".
-Proposed numbers, Q426.
+Her choice of the three sets measured, Q426 (A193).
 
 Its row of section 12.1:
 
@@ -4541,38 +4542,53 @@ Its row of section 12.2:
   The wording is ours, for treemom to read in the package's pull request.
 - **Measured** with `mech-harness balance` on `main` at `0e0149e`, counter suite and `mixes` with 300 seeds at 2,000 gold and 150 at 4,000, the worth per 100 gold: today's pair -4.3 and -3.8; one Echo of 1,400 HP, 160 damage and radius 15: -4.2 and -4.1; 1,400 HP, 200 damage, radius 15: -3.5 and -3.3; 1,600 HP, 240 damage, radius 20: -2.7 and -3.4.
   Each set passed the Echo's five counter checks, with three packs of one Echo where the suite had three of two; the suite as a whole stayed at 20 of 21 bands.
-  The Echo stays below the band of -2.0 to 2.0; package 55 measures the set chosen again with 1,000 seeds and puts a miss to treemom, as package 52 did.
+  The Echo stays below the band of -2.0 to 2.0; package 55 measures her set again with 1,000 seeds and puts a miss to treemom, as package 52 did.
 
 ### 18.3 The Sentinel's Chaff Bay
 
 treemom (B0.20): "give sentinels a tech that makes them explode into crawlers when they die".
-Proposed, Q427: the crawlers are Chaff, as Scavenge spawns them, four for each Sentinel.
+Her answer to Q427 (A194): "let's try something crazy like, based on max hp. so crawlers spawned would scale with levels and other HP techs. let's start with 5 at base hp, and scale a rounded-down proportion of that equivalent to max HP".
+The crawlers are Chaff, as Scavenge spawns them, which she did not change.
 "Chaff Bay" is a working name; only the text table and this section change with it.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
-| 40 | `chaff_bay` | Chaff Bay | behaviour | Sentinel | When it dies, 4 Chaff appear where it stood. |
+| 40 | `chaff_bay` | Chaff Bay | behaviour | Sentinel | When it dies, Chaff appear where it stood: 5, and more the higher its maximum HP. |
 
 Section 12.3 then has 40 techs, the Sentinel 6, and a `tech` field allows 1 to 40.
 
-- **R18.3 (R8.10, a fourth kill effect, after Scavenge).** When v is a Sentinel whose owner has Chaff Bay, whatever killed it: 4 new Chaff appear for v's owner.
-  The i-th appears at v's position plus the i-th offset below, then moved as Scavenge moves a new position.
-  Each is created as Scavenge creates a Chaff, with v's `owner`, `team` and `pack_id`, the owner's effective Chaff stats, and level 1.
+- **R18.3 (R8.10, a fourth kill effect, after Scavenge).** When v is a Sentinel whose owner has Chaff Bay, whatever killed it: n new Chaff appear for v's owner, n being the whole part of 5 x (v's maximum HP) / 2,200.
+  v's maximum HP is its own effective one, with its owner's techs and its level (R8.1, R17.7); 2,200 is the Sentinel's HP of section 12.1, the number this rule is tied to, so a change to it changes this rule's with it.
+  So a Sentinel of level 1 leaves 5 Chaff, of level 2 (4,400 HP) 10, of level 3 (6,600 HP) 15, and a tech that raised a Sentinel's maximum HP would raise the count the same way; none exists today.
+  In raw values n is (maximum HP as `Fx` x 5) divided by the raw value of 2,200, the remainder dropped; no rounding rule of R6.10 is needed.
+  The i-th Chaff, i from 1, appears at v's position plus offset number ((i - 1) mod 20) + 1 of the table below, then moved as Scavenge moves a new position; from the 21st on they start on places already used, and the separation of R8.4 moves them apart in the ticks that follow.
+  Each is created as Scavenge creates a Chaff, with v's `owner`, `team` and `pack_id`, the owner's effective Chaff stats, and level 1, whatever v's level.
   They are living units from that moment: they count for R8.15, so a team whose last unit was that Sentinel is not yet destroyed; a survivor counts as a Chaff for life points and for a free-for-all's points (unit value 5); its damage and kills count for the Sentinel's pack, and so does the experience it earns.
   A Chaff spawned by Chaff Bay that makes a kill spawns more only if its owner has Scavenge, as any Chaff.
-- **Offsets (section 12.7).** Raw `Fx` pairs: (463,410, 463,410), (-463,410, 463,410), (-463,410, -463,410), (463,410, -463,410): the points at distance 10 at 45, 135, 225 and 315 degrees (10 / √2 = 7.07106781, raw 463,410).
+- **Offsets (section 12.7),** raw `Fx` pairs, a ring of 8 at distance 10 and then a ring of 12 at distance 20, each ordered so that the first few lie on opposite sides:
+
+  | # | Offset | # | Offset | # | Offset | # | Offset |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 1 | (655,360, 0) | 6 | (-463,410, -463,410) | 11 | (0, 1,310,720) | 16 | (655,360, -1,135,117) |
+  | 2 | (-655,360, 0) | 7 | (-463,410, 463,410) | 12 | (0, -1,310,720) | 17 | (655,360, 1,135,117) |
+  | 3 | (0, 655,360) | 8 | (463,410, -463,410) | 13 | (1,135,117, 655,360) | 18 | (-655,360, -1,135,117) |
+  | 4 | (0, -655,360) | 9 | (1,310,720, 0) | 14 | (-1,135,117, -655,360) | 19 | (-1,135,117, 655,360) |
+  | 5 | (463,410, 463,410) | 10 | (-1,310,720, 0) | 15 | (-655,360, 1,135,117) | 20 | (1,135,117, -655,360) |
+
+  463,410 is 10 / √2 = 7.07106781 as a raw value, and 1,135,117 is 20 x √3 / 2 = 17.3205081.
 - **Look.** The `Spawned` events draw as Scavenge's do.
 - **The AI.** It buys Chaff Bay as it buys any behaviour tech.
 - **The largest round plan** names 195 purchases with it: with the five packs a host can allow (section 4.4) at most 5 x 16 + 195 x 2 + 4 = 474 bytes, the three counts and one more byte included, so budget 9 of section 9.3 stays "under 500 bytes".
 - **The battle state (section 6.5).** The tech levels of a kind become 40 `u8`, so the state's bytes and every golden digest change; AC12's "the 39 techs" reads 40.
 - **Golden scenarios and the benchmark (sections 13.8 and 9.3).** One small scenario gains a player who owns Chaff Bay and loses a Sentinel, so the spawn is seen to fire; package 55 names it.
-  `duel-2000` and `ffa-5000`, whose players own every tech, own Chaff Bay too: each Sentinel that dies there leaves 4 Chaff, package 55 measures budgets 1 to 4 and 10 again, and a budget that no longer holds goes to treemom before the package merges.
-- This is a first number from arithmetic: four Chaff are 22 gold of units for a 200 gold tech level, per Sentinel that dies.
-  Package 55 measures it in the `techs` suite before the milestone is released.
+  `duel-2000` and `ffa-5000`, whose players own every tech, own Chaff Bay too: each Sentinel that dies there leaves 5 Chaff, package 55 measures budgets 1 to 4 and 10 again, and a budget that no longer holds goes to treemom before the package merges.
+- The 5 is treemom's first number, not measured: five Chaff are 28 gold of units for each level 1 Sentinel that dies, and a level 3 pack leaves 30 Chaff, more than a pack and a half.
+  Package 55 measures it in the `techs` suite, with a levelled pack among its armies, before the milestone is released.
 
 ### 18.4 Selling a tech or a level bought in this build phase
 
 treemom: "right click a tech bought during this build phase to sell it (and undo any tech cost increase associated)".
+Decision A195; that a pack's level can be taken back the same way is her answer to Q428.
 
 - **R18.4 Selling a tech (R8.25, a new edit).** The draft plan's `techs` holds this build phase's tech purchases in order.
   Selling a tech for a kind removes the last entry of the draft plan that names that kind and that tech, so for a tech with levels the highest level bought this build phase; a level owned from an earlier round is never sold.
@@ -4600,6 +4616,7 @@ treemom: "right click a tech bought during this build phase to sell it (and undo
 
 treemom: "hard to tell who has techs units and opponents have, show the tech symbol above the packs during build phase for purchased techs (on both sides)"; "2 layers, one for level info one for tech info. techs above level stars, level up icon on same line as level stars."; "remove placed round indicator from UI (R1, R2, R3), it's useless for the player. also, add a toggleable menu setting (default on) to disable unit names over units during build phase".
 
+Decision A196, from her answers to Q429 ("looks great") and Q430.
 The label above a pack's box on the Build screen (section 10.5; A99, A157, A188) becomes two lines.
 
 - **R18.6 The level line,** the lower one: the pack's name, when it shows (R18.8); then the level diamonds, or "Lv N" from level 6, of A188; then the level-up arrow of A188.
@@ -4615,7 +4632,7 @@ The label above a pack's box on the Build screen (section 10.5; A99, A157, A188)
   A kind with no tech shows no tech line.
   The tiles take no pointer and no focus: a pack's techs are read in full in its info box.
 - **R18.8 Pack names (Q430).** The setting "Pack names" (Interface; section 18.11) says whether the level line starts with the pack's name.
-  It starts off.
+  It starts on, her answer: names are shown until a player turns them off.
   With it off, the name still shows for a pack while the pointer is on it, while it is selected and while it is dragged or grabbed.
 - **Placing labels.** The two lines are one label for the rule that labels never overlap (A157): its width is that of its wider line and its height both lines'.
 - **When.** While planning and after Lock in, for every player's packs; the Battle screen draws none of it.
@@ -4624,6 +4641,8 @@ The label above a pack's box on the Build screen (section 10.5; A99, A157, A188)
 ### 18.6 What a stat means
 
 treemom: "hovering over a stat in a card should show text indicating what the stat is (damage, attack speed, HP, armor [with explanation]".
+
+Decision A197.
 
 - **R18.9** In the info box (section 10.5), each stat's cell, its icon and its value together, shows a card while the pointer rests on it: the stat's name as a heading and one or two lines from the table below.
   The card replaces the icon's name tooltip, and the name stays the icon's label for R11.8.
@@ -4650,11 +4669,14 @@ treemom: "hovering over a stat in a card should show text indicating what the st
 treemom: "make a toggle able setting (default on) to have the "time is running out" warning more obvious in the middle of the screen, for the last 15 seconds".
 
 - **R18.10 Fifteen seconds.** The warning of section 10.1 for a timer that ends a phase by itself starts when the timer shows 0:15, where it started at 0:10.
-- **R18.11 The alert (Q431).** Section 10.1's "no words" no longer holds for it.
+- **R18.11 The alert (Q431, A198).** treemom approved the picture and added: "for first 3 seconds here, then smoothly shrink it to the upper right corner".
+  Section 10.1's "no words" no longer holds for it.
   With the setting "Timer alert" on (Interface; section 18.11; it starts on), the Build screen and the Draft/ban screen also show the alert for those 15 seconds: the warning sign and the words "Time is running out" at heading size, and under them the time left at 64 points, both in the warning colour on a backing in the panel colour at 85% opacity that reaches 12 points beyond them, a pair the contrast rule of section 11 already covers, centred across the arena view (on Draft/ban, across the cards), with their top a quarter of the view's height below its top edge.
+  That is its place and size for its first 3 seconds, while the timer shows 0:15 to 0:13.
+  Then, over half a second, it moves and shrinks to the upper right corner of the same view, 10 points from its top and right edges, with the time at 28 points and the words at normal size beside it, and stays there until the timer ends; with reduced motion on it is drawn there at once, without the move.
   It is drawn over the field and its marks and under every panel, the info box and a shop stat block included.
   It takes no pointer and no focus: clicks, drags and the wheel reach what is under it.
-  It does not flash, grow or move; the sign and the words carry the meaning, not the colour.
+  Apart from that one move it does not flash, grow or move; the sign and the words carry the meaning, not the colour.
   It is not shown to a player who has locked in, or has confirmed their bans, and not in a phase without a time limit.
   It runs for whichever timer runs for this player, the last player timer included.
 - No sound; sound is Later.
@@ -4663,7 +4685,7 @@ treemom: "make a toggle able setting (default on) to have the "time is running o
 
 treemom: "post round stats and post match stats could be improved. economy share could be split into a graph of how much of spent money share is taken by units, techs, levels, (in the future, reinforcement cards) etc."
 
-- **R18.12 Spending (UI11; Q436).** On Game over the chart "Tech share" is replaced by "Spending".
+- **R18.12 Spending (UI11; Q436, A199).** On Game over the chart "Tech share" is replaced by "Spending".
   A player's spending up to a round is three sums over the plans of the rounds so far, that round's included: **units**, the cost of every pack placed; **techs**, the cost of every tech purchase, a level counting as a purchase; **levels**, the cost of every pack level.
   A pack or tech sold in its build phase is in no plan and counts nowhere.
   The chart has one row for each player, in slot order, the local player first, each headed by the player's swatch and name, and in each row one bar for each round.
@@ -4679,15 +4701,21 @@ treemom: "post round stats and post match stats could be improved. economy share
   The choice lasts for the screen and is not kept.
 - `session` already keeps what these need (section 10.8); the match file is unchanged, and a replay shows the same charts.
 
-### 18.9 Feedback: two forms, sent by the game
+### 18.9 Feedback: three forms, sent by the game
 
 treemom: "submitting feedback files seems to have issues with the "through GitHub" button, which only opens the file explorer but no webpage or submission area. can we use the same sort of server we're using for match files coming from post-game submission for people to submit feedback?"; "feedback form is very bug-focused, id like to make different form types. the default form type should be about experience, enjoyment, player feel, any specific feedback about game/UI/balance/bugs, and what features they would like to see added / changes in the game".
 
-**The defect.** "Send on GitHub" starts `explorer` with the address as its argument on Windows (section 13.10).
-Explorer opens a folder window, not the browser, for an address that holds a query, which this one always does; it was never seen on a real Windows machine before 0.2.0 went out (`context/status.md`).
-With Q432's default the button goes, so it is not repaired.
+Decision A200, from her answers to Q432 to Q435.
 
-**Form types (Q434).** The first control of the Feedback screen is "Form", a group of two choices: "Your experience", which it opens on, and "Report a problem".
+**The defect, and its repair (Q432).** "Send on GitHub" starts `explorer` with the address as its argument on Windows (section 13.10).
+Explorer opens a folder window, not the browser, for an address that holds a query, which this one always does; it was never seen on a real Windows machine before 0.2.0 went out (`context/status.md`).
+treemom keeps the button beside the upload, repaired:
+- **R18.25 Opening the issue page.** On Windows the address is opened by the shell's `open` action (`ShellExecuteW`), never through `explorer`; on Linux by `xdg-open`, as before.
+  The shell's action takes an address of about 2,000 characters, so the address is at most 2,000 characters where section 13.10 allowed 8,000, the two texts shortened as that section says.
+  The call needs the `windows-sys` crate, which `Cargo.lock` already holds: package 60 adds its row to section 2.2, pinned at the locked version, in its spec commit.
+  "Send it myself" keeps `explorer` with `/select,`, which shows a file and works.
+
+**Form types (Q434).** The first control of the Feedback screen is "Form", a group of three choices, her answer: "Your experience", which it opens on, "Balance and units" and "Report a problem".
 From the crash offer of section 10.2 it opens on "Report a problem".
 Each form keeps its own answers while the screen is open, and changing the form shows the other's; the Attach ticks are shared.
 
@@ -4706,6 +4734,21 @@ Each text shows its count from 50 characters before its limit, and the line "Ple
 The form can be sent once one rating is given or one text is not empty; until then Send and "Save only" are disabled with the tooltip "Answer at least one question first".
 Its `kind` is `EXP`, its `screen` the screen it was opened over, and `severity` and `repeats` are `null`.
 
+**Balance and units (Q434).** In this order, each one stop:
+
+| Control | Contents | Written as |
+| --- | --- | --- |
+| "Which units felt too strong?" | one check box per kind, in the order of section 12.1, each with the kind's shape and name, in three columns | `too_strong` |
+| "Which units felt too weak?" | the same boxes | `too_weak` |
+| "Why? Which matchups?" | text, up to 1,000 characters | `details` |
+| "What would you change?" | text, up to 500 characters | `wanted` |
+| Attach | as on the experience form | `files`, `settings` |
+
+A kind may be ticked in both groups.
+A group of boxes is one stop: the arrow keys move between its boxes and Space or Enter ticks.
+The form can be sent once one box is ticked or one text is not empty.
+Its `kind` is `BAL`, its `screen` the screen it was opened over, `severity` and `repeats` are `null`, and its ratings all `null`.
+
 **Report a problem.** Today's form without its Ratings group, and with About holding only the four problems: "Bug", "Crash or freeze", "Connection or results", "Slow or stuttering".
 The five feedback choices of About (`BAL`, `FEEL`, `UX`, `IDEA`, `GEN`) leave the screen; `mech-harness feedback` still reads a file that holds them.
 Its two texts keep their problem labels, "What happened" and "What you expected", and `enjoyed` and `frustrated` are `""`.
@@ -4715,14 +4758,14 @@ The buttons are Send, "Save only" and Cancel.
 
 - Send saves the feedback file as today, then uploads it (R18.15); the message line reads "Sending...", and Send, "Save only" and Cancel are disabled.
 - Sent: "Sent. Thank you. A copy is saved as FILE." and Done, with focus on Done.
-- Not sent: "Could not send it. It is saved as FILE." with "Try again", "Send it myself" and Done, focus on "Try again".
-  "Try again" uploads the same file again; "Send it myself" shows the file in the file manager, as today.
-- "Save only" saves the file and shows "Saved as FILE (N KB)." with "Send it myself" and Done.
-- A saved file larger than the upload limit is not uploaded: the message line reads "Saved as FILE, but it is too large to send. Send it yourself, or untick a log and send again." with "Send it myself" and Done, and the form's answers stay so that Send can be pressed again.
+- Not sent: "Could not send it. It is saved as FILE." with "Try again", "Send on GitHub", "Send it myself" and Done, focus on "Try again".
+  "Try again" uploads the same file again; "Send on GitHub" and "Send it myself" act as today, with R18.25, and keep their lines and the 25 MB limit of section 10.14.
+- "Save only" saves the file and shows "Saved as FILE (N KB). How do you want to send it?" with "Send on GitHub", "Send it myself" and Done.
+- A saved file larger than the upload limit is not uploaded: the message line reads "Saved as FILE, but it is too large to send. Send it yourself, or untick a log and send again." with "Send on GitHub", "Send it myself" and Done, and the form's answers stay so that Send can be pressed again.
 - A build whose service address is empty shows no Send, and the line under the heading reads as it did: "The game sends nothing. It saves a file, and you choose how to send it."
-- "Send on GitHub" and its texts are removed, and with them the issue address of section 13.10.
+- The issue's body (section 13.10) gains rows for `form`, and for a balance form `too_strong` and `too_weak` as kind names; an experience form's four texts each stand under their label.
 
-**The upload service (Q433).**
+**The upload service (Q433; her choice: a Cloudflare Worker on an account she owns).**
 
 - **R18.15 The request.** One HTTPS `POST` to the service address plus `/v1/feedback`, with the feedback file's bytes as the body, `Content-Type: application/json`, and the header `X-Game-Version` holding the game version.
   It is made on the worker thread (section 5.3), once for each press, with a 30 second limit for the whole exchange, follows no redirect, and checks the server's certificate with the client's own verifier, against the system's roots.
@@ -4739,10 +4782,10 @@ The buttons are Send, "Save only" and Cancel.
 - **R18.18 One service for both uploads.** The path `/v1/match` is kept for uploading each match file at Game over, a later stage of the AI builder work that treemom approved in outline on 2026-12-21 and that is specified when it is opened: it is sent without a press, so it needs a consent setting that feedback does not.
   That stage reuses R18.15's client, R18.16's address and R18.17's program and storage.
 - **R18.19 What leaves the machine.** Four places change with this rule.
-  Section 2.4's bullet on network traffic allows one more destination, "and, when the player presses Send on the Feedback screen, the game's own feedback service", and its sentence on the feedback file and the GitHub issue goes.
+  Section 2.4's bullet on network traffic allows one more destination, "and, when the player presses Send on the Feedback screen, the game's own feedback service", and its sentence on the feedback file reads "A feedback file is written to the player's own disk and sent by the game only on Send", the part on the GitHub issue staying.
   R7.17's first sentence becomes "The only things a client sends in a match are the messages above".
   Sections 10.14 and 13.10 no longer say that the game opens no connection for a feedback file.
-  R7.17's last sentence becomes: "A feedback file (section 13.10) is sent by the game only when the player presses Send on the Feedback screen, to the game's own service and nowhere else; it holds what section 13.10 allows."
+  R7.17's last sentence becomes: "A feedback file (section 13.10) is sent by the game only when the player presses Send on the Feedback screen, to the game's own service and nowhere else; otherwise the player sends it, by attaching it to a GitHub issue the form opens in the browser or another way (Q226)."
   The upload is the only connection the game opens besides a match's.
   What a feedback file may contain is unchanged (HR7, LG6): no display name, chat, relay address, log folder or path, and network addresses only in a diagnostics log the player ticked although the form marked it.
   The service sees the sending machine's network address, as any server does, and does not keep it.
@@ -4750,11 +4793,11 @@ The buttons are Send, "Save only" and Cancel.
   Package 60 adds the row, pinned, in its spec commit, for treemom to approve with it.
 
 **The feedback file (section 13.10), format 2.** `format` is 2.
-After `game_version` comes `form`: `experience` or `problem`.
-`kind` is `EXP` for the experience form.
-After `details` and `wanted` come `enjoyed` and `frustrated`, `""` when empty.
+After `game_version` comes `form`: `experience`, `balance` or `problem`.
+`kind` is `EXP` for the experience form and `BAL` for the balance form.
+After `details` and `wanted` come `enjoyed` and `frustrated`, `""` when empty, then `too_strong` and `too_weak`, each a list of kind identifiers (section 12.1's, as `echo`) in that section's order, `[]` on the other forms.
 `ratings` is as before, all `null` for a problem.
-`mech-harness feedback` prints `form` after `game_version`, writes `enjoyed.txt` and `frustrated.txt` beside the other texts, and reads a file of format 1 as before, with `form` shown as `-`.
+`mech-harness feedback` prints `form` after `game_version` and one line each `too_strong NAMES` and `too_weak NAMES` (`-` when empty) after the ratings, writes `enjoyed.txt` and `frustrated.txt` beside the other texts, and reads a file of format 1 as before, with `form` shown as `-`.
 
 **Events (section 13.2).** `feedback_sent`, with the file's name, its size and `ok` (`true` or `false`), beside `feedback_saved`.
 
@@ -4763,7 +4806,7 @@ After `details` and `wanted` come `enjoyed` and `frustrated`, `""` when empty.
 ### 18.10 The tutorial
 
 treemom: "about time for a simple tutorial in the next major build, i think".
-Proposed, Q438: a guided match against the AI.
+Her answer to Q438 (A201): a guided match against the AI.
 
 - **R18.20 Where it starts.** The main menu gains the button "Tutorial", after "Play against the AI".
   At the first start, and until the tutorial has been finished or the line dismissed, the main menu shows, on a line of its own under the message line, "New here? The tutorial takes about five minutes." with the buttons "Play the tutorial" and "Not now", and the menu's focus starts on "Play the tutorial".
@@ -4805,14 +4848,14 @@ Proposed, Q438: a guided match against the AI.
 - **Client settings (section 12.11),** three keys in `[interface]`, each with its row in the table and on the Interface page of section 10.9:
 
   ```toml
-  pack_names = false           # the Build screen writes each pack's name above it
+  pack_names = true            # the Build screen writes each pack's name above it
   timer_alert = true           # the large countdown for a timer's last 15 seconds
   tutorial_seen = false        # the main menu no longer offers the tutorial
   ```
 
   | Group | Setting | Values | Default | On the settings screen |
   | --- | --- | --- | --- | --- |
-  | Interface | Pack names (section 18.5) | on, off | off | yes, with the line "On the Build screen, write each pack's name above it" |
+  | Interface | Pack names (section 18.5) | on, off | on | yes, with the line "On the Build screen, write each pack's name above it" |
   | Interface | Timer alert (section 18.7) | on, off | on | yes, with the line "A large countdown for the last 15 seconds of a timer" |
   | Interface | Tutorial offer | seen, not seen | not seen | no: the main menu sets it |
 
@@ -4833,32 +4876,33 @@ AC100 to AC105 belong to the AI builder's first stage, in its own pull request.
 | --- | --- | --- | --- |
 | AC106 | Fourth | After Lock in the Build screen still shows the shop's stat block for a hovered item, the info box of a selected pack with its tiles' cards, and the range circles of a hovered pack; a click on a shop item, a tile, Level up, Undo, Rotate or Sell changes neither the plan nor the gold and shows "Locked in". | UI21 |
 | AC107 | Fourth | The data tables hold the Echo's rows of section 18.2; a pack is one unit worth 200; a test works the Echo's rows of the breakpoint table of section 17.1 from them. | UN28 |
-| AC108 | Fourth | A Sentinel whose owner has Chaff Bay, killed by an attack, by poison or by ground fire, leaves 4 living Chaff of its owner at the four offsets, at level 1, with its `pack_id`; a team whose last unit was that Sentinel has not lost while one of them lives; without the tech none appear. | UN29 |
+| AC108 | Fourth | A Sentinel whose owner has Chaff Bay, killed by an attack, by poison or by ground fire, leaves 5 living Chaff of its owner at the first five offsets, at level 1, with its `pack_id`; a level 2 Sentinel leaves 10 and a level 5 one 25, the last five on the first five offsets again; a team whose last unit was that Sentinel has not lost while one of them lives; without the tech none appear. | UN29 |
 | AC109 | Fourth | With High-Caliber and then Range bought for one kind in a build phase, selling High-Caliber returns 400 gold and leaves Range in the plan at a cost of 200; selling a level 2 bought this phase leaves level 1; a tech owned before the phase cannot be sold; a pack's level bought this phase is taken back for the pack's cost; Undo restores each. | UN30 |
 | AC110 | Fourth | On the Build screen a pack whose owner has techs for its kind shows one tile per tech above its level line, with bars for levels 2 and 3, for the local player's packs with this phase's purchases and for another player's as of the last battle; no label shows a round; with Pack names off a name shows only for the hovered, selected or dragged pack. | UI22 |
 | AC111 | Playtest | Resting the pointer on each stat of the info box shows its name and text, armour's with its example; the Units guide lists all twelve texts. | UI23 |
-| AC112 | Fourth | With a build timer running, the top bar's warning and, with Timer alert on, the alert show from 0:15 to 0:00 and not before; the alert is not shown after Lock in, not with the setting off, and a click at its place reaches the field. | UI24 |
+| AC112 | Fourth | With a build timer running, the top bar's warning and, with Timer alert on, the alert show from 0:15 to 0:00 and not before; the alert stands in the upper middle until the timer shows 0:12 and in the upper right corner from half a second later, at once with reduced motion; the alert is not shown after Lock in, not with the setting off, and a click at its place reaches the field. | UI24 |
 | AC113 | Fourth | For a scripted match, the Spending chart's bars equal the plans' costs summed by hand for units, techs and levels, a sold tech counting nowhere; the Round result shows each player's spending of the round; with "Soaked" and "Kills" chosen the charts rank and scale by those statistics. | UI25 |
-| AC114 | Fourth | The experience form saves a file of format 2 with `form` `experience`, `kind` `EXP` and the four texts; Send posts exactly the saved file's bytes to `/v1/feedback` of a local test server and shows "Sent" on 201 and "Could not send it" on 500 and on no answer, the file being saved in each case; a saved file over 8 MiB is not posted; with no press nothing is posted. | LG7 |
+| AC114 | Fourth | The experience form saves a file of format 2 with `form` `experience`, `kind` `EXP` and the four texts, and the balance form one with `form` `balance`, `kind` `BAL` and the kinds ticked; Send posts exactly the saved file's bytes to `/v1/feedback` of a local test server and shows "Sent" on 201 and "Could not send it" on 500 and on no answer, the file being saved in each case; a saved file over 8 MiB is not posted; with no press nothing is posted. | LG7 |
 | AC115 | Fourth | The service's program, run locally, stores a valid body and one index row and answers 201; it answers 413 over 8 MiB, 400 for a body that is not a format 2 object, and 404 for every other method and path; nothing it stores holds a header or an address of the request. | LG7 |
 | AC116 | Playtest | A person who has never played finishes the tutorial's twelve steps without help; each step's highlight is on the control its text names; the match that follows plays to Game over. | UI26 |
 | AC117 | Fourth | `mech-harness balance` passes the counter checks with the Echo as one unit, and its reports before and after the milestone's numbers, with the `techs` rows of Chaff Bay, are in package 55's pull request. | UN28, UN29 |
+| AC118 | Playtest | On a Windows machine, "Send on GitHub" opens the browser on a new issue filled in from the form, for a short text and for texts at their limits. | LG7 |
 
 ### 18.13 Build plan
 
 The fourth milestone is built as packages 54 to 61, on the rules of section 15.6 and of "Parallel branches" in `context/setup.md`.
 Only package 55 changes the simulation, and says so in its work file.
-Packages 54 and 57 start once the branch of A188 is on `main`; package 60 needs the service address from treemom before it can be finished.
+Package 60 needs the service address from treemom before it can be finished.
 
 | # | Package | Crate | Sections to read | Needs | Tier |
 | --- | --- | --- | --- | --- | --- |
-| 54 | The Build screen after Lock in; the round mark removed; the Pack names and Timer alert settings and the alert | `ui`, `settings` | 10.1, 10.4, 10.5, 10.9, 12.10, 12.11, 18.1, 18.5 (R18.6, R18.8), 18.7, 18.11 | the branch of A188 | Standard |
+| 54 | The Build screen after Lock in; the round mark removed; the Pack names and Timer alert settings and the alert | `ui`, `settings` | 10.1, 10.4, 10.5, 10.9, 12.10, 12.11, 18.1, 18.5 (R18.6, R18.8), 18.7, 18.11 | none | Standard |
 | 55 | The Echo as one unit; Chaff Bay; the harness's suites; the balance measurement of both, with a page for treemom where a number misses its target | `sim`, `ai`, `ui`, `harness`, `bench` | 6.5, 7.2, 8.7, 9.3, 12.1 to 12.3, 12.7, 13.5, 13.8, 17.1, 18.2, 18.3 | none | Deep |
 | 56 | Selling a tech and taking back a level | `session`, `ui` | 8.9, 10.5, 12.10, 18.4 | 54 | Standard |
 | 57 | The tech line above packs | `ui` | 10.5, 18.5 (R18.7) | 54 | Standard |
 | 58 | Stat cards in the info box and the Units guide | `ui` | 10.5, 10.15, 18.6 | 56 | Light |
 | 59 | Statistics: Spending, spent this round, the measure switch | `session`, `ui` | 8.8, 10.7, 10.8, 18.8 | none | Standard |
-| 60 | Feedback: the two forms, format 2, Send, the service's program and its fetch script, the README | `protocol`, `gamelog`, `game`, `ui`, `harness`, `server/` | 7.11, 10.14, 13.2, 13.10, 18.9 | none | Deep |
+| 60 | Feedback: the three forms, format 2, Send, the repaired GitHub button, the service's program and its fetch script, the README | `protocol`, `gamelog`, `game`, `ui`, `harness`, `server/` | 7.11, 10.14, 13.2, 13.10, 18.9 | none | Deep |
 | 61 | The tutorial; the patch notes and the milestone's review | `game`, `ui`, `settings`, repository | 10.2, 10.5 to 10.8, 18.10, 18.12 | 54, 55, 56, 57, 58 | Deep |
 
 Packages 54, 55, 59 and 60 run side by side; then 56 and 57; then 58; then 61.
