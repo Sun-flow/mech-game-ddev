@@ -95,7 +95,7 @@ fn a_file_that_cannot_be_used_is_set_aside_and_reported() {
 fn a_file_of_a_newer_version_is_set_aside_with_that_reason() {
     let folder = temp_folder("newer-file");
     let path = folder.join("settings.toml");
-    std::fs::write(&path, "version = 2\n").expect("a newer settings file");
+    std::fs::write(&path, "version = 3\n").expect("a newer settings file");
     let started = load_settings(Some(&path), false, &mut random());
     assert_eq!(started.reset, Some(ResetReason::NewerVersion));
     assert!(folder.join("settings.toml.bad").is_file());

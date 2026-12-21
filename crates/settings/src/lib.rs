@@ -35,6 +35,7 @@ pub use file::FileError;
 pub use file::FileValue;
 pub use file::Loaded;
 pub use file::ResetReason;
+pub use values::AiLevel;
 pub use values::DiagLevel;
 pub use values::DisplayMode;
 pub use values::DisplaySettings;

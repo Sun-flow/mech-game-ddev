@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use settings::file::{BAD_FILE_NAME, FILE_NAME, default_path, load, parse, save, to_toml};
 use settings::{
-    Action, Bindings, DiagLevel, DisplayMode, EventLevel, FileError, HealthBars, KeyChord,
+    Action, AiLevel, Bindings, DiagLevel, DisplayMode, EventLevel, FileError, HealthBars, KeyChord,
     LobbyMode, LobbyTable, ResetReason, Settings, TeamPatterns,
 };
 
@@ -69,7 +69,7 @@ fn spec_default_file() -> String {
 #[test]
 fn the_default_file_is_the_block_of_the_spec_byte_for_byte() {
     let expected = spec_default_file();
-    assert!(expected.starts_with("version = 1\n"));
+    assert!(expected.starts_with("version = 2\n"));
     assert!(expected.contains("# \"build.rotate\" = [\"KeyR\", \"\"]\n"));
     assert_eq!(to_toml(&Settings::default()), expected);
 }
@@ -335,12 +335,13 @@ fn text_that_is_not_toml_is_refused() {
 }
 
 #[test]
-fn a_newer_version_is_refused_and_a_bad_version_counts_as_one() {
-    assert_eq!(parse("version = 2\n"), Err(FileError::NewerVersion));
+fn a_newer_version_is_refused_and_a_bad_version_counts_as_this_one() {
+    assert_eq!(parse("version = 3\n"), Err(FileError::NewerVersion));
     assert_eq!(
         parse("version = 99999999999\n[display]\nvsync = false\n"),
         Err(FileError::NewerVersion)
     );
+    assert!(parse("version = 2\n").is_ok());
     assert!(parse("version = 1\n").is_ok());
     assert!(parse("version = 0\n").is_ok());
     assert!(parse("version = -3\n").is_ok());
@@ -600,6 +601,7 @@ fn the_whole_file_of_busy_settings_byte_for_byte() {
         longest_battle_s: Some(180),
         starting_gold: Some(200),
     };
+    settings.lobby.ai_level = AiLevel::Hard;
     settings.lobby.online = [Some(full(6)), Some(LobbyTable::default()), Some(full(8))];
     settings.lobby.against_ai = [
         Some(LobbyTable {
@@ -615,7 +617,7 @@ fn the_whole_file_of_busy_settings_byte_for_byte() {
     assert_eq!(parse(&text), Ok(settings));
 }
 
-const BUSY_FILE: &str = r#"version = 1
+const BUSY_FILE: &str = r#"version = 2
 
 [display]
 mode = "borderless"          # "windowed", "borderless", "exclusive"
@@ -659,6 +661,9 @@ event_level = "detail"       # "normal", "detail"
 diag_level = "error"         # "error", "warn", "info", "debug"
 log_dir = 'C:\logs\mech'     # "" is the default folder
 network_diagnostics = true
+
+[lobby]
+ai_level = "hard"            # "easy", "medium", "hard": the level a new AI seat starts at
 
 [lobby.online_duel]
 walls = 6                    # the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows
@@ -905,7 +910,7 @@ fn an_older_bad_file_is_replaced() {
 #[test]
 fn a_newer_version_is_set_aside() {
     let folder = TempFolder::new("newer");
-    fs::write(folder.file(), "version = 2\n[display]\nvsync = false\n").unwrap();
+    fs::write(folder.file(), "version = 3\n[display]\nvsync = false\n").unwrap();
     let loaded = load(&folder.file());
     assert_eq!(loaded.settings, Settings::default());
     assert!(!loaded.first_start);
@@ -1104,8 +1109,58 @@ fn section_12_11_a_lobby_table_is_written_as_the_spec_shows_it() {
     let text = to_toml(&settings);
     assert!(text.ends_with(&format!("\n{LOBBY_BLOCK}")), "{text}");
     assert_eq!(parsed(&text), settings);
-    // A first start writes no lobby table.
-    assert!(!to_toml(&Settings::default()).contains("[lobby"));
+    // A first start writes no lobby table, only `[lobby]` itself.
+    assert!(!to_toml(&Settings::default()).contains("[lobby."));
+}
+
+/// Section 12.11 (R19.2): `ai_level` under `[lobby]` holds "easy", "medium"
+/// or "hard" and starts at "medium"; any other value, the reserved level's
+/// number and the random builder's name included, leaves it there. The
+/// tables under `[lobby]` are read beside it.
+#[test]
+fn r19_2_ai_level_is_read_and_written_under_lobby() {
+    assert_eq!(Settings::default().lobby.ai_level, AiLevel::Medium);
+    for (name, level) in [
+        ("easy", AiLevel::Easy),
+        ("medium", AiLevel::Medium),
+        ("hard", AiLevel::Hard),
+    ] {
+        let text = format!("[lobby]\nai_level = \"{name}\"\n\n[lobby.ai_duel]\nwalls = 6\n");
+        let settings = parsed(&text);
+        assert_eq!(settings.lobby.ai_level, level, "{name}");
+        assert!(settings.lobby.against_ai[LobbyMode::Duel as usize].is_some());
+        let written = to_toml(&settings);
+        assert!(
+            written.contains(&format!("\n[lobby]\nai_level = \"{name}\"")),
+            "{written}"
+        );
+        assert_eq!(parsed(&written), settings);
+    }
+    for bad in ["\"random\"", "\"Hard\"", "\"\"", "3", "4", "true"] {
+        let settings = parsed(&format!("[lobby]\nai_level = {bad}\n"));
+        assert_eq!(settings.lobby.ai_level, AiLevel::Medium, "{bad}");
+    }
+}
+
+/// Section 12.11: a file of version 1, which has no `ai_level`, is read as
+/// before, and what is written from it is version 2 with the key.
+#[test]
+fn r19_3_a_version_1_file_is_read_and_written_as_version_2() {
+    let old = parsed(
+        "version = 1\n[display]\nvsync = false\n\n[lobby.online_duel]\nwalls = 6\n\
+         ai_builder = \"counter\"\n",
+    );
+    assert!(!old.display.vsync);
+    assert_eq!(old.lobby.ai_level, AiLevel::Medium);
+    assert_eq!(
+        old.lobby.online[LobbyMode::Duel as usize]
+            .as_ref()
+            .and_then(|table| table.walls),
+        Some(6)
+    );
+    let written = to_toml(&old);
+    assert!(written.starts_with("version = 2\n"), "{written}");
+    assert!(written.contains("ai_level = \"medium\""), "{written}");
 }
 
 #[test]
@@ -1147,7 +1202,7 @@ fn section_12_11_lobby_tables_are_read_per_kind_and_mode_with_wrong_keys_left_ou
 /// Section 12.11 (A169): the choice the Settings screen names Impaired is
 /// the value `damaged` in the file, as it was when the choice read "When
 /// damaged", so a file an older build wrote reads as before, the file is
-/// written as before and its version is still 1.
+/// written as before and its version did not rise for it.
 #[test]
 fn a169_the_file_keeps_damaged_for_impaired() {
     let old = parsed("version = 1\n[interface]\nhealth_bars = \"damaged\"\n");
@@ -1155,6 +1210,5 @@ fn a169_the_file_keeps_damaged_for_impaired() {
     let mut settings = Settings::default();
     settings.interface.health_bars = HealthBars::Impaired;
     assert!(to_toml(&settings).contains("health_bars = \"damaged\""));
-    assert!(to_toml(&settings).starts_with("version = 1\n"));
     assert_eq!(parse(&to_toml(&settings)), Ok(settings));
 }
