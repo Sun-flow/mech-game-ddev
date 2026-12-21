@@ -11,6 +11,27 @@ How these notes are kept:
 - **Known issues** lists what a player may run into in that version, with a way around it where there is one. An issue that is fixed later gets a **Fixed** row in that later version.
 - Changes nobody can see while playing (code, tests, tools for developers) are left out.
 
+## 0.6.1 (2026-12-21)
+
+A small update after playtest 3: a pack's level and its level-up arrow show on the field, levelled units have a coloured outline in battle, and you can change your name in the lobby. This version cannot join a match with 0.6.0. Every player in a match needs 0.6.1.
+
+| Type | Area | Change |
+| --- | --- | --- |
+| New | Screens | On the Build screen the label above a pack shows its level as a row of diamonds, two at level 2 up to five at level 5, and as "Lv 6" from level 6, for your packs and your opponents'. |
+| New | Screens | On the Build screen a green upward arrow at the end of a pack's label says the pack has the experience to level up. |
+| New | Screens | In battle a unit of level 2 or more has a coloured outline: silver at level 2, gold at level 3 and ruby red from level 4. |
+| New | Screens | You can change your display name in the lobby: your own seat holds it in a text field. Type a new name and press Enter, or click elsewhere, and everyone in the lobby sees it; Escape puts the old name back. The game keeps the new name for next time. Every player in a match needs this version. |
+| Changed | Screens | A unit is never drawn smaller than 3 pixels in radius, so a far zoom still shows every unit. |
+
+### Known issues
+
+The known issues of 0.6.0 still apply. Also:
+
+| Area | Issue | Workaround |
+| --- | --- | --- |
+| Online | A 0.6.0 player and a 0.6.1 player cannot play each other. | Both download 0.6.1. |
+| Screens | Replays saved by 0.6.0 are listed but cannot be watched. | None. |
+
 ## 0.6.0 (2026-12-21)
 
 Playtest 2: unit levels and experience, three-level techs, two new units (the Echo and the Seeder), poison, burning and ground effects, a smaller info box, and a balance pass. Every player in a match needs 0.6.0.
