@@ -1,4 +1,4 @@
-//! Shared values for the tests of the AI's builders (SPECS.md section 8.12).
+//! Shared values for the tests of the AI's levels (SPECS.md section 8.12).
 //!
 //! Every test plays a duel without walls (section 12.5) in which the AI is
 //! player 1: its deploy zone runs from x 720 to 1,440 and from y 0 to 2,520,
@@ -14,9 +14,9 @@
     reason = "each test file uses a different part of these helpers"
 )]
 
-use ai::{LastRound, plan_round};
+use ai::{Opponent, plan_round};
 use protocol::hash::{MatchId, ai_seed};
-use protocol::message::AiBuilder;
+use protocol::message::AiLevel;
 use sim::rules::{MatchState, PlacedPack, PlannedPack, RoundPlan, new_match, validate_plan};
 use sim::{Fx, LayoutId, OwnedTech, Rng, Slot, Tech, UnitId, UnitKind, Vec2, WallLayoutId};
 
@@ -115,24 +115,51 @@ pub fn tech(kind: UnitKind, tech: Tech) -> sim::PlannedTech {
     }
 }
 
-/// The AI's plan for `state` in the match `match_id(id)`, checked against
-/// R8.22 before it is returned.
-pub fn ai_plan(state: &MatchState, id: u8, builder: AiBuilder, last: &LastRound) -> RoundPlan {
-    let plan = plan_round(state, &match_id(id), AI, builder, last);
+/// The AI's plan for `state` in the match `match_id(id)` at `level`, reading
+/// `opponent`, checked against R8.22 before it is returned.
+pub fn ai_plan(state: &MatchState, id: u8, level: AiLevel, opponent: &Opponent) -> RoundPlan {
+    let plan = plan_round(state, &match_id(id), AI, level, opponent);
     if let Err(error) = validate_plan(state, AI, &plan) {
         panic!("the AI's plan is not valid: {error:?}\n{plan:?}");
     }
     plan
 }
 
-/// The AI's plan by the random builder, before any battle.
-pub fn random_plan(state: &MatchState, id: u8) -> RoundPlan {
-    ai_plan(state, id, AiBuilder::Random, &LastRound::default())
+/// The AI's plan at `level`, reading the opponent R19.5 gives it in a duel:
+/// the player in slot 0, as the match state holds them.
+pub fn plan_at(state: &MatchState, id: u8, level: AiLevel) -> RoundPlan {
+    ai_plan(state, id, level, &Opponent::of_round(state, AI, None))
 }
 
-/// The AI's plan by the counter-picking builder.
-pub fn counter_plan(state: &MatchState, id: u8, last: &LastRound) -> RoundPlan {
-    ai_plan(state, id, AiBuilder::CounterPicking, last)
+/// The AI's plan by the random builder.
+pub fn random_plan(state: &MatchState, id: u8) -> RoundPlan {
+    ai_plan(state, id, AiLevel::Random, &Opponent::nothing())
+}
+
+/// The AI's plan at Easy.
+pub fn easy_plan(state: &MatchState, id: u8) -> RoundPlan {
+    ai_plan(state, id, AiLevel::Easy, &Opponent::nothing())
+}
+
+/// The other player of the duel, whom the AI reads (R19.5).
+pub const OTHER: Slot = Slot(0);
+
+/// Gives the other player the packs `placed` from earlier rounds.
+pub fn give_other_packs(state: &mut MatchState, placed: &[PlacedPack]) {
+    let player = state
+        .player_mut(OTHER)
+        .expect("the other player has a seat");
+    player.packs.extend_from_slice(placed);
+}
+
+/// A pack of the AI's plan lying wide in the duel's zone, which is longer
+/// along y: rotated, unless its box is square (R19.7).
+pub fn planned_wide(kind: UnitKind, counter: u32, x: i32, y: i32) -> PlannedPack {
+    let row = sim::data::pack(kind);
+    PlannedPack {
+        rotated: row.width != row.height,
+        ..planned(kind, counter, x, y)
+    }
 }
 
 /// Bans every kind but `allowed`.

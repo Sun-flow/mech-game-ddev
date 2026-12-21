@@ -1,5 +1,5 @@
-//! Where the AI places a pack (SPECS.md rule R8.34, as section 16.2 reads it
-//! for a zone of any shape).
+//! Where the random builder and Easy place a pack (SPECS.md rules R8.34 and
+//! R19.12, as section 16.2 reads R8.34 for a zone of any shape).
 
 use sim::data::{layout, pack};
 use sim::rules::{MatchState, PlannedPack, check_placement};
@@ -84,15 +84,30 @@ pub fn find_position(
     kind: UnitKind,
     draws: &mut Draws,
 ) -> Option<Vec2> {
+    find_position_turned(state, slot, earlier, kind, false, draws)
+}
+
+/// R8.34 for a pack that is `rotated` or not: [`find_position`] as the
+/// random builder uses it, and with the pack wide as Easy does (R19.12) and
+/// as Medium and Hard do when a row has no place (R19.14). "hw and hh [are]
+/// half the pack's width and half its height as it is turned".
+pub(crate) fn find_position_turned(
+    state: &MatchState,
+    slot: Slot,
+    earlier: &[PlannedPack],
+    kind: UnitKind,
+    rotated: bool,
+    draws: &mut Draws,
+) -> Option<Vec2> {
     let zone = deploy_zone(state, slot)?;
-    let row = pack(kind);
+    let (width, height) = pack(kind).extent(rotated);
     // R8.34's hw and hh, read along the zone's sides like its x and y.
-    let half_box = (half_rounded_up(row.width), half_rounded_up(row.height));
+    let half_box = (half_rounded_up(width), half_rounded_up(height));
     let (half_short, half_long) = by_sides(zone.long_is_x, half_box);
     let is_valid = |position: (i64, i64)| {
         let (x, y) = zone.world(position);
         whole_point(x, y)
-            .filter(|&centre| check_placement(state, slot, earlier, kind, centre, false).is_ok())
+            .filter(|&centre| check_placement(state, slot, earlier, kind, centre, rotated).is_ok())
     };
     random_tries(&zone, half_long, draws)
         .find_map(is_valid)
@@ -111,19 +126,19 @@ fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Zone> {
 }
 
 /// The whole number at or below `value` (R6.30).
-fn whole_part(value: Fx) -> i64 {
+pub(crate) fn whole_part(value: Fx) -> i64 {
     i64::from(value.floor())
 }
 
 /// R8.34: half of `length`, rounded up to a whole number. Half of the
 /// whole number at or above `length` (R6.30), rounded up, is the same
 /// number: no whole number lies between a half and its length rounded up.
-fn half_rounded_up(length: Fx) -> i64 {
+pub(crate) fn half_rounded_up(length: Fx) -> i64 {
     (i64::from(length.ceil()) + 1).div_euclid(2)
 }
 
 /// The point (`x`, `y`), when both fit an `Fx`.
-fn whole_point(x: i64, y: i64) -> Option<Vec2> {
+pub(crate) fn whole_point(x: i64, y: i64) -> Option<Vec2> {
     Some(Vec2 {
         x: Fx::from_int(i32::try_from(x).ok()?),
         y: Fx::from_int(i32::try_from(y).ok()?),
