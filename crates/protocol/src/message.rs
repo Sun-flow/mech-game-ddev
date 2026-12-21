@@ -148,6 +148,7 @@ messages! {
     Ping = 18,
     Pong = 19,
     Speed = 20,
+    SetName = 21,
 }
 
 wire_enum! {
@@ -619,6 +620,16 @@ pub struct Speed {
     pub speed: BattleSpeed,
 }
 
+/// Type 21, client to host (A190): the sender's new display name, in the
+/// lobby.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub struct SetName {
+    /// The sender's slot.
+    pub from: u8,
+    /// The display name, at most 24 characters.
+    pub name: String,
+}
+
 /// Section 7.2: the longest display name, in characters.
 pub const MAX_NAME_CHARS: usize = 24;
 
@@ -747,6 +758,7 @@ fn check_ranges(message: &Message) -> Result<(), DecodeError> {
         Message::Digest(m) => require(is_slot(m.from) && m.board <= MAX_BOARD),
         Message::Gone(m) => require(is_slot(m.from) && is_slot(m.slot)),
         Message::Chat(m) => require(is_slot(m.from) && is_chat_text(&m.text)),
+        Message::SetName(m) => require(is_slot(m.from) && is_name(&m.name)),
         other => require(is_slot(other.sender())),
     }
 }

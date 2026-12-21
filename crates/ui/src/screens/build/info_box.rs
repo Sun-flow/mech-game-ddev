@@ -179,7 +179,7 @@ struct OnePack<'a> {
 impl<'a> OnePack<'a> {
     fn new(build: &Build<'_>, pack: &'a FieldPack) -> OnePack<'a> {
         let own = pack.owner == build.slot();
-        let (level, xp) = level_and_xp(build, pack);
+        let (level, xp) = build.level_and_xp(pack);
         let techs = techs_of(build, pack);
         let owned = |tech: Tech| {
             let count = techs.iter().filter(|&&has| has == tech).count();
@@ -240,22 +240,6 @@ impl<'a> OnePack<'a> {
 fn tile_gap() -> f32 {
     let inner = BOX_POINTS - 2.0 * MARGIN;
     (inner - TILE_POINTS * TILES_PER_ROW as f32) / (TILES_PER_ROW - 1) as f32
-}
-
-/// A pack's level and experience as the box shows them: the match state's,
-/// and for an own pack after the levels this round's plan buys for it, each
-/// taking its threshold (R8.22; Q139).
-fn level_and_xp(build: &Build<'_>, pack: &FieldPack) -> (u32, u64) {
-    let (mut level, mut xp) = (pack.level, u64::from(pack.xp));
-    if pack.owner == build.slot() {
-        for bought in &build.plan().levels {
-            if bought.0 == pack.id.0 {
-                xp = xp.saturating_sub(level_threshold(pack.kind, level));
-                level = level.saturating_add(1);
-            }
-        }
-    }
-    (level, xp)
 }
 
 /// The level of `pack` as a unit's `level`.
@@ -690,27 +674,21 @@ fn paint_diamonds(ui: &mut Ui, count: usize) {
     if count == 0 {
         return;
     }
-    let step = DIAMOND_POINTS + 2.0;
-    let size = egui::vec2(step * count as f32 - 2.0, DIAMOND_POINTS);
+    let size = egui::vec2(
+        icons::diamond_row_width(count, DIAMOND_POINTS),
+        DIAMOND_POINTS,
+    );
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     if !ui.is_rect_visible(rect) {
         return;
     }
-    let half = DIAMOND_POINTS / 2.0;
-    for index in 0..count {
-        let centre = egui::pos2(rect.left() + half + step * index as f32, rect.center().y);
-        let corners = vec![
-            centre + egui::vec2(0.0, -half),
-            centre + egui::vec2(half, 0.0),
-            centre + egui::vec2(0.0, half),
-            centre + egui::vec2(-half, 0.0),
-        ];
-        ui.painter().add(egui::Shape::convex_polygon(
-            corners,
-            colour(COLOURS.text),
-            Stroke::NONE,
-        ));
-    }
+    icons::paint_diamond_row(
+        ui.painter(),
+        rect.left_center(),
+        count,
+        DIAMOND_POINTS,
+        colour(COLOURS.text),
+    );
 }
 
 /// A stat's icon, with the stat's name as its tooltip and its label

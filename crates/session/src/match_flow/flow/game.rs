@@ -787,6 +787,7 @@ impl Match {
             | Command::DismissNotice
             | Command::SetColour(_)
             | Command::SetReady(_)
+            | Command::SetName(_)
             | Command::SetMatchSettings(_)
             | Command::SetLayout(_)
             | Command::StartMatch

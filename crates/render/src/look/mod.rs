@@ -159,6 +159,12 @@ pub struct Proportions {
     /// The width and the height of the poison mark and of the burn mark at
     /// the ends of the health bar, in heights of the bar: 2.
     pub status_mark: f32,
+    /// How wide a level outline is round the unit's shape, in the radius the
+    /// unit is drawn with, for silver, gold and ruby: 1/4, 5/16 and 3/8
+    /// (A188, A189).
+    pub level_outline: [f32; 3],
+    /// A level outline is never less than this many logical pixels wide: 2.
+    pub level_outline_min_px: f32,
     /// How long a splash ring is drawn, in milliseconds: 300.
     pub splash_ring_ms: u32,
     /// How long a death mark is drawn, in milliseconds: 600.
@@ -240,6 +246,14 @@ pub struct WorldColours {
     /// ground within a unit's minimum range, where it cannot fire (sections
     /// 10.5 and 10.6, A128).
     pub min_range: Rgb,
+    /// Level, silver: `#B8C2CF`, the level outline of a unit of level 2 in
+    /// battle (section 12.9, A188).
+    pub level_silver: Rgb,
+    /// Level, gold: `#FFE680`, the level outline of a unit of level 3.
+    pub level_gold: Rgb,
+    /// Level, ruby: `#E8274B`, the level outline of a unit of level 4 or
+    /// more.
+    pub level_ruby: Rgb,
     /// The ink a team's pattern is drawn in, inside the shape: `#14171C`
     /// (section 12.6).
     pub pattern_ink: Rgb,

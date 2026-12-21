@@ -31,8 +31,8 @@ use crate::base::controls::{
 };
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Answer, Looks, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill, paint_entry_swatch,
-    small_muted, team_swatch, text_width, thousands,
+    Answer, Looks, MAX_NAME_CHARS, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill,
+    paint_entry_swatch, small_muted, team_swatch, text_width, thousands,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -56,6 +56,24 @@ pub struct State {
     /// The fold "More settings" and the Custom life points (section 10.3,
     /// A142).
     more: More,
+    /// The field of the player's own name (section 10.3, A190).
+    own_name: OwnName,
+}
+
+/// The text field in the player's own seat, which changes their display
+/// name (section 10.3, A190).
+#[derive(Debug, Default)]
+struct OwnName {
+    /// The field's text.
+    text: String,
+    /// The seat's name as the field last took it: the field follows the
+    /// seat while it has no focus.
+    seen: Option<String>,
+    /// The field had focus last frame: its text is the player's.
+    editing: bool,
+    /// The name last sent and the seat's name it was sent over, so a name
+    /// is sent once: losing focus can be reported in more than one frame.
+    sent: Option<(String, String)>,
 }
 
 /// The fold "More settings", for this player only, and the field of the
@@ -119,6 +137,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     if context.opened {
         state.confirm_leave = false;
         state.more = More::default();
+        state.own_name = OwnName::default();
         if let Some(seat) = local {
             state
                 .colours
@@ -176,7 +195,14 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                         ui.horizontal_top(|ui| {
                             ui.vertical(|ui| {
                                 ui.set_width(seats_width);
-                                seat_list(ui, &looks, weight, lobby, &mut commands);
+                                seat_list(
+                                    ui,
+                                    &looks,
+                                    weight,
+                                    lobby,
+                                    &mut state.own_name,
+                                    &mut commands,
+                                );
                             });
                             ui.add_space(spacing);
                             ui.vertical(|ui| {
@@ -185,7 +211,14 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                             });
                         });
                     } else {
-                        seat_list(ui, &looks, weight, lobby, &mut commands);
+                        seat_list(
+                            ui,
+                            &looks,
+                            weight,
+                            lobby,
+                            &mut state.own_name,
+                            &mut commands,
+                        );
                         ui.add_space(ITEM_SPACING_POINTS);
                         match_settings(ui, lobby, false, &mut state.more, &mut commands);
                     }
@@ -303,12 +336,73 @@ fn seat_list(
     looks: &Looks,
     weight: TeamPatterns,
     lobby: &LobbyView<'_>,
+    own_name: &mut OwnName,
     pushed: &mut Vec<Pushed>,
 ) {
     ui.heading(text(&PLAYERS));
     for seat in &lobby.lobby.seats {
-        if let Some(command) = seat_row(ui, looks, weight, lobby, seat) {
+        if let Some(command) = seat_row(ui, looks, weight, lobby, seat, own_name, pushed) {
             pushed.push(Pushed::Command(command));
+        }
+    }
+}
+
+/// The widest the field of the player's own name is, in points.
+const OWN_NAME_POINTS: f32 = 220.0;
+
+/// Section 10.3 (A190): the player's own name as a text field. It holds
+/// the seat's name and follows it while it has no focus; Enter, or moving
+/// focus away, sends what was typed if it differs from the seat's name, and
+/// asks for it to be saved in the settings file as the main menu's field
+/// does (section 10.2).
+fn own_name_field(
+    ui: &mut Ui,
+    seat: &protocol::message::Seat,
+    own: &mut OwnName,
+    pushed: &mut Vec<Pushed>,
+) {
+    let slot = Slot(seat.slot);
+    let shown = display_name(&seat.name, slot);
+    if !own.editing && own.seen.as_deref() != Some(&shown) {
+        own.text.clone_from(&shown);
+        own.seen = Some(shown.clone());
+    }
+    // Escape in the field puts the seat's name back and sends nothing; the
+    // press is taken, so it does not ask to leave the lobby. egui takes
+    // focus from a field on Escape before the frame.
+    let cancelled = own.editing && focus::take_escape(ui.ctx());
+    if cancelled {
+        own.text.clone_from(&shown);
+    }
+    let width = OWN_NAME_POINTS.min(ui.available_width() * 0.5);
+    let field = egui::TextEdit::singleline(&mut own.text)
+        .id_salt("lobby_own_name")
+        .char_limit(MAX_NAME_CHARS)
+        .desired_width(width)
+        .show(ui)
+        .response
+        .response;
+    // The seat row has no room for a label of its own, so the field is
+    // named for a screen reader and the checks of R11.8 here.
+    ui.ctx().accesskit_node_builder(field.id, |node| {
+        node.set_label(text(&OWN_NAME));
+    });
+    let field = field.on_hover_text(text(&OWN_NAME));
+    focus::scroll_into_view(&field);
+    own.editing = field.has_focus();
+    if field.lost_focus() && !cancelled {
+        let typed = own.text.trim().to_string();
+        // What the lobby will show: an empty name is "Player" and the
+        // seat's number (section 7.3).
+        let cleaned = display_name(&typed, slot);
+        own.text.clone_from(&cleaned);
+        // The field keeps what was typed until the seat's name changes.
+        own.seen = Some(shown.clone());
+        let sending = (cleaned.clone(), shown.clone());
+        if cleaned != shown && own.sent.as_ref() != Some(&sending) {
+            own.sent = Some(sending);
+            pushed.push(Pushed::Command(Command::SetName(typed.clone())));
+            pushed.push(Pushed::Request(AppRequest::SaveDisplayName(typed)));
         }
     }
 }
@@ -330,6 +424,8 @@ fn seat_row(
     weight: TeamPatterns,
     lobby: &LobbyView<'_>,
     seat: &protocol::message::Seat,
+    own_name: &mut OwnName,
+    pushed: &mut Vec<Pushed>,
 ) -> Option<Command> {
     let slot = Slot(seat.slot);
     let mut asked = None;
@@ -377,7 +473,11 @@ fn seat_row(
                     }
                     SeatKind::Person => {
                         team_swatch(ui, looks, seat.colour, weight);
-                        ui.label(display_name(&seat.name, slot));
+                        if slot == lobby.local_slot {
+                            own_name_field(ui, seat, own_name, pushed);
+                        } else {
+                            ui.label(display_name(&seat.name, slot));
+                        }
                     }
                 }
                 if seat.slot == 0 && lobby.mode == PlayMode::Online {
@@ -1145,6 +1245,9 @@ texts! {
         entry("lobby.mode.ffa", "Free-for-all (4 players)"),
         entry("lobby.mode.rr", "Round robin (8 players)"),
     ];
+    /// Section 10.3 (A190): the name of the field of the player's own
+    /// name.
+    pub const OWN_NAME: TextEntry = entry("lobby.own_name", "Your display name");
     /// R16.9: the host's button on an empty seat.
     pub const ADD_AI: TextEntry = entry("lobby.add_ai", "Add AI");
     /// R16.9: the host's button on an AI's seat.

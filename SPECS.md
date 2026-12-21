@@ -187,6 +187,7 @@ The host chooses the match settings in the lobby (section 10.3); against the AI 
 They hold for the whole match, a rematch keeps them, `Lobby` and `Start` carry them (section 7.2) and the match file records them (section 13.3), so every client and every replay uses the same values (A142).
 Their fields in `Lobby` make the protocol version 3 (R7.2); clients of version 2 and 3 refuse each other as section 7.3 says.
 Starting gold (R17.13) and the round plan's `levels` (R8.21) make it version 4; clients of versions 3 and 4 refuse each other the same way.
+`SetName` (section 7.2; A190) makes it version 5; clients of versions 4 and 5 refuse each other the same way.
 
 | Setting | Values | Starts at online | Starts at against the AI | Changes the simulation |
 | --- | --- | --- | --- | --- |
@@ -626,7 +627,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 ### 7.2 Messages on the wire
 
-- **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone, 4 since the third: section 4.4); the message type as one byte; one zero byte; the payload length as `u32` little-endian.
+- **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone, 4 since the third, 5 since `SetName`: section 4.4); the message type as one byte; one zero byte; the payload length as `u32` little-endian.
   The payload is the message's fields in the listed order, encoded with postcard 1 (`serde` derive on a struct with exactly those fields).
   The payload is at most 65,536 bytes.
   On the stream, envelopes follow each other with nothing between them: a reader takes 12 bytes, checks them, then takes the payload.
@@ -679,6 +680,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 18 | `Ping` | client to host and host to client | `n`: `u32` |
 | 19 | `Pong` | the reply | `n`: `u32`, the value of the `Ping` it answers |
 | 20 | `Speed` | relayed | `speed`: `u8` (1, 2 or 4) |
+| 21 | `SetName` | client to host | `name`: text, at most 24 characters (A190) |
 
 The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre.
@@ -697,8 +699,8 @@ Two things never change, so that clients of different versions can still tell ea
 
   | Case | What the receiver does |
   | --- | --- |
-  | A host-only type (`Welcome`, `Refuse`, `Lobby`, `Start`, `Phase`, `Gone`) arriving at the host; `Hello` a second time; a second `Commit` or `Reveal` from the same player for the same round and phase; a second `Digest` from the same player for the same round, attempt and tick; a `Digest` whose tick is not a multiple of 30 and that is not `last`, or whose tick is over the match's longest battle in ticks (section 4.4); a `Phase` that does not follow from the receiver's match state (R7.7); a client-only type (`Hello`, `SetColour`, `SetReady`, `Leave`) arriving at a client; a second `Welcome`; `Lobby` or `Start` arriving during a match before Game over; a first message to the host that is not `Hello`; `Start` arriving anywhere but in the lobby; `Lobby` before `Welcome`; `Refuse` after `Welcome`; a `Commit`, `Reveal`, `Digest` or `Continue` for a round or attempt that has not started yet, or a `Commit` or `Reveal` whose `attempt` is not 0; a host-only type whose `from` is not the host's slot 0 | Protocol error |
-  | Anything about a round, attempt or phase that is already over (`Commit`, `Reveal`, `Digest`, `Continue`); `SetColour` or `SetReady` after `Start`; a match message (`Phase`, `Commit`, `Reveal`, `Digest`, `Continue`, `Surrender`, `Speed`) in the lobby or after the receiver reached Game over; `SetColour` for an entry another seat holds; a second `Continue` for the same round and attempt; a `Rematch` that arrives when the receiver is back in the lobby | Ignored |
+  | A host-only type (`Welcome`, `Refuse`, `Lobby`, `Start`, `Phase`, `Gone`) arriving at the host; `Hello` a second time; a second `Commit` or `Reveal` from the same player for the same round and phase; a second `Digest` from the same player for the same round, attempt and tick; a `Digest` whose tick is not a multiple of 30 and that is not `last`, or whose tick is over the match's longest battle in ticks (section 4.4); a `Phase` that does not follow from the receiver's match state (R7.7); a client-only type (`Hello`, `SetColour`, `SetReady`, `SetName`, `Leave`) arriving at a client; a second `Welcome`; `Lobby` or `Start` arriving during a match before Game over; a first message to the host that is not `Hello`; `Start` arriving anywhere but in the lobby; `Lobby` before `Welcome`; `Refuse` after `Welcome`; a `Commit`, `Reveal`, `Digest` or `Continue` for a round or attempt that has not started yet, or a `Commit` or `Reveal` whose `attempt` is not 0; a host-only type whose `from` is not the host's slot 0 | Protocol error |
+  | Anything about a round, attempt or phase that is already over (`Commit`, `Reveal`, `Digest`, `Continue`); `SetColour`, `SetReady` or `SetName` after `Start`; a match message (`Phase`, `Commit`, `Reveal`, `Digest`, `Continue`, `Surrender`, `Speed`) in the lobby or after the receiver reached Game over; `SetColour` for an entry another seat holds; a second `Continue` for the same round and attempt; a `Rematch` that arrives when the receiver is back in the lobby | Ignored |
   | `Reveal` before the receiver has every `Commit`; `Digest` for the current round and attempt at a tick the receiver's battle has not reached (handled when it gets there, or as a difference if its battle ends first, section 7.5); `Continue` before the receiver's Result screen; `Rematch` before the receiver reached Game over | Kept, and handled when the receiver gets there |
   | `Chat`, `Ping`, `Pong`, `Speed` during a match | Handled in every state |
 
@@ -756,7 +758,10 @@ Two things never change, so that clients of different versions can still tell ea
   | `Refuse` 4, or `Gone` naming the host with reason 1 while in the lobby | "The host closed the lobby." | Main menu |
   | The connection closes in the lobby without such a message | "Connection lost." | Main menu; the Join panel keeps the invite |
 
-- **Lobby.** The host's client owns the lobby: it applies `SetColour` (only an entry no other seat holds) and `SetReady`, and sends `Lobby` after every change, including its own edits of the match settings.
+- **Lobby.** The host's client owns the lobby: it applies `SetColour` (only an entry no other seat holds), `SetReady` and `SetName`, and sends `Lobby` after every change, including its own edits of the match settings.
+  A `SetName` gives the sender's seat that name, treated as the name of a `Hello` is (R7.6): trimmed, stripped of control characters, and an empty one becomes "Player" and the slot number plus 1; the host changes its own name the same way, with no message (A190).
+  A changed name leaves every `ready` as it is, and two seats may hold the same name, as two joiners with one name always could.
+  The name of a seat stays as it is from `Start` until the players are back in the lobby.
   Changing a setting clears every `ready`.
   Start is possible when every seat of the layout is filled and ready, the host's own included.
   `Start` carries a fresh `match_id` of 16 random bytes and is followed at once by the first `Phase`: (0, 0, ban) with draft/ban on, otherwise (1, 0, build).
@@ -1683,7 +1688,7 @@ Escape does nothing on the main menu when no panel is open.
 
 ### 10.3 Lobby
 
-**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), AI builder (Random or Counter-picking; shown only with an AI seat) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
+**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), AI builder (Random or Counter-picking; shown only with an AI seat) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
 
 **States.**
 - Opened: focus is on Ready (Q112).
@@ -1693,6 +1698,12 @@ Escape does nothing on the main menu when no panel is open.
 - All ready: Start is enabled.
 - Against the AI: seat 1 reads the AI's made-up name (section 16.4), "AI" after it, and READY; there is no invite (A136).
   The settings start as section 4.3 says (Q90).
+- Own name (A190): the field in the player's own seat holds the seat's name and follows it while the field has no focus.
+  Enter, or moving focus away, sends what was typed if it differs from the seat's name: everyone in the lobby sees the new name in the seat list and beside the player's chat lines, the earlier ones included, and the settings file keeps it as the main menu's field would (section 10.2).
+  The name is cleaned as section 7.3 says, so an empty field gives "Player" and the seat's number, and the field then shows that.
+  Escape in the field puts the seat's name back and sends nothing; that press does not ask to leave the lobby.
+  It is there against the AI too, and whether the player is ready or not.
+  Against the AI an emptied name stays empty in the seat, as it does when that lobby opens with an empty name, and is shown as "Player" and the seat's number (section 10.1).
 - Entry taken: a swatch another player holds is marked "taken" and cannot be picked; the arrow keys still stop on it (Q115).
 - Rematch: reached from Game over with the same seats, entries and settings, nobody ready.
 - A setting changed: every READY clears.
@@ -1705,6 +1716,7 @@ Escape does nothing on the main menu when no panel is open.
 | Copy | Enter | Copies the invite to the clipboard; nothing is copied before it is pressed (Q113) |
 | Match settings | Tab to each; Left and Right or Space change it: Left and Right each flip Draft/ban, Last player timer and AI builder, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it | Sent to all players at once |
 | More settings | Enter or Space | Opens or closes the fold, for this player only |
+| Own name | type; Enter, or moving focus away, saves; Escape puts the name back | Changes this player's name, for everyone; saved in the settings file (A190) |
 | Team entry | arrow keys, Enter | Changes this player's colour and pattern, for everyone |
 | Settings | Enter | Settings; Back returns here. The lobby keeps running underneath |
 | Ready | Enter | Toggles ready |
@@ -1745,6 +1757,17 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   A target that is a unit of no placed pack does not occur on the Build screen.
   The Battle screen draws no focus lines.
   No health bars are drawn on the Build screen, whatever the Health bars setting, since every planned unit is at full health; they show in battle only (Q209).
+- Level marks (UI19, A188): the label above a pack's box carries the pack's level after its name and round, for every player's packs.
+  A pack of level 2 to 5 shows one small filled diamond for each level, in the text colour, as "Chaff · R1" followed by three diamonds at level 3; these repeat the info box's diamonds (A171).
+  From level 6 the label reads "Chaff · R1 · Lv 6" and carries no diamonds, as the info box draws none; at level 1 it carries nothing.
+  An own pack shows the level it has with the levels bought this round, as the info box does (Q139); another player's pack the level it had in the last battle.
+  The label of an own pack of an earlier round that can level (R17.10), counting the levels bought this round, ends in the level-up arrow while the player plans, and no longer once the plan is locked in.
+  The level-up arrow points up and is 9 points wide and 10 high, in the success colour: its head is a triangle over its whole width and its upper half, and its shaft, below, is a third of its width.
+  The arrow does not wait for the gold: it says that the experience is there, and Level up in the info box says whether the level can be paid.
+  Another player's packs show no arrow.
+  A diamond is 6 points wide and high, the diamonds a quarter of a diamond apart; the diamonds and the arrow each stand 4 points after what is before them, and they count in the label's width, so labels still never overlap (A157).
+  The diamonds and the arrow differ by shape and by place, so neither relies on colour.
+  The diamonds and the arrow stand once for a pack, in its label, never over each of its units (treemom, A188); in battle a levelled unit shows its level by its outline (section 10.6).
 - A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in, at the right end.
   While the grid is shown, Grid looks pressed in and carries the tick of section 10.1 (Q128, Q294).
   The hint line is one line of small muted text between Sell and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
@@ -1865,7 +1888,7 @@ With several packs selected the box, in the same corner, reads "N packs selected
 
 **Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (1:30 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
 At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99).
-The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting: with Impaired, only above a unit that has lost HP or is poisoned, burning or frozen; A169), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned and one at its right end while it burns (section 12.9); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
+The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting: with Impaired, only above a unit that has lost HP or is poisoned, burning or frozen; A169), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned and one at its right end while it burns (section 12.9); around a unit of level 2 or more, a level outline in silver, gold or ruby (section 12.9; A188); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
 A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, by a heavier frame and the tick of section 10.1 (Q294), the speed in use, and who has chosen slower (R7.18).
 Each speed button has a tooltip naming the keys of `battle.speed_up` and `battle.speed_down` as bound at that moment, shown on hover and on keyboard focus as the Build toolbar's tooltips are (section 10.5); as the keys step the speed up and down rather than choose one speed each, all three buttons carry the same tooltip, "Faster: KEY · Slower: KEY", which with the default keys reads "Faster: ] · Slower: [".
 The key follows a colon and is not in brackets, as the default keys are brackets themselves.
@@ -1970,7 +1993,7 @@ Numbers read "N%", "N° per second", "N ms" and "N fps", and Settings opens on t
 
 **Staging and Apply (ST4).** Changes on the pages are staged: nothing takes effect and nothing is written until Apply.
 Apply puts every staged change into effect and writes the settings file.
-Display, Controls, Interface and the logging levels take effect at once; the relay address at the next hosting or joining; the display name at the next hosting or joining, not in a lobby that is already open.
+Display, Controls, Interface and the logging levels take effect at once; the relay address at the next hosting or joining; the display name at the next hosting or joining, not in a lobby that is already open, where the player changes it in the lobby's own field (section 10.3; A190).
 "Reset this page" and "Reset everything" stage the defaults (key bindings included, the display name not) and also need Apply.
 The window's size in windowed mode is remembered by itself (written when the game closes and at every Apply) and is not a control; Apply keeps the window size and the log folder as they are in effect (Q121).
 A setting changed from outside the screen while it is open shows its new value in each row the player has not changed (Q121).
@@ -2105,7 +2128,8 @@ Buttons and fields are 32 points high, and everything that can be clicked is at 
 Every screen keeps all controls visible and usable at every scale from 75% to 150% in a window of 1,280 x 720 logical pixels and larger; where a list does not fit (the shop, the tech cards, the key list, the settings) it scrolls, by wheel and by arrow keys, and panels may become narrower but never overlap.
 The wheel belongs to what is under the cursor: a panel, list or chart that scrolls takes it, also where it floats over the arena, and the camera does not zoom there; nor does it over the Build screen's info box, which does not scroll (section 10.12; A123).
 The arena view takes the space the docked panels leave.
-Units are drawn at their true size at every zoom; nothing enlarges them.
+Units are drawn at their true size, and never with a radius under 3 pixels: a unit whose radius would be drawn smaller is drawn with a radius of 3 pixels, on the Build screen and in battle, so a far zoom still shows each unit and its level outline (treemom, A189, which brings back the trial that A138 dropped).
+Nothing else enlarges them, and the larger drawing changes nothing about where a unit is or what it hits.
 
 ### 10.14 Feedback
 
@@ -2270,7 +2294,7 @@ The first milestone has no screen-reader support (Q16) and no sound.
 - **R11.4 Not colour alone (W4).** Teams differ by colour and pattern and are named in text.
   Health is a bar length and a shape change.
   Alerts carry an icon and words.
-  Selection is an outline shape; a pack that can still be moved carries an outline and a ground tint that a locked pack lacks; packs dragged onto an invalid spot carry a cross as well as the warning colour; a banned kind carries a cross and the word BANNED; an owned tech's tile carries its level as I, II or III as well as its outline in the success colour, and a stat's icon has its name as tooltip and label; a muted player's button is pressed in and slashed; a round that does not count carries an icon and a sentence; the lines of a chart differ by marker and dash.
+  Selection is an outline shape; a pack that can still be moved carries an outline and a ground tint that a locked pack lacks; packs dragged onto an invalid spot carry a cross as well as the warning colour; a banned kind carries a cross and the word BANNED; an owned tech's tile carries its level as I, II or III as well as its outline in the success colour, a levelled unit's outline in battle grows wider from silver to gold to ruby (section 12.9), and a stat's icon has its name as tooltip and label; a muted player's button is pressed in and slashed; a round that does not count carries an icon and a sentence; the lines of a chart differ by marker and dash.
 - **R11.5 Reduced motion (W5).** With the setting on: camera easing is off; there is no screen shake, flash, fading or animated transition; splash rings, death marks and hit flashes are not drawn.
   Units and projectiles still move, because that is the game itself.
 - **R11.6 Escape and blocking (W6).** Escape closes the open menu, panel or dialog and returns focus to the control it came from.
@@ -2635,6 +2659,14 @@ Each mark is twice as wide and twice as high as the bar is high, so never less t
 The marks are part of the health bar: they are drawn when the bar is, by the Health bars setting.
 With the setting at Impaired the bar is drawn for a unit whose HP is below its maximum, whose `poison_stacks` is above 0 or whose `burn_ticks` is above 0, so a poisoned or burning unit always shows its bar and its mark, also at full HP, as a Berserker that Lifesteal healed to full can be (A169).
 A frozen unit, whose `frozen_ticks` is above 0, shows its bar the same way: a reading of A169, "statuses should also reveal the health bar", made by package 53, for treemom to confirm.
+A unit of level 2 or more is drawn with a level outline in battle (A188): its own shape, turned and sized as it is drawn, in a level colour of section 12.12 under it, eight times, each moved by the outline's width along one of the screen's two axes or two diagonals, so the colour shows as a border of one width all round the shape, on a thin shape such as the Sniper's cross too, and the unit's own look is unchanged inside.
+Every level outline of a battle is drawn before any unit, so that in a close formation no outline covers a neighbour's team colour.
+The outline is silver at level 2, gold at level 3 and ruby from level 4 on; no level is marked beyond ruby.
+Its width is r / 4 in silver, 5 r / 16 in gold and 3 r / 8 in ruby, r being the radius the unit is drawn with (section 10.13), so the three also differ by their width and not by colour alone (R11.4), and never less than 2 pixels at 100% scale (treemom, A189: the first outline, half as wide and 1 pixel at least, was "still quite hard to see").
+The least width is the same for all three.
+A level outline is the one thing of a unit drawn outside the circle of its radius.
+A unit of level 1 has no outline, and so a unit spawned by Scavenge, whose level is 1 (R17.7).
+The battle draws no level diamonds, which would crowd the view (treemom, A188); the Build screen draws no level outline: there a pack's level stands in its label (section 10.5).
 A splash ring is drawn at the splash radius for 300 ms; a death mark, an X of the unit's size in the colour `#A9B4C2`, for 600 ms.
 A damage number rises by 12 points during its 0.6 s and fades over the last 0.2 s.
 Projectiles, in world units and never smaller than 2 pixels: a bullet is a dot of radius 2, a laser a line 12 long and 1.5 wide along its direction, a rocket a diamond 8 long and 4 wide.
@@ -2859,6 +2891,9 @@ The mockups (section 15) may change these colours through a change to this table
 | Light marks | `#E8ECF1` | health bars, splash rings, the arc of a barrier's HP, the cross on packs dragged onto an invalid spot, the edge of a wall, range circles (sections 10.5 and 10.6), and the debug views' unit IDs and hit discs |
 | Death mark | `#A9B4C2` | the X where a unit died (section 12.9) |
 | Minimum range | `#FF4D4D` | the outline and see-through fill of the ground within a unit's minimum range, where it cannot fire (sections 10.5 and 10.6; A128) |
+| Level: silver | `#B8C2CF` | the level outline of a unit of level 2 in battle (section 12.9; A188) |
+| Level: gold | `#FFE680` | the level outline of a unit of level 3 |
+| Level: ruby | `#E8274B` | the level outline of a unit of level 4 or more |
 | Debug: reachable cell | `#5AB0FF` | a cell of the distance field view (section 13.7) that a path reaches, more opaque the nearer it is to a source |
 | Debug: unreached cell | `#FF5C8A` | a cell of the distance field view that no path reaches, or a blocked one |
 | Debug: uniform grid | `#E8B84A` | the uniform grid view (section 13.7) |
@@ -4417,6 +4452,7 @@ Their mark is "Third", the third milestone.
 | AC96 | Third | `mech-harness balance` passes the counter checks of sections 13.5 and 17.11, three of them as changed by A185, and its reports before and after the milestone's numbers are in package 52's pull request. | UN21, UN25 |
 | AC97 | Third | A Seeder's canister lands where its target stood when it was fired and lays ground for 60 ticks, 120 with Lingering Ground, within 40 of that point, 50 with Wide Canisters: a unit of either team standing in it moves at half speed; with Incendiary Canisters it loses 20 each 15 ticks it stands there, in one disc or in two; with Cryo Canisters it is frozen for 22 ticks after each 45 ticks it stands there, and neither moves nor attacks while frozen. The Seeder earns no experience and no kill from its own team's units. A unit that stands on a burning ground of 60 ticks for all of its time loses 80, the last 20 on the ground's last tick; a unit whose 45th tick of standing on freezing ground is that ground's last tick is frozen for the full 22 ticks after the ground is gone. | UN26 |
 | AC98 | Third | With seeds chosen by hand from R6.24, a Seeder with three enemies in range fires at the one the draw names, not the nearest; with Twin Launch it fires a second canister at another of them, and one canister when only one enemy is in range. | UN26 |
+| AC99 | Playtest | In an online lobby a joiner types a new name in its own seat and presses Enter: the host and every other player see it in the seat list and in chat, nobody's READY changes, and after leaving, the main menu's Display name field holds it; the host does the same; against the AI the seat's name changes. | UI20, NE5 |
 
 ### 17.13 Build plan
 

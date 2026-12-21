@@ -31,9 +31,11 @@ use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, own_pair
 use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack};
-use sim::rules::army_value;
+use sim::rules::{after_levels, army_value, level_threshold};
 use sim::state::stats_with_techs;
-use sim::{Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, UnitKind, Vec2};
+use sim::{
+    Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
+};
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
@@ -327,6 +329,31 @@ impl<'v> Build<'v> {
     /// reading the panel still work (section 10.5, "Locked in"; Q130).
     fn planning(&self) -> bool {
         self.phase.stage == BuildStage::Planning
+    }
+
+    /// A pack's level and experience as the screen shows them: the match
+    /// state's, and for an own pack after the levels this round's plan
+    /// buys for it, each taking its threshold (R8.22; Q139).
+    fn level_and_xp(&self, pack: &FieldPack) -> (u32, u64) {
+        let bought: &[UnitId] = if pack.owner == self.slot() {
+            &self.plan().levels
+        } else {
+            &[]
+        };
+        after_levels(pack.kind, pack.level, pack.xp, UnitId(pack.id.0), bought)
+    }
+
+    /// Section 10.5 (A188): what the label of `pack` on the field carries
+    /// after its name and round.
+    fn level_mark(&self, pack: &FieldPack) -> LevelMark {
+        let (level, xp) = self.level_and_xp(pack);
+        LevelMark {
+            level,
+            can_level: pack.owner == self.slot()
+                && !pack.this_round
+                && self.planning()
+                && xp >= level_threshold(pack.kind, level),
+        }
     }
 
     /// Section 10.5 (A128): the range circles of the selected packs and of
@@ -750,6 +777,44 @@ impl State {
 // ---------------------------------------------------------------------------
 // Words.
 // ---------------------------------------------------------------------------
+
+/// What a pack's label on the field carries after its name and round
+/// (section 10.5, A188).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct LevelMark {
+    /// The pack's level, an own pack's with the levels bought this round.
+    level: u32,
+    /// Whether the label ends in the level-up arrow: an own pack of an
+    /// earlier round that can level (R17.10), while the player plans.
+    can_level: bool,
+}
+
+impl LevelMark {
+    /// How many diamonds follow the name and round: one for each level
+    /// from level 2 to level 5, and none at level 1 or from level 6, where
+    /// the label says "Lv N" instead.
+    fn diamonds(self) -> usize {
+        if self.level >= 2 {
+            info_box::level_diamonds(self.level)
+        } else {
+            0
+        }
+    }
+}
+
+/// The words of a pack's label on the field: "Strikers · R2", and from
+/// level 6, where no diamonds are drawn, "Strikers · R2 · Lv 6" (A188).
+fn field_label(kind: UnitKind, round: u32, level: u32) -> String {
+    let label = pack_label(kind, round);
+    if level > info_box::MOST_DIAMONDS {
+        put(
+            text(&texts::PACK_LABEL_LEVEL),
+            &[("LABEL", &label), ("LEVEL", &level.to_string())],
+        )
+    } else {
+        label
+    }
+}
 
 /// The label above a pack's box: "Strikers · R2" (A99).
 fn pack_label(kind: UnitKind, round: u32) -> String {

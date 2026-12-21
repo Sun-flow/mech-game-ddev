@@ -41,12 +41,14 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 - [x] Range circles for selected and hovered units, `SPECS.md` 10.5 and 10.6 (UI13)
 - [x] The Replays screen on the main menu, `SPECS.md` 10.16 and 13.3 (UI14)
 - [x] Host match settings in the lobby: build timer, last player timer, life points, points, bans, gold, packs, longest battle, remembered per mode, `SPECS.md` 4.4 and 10.3 (UI15)
+- [x] The display name changed in the lobby, `SPECS.md` 7.3 and 10.3 (UI20)
 - [ ] The second playtest's unit changes and new rules: the changed numbers, the Sniper's instant shot, the Ranger's pass-through shot, Poison and Burn, `SPECS.md` 17.1 to 17.3 and 17.8 (UN24, UN25)
 - [ ] The Echo, `SPECS.md` 17.4 (UN21)
 - [ ] The ground-effect kind and ground effects, `SPECS.md` 17.9 (UN26)
 - [ ] The AI's difficulty levels, `SPECS.md` section 19 (UN27)
 - [ ] Levels and experience, tech levels and starting gold, `SPECS.md` 17.5 to 17.7 (UN22, UN23)
 - [ ] The info box and the targets shown before battle, `SPECS.md` 17.10, and the Health bars setting, `SPECS.md` 12.11 (UI16, UI17, UI18)
+- [ ] A pack's level in its label and as its units' outline in battle, and the level-up arrow, `SPECS.md` 10.5, 10.6 and 12.9 (UI19)
 
 ## 4. Final review
 

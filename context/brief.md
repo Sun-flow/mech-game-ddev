@@ -128,6 +128,32 @@ B0.14 (2026-12-21 UTC, project thread):
 > * Early implementations could rely on build zone heuristics or other decision making trees, rather than any agent underlying actions.
 
 [Led to a plan in stages, to which she said "yes, great plan", and to Q413 to Q425, recorded as A191: the difficulty levels, SPECS.md section 19.]
+B0.14 (2026-12-21 UTC, project thread, after 0.6.0):
+
+> unit levels need to be visible in some way, perhaps placing the diamonds over the unit itself in the ui? and an upwards arrow over units that indicates it can level
+
+[Recorded as A188: `SPECS.md` sections 10.5, 10.6 and 12.9.]
+
+B0.15 (2026-12-21 UTC, project thread, on the pull request for B0.14, which drew diamonds over each unit in battle):
+
+> can we do a color border perhaps to indicate level? anything above level 4 should just be a danger red. I think the stars are good during build phase, for the sake of the player, but dont need to clutter the view in battle. outline/highlight units that have taken levels with silver, gold, and then ruby red as they rise in levels.
+>
+> as for the level up icons, each unit doesnt need to show the icon -- just the pack. same with stars in the build phase, only the pack needs to show the stars indicator and the level up indicator, and they should be able to exist beside each other when they need to.
+
+[Recorded in A188.]
+
+B0.16 (2026-12-21 UTC, project thread, on the outlines of B0.15):
+
+> these outlines are still quite hard to see, unfortunately.... What other ideas do you have for differentiating levels visually during battle, without cluttering the view with tiny UI elements on a per-unit basis?
+
+> let's try a thicker outline, and consider re-implementing a minimum unit size.
+
+[Recorded in A189.]
+B0.17 (2026-12-21 UTC, project thread):
+
+> allow players to change display name in lobby
+
+[Recorded in A190.]
 
 ## B1. The project
 

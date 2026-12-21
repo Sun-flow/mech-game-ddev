@@ -316,8 +316,8 @@ pub(super) fn message(
                 online.chat.show(slot, &chat.text, now_ms);
             }
         }
-        Message::SetColour(_) | Message::SetReady(_) => {
-            // "SetColour or SetReady after Start" is ignored; "SetColour
+        Message::SetColour(_) | Message::SetReady(_) | Message::SetName(_) => {
+            // "SetColour, SetReady or SetName after Start" is ignored; "SetColour
             // for an entry another seat holds" changes nothing in the flow.
             if match_flow::at(session) == At::Lobby {
                 match_flow::receive(session, &message);
