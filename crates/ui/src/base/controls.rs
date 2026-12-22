@@ -6,6 +6,10 @@
 //!
 //! [`pieces`] holds what a match screen is built from.
 
+mod value_list;
+
+pub(crate) use value_list::{Asked as ListAsked, Choice, OpenList, stepper_with_list};
+
 use egui::accesskit::Role;
 use egui::text::LayoutJob;
 use egui::{
@@ -58,6 +62,34 @@ pub(crate) fn stepper(
     enabled: bool,
     width: f32,
 ) -> (Response, Option<Step>) {
+    let (response, press) = value_bar(ui, label, labelled_by, value, enabled, width);
+    let step = press.map(|press| match press {
+        Press::Back => Step::Back,
+        Press::Forward | Press::Middle => Step::Forward,
+    });
+    (response, step)
+}
+
+/// What the player did with a value's bar.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Press {
+    /// Left, or a click on the left arrow.
+    Back,
+    /// Right, or a click on the right arrow.
+    Forward,
+    /// Space, Enter, or a click on the value between the arrows.
+    Middle,
+}
+
+/// The bar of a value control, and what was pressed on it.
+fn value_bar(
+    ui: &mut Ui,
+    label: &str,
+    labelled_by: Option<Id>,
+    value: &str,
+    enabled: bool,
+    width: f32,
+) -> (Response, Option<Press>) {
     let sense = if enabled {
         Sense::click()
     } else {
@@ -79,7 +111,7 @@ pub(crate) fn stepper(
         Some(id) => response.labelled_by(id),
         None => response,
     };
-    let mut step = None;
+    let mut press = None;
     if enabled && response.has_focus() {
         let filter = EventFilter {
             horizontal_arrows: true,
@@ -88,26 +120,25 @@ pub(crate) fn stepper(
         ui.memory_mut(|memory| memory.set_focus_lock_filter(response.id, filter));
         let take = |key| ui.input_mut(|input| input.consume_key(Modifiers::NONE, key));
         if take(Key::ArrowLeft) {
-            step = Some(Step::Back);
+            press = Some(Press::Back);
         } else if take(Key::ArrowRight) {
-            step = Some(Step::Forward);
+            press = Some(Press::Forward);
         }
     }
     if enabled && response.clicked() {
-        let on_left_arrow = response
-            .interact_pointer_pos()
-            .is_some_and(|pos| pos.x < rect.left() + CONTROL_HEIGHT_POINTS);
-        step = Some(if on_left_arrow {
-            Step::Back
-        } else {
-            Step::Forward
+        // A press of Space or Enter has no place.
+        let x = response.interact_pointer_pos().map(|pos| pos.x);
+        press = Some(match x {
+            Some(x) if x < rect.left() + CONTROL_HEIGHT_POINTS => Press::Back,
+            Some(x) if x > rect.right() - CONTROL_HEIGHT_POINTS => Press::Forward,
+            _ => Press::Middle,
         });
     }
     focus::scroll_into_view(&response);
     if ui.is_rect_visible(rect) {
         paint_stepper(ui.painter(), rect, value, enabled);
     }
-    (response, step)
+    (response, press)
 }
 
 /// Paints a stepper: a raised box with the value in the middle and an arrow

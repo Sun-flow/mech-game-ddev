@@ -20,6 +20,7 @@ use session::view::{
     DamageRow, PackDamage, PhaseView, PlayerRoundStatistics, RoundSpending, RoundStatistics,
 };
 use session::{Command, DraftEdit};
+use sim::data::SKIP_GOLD;
 use sim::{PackId, Slot, Tech, UnitKind};
 use support::{FRAME_MS, PLAIN, Table, fixed_delay};
 
@@ -131,6 +132,15 @@ fn spent(slot: u8, units: u32, techs: u32, levels: u32) -> RoundSpending {
     }
 }
 
+/// The same in a round from 2 on: neither player takes a card, and a skip
+/// gives 50 gold (section 20.10, "Statistics").
+fn skipped(spent: RoundSpending) -> RoundSpending {
+    RoundSpending {
+        from_cards: SKIP_GOLD,
+        ..spent
+    }
+}
+
 /// One player's bar of "Spending": the three sums up to a round.
 fn bar(slot: u8, units: u32, techs: u32, levels: u32) -> PlayerRoundStatistics {
     PlayerRoundStatistics {
@@ -205,7 +215,10 @@ fn ac113_the_spending_of_a_scripted_match_equals_the_plans_costs_summed_by_hand(
     buy_tech(&mut table, KESTREL, UnitKind::Striker, Tech::RangeBoost);
     edit(&mut table, HALCYON, DraftEdit::BuyLevel { pack: chaff });
     let round_2 = fight(&mut table);
-    assert_eq!(round_2.spent, [spent(0, 0, 200, 0), spent(1, 0, 0, 100)]);
+    assert_eq!(
+        round_2.spent,
+        [skipped(spent(0, 0, 200, 0)), skipped(spent(1, 0, 0, 100))]
+    );
     let level = table.in_match(KESTREL, |view| view.state.players[1].packs[0].level);
     assert_eq!(level, 2, "the plan's level was applied");
 
@@ -217,7 +230,10 @@ fn ac113_the_spending_of_a_scripted_match_equals_the_plans_costs_summed_by_hand(
     let round_3 = fight(&mut table);
     assert_eq!(
         round_3.spent,
-        [spent(0, 100, 400, 0), spent(1, 100, 400, 0)]
+        [
+            skipped(spent(0, 100, 400, 0)),
+            skipped(spent(1, 100, 400, 0))
+        ]
     );
 
     // Round 4: what is bought and taken back is in no plan.
@@ -233,7 +249,10 @@ fn ac113_the_spending_of_a_scripted_match_equals_the_plans_costs_summed_by_hand(
     buy_tech(&mut table, HALCYON, UnitKind::Chaff, Tech::Frenzy);
     edit(&mut table, HALCYON, DraftEdit::Undo);
     let round_4 = fight(&mut table);
-    assert_eq!(round_4.spent, [spent(0, 0, 0, 0), spent(1, 0, 0, 0)]);
+    assert_eq!(
+        round_4.spent,
+        [skipped(spent(0, 0, 0, 0)), skipped(spent(1, 0, 0, 0))]
+    );
 
     // Game over: a bar is the player's spending up to that round.
     if table.end(KESTREL).is_none() {
@@ -244,7 +263,14 @@ fn ac113_the_spending_of_a_scripted_match_equals_the_plans_costs_summed_by_hand(
     });
     let bars: Vec<(u32, Vec<PlayerRoundStatistics>)> = statistics(&table, KESTREL)
         .into_iter()
-        .map(|round| (round.round, round.players))
+        .map(|mut round| {
+            // Each skip of rounds 2 to `round` gave its 50 gold.
+            for player in &mut round.players {
+                assert_eq!(player.gold_from_cards, SKIP_GOLD * (round.round - 1));
+                player.gold_from_cards = 0;
+            }
+            (round.round, round.players)
+        })
         .collect();
     assert_eq!(
         bars,

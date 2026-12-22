@@ -2675,7 +2675,9 @@ fn ui11_a_counted_round_has_its_army_values_and_its_damage() {
 fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
     let sniper = sim::data::pack(UnitKind::Sniper).cost;
     let techs = sim::data::techs_for(UnitKind::Sniper);
-    let points = |army_value: u32, tech_gold: u32| {
+    // Neither takes a card, so each round from 2 on is a skip, which gives
+    // 50 gold.
+    let points = |army_value: u32, tech_gold: u32, skips: u32| {
         vec![
             PlayerRoundStatistics {
                 slot: Slot(0),
@@ -2684,7 +2686,7 @@ fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
                 tech_gold: 0,
                 level_gold: 0,
                 card_gold: 0,
-                gold_from_cards: 0,
+                gold_from_cards: skips * sim::data::SKIP_GOLD,
             },
             PlayerRoundStatistics {
                 slot: Slot(1),
@@ -2693,7 +2695,7 @@ fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
                 tech_gold,
                 level_gold: 0,
                 card_gold: 0,
-                gold_from_cards: 0,
+                gold_from_cards: skips * sim::data::SKIP_GOLD,
             },
         ]
     };
@@ -2758,17 +2760,17 @@ fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
         vec![
             RoundStatistics {
                 round: 1,
-                players: points(sniper, 0),
+                players: points(sniper, 0, 0),
                 damage: no_damage(&[1]),
             },
             RoundStatistics {
                 round: 2,
-                players: points(sniper, first),
+                players: points(sniper, first, 1),
                 damage: no_damage(&[1]),
             },
             RoundStatistics {
                 round: 3,
-                players: points(2 * sniper, first + second),
+                players: points(2 * sniper, first + second, 2),
                 damage: None,
             },
         ]
