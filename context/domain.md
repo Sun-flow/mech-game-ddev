@@ -15,8 +15,8 @@ Numbers live in the `SPECS.md` data tables once it exists; until then the baseli
 | Team | One or more players who win or lose together. In a 1v1 each player is their own team. | Match |
 | Round | One planning phase followed by one battle and a result. Numbered from 1. | Match |
 | Phase | A state of the match flow (lobby, draft/ban, build, waiting, battle, round result, game over). | Match |
-| Unit kind | One of the 15 kinds, with its base stats and shape. | Data table |
-| Pack | The purchasable form of a unit kind: a grid of rows x columns units for a gold cost. One pack per kind. | Unit kind |
+| Unit kind | One of the 17 kinds, 16 with a pack and the spawned Thrall, with its base stats and shape. | Data table |
+| Pack | The purchasable form of a unit kind: a grid of rows x columns units for a gold cost. One pack per kind that can be bought. | Unit kind |
 | Placed pack | A pack a player has bought and positioned in their deploy zone, with its rotation, the round it was placed, and the IDs of its units. Locked once its round's battle starts. | Player, pack |
 | Unit | One simulated entity in a battle, with an ID, a kind, an owner, stats after techs, and state (position, HP, target, cooldowns, timers). | Placed pack (or spawned in battle), player |
 | Tech | An upgrade a player buys for one unit kind. Either changes stats at spawn or changes behaviour in combat. | Unit kind, player |
@@ -38,8 +38,9 @@ Any data, example or fixture must satisfy all of these.
    A match has 2 to 8 distinct player IDs.
 2. **Unit IDs are unique within a match** and are assigned by the owning player's client.
    A unit's owner never changes.
-3. **Exactly 15 unit kinds exist**, named Striker, Sentinel, Ranger, Scout, Bruiser, Artillery, Chaff, Sniper, Skirmisher, Dragoon, Berserker, Shield, Interceptor, Echo, Seeder (Q1; the Echo from `SPECS.md` 17.4, the Seeder from 17.9).
+3. **Sixteen unit kinds have a pack**, named Striker, Sentinel, Ranger, Scout, Bruiser, Artillery, Chaff, Sniper, Skirmisher, Dragoon, Berserker, Shield, Interceptor, Echo, Seeder, Summoner (Q1; the Echo from `SPECS.md` 17.4, the Seeder from 17.9, the Summoner from 21.7).
    Each has exactly one pack.
+   **One kind, the Thrall, is spawned:** it has no pack and exists only in a battle, summoned by a Summoner (`SPECS.md` R21.13).
 4. **Pack size = rows x columns**, at least 1.
    A placed pack lists exactly that many unit IDs.
 5. **Tier = pack cost / 100** and is 1, 2 or 3.
@@ -49,7 +50,9 @@ Any data, example or fixture must satisfy all of these.
 8. **Tech cost for a kind = 200 + 200 x (techs and tech levels already owned for that kind).**
 9. **A unit's stats = its kind's base stats with its owner's techs for that kind applied,** in purchase order.
    Nothing else changes stats at spawn.
+   A Thrall's are its row with its owner's techs for the Summoner (`SPECS.md` R21.13), and Soul Link changes a spawn's maximum HP, armour and damage in battle (R21.19).
 10. **Melee means projectile "none", with projectile speed 0.** An instant shot (the Sniper's) also has speed 0 and is ranged.
+    So has the Summoner's "summon", which is ranged and attacks nothing (R21.12).
     A kind with a minimum range has minimum range < attack range.
 11. **HP is between 0 and max HP.** A unit with 0 HP is not alive.
     A dead unit never acts.

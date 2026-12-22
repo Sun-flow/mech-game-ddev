@@ -426,7 +426,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
     The owning client chooses them when it buys the pack (rule R8.25) and they travel in its plan (TC10).
     No two packs of a match hold the same counter value at the same time, and a value is not used twice within one build phase, also after a sale or an undo.
     A value of a pack sold in an earlier build phase can be given out again, because the next free counter follows from the locked plan alone (R8.22 step 2); no unit ever carried it into a battle (Q81).
-  - Units created during a battle (rule R8.10, Scavenge and Chaff Bay) use counter values from 8,388,609 (`0x800001`) upward: the n-th unit spawned for that owner in that battle gets `0x800000 + n`.
+  - Units created during a battle (rule R8.10, Scavenge and Chaff Bay; rule R21.14, a Summoner's Thralls) use counter values from 8,388,609 (`0x800001`) upward: the n-th unit spawned for that owner in that battle gets `0x800000 + n`.
     These units exist only until the battle ends.
     The counter `0x800000` itself belongs to neither range, and a unit with it does not count as spawned.
     When an ID is built the counter is masked to its 24 bits, so it can never change the slot; a spawn count above `0x7FFFFF`, which no battle reaches, wraps within the counter.
@@ -470,10 +470,13 @@ Its fields, in digest order:
 | 4 | `spawn_count` | 8 x `u32` | Per slot, how many units were spawned in this battle |
 | 5 | `arena_width`, `arena_height` | 2 x `Fx` | From the layout (section 12.5) |
 | 6 | `walls` | list | Each wall: centre x, centre y, half width, half height (`Fx` each), in layout order |
-| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 15 kinds in table order (rule R8.1), then the tech levels of each of the 15 kinds |
+| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 17 kinds in table order (rule R8.1; the Thrall's, kind 16, by R21.13), then the tech levels of each of the 16 kinds that can be bought |
+| 8 | `spawns` | 8 x `u16` | Per slot, the number of living spawns its player owns (R21.19); 0 for a slot with no player |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
-The tech levels of a kind are 40 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
+The tech levels of a kind are 52 `u8`, one per tech number of section 12.3 from 1 to 52, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
+The numbers section 12.3 keeps for techs it does not hold yet have their byte too, which is 0.
+The Thrall has no tech levels: no tech is bought for it (R21.13).
 A tech without levels is at 0 or 1, and a behaviour tech applies when its level is 1.
 The header keeps each player's effective stats per kind at level 1; a unit's maximum HP, damage and armour are those of its `level` (R17.7).
 The battle also holds the match's longest battle in ticks (R8.15), which is not one of its fields above: it is in no canonical bytes and no digest, as every client takes it from the same lobby settings; a battle stopped at another limit ends on another tick, which its `last` digest shows (A142).
@@ -486,7 +489,7 @@ Dead units stay in the list until the battle ends.
 | 1 | `id` | `u32` | Rule R6.19 |
 | 2 | `owner` | `u8` | Slot |
 | 3 | `team` | `u8` | |
-| 4 | `kind` | `u8` | 0 to 14 in the order of section 12.1 |
+| 4 | `kind` | `u8` | 0 to 16 in the order of section 12.1 |
 | 5 | `pack_id` | `u32` | The placed pack it came from; for a spawned unit, the pack of the unit that spawned it |
 | 6 | `alive` | `u8` | 1 or 0 |
 | 7 | `pos` | 2 x `Fx` | x, y |
@@ -504,7 +507,7 @@ Dead units stay in the list until the battle ends.
 | 19 | `damage_dealt` | `i64` | Raw `Fx` total |
 | 20 | `damage_soaked` | `i64` | Raw `Fx` total |
 | 21 | `kills` | `u32` | |
-| 22 | `level` | `u8` | Its pack's level when the battle was created; 1 for a spawned unit (R17.7) |
+| 22 | `level` | `u8` | Its pack's level when the battle was created; 1 for a unit spawned by Scavenge or by Chaff Bay, and its Summoner's for a Thrall (R17.7) |
 | 23 | `xp_earned` | `u32` | The experience it has earned in this battle (R17.8) |
 | 24 | `damagers` | list of `u32` | IDs of the units that have damaged it, in ascending order (R17.8) |
 | 25 | `poison_stacks` | `u8` | 0 to 5 (R8.11; A152) |
@@ -516,6 +519,11 @@ Dead units stay in the list until the battle ends.
 | 31 | `frost_ticks` | `u16` | Ticks it has stood on freezing ground towards the next freeze, 0 to 44 (R17.19) |
 | 32 | `frozen_ticks` | `u16` | Remaining ticks of being frozen (R17.20) |
 | 33 | `intercepts` | `u16` | Rockets it has shot down in this battle (R8.7; A186); 0 for a kind that is not an Interceptor |
+| 34 | `summon_ticks` | `u16` | Ticks until a Summoner summons its next Thrall (R21.14); 0 for a kind that is not a Summoner |
+| 35 | `summoned` | `u16` | The Thralls a Summoner has summoned in this battle (R21.14) |
+| 36 | `copied` | `u8` | 1 for a copy made by Necromancy (R21.16), 0 for every other unit (R21.19) |
+
+The unit fields that package 77 adds (`essence`, `acid_ticks`: section 21.12) stand between `summoned` and `copied`.
 
 **Projectiles**, a list in ascending ID order.
 A projectile is removed from the list when it dies.
@@ -588,6 +596,7 @@ The steps run in this order; the rule for each is in section 8.
    Then every delayed blast that existed before this step counts down, and goes off at 0 (R8.8).
    Then every ground counts down: its `delay` while its canister flies, its `ticks_left` once it lies (R17.18).
 8. **Kill effects.** The deaths of this tick are processed in the order they happened (R8.10).
+   Then every living Summoner that is not frozen counts its `summon_ticks` down, and summons a Thrall at 0 (R21.14).
 9. **End.** `state.tick` becomes T + 1.
    The battle is over if rule R8.15 says so.
    This is the only place the end is tested, so every battle runs at least one tick, also when one side has no units.
@@ -699,7 +708,9 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre.
-Kind numbers are 0 to 14 in the order of section 12.1, and tech numbers 1 to 40 (section 12.3).
+Kind numbers are 0 to 15 in the order of section 12.1, the 16 kinds that can be bought, and tech numbers 1 to 52 (section 12.3).
+Kind 16, the Thrall, is a kind of the battle state only (section 6.5): a plan or a ban list that names it is rejected as one that names an unknown kind (R8.22, R8.29).
+The widening of these two ranges for the Summoner did not raise the protocol version: the game version tells the builds apart (R7.6), as it did for the Seeder and for Chaff Bay.
 Bytes left over after decoding a `plan` make it an invalid plan (R7.11).
 
 The ban phase uses `round` 0 and `attempt` 0 in `Phase`, `Commit` and `Reveal`.
@@ -989,6 +1000,7 @@ Geometry follows section 6.2 exactly.
   | Fortify | maximum HP + 250, armour + 15 | maximum HP + 125, armour + 7.5 |
   | Fortress Mode | barrier HP + 1,500, move speed = 0 | none: one level |
   | Wide Canisters | splash radius + 10 | splash radius + 5 |
+  | Ranged Spawns | the Thrall's row for the owner (R21.13): attack range = 140, projectile = bullet, projectile speed = 350; nothing of the Summoner's | none: one level |
 
   Lingering Ground is a behaviour tech with levels, the one exception to the rule that only the techs that change a stat have them: the time a ground lasts is not a stat of section 12.1 (A159).
   Its first level adds 60 ticks to the time a ground of its owner's Seeders lies and each later level 30, read from its level when a canister is created (R17.18).
@@ -999,8 +1011,37 @@ Geometry follows section 6.2 exactly.
 - A kind is **melee** when its projectile is "none" (domain rule 10); otherwise it is **ranged**.
   A ranged kind whose projectile is "instant" (the Sniper) creates no projectile: its attack lands at once (R8.11 sub-step 4; A146).
   A ranged kind whose projectile is "canister" (the Seeder) creates no projectile either: its launch creates grounds (R17.17, R17.18; A159).
+  A ranged kind whose projectile is "summon" (the Summoner) attacks nothing: it summons (R21.12, R21.14).
+  A Thrall is melee, and ranged while its owner has Ranged Spawns for the Summoner (R21.15).
 - A unit **has a barrier** while it is alive and its `barrier_hp` is above 0.
   Shields have one from the start; Sentinels have one with the Barrier tech.
+- **R21.12 The Summoner (A216, Q462).** Its projectile is "summon", a word of that column that is not a projectile kind of the battle state: the Summoner is ranged by domain rule 10, attacks nothing and damages nothing.
+  It is never in the list of attackers of R8.11, its `cooldown` is not used, and its attacks per second of 0 is never divided by.
+  It chooses a target and moves by R8.3 and R8.4 as every unit does, so it walks towards the enemy and holds at its range of 200.
+  The pack is one Summoner for 300 gold (tier 3), named "Summoner"; a surviving one takes 300 life points, and its death gives its pack's whole experience, 1,080 (section 12.4).
+  It has the techs Armour, Hardened Frame and High-Caliber with their three levels, and Ranged Spawns and Soul Link (section 12.3).
+  Armour and Hardened Frame change both the Summoner and its Thralls; High-Caliber changes the Thralls only, 15% more of 0 being 0.
+- **R21.13 The Thrall, a spawned kind (Q463).** A spawned kind has a row in section 12.1 and none in section 12.2: it is not in the shop, cannot be banned, placed or named by a plan (R8.22 and R8.29 reject its number as an unknown kind), and has no category or role.
+  A Thrall's stats for a player are its row with that player's techs for the **Summoner** applied as R8.1 applies them, in the order the player bought them (treemom: "stat techs like damage, armor, and health apply to the spawns and the summoner"); no tech is bought for the Thrall, and a rule that asks whether a Thrall's owner has a tech for its kind is answered no.
+  The battle state's header holds them as the stats of kind 16 (section 6.5).
+  Its level is the level of the Summoner that summoned it, at that moment (R17.7), so the level bought for a Summoner's pack doubles its Thralls' HP and damage as it doubles the Summoner's HP.
+  Its unit value is 15 wherever a rule reads a unit value (life points, a free-for-all's points), and its tier is 1 where a rule reads a tier, so Scavenge leaves one Chaff for it; when it dies it gives 30 experience x its level (R17.8), a Skirmisher's.
+  These three numbers are in section 12.4.
+  Its damage, kills and experience count for the pack of its Summoner (`pack_id`).
+- **R21.15 Ranged Spawns (treemom: "turn spawned units into ranged units, with range 140"; Q466).** A stat tech of one level, bought for the Summoner, that changes the Thrall's row for its owner and nothing of the Summoner's: attack range = 140, projectile = bullet, projectile speed = 350.
+  Its damage, attacks per second and HP stay.
+  It is applied at its place in the purchase order, as R8.1 applies every tech; a Thrall whose owner has it creates a bullet by R8.8 where a melee Thrall strikes its blow, with no pass-through, no splash and none of the techs a kind's own shots can have.
+- **R21.19 Soul Link (treemom: "for each spawned unit (spawned by any summoner), give other spawns +5% hp, armor, and damage"; Q469).** A **spawn** is a Thrall, summoned or copied, or a copy of any kind made by Necromancy (R21.16; her answer: "Copies count too").
+  Each unit has the field `copied` (`u8`), 1 for a copy of R21.16 and 0 for every other unit; a unit spawned by Scavenge or by Chaff Bay is not a spawn in this sense.
+  The battle state's header has `spawns` (8 x `u16`), per slot the number of living spawns its player owns, raised when one is created and lowered when one dies.
+  For a spawn whose owner has Soul Link for the Summoner let n be the number of the owner's other living spawns: `spawns` less 1 while the spawn lives.
+  Its maximum HP, its armour and its damage are each its value of R17.7 x (20 + n) / 20 (one R6.10 ratio), read whenever a rule reads them: the armour of R8.12, the damage of R8.11 sub-step 2, and the maximum HP of rage, Lifesteal, Unstoppable, poison and Chaff Bay.
+  When n rises by one, the spawn's HP rises by what its maximum HP rose by; when n falls, its HP is brought down to its new maximum HP if it is above it.
+  A new spawn is created with full HP at the count that includes it.
+  The spawns of all of a player's Summoners count together ("any summoner" is any Summoner of the same player); another player's never do, an ally's neither; there is no upper limit, so twelve living spawns have +55% each.
+  A copy has the bonus on its kind's stats with its owner's techs, so a copied Sentinel beside eleven Thralls has 3,410 HP and armour 93, and a copied Summoner, which counts and gains, has more HP and summons as before.
+  A Thrall's armour is 0 before techs, so the armour part does something for it only with the Armour tech.
+  A barrier's HP and radius, a unit's speed, range and attack rate are not changed.
 
 ### 8.2 Finding the way: one distance field per team
 
@@ -1264,7 +1305,7 @@ Geometry follows section 6.2 exactly.
   For each death (victim v, killer k):
   1. **Death Throes** (v is a Berserker whose owner has it, and v was not itself killed by Death Throes): every living enemy of v within 60 of v's position takes 250 from v, armour applying, in ID order.
   2. **Expendable** (v is a Chaff whose owner has it): every living Chaff of the same owner within 40 of v's position gets `expendable_stacks` = min(3, stacks + 1) and `expendable_ticks` = 90.
-  3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k, and v was not killed by Death Throes): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2).
+  3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k, and v was not killed by Death Throes): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2), and 1 for a Thrall (R21.13).
      The i-th appears at v's position plus the i-th offset for n in section 12.7, then moved as steps 4 to 6 of R8.4 move a new position: out of a blocked cell, clear of every wall by a Chaff's radius, and inside the bounds.
      Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, and the poison, burn and ground fields).
      They are inserted so the unit list stays in ID order, and act from the next tick.
@@ -1278,18 +1319,27 @@ Geometry follows section 6.2 exactly.
      They are living units from that moment: they count for R8.15, so a team whose last unit was that Sentinel is not yet destroyed; a survivor counts as a Chaff for life points and for a free-for-all's points (unit value 5); its damage and kills count for the Sentinel's pack, and so does the experience it earns.
      A Chaff spawned by Chaff Bay that makes a kill spawns more only if its owner has Scavenge, as any Chaff.
      The `Spawned` events draw as Scavenge's do.
+- **R21.14 Summoning (A216, Q464).** Each unit has the fields `summon_ticks` and `summoned` (`u16` each); a Summoner has `summon_ticks` = 210 when it is created, at the start of a battle (R8.14) or in it (R21.16), and every other unit 0.
+  At the end of step 8 of the tick, after every kill effect, for each living Summoner s that is not frozen (R17.20), in ID order, the list being the Summoners alive at that moment: `summon_ticks` falls by 1, and at 0 it becomes 210 and s summons one Thrall.
+  A frozen Summoner's timer stands still.
+  It summons from the start of the battle, whether or not an enemy is near, the first Thrall in the 210th tick, and without a limit: a battle of 90 seconds is at most 12 Thralls a Summoner.
+  The Thrall appears at s's position plus offset number (`summoned` mod 20) + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position (R8.10), by a Thrall's radius; `summoned` then rises by 1, and stays at 65,535 once there.
+  It is created as Scavenge creates a unit: the next spawn ID of s's owner (R6.19), s's `owner`, `team` and `pack_id`, the kind Thrall, `level` = s's level, `alive` = 1, full HP at the count of R21.19 that includes it, `start_pos` and `anchor` = its position, and zero in every other field; `spawns` of its owner rises by 1 (R21.19); it is inserted so the unit list stays in ID order, a `Spawned` event is produced, and it acts from the next tick, as Scavenge's Chaff do.
+  A Summoner that died in the tick, in any step, does not summon in it.
+  210 ticks is a number of section 12.4.
 
 ### 8.8 Start and end of a battle, and the round result
 
 - **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far) and techs of every player who is not out, and the round seed.
   A player who is out has no units in any later battle (Q77); in a duel this never arises, because the match ends when a player is out.
-  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, and the poison, burn and ground fields), with `damagers` empty.
-  `spawn_count` is zero for every slot and `next_projectile_id` is 1; there are no projectiles, delayed blasts or grounds.
+  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), a Summoner's `summon_ticks` = 210 (R21.14), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, the poison, burn and ground fields, `summoned` and `copied`), with `damagers` empty.
+  `spawn_count` and `spawns` are zero for every slot and `next_projectile_id` is 1; there are no projectiles, delayed blasts or grounds.
   The unit list is sorted by ID.
   The generator is seeded (R6.23).
   Every team's distance field is built.
   `tick` = 0.
 - **R17.7 A levelled unit's stats (A149).** A unit's level is its pack's level when the battle is created (R8.14); a unit spawned by Scavenge or by Chaff Bay has level 1, whatever the level of the pack it counts towards.
+  A Thrall has the level of the Summoner that summoned it, as it was at that moment (R21.13).
   A unit's stats are those of R8.1 computed from its kind's row with HP, damage and armour each multiplied by its level, and every other value of the row as it is; the owner's techs are then applied as R8.1 says.
   So a level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (Q347: "the base again per level").
   Flat amounts in rules and techs (Overwhelm's + 3, Death Throes' 250, Fortify's + 250, barrier HP) do not change with level.
@@ -1297,6 +1347,7 @@ Geometry follows section 6.2 exactly.
 - **R17.8 Experience from a kill.** Each unit has the fields `xp_earned` (`u32`, 0 at the start of a battle) and `damagers` (a list of unit IDs in ascending order, empty at the start).
   Whenever unit v takes damage from unit k and `removed` is above 0 (R8.12; a barrier's absorbing is not damage to a unit), k's ID is added to v's `damagers` if it is not there.
   When v dies, killed by k, let w = (the experience v's pack gives in all at level 1, by its tier: section 12.4) x v's level / the size of v's pack (section 12.2); for a spawned Chaff the pack is the Chaff pack and the level 1.
+  For a Thrall, which has no pack, w = 30 x its level (R21.13; section 12.4).
   Let A be v's `damagers` without k, and n its length.
   If n is 0, k's `xp_earned` increases by w.
   Otherwise each unit of A gains s = (w / 2) / n, both divisions rounded down, and k gains w - n x s (treemom: "killer gets 50% exp total, then other 50% is divided evenly amongst units that participated in the kill").
@@ -1308,12 +1359,13 @@ Geometry follows section 6.2 exactly.
   - **One:** that team wins the round.
     Every player on another team loses LP equal to the sum of the unit values (section 12.2; domain rules 6 and 14) of the winner's living units.
     Units spawned by Scavenge or by Chaff Bay count as Chaff.
+    A Thrall counts 15 (R21.13).
   - **None:** the round is a draw and nobody loses LP.
   - **Two or more** (the time ran out): the round is a draw, and every player loses 1 LP for each living enemy unit.
     A player who is out is not in the battle (R8.14) and loses no LP (Q77).
     The result is computed by every client from its own final state.
     No client takes it from another (section 7).
-- **Statistics (UN15).** After a battle, each unit's `damage_dealt`, `damage_soaked` and `kills` are added to its pack's totals for the round and for the match; spawned units count towards the pack of the Chaff that spawned them (Scavenge) or of the Sentinel that left them (Chaff Bay; R8.10 item 4).
+- **Statistics (UN15).** After a battle, each unit's `damage_dealt`, `damage_soaked` and `kills` are added to its pack's totals for the round and for the match; spawned units count towards the pack of the Chaff that spawned them (Scavenge), of the Sentinel that left them (Chaff Bay; R8.10 item 4) or of the Summoner that summoned them (R21.14).
   Starting a round's statistics first sets every pack's last-round totals to 0; a pack ID not seen before gets a row.
 - **R17.9 Experience into the pack.** After a battle, with the statistics of R8.16, each unit's `xp_earned` is added to its pack's `xp` (R17.6); a spawned unit's goes to the pack it counts towards.
   A round that is not verified or not confirmed adds nothing, as its statistics are discarded.
@@ -1342,7 +1394,7 @@ Geometry follows section 6.2 exactly.
   Packs from earlier rounds cannot be moved, rotated or sold (R8.27); techs for their kinds can still be bought.
 - **R8.22 Validating and applying a plan.** Every client applies every player's plan with the same function, which checks, in this order, and rejects the plan at the first failure with the reason and the index of the failing entry:
   1. At most the match's packs per round (R8.20).
-     Each `kind` is one of the 13 and is not banned in this match.
+     Each `kind` is one of the 16 that can be bought, 0 to 15, and is not banned in this match; 16, the Thrall, is no kind a plan can name (R21.13).
   2. For each pack in order: `first_unit_id` has the player's slot in its top 8 bits; its counter part is at least the player's next free counter (1 at the start of the match; after a pack, that pack's counter + its size) and counter + size - 1 is at most 8,388,607.
      The pack's units get the IDs `first_unit_id`, `first_unit_id + 1`, ... in the order of R8.23.
   3. Each pack's placement is valid (R8.24) against the walls, the deploy zone, the player's packs from earlier rounds and the earlier packs of this plan.
@@ -1404,7 +1456,7 @@ Geometry follows section 6.2 exactly.
   Each player picks up to the match's bans per player (section 4.4), 2 to start, different unit kinds.
   Picks are exchanged like plans (commit, then reveal).
   The banned set of the match is the union of all players' picks; a banned kind cannot be bought by anyone for the whole match (domain rule 16), and is absent from every shop.
-  A pick list with more entries than the bans per player, a repeated kind or an unknown kind is an invalid plan (R7.11).
+  A pick list with more entries than the bans per player, a repeated kind or an unknown kind is an invalid plan (R7.11); the kinds a list can name are the 16 that can be bought, so the Thrall's number is an unknown kind.
   The length is checked first, with no index, then the entries in order.
   The AI's pick list is always empty.
 
@@ -1643,7 +1695,7 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan that buys no pack level is under 500 bytes, and each pack level it buys adds at most 5 (Q371, A173) | first |
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds | first |
 
-Budget 9's round plan: the largest legal one names 195 tech purchases, every level of every tech of every kind (section 12.3), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 195 x 2 + 4 = 474 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
+Budget 9's round plan: the largest legal one names 206 tech purchases, every level of every tech of every kind (section 12.3; the Summoner's eleven among them, three levels each of Armour, Hardened Frame and High-Caliber and its two single techs), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 206 x 2 + 4 = 496 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
 
 Scenarios.
 They are built directly as battle states by a module of `sim`, so the benchmark, the harness and the game's bench scene all use the same ones.
@@ -2624,7 +2676,9 @@ Distances are arena units; speeds are arena units per second; "attacks/s" is att
 A kind whose projectile is "none" attacks in melee (domain rule 10).
 A kind whose projectile is "instant" is ranged and creates no projectile (R8.11); its projectile speed is 0.
 A kind whose projectile is "canister" is ranged and creates no projectile either: its launch creates grounds (R17.17, R17.18), its projectile speed is the canister's, which sets the time it flies, its splash radius is the radius of the ground a canister lays, and its damage is 0.
-"Instant" and "canister" are not projectile kinds of the battle state (section 6.5), as no projectile has them.
+A kind whose projectile is "summon" is ranged, attacks nothing and creates no projectile: it summons (R21.12, R21.14); its damage, its attacks per second and its projectile speed are 0.
+"Instant", "canister" and "summon" are not projectile kinds of the battle state (section 6.5), as no projectile has them.
+The last row, the Thrall, is a spawned kind (R21.13): it has no pack, and the 16 rows before it are the kinds that can be bought.
 All values are before techs.
 The numbers changed for the third milestone (A145 to A147, A160 to A166) are recorded with their reasons in section 17.1, the Echo's row (A148) in section 17.4, and the Seeder's (A159) in section 17.9.
 The Echo's attacks per second were 0.4 until treemom's answer to Q399 (A184), and 0.6 from then until the fourth milestone.
@@ -2649,10 +2703,14 @@ The ranges of the Dragoon, the Echo and the Artillery were 150, 280 and 450 unti
 | Interceptor | 600 | 120 | 250 | 0 | 1.2 | bullet | 450 | 100 | 10 | 0 | 0 | 0 | 0 |
 | Echo | 1,800 | 280 | 200 | 0 | 1.0 | pulse | 250 | 75 | 12 | 0 | 25 | 0 | 0 |
 | Seeder | 900 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
+| Summoner | 1,200 | 0 | 200 | 0 | 0 | summon | 0 | 60 | 15 | 0 | 0 | 0 | 0 |
+| Thrall | 300 | 45 | 30 | 0 | 1.0 | none | 0 | 130 | 6 | 0 | 0 | 0 | 0 |
+
+The Summoner's and the Thrall's rows (A216) are recorded with their reasons in section 21.7.
 
 ### 12.2 Packs
 
-One pack per kind (domain rule 3).
+One pack per kind that can be bought (domain rule 3); the Thrall, a spawned kind, has none (R21.13).
 Size = rows x columns (rule 4).
 Tier = cost / 100 (rule 5).
 Unit value = cost / size, rounded down (rule 6).
@@ -2677,10 +2735,12 @@ The Echo's pack is one Echo, named "Echo" as the Sniper's pack is "Sniper", sinc
 | Seeders | Seeder | 1 | 2 | 2 | 200 | 2 | 100 | 30 | 54 | 24 |
 | Artillery | Artillery | 1 | 2 | 2 | 300 | 3 | 150 | 37.5 | 67.5 | 30 |
 | Shields | Shield | 1 | 2 | 2 | 300 | 3 | 150 | 37.5 | 67.5 | 30 |
+| Summoner | Summoner | 1 | 1 | 1 | 300 | 3 | 300 | 37.5 | 30 | 30 |
 
 ### 12.3 Techs
 
-40 techs.
+42 techs, with the numbers 1 to 40, 48 and 52.
+The numbers 41 to 47 and 49 to 51 are kept for the techs of sections 21.2 to 21.5, 21.9 and 21.10, which their packages add to this table: until then no kind can buy one, a plan that names one is rejected (R8.22 step 4), and its tech level in the battle state is 0 (section 6.5).
 A tech is bought for one unit kind and applies to every unit of that kind the player owns (domain rules 7 to 9).
 "Stat" techs change the kind's stats when units are created; "behaviour" techs change rules in battle.
 Multipliers are exact fractions (R6.10).
@@ -2692,11 +2752,11 @@ Every other tech has one level.
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `range_boost` | Range | stat | Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor, Echo, Seeder | Attack range +40. |
-| 2 | `armour_boost` | Armour | stat | every kind except Chaff | Armour +30. |
+| 2 | `armour_boost` | Armour | stat | every kind that can be bought except Chaff | Armour +30. |
 | 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +10 for the Sentinel and the Bruiser, +15 for the Artillery; the Berserker's becomes 12. |
-| 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery, Echo, Seeder | Maximum HP x 6/5. |
+| 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery, Echo, Seeder, Summoner | Maximum HP x 6/5. |
 | 5 | `overdrive` | Overdrive | stat | Chaff, Sentinel, Bruiser, Dragoon, Artillery, Shield | Move speed x 6/5. |
-| 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser, Echo | Damage x 23/20. |
+| 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser, Echo, Summoner | Damage x 23/20. |
 | 7 | `rapid_fire` | Rapid Fire | stat | Striker | Attacks per second +0.4. |
 | 8 | `frenzy` | Frenzy | stat | Chaff | Attacks per second +0.5. |
 | 9 | `stabilizer` | Stabilizer | stat | Sniper | Minimum range becomes 75. |
@@ -2731,8 +2791,11 @@ Every other tech has one level.
 | 38 | `wide_canisters` | Wide Canisters | stat | Seeder | Splash radius +10, so its ground is wider. |
 | 39 | `lingering_ground` | Lingering Ground | behaviour | Seeder | Its ground lasts 2 seconds longer (R17.18). |
 | 40 | `chaff_bay` | Chaff Bay | behaviour | Sentinel | When it dies, Chaff appear where it stood: 5, and more the higher its maximum HP (R8.10). |
+| 48 | `ranged_spawns` | Ranged Spawns | stat | Summoner | Its Thralls shoot: attack range 140. |
+| 52 | `soul_link` | Soul Link | behaviour | Summoner | Each of your Thralls and Necromancy copies has +5% HP, armour and damage for every other one of yours alive. |
 
 "Chaff Bay" was a working name (section 18.3) until treemom kept it, with its effect text (A213).
+The Summoner's techs for Armour, Hardened Frame and High-Caliber change its Thralls' stats too, and High-Caliber theirs only (R21.12, R21.13); Ranged Spawns changes the Thrall's row and nothing of the Summoner's (R21.15); Soul Link is R21.19.
 
 Techs available to each kind, in table order:
 
@@ -2753,6 +2816,7 @@ Techs available to each kind, in table order:
 | Interceptor | 6 | Range, Armour, Hardened Frame, High-Caliber, Dual Weapon, Flak Burst |
 | Echo | 6 | Range, Armour, Hardened Frame, High-Caliber, Slow Shells, Aftershock |
 | Seeder | 8 | Range, Armour, Hardened Frame, Incendiary Canisters, Cryo Canisters, Twin Launch, Wide Canisters, Lingering Ground |
+| Summoner | 5 | Armour, Hardened Frame, High-Caliber, Ranged Spawns, Soul Link |
 
 ### 12.4 Match, economy and rule constants
 
@@ -2805,6 +2869,9 @@ Every number below lives once and is read from there by rules and interface alik
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
 | Chaff Bay | 5 Chaff for a Sentinel with the maximum HP of its row of section 12.1 | R8.10 (A194, A213) |
+| Summoning | a Summoner summons one Thrall each 210 ticks | R21.14 (A216) |
+| A Thrall, where a rule reads a pack's numbers | unit value 15; tier 1; 30 experience x its level for its death | R21.13 (A216) |
+| Soul Link | + 1/20 of maximum HP, armour and damage for each other living spawn of the owner | R21.19 (A216) |
 | Least damage of a hit after armour | 1 | R8.12 (A127) |
 | Experience a pack's units give in all, at level 1 | 360 x the pack's tier: 360, 720, 1,080 | R17.8 (A149) |
 | Base experience threshold of a pack | 720 x the pack's tier: 720, 1,440, 2,160 | R17.10 (A149) |
@@ -2930,6 +2997,8 @@ These are the points at distance 10 at 0, 120 and 240 degrees (10 x 0.8660254 = 
 | 5 | (463,410, 463,410) | 10 | (-1,310,720, 0) | 15 | (-655,360, 1,135,117) | 20 | (1,135,117, -655,360) |
 
 463,410 is 10 / √2 = 7.07106781 as a raw value, and 1,135,117 is 20 x √3 / 2 = 17.3205081.
+
+**Summoning.** A Summoner's Thralls appear at its position plus an offset of the Chaff Bay table: offset number (`summoned` mod 20) + 1 for each, so its first Thrall takes offset 1 and its 21st offset 1 again (R21.14).
 
 ### 12.8 A match ledger
 
@@ -3253,6 +3322,8 @@ In the first milestone the game does not read these files when it runs; loading 
 Computed from the tables above with the arithmetic of section 6; each was recomputed independently of any game code.
 "Raw" is the fixed-point integer (value x 65,536).
 The nominal interval is 30 divided by the rate; the game uses the raw interval of section 8.5, which differs from it in the last digits where the rate is not exact in binary (Sentinel, Artillery, Sniper, Dragoon, Interceptor).
+The Summoner has no interval: its rate of 0 is never divided by (R21.12).
+The Thrall has no pack, so its unit value is the 15 of R21.13 and it has no pack HP; with Ranged Spawns its projectile moves 764,586 raw per tick, a Skirmisher's.
 
 | Kind | Attacks/s raw | Nominal interval, ticks | Interval raw | Move per tick raw | Projectile per tick raw | Damage per second | Unit value | Pack HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -3271,6 +3342,8 @@ The nominal interval is 30 divided by the rate; the game uses the raw interval o
 | Interceptor | 78,643 | 25 | 1,638,404 | 218,453 | 983,040 | 144 | 66 | 1,800 |
 | Echo | 65,536 | 30 | 1,966,080 | 163,840 | 546,133 | 280 | 200 | 1,800 |
 | Seeder | 16,384 | 120 | 7,864,320 | 152,917 | 546,133 (canister) | 0 | 100 | 1,800 |
+| Summoner | 0 | - | - | 131,072 | - (summon) | 0 | 300 | 1,200 |
+| Thrall | 65,536 | 30 | 1,966,080 | 283,989 | - | 45 | 15 | - |
 
 ### 12.14 The data against the domain rules
 
@@ -3281,14 +3354,14 @@ The numbers were recomputed by hand for this check (S7).
 | --- | --- |
 | 1. Player IDs are canonical | Slots 0 to 7 (R6.17); every message carries `from` (R7.4); the layouts key seats by slot (12.5) |
 | 2. Unit IDs unique, assigned by the owner | R6.19, R8.22: the slot is in the ID, no two packs hold the same counter at the same time (Q81), spawned units use a separate range |
-| 3. Exactly 15 kinds, one pack each | 12.1 has 15 rows; 12.2 has 15 rows, one per kind |
-| 4. Pack size = rows x columns | 12.2: 18, 12, 6, 1, 3, 2, 2, 3, 4, 3, 3, 1, 2, 2, 2; R8.23 creates exactly that many units |
+| 3. Sixteen kinds have a pack, and one, the Thrall, is spawned | 12.1 has 17 rows; 12.2 has 16 rows, one per kind that can be bought, and none for the Thrall (R21.13) |
+| 4. Pack size = rows x columns | 12.2: 18, 12, 6, 1, 3, 2, 2, 3, 4, 3, 3, 1, 2, 2, 2, 1; R8.23 creates exactly that many units |
 | 5. Tier = cost / 100, in 1 to 3 | 12.2: costs 100, 200, 300 only |
-| 6. Unit value = cost / size, rounded down | 12.2: 100/18 = 5, 100/12 = 8, 100/6 = 16, 100/1 = 100, 200/3 = 66, 200/2 = 100, 200/4 = 50, 200/1 = 200, 300/2 = 150 |
+| 6. Unit value = cost / size, rounded down | 12.2: 100/18 = 5, 100/12 = 8, 100/6 = 16, 100/1 = 100, 200/3 = 66, 200/2 = 100, 200/4 = 50, 200/1 = 200, 300/2 = 150, 300/1 = 300 |
 | 7. A tech lists its kinds; owned at most once per kind, or up to three times for a tech with levels | 12.3 "Applies to" and its list of the techs with levels; R8.22 step 4 |
 | 8. Tech cost = 200 + 200 x owned for that kind, each level counted | R8.22 step 4; example 14 of 8.13 |
 | 9. Stats = base stats with the owner's techs in purchase order | R8.1 |
-| 10. Melee means projectile "none", with projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0, and the only other kind with speed 0 is the Sniper, whose projectile is "instant" (ranged, R8.11); the Seeder's "canister" is ranged too, with speed 250 (R17.17); Artillery 150 < 400, Sniper 150 < 500 (75 with Stabilizer) |
+| 10. Melee means projectile "none", with projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0, and the only other kind with speed 0 is the Sniper, whose projectile is "instant" (ranged, R8.11); the Seeder's "canister" is ranged too, with speed 250 (R17.17); the Summoner's "summon" is ranged, attacks nothing and has speed 0 (R21.12); the Thrall, the sixth melee row, has speed 0, and 350 as a bullet's with Ranged Spawns (R21.15); Artillery 150 < 400, Sniper 150 < 500 (75 with Stabilizer) |
 | 11. HP between 0 and maximum; dead units never act | R8.12 (HP never below 0), R8.11 (Lifesteal capped), section 6.6 |
 | 12. Gold never negative; the match's gold per round x n, 200 x n to start, plus unspent | R8.20, R8.22 step 5; the ledger of 12.8 |
 | 13. LP starts at the match's starting life points, 3,000 to start, and only falls; out at 0 or below; all out in the same round is a draw | R8.20, R8.16 (LP is only ever subtracted), R8.30; example 17 of 8.13 |
@@ -3684,6 +3757,8 @@ The debug screens are in English only, are not in the text table, and are outsid
   Each of those effects is seen in its run: a delayed blast, poison, a burn, a ground that lies 180 ticks within 55 of its centre, its fire, which damages an enemy, and a freeze.
   The fourth milestone adds Chaff Bay to the small scenario `kinds-striker-vs-sentinel`: the player who fields its Sentinels owns Chaff Bay, the one tech owned in a `kinds` scenario, and loses Sentinels in the run, so the spawn is seen to fire, five `Spawned` events at a Sentinel's death (A194).
   `techs-sentinel`, whose player owns every tech of the Sentinel, owns Chaff Bay too, but loses no Sentinel.
+  The Summoner has its four as each kind has: `kinds-summoner-vs-striker`, `kinds-summoner-vs-sentinel`, `kinds-summoner-vs-ranger` and `techs-summoner`, in which Thralls are summoned, with Ranged Spawns and Soul Link in the last.
+  The scenarios written before it keep the fifteen kinds they had: `walls-1` to `walls-5`, `ffa-8` and `ffa4-1` field no Summoner, and the players of `duel-2000`, `ffa-5000` and `rr8-4000` own no tech of the Summoner (section 21.12), so each ends as it did, on the same tick with the same units.
   The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
   They are not committed (A144): `main`'s are the regression pins, worked out by CI on each system from `main` itself, and a pull request's digests are compared with them.
   They differ only when the pull request says it changes the simulation: its work file's `Sim: yes` or its log entry's `Compatibility` holding `sim` (`context/log/README.md`).
@@ -4320,7 +4395,7 @@ Clients of version 1 and 2 refuse each other as section 7.3 says.
 
 - **R16.10 The ban vote (Q248).** Each player still names up to the match's bans per player (R8.29).
   Count, for each kind, the players who named it.
-  Order the named kinds by that count, highest first; kinds with the same count are put in the order of a shuffle seeded from the match, the first 8 bytes of BLAKE3(`mgd/bans/1`, `match_id`) as a xoshiro256++ seed (R6.23), the 15 kinds of section 12.1 shuffled by Fisher-Yates from the last place down to place 1, drawing `next value % (i + 1)` for place i (no value is drawn for place 0).
+  Order the named kinds by that count, highest first; kinds with the same count are put in the order of a shuffle seeded from the match, the first 8 bytes of BLAKE3(`mgd/bans/1`, `match_id`) as a xoshiro256++ seed (R6.23), the 16 kinds of section 12.1 that can be bought, in table order, shuffled by Fisher-Yates from the last place down to place 1, drawing `next value % (i + 1)` for place i (no value is drawn for place 0).
   The first 4 kinds of that order, or all of them if fewer are named, are banned.
   In a duel the vote is not held: every named kind is banned, as before, up to 6 with 3 bans per player (A142).
   Section 12.4 gains "Most kinds banned in a match: 4".
@@ -6228,6 +6303,9 @@ treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% incre
 
 ### 21.7 The Summoner
 
+**Moved by package 76.** The two rows now live in section 12.1 with their derived values in section 12.13, the pack's row in section 12.2, the Summoner's techs in section 12.3, R21.12 and R21.13 in section 8.1, R21.14 in section 8.7 with its place in the tick in section 6.6, its fields in section 6.5 and R8.14, its numbers in section 12.4 and its offsets in section 12.7; a Thrall's level in R17.7, its experience in R17.8 and its unit value in R8.16; where this section and those differ, they hold.
+What a reinforcement card does for a Thrall (R20.19) is not built: the cards of section 20 were not merged when package 76 was built.
+
 treemom: "summoner (T3) -- creates some sort of spawned unit, with various playstyles deriving from techs. summoned unit should be a melee unit to start, with around 300 hp. summoned every 7 seconds (provisional number)", and "the summoner (which does not have an attack projectile of its own)".
 
 A sixteenth kind that can be bought, number 15, after the Seeder, and with it a kind that cannot: the unit it summons, the **Thrall**, number 16 ("Thrall" is a working name; only the text table and this section change with it).
@@ -6269,6 +6347,8 @@ The Summoner's row of section 12.2; the Thrall has none:
   Armour and Hardened Frame change both the Summoner and its Thralls; High-Caliber changes the Thralls only, 15% more of 0 being 0.
 
 ### 21.8 Ranged Spawns
+
+**Moved by package 76.** The tech's row now lives in section 12.3, its change in the table of R8.1, and R21.15 in section 8.1; where this section and those differ, they hold.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
@@ -6316,6 +6396,8 @@ The Summoner's row of section 12.2; the Thrall has none:
 
 ### 21.11 Soul Link
 
+**Moved by package 76.** The tech's row now lives in section 12.3, R21.19 in section 8.1, `copied` and `spawns` in section 6.5 and its fraction in section 12.4; where this section and those differ, they hold.
+
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 52 | `soul_link` | Soul Link | behaviour | Summoner | Each of your Thralls and Necromancy copies has +5% HP, armour and damage for every other one of yours alive. |
@@ -6332,6 +6414,9 @@ The Summoner's row of section 12.2; the Thrall has none:
   A Berserker copy that falls under Undying is still a living spawn.
 
 ### 21.12 What the Summoner changes elsewhere
+
+**Moved by package 76.** The kinds a plan and a ban can name now live in sections 7.2, 8.9 (R8.22), 8.10 and 16.4 (R16.10), the kinds of the battle state, the 52 tech levels, `summon_ticks`, `summoned`, `copied` and `spawns` in section 6.5, the largest round plan in section 9.3 (206 purchases until package 77 adds its three techs), domain rule 3 in section 12.14 and `context/domain.md`, and the Summoner's golden scenarios in section 13.8; where this section and those differ, they hold.
+The screens, the looks, the guide, the AI and the benchmark scenario below are packages 78 and 79's.
 
 - **Kinds.** "The 15 kinds" reads "the 16 kinds that can be bought" wherever a rule lists what a player can buy, ban or be shown (sections 7.2, 8.10, 8.12, 10.4, 10.5, 10.15, 12.2, 12.16), and a `kind` field of the battle state allows 0 to 16; a plan, a ban and a card may name 0 to 15 only.
   Domain rule 3 (`context/domain.md`) becomes: sixteen kinds have a pack, and one, the Thrall, is spawned.
