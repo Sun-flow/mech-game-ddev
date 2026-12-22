@@ -196,6 +196,7 @@ const INTERFACE: &[Key<Settings>] = keys! {
     "health_bars" => interface.health_bars, "# \"always\", \"damaged\", \"never\"";
     "damage_numbers" => interface.damage_numbers;
     "timer_alert" => interface.timer_alert, "# the large countdown for a timer's last 15 seconds";
+    "tutorial_seen" => interface.tutorial_seen, "# the main menu no longer offers the tutorial";
 };
 
 const NETWORK: &[Key<Settings>] = keys! {

@@ -166,6 +166,10 @@ pub struct InterfaceSettings {
     /// `timer_alert`; default on: the large countdown for a timer's last
     /// 15 seconds (SPECS.md section 10.1, "The timer alert").
     pub timer_alert: bool,
+    /// `tutorial_seen`; default off: the main menu no longer offers the
+    /// tutorial (SPECS.md sections 10.2 and 10.17). Not on the Settings
+    /// screen: the main menu and the tutorial set it.
+    pub tutorial_seen: bool,
 }
 
 /// `interface.team_patterns`.
@@ -326,6 +330,7 @@ impl Default for Settings {
                 health_bars: HealthBars::Impaired,
                 damage_numbers: false,
                 timer_alert: true,
+                tutorial_seen: false,
             },
             network: NetworkSettings {
                 display_name: String::new(),

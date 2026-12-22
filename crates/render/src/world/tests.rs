@@ -117,6 +117,7 @@ pub(super) fn settings() -> InterfaceSettings {
         health_bars: HealthBars::Impaired,
         damage_numbers: false,
         timer_alert: true,
+        tutorial_seen: false,
     }
 }
 

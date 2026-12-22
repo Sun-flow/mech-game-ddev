@@ -55,6 +55,7 @@ fn the_defaults_are_those_of_the_spec() {
     assert_eq!(interface.health_bars, HealthBars::Impaired);
     assert!(!interface.damage_numbers);
     assert!(interface.timer_alert);
+    assert!(!interface.tutorial_seen);
     assert_eq!(settings.network.display_name, "");
     assert_eq!(settings.network.relay, "");
     let logging = &settings.logging;
