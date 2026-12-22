@@ -735,7 +735,7 @@ mod tests {
     }
 
     #[test]
-    fn r6_26_a_player_is_slot_team_180_stats_and_15_times_40_tech_levels() {
+    fn r6_26_a_player_is_slot_team_180_stats_and_15_times_47_tech_levels() {
         let mut state = bare_state();
         let mut p = player(4, 5);
         // Give every stat and every tech level of every kind a value of its
@@ -772,11 +772,11 @@ mod tests {
         }
         // One byte per tech, in table order, kind after kind; no count.
         for kind in 0u8..15 {
-            for tech in 0u8..40 {
+            for tech in 0u8..47 {
                 players.push(level_of(kind, tech));
             }
         }
-        assert_eq!(players.len(), 4 + 2 + 15 * 12 * 4 + 15 * 40);
+        assert_eq!(players.len(), 4 + 2 + 15 * 12 * 4 + 15 * 47);
 
         let mut expected = bare_state_bytes();
         let at = 11 + 4 + 32 + 4 + 32 + 8 + 4;
@@ -879,9 +879,9 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            119 + 2 * 1_322 + 2 * 110 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
+            119 + 2 * 1_427 + 2 * 110 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
         );
-        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_322 + 4;
+        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_427 + 4;
         assert_eq!(bytes[units_at..units_at + 110], unit_bytes(&state.units[0]));
         assert_eq!(
             bytes[units_at + 110..units_at + 220],
