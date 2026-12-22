@@ -723,6 +723,9 @@ mod tests {
             haste_ticks: 0,
             bulk_used: false,
             bulk_ticks: 0,
+            attacked: false,
+            shield_hp: Fx::ZERO,
+            unhit_ticks: 0,
             route_left: 0,
             route_offset: Vec2::ZERO,
         };

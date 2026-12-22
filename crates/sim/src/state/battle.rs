@@ -4,7 +4,7 @@
 //! of them must be added to the canonical bytes too; a test fails
 //! otherwise (HR9).
 
-use crate::data::{ProjectileKind, Tech, UnitKind, Wall, rule_constants};
+use crate::data::{Card, ProjectileKind, Tech, UnitKind, Wall, rule_constants};
 use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
 use crate::rules::PlannedBeacon;
 
@@ -68,8 +68,23 @@ pub struct BattlePlayer {
     /// stats at level 1: the rows follow from the match's inputs as `stats`
     /// does, and are in no canonical bytes and no digest.
     pub levelled: Vec<LevelledStats>,
+    /// The cards the player holds, in the order taken (R20.7, R20.19).
+    pub cards: Vec<BattleCard>,
     /// The player's beacon of the round (R20.25), or none.
     pub beacon: Option<PlannedBeacon>,
+}
+
+/// One card a player holds, as the battle's header keeps it (section 6.5):
+/// what the rules of a battle read of a held card. The round it was taken
+/// in and whether it is used up are not the battle's to know.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct BattleCard {
+    /// The card.
+    pub card: Card,
+    /// The kind it is held with (R20.7); `None` is 255 in the bytes.
+    pub kind: Option<UnitKind>,
+    /// The tech chosen with it (R20.7); `None` is 255 in the bytes.
+    pub tech: Option<Tech>,
 }
 
 /// R17.7: the effective stats of one kind at one level above 1, for one
@@ -249,6 +264,12 @@ pub struct Unit {
     pub bulk_used: bool,
     /// Remaining ticks of being bulked up (R21.10).
     pub bulk_ticks: u16,
+    /// Whether it has made an attack in step 6 (R20.21, Opening Volley).
+    pub attacked: bool,
+    /// What is left of its shield (R20.21, Deployment Shields).
+    pub shield_hp: Fx,
+    /// Ticks since damage last reached it (R20.21, Field Repairs).
+    pub unhit_ticks: u16,
     /// The points of its beacon's path it has still to reach: 2, 1 or 0
     /// (R20.25); 0 for a unit that follows no beacon.
     pub route_left: u8,
@@ -377,6 +398,9 @@ impl Unit {
             haste_ticks: 0,
             bulk_used: false,
             bulk_ticks: 0,
+            attacked: false,
+            shield_hp: Fx::ZERO,
+            unhit_ticks: 0,
             route_left: 0,
             route_offset: Vec2::ZERO,
         }
@@ -518,6 +542,11 @@ pub(crate) fn teams_left(mut teams: impl Iterator<Item = TeamId>) -> TeamsLeft {
 }
 
 impl BattlePlayer {
+    /// Whether the player holds `card`, with any kind.
+    pub fn holds_card(&self, card: Card) -> bool {
+        self.cards.iter().any(|held| held.card == card)
+    }
+
     /// R17.7: the player's effective stats of `kind` at `level`: the
     /// header's at level 1, and the row of `levelled` above it. A level
     /// without a row reads as level 1.
@@ -607,6 +636,13 @@ impl BattleState {
             .is_some_and(|player| player.techs[kind as usize].has(tech))
     }
 
+    /// Whether the player in `slot` holds `card`: the question every rule
+    /// that a card switches on asks.
+    pub fn holds_card(&self, slot: Slot, card: Card) -> bool {
+        self.player(slot)
+            .is_some_and(|player| player.holds_card(card))
+    }
+
     /// Whether `unit`'s owner has `tech` for the unit's own kind: the
     /// question every rule that a tech switches on asks about a unit.
     pub(crate) fn unit_has_tech(&self, unit: &Unit, tech: Tech) -> bool {
@@ -618,7 +654,7 @@ impl BattleState {
 mod tests {
     use super::*;
     use crate::state::{effective_stats, tech_levels};
-    use crate::testing::{SLOT_1, battle_of, point, unit_on_team};
+    use crate::testing::{SLOT_1, battle_of, give_cards, point, unit_on_team};
 
     #[test]
     fn section_6_5_the_tech_levels_hold_one_level_per_tech_in_table_order() {
@@ -690,6 +726,27 @@ mod tests {
         assert_eq!(state.player(Slot(2)).map(|p| p.team), Some(TeamId(0)));
         assert!(state.player(Slot(0)).is_none());
         assert!(state.player(Slot(1)).is_none());
+    }
+
+    #[test]
+    fn r20_19_a_player_holds_the_cards_of_the_header_and_no_other_player_does() {
+        let mut state = battle_of(&[0, 1], Vec::new(), Vec::new());
+        give_cards(&mut state, 1, &[Card::LastStand]);
+        give_cards(&mut state, 1, &[Card::Munitions]);
+        assert_eq!(
+            state.players[1].cards,
+            [Card::LastStand, Card::Munitions].map(|card| BattleCard {
+                card,
+                kind: None,
+                tech: None,
+            })
+        );
+        assert!(state.holds_card(Slot(1), Card::LastStand));
+        assert!(state.holds_card(Slot(1), Card::Munitions));
+        assert!(!state.holds_card(Slot(1), Card::Adrenaline));
+        assert!(!state.holds_card(Slot(0), Card::LastStand));
+        // No player sits there.
+        assert!(!state.holds_card(Slot(4), Card::LastStand));
     }
 
     #[test]

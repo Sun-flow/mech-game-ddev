@@ -13,6 +13,7 @@ mod grid;
 mod stats;
 mod tick;
 
+pub use battle::BattleCard;
 pub use battle::BattlePlayer;
 pub use battle::BattleState;
 pub use battle::DelayedBlast;

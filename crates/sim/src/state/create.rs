@@ -1,8 +1,8 @@
 //! Creating a battle (SPECS.md rules R8.14 and R8.23).
 
 use super::{
-    BattlePlayer, BattleState, LevelledStats, Unit, effective_stats, effective_stats_at_level,
-    tech_levels, techs_of_kind,
+    BattleCard, BattlePlayer, BattleState, LevelledStats, Unit, effective_stats,
+    effective_stats_at_level, tech_levels, techs_of_kind,
 };
 use crate::data::{UnitKind, layout, pack, rule_constants, wall_layout};
 use crate::field::build_fields;
@@ -11,7 +11,7 @@ use crate::rules::{MatchState, PlacedPack, PlannedBeacon, PlayerState};
 
 /// R8.14: creates the battle state from the match state (the layout, the
 /// wall layout in use, and the slot, team, placed packs from every round so
-/// far and techs of every player who is not out) and the round seed. Every
+/// far, techs and held cards of every player who is not out) and the round seed. Every
 /// placed pack's units are created at the positions of R8.23 with the IDs of
 /// R8.22; the unit list is sorted by ID; the generator is seeded (R6.23);
 /// every team's distance field is built; `tick` is 0.
@@ -66,7 +66,7 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
 /// The header's item for one player: the effective stats (R8.1) and the tech
 /// levels of each kind, from the techs the player owns for it; and, outside
 /// the header, the stats of each kind and level above 1 that the player's
-/// packs have (R17.7).
+/// packs have (R17.7). The cards held close the header's item (R20.19).
 fn battle_player(player: &PlayerState) -> BattlePlayer {
     let techs = UnitKind::ALL.map(|kind| techs_of_kind(&player.techs, kind));
     let mut levels: Vec<(UnitKind, u8)> = player
@@ -88,6 +88,15 @@ fn battle_player(player: &PlayerState) -> BattlePlayer {
                 kind,
                 level,
                 stats: effective_stats_at_level(kind, &techs[kind as usize], level),
+            })
+            .collect(),
+        cards: player
+            .cards
+            .iter()
+            .map(|held| BattleCard {
+                card: held.card,
+                kind: held.kind,
+                tech: held.tech,
             })
             .collect(),
         beacon: player.beacon,
@@ -172,10 +181,10 @@ pub fn pack_unit_positions(kind: UnitKind, centre: Vec2, rotated: bool) -> Vec<V
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{LayoutId, Tech, Wall, WallLayoutId, pack, unit_stats};
+    use crate::data::{Card, LayoutId, Tech, Wall, WallLayoutId, pack, unit_stats};
     use crate::field::field_size;
     use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId};
-    use crate::rules::{OwnedTech, PlacedPack, PlayerState};
+    use crate::rules::{HeldCard, OwnedTech, PlacedPack, PlayerState};
     use crate::state::{effective_stats, tech_levels};
     use crate::testing::{SLOT_1, point};
 
@@ -392,6 +401,53 @@ mod tests {
         );
         assert!(state.projectiles.is_empty());
         assert_ne!(create_battle(&two_armies(), 2).rng, state.rng);
+    }
+
+    #[test]
+    fn r20_19_each_player_carries_the_cards_held_in_the_order_taken() {
+        let held = |card, kind, tech, round| HeldCard {
+            card,
+            kind,
+            tech,
+            round,
+            used: false,
+        };
+        let mut armies = two_armies();
+        // A card with no effect in battle is carried too, and a repeatable
+        // one once for each time it was taken.
+        armies.players[1].cards = vec![
+            held(Card::ExtraDeployment, None, None, 3),
+            held(Card::Improved, Some(UnitKind::Ranger), None, 4),
+            held(
+                Card::CrossTraining,
+                Some(UnitKind::Chaff),
+                Some(Tech::Overdrive),
+                5,
+            ),
+            held(Card::ExtraDeployment, None, None, 6),
+        ];
+
+        let state = create_battle(&armies, 1);
+
+        let carried = |card, kind, tech| BattleCard { card, kind, tech };
+        assert!(state.players[0].cards.is_empty());
+        assert_eq!(
+            state.players[1].cards,
+            [
+                carried(Card::ExtraDeployment, None, None),
+                carried(Card::Improved, Some(UnitKind::Ranger), None),
+                carried(
+                    Card::CrossTraining,
+                    Some(UnitKind::Chaff),
+                    Some(Tech::Overdrive)
+                ),
+                carried(Card::ExtraDeployment, None, None),
+            ]
+        );
+        assert!(state.holds_card(Slot(1), Card::Improved));
+        assert!(!state.holds_card(Slot(0), Card::Improved));
+        assert!(!state.holds_card(Slot(1), Card::Reinforced));
+        assert!(!state.holds_card(Slot(4), Card::Improved));
     }
 
     #[test]

@@ -8,8 +8,8 @@
 //! is written too (HR9).
 
 use super::{
-    BattlePlayer, BattleState, DelayedBlast, DistanceField, EffectiveStats, FieldCell, Ground,
-    Projectile, TechLevels, Unit,
+    BattleCard, BattlePlayer, BattleState, DelayedBlast, DistanceField, EffectiveStats, FieldCell,
+    Ground, Projectile, TechLevels, Unit,
 };
 use crate::data::Wall;
 use crate::num::{Fx, Rng, Vec2};
@@ -110,6 +110,9 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         haste_ticks,
         bulk_used,
         bulk_ticks,
+        attacked,
+        shield_hp,
+        unhit_ticks,
         route_left,
         route_offset,
     } = unit;
@@ -153,6 +156,9 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     put_u16(out, *haste_ticks);
     out.push(u8::from(*bulk_used));
     put_u16(out, *bulk_ticks);
+    out.push(u8::from(*attacked));
+    put_fx(out, *shield_hp);
+    put_u16(out, *unhit_ticks);
     out.push(*route_left);
     put_vec2(out, *route_offset);
 }
@@ -255,8 +261,8 @@ fn write_wall_bytes(wall: &Wall, out: &mut Vec<u8>) {
 /// A player of the header: slot, team, the effective stats of each of the 15
 /// kinds, then the tech levels of each of the 15 kinds: one byte per tech of
 /// section 12.3 in table order. Each of these groups has a size the rules
-/// fix, so none has a count. Then the player's beacon, a list of at most
-/// one.
+/// fix, so none has a count. The cards held follow, a counted list, and
+/// then the player's beacon, a list of at most one.
 fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
     let BattlePlayer {
         slot,
@@ -266,6 +272,7 @@ fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
         // Not a field of section 6.5: the header keeps the stats at level
         // 1 (R17.7).
         levelled: _,
+        cards,
         beacon,
     } = player;
     out.push(slot.0);
@@ -276,7 +283,20 @@ fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
     for TechLevels(levels) in techs {
         out.extend_from_slice(levels);
     }
+    put_list(out, cards, write_card_bytes);
     put_list(out, beacon.as_slice(), write_beacon_bytes);
+}
+
+/// The number that stands for "none" where a held card has no kind or no
+/// tech (R20.7).
+const NO_CHOICE: u8 = 255;
+
+/// A card held: its number, its kind and its tech, 255 for none.
+fn write_card_bytes(held: &BattleCard, out: &mut Vec<u8>) {
+    let BattleCard { card, kind, tech } = held;
+    out.push(card.number());
+    out.push(kind.map_or(NO_CHOICE, |kind| kind as u8));
+    out.push(tech.map_or(NO_CHOICE, |tech| tech as u8));
 }
 
 /// A player's beacon (R20.25): the circle's centre, the bend and the end.
@@ -366,7 +386,7 @@ fn put_vec2(out: &mut Vec<u8>, value: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{ProjectileKind, Tech, UnitKind, Wall};
+    use crate::data::{Card, ProjectileKind, Tech, UnitKind, Wall};
     use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
     use crate::state::{DelayedBlast, DistanceField, FieldCell, Ground};
     use crate::testing::{battle_of, player, point, unit_on_team};
@@ -423,10 +443,13 @@ mod tests {
             haste_ticks: 0x393A,
             bulk_used: true,
             bulk_ticks: 0x3B3C,
-            route_left: 0x3D,
+            attacked: true,
+            shield_hp: Fx::from_raw(0x3D3E_3F40),
+            unhit_ticks: 0x4142,
+            route_left: 0x43,
             route_offset: Vec2 {
-                x: Fx::from_raw(0x3E3F_4041),
-                y: Fx::from_raw(0x4243_4445),
+                x: Fx::from_raw(0x4445_4647),
+                y: Fx::from_raw(0x4849_4A4B),
             },
         }
     }
@@ -478,8 +501,11 @@ mod tests {
         b.extend([0x3A, 0x39]); // 38 haste_ticks, u16
         b.push(1); // 39 bulk_used, u8
         b.extend([0x3C, 0x3B]); // 40 bulk_ticks, u16
-        b.push(0x3D); // 41 route_left, u8
-        b.extend([0x41, 0x40, 0x3F, 0x3E, 0x45, 0x44, 0x43, 0x42]); // 42 route_offset
+        b.push(1); // 41 attacked, u8
+        b.extend([0x40, 0x3F, 0x3E, 0x3D]); // 42 shield_hp
+        b.extend([0x42, 0x41]); // 43 unhit_ticks, u16
+        b.push(0x43); // 44 route_left, u8
+        b.extend([0x47, 0x46, 0x45, 0x44, 0x4B, 0x4A, 0x49, 0x48]); // 45 route_offset
         b
     }
 
@@ -677,8 +703,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        // 130 with no damagers, and 4 for each of the two.
-        assert_eq!(bytes.len(), 130 + 2 * 4);
+        // 137 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 137 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -799,7 +825,7 @@ mod tests {
     }
 
     #[test]
-    fn r6_26_a_player_is_slot_team_180_stats_15_times_47_tech_levels_and_a_beacon() {
+    fn r6_26_a_player_is_slot_team_180_stats_15_times_47_tech_levels_the_cards_held_and_a_beacon() {
         let mut state = bare_state();
         let mut p = player(4, 5);
         // Give every stat and every tech level of every kind a value of its
@@ -826,6 +852,23 @@ mod tests {
                 *level = level_of(kind, tech);
             }
         }
+        p.cards = vec![
+            BattleCard {
+                card: Card::Improved,
+                kind: Some(UnitKind::Ranger),
+                tech: None,
+            },
+            BattleCard {
+                card: Card::Mastery,
+                kind: Some(UnitKind::Striker),
+                tech: Some(Tech::RangeBoost),
+            },
+            BattleCard {
+                card: Card::HardenedArmy,
+                kind: None,
+                tech: None,
+            },
+        ];
         state.players = vec![p.clone()];
 
         let mut players = vec![1, 0, 0, 0, 4, 5];
@@ -840,10 +883,13 @@ mod tests {
                 players.push(level_of(kind, tech));
             }
         }
+        assert_eq!(players.len(), 4 + 2 + 15 * 12 * 4 + 15 * 47);
+        // The cards held: a count, then card, kind and tech, 255 for none.
+        players.extend([3, 0, 0, 0]);
+        players.extend([16, 2, 255, 72, 0, 1, 44, 255, 255]);
         // No beacon: a list of none.
         let mut with_beacon = players.clone();
         players.extend([0, 0, 0, 0]);
-        assert_eq!(players.len(), 4 + 2 + 15 * 12 * 4 + 15 * 47 + 4);
 
         let mut expected = bare_state_bytes();
         let at = 11 + 4 + 32 + 4 + 32 + 8 + 4;
@@ -957,24 +1003,24 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            119 + 2 * 1_431 + 2 * 130 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
+            119 + 2 * 1_435 + 2 * 137 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
         );
-        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_431 + 4;
-        assert_eq!(bytes[units_at..units_at + 130], unit_bytes(&state.units[0]));
+        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_435 + 4;
+        assert_eq!(bytes[units_at..units_at + 137], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 130..units_at + 260],
+            bytes[units_at + 137..units_at + 274],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 264..units_at + 264 + 56],
+            bytes[units_at + 278..units_at + 278 + 56],
             projectile_bytes(&state.projectiles[0])
         );
         assert_eq!(
-            bytes[units_at + 324..units_at + 324 + 24],
+            bytes[units_at + 338..units_at + 338 + 24],
             blast_bytes(&state.delayed_blasts[0])
         );
         assert_eq!(
-            bytes[units_at + 352..units_at + 352 + 23],
+            bytes[units_at + 366..units_at + 366 + 23],
             ground_bytes(&state.grounds[0])
         );
     }
@@ -987,7 +1033,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 44] = [
+        let changes: [fn(&mut Unit); 47] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -1029,6 +1075,9 @@ mod tests {
             |u| u.haste_ticks += 1,
             |u| u.bulk_used = !u.bulk_used,
             |u| u.bulk_ticks += 1,
+            |u| u.attacked = !u.attacked,
+            |u| u.shield_hp += Fx::from_raw(1),
+            |u| u.unhit_ticks += 1,
             |u| u.route_left -= 1,
             |u| u.route_offset.x += Fx::from_raw(1),
             |u| u.route_offset.y += Fx::from_raw(1),
@@ -1144,6 +1193,11 @@ mod tests {
                 half_height: Fx::from_int(4),
             });
             state.players.push(player(0, 0));
+            state.players[0].cards.push(BattleCard {
+                card: Card::Improved,
+                kind: Some(UnitKind::Ranger),
+                tech: None,
+            });
             state.units.push(sample_unit());
             state.projectiles.push(sample_projectile());
             state.delayed_blasts.push(sample_blast());
@@ -1157,7 +1211,7 @@ mod tests {
             });
             state
         };
-        let changes: [fn(&mut BattleState); 31] = [
+        let changes: [fn(&mut BattleState); 35] = [
             |s| s.tick += 1,
             |s| s.rng.s[0] += 1,
             |s| s.rng.s[3] -= 1,
@@ -1177,6 +1231,10 @@ mod tests {
             |s| s.players[0].stats[14].barrier_hp += Fx::from_raw(1),
             |s| s.players[0].techs[0].0[0] += 1,
             |s| s.players[0].techs[14].0[38] += 1,
+            |s| s.players[0].cards[0].card = Card::Reinforced,
+            |s| s.players[0].cards[0].kind = None,
+            |s| s.players[0].cards[0].tech = Some(Tech::RangeBoost),
+            |s| s.players[0].cards.clear(),
             |s| s.players[0].beacon = Some(sample_beacon()),
             |s| s.units[0].kills += 1,
             |s| s.units.clear(),

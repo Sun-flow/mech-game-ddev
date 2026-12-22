@@ -102,6 +102,7 @@ pub use rules::SellFault;
 pub use rules::StatTotals;
 pub use rules::TechFault;
 pub use scenario::Scenario;
+pub use state::BattleCard;
 pub use state::BattleEvent;
 pub use state::BattlePlayer;
 pub use state::BattleState;
