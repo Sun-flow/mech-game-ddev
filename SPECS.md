@@ -1841,7 +1841,7 @@ Escape does nothing on the main menu when no panel is open.
 | --- | --- | --- |
 | Leave | Escape, then confirm ("Leave the lobby?", also against the AI; for the host of an online lobby: "Close the lobby? The other player returns to the main menu."; Q115) | The main menu; if the host leaves, the lobby closes for everyone |
 | Copy | Enter | Copies the invite to the clipboard; nothing is copied before it is pressed (Q113) |
-| Match settings | Tab to each; Left and Right or Space change it: Left and Right each flip Draft/ban and Last player timer, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it. On Mode and Terrain walls a click on the bar, Enter or Space opens a list of every value under it, the current one marked: Up and Down move in it, Enter, Space or a click chooses, Escape or a click outside closes it; their two arrows and Left and Right still go round the values (A215) | Sent to all players at once |
+| Match settings | Tab to each; Left and Right or Space change it (Space opens a list on Mode and Terrain walls, below): Left and Right each flip Draft/ban and Last player timer, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it. On Mode and Terrain walls a click on the bar, Enter or Space opens a list of every value under it, the current one marked: Up and Down move in it, Enter, Space or a click chooses, Escape or a click outside closes it; their two arrows and Left and Right still go round the values (A216) | Sent to all players at once |
 | An AI seat's level | Tab to each, in seat order, where the seat stands in the seat list; Left and Right or Space or a click go round Easy, Medium, Hard, from Hard back to Easy | Sent to all players at once; no READY clears; the settings file keeps the level as `ai_level` (section 12.11) |
 | More settings | Enter or Space | Opens or closes the fold, for this player only |
 | Own name | type; Enter, or moving focus away, saves; Escape puts the name back | Changes this player's name, for everyone; saved in the settings file (A190) |
@@ -5588,8 +5588,9 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
   - `beacon`: a list of at most one beacon (R20.25), each three points as x, y (`Fx`): the circle's centre, the bend and the end.
   It is exchanged, committed and revealed like the rest of the plan, so opponents learn a player's card when the plans are revealed and see every held card from then on.
   A card that asks for a choice enters the draft only when its choice is complete; until then the draft holds a skip.
-  The draft also remembers whether the player clicked Skip, which is not part of the plan: until they did, the 50 gold of the skip is left out of the gold the Build screen shows and lets them spend (A214; treemom, P71.3).
+  The draft also remembers whether the player clicked Skip, which is not part of the plan: until they did, the 50 gold of the skip is left out of the gold the Build screen shows and lets them spend (A215; treemom, P71.3).
   Locking in without having clicked it is a skip all the same (R20.6), and its 50 gold is then the player's.
+  Marking and unmarking Skip are steps of Undo like taking a card, and choosing a card unmarks it at once, also while the card still waits for its choice.
   Prices and `paid` follow from the plan as it stands: taking, changing or dropping a card prices every pack, tech and level of the draft again (R20.16).
   Taking a card, changing it and going back to a skip are edits of R8.25: each is refused when it would leave the plan invalid (a card dropped while a fourth pack bought on its extra deployment stands), is explained when the player tries it, and is undone by Undo like any other.
   In a round with no offer, and with the setting off, every one of these fields must be empty or hold its "none" value; `card` 0 is then not a skip and gives no gold.
@@ -5892,8 +5893,9 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
 
 - **The offer (Build screen, section 10.5).** When a build phase with an offer opens, a panel lies over the top of the field, under the top bar: the heading "Reinforcements", the four cards in a row and the button "Skip · +50".
   It is an overlay and never resizes the field.
-  It lies at the top in every mode, over the other players' packs, until it is folded (A214; treemom, P71.1).
-  In a match of more than two players it covers the folded standings (section 16.8), and its tab stands to their right.
+  It lies at the top in every mode, over the other players' packs, until it is folded (A215; treemom, P71.1).
+  In a match of more than two players it covers the folded standings (section 16.8), and its tab stands to the right of the standings list, folded or open.
+  While the panel is open the timer alert (section 10.1) shows below it.
   A card shows its name (with its kind for a template or a variant, and the kind's shape), its category, its cost as a bare number or "Free", and its text.
   Nothing is marked when it opens.
   Clicking a card takes it; clicking Skip marks Skip and adds its 50 to the Gold shown (R20.8); clicking what is marked unmarks it, which leaves nothing chosen.
@@ -5901,28 +5903,30 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   A card the player cannot afford is faded and says why only when tried (section 10.1).
   A card that asks for a choice then asks for it in a line under the row, as "Choose a tier 2 kind" with the kinds' tiles, or "Choose a pack" with a click on the field.
   The packs that can be chosen have a dashed outline, and the choice names its effect at the pointer, as "Strikers: level 1 to 2".
-  The panel folds to a tab that names the card taken, or "Skip · +50", or "Choose a card" while nothing is chosen, and opens again with a click or `build.cards`; it folds by itself at the first purchase after a choice.
+  The panel folds to a tab that names the card taken, or "Skip · +50", or "Choose a card" while nothing is chosen, and opens again with a click or `build.cards` (C by default); it folds by itself at the first purchase after a choice.
   Arrow keys move between the cards and Skip; Space or Enter takes; Escape folds the panel.
   After Lock in the panel shows the choice and nothing in it can be changed.
 - **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved and sold like a pack of this round.
 - **Refund and Sell.** The info box of a pack, a tech or a level bought this round has "Refund · N" where it had Sell, with what was paid, and `build.sell` becomes `build.refund`.
   Dragging a pack bought this round back onto the shop refunds it too.
   The info box of any pack of the player's has "Sell · N" with its `paid` while a sell is left, and the top bar shows the sells left as "Sell 1/1"; with none left the button is faded and says why when tried.
-  A button "Sell" floats over the field too, at the middle of its foot, with the sells left (A214; treemom: "sell should have a button on the battlefield window (HUD style) that, when clicked, allows you to select a unit to sell by clicking on it. When you click the sell button, unit values should show up above packs").
-  Pressed, it stays pressed, every pack of the player's shows its `paid` in gold above its label, and a click on one of them sells it; the button is released by the last sell, by a click on it, by Escape or by Lock in.
-  `build.sell_pack` (X by default, a new action of section 12.10; P71.6) sells the selected pack, and with none selected presses or releases the button; while it is pressed, `build.next_pack` and `build.previous_pack` step through the player's packs and Enter sells the one stepped to.
+  A button "Sell" floats over the field too, at the middle of its foot, with the sells left (A215; treemom: "sell should have a button on the battlefield window (HUD style) that, when clicked, allows you to select a unit to sell by clicking on it. When you click the sell button, unit values should show up above packs").
+  Pressing it clears the selection, moves the focus to the field and leaves the button pressed: every pack of the player's shows its `paid` in gold above its label, or beside it where a neighbouring pack is in the way, and a click on one of them sells it; the button is released by the last sell, by a click on it, by Escape or by Lock in.
+  `build.sell_pack` (X by default, a new action of section 12.10; P71.6) sells the selected pack, and with none selected presses or releases the button; while it is pressed the key only releases it, `build.next_pack` and `build.previous_pack` step through the player's own packs without selecting them, and Enter sells the one stepped to.
 - **Moves and beacons.** With a move left, a pack of an earlier round can be grabbed and turned as one of this round; with a beacon, the button "Beacon" in the top bar starts drawing: a click sets the circle, a second the bend, a third the end, and Escape drops the last point.
-  Along the path, from the circle on, a see-through band as wide as the circle shows where the units will walk (A214; treemom: "show a transparent width indicator around the line the radius of the beacon, to show where units will actually travel"); a label at the circle counts the units that follow.
+  Along the path, from the circle on, a see-through band as wide as the circle shows where the units will walk (A215; treemom: "show a transparent width indicator around the line the radius of the beacon, to show where units will actually travel"); a label at the circle counts the units that follow.
   The top bar shows the moves left as "Move 1/1"; a moved pack leaves its old place as a dashed outline until Lock in.
 - **Held cards.** Each player's cards show as a row of small tiles beside their name, on the Build, Battle and Round result screens, in the order taken; hovering or focusing a tile opens the card with the round it was taken in.
-  A tile shows the icon of the card's category, and before it the kind's shape for a card about one kind (A214; treemom, P71.2).
+  A tile shows the icon of the card's category, and before it the kind's shape for a card about one kind (A215; treemom, P71.2).
   A row holds the newest eight; a tile before them, as "+4", counts the rest and opens the list of all the player's cards (P71.4).
-  In a match of more than two players the rows are in the standings list, which starts folded on the Build screen as before (P71.5), and each player also has a "Reinforcements" icon with the number of their cards: beside their name in a free-for-all's top bar, and in a round robin beside the local player's and the opponent's.
+  In a match of more than two players the rows are in the standings list, which starts folded on the Build screen as before (P71.5), and each player also has a "Reinforcements" icon with the number of their cards: beside their name in a free-for-all's top bar, and in a round robin beside the local player's and the opponent's, and on every row of the standings list.
   Hovering or focusing the icon opens the list of that player's cards, each with its icon, name, text, cost and round (treemom: "I'd like to be able to hover over an icon for each player indicating "reinforcements" that, when hovered, will show a list of the reinforcements and their descriptions").
   An info box's stats are those after cards, and its tech row gains the kind's variant, when held, as a tile.
-- **Statistics.** The spending shares of the Round result and Game over screens count the gold spent on cards as a part of its own, named "Reinforcements", and the gold from skips and cards as income, "From reinforcements: +N" (A214; treemom: "call them "Reinforcements"").
+  Where the top bar has no room (section 10.13), a duel's rows give way to the same icon, and then the counts of sells and moves are left out, as the Sell button shows its own.
+  In the order of Tab, the Beacon button, then each player's row or icon as one group, come after the Units guide's icon.
+- **Statistics.** The spending shares of the Round result and Game over screens count the gold spent on cards as a part of its own, named "Reinforcements", and the gold from skips and cards as income, "From reinforcements: +N", left out at 0 (A215; treemom: "call them "Reinforcements"").
 - **Lobby (section 10.3).** "Reinforcement cards: On / Off", the last under "More settings"; rulesets (R20.4) may later stand there too.
-  A match setting with three or more values that are not steps of one quantity, which are Mode and Terrain walls, opens a list of all its values (A215; treemom: "clicking on the setting bar should open up a dropdown with the available options (so you can see them all rather than having to scroll through them)").
+  A match setting with three or more values that are not steps of one quantity, which are Mode and Terrain walls, opens a list of all its values (A216; treemom: "clicking on the setting bar should open up a dropdown with the available options (so you can see them all rather than having to scroll through them)").
 - **Units guide (section 10.15).** The guide's header has two buttons, "Units" and "Cards". The page "Cards" lists every card by category with its text, cost and first round.
 - **Texts.** Every card name and text is a row of the text table (section 5.5), from the columns of section 20.4.
 
@@ -5982,7 +5986,7 @@ Packages 65 to 70 change the simulation or plan checking, so the game version is
 | 68 | Variants: armour loss, mark, chill, toxic ground and the other six, with their marks' data | `sim` | 6.5, 6.6, 8.4, 8.5, 8.6, 20.9 | 65 | Deep |
 | 69 | Deployment: packs per round, moves, refunding and selling, and beacons | `sim`, `session` | 8.4, 8.9, 20.8 | 65 | Deep |
 | 70 | The AI's card choice; `play`, `verify`, `cards` and `balance --card` | `ai`, `harness` | 8.12, 13.5, 19, 20.11 | 66 | Standard |
-| 71 | Screens: mockups for treemom first, then the offer panel, drops, moves, Refund and Sell, the beacon, held cards, statistics, the lobby setting, the guide page, the looks and texts | `ui`, `render`, `game` | 10, 11, 12.9, 20.10 | 65 for the panel; 66 to 69 for what each adds | Standard |
+| 71 | Screens: mockups for treemom first, then the offer panel, drops, moves, Refund and Sell, the beacon, held cards, statistics, the lobby setting and the lists of Mode and Terrain walls, the guide page, the looks and texts | `ui`, `render`, `game` | 10, 11, 12.9, 20.10 | 65 for the panel; 66 to 69 for what each adds | Standard |
 | 72 | Measuring: every card's worth with `balance`, the proposal's worth column against the results, changed numbers proposed to treemom | `harness` (suites only) | 20.3, 20.4, `context/balance/README.md` | 66 to 70 | Standard |
 
 Package 65 first; then 66 to 69 side by side, each owning its own rule files and its own rows of the card table's effect code; 71's mockups can start with 65.

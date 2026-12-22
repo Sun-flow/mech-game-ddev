@@ -11,7 +11,7 @@ status: stable
 
 ## Summary
 
-treemom reviewed the package 71 mockups of the screens of `SPECS.md` 20.10 (A214, A215). She approved the screens as drawn, with additions of her own to four of them. She kept the offer at the top of the field in every mode, chose category icons over letters for held cards, and wants a skip's gold to show only once Skip is clicked.
+treemom reviewed the package 71 mockups of the screens of `SPECS.md` 20.10 (A215, A216). She approved the screens as drawn, with additions of her own to four of them. She kept the offer at the top of the field in every mode, chose category icons over letters for held cards, and wants a skip's gold to show only once Skip is clicked.
 
 ## Her choices
 
@@ -48,6 +48,7 @@ treemom reviewed the package 71 mockups of the screens of `SPECS.md` 20.10 (A214
 - Readings, marked for her:
   - Locking in without clicking anything is still a skip and still pays its 50 gold; only the Gold shown while planning waits for the click.
   - The value above a pack is the gold a sell returns. The info box keeps its Sell button.
-  - The icon for each player is for matches of more than two, since a duel's top bar already shows every tile; it stands beside each name.
+  - The icon for each player is for matches of more than two, since a duel's top bar already shows every tile; it stands beside each name in the top bar. A round robin's top bar names only the player and the opponent, so the others' icons are in the standings list.
   - "Reinforcements" is the word of the statistics; the guide's page stays "Cards", as she approved it.
+  - The offer's panel opens and folds with the key C, a default of ours.
   - The settings that open a list are Mode and Terrain walls. The others have two values or are steps of one quantity, an AI's level included.

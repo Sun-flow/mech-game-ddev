@@ -66,7 +66,7 @@
 <rect x="1316" y="324" width="16" height="16" fill="#E69F00"/>
 <rect x="1316.5" y="324.5" width="15" height="15" fill="none" stroke="#E8ECF1" stroke-width="1"/>
 <text x="1340" y="338" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Kestrel</text>
-<text x="1408.11" y="337" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">From reinforcements: +0</text>
+<text x="1408.11" y="337" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2"></text>
 <rect x="1359" y="398.5" width="28" height="4.5" fill="#E8ECF1"/>
 <rect x="1473.5" y="392.5" width="28" height="10.5" fill="#E8ECF1"/>
 <rect x="1588" y="383.5" width="28" height="19.5" fill="#E8ECF1"/>

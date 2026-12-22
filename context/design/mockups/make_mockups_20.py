@@ -742,7 +742,7 @@ SPEND = {  # sums up to each round: units, techs, levels, cards
     ME: [(300, 0, 0, 0), (700, 0, 0, 0), (1300, 0, 0, 0), (1900, 0, 0, 100), (2400, 200, 0, 300)],
     FOE: [(300, 0, 0, 0), (700, 0, 0, 0), (1200, 0, 0, 0), (1700, 400, 0, 0), (2300, 400, 400, 0)],
 }
-INCOME = {ME: "From reinforcements: +0", FOE: "From reinforcements: +100"}
+INCOME = {ME: "", FOE: "From reinforcements: +100"}
 
 
 def game_over():
