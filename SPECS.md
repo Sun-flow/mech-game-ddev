@@ -51,7 +51,7 @@ A version changes only together with this table.
 | `egui`, `egui-wgpu`, `egui-winit` | 0.38.0 | Interface | D10 |
 | `egui_kittest` | 0.38.0 | Interface tests (development only) | D10, W8 |
 | `iroh` | 1.6.0 | Network transport | D6 |
-| `tokio` | 1.54.1 | The async runtime the transport needs, used only in `net` | D6 |
+| `tokio` | 1.54.1 | The async runtime the transport needs, named only by `net`; the feedback upload's client runs a runtime of its own inside `reqwest`, on a thread `reqwest` starts (section 5.3) | D6 |
 | `serde` | 1.0.230 | Deriving encodings | D13 |
 | `postcard` | 1.2.0 | Message and match-file encoding | D13 |
 | `blake3` | 1.8.9 | Digests, commitments, seeds | D13 |
@@ -66,11 +66,21 @@ A version changes only together with this table.
 | `pollster` | 1.0.3 | Waiting for the graphics device at start | D8 |
 | `getrandom` | 0.4.4 | Nonces, match IDs and the first-run name, from the operating system (in `game` only) | D5 |
 | `win-msgbox` | 0.2.2 | The message box when the game cannot start; Windows only (section 13.1) | A132 (Q296) |
+| `reqwest` | 0.13.5 | The feedback upload (in `game` only; default features off, features `blocking` and `rustls-no-provider`) | A200 (P60.3) |
+| `rustls` | 0.23.48 | The crypto provider `game` gives the feedback upload's client (in `game` only; default features off, features `ring` and `std`) | A200 (P60.3) |
 | `proptest` | 1.12.0 | Property tests (development only) | D15 |
 | `kira` | 0.12.6 | Sound [Later] | D16 |
 
 The three graphics and interface libraries are one set: egui 0.38 needs winit 0.30 and wgpu 30, so none of them is upgraded alone.
 The interfaces of `wgpu` and `iroh` change between releases: read the source of the pinned version before writing code against them.
+
+**The feedback upload's two crates (R18.15; P60.3).** `Cargo.lock` already held `reqwest` 0.13.5 and `rustls` 0.23.48 through `iroh`, which uses them with the same TLS features, so naming them in `game` added no crate to the lock file.
+The lock file gained three lines: `reqwest` and `rustls` among `game`'s dependencies, and `futures-channel` 0.3.34 (MIT or Apache-2.0), which it already held, among `reqwest`'s, for the `blocking` feature.
+`blocking` makes one request at a time on the thread that asks, with no runtime of ours.
+`rustls-no-provider` is TLS by `rustls`, with the server's certificate checked by `rustls-platform-verifier` against the system's roots; it leaves the choice of crypto provider to `game`, which gives the client the `ring` provider that `iroh` uses.
+`reqwest`'s feature `rustls` is not used: it adds the `aws-lc-rs` provider and its C library, which need a C compiler at build time and would bring crates to list for treemom under section 2.4.
+Not asked for: `http2`, `system-proxy`, `charset`, `json`, `cookies` and every decompression feature; `iroh` asks for `http2` and `stream`, and cargo builds a crate once with every feature asked of it, so the built `reqwest` has those two as well.
+With `system-proxy` off the upload does not read a proxy from the system or the environment.
 
 ### 2.3 Platforms
 
@@ -98,8 +108,8 @@ The interfaces of `wgpu` and `iroh` change between releases: read the source of 
   Accepted by treemom for the tree as first resolved (Q54), in the uses named: Unicode-3.0 (the Unicode data tables used by the network library's address handling and the interface library's text layout), the SIL Open Font License 1.1 with the Ubuntu Font Licence 1.0 (the fonts bundled with the interface library), the Boost Software License 1.0 (the Windows clipboard), CDLA-Permissive-2.0 (the list of root certificates) and the Unlicense (crates in the lock file for the web only, never compiled).
   A crate under any other licence, or under one of these five in a new use, is listed for her again.
   No licence file is added to the repository until treemom chooses one.
-- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, to the relay and the address lookup of the network library that connect them, and the network library's request to the player's own router to open a port for the match (Q11, Q71; section 7.11).
-  A feedback file is written to the player's own disk and never sent by the game; the feedback form can hand the system's browser the address of a new issue on the game's GitHub repository, filled in with the form's codes, and the browser sends it only when the player submits it there (sections 10.14 and 13.10; Q226).
+- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, to the relay and the address lookup of the network library that connect them, the network library's request to the player's own router to open a port for the match, and, when the player presses Send on the Feedback screen, the game's own feedback service (Q11, Q71; R18.19; section 7.11).
+  A feedback file is written to the player's own disk and sent by the game only on Send; the feedback form can hand the system's browser the address of a new issue on the game's GitHub repository, filled in with the form's codes, and the browser sends it only when the player submits it there (sections 10.14 and 13.10; Q226, A200).
 - Any file, asset or extracted data from Mechabellum or another game (HR8).
 - Real names, email addresses, account, machine or user names, network addresses or home paths anywhere in the repository, its examples, logs or tests; examples use slot numbers ("player 0", "player 1"), "Player 1" and "Player 2", or the placeholder NAME (HR5, HR6; domain rule 18).
 - Copying code from the design phase's throwaway experiments into the build (P10).
@@ -245,7 +255,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `camera` | The camera value and its maths (section 10.12), with no window | none | none |
 | `render` | The wgpu renderer, and the two tables that say how things look: the look table (section 12.9) and the team table (section 12.6). It creates the graphics device and surface for the window `game` hands it. It draws everything that lives in the world: ground, grid, centre and deploy-zone lines, walls, units with their patterns, health bars, barrier rings, projectiles, splash and death marks, hit flashes, pack outlines and the ground tint of this round's packs, the selection, range circles, the packs being dragged, and the debug views | `sim` (read-only types), `camera`, `settings` | `wgpu` |
 | `ui` | Every screen of section 10 in egui; the theme (section 12.12); the text table (all player-facing text, Q21). It draws everything that lives on the screen: panels, cards, the drag box, the unit card, damage numbers, and kind icons and team swatches, which it paints from `render`'s two tables | `sim`, `protocol`, `session`, `settings`, `camera`, `render` (the two tables only, read through `render`'s functions; `ui` keeps its own copies of the dragged-pack and debug-view types, so it names nothing else of `render`) | `egui` |
-| `game` | The binary `mech-game`: window, event loop, input layer, the frame loop, the clock, the random source, the clipboard, the first-run display name, the worker thread of section 5.3; the keep-or-revert countdown of a display change and the key capture of the Controls page (section 10.9); the view of a replay and of the sandbox (sections 13.3 and 13.7) | every crate above | `winit`, `egui-winit`, `egui-wgpu`, `arboard`, `pollster`, `getrandom`; on Windows only, `win-msgbox` |
+| `game` | The binary `mech-game`: window, event loop, input layer, the frame loop, the clock, the random source, the clipboard, the first-run display name, the worker thread of section 5.3; the feedback upload's client and the service address (R18.15, R18.16); the keep-or-revert countdown of a display change and the key capture of the Controls page (section 10.9); the view of a replay and of the sandbox (sections 13.3 and 13.7) | every crate above | `winit`, `egui-winit`, `egui-wgpu`, `arboard`, `pollster`, `getrandom`, `reqwest`, `rustls`; on Windows only, `win-msgbox` |
 | `harness` | The binary `mech-harness` (section 13.5) | `sim`, `protocol`, `ai`, `session`, `net`, `gamelog` | `serde_json` |
 | `bench` | The binary `mech-bench` (section 13.6) | `sim`, `protocol` | none |
 
@@ -293,6 +303,8 @@ Dropping the transport closes every connection with code 0, waiting at most 3 s 
 - `gamelog` writes files on a background thread.
 - `game` has one worker thread for the re-run that a mismatch report needs (section 13.4), which also reads the match files the Replays screen lists (section 10.16).
   It works on its own copy of the round's inputs and hands the finished report data to `gamelog`.
+  It also gathers a feedback file's contents (section 10.14) and makes the feedback upload (R18.15), one job at a time, so a job that arrives during an upload waits for it, at most the upload's 30 seconds.
+  `reqwest`'s blocking client runs a thread of its own for as long as the client lives.
 - `game` starts hosting on a short-lived thread, which makes the network transport, waits for its sockets and hands the transport and its answer back to the main thread; the answer reaches `session` at the first update after it is in (section 5.2; Q298).
 - A battle state is only ever touched by one thread, and no battle is computed in parallel.
 
@@ -925,12 +937,16 @@ The delays come from a seeded generator and a fake clock.
 
 ### 7.11 What leaves the machine
 
-- **R7.17** The only things a client sends are the messages above.
+- **R7.17** The only things a client sends in a match are the messages above.
   Of personal information they carry the display name the player typed, and nothing else (HR7): no account, no machine or user name, no path.
   A direct connection lets the other player's machine see this machine's network address, and the relay and the network library's address lookup see it too; with the relay setting empty these are the library's public services.
   The network library also asks the router of the player's own network to open a port (port mapping), which lets more matches connect directly; the request does not leave that network, and where the router does not answer the connection is made as before (Q71).
   The game never displays or logs an address unless the player turns on network diagnostics (section 13.2).
-  A feedback file (section 13.10) is never sent by the game: the player sends it, by attaching it to a GitHub issue the form opens in the browser or another way (Q226).
+  A feedback file (section 13.10) is sent by the game only when the player presses Send on the Feedback screen, to the game's own service and nowhere else; otherwise the player sends it, by attaching it to a GitHub issue the form opens in the browser or another way (Q226).
+- **R18.19 What leaves the machine with feedback (A200).** The upload (R18.15) is the only connection the game opens besides a match's.
+  For it the operating system looks up the service's name, and on Windows the system's certificate check may ask the certificate's issuer whether the certificate was withdrawn; the game sends neither of these itself (P60.7).
+  What a feedback file may contain is unchanged (HR7, LG6; section 13.10): no display name, chat, relay address, log folder or path, and network addresses only in a diagnostics log the player ticked although the form marked it.
+  The service sees the sending machine's network address, as any server does, and does not keep it (R18.17).
 
 ### 7.12 Reaching eight players
 
@@ -1763,7 +1779,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 | Replays | Enter | The Replays screen (section 10.16); Back returns here |
 | Settings | Enter | Settings; Back returns here |
 | Send feedback | Enter | The Feedback screen (section 10.14); Cancel or Done returns here |
-| Send feedback (after the line "The game closed unexpectedly last time.") | Enter | The same screen, with About set to "Crash or freeze" and the files of that run offered (Q230) |
+| Send feedback (after the line "The game closed unexpectedly last time.") | Enter | The same screen, on the form "Report a problem" with About set to "Crash or freeze", and the files of that run offered (Q230) |
 | Display name | type; Enter, or moving focus away, saves | Saved in the settings file at once; sent only to the players of a match |
 | Quit | Enter | Closes the game |
 | Sandbox (only while the debug tools are on) | Enter | The sandbox (section 13.7; Q116) |
@@ -2222,28 +2238,69 @@ Nothing else enlarges them, and the larger drawing changes nothing about where a
 
 ### 10.14 Feedback
 
-The feedback form (brief B0.4, B0.5).
-It takes a problem report and also feedback on balance, feel, the interface and the game as a whole, in one form (B0.5).
-It saves one feedback file (section 13.10), and the player then chooses how to send it: on a new issue of the game's public GitHub repository, which the form opens in the system's browser filled in with the form's codes, or by hand, the way the build's instructions say, for example attached to an email or a message (Q226, B0.5).
-The game itself opens no connection for it (R7.17).
+The Feedback screen (brief B0.4, B0.5, B0.19; decision A200).
+It holds three forms: "Your experience", about enjoyment, feel and what the player would like changed; "Balance and units"; and "Report a problem" (Q434, Q435).
+It saves one feedback file (section 13.10), and with Send the game uploads that file to its own service (R18.15), on that press and never otherwise (Q432, Q433; R18.19).
+A player can instead save only and send the file another way: on a new issue of the game's public GitHub repository, which the form opens in the system's browser filled in with the form's codes, or by hand, the way the build's instructions say, for example attached to an email or a message (Q226, B0.5).
 It opens from the main menu, the escape menu and Game over, with the button "Send feedback", and with `feedback.open` (F8 by default) on every screen while no text field has focus and no dialog is showing (Q229).
 Like Settings, opened inside a match it leaves the match running underneath and nothing on it can change the match; chat is hidden while it is open; and Cancel or Done leads back where it was opened, by the rules of section 10.10 for Back from Settings.
 
-**Contents.** The heading "Feedback" and under it the line "The game sends nothing. It saves a file, and you choose how to send it." Then these, each one stop in the Tab order, in this order (Q228, B0.5):
+**Contents.** The heading "Feedback" and under it the line "Send uploads your answers and the files you tick to the game's developers. Nothing is sent until you press Send."
+Then the control "Form", a group of three choices and one stop: "Your experience", which the screen opens on, "Balance and units" and "Report a problem" (Q434).
+From the crash offer of section 10.2 the screen opens on "Report a problem".
+Each form keeps its own answers while the screen is open, and changing the form shows the other's.
+Under it stand the chosen form's controls, each one stop in the Tab order, in the order of its table; then Send, "Save only" and Cancel, and a message line.
+
+**Your experience (Q435).**
+
+| Control | Contents | Written as |
+| --- | --- | --- |
+| Ratings | headed "How was it? (optional)": six rows, "Fun" `fun`, "Feel" `feel`, "Balance" `balance`, "Interface" `interface`, "Look" `look`, "Performance" `performance`, each a row of choices 1 to 5 (1 "Poor", 5 "Great", the number shown on each) and "Skip" (`null`), which every row starts on; each row is one stop | `ratings` |
+| "What did you enjoy?" | a text field of several lines, up to 500 characters | `enjoyed` |
+| "What frustrated or confused you?" | text, up to 500 characters | `frustrated` |
+| "Anything specific about the game, the interface, balance or bugs?" | text, up to 1,000 characters | `details` |
+| "What would you like added or changed?" | text, up to 500 characters | `wanted` |
+| Attach | the boxes described under "Attach" below | `files`, `settings` |
+
+Each text shows its count from 50 characters before its limit, and the line "Please write no names, addresses or other personal details." stands once, under the first.
+The form's `kind` is `EXP`, its `screen` the screen it was opened over, by the rule of Where below, and `severity` and `repeats` are `null`.
+
+**Balance and units (Q434).**
+
+| Control | Contents | Written as |
+| --- | --- | --- |
+| "Which units felt too strong?" | one check box per kind, in the order of section 12.1, each with the kind's shape and name, in three columns | `too_strong` |
+| "Which units felt too weak?" | the same boxes | `too_weak` |
+| "Why? Which matchups?" | text, up to 1,000 characters | `details` |
+| "What would you change?" | text, up to 500 characters | `wanted` |
+| Attach | as on the experience form | `files`, `settings` |
+
+A kind may be ticked in both groups.
+A group of boxes is one stop: the arrow keys move between its boxes and Space or Enter ticks.
+The texts show their counts and the line about personal details as on the experience form.
+The form's `kind` is `BAL`, its `screen` the screen it was opened over, `severity` and `repeats` are `null`, and its ratings all `null`.
+
+**Report a problem (Q228, B0.5).**
 
 | Control | Choices, with the code written to the file | Default |
 | --- | --- | --- |
-| About | Problems: "Bug" `BUG`, "Crash or freeze" `CRASH`, "Connection or results" `NET`, "Slow or stuttering" `PERF`. Feedback: "Balance" `BAL`, "Feel" `FEEL` (controls, camera, pace), "Interface" `UX`, "Idea" `IDEA`, "General" `GEN` | none chosen |
-| How bad | "Can't play" `sev1`, "Wrong, but I can play" `sev2`, "A problem with a way round" `sev3`, "Only looks wrong" `sev4`, "Not sure" (`null`) | "Not sure"; enabled only for the four problems, and written as `null` otherwise |
+| About | "Bug" `BUG`, "Crash or freeze" `CRASH`, "Connection or results" `NET`, "Slow or stuttering" `PERF` | none chosen; "Crash or freeze" from the crash offer |
+| How bad | "Can't play" `sev1`, "Wrong, but I can play" `sev2`, "A problem with a way round" `sev3`, "Only looks wrong" `sev4`, "Not sure" (`null`) | "Not sure" |
 | Where | "Main menu" `main_menu`, "Lobby" `lobby`, "Draft/ban" `draft_ban`, "Build" `build`, "Battle" `battle`, "Round result" `result`, "Game over" `game_over`, "Settings" `settings`, "Replay" `replay`, "Somewhere else" `other`, "The whole game" `all` | the screen it was opened over (under the escape menu, the screen beneath it; the Reveal wait is `build`); `other` from the crash offer |
-| How often | "Every time" `always`, "Sometimes" `sometimes`, "Once" `once`, "Not tried again" `not_tried` | "Not tried again"; enabled only for the four problems, and written as `null` otherwise |
-| Ratings | Six rows, "Balance" `balance`, "Feel" `feel`, "Interface" `interface`, "Look" `look`, "Performance" `performance`, "Fun" `fun`, each a row of choices 1 to 5 (1 "Poor", 5 "Great", the number shown on each) and "Skip" (`null`). The group is headed "How is it so far? (optional)", and each row is one stop | "Skip" on every row |
-| First text | for a problem labelled "What happened", otherwise "What do you think"; a text field of several lines, up to 1,000 characters, with the count shown from 900 on; under it, "Please write no names, addresses or other personal details." | empty |
-| Second text | for a problem labelled "What you expected", otherwise "What would make it better"; up to 500 characters, the count from 450 | empty |
-| Attach | one check box per file offered (below), labelled with its kind ("Event log", "Diagnostics log", "Match file", "Mismatch report"), its file name and its size in KB rounded up; then "Settings (without your name)" | every box ticked, except a diagnostics log that holds network addresses (section 13.2), which is unticked and carries the words "Holds network addresses" (Q227) |
+| How often | "Every time" `always`, "Sometimes" `sometimes`, "Once" `once`, "Not tried again" `not_tried` | "Not tried again" |
+| "What happened" | a text field of several lines, up to 1,000 characters, with the count shown from 900 on; under it, "Please write no names, addresses or other personal details."; written as `details` | empty |
+| "What you expected" | up to 500 characters, the count from 450; written as `wanted` | empty |
+| Attach | the boxes described under "Attach" below | below |
 
-Then Save and Cancel, and a message line.
-With no file to offer, the Attach group shows only the settings box and the line "No logs to attach." Changing About keeps what was typed; only the labels change.
+The form's `kind` is the About choice, its ratings are all `null`, and `enjoyed` and `frustrated` are `""`.
+The five feedback choices About once held (`BAL`, `FEEL`, `UX`, `IDEA`, `GEN`) are no longer on the screen; `mech-harness feedback` still reads a file that holds them (section 13.10).
+
+**Attach.** One check box per file offered (below), labelled with its kind ("Event log", "Diagnostics log", "Match file", "Mismatch report"), its file name and its size in KB rounded up; then "Settings (without your name)".
+With no file to offer, the group shows only the settings box and the line "No logs to attach."
+The ticks are one set, shared by the three forms.
+On the problem form every box starts ticked, except a diagnostics log that holds network addresses (section 13.2), which is unticked and carries the words "Holds network addresses" on every form (Q227).
+On the experience and balance forms the match file and the settings box start ticked, and every log and mismatch report unticked.
+Until the player changes a tick, the ticks are those the form shown starts with; from the first change on they stay as they are, whichever form is shown (P60.4).
 
 **Which files are offered.** The match is the one the form was opened in (from a match screen, its escape menu or its Game over) or the one being replayed; from the main menu it is the newest match file in `matches/` and `matches/kept/` (by name) whose start time, read from its name, is less than 24 hours old, and otherwise none.
 Offered are: that match file as it stands; the mismatch reports in `reports/` whose names carry the match's 8 digits; and this instance's event and diagnostics files for each UTC day from the match's start to today, or with no match for today and the day before.
@@ -2251,25 +2308,42 @@ From the crash offer the instance and the first day are those of the run that di
 Files are listed in that order, logs by date.
 
 **States.**
-- Not ready: Save is disabled until About is chosen, with the tooltip "Choose what this is about first".
-- Saving: the files are gathered and written on the worker thread (section 5.3); the message line reads "Saving..." and Save and Cancel are disabled.
-- Saved: the message line reads "Saved as FILE (N KB). How do you want to send it?", where FILE is the file name only.
-  Save and Cancel are replaced by "Send on GitHub", "Send it myself" and Done, with focus on "Send on GitHub" (B0.5):
-  - "Send on GitHub" carries the line "Opens a public page in your browser. Your GitHub name shows with what you post. Drag FILE into it." A file over 25 MB, the most an issue takes, has this button disabled with the note "Too large for a GitHub issue. Send it yourself." (Q226).
-  - "Send it myself" carries the line "Shows the file. Send it the way your build's instructions say, for example attached to an email or a message." Either can be pressed, and pressed again; the form stays as it is until Done.
-- Not saved: the message line reads "The file could not be saved."; the answers stay, and a warn line goes to the diagnostics file (section 13.1).
-- Leaving with answers: Cancel, or Escape, after a choice or some text asks "Discard this feedback?", with Discard and "Keep editing" and focus on "Keep editing", as Settings does.
+- Not ready: Send and "Save only" are disabled until the form shown can be sent.
+  The experience form can be sent once one rating is given or one text is not empty, and the balance form once one box of its two groups is ticked or one text is not empty; until then the tooltip reads "Answer at least one question first".
+  The problem form can be sent once About is chosen; until then the tooltip reads "Choose what this is about first".
+- Sending: Send saves the feedback file, the files gathered and written on the worker thread (section 5.3), and then uploads it (R18.15); the message line reads "Sending...", and Send, "Save only" and Cancel are disabled.
+- Sent: the message line reads "Sent. Thank you. A copy is saved as FILE.", where FILE is the file name only, and the buttons are replaced by Done, with focus on it.
+- Not sent: the message line reads "Could not send it. It is saved as FILE."; the buttons are replaced by "Try again", "Send on GitHub", "Send it myself" and Done, with focus on "Try again".
+  "Try again" uploads the same file again, through Sending.
+- Too large: a saved file larger than the upload limit (R18.15) is not uploaded.
+  The message line reads "Saved as FILE, but it is too large to send. Send it yourself, or untick a log and send again."
+  The buttons are Send, "Send on GitHub", "Send it myself" and Done; the form's answers stay and can be changed, and Send saves a new file and sends that (P60.5).
+- Saving: "Save only" gathers and writes the file the same way and sends nothing; the message line reads "Saving..." and the three buttons are disabled.
+- Saved: the message line reads "Saved as FILE (N KB). How do you want to send it?".
+  The buttons are replaced by "Send on GitHub", "Send it myself" and Done, with focus on "Send on GitHub" (B0.5).
+- In Not sent, Too large and Saved:
+  - "Send on GitHub" carries the line "Opens a public page in your browser. Your GitHub name shows with what you post. Drag FILE into it."
+    A file over 25 MB, the most an issue takes, has this button disabled with the note "Too large for a GitHub issue. Send it yourself." (Q226).
+  - "Send it myself" carries the line "Shows the file. Send it the way your build's instructions say, for example attached to an email or a message."
+  - Either can be pressed, and pressed again; outside Too large the form stays as it is until Done.
+- Not saved: the message line reads "The file could not be saved."; nothing is uploaded, the answers stay, and a warn line goes to the diagnostics file (section 13.1).
+- Leaving with answers: Cancel, or Escape, when a form holds a choice or some text asks "Discard this feedback?", with Discard and "Keep editing" and focus on "Keep editing", as Settings does.
+- No service: a build whose service address is empty (R18.16) shows no Send, and its other button reads Save, as before the upload was built.
+  The line under the heading then reads "The game sends nothing. It saves a file, and you choose how to send it." (P60.5).
 
 **Controls.**
 
 | Control | Keys | Leads to |
 | --- | --- | --- |
-| About, How bad, Where, How often, each Ratings row | arrow keys inside the group (section 10.1) | Chooses |
-| First and second text | type; Tab leaves the field (Enter starts a new line) | |
+| Form, About, How bad, Where, How often, each Ratings row | arrow keys inside the group (section 10.1) | Chooses |
+| The two groups of kinds | arrow keys between the boxes; Space or Enter on a box | Ticks or unticks it |
+| Each text | type; Tab leaves the field (Enter starts a new line) | |
 | Attach | Space or Enter on a box | Ticks or unticks it |
-| Save | Enter | Saving, then Saved or Not saved |
+| Send | Enter | Sending, then Sent, Not sent, Too large or Not saved |
+| Save only | Enter | Saving, then Saved or Not saved |
+| Try again | Enter | Sending, then Sent or Not sent |
 | Cancel | Escape, or Enter on the button | Back to where the form was opened, after the question above when answers were given |
-| Send on GitHub | Enter | The system's browser, on a new issue filled in from this file (section 13.10). If the browser cannot be started, the message line reads "Could not open the browser." and a diagnostics line is written |
+| Send on GitHub | Enter | The system's browser, on a new issue filled in from this file (R18.25). If the browser cannot be started, the message line reads "Could not open the browser." and a diagnostics line is written |
 | Send it myself | Enter | The system's file manager, showing the file selected in `feedback/` (section 13.10); if that fails, a diagnostics line is written and nothing else happens, as for "Open data folder" (section 13.1) |
 | Done | Escape, or Enter on the button | Back to where the form was opened |
 
@@ -3219,6 +3293,7 @@ A status or outcome of an attempt or match that has not finished is written "not
 | `match_ended` | `outcome` ("win", "draw", "not_verified"), `winner_team`, `reason` ("lp", "surrender", "forfeit", "both_out", "both_invalid", "not_verified"), `rounds` (how many reached a battle, Q94) | Game over |
 | `match_file_saved` | `file` (name only) | a match file is written or kept; written by `gamelog`, which writes the file (section 13.3) and writes this event after each write and each "Save match file", with the name it gave the file (Q92, Q221) |
 | `feedback_saved` | `file` (name only), `kind`, `severity`, `screen`, `attachments` (how many files it holds) | a feedback file is written (section 13.10) |
+| `feedback_sent` | `file` (name only), `bytes` (the file's size), `ok` (`true` or `false`) | an upload of a feedback file has ended, sent or not, once for each attempt (R18.15) |
 | `unclean_exit` | `started` (the start time the file `INSTANCE.running` held) | the start finds that the previous run did not close cleanly (section 13.1) |
 
 At the "detail" level these are added, each with `tick`: `unit_died` (`unit`, `kind`, `killer`), `unit_spawned` (`unit`, `kind`), `barrier_broken` (`unit`), `rocket_intercepted` (`unit`), `interception_missed` (`unit`, the Interceptor whose shot at a rocket missed; R8.7, A186).
@@ -3455,48 +3530,88 @@ The static C runtime on Windows is set in `.cargo/config.toml` (`-C target-featu
 
 ### 13.10 The feedback file
 
-Written by Save on the Feedback screen (section 10.14) as `feedback/feedback-YYYYMMDD-HHMMSS.json` in the data folder, named by the UTC time of the save; if that name is taken, `-2`, `-3` and so on are added before `.json`.
+Written by Send and by "Save only" on the Feedback screen (section 10.14) as `feedback/feedback-YYYYMMDD-HHMMSS.json` in the data folder, named by the UTC time of the save; if that name is taken, `-2`, `-3` and so on are added before `.json`.
 Its type is defined in `protocol`; `game` collects the answers, and `gamelog` reads the chosen files, builds the file and writes it as `NAME.tmp`, renamed over the real name, as it writes mismatch reports.
 The 20 newest are kept, checked after each save.
-The game never sends, uploads or opens a connection for a feedback file (Q226; R7.17).
+The game sends a feedback file only on Send, to its own service (R18.15 to R18.19), and opens no connection for one otherwise (Q226, A200; R7.17).
 The player can open the folder from the form or from the Logging page.
 
-It is one JSON object (Q231).
+It is one JSON object (Q231), of format 2 since the three forms (A200).
 Fields, in this order:
 
 | Field | Value |
 | --- | --- |
-| `format` | 1 |
+| `format` | 2 |
 | `game_version` | the game version |
+| `form` | `experience`, `balance` or `problem`: the form it was saved from |
 | `created` | the UTC time of the save, as in section 13.2 |
 | `os` | `windows` or `linux` |
 | `graphics_backend` | `vulkan`, `dx12`, `gl`, or `none` when no graphics device was made |
 | `instance` | the instance name (section 13.1) |
-| `kind`, `severity`, `screen`, `repeats` | the codes of section 10.14, `kind` being the About choice; `severity` and `repeats` are `null` unless `kind` is a problem (`BUG`, `CRASH`, `NET` or `PERF`) |
-| `ratings` | an object with the keys `balance`, `feel`, `interface`, `look`, `performance` and `fun`, in that order, each 1 to 5 or `null` for "Skip" (B0.5) |
+| `kind`, `severity`, `screen`, `repeats` | the codes of section 10.14; `kind` is `EXP` for the experience form, `BAL` for the balance form and the About choice (`BUG`, `CRASH`, `NET` or `PERF`) for a problem; `severity` and `repeats` are `null` unless the form is `problem` |
+| `ratings` | an object with the keys `balance`, `feel`, `interface`, `look`, `performance` and `fun`, in that order whatever the order on the screen, each 1 to 5 or `null` for "Skip" (B0.5); all `null` unless the form is `experience` |
 | `match` | the match of the offered files, as 32 hexadecimal digits, or `null` |
 | `round` | the round in progress, or the last one played, in that match; `null` without a match |
 | `after_crash` | `true` when saved from the crash offer, otherwise `false` |
-| `details`, `wanted` | the first and the second text of the form, as typed, with control characters other than line breaks removed; `""` when empty |
+| `details`, `wanted` | the two texts section 10.14 writes under these names for the form, as typed, with control characters other than line breaks removed; `""` when empty |
+| `enjoyed`, `frustrated` | the experience form's first two texts, treated the same way; `""` when empty and on the other forms |
+| `too_strong`, `too_weak` | the balance form's ticked kinds, each a list of kind identifiers (section 12.1's, as `echo`) in that section's order; `[]` on the other forms |
 | `settings` | when "Settings" is ticked, the settings in effect as one object of objects, by the sections and keys of the settings file (section 12.11), without `display_name`, `relay` and `log_dir`; otherwise `null` |
 | `files` | a list, in the order shown on the form, of the ticked files, each an object: `name` (the file name only), `type` (`events`, `diagnostics`, `match` or `report`), `bytes` (its size on disk), `truncated` (`true` or `false`), `encoding` (`text`, or `hex` for a match file) and `content`; a match file is written with every seat's `name` emptied (section 13.3) |
 
-An event or diagnostics log longer than 4 MiB is cut to its last 4 MiB, starting after the first line break of what is kept, and gets `truncated` `true`; match files and reports are never cut.
-A file that cannot be read when Save is pressed is left out, with a warn line in the diagnostics file that names the file by file name only.
+A file of format 1, written by a build before 0.7.0, has no `form`, `enjoyed`, `frustrated`, `too_strong` or `too_weak`, and its `kind` may be one of `BAL`, `FEEL`, `UX`, `IDEA` and `GEN` with ratings.
+The game writes format 2 only.
 
-**What it may contain (HR7, LG6; Q227).** The codes, the two texts as the player typed them, and files that already follow the rules of section 13.2.
+An event or diagnostics log longer than 4 MiB is cut to its last 4 MiB, starting after the first line break of what is kept, and gets `truncated` `true`; match files and reports are never cut.
+A file that cannot be read when the feedback file is saved is left out, with a warn line in the diagnostics file that names the file by file name only.
+
+**What it may contain (HR7, LG6; Q227).** The codes, the texts as the player typed them, and files that already follow the rules of section 13.2.
 Never the display name, chat text, the relay address, the log folder or any full path.
 Network addresses appear only in a diagnostics log that holds them and that the player ticked although the form marked it.
 
-**Sending it (Q226, B0.5).** "Send it myself" starts the system's file manager as "Open data folder" does (section 13.1): on Windows `explorer` with the two arguments `/select,` and the file's path joined as one (`/select,PATH`), so the file is shown selected; on Linux `xdg-open` with the `feedback` folder.
-"Send on GitHub" starts the system's browser the same way (`explorer` on Windows, `xdg-open` on Linux), with the address `https://github.com/Sun-flow/mech-game-ddev/issues/new?title=TITLE&body=BODY`, the two values percent-encoded as UTF-8 (every byte but the unreserved characters of RFC 3986).
+**Uploading it (Q432, Q433; A200).**
+
+- **R18.15 The request.** One HTTPS `POST` to the service address plus `/v1/feedback`, with the feedback file's bytes as the body, `Content-Type: application/json`, and the header `X-Game-Version` holding the game version.
+  It is made on the worker thread (section 5.3), once for each press of Send or "Try again", with a 30 second limit for the whole exchange, follows no redirect, and checks the server's certificate with the client's own verifier, against the system's roots (section 2.2).
+  A response with status 201 is success; anything else, and any failure to connect, is "Not sent" (section 10.14), with one diagnostics line holding the status or the kind of failure, never the address of the player's machine.
+  Each attempt ends with a `feedback_sent` event (section 13.2).
+  The upload limit is 8 MiB, the size of the file as saved; a larger file is not sent, and no event is written for it.
+  The client is given its address by its caller, so a test hands it a server on the test's own machine (AC114).
+- **R18.16 The address.** A constant of `game`, of the form `https://HOST`, set in package 60's pull request once treemom has made the service, and empty until then; it is public and may be committed.
+  No setting changes it, so a changed settings file cannot send a player's file elsewhere.
+  A build whose constant is empty offers no Send (section 10.14).
+- **R18.17 The service.** A Cloudflare Worker on an account treemom owns, with a bucket of object storage and an index database.
+  Its program is in the repository under `server/`, with a README of the steps to deploy it; it is not part of the cargo workspace or the game's zip.
+  For `POST /v1/feedback` it refuses a body over 8 MiB (status 413) and one that is not a JSON object whose `format` is 2 and whose `game_version` is a version text (400); otherwise it stores the body as one object, `feedback/YYYY/MM/DD/ID.json`, ID being 16 random hexadecimal digits, adds one index row (the time received, ID, `game_version`, `form`, `kind`, `screen`, the six ratings, the size in bytes) and answers 201.
+  Every other method and path is answered 404.
+  It keeps no sender address, no header of the request and no log of them.
+  One address may make 5 requests in 60 seconds; a request over that is answered 429 and stored nowhere, and the game shows it as "Not sent" like any other failure.
+  The limit is counted by the host's own rate limiting, bound to the Worker, which stores nothing of ours (P60.1).
+  Nothing can be read through the service: files are fetched by treemom's account only, with the script `server/fetch.py`, which lists the index rows after a date and writes each object to a folder, where `mech-harness feedback` reads it.
+- **R18.18 One service for both uploads.** The path `/v1/match` is kept for uploading each match file at Game over, a later stage of the AI builder work that treemom approved in outline on 2026-12-21 and that is specified when it is opened: it is sent without a press, so it needs a consent setting that feedback does not.
+  Until then the service answers that path 404, as any other.
+  That stage reuses R18.15's client, R18.16's address and R18.17's program and storage.
+
+What leaves the machine with an upload is R18.19, in section 7.11.
+
+**Sending it by hand (Q226, B0.5).** "Send it myself" starts the system's file manager as "Open data folder" does (section 13.1): on Windows `explorer` with the two arguments `/select,` and the file's path joined as one (`/select,PATH`), so the file is shown selected; on Linux `xdg-open` with the `feedback` folder.
+"Send on GitHub" opens the address `https://github.com/Sun-flow/mech-game-ddev/issues/new?title=TITLE&body=BODY` in the system's browser, the two values percent-encoded as UTF-8 (every byte but the unreserved characters of RFC 3986).
+
+- **R18.25 Opening the issue page (Q432).** On Windows the address is handed to the shell's `open` action, never to `explorer`, which opens a folder window for an address that holds a query: `game` starts the program `rundll32` with the two arguments `url.dll,FileProtocolHandler` and the address (P60.2).
+  That needs no `unsafe` (section 2.4) and no crate.
+  On Linux it starts `xdg-open` with the address.
+  The address is at most 2,000 characters, which the shell's action takes.
+  That it opens the browser on a real Windows machine is a playtest check (AC118), as the screen's other looks are (AC69 to AC71).
+
 The repository's address is a constant of `game`.
-TITLE is `[KIND] SCREEN, version VERSION`, for example `[BUG] build, version 0.2.0` or `[BAL] all, version 0.2.0`.
-BODY is Markdown: a table with the header row `| Field | Value |` and one row each for `kind`, `severity`, `screen`, `repeats`, the six ratings (as `rating balance` and so on), `game_version`, `os`, `graphics_backend`, `match` (its first 8 digits), `round`, `after_crash` and `file` (the feedback file's name), `-` standing for `null`; then the two texts, each under a level-3 heading that is its label on the form ("What happened" or "What do you think", and so on), `-` when empty; then the line "Attach FILE here: drag it from the folder the game showed into this box." Where the address would be longer than 8,000 characters, the two texts are shortened from their ends, the longer first, and each one shortened ends with "(cut: the whole text is in the file)".
+TITLE is `[KIND] SCREEN, version VERSION`, for example `[EXP] main_menu, version 0.7.0` or `[BUG] build, version 0.7.0`.
+BODY is Markdown: a table with the header row `| Field | Value |` and one row each for `form`, `kind`, `severity`, `screen`, `repeats`, the six ratings (as `rating balance` and so on), for a balance form `too_strong` and `too_weak` (the kinds' names, separated by a comma and a space), `game_version`, `os`, `graphics_backend`, `match` (its first 8 digits), `round`, `after_crash` and `file` (the feedback file's name), `-` standing for `null` and for an empty list; then the form's texts in the form's order, each under a level-3 heading that is its label on the form ("What did you enjoy?", "What happened", and so on), `-` when empty; then the line "Attach FILE here: drag it from the folder the game showed into this box."
+Where the address would be longer than 2,000 characters, the texts are shortened from their ends, the longest first, and each one shortened ends with "(cut: the whole text is in the file)" (P60.6).
 Nothing else from the file goes into the address: no file contents and no settings.
 
-**Reading one back.** `mech-harness feedback FILE DIR` prints one line `NAME VALUE` for each of `game_version`, `os`, `graphics_backend`, `kind`, `severity`, `screen`, `repeats`, `match`, `round` and `after_crash`, in that order (`-` for `null`), then one line `rating NAME VALUE` for each of the six ratings, then one line `file NAME TYPE BYTES TRUNCATED` per file.
-It writes each file into DIR under its name, decoding a match file from hexadecimal, and writes `details.txt`, `wanted.txt` and, when present, `settings.json` beside them.
+**Reading one back.** `mech-harness feedback FILE DIR` prints one line `NAME VALUE` for each of `game_version`, `form`, `os`, `graphics_backend`, `kind`, `severity`, `screen`, `repeats`, `match`, `round` and `after_crash`, in that order (`-` for `null`), then one line `rating NAME VALUE` for each of the six ratings, then one line each `too_strong NAMES` and `too_weak NAMES`, NAMES being the kind identifiers separated by commas, or `-` when there are none, then one line `file NAME TYPE BYTES TRUNCATED` per file.
+It writes each file into DIR under its name, decoding a match file from hexadecimal, and writes `details.txt`, `wanted.txt`, `enjoyed.txt`, `frustrated.txt` and, when present, `settings.json` beside them.
+It reads a file of format 1 as before: `form`, `too_strong` and `too_weak` are shown as `-`, and `enjoyed.txt` and `frustrated.txt` are not written (P60.6).
 DIR is created if it does not exist; a name that holds a path separator or is not a file name of section 13.1, or a file that already exists in DIR, stops it with status 1, as does a feedback file that cannot be read.
 It never runs or replays what it writes out.
 
@@ -3575,9 +3690,9 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC66 | Later | A match with 3 to 8 players on a larger layout, with team modes. | TC4 |
 | AC67 | Later | A player who lost their connection can rejoin a running match. | NE4 |
 | AC68 | Later | Sound, driven by the simulation's event list. | TC8 |
-| AC69 | Playtest | From the main menu, the escape menu of an online match and Game over, and with F8, the Feedback screen opens; saved with every box ticked, it writes one feedback file, the game opens no connection for it, `mech-harness feedback` prints its codes and writes back files identical to those in the data folder, "Send on GitHub" opens the browser on a new issue of the repository whose title and table hold the file's codes and ratings, and "Send it myself" shows the file in the file manager. A feedback file saved with About "Balance" and three ratings holds `severity` and `repeats` `null` and those ratings. | LG5 |
+| AC69 | Playtest | From the main menu, the escape menu of an online match and Game over, and with F8, the Feedback screen opens; saved with "Save only" and every box ticked, it writes one feedback file, the game opens no connection for it, `mech-harness feedback` prints its codes and writes back files identical to those in the data folder, "Send on GitHub" opens the browser on a new issue of the repository whose title and table hold the file's codes and ratings, and "Send it myself" shows the file in the file manager. A feedback file saved from the form "Your experience" with three ratings holds `severity` and `repeats` `null` and those ratings. | LG5 |
 | AC70 | Playtest | A feedback file saved with network diagnostics on and every box ticked holds no display name, chat text, relay address, log folder or full path; the diagnostics log was offered unticked and marked "Holds network addresses". | LG6, HR7 |
-| AC71 | Playtest | After the game is ended by the system rather than closed, the next start shows "The game closed unexpectedly last time." on the main menu, and its "Send feedback" button opens the form with About "Crash or freeze" and that run's logs offered. | LG5 |
+| AC71 | Playtest | After the game is ended by the system rather than closed, the next start shows "The game closed unexpectedly last time." on the main menu, and its "Send feedback" button opens the screen on the form "Report a problem" with About "Crash or freeze" and that run's logs offered. | LG5 |
 | AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 15 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 200 beside its base 160. | UI12 |
 | AC83 | Playtest | Automated: a lobby's match settings of section 4.4 reach every client in `Lobby` and `Start` and the match file; with each non-starting value the match uses it (the build timer and No limit, the ban timer following it, the last player timer, starting life points including a custom value, points to win, bans per player, gold, packs and the longest battle), a replay of its match file gives the same digests, and at the starting values the golden digests are unchanged. | UI15 |
 | AC84 | Playtest | In the lobby the host changes each setting of section 4.4, the others see it disabled, "More settings" opens and closes, and a match started with changed settings is remembered: the next lobby of that mode, online or against the AI, opens with them. | UI15 |
@@ -3625,7 +3740,7 @@ Nothing here is started until treemom opens the next milestone.
 - A unit with a beam that sweeps along a line on the ground and damages what it passes over, as an original design (treemom, Q345, 2026-12-18).
 - Tech trees, in which one branch closes another; a kind that only lays ground effects, if Q359 is answered so.
 - In a match of three or more players, a player who is out may keep watching, with a full view of every other player during the build phase, or leave to their own Game over screen, which shows the match so far and leads back to the main menu (Q77).
-- The game uploading feedback reports itself, to a server of ours, in place of the player attaching the file (treemom's note on Q226).
+- Uploading each match file at Game over, with a consent setting (the AI builder's later stage; R18.18).
 - Old backlog ideas listed at the end of `context/legacy.md`.
 
 ### 15.3 Out of scope
@@ -4862,6 +4977,10 @@ treemom: "post round stats and post match stats could be improved. economy share
 treemom: "submitting feedback files seems to have issues with the "through GitHub" button, which only opens the file explorer but no webpage or submission area. can we use the same sort of server we're using for match files coming from post-game submission for people to submit feedback?"; "feedback form is very bug-focused, id like to make different form types. the default form type should be about experience, enjoyment, player feel, any specific feedback about game/UI/balance/bugs, and what features they would like to see added / changes in the game".
 
 Decision A200, from her answers to Q432 to Q435.
+
+**Moved by package 60.** This section's rules now live in the sections they belong to, under their own numbers: the three forms, their controls, Send, "Save only" and the states in section 10.14, with the crash offer's form in section 10.2; the feedback file of format 2, R18.15 (the request), R18.16 (the address), R18.17 (the service), R18.18 (`/v1/match`), R18.25 (opening the issue page), the issue's body and `mech-harness feedback`'s output in section 13.10; R18.19 (what leaves the machine) in section 7.11, with R7.17 and section 2.4's bullet on network traffic; the HTTPS client's rows in section 2.2, with `game`'s row in section 5.1 and the worker thread in section 5.3; the `feedback_sent` event in section 13.2; and section 15.2's list; where this section and those differ, they hold.
+They differ in what package 60 settled while building it, each a question for treemom: the service's limit is 5 requests in 60 seconds, not 30 an hour (P60.1); on Windows the issue page is opened through `rundll32`, with no `windows-sys` row in section 2.2 (P60.2); the client is `reqwest` with the features of section 2.2 and `rustls` beside it for the crypto provider (P60.3); and the readings P60.4 to P60.7.
+AC114, AC115 and AC118 stay in section 18.12, and AC69 and AC71 of section 14 are reworded for the three forms.
 
 **The defect, and its repair (Q432).** "Send on GitHub" starts `explorer` with the address as its argument on Windows (section 13.10).
 Explorer opens a folder window, not the browser, for an address that holds a query, which this one always does; it was never seen on a real Windows machine before 0.2.0 went out (`context/status.md`).
