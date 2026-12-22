@@ -53,8 +53,11 @@ fn seen_in_the_tick(before: &BattleState, after: &BattleState) -> Vec<Card> {
         if gained == constants.rending_blades_armour {
             seen.push(Card::RendingBlades);
         }
-        // A mark set in the tick's step 6 or 7 has its full time left.
-        if is.mark_ticks == constants.tracer_rounds_ticks {
+        // A mark set in the tick's step 6 or 7 has its full time left; a
+        // Sniper's passes through a Scout's time on its way down.
+        if is.mark_ticks == constants.tracer_rounds_ticks
+            && is.mark_pct == constants.tracer_rounds_pct
+        {
             seen.push(Card::TracerRounds);
         }
         if is.mark_ticks == constants.hunters_mark_ticks {
@@ -77,16 +80,23 @@ fn seen_in_the_tick(before: &BattleState, after: &BattleState) -> Vec<Card> {
             seen.push(Card::ShockHammer);
         }
         // Only a Sentinel's blow and a Ranger's bolt slow for the full
-        // time here, as nobody owns Slow Shells, and the bolt chills too.
-        if is.slow_ticks == constants.slow_ticks && is.chill_ticks < constants.frost_bolts_ticks {
+        // time here, as nobody owns Slow Shells, and the bolt chills too
+        // unless the unit was immune when it hit: `chill_immune` falls by 1
+        // in step 4, before the hits of the tick.
+        let could_be_chilled = was.chill_immune <= 1 && is.chill_immune == 0;
+        if is.slow_ticks == constants.slow_ticks
+            && could_be_chilled
+            && is.chill_ticks < constants.frost_bolts_ticks
+        {
             seen.push(Card::ConcussiveBlows);
         }
-        // A slow of 2 has come from a ground or from a barrier in step 4.
+        // A slow of 2 has come from a ground or from a barrier in step 4,
+        // which reads where the unit stands after its move.
         let on_slowing_ground = after
             .grounds
             .iter()
             .chain(&before.grounds)
-            .any(|ground| ground.slows && stands_on(was, ground));
+            .any(|ground| ground.slows && stands_on(is, ground));
         if was.slow_ticks == 0 && is.slow_ticks > 0 && is.slow_ticks <= 2 && !on_slowing_ground {
             seen.push(Card::StaticBarrier);
         }

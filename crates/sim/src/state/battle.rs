@@ -358,8 +358,8 @@ impl Unit {
         self.mark_ticks > 0
     }
 
-    /// R20.28: whether the unit is chilled: its `chill` is above 0. A
-    /// chilled unit is slowed too.
+    /// R20.28: whether the unit is chilled: its `chill` is above 0.
+    /// Chill itself does not slow; Frost Bolts slows beside it.
     pub fn is_chilled(&self) -> bool {
         self.chill > 0
     }

@@ -143,9 +143,9 @@ pub(crate) fn stand_on_grounds(state: &mut BattleState, frame: &mut TickFrame, i
     }
 }
 
-/// R17.19: one more tick on a ground that burns, freezes or poisons: `ticks` goes up
-/// by 1, and when it reaches `full` it starts again at 0 and the ground acts
-/// now: the answer is true.
+/// R17.19: one more tick on a ground that burns, freezes or poisons: `ticks`
+/// goes up by 1, and when it reaches `full` it starts again at 0 and the
+/// ground acts now: the answer is true.
 fn stands_a_tick(ticks: &mut u16, full: u16) -> bool {
     *ticks = ticks.saturating_add(1);
     if *ticks < full {

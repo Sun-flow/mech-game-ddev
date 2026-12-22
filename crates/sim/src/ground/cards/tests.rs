@@ -3,13 +3,13 @@
 //! R20.30.
 
 use super::*;
-use crate::attack::{count_down_timers, create_projectile, make_attacks};
+use crate::attack::{count_down_timers, create_projectile, intercept_rockets, make_attacks};
 use crate::data::Tech;
-use crate::num::{Fx, TeamId, UnitId};
+use crate::num::{Fx, Slot, TeamId, UnitId};
 use crate::projectile::{fly_projectiles, process_kill_effects};
 use crate::state::{Death, TickFrame, step};
 use crate::testing::{
-    SLOT_1, battle, frame_of, give_cards, give_techs, of, point, raw_of, unit, whole,
+    SLOT_1, battle, frame_of, give_cards, give_techs, of, point, raw_of, unit, wall, whole,
 };
 
 /// The unit of player 0 that shoots, dies or stands on its own ground.
@@ -137,9 +137,32 @@ fn r20_29_no_toxic_ground_holds_an_intangible_unit() {
 }
 
 #[test]
+fn r20_29_a_toxic_ground_poisons_its_own_side_without_credit() {
+    let mut state = scene(
+        UnitKind::Echo,
+        &[],
+        vec![
+            unit(2, UnitKind::Striker, point(600, 500)),
+            unit(FOE, UnitKind::Striker, point(610, 500)),
+        ],
+    );
+    state.grounds.push(toxic(25, 300));
+    stand(&mut state, 30);
+    assert_eq!(poison(&state, 2), (1, 120, GUN));
+    assert_eq!(poison(&state, FOE), (1, 120, GUN));
+    stand(&mut state, 15);
+    // 1/100 of 600 each; only the enemy's counts for the gun.
+    assert_eq!(of(&state, 2).hp, whole(594));
+    assert_eq!(of(&state, FOE).hp, whole(594));
+    assert!(of(&state, 2).damagers.is_empty());
+    assert_eq!(of(&state, FOE).damagers, [UnitId(GUN)]);
+    assert_eq!(of(&state, GUN).damage_dealt, raw_of(6));
+}
+
+#[test]
 fn r17_21_the_poison_of_ones_own_side_gives_no_credit() {
-    // A Striker of the gun's own side stands in the pool, poisoned to
-    // death: 600 HP, five stacks remove 30 each 15 ticks.
+    // A Striker of the gun's own side, poisoned to death by a stack of the
+    // gun's: 600 HP, five stacks remove 30 each 15 ticks.
     let friend = Unit {
         hp: whole(30),
         poison_stacks: 5,
@@ -160,7 +183,7 @@ fn r17_21_the_poison_of_ones_own_side_gives_no_credit() {
     // one of a pack of two Strikers.
     let foe = Unit {
         id: UnitId(FOE),
-        owner: crate::num::Slot(1),
+        owner: Slot(1),
         team: TeamId(1),
         ..friend
     };
@@ -219,6 +242,36 @@ fn ac123_a_dead_chaff_of_toxic_swarm_leaves_a_pool_for_300_ticks() {
         ..dead
     };
     assert!(left(&[Card::ToxicSwarm], striker).grounds.is_empty());
+}
+
+#[test]
+fn r20_29_a_spawned_chaff_leaves_a_pool_too() {
+    let spawned = UnitId::spawned(Slot(0), 1);
+    let mut state = battle(
+        Vec::new(),
+        vec![
+            Unit {
+                alive: false,
+                hp: Fx::ZERO,
+                ..unit(spawned.0, UnitKind::Chaff, point(600, 500))
+            },
+            unit(FOE, UnitKind::Sentinel, point(610, 500)),
+        ],
+    );
+    give_cards(&mut state, 0, &[Card::ToxicSwarm]);
+    let mut frame = frame_of(&state);
+    frame.deaths.push(Death {
+        victim: spawned,
+        killer: UnitId(FOE),
+        by_death_throes: false,
+        fall: false,
+    });
+    process_kill_effects(&mut state, &mut frame);
+    let pool = Ground {
+        attacker: spawned,
+        ..toxic(10, 300)
+    };
+    assert_eq!(state.grounds, [pool]);
 }
 
 #[test]
@@ -356,6 +409,49 @@ fn r20_30_a_shell_that_is_absorbed_leaves_no_ground() {
     let mut state = scene(UnitKind::Artillery, &[Card::IncendiaryShells], vec![shield]);
     shoot_at(&mut state, point(500, 500));
     assert!(state.grounds.is_empty());
+}
+
+#[test]
+fn r20_30_a_shell_that_is_shot_down_or_meets_a_wall_leaves_no_ground() {
+    let sentinel = unit(FOE, UnitKind::Sentinel, point(500, 500));
+    let mut walled = scene(
+        UnitKind::Artillery,
+        &[Card::IncendiaryShells],
+        vec![sentinel.clone()],
+    );
+    walled.walls.push(wall(point(400, 500), 10, 40));
+    shoot_at(&mut walled, point(500, 500));
+    assert_eq!(of(&walled, FOE).hp, whole(2_200));
+    assert!(walled.grounds.is_empty());
+
+    let mut guarded = scene(
+        UnitKind::Artillery,
+        &[Card::IncendiaryShells],
+        vec![
+            sentinel,
+            unit(FOE_2, UnitKind::Interceptor, point(310, 500)),
+        ],
+    );
+    let mut frame = frame_of(&guarded);
+    create_projectile(
+        &mut guarded,
+        &mut frame,
+        UnitId(GUN),
+        point(500, 500),
+        whole(450),
+    );
+    intercept_rockets(&mut guarded, &mut frame);
+    assert!(guarded.projectiles.is_empty());
+    fly_projectiles(&mut guarded, &mut frame);
+    assert!(guarded.grounds.is_empty());
+}
+
+#[test]
+fn r20_30_a_shell_that_ends_without_a_hit_leaves_burning_ground() {
+    let mut state = scene(UnitKind::Artillery, &[Card::IncendiaryShells], Vec::new());
+    shoot_at(&mut state, point(500, 500));
+    assert_eq!(state.grounds.len(), 1);
+    assert!(state.grounds[0].burns);
 }
 
 #[test]

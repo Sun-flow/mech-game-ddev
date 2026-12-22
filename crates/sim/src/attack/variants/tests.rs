@@ -1,7 +1,11 @@
 //! The variant cards that act on a unit (AC123): each against values worked
 //! by hand from sections 8.5 and 12.
 
-use super::super::{count_down_timers, create_projectile, make_attacks, shoot_instantly};
+use super::super::damage::testing::rocket;
+use super::super::{
+    count_down_timers, create_projectile, intercept_rockets, make_attacks, make_counters,
+    shoot_instantly,
+};
 use super::*;
 use crate::data::Tech;
 use crate::num::{Fx, Rng, Vec2};
@@ -224,6 +228,24 @@ fn r20_27_a_mark_raises_damage_that_ignores_armour_too() {
     assert_eq!(lost(&state), Fx::from_raw(1_658_060));
 }
 
+#[test]
+fn r20_22_the_mark_counts_down_after_the_poison_of_the_same_step() {
+    let mut state = duel(UnitKind::Striker, &[], Vec::new());
+    let foe = &mut state.units[1];
+    // The first part of the poison is due on the mark's last tick.
+    foe.mark_ticks = 15;
+    foe.mark_pct = 25;
+    foe.poison_stacks = 1;
+    foe.poison_ticks = 120;
+    foe.poison_by = UnitId(GUN);
+    pass(&mut state, 15);
+    assert!(!of(&state, FOE).is_marked());
+    // 22 x 125/100 = 27.5; without the mark it would be 22.
+    assert_eq!(lost(&state), whole(55).ratio(1, 2));
+    pass(&mut state, 15);
+    assert_eq!(lost(&state), whole(55).ratio(1, 2) + whole(22));
+}
+
 // ---- The chill (R20.28) ----
 
 #[test]
@@ -413,7 +435,17 @@ fn ac123_static_barrier_slows_the_enemies_inside_a_standing_barrier() {
         barrier_hp: Fx::ZERO,
         ..shield
     };
-    assert_eq!(scene(&[Card::StaticBarrier], broken), [0, 0, 0, 0, 40]);
+    assert_eq!(
+        scene(&[Card::StaticBarrier], broken.clone()),
+        [0, 0, 0, 0, 40]
+    );
+    // Dead with its barrier unbroken, as poison can leave it.
+    let dead = Unit {
+        alive: false,
+        barrier_hp: whole(3_500),
+        ..broken
+    };
+    assert_eq!(scene(&[Card::StaticBarrier], dead), [0, 0, 0, 0, 40]);
 }
 
 // ---- What holds for all of them ----
@@ -522,4 +554,83 @@ fn section_8_5_an_absorbed_shot_gives_nothing() {
     shoot(&mut state);
     assert_eq!(chilled(&state, FOE), (0, 0, 0, 0));
     assert_eq!(of(&state, FOE).barrier_hp, whole(3_290));
+}
+
+#[test]
+fn r21_5_a_counterattack_gives_the_berserkers_variant() {
+    let mut state = battle(
+        Vec::new(),
+        vec![
+            unit(GUN, UnitKind::Berserker, point(500, 500)),
+            unit(FOE, UnitKind::Bruiser, point(500, 560)),
+        ],
+    );
+    give_techs(&mut state, 0, UnitKind::Berserker, &[Tech::Retribution]);
+    give_cards(&mut state, 0, &[Card::RendingBlades]);
+    let mut frame = frame_of(&state);
+    // Seed 1's first three values fail, fail and pass a 30% roll.
+    frame.counters = vec![(UnitId(GUN), UnitId(FOE)); 3];
+    make_counters(&mut state, &mut frame);
+    let foe = of(&state, FOE);
+    assert_eq!(foe.hp, whole(1_500 - 110));
+    assert_eq!(foe.armour_lost, whole(5));
+}
+
+/// A Scout of player 1, who has Evasion, and a gun of `kind` of player 0,
+/// who holds `card`; the next value of the generator is a dodge.
+fn dodging(kind: UnitKind, card: Card) -> BattleState {
+    let mut state = duel(kind, &[card], Vec::new());
+    state.units[1] = unit(FOE, UnitKind::Scout, point(550, 500));
+    give_techs(&mut state, 1, UnitKind::Scout, &[Tech::Evasion]);
+    // The third value of seed 1 is one (example 12).
+    state.rng = Rng::from_seed(1);
+    state.rng.next_u64();
+    state.rng.next_u64();
+    state
+}
+
+/// The gun's instant shot at the first enemy.
+fn snipe(state: &mut BattleState) {
+    let (sniper, foe) = (of(state, GUN), of(state, FOE));
+    let mut frame = frame_of(state);
+    shoot_instantly(state, &mut frame, &sniper, &foe, whole(100));
+}
+
+#[test]
+fn section_8_5_a_dodged_shot_gives_nothing() {
+    let mut state = dodging(UnitKind::Striker, Card::CryoRounds);
+    let before = of(&state, FOE);
+    shoot(&mut state);
+    assert_eq!(of(&state, FOE), before);
+
+    let mut state = dodging(UnitKind::Sniper, Card::HuntersMark);
+    snipe(&mut state);
+    assert_eq!(of(&state, FOE), before);
+    // The next value is no dodge, and the shot marks.
+    snipe(&mut state);
+    assert_eq!(of(&state, FOE).mark_ticks, 150);
+}
+
+#[test]
+fn section_8_5_an_absorbed_instant_shot_gives_nothing() {
+    let mut state = duel(UnitKind::Sniper, &[Card::HuntersMark], Vec::new());
+    state.units[1] = Unit {
+        barrier_hp: whole(3_500),
+        ..unit(FOE, UnitKind::Shield, point(700, 500))
+    };
+    snipe(&mut state);
+    assert_eq!(of(&state, FOE).barrier_hp, whole(3_400));
+    assert!(!of(&state, FOE).is_marked());
+}
+
+#[test]
+fn p68_1_a_flak_burst_sets_nothing_burning() {
+    let mut state = duel(UnitKind::Interceptor, &[Card::ScorchFlak], Vec::new());
+    give_techs(&mut state, 0, UnitKind::Interceptor, &[Tech::FlakBurst]);
+    state.projectiles.push(rocket(1, FOE, point(550, 510)));
+    let mut frame = frame_of(&state);
+    intercept_rockets(&mut state, &mut frame);
+    // The rocket's 450 less 60, and no burn.
+    assert_eq!(lost(&state), whole(390));
+    assert_eq!(of(&state, FOE).burn_ticks, 0);
 }
