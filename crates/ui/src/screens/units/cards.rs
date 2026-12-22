@@ -2,7 +2,9 @@
 //! every reinforcement card by category, with its text, its cost and the
 //! first round it can be offered in, all from section 12.17's table.
 
-use egui::{Align, Align2, Color32, Layout, RichText, Sense, TextStyle, Ui, UiBuilder, Vec2};
+use egui::{
+    Align, Align2, Color32, Label, Layout, RichText, Sense, TextStyle, Ui, UiBuilder, Vec2,
+};
 use sim::data::{Card, CardCategory, CardRow, card_row};
 
 use super::{CARD_COST, CARD_ROUND, CATEGORY_LINES, item_box, list_box};
@@ -102,6 +104,9 @@ pub(super) fn page(ui: &mut Ui, category: CardCategory, looks: &Looks, fill_colo
 fn row(ui: &mut Ui, height: f32, left: impl FnOnce(&mut Ui), cells: impl FnOnce(&mut Ui, &mut Ui)) {
     let size = egui::vec2(ui.available_width(), height);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let mut rect = rect;
+    // The scroll bar floats over the right edge.
+    rect.max.x -= ITEM_SPACING_POINTS;
     let (rest, round) = rect.split_left_right_at_x(rect.right() - ROUND_POINTS);
     let (name, cost) = rest.split_left_right_at_x(rest.right() - COST_POINTS);
     let mut part = |rect: egui::Rect, salt: &str, layout: Layout| {
@@ -145,10 +150,11 @@ fn card_row_of(ui: &mut Ui, card: &CardRow, looks: &Looks, fill_colour: Color32)
                 round.label(card.first_round.to_string());
             },
         );
-        ui.horizontal_top(|ui| {
-            ui.add_space(SHAPE_POINTS + ui.spacing().item_spacing.x);
-            ui.set_max_width(ui.available_width() - COST_POINTS - ROUND_POINTS);
-            ui.add(egui::Label::new(words).wrap());
+        let mut under_the_name = ui.available_rect_before_wrap();
+        under_the_name.min.x += SHAPE_POINTS + ui.spacing().item_spacing.x;
+        under_the_name.max.x -= COST_POINTS + ROUND_POINTS + ITEM_SPACING_POINTS;
+        ui.scope_builder(UiBuilder::new().max_rect(under_the_name), |ui| {
+            ui.add(Label::new(words).wrap());
         });
     });
 }
