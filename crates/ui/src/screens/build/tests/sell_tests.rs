@@ -398,6 +398,10 @@ fn q428_a_right_click_on_level_up_takes_the_level_back() {
     );
     hover(&mut harness, level_up);
     assert!(shows(&harness, &take_back_line("200")));
+    // The line stands above the button, clear of the stats under it.
+    let line = harness.get_by_label(&take_back_line("200")).rect();
+    let button = tile(&harness, "Level up · 200").rect();
+    assert!(line.bottom() <= button.top(), "{line:?} above {button:?}");
     right_click(&mut harness, "Level up · 200");
     assert_eq!(
         edits(&harness).last(),

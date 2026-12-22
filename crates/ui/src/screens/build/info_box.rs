@@ -722,7 +722,7 @@ fn level_up(
         // with the gains of a level, which the same hover shows (A171).
         let mut tooltip = egui::Tooltip::for_widget(&response);
         let open = focused || egui::Tooltip::should_show_tooltip(&response, true);
-        tooltip.popup = tooltip.popup.open(open).align(egui::RectAlign::TOP);
+        tooltip.popup = tooltip.popup.open(open).align(egui::RectAlign::TOP_END);
         tooltip.show(|ui| {
             ui.label(&line);
         });
