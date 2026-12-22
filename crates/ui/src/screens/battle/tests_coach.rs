@@ -8,7 +8,7 @@ use camera::{ScreenPoint, screen_to_world};
 
 use super::*;
 use crate::Screen;
-use crate::base::access::harness::{Shown, driven_harness_from};
+use crate::base::access::harness::{Checks, Shown, check_screen_with, driven_harness_from};
 use crate::base::pieces::coach::{self as the_coach, Coach};
 
 /// The match ID of the sample match's view.
@@ -114,4 +114,17 @@ fn section_10_17_the_pointer_over_the_panel_is_not_the_arenas() {
     assert_eq!(carded(&plain), [UnitId(4)]);
     click_at(&mut plain, button);
     assert_eq!(selected(&plain), Some(UnitId(4)));
+}
+
+/// R11.8: the Battle screen with the coach panel over it, and with "Leave
+/// the tutorial?" asked, passes the checks at every scale.
+#[test]
+fn r11_8_the_battle_with_the_coach_passes_the_checks() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let view = against_ai(&sample, &battle);
+    let fixture = fixture_in(true);
+    check_screen_with(&view, &fixture, Checks::STANDARD, at_step_7, tutored_show);
+    let asking = || (State::default(), Coach::asking_at(MATCH, 6));
+    check_screen_with(&view, &fixture, Checks::STANDARD, asking, tutored_show);
 }

@@ -581,3 +581,116 @@ fn section_10_17_the_highlight_fades_unless_motion_is_reduced() {
         assert_eq!(highlight_opacity(ms, true), 1.0);
     }
 }
+
+// ---------------------------------------------------------------------------
+// R11.8: the accessibility checks.
+// ---------------------------------------------------------------------------
+
+/// The screen's state with the coach's, for the checks' harness.
+type Checked = (State, Coach);
+
+/// The screen with the coach around it, as the router draws it.
+fn checked_show(context: &mut ScreenContext<'_, '_>, (state, coach): &mut Checked) {
+    the_coach::around(context, coach, Screen::Build, |context| {
+        show(context, state);
+    });
+}
+
+/// R11.8: the Build screen with the coach panel passes the checks at every
+/// scale: with "Next" and with "Skip step", with the longest text, with a
+/// pack selected, whose info box lies over the panel where a small window
+/// makes them meet, and with "Leave the tutorial?" asked.
+#[test]
+fn r11_8_the_build_screen_with_the_coach_passes_the_checks() {
+    let state = match_state();
+    let mut draft = DraftPlan::new(Slot(0));
+    draft.apply(&state, &buy(UnitKind::Chaff)).expect("valid");
+    let plan = draft.plan().clone();
+    let mut view = match_view(&state, &plan, BuildStage::Planning, true);
+    set_timer(&mut view, None);
+    if let Place::Match(in_match) = &mut view.place {
+        in_match.mode = PlayMode::AgainstAi;
+    }
+    let mut fixture = Fixture::default();
+    fixture.app.tutorial = true;
+    let checks = crate::base::access::harness::Checks::STANDARD;
+    let check = |step: usize, selection: Vec<PackId>, asking: bool| {
+        let make = || {
+            let coach = if asking {
+                Coach::asking_at(MATCH, step - 1)
+            } else {
+                Coach::at_step(MATCH, step - 1)
+            };
+            let state = State {
+                selection: selection.clone(),
+                ..State::default()
+            };
+            (state, coach)
+        };
+        crate::base::access::harness::check_screen_with(
+            &view,
+            &fixture,
+            checks,
+            make,
+            checked_show,
+        );
+    };
+    check(1, Vec::new(), false);
+    check(4, Vec::new(), false);
+    check(4, vec![STRIKERS], false);
+    check(10, vec![STRIKERS], false);
+    check(11, Vec::new(), false);
+    check(12, vec![FIRST_NEW], false);
+    check(4, vec![STRIKERS], true);
+}
+
+/// "The info box is drawn over the coach where a small window makes them
+/// meet": in the smallest window at 150% the box of a selected pack lies
+/// over the panel's right part, and both of the panel's buttons stay
+/// whole beside it, so the panel keeps its stop and its buttons their
+/// size (R11.8).
+#[test]
+fn section_10_17_the_info_box_leaves_the_panels_buttons_whole() {
+    use crate::base::access::harness::{screen_harness, tab_cycle};
+    let state = match_state();
+    let plan = sim::RoundPlan::default();
+    let mut view = match_view(&state, &plan, BuildStage::Planning, false);
+    set_timer(&mut view, None);
+    let mut fixture = Fixture::default();
+    fixture.app.tutorial = true;
+    // Another player's pack has the highest box.
+    for selected in [STRIKERS, id(1, 1)] {
+        let shown = State {
+            selection: vec![selected],
+            ..State::default()
+        };
+        let mut harness = screen_harness(
+            &view,
+            fixture.clone(),
+            150,
+            scale::SMALLEST_WINDOW,
+            (shown, Coach::at_step(MATCH, 3)),
+            checked_show,
+        );
+        harness.run_ok();
+        let panel = the_coach::panel_rect(&harness.ctx).expect("the panel");
+        let cover = harness.state().out.arena_covers[0];
+        let zoom = scale::zoom(150);
+        let info_box = egui::Rect::from_min_size(
+            egui::pos2(cover.x / zoom, cover.y / zoom),
+            egui::vec2(cover.width / zoom, cover.height / zoom),
+        );
+        assert!(info_box.intersects(panel), "{info_box:?} {panel:?}");
+        for label in ["Skip step", "Leave tutorial"] {
+            let button = harness.get_by_label(label).rect();
+            assert!(!button.intersects(info_box), "{label}: {button:?}");
+            assert!(panel.contains_rect(button), "{label}: {button:?}");
+            assert!(button.height() >= 31.9, "{label}: {button:?}");
+        }
+        let stops = tab_cycle(&mut harness).expect("a sound Tab cycle");
+        assert!(
+            stops.iter().any(|stop| stop.label == "Skip step"),
+            "{stops:?}"
+        );
+    }
+}

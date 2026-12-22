@@ -500,6 +500,16 @@ impl Coach {
         }
     }
 
+    /// A coach at step `step`, from 0, of the match `match_id`, with
+    /// "Leave the tutorial?" asked.
+    #[cfg(test)]
+    pub(crate) fn asking_at(match_id: MatchId, step: usize) -> Coach {
+        Coach {
+            asking: true,
+            ..Coach::at_step(match_id, step)
+        }
+    }
+
     fn next_step(&mut self) {
         self.step += 1;
         self.seen = false;
