@@ -2,7 +2,7 @@
 
 | # | Question | Proposed default |
 | --- | --- | --- |
-| Q455 | Final Stand: is an intangible Berserker also safe from every other damage (splash, poison, burning ground), and does it keep moving and attacking for the 2 seconds? | Yes to both: nothing damages it, and it fights on (R21.1, R21.4). |
+| Q471 | Final Stand: is an intangible Berserker also safe from every other damage (splash, poison, burning ground), and does it keep moving and attacking for the 2 seconds? | Yes to both: nothing damages it, and it fights on (R21.1, R21.4). |
 | Q456 | Undying: is the first fall a death for anything (the killer's kill and experience, Death Throes, Scavenge, soul essence), and what happens to poison and burn on it? | It is not a death for any rule until the second fall; poison and burn are cleared when it falls (R21.6). |
 | Q457 | Retribution: does splash count as being struck, does the counter carry the Berserker's splash and Lifesteal, and can a counter be countered? | Splash counts; the counter is a whole blow, made at the end of the step, needing range 60 and line of sight; a counter is never countered (R21.5). |
 | Q458 | Elusive: which hits can be dodged, how does it add to Evasion, and what happens to the stacks at the shroud? | Shots and melee blows aimed at the Scout, never splash, and a dodged blow lands no splash on the units beside it; the 2% a stack adds to Evasion's 25% for shots; the stacks start again from 0 when the shroud forms (R21.7, R21.8). |

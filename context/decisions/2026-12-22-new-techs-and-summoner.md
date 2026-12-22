@@ -1,5 +1,5 @@
 ---
-title: treemom's new techs and the Summoner (A215, A216)
+title: treemom's new techs and the Summoner (A216, A225)
 topic: decision
 sources:
   - treemom, project thread, 2026-12-22 07:50 and 07:54 UTC (brief B0.22)
@@ -25,9 +25,9 @@ What is hers, quoted in the rules of section 21:
 
 What she marked as not settled: Regeneration's 4%, Acidic Retribution's 100 damage and radius of 60 (each with a question mark), and the 7 seconds between summons ("provisional").
 
-What is ours, and waits for her as Q455 to Q470 (`context/open-questions/new-techs-and-summoner.md`): what intangible stops, what counts as being struck, what Elusive dodges, every number of the Summoner's and the Thrall's rows, the name "Thrall", whose techs a copy of Necromancy takes, how long acid lies and whom it touches, and what counts as a spawn for Soul Link.
+What is ours, and waits for her as Q456 to Q471 (`context/open-questions/new-techs-and-summoner.md`): what intangible stops, what counts as being struck, what Elusive dodges, every number of the Summoner's and the Thrall's rows, the name "Thrall", whose techs a copy of Necromancy takes, how long acid lies and whom it touches, and what counts as a spawn for Soul Link.
 
 ## Decision
 
-A215 and A216, as the rows of `SPECS-decisions/` give them.
-Her answers to Q455 to Q470 are added here when she gives them.
+A216 and A225, as the rows of `SPECS-decisions/` give them.
+Her answers to Q456 to Q471 are added here when she gives them.

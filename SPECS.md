@@ -5972,7 +5972,7 @@ Packages 66 to 69 all add fields to the battle state or the match state: each ad
 
 ## 21. New techs and the Summoner
 
-This section belongs to the work treemom opened on 2026-12-22 with her list of new techs and a new unit (brief B0.22; A215, A216).
+This section belongs to the work treemom opened on 2026-12-22 with her list of new techs and a new unit (brief B0.22; A216, A225).
 It is not built until it is merged.
 Her words are quoted where a rule comes from them; everything outside this section that it does not change holds as written.
 It has two parts, which ship apart (treemom, 2026-12-22: "techs can probably go in now. summoner is likely to have to wait until next release, but we can start building it now"): sections 21.1 to 21.6, seven techs for the kinds of today, one of them shared by four kinds, for version 0.7.0; and sections 21.7 to 21.13, the Summoner, for the release after it.
@@ -5984,7 +5984,7 @@ Until a package has done so, this section is the law for what it changes, and th
 Every other number is a first number from arithmetic against section 12, not a measurement.
 Packages 75 and 79 measure them with `mech-harness balance` before each part is released, and a change to one is a change to this section, proposed to treemom like any other (`context/balance/README.md`).
 
-**Readings for treemom to confirm.** Where her list left a point open this section says "our reading" and names its question, Q455 to Q470 (`context/open-questions/new-techs-and-summoner.md`); each holds its default until she answers.
+**Readings for treemom to confirm.** Where her list left a point open this section says "our reading" and names its question, Q456 to Q471 (`context/open-questions/new-techs-and-summoner.md`); each holds its default until she answers.
 
 **Beside the reinforcement cards.** Section 20 adds statuses that these rules meet: armour loss (R20.26), the mark (R20.27), toxic ground (R20.29), the shield and Field Repairs (R20.21).
 Poison here is the poison of R8.11, a ground is a ground of R17.18, and where a rule of this section and a card act on one number the order is given in R21.2.
@@ -6004,7 +6004,7 @@ In step 4 the whole list of R20.22 and of this section runs for one unit before 
   4. **No status reaches it.** It gains no status from a hit or a card while it is intangible, and no ground of any player holds it (R17.19, R20.29, R21.17), so `fire_ticks`, `frost_ticks` and `toxic_stand` become 0; the timers of the statuses it already has, `frozen_ticks` among them, run on, their damage doing nothing.
   It stays a living unit for everything else: it counts for the end of the battle (R8.15), the separation of R8.4 moves it and others round it, it can be healed, and its own barrier, if it has one, still absorbs.
   It moves and attacks as any unit does unless a rule says otherwise.
-  That an intangible unit takes no damage at all, and that it keeps fighting, are our readings for Final Stand (Q455): her words for Final Stand name only targeting and bullets, and her words for Undying name damage too.
+  That an intangible unit takes no damage at all, and that it keeps fighting, are our readings for Final Stand (Q471): her words for Final Stand name only targeting and bullets, and her words for Undying name damage too.
 - **R21.2 Struck, and the order of a hit's amount.** Unit v is **struck** by unit k when v takes damage from k under R8.12, k being an enemy of v, by one of these: a melee blow or its splash, a projectile's hit, splash or burst, an instant shot, a delayed blast, a Flak Burst; a hit that armour brings down to 1 counts, and so does one a shield of R20.21 takes whole.
   Not being struck: poison, burn, a ground, a kill effect (Death Throes, a Thrall's explosion of R21.17), Reflective Barrier, a counterattack of R21.5, and any hit that a barrier absorbed, that was dodged or that found the unit intangible.
   Toxic Skin (R21.9) and Retribution (R21.5) read it.
@@ -6261,7 +6261,7 @@ Their mark is "Techs" for the first part and "Summoner" for the second.
 
 ### 21.15 Open points
 
-The sixteen questions Q455 to Q470 are listed with their defaults in `context/open-questions/new-techs-and-summoner.md`; Q455 to Q461 are the techs' and come first, as the first part is built first.
+The sixteen questions Q456 to Q471 are listed with their defaults in `context/open-questions/new-techs-and-summoner.md`; Q471 and Q456 to Q461 are the techs' and come first, as the first part is built first.
 
 ### 21.16 Build plan
 
