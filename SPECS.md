@@ -2903,14 +2903,14 @@ Files are listed in that order, logs by date.
 
 ### 10.15 Units
 
-A short guide to every unit kind: its stats, its range against the other kinds and how it is played (Q232).
+A short guide to every unit kind: its stats, its range against the other kinds and how it is played (Q232); and to every reinforcement card (section 20.10).
 It is opened and closed by one icon button, the Units icon, an open book drawn by `ui`, whose tooltip reads "Units".
 The icon is on the main menu, in its top right corner (section 10.2), on the escape menu (section 10.10) and at the right end of the Build screen's top bar (section 10.5; Q233).
 It shows the same in every place: what it shows comes from the data tables of section 12 and from this section's texts, never from the match, and the stats are each kind's before techs (Q234).
 
 **Contents.** A panel anchored to the window's top right corner, 16 points from each edge, as wide as 1,000 points or the window less 32 points, whichever is less, and as tall as the window less 32 points.
-Its header holds the heading "Units", the line "Every kind, before techs" in small muted text, and at its top right the Units icon drawn pressed in (section 10.1), so on the main menu and the Build screen it lies over the icon that opened it.
-Below, two columns:
+Its header holds two buttons, "Units" and "Cards", the page shown drawn chosen, beside them in small muted text the line "Every kind, before techs" or, on Cards, "Every reinforcement card; one is offered from its first round on", and at its top right the Units icon drawn pressed in (section 10.1), so on the main menu and the Build screen it lies over the icon that opened it.
+Below, on the page Units, two columns:
 - The list, at the left: the 15 kinds in the order of section 12.2, under the headings "Tier 1", "Tier 2" and "Tier 3", each item the kind's shape in the local player's team colour (the first team entry outside a match) and the kind's name.
   A kind banned in the match is listed as any other.
   The chosen kind is drawn as a selected item.
@@ -2951,11 +2951,12 @@ Below, two columns:
 | Control | Mouse | Keys |
 | --- | --- | --- |
 | Open | click the Units icon | Tab to the icon, Enter |
+| Choose a page | click "Units" or "Cards" | Tab to the buttons, Left and Right |
 | Choose a kind | click it in the list | arrow keys in the list (section 10.1) |
 | Scroll the chosen kind | wheel over it, or its scroll bar | Up and Down while the right column has focus |
 | Close | click the pressed icon at the panel's top right | Escape, or Enter on the pressed icon |
 
-The panel's Tab order is the pressed icon, the list, then the right column; Tab stays inside it (section 10.1), and focus starts on the list, on the chosen kind.
+The panel's Tab order is the pressed icon, the page buttons, the list, then the right column; Tab stays inside it (section 10.1), and focus starts on the list, on the chosen kind.
 Closing returns focus to the icon that opened the guide (R11.6).
 
 ### 10.16 Replays
@@ -6525,6 +6526,23 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   - Left and Right change the value while the list is open too, and it stays open.
   - The heading of the fold names Reinforcement cards when they are off, as it names every other setting changed.
 - **Units guide (section 10.15).** The guide's header has two buttons, "Units" and "Cards". The page "Cards" lists every card by category with its text, cost and first round.
+  Our readings (P71.17):
+  - The page stands in the same two columns as Units: at the left the seven categories in the order of section 12.17, each with its icon, its name and how many cards it has; at the right the chosen one's name and a line about it (below), over its cards in the order of section 12.17, in columns headed "Cost" and "From round".
+  - A card's row has its name, its cost as on a held card ("Free" for 0, "75% per pack" for Veteran), its first round, and its text under them; a card that names a kind has the kind's shape before its name, and a variant the kind's name after it in small muted text.
+  - The guide is the same whether the match has cards or not, and names a banned kind's cards as any other.
+  - The first time the guide opens in a run it shows Units, after that the page last shown, with each page's choice kept.
+  - The buttons are one stop, between the icon and the list, whose Left and Right keys choose; focus starts on the list, and the list and the right column work as those of Units do.
+
+| Category | Its line in the guide |
+| --- | --- |
+| Unit drops | Packs that land at once, besides those you may buy. |
+| Kind upgrades | Each is offered for one kind, named with it. |
+| Economy | Gold and lower prices; most pay back over several rounds. |
+| Deployment | More packs, sells and moves, and beacons. |
+| Army-wide | For every unit you have. |
+| Variants | Each changes what one kind does. Offered to everyone, also for a kind you do not own yet. |
+| Tech and veterancy | Techs, experience and levels. |
+
 - **Texts.** Every card name and text is a row of the text table (section 5.5), from the columns of section 12.17.
 
 ### 20.11 Protocol, files, the AI and tools
