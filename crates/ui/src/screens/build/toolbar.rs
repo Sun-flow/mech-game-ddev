@@ -167,11 +167,18 @@ pub(super) fn show(
         if let Some(selected) = selected {
             widget = widget.selected(selected);
         }
-        let response = if planning || press == Press::Grid {
-            ui.add_enabled(enabled, widget)
-        } else {
-            locked_button(ui, widget, text(name))
-        };
+        // One scope in both states, so the button keeps its id, and with it
+        // the keyboard focus, when the plan is locked in.
+        let locked = !(planning || press == Press::Grid);
+        let response = ui
+            .scope(|ui| {
+                if locked {
+                    locked_button(ui, widget, text(name))
+                } else {
+                    ui.add_enabled(enabled, widget)
+                }
+            })
+            .inner;
         if selected == Some(true) {
             // The grid is shown: the tick of section 10.1 (Q294) in the
             // button's left padding, its ink 8 points wide.
@@ -282,21 +289,18 @@ pub(super) fn show(
     pressed
 }
 
-/// A toolbar button that edits, once the plan is locked in: drawn whole at
+/// A toolbar button that edits, once the plan is locked in, in a scope of its
+/// caller's: drawn whole at
 /// the opacity of a disabled control, with no hover or press look of its
 /// own (section 10.1, "Disabled controls"), and named as one that cannot be
 /// used; it keeps its place and its stop and still senses a click, which
 /// egui's own disabled state would not.
 fn locked_button(ui: &mut Ui, widget: Button<'_>, name: &str) -> Response {
-    let response = ui
-        .scope(|ui| {
-            ui.multiply_opacity(ui.visuals().disabled_alpha());
-            let widgets = &mut ui.visuals_mut().widgets;
-            widgets.hovered = widgets.inactive;
-            widgets.active = widgets.inactive;
-            ui.add(widget)
-        })
-        .inner;
+    ui.multiply_opacity(ui.visuals().disabled_alpha());
+    let widgets = &mut ui.visuals_mut().widgets;
+    widgets.hovered = widgets.inactive;
+    widgets.active = widgets.inactive;
+    let response = ui.add(widget);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, false, name));
     response
 }

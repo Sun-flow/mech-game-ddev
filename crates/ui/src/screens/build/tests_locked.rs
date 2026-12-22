@@ -158,6 +158,37 @@ fn ac106_a_click_on_a_control_that_edits_changes_nothing_and_says_locked_in() {
     }
 }
 
+/// Section 10.5, "Locked in": a control that edits keeps its stop, so the
+/// keyboard focus that stands on Rotate when the plan is locked in stays on
+/// it.
+#[test]
+fn section_10_5_focus_on_a_toolbar_button_survives_lock_in() {
+    let mut harness = started(|_| {});
+    let at = harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Chaff")
+        .rect()
+        .center();
+    click_at(&mut harness, at, PointerButton::Primary, false);
+    assert_eq!(harness.state().screen.selection, vec![PackId(7)]);
+    let mut steps = 0;
+    while focused_label(&harness).as_deref() != Some("Rotate") {
+        key(&mut harness, Modifiers::NONE, Key::Tab);
+        steps += 1;
+        assert!(steps < 40, "Rotate is a stop while planning");
+    }
+    harness.state_mut().stage = BuildStage::LockedIn;
+    harness.run_ok();
+    harness.run_ok();
+    assert_eq!(focused_label(&harness).as_deref(), Some("Rotate"));
+    // Enter on it, with a pack of this round selected, turns nothing.
+    let plan = harness.state().draft.plan().clone();
+    let sent = harness.state().commands.len();
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(harness.state().draft.plan(), &plan);
+    assert_eq!(harness.state().commands.len(), sent);
+    assert!(shows_warning(&harness, "Locked in"));
+}
+
 /// Section 10.5, "Locked in", "Controls that edit": each keeps its stop in
 /// the Tab order and can be focused, Undo with nothing to undo and Rotate
 /// and Sell with no pack of this round selected too (P54.5); Lock in is
