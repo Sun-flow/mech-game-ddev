@@ -186,6 +186,8 @@ fn killed_by_ground_fire(with_tech: bool) -> BattleState {
         ticks_left: 1_000,
         burns: true,
         freezes: false,
+        toxic: false,
+        slows: true,
     }];
     state
 }
@@ -282,6 +284,8 @@ fn r8_10_killed_by_its_own_sides_burning_ground_it_leaves_5_living_chaff() {
             ticks_left: 1_000,
             burns: true,
             freezes: false,
+            toxic: false,
+            slows: true,
         }];
         state
     };

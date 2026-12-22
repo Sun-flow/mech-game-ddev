@@ -28,7 +28,7 @@ pub(crate) struct Blow {
     /// Reflective Barrier and a counterattack do not.
     pub strikes: bool,
     /// Whether k has the credit. It has not for the fire of a ground on its
-    /// own side (R17.21): nothing for k's `damage_dealt` and `kills`, no
+    /// own side, nor for the poison of a toxic one (R17.21): nothing for k's `damage_dealt` and `kills`, no
     /// entry in v's `damagers`, and no experience for anyone.
     pub credited: bool,
 }
@@ -120,15 +120,23 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
     }
     let constants = rule_constants();
     let stats = state.stats_of(victim);
-    let (max_hp, armour) = (stats.max_hp, stats.armour);
+    let max_hp = stats.max_hp;
+    let armour = state.armour_of(victim);
     let (victim_hp, victim_pos, kind) = (victim.hp, victim.pos, victim.kind);
 
+    // R20.27: a mark raises every amount, before armour and also when armour
+    // is ignored.
+    let marked = if victim.is_marked() {
+        blow.amount.ratio(100 + i64::from(victim.mark_pct), 100)
+    } else {
+        blow.amount
+    };
     // R8.12: armour reduces a hit, but never below the least damage of a
     // hit (1), nor above the hit itself: max(x - armour, min(1, x)).
     let mut amount = if blow.ignores_armour {
-        blow.amount
+        marked
     } else {
-        (blow.amount - armour).max(constants.least_damage.min(blow.amount))
+        (marked - armour).max(constants.least_damage.min(marked))
     }
     .max(Fx::ZERO);
     // R21.2, the order of the amount: Bulk Up's resistance comes after

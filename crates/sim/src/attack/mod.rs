@@ -1,6 +1,6 @@
 //! Tick steps 4 to 6: timers, interception, attacks and damage, creating a
-//! projectile and the instant shot (SPECS.md section 8.5 and rule R8.8,
-//! "Creation").
+//! projectile, the instant shot and what variant cards give (SPECS.md
+//! section 8.5 and rule R8.8, "Creation").
 
 mod area;
 mod attacks;
@@ -14,6 +14,7 @@ mod launch;
 mod nearest;
 mod rate;
 mod timers;
+mod variants;
 
 pub(crate) use area::Area;
 pub(crate) use area::hit_enemies_around;
@@ -30,6 +31,8 @@ pub(crate) use launch::create_projectile;
 pub(crate) use nearest::nearest_passing;
 pub(crate) use rate::pay_cooldown;
 pub(crate) use timers::count_down_timers;
+pub(crate) use variants::Reached;
+pub(crate) use variants::give_variant_status;
 
 #[cfg(test)]
 mod new_techs_tests;

@@ -1,7 +1,7 @@
 //! The golden set of section 13.8, whose exact contents the build chooses:
 //! each kind against three others, every tech in use, each wall layout, and
-//! eight teams on `test-8`; and `ffa4-1`, the free-for-all battle section
-//! 16.9 adds. Every one of them runs until its battle ends:
+//! eight teams on `test-8`; `ffa4-1`, the free-for-all battle section 16.9
+//! adds; and `variants-1`, with every variant card in play. Every one of them runs until its battle ends:
 //! at the latest the longest battle of section 12.4.
 //!
 //! The packs are placed as a player's are (R8.22, R8.23), but without the
@@ -9,8 +9,10 @@
 //! deploy zone and clear of the blocked cells of the walls.
 
 use super::Scenario;
-use super::armies::{own_every_tech_of, own_techs, place_pack, point};
-use crate::data::{LayoutId, Tech, UnitKind, WallLayoutId, layout, pack, rule_constants};
+use super::armies::{hold_cards, own_every_tech_of, own_techs, place_pack, point};
+use crate::data::{
+    Card, CardCategory, LayoutId, Tech, UnitKind, WallLayoutId, cards, layout, pack, rule_constants,
+};
 use crate::num::{Fx, Slot, Vec2};
 use crate::rules::{MatchState, new_match};
 use crate::state::create_battle;
@@ -114,6 +116,9 @@ const FFA_8: &str = "ffa-8";
 /// Section 16.9: one battle of a free-for-all.
 const FFA4_1: &str = "ffa4-1";
 
+/// Section 13.8: every variant card in play (AC125).
+const VARIANTS_1: &str = "variants-1";
+
 /// Section 13.8: the `kinds` scenario whose Sentinel player owns Chaff Bay,
 /// the one tech owned in a `kinds` scenario. Its Sentinels die, so the spawn
 /// is seen to fire; in `techs-sentinel` none does.
@@ -129,6 +134,7 @@ pub(super) fn names() -> Vec<&'static str> {
     names.extend(TECH_TRIALS);
     names.extend(WALL_TRIALS);
     names.push(FFA4_1);
+    names.push(VARIANTS_1);
     names
 }
 
@@ -139,6 +145,9 @@ pub(super) fn build(name: &str) -> Option<Scenario> {
     }
     if name == FFA4_1 {
         return Some(ffa4_1());
+    }
+    if name == VARIANTS_1 {
+        return Some(variants_1());
     }
     if let Some((n, duel)) = (1u64..).zip(&KIND_DUELS).find(|(_, d)| d.name == name) {
         return Some(kind_duel(duel, n));
@@ -294,4 +303,31 @@ fn ffa4_1() -> Scenario {
         }
     }
     to_the_end(FFA4_1, &state, 4)
+}
+
+/// `variants-1` (section 13.8): no walls; each player holds the fifteen
+/// variant cards and has one pack of every kind, in five rows of three
+/// columns, slot 1 the mirror image of slot 0; no techs; round seed 301.
+/// The frontline kinds stand nearest to the middle, so that every kind
+/// lives long enough to use its variant.
+fn variants_1() -> Scenario {
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let variants: Vec<Card> = cards()
+        .iter()
+        .filter(|row| row.category == CardCategory::Variant)
+        .map(|row| row.card)
+        .collect();
+    let columns = [
+        (600, [Sentinel, Bruiser, Berserker, Dragoon, Chaff]),
+        (480, [Scout, Skirmisher, Striker, Interceptor, Shield]),
+        (340, [Ranger, Echo, Seeder, Sniper, Artillery]),
+    ];
+    for slot in [Slot(0), Slot(1)] {
+        hold_cards(&mut state, slot, &variants);
+        for (x, kinds) in columns {
+            let x = if slot == Slot(0) { x } else { 1_440 - x };
+            place_column(&mut state, slot, &kinds, x, 130, false);
+        }
+    }
+    to_the_end(VARIANTS_1, &state, 301)
 }

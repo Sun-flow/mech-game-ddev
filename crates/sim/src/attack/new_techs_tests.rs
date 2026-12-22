@@ -244,6 +244,8 @@ fn r21_1_poison_and_burn_run_on_and_do_nothing_and_no_ground_holds_it() {
         ticks_left: 100,
         burns: true,
         freezes: true,
+        toxic: false,
+        slows: true,
     });
 
     timers(&mut state, 15);
@@ -1165,6 +1167,8 @@ fn r17_21_the_fire_of_its_own_sides_ground_fells_it_with_nothing_for_the_seeder(
         ticks_left: 100,
         burns: true,
         freezes: true,
+        toxic: false,
+        slows: true,
     });
     let mut frame = frame_of(&state);
     count_down_timers(&mut state, &mut frame);
@@ -1310,6 +1314,8 @@ fn r21_2_poison_burn_ground_death_throes_reflection_and_a_counter_do_not_strike(
             ticks_left: 100,
             burns: true,
             freezes: false,
+            toxic: false,
+            slows: true,
         });
         count_down_timers(state, frame);
     });

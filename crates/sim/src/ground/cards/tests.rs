@@ -1,0 +1,376 @@
+//! The grounds of cards (AC123): Toxic Swarm, Toxic Pulse, Toxic Canisters
+//! and Incendiary Shells, against values worked by hand from R20.29 and
+//! R20.30.
+
+use super::*;
+use crate::attack::{count_down_timers, create_projectile, make_attacks};
+use crate::data::Tech;
+use crate::num::{Fx, TeamId, UnitId};
+use crate::projectile::{fly_projectiles, process_kill_effects};
+use crate::state::{Death, TickFrame, step};
+use crate::testing::{
+    SLOT_1, battle, frame_of, give_cards, give_techs, of, point, raw_of, unit, whole,
+};
+
+/// The unit of player 0 that shoots, dies or stands on its own ground.
+const GUN: u32 = 1;
+/// The first unit of player 1.
+const FOE: u32 = SLOT_1 | 1;
+const FOE_2: u32 = SLOT_1 | 2;
+
+/// A gun of `kind` of player 0, who holds `cards`, at (300, 500), with
+/// `more` units.
+fn scene(kind: UnitKind, cards: &[Card], more: Vec<Unit>) -> BattleState {
+    let mut units = vec![unit(GUN, kind, point(300, 500))];
+    units.extend(more);
+    let mut state = battle(Vec::new(), units);
+    give_cards(&mut state, 0, cards);
+    state
+}
+
+/// A toxic ground of the gun of player 0 at (600, 500) that lies.
+fn toxic(radius: i32, ticks_left: u16) -> Ground {
+    Ground {
+        team: TeamId(0),
+        attacker: UnitId(GUN),
+        pos: point(600, 500),
+        radius: whole(radius),
+        delay: 0,
+        ticks_left,
+        burns: false,
+        freezes: false,
+        toxic: true,
+        slows: false,
+    }
+}
+
+/// The gun shoots at `at`, and the shot flies until it is gone. Returns
+/// after the step 7 that ended it.
+fn shoot_at(state: &mut BattleState, at: Vec2) {
+    let gun = of(state, GUN);
+    let damage = state.stats_of(&gun).damage;
+    let mut frame = frame_of(state);
+    create_projectile(state, &mut frame, UnitId(GUN), at, damage);
+    while !state.projectiles.is_empty() {
+        fly_projectiles(state, &mut frame);
+    }
+}
+
+/// Step 4, `ticks` times.
+fn stand(state: &mut BattleState, ticks: u32) {
+    for _ in 0..ticks {
+        let mut frame = frame_of(state);
+        count_down_timers(state, &mut frame);
+    }
+}
+
+/// (`poison_stacks`, `poison_ticks`, `poison_by`).
+fn poison(state: &BattleState, id: u32) -> (u8, u16, u32) {
+    let unit = of(state, id);
+    (unit.poison_stacks, unit.poison_ticks, unit.poison_by.0)
+}
+
+// ---- Standing on toxic ground (R20.29) ----
+
+#[test]
+fn r20_29_a_stack_comes_with_every_30th_tick_on_toxic_ground() {
+    let mut state = scene(
+        UnitKind::Echo,
+        &[],
+        vec![unit(FOE, UnitKind::Sentinel, point(600, 500))],
+    );
+    state.grounds.push(toxic(25, 300));
+    stand(&mut state, 29);
+    assert_eq!(of(&state, FOE).toxic_stand, 29);
+    assert_eq!(poison(&state, FOE), (0, 0, 0));
+    stand(&mut state, 1);
+    assert_eq!(of(&state, FOE).toxic_stand, 0);
+    // Its time first falls in the next tick.
+    assert_eq!(poison(&state, FOE), (1, 120, GUN));
+    stand(&mut state, 30);
+    // Two parts of one stack: 2 x 22.
+    assert_eq!(poison(&state, FOE), (2, 120, GUN));
+    assert_eq!(of(&state, FOE).hp, whole(2_200 - 44));
+    // It does not slow.
+    assert_eq!(of(&state, FOE).slow_ticks, 0);
+    // Off the ground the count starts again.
+    stand(&mut state, 10);
+    assert_eq!(of(&state, FOE).toxic_stand, 10);
+    state.units[1].pos = point(626, 500);
+    stand(&mut state, 1);
+    assert_eq!(of(&state, FOE).toxic_stand, 0);
+}
+
+#[test]
+fn r20_29_two_toxic_grounds_are_one_and_the_first_has_the_credit() {
+    let mut state = scene(
+        UnitKind::Echo,
+        &[],
+        vec![
+            unit(2, UnitKind::Echo, point(300, 700)),
+            unit(FOE, UnitKind::Sentinel, point(600, 500)),
+        ],
+    );
+    state.grounds.push(Ground {
+        attacker: UnitId(2),
+        ..toxic(25, 300)
+    });
+    state.grounds.push(toxic(25, 300));
+    stand(&mut state, 30);
+    assert_eq!(poison(&state, FOE), (1, 120, 2));
+}
+
+#[test]
+fn r20_29_no_toxic_ground_holds_an_intangible_unit() {
+    let mut state = scene(
+        UnitKind::Echo,
+        &[],
+        vec![Unit {
+            intangible_ticks: 5,
+            toxic_stand: 20,
+            ..unit(FOE, UnitKind::Berserker, point(600, 500))
+        }],
+    );
+    state.grounds.push(toxic(25, 300));
+    stand(&mut state, 1);
+    assert_eq!(of(&state, FOE).toxic_stand, 0);
+}
+
+#[test]
+fn r17_21_the_poison_of_ones_own_side_gives_no_credit() {
+    // A Striker of the gun's own side stands in the pool, poisoned to
+    // death: 600 HP, five stacks remove 30 each 15 ticks.
+    let friend = Unit {
+        hp: whole(30),
+        poison_stacks: 5,
+        poison_ticks: 16,
+        poison_by: UnitId(GUN),
+        ..unit(2, UnitKind::Striker, point(600, 500))
+    };
+    let mut state = scene(UnitKind::Echo, &[], vec![friend.clone()]);
+    stand(&mut state, 1);
+    let struck = of(&state, 2);
+    assert!(!struck.alive);
+    assert_eq!(struck.damage_soaked, raw_of(30));
+    assert!(struck.damagers.is_empty());
+    let gun = of(&state, GUN);
+    assert_eq!((gun.damage_dealt, gun.kills, gun.xp_earned), (0, 0, 0));
+
+    // The same unit on the other side gives all of it: 1/2 of 720 XP for
+    // one of a pack of two Strikers.
+    let foe = Unit {
+        id: UnitId(FOE),
+        owner: crate::num::Slot(1),
+        team: TeamId(1),
+        ..friend
+    };
+    let mut state = scene(UnitKind::Echo, &[], vec![foe]);
+    stand(&mut state, 1);
+    let gun = of(&state, GUN);
+    assert_eq!((gun.damage_dealt, gun.kills), (raw_of(30), 1));
+    assert!(gun.xp_earned > 0);
+}
+
+// ---- Toxic Swarm ----
+
+#[test]
+fn ac123_a_dead_chaff_of_toxic_swarm_leaves_a_pool_for_300_ticks() {
+    let dead = Unit {
+        alive: false,
+        hp: Fx::ZERO,
+        ..unit(GUN, UnitKind::Chaff, point(600, 500))
+    };
+    let death = Death {
+        victim: UnitId(GUN),
+        killer: UnitId(FOE),
+        by_death_throes: false,
+        fall: false,
+    };
+    let left = |cards: &[Card], dead: Unit| {
+        let mut state = battle(
+            Vec::new(),
+            vec![dead, unit(FOE, UnitKind::Sentinel, point(610, 500))],
+        );
+        give_cards(&mut state, 0, cards);
+        let mut frame = frame_of(&state);
+        frame.deaths.push(death);
+        process_kill_effects(&mut state, &mut frame);
+        state
+    };
+    let mut state = left(&[Card::ToxicSwarm], dead.clone());
+    assert_eq!(state.grounds, [toxic(10, 300)]);
+    // It is seen by step 4 of exactly 300 ticks: ten stacks' worth of
+    // standing for a Sentinel at its very edge.
+    let mut stacks = 0;
+    let mut seen = 0;
+    for _ in 0..400 {
+        let before = of(&state, FOE).poison_ticks;
+        let mut frame: TickFrame = frame_of(&state);
+        count_down_timers(&mut state, &mut frame);
+        seen += u32::from(!state.grounds.is_empty());
+        stacks += u32::from(of(&state, FOE).poison_ticks > before);
+        fly_projectiles(&mut state, &mut frame);
+    }
+    assert_eq!((seen, stacks), (300, 10));
+    // Without the card, and for a unit that is no Chaff, nothing is left.
+    assert!(left(&[], dead.clone()).grounds.is_empty());
+    let striker = Unit {
+        kind: UnitKind::Striker,
+        ..dead
+    };
+    assert!(left(&[Card::ToxicSwarm], striker).grounds.is_empty());
+}
+
+#[test]
+fn r20_29_a_whole_tick_with_a_dying_chaff_leaves_the_pool_where_it_died() {
+    // Poison takes the Chaff's last HP in step 4 of the tick.
+    let mut state = battle(
+        Vec::new(),
+        vec![
+            Unit {
+                hp: whole(1),
+                poison_stacks: 1,
+                poison_ticks: 1,
+                poison_by: UnitId(FOE),
+                ..unit(GUN, UnitKind::Chaff, point(600, 500))
+            },
+            unit(FOE, UnitKind::Sentinel, point(900, 500)),
+        ],
+    );
+    give_cards(&mut state, 0, &[Card::ToxicSwarm]);
+    crate::field::build_fields(&mut state);
+    step(&mut state, &mut TickFrame::default());
+    let chaff = of(&state, GUN);
+    assert!(!chaff.alive);
+    assert_eq!(state.grounds.len(), 1);
+    assert_eq!(state.grounds[0].pos, chaff.pos);
+    assert_eq!(state.grounds[0].ticks_left, 300);
+}
+
+// ---- Toxic Pulse ----
+
+#[test]
+fn ac123_a_pulse_of_toxic_pulse_poisons_its_splash_and_leaves_a_pool_for_90_ticks() {
+    let foes = vec![
+        unit(FOE, UnitKind::Sentinel, point(400, 500)),
+        // Within 25 of where the pulse meets the first.
+        unit(FOE_2, UnitKind::Sentinel, point(390, 518)),
+        unit(SLOT_1 | 3, UnitKind::Sentinel, point(400, 560)),
+    ];
+    let mut state = scene(UnitKind::Echo, &[Card::ToxicPulse], foes);
+    // Aftershock's blast is to give neither poison nor ground.
+    give_techs(&mut state, 0, UnitKind::Echo, &[Tech::Aftershock]);
+    shoot_at(&mut state, point(400, 500));
+    assert_eq!(poison(&state, FOE), (1, 120, GUN));
+    assert_eq!(poison(&state, FOE_2), (1, 120, GUN));
+    assert_eq!(poison(&state, SLOT_1 | 3), (0, 0, 0));
+    assert_eq!(state.grounds.len(), 1);
+    let ground = state.grounds[0];
+    // The end of step 7 has lowered its delay: it lies from the next tick,
+    // for its full time.
+    assert_eq!((ground.delay, ground.ticks_left), (0, 90));
+    assert_eq!(ground.radius, whole(25));
+    assert!(ground.toxic && !ground.burns && !ground.freezes && !ground.slows);
+    assert_eq!((ground.team, ground.attacker), (TeamId(0), UnitId(GUN)));
+
+    // The blast 30 ticks on damages and gives nothing more.
+    let hp = of(&state, FOE).hp;
+    let mut frame = frame_of(&state);
+    for _ in 0..30 {
+        fly_projectiles(&mut state, &mut frame);
+    }
+    assert!(of(&state, FOE).hp < hp);
+    assert_eq!(poison(&state, FOE), (1, 120, GUN));
+    assert_eq!(state.grounds.len(), 1);
+}
+
+#[test]
+fn r20_29_a_pulse_that_ends_without_a_hit_leaves_a_pool_too() {
+    let mut state = scene(
+        UnitKind::Echo,
+        &[Card::ToxicPulse],
+        // Beside the end of the flight, 110 from the Echo, and not on its
+        // way.
+        vec![unit(FOE, UnitKind::Sentinel, point(410, 524))],
+    );
+    shoot_at(&mut state, point(400, 500));
+    assert_eq!(poison(&state, FOE), (1, 120, GUN));
+    assert_eq!(state.grounds.len(), 1);
+    // 100 x 11/10 from the Echo, a raw step or two short of it.
+    let short = point(410, 500).x - state.grounds[0].pos.x;
+    assert!(short >= Fx::ZERO && short < Fx::from_raw(100));
+}
+
+// ---- Toxic Canisters ----
+
+#[test]
+fn ac123_the_ground_of_toxic_canisters_is_toxic_beside_its_techs() {
+    for (cards, toxic) in [(vec![Card::ToxicCanisters], true), (Vec::new(), false)] {
+        let mut state = scene(
+            UnitKind::Seeder,
+            &cards,
+            vec![unit(FOE, UnitKind::Sentinel, point(400, 500))],
+        );
+        give_techs(&mut state, 0, UnitKind::Seeder, &[Tech::CryoCanisters]);
+        let mut frame = frame_of(&state);
+        make_attacks(&mut state, &mut frame);
+        let ground = state.grounds[0];
+        assert_eq!(ground.toxic, toxic);
+        assert!(ground.slows && ground.freezes && !ground.burns);
+    }
+}
+
+// ---- Incendiary Shells ----
+
+#[test]
+fn ac123_a_shell_of_incendiary_shells_leaves_burning_ground_for_60_ticks() {
+    let mut state = scene(
+        UnitKind::Artillery,
+        &[Card::IncendiaryShells],
+        vec![unit(FOE, UnitKind::Sentinel, point(500, 500))],
+    );
+    shoot_at(&mut state, point(500, 500));
+    let ground = state.grounds[0];
+    assert_eq!((ground.delay, ground.ticks_left), (0, 60));
+    assert_eq!(ground.radius, whole(45));
+    assert!(ground.burns && !ground.toxic && !ground.freezes && !ground.slows);
+    // 450 - 60, then the fire four times 20 in its 60 ticks.
+    let hp = of(&state, FOE).hp;
+    assert_eq!(hp, whole(2_200 - 390));
+    for _ in 0..90 {
+        let mut frame = frame_of(&state);
+        count_down_timers(&mut state, &mut frame);
+        fly_projectiles(&mut state, &mut frame);
+    }
+    assert_eq!(of(&state, FOE).hp, hp - whole(80));
+    assert_eq!(of(&state, FOE).slow_ticks, 0);
+    assert!(state.grounds.is_empty());
+}
+
+#[test]
+fn r20_30_a_shell_that_is_absorbed_leaves_no_ground() {
+    let shield = Unit {
+        barrier_hp: whole(3_500),
+        ..unit(FOE, UnitKind::Shield, point(500, 500))
+    };
+    let mut state = scene(UnitKind::Artillery, &[Card::IncendiaryShells], vec![shield]);
+    shoot_at(&mut state, point(500, 500));
+    assert!(state.grounds.is_empty());
+}
+
+#[test]
+fn a_pulse_and_a_shell_leave_no_ground_without_their_own_card() {
+    for (kind, card) in [
+        (UnitKind::Echo, Card::IncendiaryShells),
+        (UnitKind::Artillery, Card::ToxicPulse),
+    ] {
+        let mut state = scene(
+            kind,
+            &[card],
+            vec![unit(FOE, UnitKind::Sentinel, point(500, 500))],
+        );
+        shoot_at(&mut state, point(500, 500));
+        assert!(state.grounds.is_empty(), "{kind:?}");
+        assert_eq!(poison(&state, FOE), (0, 0, 0));
+    }
+}

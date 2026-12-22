@@ -267,6 +267,26 @@ pub struct Unit {
     pub shield_hp: Fx,
     /// Ticks since damage last reached it (R20.21, Field Repairs).
     pub unhit_ticks: u16,
+    /// Armour it has lost to Corrosive Darts and Rending Blades (R20.26).
+    /// It never comes back.
+    pub armour_lost: Fx,
+    /// Remaining ticks of its mark (R20.27).
+    pub mark_ticks: u16,
+    /// How much more damage the mark makes it take, in points of 100
+    /// (R20.27); it means nothing while `mark_ticks` is 0.
+    pub mark_pct: u8,
+    /// Its chill, 0 to 14 (R20.28).
+    pub chill: u8,
+    /// Ticks until its chill is gone (R20.28).
+    pub chill_ticks: u16,
+    /// Remaining ticks in which it gains no chill (R20.28).
+    pub chill_immune: u16,
+    /// Ticks it has stood on toxic ground since that ground last gave it a
+    /// stack of poison, 0 to 29 (R20.29).
+    pub toxic_stand: u16,
+    /// Its melee attacks counted for Shock Hammer, 0 to 3 (R20.30); 0 for a
+    /// unit whose owner has not the card.
+    pub blows: u8,
 }
 
 impl Unit {
@@ -322,6 +342,26 @@ impl Unit {
             .min(constants.poison_max_stacks);
         self.poison_ticks = constants.poison_ticks;
         self.poison_by = by;
+    }
+
+    /// R8.8: the unit burns for the full time of a burn, credited to the
+    /// unit `by`. Incendiary Rounds, Scorch Flak and Flame Lance (R20.30) come
+    /// here.
+    pub(crate) fn start_burning(&mut self, by: UnitId) {
+        self.burn_ticks = rule_constants().burn_ticks;
+        self.burn_by = by;
+    }
+
+    /// R20.27: whether the unit is marked: its `mark_ticks` is above 0. A
+    /// marked unit takes `mark_pct` points of 100 more damage.
+    pub fn is_marked(&self) -> bool {
+        self.mark_ticks > 0
+    }
+
+    /// R20.28: whether the unit is chilled: its `chill` is above 0. A
+    /// chilled unit is slowed too.
+    pub fn is_chilled(&self) -> bool {
+        self.chill > 0
     }
 
     /// R8.7 (A186): an Interceptor's chance to shoot down the next rocket
@@ -392,6 +432,14 @@ impl Unit {
             attacked: false,
             shield_hp: Fx::ZERO,
             unhit_ticks: 0,
+            armour_lost: Fx::ZERO,
+            mark_ticks: 0,
+            mark_pct: 0,
+            chill: 0,
+            chill_ticks: 0,
+            chill_immune: 0,
+            toxic_stand: 0,
+            blows: 0,
         }
     }
 }
@@ -456,17 +504,20 @@ pub struct DelayedBlast {
 }
 
 /// One ground (section 6.5): a Seeder's canister from the moment it is
-/// fired. It flies while `delay` is above 0 and lies after that (R17.18).
+/// fired, or a ground that a card leaves (R20.29). It flies while `delay` is
+/// above 0 and lies after that (R17.18).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Ground {
-    /// The team of the Seeder that fired the canister.
+    /// The team of the unit that made it: the Seeder that fired the
+    /// canister, or the unit whose card left the ground.
     pub team: TeamId,
-    /// That Seeder, for statistics and kill credit, even if it has died.
+    /// That unit, for statistics and kill credit, even if it has died.
     pub attacker: UnitId,
     /// Where the canister lands: the position of the unit picked, as it was
-    /// when the canister was created.
+    /// when the canister was created; for a card's ground, its centre.
     pub pos: Vec2,
-    /// The ground's radius: the Seeder's splash radius.
+    /// The ground's radius: the Seeder's splash radius, or the one the
+    /// card's rule gives.
     pub radius: Fx,
     /// Ticks until the canister lands; the ground lies when this is 0.
     pub delay: u16,
@@ -476,6 +527,11 @@ pub struct Ground {
     pub burns: bool,
     /// Whether it freezes (Cryo Canisters).
     pub freezes: bool,
+    /// Whether it poisons what stands on it: a toxic ground (R20.29).
+    pub toxic: bool,
+    /// Whether it slows the units on it: a Seeder's does, a card's does not
+    /// (R20.29).
+    pub slows: bool,
 }
 
 impl Ground {
@@ -596,6 +652,13 @@ impl BattleState {
             .player(unit.owner)
             .expect("the owner of a unit is a player of the battle");
         owner.stats_at(unit.kind, unit.level)
+    }
+
+    /// R8.12: the armour that counts for `unit`: that of its effective stats
+    /// less what it has lost (R20.26), never under 0. The damage rule and
+    /// the unit card both ask here.
+    pub fn armour_of(&self, unit: &Unit) -> Fx {
+        (self.stats_of(unit).armour - unit.armour_lost).max(Fx::ZERO)
     }
 
     /// The largest radius any unit of the battle can have: that of the

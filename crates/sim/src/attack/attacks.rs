@@ -1,8 +1,9 @@
 //! Tick step 6: attacks (SPECS.md rule R8.11).
 
+use super::variants::count_blow;
 use super::{
-    Area, Blow, create_projectile, deal_damage, hit_enemies_around, make_counters, pay_cooldown,
-    shoot_instantly,
+    Area, Blow, Reached, create_projectile, deal_damage, give_variant_status, hit_enemies_around,
+    make_counters, pay_cooldown, shoot_instantly,
 };
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
@@ -141,6 +142,7 @@ fn attack(
     if attacker.pays_cooldown {
         pay_cooldown(state, index);
     }
+    count_blow(state, index);
     // 2. The damage.
     let damage = attack_damage(state, frame, index, nearby);
 
@@ -221,7 +223,8 @@ fn attack_damage(
 pub(super) type MakeBlow = fn(UnitId, UnitId, Fx, bool) -> Blow;
 
 /// R8.11, sub-step 3: the melee attack of the unit at `index` on its living
-/// target: the blow, the splash around the target's position, and Lifesteal.
+/// target: the blow, the splash around the target's position, what the
+/// unit's variant card gives with them, and Lifesteal.
 /// An attack of step 6 and a counterattack (R21.5) both come here.
 pub(super) fn melee_attack(
     state: &mut BattleState,
@@ -237,6 +240,7 @@ pub(super) fn melee_attack(
     // The blow on the target never ignores armour.
     let blow = make_blow(target.id, unit.id, damage, false);
     let mut removed = deal_damage(state, frame, blow);
+    give_variant_status(state, unit.id, target.id, Reached::ByHit);
 
     if stats.splash_radius > Fx::ZERO {
         let cleaves = unit.kind == UnitKind::Bruiser && state.unit_has_tech(&unit, Tech::Cleave);
@@ -257,6 +261,7 @@ pub(super) fn melee_attack(
             |state, frame, victim| {
                 let blow = make_blow(victim, unit.id, splash_damage, cleaves);
                 removed += deal_damage(state, frame, blow);
+                give_variant_status(state, unit.id, victim, Reached::BySplash);
             },
         );
     }

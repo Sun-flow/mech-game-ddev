@@ -230,6 +230,14 @@ pub(super) fn unit(id: UnitId, kind: UnitKind, pos: [f32; 2]) -> Unit {
         attacked: false,
         shield_hp: Fx::ZERO,
         unhit_ticks: 0,
+        armour_lost: Fx::ZERO,
+        mark_ticks: 0,
+        mark_pct: 0,
+        chill: 0,
+        chill_ticks: 0,
+        chill_immune: 0,
+        toxic_stand: 0,
+        blows: 0,
     }
 }
 

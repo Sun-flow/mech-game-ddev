@@ -2,6 +2,7 @@
 //! stands on, and the timers of section 21 (SPECS.md rules R8.11, R17.19,
 //! R21.1, R21.6 and R21.10).
 
+use super::variants::{count_down_variants, mark_units_in_static_barriers};
 use super::{Blow, deal_damage};
 use crate::data::rule_constants;
 use crate::ground::{mark_units_on_grounds, stand_on_grounds};
@@ -11,10 +12,12 @@ use crate::state::{BattleState, TickFrame, Unit};
 /// Step 4, timers: every living unit's cooldown and Expendable timer count
 /// down, then its poison and its burn count down and do their damage, unit
 /// after unit in ID order (R8.11); then, for the same unit if it is still
-/// alive, the grounds it stands on act on it (R17.19), and then its timers
-/// of section 21 count down (R8.11).
+/// alive, the grounds it stands on act on it (R17.19), then Static Barrier
+/// slows it and its mark and its chill count down (R20.22), and then its
+/// timers of section 21 count down (R8.11).
 pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) {
     mark_units_on_grounds(state, frame);
+    mark_units_in_static_barriers(state, frame);
     // No unit is added in step 4, so the places stay as they are.
     for index in 0..state.units.len() {
         let unit = &mut state.units[index];
@@ -37,6 +40,7 @@ pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) 
             damage_over_time(state, frame, index);
         }
         stand_on_grounds(state, frame, index);
+        count_down_variants(state, frame, index);
         count_down_tech_timers(state, index, before);
     }
 }
@@ -143,7 +147,16 @@ fn damage_over_time(state: &mut BattleState, frame: &mut TickFrame, index: usize
                 .stats_of(unit)
                 .max_hp
                 .ratio(i64::from(stacks) * per_stack.n, per_stack.d);
-            deal_damage(state, frame, Blow::new(victim, attacker, amount, true));
+            // R17.21 covers the poison of a toxic ground of its own side
+            // too (R20.29).
+            let own_side = state
+                .unit(attacker)
+                .is_some_and(|attacker| attacker.team == unit.team);
+            let blow = Blow {
+                credited: !own_side,
+                ..Blow::new(victim, attacker, amount, true)
+            };
+            deal_damage(state, frame, blow);
         }
     }
 

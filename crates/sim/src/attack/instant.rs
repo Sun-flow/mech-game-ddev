@@ -1,6 +1,6 @@
 //! The instant shot (SPECS.md rule R8.11, sub-step 4, "Instant shot").
 
-use super::{Blow, deal_damage, evades};
+use super::{Blow, Reached, deal_damage, evades, give_variant_status};
 use crate::data::Tech;
 use crate::num::Fx;
 use crate::projectile::{absorb, nearest_barrier_touched};
@@ -52,6 +52,7 @@ pub(crate) fn shoot_instantly(
     let ignores_armour = state.unit_has_tech(shooter, Tech::ArmourPierce);
     let blow = Blow::strike(target.id, shooter.id, damage, ignores_armour);
     deal_damage(state, frame, blow);
+    give_variant_status(state, shooter.id, target.id, Reached::ByHit);
 }
 
 #[cfg(test)]

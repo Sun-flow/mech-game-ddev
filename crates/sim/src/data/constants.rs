@@ -160,6 +160,50 @@ pub struct RuleConstants {
     pub ground_frost_ticks: u16,
     /// Freezing ground: how long a unit stays frozen: 22 ticks (R17.20).
     pub ground_frozen_ticks: u16,
+    /// Corrosive Darts: the armour a hit takes away: 2 (R20.26).
+    pub corrosive_darts_armour: Fx,
+    /// Rending Blades: the armour a blow takes away: 5.
+    pub rending_blades_armour: Fx,
+    /// Tracer Rounds: how long the mark lasts: 90 ticks (R20.27).
+    pub tracer_rounds_ticks: u16,
+    /// Tracer Rounds: how much more damage the mark makes a unit take, in
+    /// points of 100: 15.
+    pub tracer_rounds_pct: u8,
+    /// Hunter's Mark: how long the mark lasts: 150 ticks.
+    pub hunters_mark_ticks: u16,
+    /// Hunter's Mark: how much more damage, in points of 100: 25.
+    pub hunters_mark_pct: u8,
+    /// Cryo Rounds: the points of a chill: 3 (R20.28).
+    pub cryo_rounds_chill: u8,
+    /// Cryo Rounds: the least time the points last: 90 ticks.
+    pub cryo_rounds_ticks: u16,
+    /// Frost Bolts: the points of a chill: 5.
+    pub frost_bolts_chill: u8,
+    /// Frost Bolts: the least time the points last: 120 ticks.
+    pub frost_bolts_ticks: u16,
+    /// Chill: the points that freeze a unit: 15.
+    pub chill_full: u8,
+    /// Chill: how long the unit is then frozen: 22 ticks.
+    pub chill_frozen_ticks: u16,
+    /// Chill: how long it then gains no chill: 90 ticks.
+    pub chill_immune_ticks: u16,
+    /// Shock Hammer: one attack in this many freezes its target: 3
+    /// (R20.30).
+    pub shock_hammer_every: u8,
+    /// Shock Hammer: how long the target is frozen: 15 ticks.
+    pub shock_hammer_frozen_ticks: u16,
+    /// Toxic ground: the ticks of standing on it that give a stack of
+    /// poison: 30 (R20.29).
+    pub toxic_ground_ticks: u16,
+    /// Toxic Swarm: the radius of the ground a Chaff leaves: 10.
+    pub toxic_swarm_radius: Fx,
+    /// Toxic Swarm: how long it lies: 300 ticks.
+    pub toxic_swarm_ticks: u16,
+    /// Toxic Pulse: how long the ground of a pulse lies: 90 ticks.
+    pub toxic_pulse_ticks: u16,
+    /// Incendiary Shells: how long the ground of a shell lies: 60 ticks
+    /// (R20.30).
+    pub incendiary_shells_ticks: u16,
     /// Final Stand fires at or below this fraction of maximum HP: 3/10
     /// (R21.4).
     pub final_stand_below: Ratio,
@@ -291,6 +335,26 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     ground_fire_damage: Fx::from_int(20),
     ground_frost_ticks: 45,
     ground_frozen_ticks: 22,
+    corrosive_darts_armour: Fx::from_int(2),
+    rending_blades_armour: Fx::from_int(5),
+    tracer_rounds_ticks: 90,
+    tracer_rounds_pct: 15,
+    hunters_mark_ticks: 150,
+    hunters_mark_pct: 25,
+    cryo_rounds_chill: 3,
+    cryo_rounds_ticks: 90,
+    frost_bolts_chill: 5,
+    frost_bolts_ticks: 120,
+    chill_full: 15,
+    chill_frozen_ticks: 22,
+    chill_immune_ticks: 90,
+    shock_hammer_every: 3,
+    shock_hammer_frozen_ticks: 15,
+    toxic_ground_ticks: 30,
+    toxic_swarm_radius: Fx::from_int(10),
+    toxic_swarm_ticks: 300,
+    toxic_pulse_ticks: 90,
+    incendiary_shells_ticks: 60,
     final_stand_below: ratio(3, 10),
     final_stand_ticks: 60,
     undying_revive_ticks: 60,
@@ -447,6 +511,32 @@ mod tests {
         assert_eq!(constants.expendable_rate_per_stack, ratio(3, 20));
         assert_eq!(constants.chaff_bay_count, 5);
         assert_eq!(constants.least_damage, Fx::from_int(1));
+    }
+
+    /// Section 12.4, the rows of the variant cards (R20.26 to R20.30).
+    #[test]
+    fn variant_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.corrosive_darts_armour, Fx::from_int(2));
+        assert_eq!(constants.rending_blades_armour, Fx::from_int(5));
+        assert_eq!(constants.tracer_rounds_ticks, 90);
+        assert_eq!(constants.tracer_rounds_pct, 15);
+        assert_eq!(constants.hunters_mark_ticks, 150);
+        assert_eq!(constants.hunters_mark_pct, 25);
+        assert_eq!(constants.cryo_rounds_chill, 3);
+        assert_eq!(constants.cryo_rounds_ticks, 90);
+        assert_eq!(constants.frost_bolts_chill, 5);
+        assert_eq!(constants.frost_bolts_ticks, 120);
+        assert_eq!(constants.chill_full, 15);
+        assert_eq!(constants.chill_frozen_ticks, 22);
+        assert_eq!(constants.chill_immune_ticks, 90);
+        assert_eq!(constants.shock_hammer_every, 3);
+        assert_eq!(constants.shock_hammer_frozen_ticks, 15);
+        assert_eq!(constants.toxic_ground_ticks, 30);
+        assert_eq!(constants.toxic_swarm_radius, Fx::from_int(10));
+        assert_eq!(constants.toxic_swarm_ticks, 300);
+        assert_eq!(constants.toxic_pulse_ticks, 90);
+        assert_eq!(constants.incendiary_shells_ticks, 60);
     }
 
     /// Section 12.4, the experience numbers (A149).
