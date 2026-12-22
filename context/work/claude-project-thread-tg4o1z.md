@@ -1,6 +1,6 @@
 # Package 76: the Summoner and the Thrall
 
-- Branch: `claude/project-thread-tg4o1z`. PR: not opened yet.
+- Branch: `claude/project-thread-tg4o1z`. PR: https://github.com/Sun-flow/mech-game-ddev/pull/192 (draft).
 - State: built in `sim`, `protocol` and `session` (R21.12 to R21.15, R21.19); read by a second agent, its findings fixed; `main` merged in after packages 73 and 65.
 - Next action: once 0.7.0 is tagged, merge `main` in, make the closing commit and mark the pull request ready.
 - Sim: yes
