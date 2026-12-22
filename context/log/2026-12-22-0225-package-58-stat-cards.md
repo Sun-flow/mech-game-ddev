@@ -1,7 +1,7 @@
 # Package 58: stat cards in the info box and the Units guide
 
 - Date and who: 2026-12-22, an agent session for treemom; written by an agent at medium effort and read by a second, lower-tier model
-- PR and branch: pull request to follow, `claude/project-thread-pgt2ue`
+- PR and branch: [pull request 177](https://github.com/Sun-flow/mech-game-ddev/pull/177), `claude/project-thread-pgt2ue`
 - Input: `SPECS.md` section 18.6 (R18.9, A197) and package 58's row of section 18.13; treemom's "begin implementation" in the project thread on 2026-12-22.
 - Changed:
   - `SPECS.md`, in commits before the code: R18.9 moved into section 10.5 (the card of a stat's cell, the table "What a stat means", the shop's stat block without cards) and section 10.15 (the card of a stat line, the group "What the stats mean"); a note of the move under 18.6.
