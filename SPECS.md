@@ -2621,7 +2621,7 @@ The numbers changed for the third milestone (A145 to A147, A160 to A166) are rec
 The Echo's attacks per second were 0.4 until treemom's answer to Q399 (A184), and 0.6 from then until the fourth milestone.
 The Echo's HP, damage, attacks per second and splash radius of the fourth milestone, for a pack of one unit (A193), are recorded in section 18.2: they were 700, 160, 0.6 and 15.
 Its HP, damage and splash radius were 1,600, 240 and 20 by A193 until treemom chose 1,800, 280 and 25 after package 55's measurement (A212).
-The ranges of the Dragoon, the Echo and the Artillery were 150, 280 and 450 until treemom set them to 120, 200 and 400, to bring the kinds' ranges closer to even steps (A214).
+The ranges of the Dragoon, the Echo and the Artillery were 150, 280 and 450 until treemom set them to 120, 200 and 400, in her words to "normalize ranges a bit" (A214).
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -3313,7 +3313,7 @@ The number is the row kind's against the column kind, in the order of section 12
 It is filled from `mech-harness balance matrix --seeds 2`, by the row kind's win share W against the column kind: 75 or more gives +2, 60 to 74 gives +1, 41 to 59 gives 0, 26 to 40 gives -1, 25 or less gives -2.
 Package 55 ran it on commit `9aee76cf`, with the Echo as one unit with the numbers of A212 and Chaff Bay (sections 12.1 to 12.3); the matrix it printed is kept with the project's files as `balance/ai-counter-table-2026-12-22/matrix-echo-1800.md`.
 Six numbers changed with it from the table of the package's earlier run: the Echo's against the Sentinel and against the Chaff, from -2 to +2, and theirs against the Echo, from +2 to -2; the Echo's against the Skirmisher, from -2 to 0, and the Skirmisher's against the Echo, from +2 to 0.
-The Interceptor wins 75% (3 of 4 battles) against the Echo where it won every one, which is still +2 and -2.
+The Interceptor won 75% (3 of 4 battles) against the Echo in that run where it had won every one, which was still +2 and -2.
 Package 55's earlier run, on commit `2be67beb` with the Echo's numbers of A193, is `matrix.md` in the same folder; it changed two numbers, the Echo's against the Shield, from -2 to +2, and the Shield's against the Echo, from +2 to -2.
 Package 62 first ran it on commit `927f5260`, whose simulation is that of version 0.6.1; that matrix is `balance/ai-counter-table-2026-12-21/matrix.md`.
 The ranges of A214 (the Dragoon's 120, the Echo's 200, the Artillery's 400) were run on package 55's code with those three numbers changed; that matrix is `balance/ranges-2026-12-22/after/matrix.md`.
