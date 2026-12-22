@@ -100,17 +100,55 @@ fn plan_with_several_packs_and_techs_round_trips() {
 /// `sim::rules::validate_plan` rejects it.
 #[test]
 fn plan_decoding_does_not_judge_kinds() {
+    // Kind 16 is the Thrall, which no plan may name (R8.22, R21.13), and
+    // 200 is no kind: both decode, and `sim` refuses them.
+    for kind in [16, 200] {
+        // packs: count 1; the kind; x 0; y 0; rotated 0; first_unit_id 1.
+        // techs: count 0. levels: count 0.
+        let bytes = [1, kind, 0, 0, 0, 1, 0, 0];
+        assert_eq!(
+            decode_round_plan(&bytes),
+            Ok(RoundPlan {
+                packs: vec![pack(kind, 0, 0, false, 1)],
+                techs: vec![],
+                levels: Vec::new(),
+            })
+        );
+        assert_eq!(sim::UnitKind::from_number(kind), None);
+    }
+}
+
+/// Section 7.2: a `kind` is 0 to 15 and a `tech` 1 to 52, each one byte: the
+/// Summoner, kind 15, with its techs 48 and 52, travels as every other
+/// purchase does, and so does a ban of it.
+#[test]
+fn the_summoners_numbers_travel_as_one_byte_each() {
+    let summoner = sim::UnitKind::Summoner as u8;
+    let ranged_spawns = sim::Tech::RangedSpawns as u8;
+    let soul_link = sim::Tech::SoulLink as u8;
+    assert_eq!((summoner, ranged_spawns, soul_link), (15, 48, 52));
+    let plan = RoundPlan {
+        packs: vec![pack(summoner, 0, 0, false, 1)],
+        techs: vec![
+            PlannedTech {
+                kind: summoner,
+                tech: ranged_spawns,
+            },
+            PlannedTech {
+                kind: summoner,
+                tech: soul_link,
+            },
+        ],
+        levels: Vec::new(),
+    };
     // packs: count 1; kind 15; x 0; y 0; rotated 0; first_unit_id 1.
-    // techs: count 0. levels: count 0.
-    let bytes = [1, 15, 0, 0, 0, 1, 0, 0];
-    assert_eq!(
-        decode_round_plan(&bytes),
-        Ok(RoundPlan {
-            packs: vec![pack(15, 0, 0, false, 1)],
-            techs: vec![],
-            levels: Vec::new(),
-        })
-    );
+    // techs: count 2; kind 15, tech 48; kind 15, tech 52. levels: count 0.
+    let expected = vec![1, 15, 0, 0, 0, 1, 2, 15, 48, 15, 52, 0];
+    assert_eq!(encode_round_plan(&plan), expected);
+    assert_eq!(decode_round_plan(&expected), Ok(plan));
+
+    assert_eq!(encode_ban_list(&[summoner]), vec![1, 15]);
+    assert_eq!(decode_ban_list(&[1, 15]), Ok(vec![15]));
 }
 
 #[test]

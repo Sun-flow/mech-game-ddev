@@ -797,6 +797,11 @@ impl Match {
         let MatchPhase::Ban(ban) = &mut self.phase else {
             return Err(Refusal::NotNow);
         };
+        // A spawned kind cannot be banned (R21.13): it has no card, and a
+        // list that named it would be an invalid one (R8.29), a forfeit.
+        if kind.is_spawned_kind() {
+            return Err(Refusal::NotNow);
+        }
         if let Some(index) = ban.picks.iter().position(|pick| *pick == kind) {
             ban.picks.remove(index);
             return Ok(());

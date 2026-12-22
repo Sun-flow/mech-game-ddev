@@ -126,6 +126,11 @@ fn bought(
     if u32::try_from(plan.packs.len()).map_or(true, |bought| bought >= packs_per_round) {
         return Err(EditRefusal::PackLimit);
     }
+    // A spawned kind has no pack to read below: it is refused as R8.22
+    // step 1 refuses its number, an unknown kind (R21.13).
+    if kind.is_spawned_kind() {
+        return Err(EditRefusal::KindBanned);
+    }
     // A buy for which the counters are used up is refused as the pack limit
     // is. Checked before the ID is made, because an ID keeps only the
     // counter's low 24 bits.

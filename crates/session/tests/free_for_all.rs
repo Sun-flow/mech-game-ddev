@@ -40,6 +40,9 @@ fn unit_value(kind: UnitKind) -> u32 {
         UnitKind::Striker | UnitKind::Ranger | UnitKind::Berserker | UnitKind::Interceptor => 66,
         UnitKind::Dragoon => 50,
         UnitKind::Artillery | UnitKind::Shield => 150,
+        UnitKind::Summoner => 300,
+        // Section 12.4: a Thrall, which has no pack, counts 15 (R21.13).
+        UnitKind::Thrall => 15,
     }
 }
 
@@ -47,7 +50,7 @@ fn unit_value(kind: UnitKind) -> u32 {
 fn cost(kind: UnitKind) -> u32 {
     match kind {
         UnitKind::Chaff | UnitKind::Skirmisher | UnitKind::Scout | UnitKind::Sniper => 100,
-        UnitKind::Artillery | UnitKind::Shield => 300,
+        UnitKind::Artillery | UnitKind::Shield | UnitKind::Summoner => 300,
         _ => 200,
     }
 }
