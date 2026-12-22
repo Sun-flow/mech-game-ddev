@@ -1,10 +1,10 @@
 //! Building the armies of a scenario: the match state its battle is created
 //! from, and units placed one by one.
 
-use crate::data::{Tech, UnitKind, pack, techs_for};
+use crate::data::{Card, Tech, UnitKind, pack, techs_for};
 use crate::field::build_fields;
 use crate::num::{Fx, PackId, Slot, UnitId, Vec2};
-use crate::rules::{MatchState, OwnedTech, PlacedPack};
+use crate::rules::{HeldCard, MatchState, OwnedTech, PlacedPack};
 use crate::state::{BattleState, Unit};
 
 /// The point (`x`, `y`) in whole arena units.
@@ -27,6 +27,20 @@ pub(super) fn own_techs(state: &mut MatchState, slot: Slot, kind: UnitKind, tech
         player
             .techs
             .extend(techs.iter().map(|&tech| OwnedTech { kind, tech }));
+    }
+}
+
+/// Gives the player in `slot` the cards `cards`, none of which has a kind
+/// or a tech, as taken in round 1. No offer is made and no gold is spent.
+pub(super) fn hold_cards(state: &mut MatchState, slot: Slot, cards: &[Card]) {
+    if let Some(player) = state.player_mut(slot) {
+        player.cards.extend(cards.iter().map(|&card| HeldCard {
+            card,
+            kind: None,
+            tech: None,
+            round: 1,
+            used: false,
+        }));
     }
 }
 

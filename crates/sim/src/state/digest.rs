@@ -110,9 +110,19 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         haste_ticks,
         bulk_used,
         bulk_ticks,
+        elusive,
+        shrouded,
         attacked,
         shield_hp,
         unhit_ticks,
+        armour_lost,
+        mark_ticks,
+        mark_pct,
+        chill,
+        chill_ticks,
+        chill_immune,
+        toxic_stand,
+        blows,
         route_left,
         route_offset,
     } = unit;
@@ -156,9 +166,19 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     put_u16(out, *haste_ticks);
     out.push(u8::from(*bulk_used));
     put_u16(out, *bulk_ticks);
+    out.push(*elusive);
+    out.push(u8::from(*shrouded));
     out.push(u8::from(*attacked));
     put_fx(out, *shield_hp);
     put_u16(out, *unhit_ticks);
+    put_fx(out, *armour_lost);
+    put_u16(out, *mark_ticks);
+    out.push(*mark_pct);
+    out.push(*chill);
+    put_u16(out, *chill_ticks);
+    put_u16(out, *chill_immune);
+    put_u16(out, *toxic_stand);
+    out.push(*blows);
     out.push(*route_left);
     put_vec2(out, *route_offset);
 }
@@ -235,6 +255,8 @@ pub fn write_ground_bytes(ground: &Ground, out: &mut Vec<u8>) {
         ticks_left,
         burns,
         freezes,
+        toxic,
+        slows,
     } = ground;
     out.push(team.0);
     put_u32(out, attacker.0);
@@ -244,6 +266,8 @@ pub fn write_ground_bytes(ground: &Ground, out: &mut Vec<u8>) {
     put_u16(out, *ticks_left);
     out.push(u8::from(*burns));
     out.push(u8::from(*freezes));
+    out.push(u8::from(*toxic));
+    out.push(u8::from(*slows));
 }
 
 /// A wall: centre x, centre y, half width, half height.
@@ -443,13 +467,23 @@ mod tests {
             haste_ticks: 0x393A,
             bulk_used: true,
             bulk_ticks: 0x3B3C,
+            elusive: 0x3D,
+            shrouded: true,
             attacked: true,
-            shield_hp: Fx::from_raw(0x3D3E_3F40),
-            unhit_ticks: 0x4142,
-            route_left: 0x43,
+            shield_hp: Fx::from_raw(0x3E3F_4041),
+            unhit_ticks: 0x4243,
+            armour_lost: Fx::from_raw(0x4445_4647),
+            mark_ticks: 0x4849,
+            mark_pct: 0x4A,
+            chill: 0x4B,
+            chill_ticks: 0x4C4D,
+            chill_immune: 0x4E4F,
+            toxic_stand: 0x5051,
+            blows: 0x52,
+            route_left: 0x53,
             route_offset: Vec2 {
-                x: Fx::from_raw(0x4445_4647),
-                y: Fx::from_raw(0x4849_4A4B),
+                x: Fx::from_raw(0x5455_5657),
+                y: Fx::from_raw(0x5859_5A5B),
             },
         }
     }
@@ -501,11 +535,21 @@ mod tests {
         b.extend([0x3A, 0x39]); // 38 haste_ticks, u16
         b.push(1); // 39 bulk_used, u8
         b.extend([0x3C, 0x3B]); // 40 bulk_ticks, u16
-        b.push(1); // 41 attacked, u8
-        b.extend([0x40, 0x3F, 0x3E, 0x3D]); // 42 shield_hp
-        b.extend([0x42, 0x41]); // 43 unhit_ticks, u16
-        b.push(0x43); // 44 route_left, u8
-        b.extend([0x47, 0x46, 0x45, 0x44, 0x4B, 0x4A, 0x49, 0x48]); // 45 route_offset
+        b.push(0x3D); // 41 elusive, u8
+        b.push(1); // 42 shrouded, u8
+        b.push(1); // 43 attacked, u8
+        b.extend([0x41, 0x40, 0x3F, 0x3E]); // 44 shield_hp
+        b.extend([0x43, 0x42]); // 45 unhit_ticks, u16
+        b.extend([0x47, 0x46, 0x45, 0x44]); // 46 armour_lost
+        b.extend([0x49, 0x48]); // 47 mark_ticks, u16
+        b.push(0x4A); // 48 mark_pct, u8
+        b.push(0x4B); // 49 chill, u8
+        b.extend([0x4D, 0x4C]); // 50 chill_ticks, u16
+        b.extend([0x4F, 0x4E]); // 51 chill_immune, u16
+        b.extend([0x51, 0x50]); // 52 toxic_stand, u16
+        b.push(0x52); // 53 blows, u8
+        b.push(0x53); // 54 route_left, u8
+        b.extend([0x57, 0x56, 0x55, 0x54, 0x5B, 0x5A, 0x59, 0x58]); // 55 route_offset
         b
     }
 
@@ -619,6 +663,8 @@ mod tests {
             ticks_left: 0x1E1F,
             burns: true,
             freezes: false,
+            toxic: true,
+            slows: false,
         }
     }
 
@@ -634,6 +680,8 @@ mod tests {
         b.extend([0x1F, 0x1E]); // 6 ticks_left, u16
         b.push(1); // 7 burns, u8
         b.push(0); // 8 freezes, u8
+        b.push(1); // 9 toxic, u8
+        b.push(0); // 10 slows, u8
         b
     }
 
@@ -703,8 +751,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        // 137 with no damagers, and 4 for each of the two.
-        assert_eq!(bytes.len(), 137 + 2 * 4);
+        // 154 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 154 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -756,15 +804,19 @@ mod tests {
     #[test]
     fn r6_26_a_grounds_bytes_are_its_fields_in_table_order() {
         let bytes = ground_bytes(&sample_ground());
-        assert_eq!(bytes.len(), 23);
+        assert_eq!(bytes.len(), 25);
         assert_eq!(bytes, sample_ground_bytes());
 
         let mut other = sample_ground();
         other.burns = false;
         other.freezes = true;
+        other.toxic = false;
+        other.slows = true;
         let mut expected = sample_ground_bytes();
         expected[21] = 0;
         expected[22] = 1;
+        expected[23] = 0;
+        expected[24] = 1;
         assert_eq!(ground_bytes(&other), expected);
     }
 
@@ -1003,24 +1055,24 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            119 + 2 * 1_435 + 2 * 137 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
+            119 + 2 * 1_435 + 2 * 154 + 56 + 24 + 25 + 2 * (1 + 4 + cells)
         );
         let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_435 + 4;
-        assert_eq!(bytes[units_at..units_at + 137], unit_bytes(&state.units[0]));
+        assert_eq!(bytes[units_at..units_at + 154], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 137..units_at + 274],
+            bytes[units_at + 154..units_at + 308],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 278..units_at + 278 + 56],
+            bytes[units_at + 312..units_at + 312 + 56],
             projectile_bytes(&state.projectiles[0])
         );
         assert_eq!(
-            bytes[units_at + 338..units_at + 338 + 24],
+            bytes[units_at + 372..units_at + 372 + 24],
             blast_bytes(&state.delayed_blasts[0])
         );
         assert_eq!(
-            bytes[units_at + 366..units_at + 366 + 23],
+            bytes[units_at + 400..units_at + 400 + 25],
             ground_bytes(&state.grounds[0])
         );
     }
@@ -1033,7 +1085,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 47] = [
+        let changes: [fn(&mut Unit); 57] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -1075,9 +1127,19 @@ mod tests {
             |u| u.haste_ticks += 1,
             |u| u.bulk_used = !u.bulk_used,
             |u| u.bulk_ticks += 1,
+            |u| u.elusive += 1,
+            |u| u.shrouded = !u.shrouded,
             |u| u.attacked = !u.attacked,
             |u| u.shield_hp += Fx::from_raw(1),
             |u| u.unhit_ticks += 1,
+            |u| u.armour_lost += Fx::from_raw(1),
+            |u| u.mark_ticks += 1,
+            |u| u.mark_pct += 1,
+            |u| u.chill += 1,
+            |u| u.chill_ticks += 1,
+            |u| u.chill_immune += 1,
+            |u| u.toxic_stand += 1,
+            |u| u.blows += 1,
             |u| u.route_left -= 1,
             |u| u.route_offset.x += Fx::from_raw(1),
             |u| u.route_offset.y += Fx::from_raw(1),
@@ -1164,7 +1226,7 @@ mod tests {
 
         let ground = sample_ground();
         let base = ground_bytes(&ground);
-        let changes: [fn(&mut Ground); 9] = [
+        let changes: [fn(&mut Ground); 11] = [
             |g| g.team.0 += 1,
             |g| g.attacker.0 += 1,
             |g| g.pos.x += Fx::from_raw(1),
@@ -1174,6 +1236,8 @@ mod tests {
             |g| g.ticks_left += 1,
             |g| g.burns = !g.burns,
             |g| g.freezes = !g.freezes,
+            |g| g.toxic = !g.toxic,
+            |g| g.slows = !g.slows,
         ];
         let mut seen = vec![base.clone()];
         for change in changes {

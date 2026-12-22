@@ -3,7 +3,7 @@
 
 #![allow(dead_code)]
 
-use sim::data::LayoutId;
+use sim::data::{Card, LayoutId};
 use sim::field::{build_fields, cell_of, field_size, is_blocked};
 use sim::num::{Fx, PackId, Slot, TeamId, UnitId, Vec2};
 use sim::rules::{OwnedTech, new_match};
@@ -190,6 +190,14 @@ pub fn assert_starts_as_a_battle(name: &str, state: &BattleState) {
         );
         assert_eq!(unit.expendable_stacks, 0, "{name}");
         assert!(!unit.charge_used, "{name}");
+        assert!(!unit.attacked, "{name}");
+        assert_eq!(unit.unhit_ticks, 0, "{name}");
+        let shield = if owner.holds_card(Card::DeploymentShields) {
+            stats.max_hp.ratio(1, 10)
+        } else {
+            Fx::ZERO
+        };
+        assert_eq!(unit.shield_hp, shield, "{name}");
         assert_eq!(
             (unit.damage_dealt, unit.damage_soaked, unit.kills),
             (0, 0, 0)

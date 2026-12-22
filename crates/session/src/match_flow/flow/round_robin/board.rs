@@ -28,7 +28,8 @@ pub fn half_turned(width: Fx, height: Fx, point: Vec2) -> Vec2 {
 /// round's walls, from that pair's two players only, or from the player and
 /// the copy." The copy has "the copied player's slot and team" and is "that
 /// player's army as it stands for this round's battle: every pack they have
-/// placed, this round's included, and their techs" (R16.5).
+/// placed, this round's included, their techs and the cards they hold"
+/// (R16.5).
 ///
 /// "The player in board seat 1 has their army turned a half turn about the
 /// arena's centre: every unit that R8.23 places at (x, y) in that player's

@@ -1,9 +1,11 @@
 //! Tick step 4: timers, the damage of poison and burn, the grounds a unit
-//! stands on, and the timers of section 21 (SPECS.md rules R8.11, R17.19,
-//! R21.1, R21.6 and R21.10).
+//! stands on, the card Field Repairs, and the timers of section 21
+//! (SPECS.md rules R8.11, R17.19, R20.21, R21.1, R21.6 and R21.10).
 
+use super::regeneration::regenerate;
+use super::variants::{count_down_variants, mark_units_in_static_barriers};
 use super::{Blow, deal_damage};
-use crate::data::rule_constants;
+use crate::data::{Card, rule_constants};
 use crate::ground::{mark_units_on_grounds, stand_on_grounds};
 use crate::num::Fx;
 use crate::state::{BattleState, TickFrame, Unit};
@@ -11,10 +13,13 @@ use crate::state::{BattleState, TickFrame, Unit};
 /// Step 4, timers: every living unit's cooldown and Expendable timer count
 /// down, then its poison and its burn count down and do their damage, unit
 /// after unit in ID order (R8.11); then, for the same unit if it is still
-/// alive, the grounds it stands on act on it (R17.19), and then its timers
-/// of section 21 count down (R8.11).
+/// alive, the grounds it stands on act on it (R17.19), Static Barrier slows
+/// it and its mark and its chill count down (R20.22), Field Repairs heals it
+/// (R20.21), its timers of section 21 count down (R8.11), and last
+/// Regeneration heals it (R21.11).
 pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) {
     mark_units_on_grounds(state, frame);
+    mark_units_in_static_barriers(state, frame);
     // No unit is added in step 4, so the places stay as they are.
     for index in 0..state.units.len() {
         let unit = &mut state.units[index];
@@ -32,12 +37,18 @@ pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) 
                 unit.expendable_stacks = 0;
             }
         }
+        // R20.21: one more tick without damage. The damage this step does
+        // to the unit makes it 0 again, so it is raised before that damage.
+        unit.unhit_ticks = unit.unhit_ticks.saturating_add(1);
         let before = Fired::of(unit);
         if unit.poison_ticks > 0 || unit.burn_ticks > 0 {
             damage_over_time(state, frame, index);
         }
         stand_on_grounds(state, frame, index);
+        count_down_variants(state, frame, index);
+        field_repairs(state, index);
         count_down_tech_timers(state, index, before);
+        regenerate(state, index);
     }
 }
 
@@ -60,6 +71,26 @@ impl Fired {
             bulk_up: unit.bulk_used,
         }
     }
+}
+
+/// R8.11, Field Repairs (R20.21), for the unit at `index` if it is still
+/// alive: once no damage has reached it for 90 ticks it gains 1/100 of its
+/// maximum HP each 15 ticks, up to maximum HP, if its owner holds the card.
+fn field_repairs(state: &mut BattleState, index: usize) {
+    let constants = rule_constants();
+    let unit = &state.units[index];
+    if unit.unhit_ticks < constants.field_repairs_after
+        || !unit
+            .unhit_ticks
+            .is_multiple_of(constants.field_repairs_ticks)
+        || !unit.alive
+        || !state.holds_card(unit.owner, Card::FieldRepairs)
+    {
+        return;
+    }
+    let max_hp = state.stats_of(unit).max_hp;
+    let unit = &mut state.units[index];
+    unit.hp = (unit.hp + max_hp.scaled(constants.field_repairs_heal)).min(max_hp);
 }
 
 /// R8.11, "the timers of section 21", for the unit at `index` if it is
@@ -143,7 +174,16 @@ fn damage_over_time(state: &mut BattleState, frame: &mut TickFrame, index: usize
                 .stats_of(unit)
                 .max_hp
                 .ratio(i64::from(stacks) * per_stack.n, per_stack.d);
-            deal_damage(state, frame, Blow::new(victim, attacker, amount, true));
+            // R17.21 covers the poison of a toxic ground of its own side
+            // too (R20.29).
+            let own_side = state
+                .unit(attacker)
+                .is_some_and(|attacker| attacker.team == unit.team);
+            let blow = Blow {
+                credited: !own_side,
+                ..Blow::new(victim, attacker, amount, true)
+            };
+            deal_damage(state, frame, blow);
         }
     }
 
@@ -237,7 +277,7 @@ mod tests {
     }
 
     #[test]
-    fn r8_11_only_the_two_timers_change() {
+    fn r8_11_only_the_two_timers_and_the_ticks_without_damage_change() {
         let mut state = one_unit(|unit| {
             unit.cooldown = Fx::from_int(3);
             unit.expendable_stacks = 1;
@@ -248,6 +288,8 @@ mod tests {
         let mut expected = state.clone();
         expected.units[0].cooldown = Fx::from_int(2);
         expected.units[0].expendable_ticks = 4;
+        // Counted for every unit, whatever cards its owner holds (R20.21).
+        expected.units[0].unhit_ticks = 1;
 
         count_down_timers(&mut state, &mut TickFrame::default());
 
@@ -611,6 +653,9 @@ mod tests {
         let mut expected = state.clone();
         expected.units[2].poison_ticks = 106;
         expected.units[2].burn_ticks = 43;
+        for unit in &mut expected.units {
+            unit.unhit_ticks = 1;
+        }
 
         let frame = step_4(&mut state);
 
@@ -627,11 +672,11 @@ mod tests {
             burn_by: UnitId(SKIRMISHER),
             ..poisoned(FOE, UnitKind::Sentinel, 5, 16)
         }]);
-        let expected = state.clone();
+        let expected = of(&state, FOE);
 
         let frame = step_4(&mut state);
 
-        assert_eq!(state, expected);
+        assert_eq!(of(&state, FOE), expected);
         assert!(frame.events.is_empty());
         assert!(frame.deaths.is_empty());
     }

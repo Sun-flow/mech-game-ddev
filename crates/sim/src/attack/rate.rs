@@ -1,6 +1,6 @@
 //! The attack rate and the attack interval (SPECS.md section 8.5).
 
-use crate::data::{Tech, UnitKind, rule_constants};
+use crate::data::{Card, Tech, UnitKind, rule_constants};
 use crate::num::{Fx, Ratio};
 use crate::state::{BattleState, Unit};
 
@@ -12,8 +12,8 @@ pub(crate) fn entrench_stacks(unit: &Unit) -> u32 {
 }
 
 /// Section 8.5, "attack rate": a unit's attacks per second at the moment it
-/// attacks: its stat, changed by Berserker rage, Entrench and Expendable, in
-/// that order.
+/// attacks: its stat, changed by Berserker rage, Entrench, Expendable and
+/// the card Adrenaline, in that order.
 fn attacks_per_second(state: &BattleState, unit: &Unit) -> Fx {
     let constants = rule_constants();
     let stats = state.stats_of(unit);
@@ -42,6 +42,10 @@ fn attacks_per_second(state: &BattleState, unit: &Unit) -> Fx {
             constants.expendable_rate_per_stack,
             u32::from(unit.expendable_stacks),
         );
+    }
+    // 4. Adrenaline (R20.21).
+    if state.tick < constants.adrenaline_ticks && state.holds_card(unit.owner, Card::Adrenaline) {
+        rate = rate.scaled(constants.adrenaline_rate);
     }
     rate
 }
@@ -77,7 +81,7 @@ pub(crate) fn pay_cooldown(state: &mut BattleState, index: usize) {
 mod tests {
     use super::*;
     use crate::data::{Tech, UnitKind};
-    use crate::testing::{battle, give_techs, point, unit};
+    use crate::testing::{battle, give_cards, give_techs, point, unit};
 
     fn raw(value: i32) -> Fx {
         Fx::from_raw(value)
@@ -221,5 +225,51 @@ mod tests {
         // x 29 / 20 = 285,152.65, cut to 285,152. The other order gives
         // 142,540 x 4,001 / 2,000 = 285,151.27, cut to 285,151.
         assert_eq!(rate, raw(285_152));
+    }
+    /// The rate at `tick` of one unit of `kind` whose owner holds
+    /// Adrenaline, after `change`.
+    fn rate_with_adrenaline(kind: UnitKind, tick: u32, change: impl Fn(&mut Unit)) -> Fx {
+        let mut state = battle(Vec::new(), vec![unit(1, kind, point(100, 100))]);
+        give_cards(&mut state, 0, &[Card::Adrenaline]);
+        state.tick = tick;
+        change(&mut state.units[0]);
+        attacks_per_second(&state, &state.units[0])
+    }
+
+    #[test]
+    fn example_25_adrenaline_is_a_quarter_more_in_the_first_150_ticks() {
+        let striker = |tick| rate_with_adrenaline(UnitKind::Striker, tick, |_| {});
+        assert_eq!(striker(0), raw(102_400));
+        assert_eq!(striker(149), raw(102_400));
+        assert_eq!(attack_interval(striker(149)), raw(1_258_291));
+        assert_eq!(striker(150), raw(81_920));
+        assert_eq!(attack_interval(striker(150)), raw(1_572_864));
+        // Without the card tick 0 is like any other.
+        assert_eq!(rate_of(UnitKind::Striker, &[], |_| {}), raw(81_920));
+    }
+
+    #[test]
+    fn r20_21_adrenaline_comes_after_expendable() {
+        // 98,304 x 23 / 20 = 113,049 (113,049.6 cut), x 5/4 = 141,311
+        // (141,311.25 cut). The other order gives 122,880 x 23 / 20 =
+        // 141,312.
+        let rate = rate_with_adrenaline(UnitKind::Chaff, 0, |unit| unit.expendable_stacks = 1);
+        assert_eq!(rate, raw(141_311));
+    }
+
+    #[test]
+    fn r20_21_a_launch_and_an_interception_pay_adrenalines_interval() {
+        // A Seeder: 16,384 raw x 5/4 = 20,480, 96 ticks instead of 120. An
+        // Interceptor: 78,643 x 5/4 = 98,303 (98,303.75 cut), an interval
+        // of 1,310,733 raw.
+        for (kind, interval) in [
+            (UnitKind::Seeder, Fx::from_int(96)),
+            (UnitKind::Interceptor, raw(1_310_733)),
+        ] {
+            let mut state = battle(Vec::new(), vec![unit(1, kind, point(100, 100))]);
+            give_cards(&mut state, 0, &[Card::Adrenaline]);
+            pay_cooldown(&mut state, 0);
+            assert_eq!(state.units[0].cooldown, interval, "{kind:?}");
+        }
     }
 }
