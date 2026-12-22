@@ -236,7 +236,7 @@ struct Shared {
     /// Where the panel was drawn in the last frame, while a step still
     /// shows: where it is until this frame draws it.
     last_panel: Option<Rect>,
-    /// Step 3 or 4 shows for the first time: the Build screen deselects.
+    /// Step 3 shows for the first time: the Build screen deselects.
     deselect: bool,
     /// The button pressed this frame.
     pressed: Option<Press>,
@@ -352,7 +352,7 @@ impl Coach {
             marks: Vec::new(),
             panel: None,
             last_panel,
-            deselect: !self.seen && matches!(showing, Some(2 | 3)),
+            deselect: !self.seen && showing == Some(2),
             pressed: None,
             complete: self.step + 1 >= STEPS,
         };
@@ -503,23 +503,13 @@ impl Coach {
         }
     }
 
-    /// As [`Coach::at_step`], with the step's panel shown before, so the
-    /// step does not deselect what the test selected.
-    #[cfg(test)]
-    pub(crate) fn within_step(match_id: MatchId, step: usize) -> Coach {
-        Coach {
-            seen: true,
-            ..Coach::at_step(match_id, step)
-        }
-    }
-
     /// A coach at step `step`, from 0, of the match `match_id`, with
     /// "Leave the tutorial?" asked.
     #[cfg(test)]
     pub(crate) fn asking_at(match_id: MatchId, step: usize) -> Coach {
         Coach {
             asking: true,
-            ..Coach::within_step(match_id, step)
+            ..Coach::at_step(match_id, step)
         }
     }
 
@@ -696,9 +686,8 @@ pub(crate) fn mark(ui: &Ui, target: Target, rect: Rect) {
     );
 }
 
-/// Section 10.17, "The selection": whether step 3 or step 4 shows for the
-/// first time in this frame, so the Build screen deselects the pack that
-/// buying or dragging it left selected.
+/// Section 10.17, "The selection": whether step 3 shows for the first time
+/// in this frame, so the Build screen deselects the pack just bought.
 pub(crate) fn deselects(ctx: &Context) -> bool {
     read(ctx, |shared| shared.deselect).unwrap_or(false)
 }

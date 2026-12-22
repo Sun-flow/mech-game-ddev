@@ -111,10 +111,25 @@ fn pass_ms(harness: &mut Harness<'_, Tutored>, ms: u64) {
     harness.step();
 }
 
-fn click_ground(harness: &mut Harness<'_, Tutored>, x: f32, y: f32) {
+fn selection(harness: &Harness<'_, Tutored>) -> Vec<PackId> {
+    harness.state().driver.out.world.selection.clone()
+}
+
+/// Where the first pack of this round's plan stands, on the ground.
+fn first_pack_at(harness: &Harness<'_, Tutored>) -> (f32, f32) {
+    let centre = harness.state().driver.draft.plan().packs[0].centre;
+    (world_units(centre.x), world_units(centre.y))
+}
+
+/// Where a point of the ground is in the window.
+fn on_ground(harness: &Harness<'_, Tutored>, (x, y): (f32, f32)) -> egui::Pos2 {
     let driver = &harness.state().driver;
     let at = camera::world_to_screen(&driver.camera, driver.out.arena_view, WorldPoint { x, y });
-    let at = egui::pos2(at.x, at.y);
+    egui::pos2(at.x, at.y)
+}
+
+fn click_ground(harness: &mut Harness<'_, Tutored>, x: f32, y: f32) {
+    let at = on_ground(harness, (x, y));
     harness.event(Event::PointerMoved(at));
     for pressed in [true, false] {
         harness.event(Event::PointerButton {
@@ -359,43 +374,56 @@ fn section_10_17_step_4_ends_after_three_seconds_of_a_selection() {
 }
 
 /// Section 10.17, "The selection": the pack a purchase selects is
-/// deselected when step 3 comes up, and the one a drag selects when step 4
-/// does, so step 4 waits for a click. A step seen before leaves the
-/// player's selection alone.
+/// deselected when step 3 comes up, so a step 3 that is skipped leaves
+/// step 4 waiting for a click.
 #[test]
-fn section_10_17_steps_3_and_4_start_with_nothing_selected() {
-    let selection =
-        |harness: &Harness<'_, Tutored>| harness.state().driver.out.world.selection.clone();
+fn section_10_17_the_pack_just_bought_is_deselected() {
     let mut harness = tutored(2, |_| {});
     click_label(&mut harness, "Strikers");
     assert_eq!(step_shown(&harness), Some(3));
     assert_eq!(harness.state().driver.draft.plan().packs.len(), 1);
-    assert!(selection(&harness).is_empty(), "bought");
+    assert!(selection(&harness).is_empty());
 
-    // A click selects it, and it stays selected while step 3 shows.
-    let centre = harness.state().driver.draft.plan().packs[0].centre;
-    let (x, y) = (world_units(centre.x), world_units(centre.y));
-    click_ground(&mut harness, x, y);
-    pass_ms(&mut harness, 5_000);
-    assert_eq!(selection(&harness), vec![FIRST_NEW]);
-    assert_eq!(step_shown(&harness), Some(3));
-
-    harness.state_mut().driver.edit(DraftEdit::Move {
-        packs: vec![FIRST_NEW],
-        delta: point(20, 0),
-    });
-    harness.run_ok();
-    assert_eq!(step_shown(&harness), Some(4));
-    assert!(selection(&harness).is_empty(), "moved");
+    click_label(&mut harness, "Skip step");
     pass_ms(&mut harness, 5_000);
     pass_ms(&mut harness, 5_000);
     assert_eq!(step_shown(&harness), Some(4), "it waits for a click");
-    click_ground(&mut harness, x + 20.0, y);
+    let (x, y) = first_pack_at(&harness);
+    click_ground(&mut harness, x, y);
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
     pass_ms(&mut harness, 3_100);
     harness.run_ok();
     assert_eq!(step_shown(&harness), Some(5));
-    assert_eq!(selection(&harness), vec![FIRST_NEW], "step 5 keeps it");
+}
+
+/// Section 10.17, "The selection": a pack selected during step 3, as a
+/// click or a drag does, stays selected and counts for step 4.
+#[test]
+fn section_10_17_a_pack_selected_in_step_3_counts_for_step_4() {
+    let mut harness = tutored(2, |_| {});
+    click_label(&mut harness, "Strikers");
+    let from = on_ground(&harness, first_pack_at(&harness));
+    let button = |at, pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    harness.event(Event::PointerMoved(from));
+    harness.event(button(from, true));
+    harness.step();
+    let to = from + egui::vec2(60.0, -20.0);
+    for at in [from + egui::vec2(30.0, -10.0), to] {
+        harness.event(Event::PointerMoved(at));
+        harness.step();
+    }
+    harness.event(button(to, false));
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(4), "the drag ended step 3");
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    pass_ms(&mut harness, 3_100);
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(5));
 }
 
 /// Step 4's second ending: the step ends as soon as a stat's card was
@@ -660,7 +688,7 @@ fn r11_8_the_build_screen_with_the_coach_passes_the_checks() {
             let coach = if asking {
                 Coach::asking_at(MATCH, step - 1)
             } else {
-                Coach::within_step(MATCH, step - 1)
+                Coach::at_step(MATCH, step - 1)
             };
             let state = State {
                 selection: selection.clone(),
@@ -710,7 +738,7 @@ fn section_10_17_the_info_box_leaves_the_panels_buttons_whole() {
             fixture.clone(),
             150,
             scale::SMALLEST_WINDOW,
-            (shown, Coach::within_step(MATCH, 3)),
+            (shown, Coach::at_step(MATCH, 3)),
             checked_show,
         );
         harness.run_ok();
