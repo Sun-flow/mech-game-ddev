@@ -202,6 +202,35 @@ Told that the selection was also cleared at step 4, because dragging a pack sele
 
 [Answers P61.11; SPECS.md section 10.17.]
 
+Shown the twelve steps as a list, later the same day ("2:" is step 2 of that list, "Buy a pack of Strikers"):
+
+> 2: have the player buy chaff, as it will allow them to use all their deploys turn 1. it is important the player understands that deployments are a valuable resource, and they should strive to spend them all each turn.
+>
+> One of the early milestones in the tutorial should be a controls checklist including:
+>
+> * pan camera with wasd
+> * pan camera with right click
+> * zoom camera with mouse wheel
+> * rotate camera with keys
+> * rehome camera with space
+>
+> another milestone should cover clicking/dragging units:
+>
+> * right click anywhere in the battle zone to deselect a selected unit
+> * click once on any unit to select it
+> * click again on a selected unit, or twice on an unselected unit, to grab it
+>    * click while "grabbing" a unit to place it
+>    * right click while "grabbing" a unit to return it to its most recent location (optional)
+> * click and hold on a unit to drag and drop it (optional)
+>
+> advanced unit interaction:
+>
+> * a grabbed or dragged unit can be rotated 90 degrees by pressing r or middle click
+> * units can be selected by clicking and dragging anywhere in the build zone to create a "selection box", which will grab any units contained inside of it
+> * a selected unit will draw an aggression arrow to its intended target during build phase, indicating where its units will head at the start of the round.
+
+[Led to the fourteen steps of SPECS.md section 10.17 and to three mouse controls of section 10.5: a right click deselects, or puts grabbed packs back, and a middle click turns grabbed or dragged packs. Our readings are in the decision note of 2026-12-22 on the tutorial.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.

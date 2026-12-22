@@ -10,12 +10,15 @@
   - `gamelog`: each `match_started` begins its own log file name, since every tutorial has the same match ID (P61.10).
   - `ui`: the coach (`base/pieces/coach.rs`, run by the router), the Main menu's button and offer, Game over's line and button.
   - `context/open-questions/P61.md`: 14 readings; UI26's check points at section 10.17.
-  - On treemom's word of 2026-12-22 (brief B0.22, [decision](../decisions/2026-12-22-tutorial-deselects.md)): the pack just bought is deselected when step 3 comes up; one clicked or dragged after that stays selected and counts for step 4; step 3's text says to click the pack before R.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-0709-package-61-tutorial.md): the tutorial, its button and first-start offer; one known issue at large interface scales.
+  - On treemom's words of 2026-12-22 (brief B0.22, [decision](../decisions/2026-12-22-tutorial-deselects.md)): the tutorial has fourteen steps. The player buys three packs of Chaff, the round's deployments; three steps are checklists (the camera; selecting, grabbing and placing; turning and the selection box); a step in round 2 shows a pack's arrow; the selection is cleared when step 4 comes up. UI26 names them.
+  - For every match, in `SPECS.md` 10.5, 10.12 and 12.10 and in `ui`'s `build/field.rs`: on the Build field a right click clears the selection, or puts grabbed packs back, and a middle click turns grabbed or dragged packs; a drag of either button still moves the camera. A held left drag now ends when the left button is let go: before, letting go of another button during it left the packs stuck to the cursor.
+  - `game` hands the interface what the camera was given each frame (`AppStatus.camera_input`), which ticks the camera checklist.
+- Player-facing: [patch notes](../../patch-notes/2026-12-22-0709-package-61-tutorial.md): the tutorial, its button and first-start offer; the three mouse controls; one known issue at large interface scales.
 - Compatibility: none. The settings file gains a key with a default, and its version stays.
-- Verified: `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` clean; every crate's tests after merging `main` with packages 56 to 60, 3458 passed, 0 failed, 2 ignored; the tests of `ui` and `game` again after the deselection, 1,083 passed, 0 failed; `python3 context/check.py` passes. Played on a virtual screen from the first-start offer to Game over: all twelve steps show and end as specified, `tutorial_seen` is saved when step 12 is reached, the leave question, and the lobby after "Play against the AI" has the player's own settings. That run found the line "NAME wants a rematch" on Game over, now left out.
+- Verified: VERIFIED_LINE
 - Open:
-  - The readings P61.1 to P61.14 but P61.11 wait for treemom, and the one in the decision note on the selection.
-  - In a window of 1280 by 720 above about 110% scale the Round result covers part of the coach panel at step 8, and at 150% its buttons; the keyboard still reaches them and Continue ends the step. Moving either panel is a design choice.
+  - The readings P61.1 to P61.17 but P61.11 wait for treemom, and those of the decision note.
+  - The fourteen steps and the three controls were not played by hand on a screen: tests drive them through the interface and through `game`'s frame. At 1280 by 720 and 150% scale the info box covers the right end of step 4's rows (P61.17). The Build toolbar's hint line does not name the new clicks: it has no room.
+  - In a window of 1280 by 720 above about 110% scale the Round result covers part of the coach panel at step 9, and at 150% its buttons; the keyboard still reaches them and Continue ends the step. Moving either panel is a design choice.
   - AC116, a person who has never played finishing it without help, is a playtest check. Windows was not run here.
   - The milestone's review and release (0.7.0) wait for package 55 and the reinforcement cards; `context/todo.md`'s box for packages 54 to 61 stays open until package 55 merges.
