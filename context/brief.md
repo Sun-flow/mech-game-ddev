@@ -229,6 +229,10 @@ Shown the twelve steps as a list, later the same day ("2:" is step 2 of that lis
 > * units can be selected by clicking and dragging anywhere in the build zone to create a "selection box", which will grab any units contained inside of it
 > * a selected unit will draw an aggression arrow to its intended target during build phase, indicating where its units will head at the start of the round.
 
+And, a minute later:
+
+> allow the checklists to be done in any order, just show the player the checklist and check things off when they're completed. when all required actions are completed, propose a next step button.
+
 [Led to the fourteen steps of SPECS.md section 10.17 and to three mouse controls of section 10.5: a right click deselects, or puts grabbed packs back, and a middle click turns grabbed or dragged packs. Our readings are in the decision note of 2026-12-22 on the tutorial.]
 
 ## B1. The project

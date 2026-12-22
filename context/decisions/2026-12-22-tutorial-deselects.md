@@ -21,11 +21,12 @@ The tutorial has fourteen steps now (`SPECS.md` section 10.17).
 Hers:
 
 - The pack just bought is not selected when the step after the purchases comes up.
-  "seems like it would be okay for dragging to work as a click here too, right?": a pack the player selects later, however, stays selected and counts.
+  "seems like it would be okay for dragging to work as a click here too, right?": within a step, a pack the player selects stays selected.
 - The player buys Chaff, not Strikers: "it will allow them to use all their deploys turn 1. it is important the player understands that deployments are a valuable resource, and they should strive to spend them all each turn."
 - An early step is a checklist of the camera: pan with W A S D, pan with the right button, zoom with the wheel, rotate with keys, "rehome" with Space.
 - A step is a checklist of clicking and dragging: right click to deselect, click to select, click again to grab, click to place, and as optional rows right click while grabbing to put back, and click and hold to drag and drop.
 - "advanced unit interaction": R or middle click turns a grabbed or dragged pack, a selection box grabs the packs in it, and a selected pack draws its arrow to its target.
+- The checklists' rows are done in any order, each checked off when completed, and "when all required actions are completed, propose a next step button".
 - So the game gains three mouse controls, in every match: a right click deselects, a right click while grabbing puts the packs back, and a middle click turns grabbed or dragged packs.
 
 Our readings, for her to confirm or change:
@@ -46,9 +47,11 @@ Our readings, for her to confirm or change:
 | The box row | One pack in the box is enough | Three Chaff may stand apart |
 | Keys | The camera rows name the keys bound now; a row whose action has no key reads "unbound" and does not hold the step; the zoom keys tick the wheel's row, a middle drag the right drag's | A step must always be finishable (R18.22) |
 | The three checklist steps | Never passed over as already met; the two on packs also end with their build phase | A later round may have no pack that can move (P61.12) |
+| Next | "Skip step" turns into "Next", in the accent colour, once the required rows are ticked; a done checklist also ends if the player locks in without pressing it | One button in one place |
+| Step 6 | Deselects as step 4 does when it first shows | Its text says "Select a pack"; a box grab before it leaves packs selected, and it would end by itself, as she reported of the old step (P61.15) |
 | The battle step | Its text now names the speed buttons | The camera has its own step |
 
 ## Decision
 
 Specified in `SPECS.md` sections 10.5, 10.12, 10.17 and 12.10.
-Changes UI26 of the definition of done; answers P61.11 and replaces P61.7.
+Changes UI26 of the definition of done; answers P61.11 and P61.16 and replaces P61.7.
