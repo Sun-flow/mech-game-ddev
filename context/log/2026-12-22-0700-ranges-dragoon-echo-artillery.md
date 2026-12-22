@@ -8,6 +8,6 @@
 - Compatibility: sim
 - Verified: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean; `cargo test --no-fail-fast` 3,425 passed, 0 failed, 2 ignored (Linux, 2026-12-22), and the `ui` tests touched after it run again; `python3 context/golden_digests.py`: 2,146 lines changed, as a branch with `Sim: yes` may; `mech-harness balance` `mixes` at 2,000 and 4,000 gold, the counter suite, `matrix` and `techs`, reports kept with the project's files as `balance/ranges-2026-12-22/`.
   Not run: Windows (CI runs it), `mech-bench`, and the game on a screen.
-- Open: Q453, `dragoon-v-ranger` misses its band at 56%; Q454, the Echo's line in the balance formation and the AI's long-range list.
+- Open: Q453, `dragoon-v-ranger` misses its band at 56%; Q454, the Echo's line in the balance formation (its place on the AI's long-range list was settled by A215, in the next entry).
   The Units guide still says the Dragoon fires "at medium range", which 120 no longer is among the ranged kinds; the wording waits for treemom.
   The game version is raised by the 0.7.0 release.
