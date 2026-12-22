@@ -119,6 +119,7 @@ fn match_state() -> MatchState {
         bulk_count: 0,
         beacon: None,
         spent: sim::GoldSpent::default(),
+        gold_from_cards: 0,
     };
     let halcyon = PlayerState {
         slot: Slot(1),
@@ -139,6 +140,7 @@ fn match_state() -> MatchState {
         bulk_count: 0,
         beacon: None,
         spent: sim::GoldSpent::default(),
+        gold_from_cards: 0,
     };
     MatchState {
         layout: LayoutId::Duel,

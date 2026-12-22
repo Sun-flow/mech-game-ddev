@@ -223,7 +223,7 @@ pub(super) fn check_card(
             return Err(CARD_FAULT);
         }
         // R20.6: "takes none: a skip, which gives 50 gold".
-        player.gold = player.gold.saturating_add(SKIP_GOLD);
+        player.give_card_gold(SKIP_GOLD);
         return Ok(0);
     }
     let offered = offer.at(plan.card).ok_or(CARD_FAULT)?;

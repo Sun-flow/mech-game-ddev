@@ -41,7 +41,7 @@ mod tests {
 
     /// The keys of the default bindings and of the fixed keys (section
     /// 12.10), and two the section names as examples.
-    const KEYS: [(KeyCode, &str); 36] = [
+    const KEYS: [(KeyCode, &str); 37] = [
         (KeyCode::KeyW, "KeyW"),
         (KeyCode::KeyS, "KeyS"),
         (KeyCode::KeyA, "KeyA"),
@@ -55,6 +55,7 @@ mod tests {
         (KeyCode::KeyR, "KeyR"),
         (KeyCode::Delete, "Delete"),
         (KeyCode::KeyZ, "KeyZ"),
+        (KeyCode::KeyX, "KeyX"),
         (KeyCode::KeyC, "KeyC"),
         (KeyCode::KeyG, "KeyG"),
         (KeyCode::Period, "Period"),

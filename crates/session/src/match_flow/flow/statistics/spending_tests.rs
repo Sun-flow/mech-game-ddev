@@ -3,11 +3,14 @@
 //! two rounds' entries, in the first round, for a round that is replayed
 //! and for a player who is out.
 
-use sim::data::pack;
+use sim::data::{Card, CardCost, SKIP_GOLD, card_row, pack};
 use sim::rules::{
     MatchState, OwnedTech, PlacedPack, apply_plan, begin_round, new_match, tech_cost,
 };
-use sim::{Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2, WallLayoutId};
+use sim::{
+    Fx, LayoutId, Offer, OfferedCard, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2,
+    WallLayoutId,
+};
 
 use super::{at_battle_start, round_spending};
 use crate::match_flow::flow::fight::put_round;
@@ -53,6 +56,8 @@ fn spent(slot: u8, units: u32, techs: u32, levels: u32) -> RoundSpending {
         units,
         techs,
         levels,
+        cards: 0,
+        from_cards: 0,
     }
 }
 
@@ -186,4 +191,67 @@ fn p59_2_a_player_who_is_out_has_no_spending() {
     place(&mut state, 0, UnitKind::Sniper);
     begin_battle(&mut statistics, &state, 2);
     assert_eq!(round_spending(&state, &statistics), [spent(0, 100, 0, 0)]);
+}
+
+/// Section 20.10, "Statistics" (P71.15): a round's cards are the cost of the
+/// card its plan took; the gold from reinforcements is the skip's 50 and
+/// what cards give at the start of a round and after a battle, each in the
+/// round whose battle starts next.
+#[test]
+fn section_20_10_what_cards_cost_and_gave() {
+    let offer = Offer {
+        cards: vec![OfferedCard {
+            card: Card::SupplyLine,
+            kind: None,
+        }],
+        wild_kinds: Vec::new(),
+    };
+    let cost = match card_row(Card::SupplyLine).cost {
+        CardCost::Gold(gold) => gold,
+        CardCost::PerPackOfKind { .. } => unreachable!("a bare cost"),
+    };
+    let mut state = duel();
+    let mut statistics = Vec::new();
+    begin_round(&mut state);
+    begin_battle(&mut statistics, &state, 1);
+    assert_eq!(round_spending(&state, &statistics)[0], spent(0, 0, 0, 0));
+
+    // Round 2: Kestrel takes Supply Line, Halcyon skips.
+    begin_round(&mut state);
+    state.players[0].gold = 1_000;
+    state.offer = Some(offer);
+    let take = RoundPlan {
+        card: 1,
+        ..RoundPlan::default()
+    };
+    apply_plan(&mut state, Slot(0), &take).expect("a valid plan");
+    apply_plan(&mut state, Slot(1), &RoundPlan::default()).expect("a valid skip");
+    begin_battle(&mut statistics, &state, 2);
+    let took = RoundSpending {
+        cards: cost,
+        ..spent(0, 0, 0, 0)
+    };
+    let skipped = RoundSpending {
+        from_cards: SKIP_GOLD,
+        ..spent(1, 0, 0, 0)
+    };
+    assert_eq!(round_spending(&state, &statistics), [took, skipped]);
+
+    // Round 3: Supply Line gives its gold, and no more than that is counted
+    // of what the round gives.
+    let before = state.players[0].gold;
+    begin_round(&mut state);
+    let given = state.players[0].gold - before - state.rules.gold_per_round * state.round;
+    assert!(given > 0);
+    begin_battle(&mut statistics, &state, 3);
+    let gave = RoundSpending {
+        from_cards: given,
+        ..spent(0, 0, 0, 0)
+    };
+    assert_eq!(
+        round_spending(&state, &statistics),
+        [gave, spent(1, 0, 0, 0)]
+    );
+    let last = &statistics[2].players[0];
+    assert_eq!((last.card_gold, last.gold_from_cards), (cost, given));
 }

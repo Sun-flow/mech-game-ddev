@@ -67,12 +67,23 @@ fn rows() -> Vec<DamageRow> {
     ]
 }
 
+/// The most a line holds: large numbers, a card and gold from cards.
+fn much_spent(slot: u8) -> RoundSpending {
+    RoundSpending {
+        cards: 1_800,
+        from_cards: 250,
+        ..spent(slot, 12_300, 1_800, 2_400)
+    }
+}
+
 fn spent(slot: u8, units: u32, techs: u32, levels: u32) -> RoundSpending {
     RoundSpending {
         slot: Slot(slot),
         units,
         techs,
         levels,
+        cards: 0,
+        from_cards: 0,
     }
 }
 
@@ -173,7 +184,8 @@ fn painted(rows: &[(&str, &str)]) -> Vec<(String, String)> {
 /// round".
 #[test]
 fn r18_13_what_each_player_spent_stands_under_the_players_line() {
-    let sample = SampleMatch::new();
+    let mut sample = SampleMatch::new();
+    sample.state.rules.cards = false;
     let battle = sample_battle(&sample);
     let result = halcyon_wins();
     let all = rows();
@@ -189,7 +201,7 @@ fn r18_13_what_each_player_spent_stands_under_the_players_line() {
         OnlineView::default(),
     );
     assert_eq!(
-        spent_words(result_of(&view), Slot(0)).as_deref(),
+        spent_words(result_of(&view), Slot(0), false).as_deref(),
         Some("Spent: units 1,000 · techs 400 · levels 200")
     );
     let harness = driven_harness(&view, fixture(), show);
@@ -234,7 +246,8 @@ fn result_of<'a>(view: &'a session::view::View<'a>) -> &'a ResultView<'a> {
 /// the plan was bought whether or not the round counts."
 #[test]
 fn r18_13_the_spending_shows_in_every_state_of_the_status_line() {
-    let sample = SampleMatch::new();
+    let mut sample = SampleMatch::new();
+    sample.state.rules.cards = false;
     let battle = sample_battle(&sample);
     let result = halcyon_wins();
     let all = rows();
@@ -272,7 +285,8 @@ fn r18_13_the_spending_shows_in_every_state_of_the_status_line() {
 /// free-for-all's lines carry the others' spending in the same way.
 #[test]
 fn p59_2_a_player_with_no_plan_has_no_spending_line() {
-    let sample = SampleMatch::new();
+    let mut sample = SampleMatch::new();
+    sample.state.rules.cards = false;
     let battle = sample_battle(&sample);
     let result = halcyon_wins();
     let spending = [spent(1, 300, 200, 0)];
@@ -280,7 +294,7 @@ fn p59_2_a_player_with_no_plan_has_no_spending_line() {
         phase(&battle, &result, Confirmation::Verified, None, &spending),
         OnlineView::default(),
     );
-    assert_eq!(spent_words(result_of(&view), Slot(0)), None);
+    assert_eq!(spent_words(result_of(&view), Slot(0), false), None);
     let harness = driven_harness(&view, fixture(), show);
     assert_eq!(
         spent_lines(&harness),
@@ -289,7 +303,8 @@ fn p59_2_a_player_with_no_plan_has_no_spending_line() {
 
     // A free-for-all of four (section 16.8), Marlin (slot 2) out before
     // the round: lines of points, highest first, each with its spending.
-    let larger = LargerMatch::free_for_all();
+    let mut larger = LargerMatch::free_for_all();
+    larger.state.rules.cards = false;
     let battle = sim::state::create_battle(&larger.state, 1);
     let result = free_for_all_timeout();
     let points: Vec<protocol::event::PointsChange> = [(0, 900), (1, 2_100), (2, 400), (3, 1_500)]
@@ -330,7 +345,8 @@ fn p59_2_a_player_with_no_plan_has_no_spending_line() {
 /// own board.
 #[test]
 fn r18_13_a_round_robins_boards_show_the_spending_and_a_copy_has_none() {
-    let (sample, lp) = round_robin_over();
+    let (mut sample, lp) = round_robin_over();
+    sample.state.rules.cards = false;
     // Every player in the round planned: each spends 100 x (slot + 1) on
     // units, so each line is its player's alone. Juniper (slot 3) is out.
     let real: Vec<u8> = sample
@@ -817,7 +833,7 @@ fn r11_8_the_statistics_pass_the_checks() {
     let battle = sample_battle(&sample);
     let result = halcyon_wins();
     let all = rows();
-    let spending = [spent(0, 12_300, 1_800, 2_400), spent(1, 300, 0, 0)];
+    let spending = [much_spent(0), spent(1, 300, 0, 0)];
     let view = sample.view(
         phase(
             &battle,
@@ -842,10 +858,7 @@ fn r11_8_the_statistics_pass_the_checks() {
     }
 
     let (sample, lp) = round_robin_over();
-    let spending: Vec<RoundSpending> = (0..8)
-        .filter(|slot| *slot != 3)
-        .map(|slot| spent(slot, 12_300, 1_800, 2_400))
-        .collect();
+    let spending: Vec<RoundSpending> = (0..8).filter(|slot| *slot != 3).map(much_spent).collect();
     let view = sample.view(
         with_spent(
             round_robin_phase(&sample, &lp, Confirmation::Verified),
@@ -864,10 +877,47 @@ fn r11_8_the_statistics_pass_the_checks() {
         .collect();
     assert!(lines.len() >= 2, "{lines:?}");
     for line in &lines {
+        // What does not fit goes on below.
         assert_eq!(
             line.words,
             "Spent: units 12,300 · techs 1,800 · levels 2,400"
         );
         assert!(!line.elided, "cut short: {line:?}");
     }
+    assert!(shows(
+        &harness,
+        "reinforcements 1,800 · From reinforcements: +250"
+    ));
+}
+
+/// Section 20.10, "Statistics" (P71.15): in a match with cards the line has
+/// what the card cost, and ends in the gold skips and cards gave, left out
+/// at 0.
+#[test]
+fn section_20_10_the_reinforcements_in_the_spent_line() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let result = halcyon_wins();
+    let took = RoundSpending {
+        cards: 200,
+        ..spent(0, 500, 200, 0)
+    };
+    let skipped = RoundSpending {
+        from_cards: 50,
+        ..spent(1, 600, 0, 400)
+    };
+    let spending = [took, skipped];
+    let view = sample.view(
+        phase(&battle, &result, Confirmation::Verified, None, &spending),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, fixture(), show);
+    assert_eq!(
+        spent_lines(&harness),
+        [
+            "Spent: units 500 · techs 200 · levels 0 · reinforcements 200",
+            "Spent: units 600 · techs 0 · levels 400 · reinforcements 0 \
+             · From reinforcements: +50",
+        ]
+    );
 }

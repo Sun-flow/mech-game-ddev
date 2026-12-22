@@ -1035,6 +1035,8 @@ fn section_10_8_the_match_statistics_by_round() {
         unit_gold: army_value,
         tech_gold,
         level_gold: 0,
+        card_gold: 0,
+        gold_from_cards: 0,
     };
     let statistics = [
         RoundStatistics {

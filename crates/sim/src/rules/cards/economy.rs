@@ -69,7 +69,7 @@ pub fn grant_card_gold(
         if lost && player.holds(Card::ConsolationFund) {
             gold = gold.saturating_add(CONSOLATION_GOLD);
         }
-        player.gold = player.gold.saturating_add(gold);
+        player.give_card_gold(gold);
     }
 }
 

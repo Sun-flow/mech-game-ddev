@@ -29,7 +29,7 @@ pub fn begin_round(state: &mut MatchState) {
         player.gold = kept.saturating_add(granted);
         if !player.out {
             let from_cards = round_start_gold(player, state.round, kept);
-            player.gold = player.gold.saturating_add(from_cards);
+            player.give_card_gold(from_cards);
         }
         // R20.25: "the next build phase starts without one".
         player.beacon = None;

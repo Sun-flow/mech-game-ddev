@@ -1808,6 +1808,8 @@ fn r18_14_game_overs_measure_outlasts_settings_and_feedback_and_not_the_match() 
                 unit_gold: 200,
                 tech_gold: 0,
                 level_gold: 0,
+                card_gold: 0,
+                gold_from_cards: 0,
             })
             .to_vec(),
         damage: Some(vec![striker_row()]),

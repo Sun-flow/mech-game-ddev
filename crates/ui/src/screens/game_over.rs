@@ -231,12 +231,14 @@ texts! {
     /// UI11 (R18.12): the second chart, also its name as a stop.
     pub(crate) const SPENDING: TextEntry = entry("game_over.spending", "Spending");
 
-    /// UI11 (R18.12): the legend of "Spending", which names its three parts
-    /// from the bottom of a bar: units, techs, levels.
-    pub(crate) const SPENDING_PARTS: [TextEntry; 3] = [
+    /// UI11 (R18.12): the legend of "Spending", which names its parts from
+    /// the bottom of a bar: units, techs, levels, and in a match with
+    /// reinforcement cards those (section 20.10).
+    pub(crate) const SPENDING_PARTS: [TextEntry; 4] = [
         entry("game_over.spending.units", "Units"),
         entry("game_over.spending.techs", "Techs"),
         entry("game_over.spending.levels", "Levels"),
+        entry("game_over.spending.cards", "Reinforcements"),
     ];
 
     /// UI11 (R18.12): the values of the focused or hovered bar of "Spending":
@@ -244,6 +246,11 @@ texts! {
     pub(crate) const CAPTION_SPENDING: TextEntry = entry(
         "game_over.caption_spending",
         "Round N · NAME: units UNITS (UP%), techs TECHS (TP%), levels LEVELS (LP%)",
+    );
+    /// Section 20.10: the same in a match with reinforcement cards.
+    pub(crate) const CAPTION_SPENDING_WITH_CARDS: TextEntry = entry(
+        "game_over.caption_spending_with_cards",
+        "Round N · NAME: units UNITS (UP%), techs TECHS (TP%), levels LEVELS (LP%), reinforcements CARDS (CP%)",
     );
 
     /// UI11 (R18.12): the values of a bar of nothing.

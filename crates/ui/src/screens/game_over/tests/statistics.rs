@@ -35,6 +35,8 @@ fn bar(slot: u8, units: u32, techs: u32, levels: u32) -> PlayerRoundStatistics {
         unit_gold: units,
         tech_gold: techs,
         level_gold: levels,
+        card_gold: 0,
+        gold_from_cards: 0,
     }
 }
 
@@ -233,23 +235,26 @@ fn r18_12_a_bars_values_as_text() {
         units: 1_000,
         techs: 400,
         levels: 200,
+        cards: 0,
     };
     assert_eq!(example.total(), 1_600);
-    assert_eq!(shares(example), [63, 25, 13]);
-    assert_eq!(shares(Spending::default()), [0, 0, 0]);
+    assert_eq!(shares(example), [63, 25, 13, 0]);
+    assert_eq!(shares(Spending::default()), [0, 0, 0, 0]);
     // A half rounds up; a third down.
     let halves = Spending {
         units: 1,
         techs: 1,
         levels: 0,
+        cards: 0,
     };
-    assert_eq!(shares(halves), [50, 50, 0]);
+    assert_eq!(shares(halves), [50, 50, 0, 0]);
     let thirds = Spending {
         units: 100,
         techs: 100,
         levels: 100,
+        cards: 0,
     };
-    assert_eq!(shares(thirds), [33, 33, 33]);
+    assert_eq!(shares(thirds), [33, 33, 33, 0]);
 
     let sample = sample();
     let mut all = statistics();
@@ -265,7 +270,8 @@ fn r18_12_a_bars_values_as_text() {
         Spending {
             units: 200,
             techs: 600,
-            levels: 100
+            levels: 100,
+            cards: 0,
         }
     );
     assert_eq!(
@@ -284,6 +290,16 @@ fn r18_12_a_bars_values_as_text() {
     assert_eq!(
         spending_caption(in_match, &all, 0, Slot(0)),
         "Round 1 · Kestrel: units 200 (100%), techs 0 (0%), levels 0 (0%)"
+    );
+    // In a match with cards theirs is the fourth part.
+    let mut sample = sample.clone();
+    sample.state.rules.cards = true;
+    all[4].players[0].card_gold = 400;
+    let view = sample.view(over(kestrel_wins(), &[], &[], true), OnlineView::default());
+    assert_eq!(
+        spending_caption(game_over(&view).0, &all, 4, Slot(0)),
+        "Round 5 · Kestrel: units 1,000 (50%), techs 400 (20%), levels 200 (10%), \
+         reinforcements 400 (20%)"
     );
     // A player the round does not hold spent nothing.
     assert_eq!(spending_of(&all[0], Slot(5)), Spending::default());
@@ -761,7 +777,8 @@ fn r18_14_the_switch_starts_on_dealt_each_time_the_screen_opens() {
 /// checks at every measure, in a duel and with eight players' rows.
 #[test]
 fn r11_8_the_statistics_pass_the_checks() {
-    let sample = sample();
+    let mut sample = sample();
+    sample.state.rules.cards = true;
     let (all_rounds, all) = (rounds(), statistics());
     let view = sample.view(
         over(kestrel_wins(), &all_rounds, &all, true),
@@ -798,4 +815,36 @@ fn r11_8_the_statistics_pass_the_checks() {
     let bars = bars_painted(&harness, 8, 6);
     assert!(bars[0].iter().all(|bar| bar.len() == 2));
     assert!(bars[1..].iter().flatten().all(|bar| bar.len() == 3));
+}
+
+/// Section 20.10, "Statistics" (P71.15): in a match with cards the legend
+/// names a fourth part, and the gold from reinforcements stands beside the
+/// name of a player who got some; in one without, neither shows.
+#[test]
+fn section_20_10_the_reinforcements_in_spending() {
+    let mut all = statistics();
+    for round in &mut all {
+        round.players[0].card_gold = 100 * round.round;
+        round.players[1].gold_from_cards = 50 * round.round;
+    }
+    let all_rounds = rounds();
+    let last = all.last().expect("rounds").round;
+    let given = format!("From reinforcements: +{}", 50 * last);
+    for cards in [false, true] {
+        let mut sample = sample();
+        sample.state.rules.cards = cards;
+        let view = sample.view(
+            over(kestrel_wins(), &all_rounds, &all, true),
+            OnlineView::default(),
+        );
+        let harness = driven_harness(&view, Fixture::default(), show);
+        assert_eq!(shows(&harness, "Reinforcements"), cards);
+        let painted: Vec<String> = painted_texts(&harness)
+            .into_iter()
+            .map(|text| text.words)
+            .filter(|words| words.starts_with("From reinforcements"))
+            .collect();
+        let expected = if cards { vec![given.clone()] } else { vec![] };
+        assert_eq!(painted, expected);
+    }
 }

@@ -227,6 +227,7 @@ mod tests {
             bulk_count: 0,
             beacon: None,
             spent: crate::rules::GoldSpent::default(),
+            gold_from_cards: 0,
         }
     }
 

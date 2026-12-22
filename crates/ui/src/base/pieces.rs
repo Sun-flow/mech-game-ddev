@@ -124,6 +124,9 @@ texts! {
     pub(crate) const HELD_TILE: TextEntry = entry("base.held.tile", "NAME, round N");
     /// Section 20.10: on the info box's tile of a variant.
     pub(crate) const HELD_CARD: TextEntry = entry("base.held.card", "Card");
+    /// Section 20.10, "Statistics": the gold skips and cards gave a player.
+    pub(crate) const FROM_REINFORCEMENTS: TextEntry =
+        entry("base.from_reinforcements", "From reinforcements: +N");
     /// Section 20.10: in the list, the round a card was taken in.
     pub(crate) const HELD_ROUND: TextEntry = entry("base.held.round", "round N");
     /// Section 20.10: on a held card, the round it was taken in.
@@ -1148,6 +1151,13 @@ fn lp_strip(
     // Section 10.17: the tutorial's first step points here.
     coach::mark(ui, coach::Target::LifePoints, strip.rect);
     strip
+}
+
+/// Section 20.10, "Statistics": "From reinforcements: +N", left out at 0 and
+/// in a match without reinforcement cards (P71.15).
+pub(crate) fn from_reinforcements(with_cards: bool, gold: u32) -> Option<String> {
+    let shown = with_cards && gold > 0;
+    shown.then(|| fill(&FROM_REINFORCEMENTS, &[(NUMBER, &thousands(gold.into()))]))
 }
 
 /// Paints the warning sign that goes with an alert (R11.4): a triangle

@@ -79,8 +79,9 @@ fn rank(rows: &mut [DamageRow]) {
 
 /// Section 10.8: the entry of `round` in the match statistics as it stands
 /// when the round's battle starts: every player's army value (R8.26) and the
-/// gold spent on packs, on techs and on pack levels so far (R18.12), from the match
-/// state the round's plans were applied to. The damage is added when the
+/// gold spent on packs, on techs, on pack levels and on cards so far (R18.12),
+/// with what skips and cards gave (section 20.10), from the match state the
+/// round's plans were applied to. The damage is added when the
 /// round counts.
 pub fn at_battle_start(state: &MatchState, round: u32) -> RoundStatistics {
     RoundStatistics {
@@ -94,6 +95,8 @@ pub fn at_battle_start(state: &MatchState, round: u32) -> RoundStatistics {
                 unit_gold: player.spent.units,
                 tech_gold: player.spent.techs,
                 level_gold: player.spent.levels,
+                card_gold: player.spent.cards,
+                gold_from_cards: player.gold_from_cards,
             })
             .collect(),
         damage: None,
@@ -126,16 +129,17 @@ pub fn round_spending(state: &MatchState, statistics: &[RoundStatistics]) -> Vec
                 .any(|player| player.slot == point.slot && !player.out)
         })
         .map(|point| {
-            let was = before
-                .and_then(|entry| entry.players.iter().find(|was| was.slot == point.slot))
-                .map_or((0, 0, 0), |was| {
-                    (was.unit_gold, was.tech_gold, was.level_gold)
-                });
+            let was = before.and_then(|entry| entry.of(point.slot));
+            let since = |gold: fn(&PlayerRoundStatistics) -> u32| {
+                gold(point).saturating_sub(was.map_or(0, gold))
+            };
             RoundSpending {
                 slot: point.slot,
-                units: point.unit_gold.saturating_sub(was.0),
-                techs: point.tech_gold.saturating_sub(was.1),
-                levels: point.level_gold.saturating_sub(was.2),
+                units: since(|point| point.unit_gold),
+                techs: since(|point| point.tech_gold),
+                levels: since(|point| point.level_gold),
+                cards: since(|point| point.card_gold),
+                from_cards: since(|point| point.gold_from_cards),
             }
         })
         .collect()

@@ -46,6 +46,7 @@ fn player_with(slot: u8, packs: Vec<PlacedPack>) -> PlayerState {
         bulk_count: 0,
         beacon: None,
         spent: sim::GoldSpent::default(),
+        gold_from_cards: 0,
     }
 }
 

@@ -1040,6 +1040,7 @@ impl SampleMatch {
             bulk_count: 0,
             beacon: None,
             spent: sim::GoldSpent::default(),
+            gold_from_cards: 0,
         };
         SampleMatch {
             state: sim::MatchState {
@@ -1159,6 +1160,7 @@ impl LargerMatch {
             bulk_count: 0,
             beacon: None,
             spent: sim::GoldSpent::default(),
+            gold_from_cards: 0,
         }
     }
 

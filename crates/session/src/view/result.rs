@@ -161,6 +161,11 @@ pub struct RoundSpending {
     pub techs: u32,
     /// The cost of the pack levels the plan bought (R17.10).
     pub levels: u32,
+    /// The cost of the card the plan took (section 20.10).
+    pub cards: u32,
+    /// The gold skips and cards gave the player since the battle of the
+    /// round before started (P71.15).
+    pub from_cards: u32,
 }
 
 /// One row of "Damage this round" (UI10): the damage the units of one kind
@@ -267,6 +272,13 @@ pub struct RoundStatistics {
     pub damage: Option<Vec<DamageRow>>,
 }
 
+impl RoundStatistics {
+    /// The entry of the player in `slot`, if the round holds them.
+    pub fn of(&self, slot: Slot) -> Option<&PlayerRoundStatistics> {
+        self.players.iter().find(|point| point.slot == slot)
+    }
+}
+
 /// One player's point of the "Army value" chart and bar of "Spending" in
 /// one round (UI11): the player's spending up to that round, "three sums
 /// over the plans of the rounds so far, that round's included" (R18.12).
@@ -289,6 +301,12 @@ pub struct PlayerRoundStatistics {
     /// **Levels**: the gold the player has spent on pack levels up to and
     /// including that round: "the cost of every pack level" (R17.10).
     pub level_gold: u32,
+    /// **Reinforcements**: the gold the player has spent on cards up to and
+    /// including that round (section 20.10).
+    pub card_gold: u32,
+    /// The gold skips and cards have given the player up to the start of
+    /// the round's battle (section 20.10; P71.15).
+    pub gold_from_cards: u32,
 }
 
 /// How a match ended: field 9 of the match file (section 13.3), which is the

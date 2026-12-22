@@ -118,6 +118,10 @@ pub struct PlayerState {
     pub beacon: Option<PlannedBeacon>,
     /// The gold spent since the match began (R18.12).
     pub spent: GoldSpent,
+    /// The gold skips and cards have given since the match began (R20.6,
+    /// R20.11): what the statistics show as "From reinforcements". It is in
+    /// `gold` too, where nothing tells it apart.
+    pub gold_from_cards: u32,
 }
 
 /// R18.12: the gold a player's plans spent since the match began, as four
@@ -134,6 +138,14 @@ pub struct GoldSpent {
     pub levels: u32,
     /// On cards.
     pub cards: u32,
+}
+
+impl PlayerState {
+    /// Gives the player `gold` from a skip or from cards (R20.6, R20.11).
+    pub(super) fn give_card_gold(&mut self, gold: u32) {
+        self.gold = self.gold.saturating_add(gold);
+        self.gold_from_cards = self.gold_from_cards.saturating_add(gold);
+    }
 }
 
 impl GoldSpent {
@@ -330,6 +342,7 @@ fn starting_player(seat: &SeatRow, rules: &MatchRules) -> PlayerState {
         bulk_count: 0,
         beacon: None,
         spent: GoldSpent::default(),
+        gold_from_cards: 0,
     }
 }
 
@@ -395,6 +408,7 @@ pub(super) mod test_support {
             bulk_count: 0,
             beacon: None,
             spent: GoldSpent::default(),
+            gold_from_cards: 0,
         }
     }
 

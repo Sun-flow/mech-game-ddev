@@ -72,6 +72,7 @@ fn totals(pack: PackId, dealt: i64, soaked: i64, kills: u32) -> PackTotals {
 /// The sample match with packs placed and the match totals of R8.16.
 fn sample() -> SampleMatch {
     let mut sample = SampleMatch::new();
+    sample.state.rules.cards = false;
     let state = &mut sample.state;
     state.round = 4;
     state.players[0].packs = vec![
@@ -116,6 +117,8 @@ fn point(slot: u8, army_value: u32, tech_gold: u32) -> PlayerRoundStatistics {
         unit_gold: army_value,
         tech_gold,
         level_gold: 0,
+        card_gold: 0,
+        gold_from_cards: 0,
     }
 }
 

@@ -126,6 +126,8 @@ fn spent(slot: u8, units: u32, techs: u32, levels: u32) -> RoundSpending {
         units,
         techs,
         levels,
+        cards: 0,
+        from_cards: 0,
     }
 }
 
@@ -137,6 +139,8 @@ fn bar(slot: u8, units: u32, techs: u32, levels: u32) -> PlayerRoundStatistics {
         unit_gold: units,
         tech_gold: techs,
         level_gold: levels,
+        card_gold: 0,
+        gold_from_cards: 0,
     }
 }
 
