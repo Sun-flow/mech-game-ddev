@@ -72,6 +72,14 @@ class Commands(unittest.TestCase):
              fetch.select_sql("2026-12-01")],
         )
 
+    def test_npx_is_told_not_to_ask(self):
+        # Without `--yes` a hidden install prompt would hang the script.
+        self.assertEqual(
+            fetch.npx_command("/usr/bin/npx", fetch.list_command("2026-12-01")),
+            ["/usr/bin/npx", "--yes", "wrangler", "d1", "execute", "mech-game-uploads", "--remote", "--json",
+             "--command", fetch.select_sql("2026-12-01")],
+        )
+
     def test_the_get_command(self):
         self.assertEqual(
             fetch.get_command(row(), "/tmp/out/0123456789abcdef.json.part"),

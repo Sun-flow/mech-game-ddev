@@ -1,4 +1,4 @@
-# The game's upload service (SPECS.md section 18.9, R18.17). See README.md.
+# The game's upload service (SPECS.md section 13.10, R18.17). See README.md.
 name = "mech-game-uploads"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"

@@ -128,10 +128,11 @@ Answer what applies, then press **Send**.
 
 - your answers on the form shown;
 - the game's version, your operating system (Windows or Linux) and the graphics backend;
+- the time of the save, the screen you were on, the ID and round of the match if there was one, the name of the running copy (`main` when one copy runs), and whether the last run crashed;
 - your settings without your display name, if **Settings** stays ticked;
 - the logs, match file and reports you tick under **Attach**. The problem form starts with them ticked; the other two forms start with the logs unticked.
 
-Nothing is sent until you press **Send**, and only the file you see named on the screen is sent, once for each press. The game does not send your display name or a file path, and makes no other connection of its own outside a match.
+Nothing is sent until you press **Send**, and only the file you see named on the screen is sent, once for each press. The game does not send your display name or a file path, and makes no other connection of its own outside a match. The service sees the network address of the machine that sends, as any server does, and does not keep it.
 
 **If you would rather not upload.** Press **Save only**. The game then saves the file and sends nothing, and offers two ways to send it yourself:
 

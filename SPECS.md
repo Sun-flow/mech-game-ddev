@@ -304,6 +304,7 @@ Dropping the transport closes every connection with code 0, waiting at most 3 s 
 - `game` has one worker thread for the re-run that a mismatch report needs (section 13.4), which also reads the match files the Replays screen lists (section 10.16).
   It works on its own copy of the round's inputs and hands the finished report data to `gamelog`.
   It also gathers a feedback file's contents (section 10.14) and makes the feedback upload (R18.15), one job at a time, so a job that arrives during an upload waits for it, at most the upload's 30 seconds.
+  Closing the game waits for the job that is running, so the process may stay up to the upload's 30 seconds after the window is gone, and a start in that time runs as a second instance, under the next instance name (section 13.2).
   `reqwest`'s blocking client runs a thread of its own for as long as the client lives.
 - `game` starts hosting on a short-lived thread, which makes the network transport, waits for its sockets and hands the transport and its answer back to the main thread; the answer reaches `session` at the first update after it is in (section 5.2; Q298).
 - A battle state is only ever touched by one thread, and no battle is computed in parallel.

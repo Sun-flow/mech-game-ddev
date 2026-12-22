@@ -337,6 +337,132 @@ fn r18_15_not_sent_keeps_the_file_and_try_again_sends_it_again() {
     let _ = std::fs::remove_dir_all(&data);
 }
 
+/// The diagnostics lines this crate writes on this thread while a test
+/// runs: each line's level and its message. The libraries' own lines, which
+/// reach the subscriber when another test has started the log's bridge, are
+/// the log's to judge by its level rules (section 13.2), not this test's.
+#[derive(Clone, Default)]
+struct Lines(Arc<std::sync::Mutex<Vec<(tracing::Level, String)>>>);
+
+/// Keeps a line's message.
+struct Message<'a>(&'a mut String);
+
+impl tracing::field::Visit for Message<'_> {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            *self.0 = format!("{value:?}");
+        } else {
+            // A field would be part of the line too: keep it in sight.
+            self.0.push_str(&format!(" {}={value:?}", field.name()));
+        }
+    }
+}
+
+impl tracing::Subscriber for Lines {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        let own = module_path!().split("::").next();
+        metadata.target().split("::").next() == own
+    }
+
+    fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
+
+    fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut message = String::new();
+        event.record(&mut Message(&mut message));
+        let line = (*event.metadata().level(), message);
+        self.0.lock().expect("the lines").push(line);
+    }
+
+    fn enter(&self, _span: &tracing::span::Id) {}
+
+    fn exit(&self, _span: &tracing::span::Id) {}
+}
+
+/// R18.15: an upload that failed writes one diagnostics line, at warn, that
+/// holds the status or the kind of failure and nothing else: not the file's
+/// path or folder, and no address. The attempt is made on the test's own
+/// thread, where the lines are caught.
+#[test]
+fn r18_15_a_failed_upload_writes_one_line_with_no_path_and_no_address() {
+    let log = Recording::default();
+    let folder = temp_folder("worker-not-sent-line");
+    let path = folder.join("feedback-20261211-101500.json");
+    std::fs::write(&path, b"{}").unwrap();
+    let saved = SavedFeedback {
+        name: "feedback-20261211-101500.json".to_string(),
+        path,
+        bytes: 2,
+        file: gamelog::feedback::build_feedback(
+            &feedback_request(),
+            std::time::SystemTime::UNIX_EPOCH,
+        ),
+    };
+    let server = TestServer::start(vec![Answer::Status(500)]);
+    let refused = refused_address();
+    let nowhere = Sending {
+        service: Service {
+            address: refused.clone(),
+            time_limit: Duration::from_secs(20),
+        },
+        game_version: "0.7.0".to_string(),
+    };
+    let gone = SavedFeedback {
+        path: folder.join("feedback-gone.json"),
+        ..saved.clone()
+    };
+
+    let lines = Lines::default();
+    let uploads = tracing::subscriber::with_default(lines.clone(), || {
+        [
+            super::upload_saved(&saved, &sending_to(&server), &log),
+            super::upload_saved(&saved, &nowhere, &log),
+            super::upload_saved(&gone, &sending_to(&server), &log),
+        ]
+    });
+    assert_eq!(uploads, [Upload::NotSent; 3]);
+    assert_eq!(server.requests().len(), 1);
+
+    let written = lines.0.lock().expect("the lines").clone();
+    let warn = tracing::Level::WARN;
+    assert_eq!(
+        written,
+        [
+            (warn, "a feedback file was not sent: status 500".to_string()),
+            (
+                warn,
+                "a feedback file was not sent: connect_failed".to_string()
+            ),
+            (
+                warn,
+                "a feedback file was not sent: it could not be read".to_string()
+            ),
+        ]
+    );
+    let server_address = server.service(Duration::from_secs(20)).address;
+    let folder_text = folder.to_string_lossy().into_owned();
+    for (_, line) in &written {
+        for secret in [
+            folder_text.as_str(),
+            "feedback-20261211-101500.json",
+            "feedback-gone.json",
+            server_address.as_str(),
+            refused.as_str(),
+            "127.0.0.1",
+            "localhost",
+            "http",
+        ] {
+            assert!(!line.contains(secret), "{line:?} holds {secret:?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 /// R18.15 and AC114: a saved file over 8 MiB is not posted, and no event is
 /// written for it.
 #[test]

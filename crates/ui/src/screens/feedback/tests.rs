@@ -18,7 +18,7 @@ use crate::base::access::harness::{
     menu_view, press, screen_harness, shows, shows_part, stops,
 };
 use crate::base::context::ScreenRequest;
-use crate::frame::{FeedbackSave, FeedbackStatus, OfferedFile};
+use crate::frame::{FeedbackSave, FeedbackStatus, OfferedFile, UiInput};
 
 const FILE: &str = "feedback-20261211-101507.json";
 const MATCH_BOX: &str = "Match file: match-20261211-101500-0a010203.mgm (3 KB)";
@@ -1384,14 +1384,74 @@ fn section_10_14_not_sent() {
 /// with nothing to press; then Sent, with focus on Done.
 #[test]
 fn section_10_14_try_again_goes_through_sending() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
     let view = menu_view();
-    // `game` has not answered the press yet.
-    let mut harness = form(&view, with_offered(), an_experience());
-    the_mut(&mut harness).asked = Some((u64::MAX, Asked::Send));
+    // What `game` says of the save, which the test changes as `game` would:
+    // a press of "Try again" is carried out before the next frame, and the
+    // status is Sending from then until the worker answers.
+    let save = Rc::new(Cell::new(not_sent().app.feedback.save));
+    let status = Rc::clone(&save);
+    let inner = drive(show);
+    let shown = move |context: &mut ScreenContext<'_, '_>, driven: &mut Driven<State>| {
+        let mut app = *context.input.app;
+        app.feedback.save = status.get();
+        let input = UiInput {
+            app: &app,
+            ..*context.input
+        };
+        let mut own = ScreenContext {
+            egui: context.egui,
+            input: &input,
+            out: &mut *context.out,
+            ui: &mut *context.ui,
+            opened: context.opened,
+            screen_requests: &mut *context.screen_requests,
+            looks: context.looks,
+        };
+        inner(&mut own, driven);
+        if context
+            .out
+            .requests
+            .contains(&AppRequest::SendFeedbackAgain)
+        {
+            status.set(FeedbackSave::Sending);
+        }
+    };
+    let driven = Driven {
+        state: an_experience(),
+        ..Driven::default()
+    };
+    let mut harness = screen_harness(&view, not_sent(), 100, TALL_WINDOW, driven, shown);
     harness.run_ok();
+    assert!(shows(
+        &harness,
+        "Could not send it. It is saved as feedback-20261211-101507.json."
+    ));
+
+    click(&mut harness, "Try again");
+    assert_eq!(requests(&harness), [AppRequest::SendFeedbackAgain]);
+    assert!(sent_answers(&harness).is_none(), "no new file is saved");
     assert!(shows(&harness, "Sending..."));
-    assert!(!shows(&harness, "Try again"));
-    assert!(is_disabled(&harness, "Cancel"));
+    assert!(!shows_part(&harness, "Could not send it."));
+    for gone in ["Try again", "Send on GitHub", "Send it myself", "Done"] {
+        assert!(!shows(&harness, gone), "{gone}");
+    }
+    for button in ["Send", "Save only", "Cancel"] {
+        assert!(is_disabled(&harness, button), "{button}");
+    }
+
+    // The service stored it.
+    save.set(FeedbackSave::Sent { file: FILE });
+    harness.run_ok();
+    assert!(shows(
+        &harness,
+        "Sent. Thank you. A copy is saved as feedback-20261211-101507.json."
+    ));
+    assert!(!shows(&harness, "Sending..."));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Done"));
+    assert_eq!(requests(&harness).len(), 1, "one press, one request");
 }
 
 /// Too large: "Saved as FILE, but it is too large to send. Send it

@@ -159,13 +159,22 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
+def npx_command(npx: str, arguments: list[str]) -> list[str]:
+    """The whole command: `--yes` lets `npx` fetch Wrangler without asking.
+
+    Without it `npx` asks before it installs a package, and the question is
+    not seen here, so the script would wait for an answer for ever.
+    """
+    return [npx, "--yes"] + arguments
+
+
 def wrangler(arguments: list[str], capture: bool) -> str:
-    """Run `npx ARGUMENTS` from this folder; its standard output when captured."""
+    """Run `npx --yes ARGUMENTS` from this folder; its standard output when captured."""
     npx = shutil.which("npx")
     if npx is None:
         raise Refused("npx was not found: install Node.js")
     done = subprocess.run(
-        [npx] + arguments,
+        npx_command(npx, arguments),
         cwd=SERVER_DIR,
         stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
         stderr=subprocess.PIPE,

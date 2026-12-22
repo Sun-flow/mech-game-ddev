@@ -148,7 +148,7 @@ jobs:
       - name: Compare Windows with Linux
         run: diff --strip-trailing-cr golden-digests-Linux/this.txt golden-digests-Windows/this.txt
 
-  # The upload service under `server/` (SPECS.md section 18.9, R18.17), which
+  # The upload service under `server/` (SPECS.md section 13.10, R18.17), which
   # is not part of the cargo workspace: its Worker's tests with Node's
   # built-in runner and its fetch script's with Python's. Neither installs
   # anything.

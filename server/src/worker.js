@@ -1,4 +1,4 @@
-// The game's upload service (SPECS.md section 18.9, R18.17): a Cloudflare
+// The game's upload service (SPECS.md section 13.10, R18.17): a Cloudflare
 // Worker with a bucket of object storage (R2, binding BUCKET), an index
 // database (D1, binding DB) and the host's rate limiting binding (LIMITER).
 //

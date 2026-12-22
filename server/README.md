@@ -1,6 +1,6 @@
 # The upload service
 
-The small web service the game sends a feedback file to when a player presses Send on the Feedback screen (`SPECS.md` section 18.9, rules R18.15 to R18.18).
+The small web service the game sends a feedback file to when a player presses Send on the Feedback screen (`SPECS.md` section 13.10, rules R18.15 to R18.18).
 It is a Cloudflare Worker on an account treemom owns, with a bucket of object storage (R2) for the files and a database (D1) for an index of them.
 It is not part of the cargo workspace or of the game's zip: nothing here is built by `cargo`, and nothing here reaches a player's machine.
 
@@ -46,8 +46,9 @@ What a feedback file itself may contain is set by `SPECS.md` section 13.10.
 ## The rate limit
 
 The limit is 5 requests in 60 seconds for one address, enforced by the host's rate limiting binding (`[[ratelimits]]` in `wrangler.toml`).
-`SPECS.md` R18.17 says 30 requests an hour, but the binding offers periods of 10 or 60 seconds only.
-Which of the two holds is open question `P60.1` for treemom; until she answers, the binding's limit is what runs.
+That is what `SPECS.md` R18.17 (section 13.10) says today.
+Section 18.9 first asked for 30 requests an hour, but the binding offers periods of 10 or 60 seconds only.
+Whether 5 in 60 seconds stays is open question `P60.1` for treemom; until she answers, it is what runs.
 The binding counts in each of the host's locations on its own and is not exact, so it slows a flood and is not a hard cap.
 
 ## Deploying it from a fresh Cloudflare account
@@ -110,22 +111,40 @@ The first line of the answer is `HTTP/2 201`.
 The same command with `"format":1` answers 400, and `curl -i https://mech-game-uploads.SUBDOMAIN.workers.dev/` answers 404.
 The test file is stored like any other: `fetch.py` lists it with version `0.0.0`.
 
+Then send one valid file of nearly 8 MiB, the largest the game sends.
+The Worker decodes and parses the whole body, which for a file of 5 to 8 MiB took about 7 to 12 ms of processor time in Node on a developer's machine.
+Cloudflare's free plan allows a request about 10 ms of processor time; that figure is from memory and must be checked on the account.
+Make the file in a folder outside the repository and post it:
+
+```
+python3 -c "import json; open('../big.json', 'w').write(json.dumps({'format': 2, 'game_version': '0.0.0', 'details': 'x' * 8380000}))"
+curl -i -X POST -H "Content-Type: application/json" --data-binary @../big.json https://mech-game-uploads.SUBDOMAIN.workers.dev/v1/feedback
+```
+
+The file is 8,380,053 bytes, just under the limit, and the first line of the answer is `HTTP/2 201`.
+If the answer is another status, or the connection breaks off, the Worker ran out of processor time.
+treemom then chooses between the paid Workers plan and a lower upload limit (open question `P60.8`); until she does, the limit stays 8 MiB.
+Delete `../big.json` afterwards.
+
+These checks use `curl`, so they do not check how the game verifies the service's certificate.
+The repository's tests post over plain HTTP to the test's own machine, so the first real Send from a release build is the check of the certificate path, and nothing else is.
+
 ## Fetching the files
 
 `fetch.py` needs Python 3 and the login of step 1; it holds no token and runs Wrangler for each step.
 From the repository's root:
 
 ```
-python3 server/fetch.py --since 2026-12-01 --out uploads
+python3 server/fetch.py --since 2026-12-01 --out ../mech-game-uploads
 ```
 
 It prints one line for each file received on or after that UTC date, then writes each file to the folder as `ID.json`.
 A file that is already in the folder is not fetched again, so the same command can be run every day.
-Choose a folder outside the repository, or one that git ignores: a tester's file is never committed.
+The folder is outside the repository, here beside it, because a tester's file is never committed: keep it that way.
 Read a file with the harness:
 
 ```
-cargo run -p harness -- feedback uploads/ID.json uploads/ID
+cargo run -p harness -- feedback ../mech-game-uploads/ID.json ../mech-game-uploads/ID
 ```
 
 If an upload was answered 500 because the index failed, its object is in the bucket without an index row and `fetch.py` does not list it.

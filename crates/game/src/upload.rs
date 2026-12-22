@@ -133,14 +133,25 @@ pub fn post_feedback(service: &Service, body: Vec<u8>, game_version: &str) -> Re
         .header(VERSION_HEADER, game_version)
         .body(body)
         .send();
-    match answer {
+    // The answer is taken apart here, so that nothing of it outlives this
+    // statement: a response keeps the client's thread alive too.
+    let result = match answer {
         Ok(response) if response.status().as_u16() == STORED => Ok(()),
         Ok(response) => Err(Failure::Status(response.status().as_u16())),
         Err(error) if error.is_timeout() => Err(Failure::TimedOut),
         Err(error) if error.is_connect() => Err(Failure::Connect),
         Err(error) if error.is_builder() => Err(Failure::Client),
         Err(_) => Err(Failure::Broken),
-    }
+    };
+    // Dropping the blocking client joins its runtime thread, which waits for
+    // a system name lookup that has not finished, however long that takes.
+    // The client is therefore dropped on a thread nobody waits for, so that
+    // this function returns within the time limit. If the system gives no
+    // thread, the client is dropped here, as before.
+    let _ = std::thread::Builder::new()
+        .name("upload-client-drop".to_string())
+        .spawn(move || drop(client));
+    result
 }
 
 /// Section 2.2 (P60.3): the TLS feature in use leaves the crypto provider to
