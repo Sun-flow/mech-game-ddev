@@ -1,5 +1,5 @@
 ---
-title: treemom's answers on package 55, the Echo's numbers and Chaff Bay (A211, A212)
+title: treemom's answers on package 55, the Echo's numbers and Chaff Bay (A212, A213)
 topic: decision
 sources:
   - treemom's answers on the decision page "Package 55: the Echo's numbers and Chaff Bay", 2026-12-22 05:23 to 05:32 UTC
@@ -15,7 +15,7 @@ status: stable
 Package 55 built the Echo as one unit and Chaff Bay from treemom's answers on playtest 3, and measured both.
 The Echo still measured below the band, so four choices went to her on a decision page.
 She changed the Echo's numbers to the stronger set and kept Chaff Bay as built.
-Recorded as A211 and A212.
+Recorded as A212 and A213.
 
 ## Details
 
@@ -51,20 +51,20 @@ She kept 5 knowing this.
 
 ## Decision
 
-- **A211, the Echo's numbers.** 1,800 HP, 280 damage and splash radius 25, replacing the 1,600, 240 and 20 of A193.
+- **A212, the Echo's numbers.** 1,800 HP, 280 damage and splash radius 25, replacing the 1,600, 240 and 20 of A193.
   Attacks per second stay 1.0 and the range 280; the pack of one unit, its value and everything else stay as built.
-- **A212, Chaff Bay.** The count stays 5 for a Sentinel at its base maximum HP.
+- **A213, Chaff Bay.** The count stays 5 for a Sentinel at its base maximum HP.
   Every death leaves the Chaff: an attack, poison, a burn, burning ground and Death Throes.
   The name stays "Chaff Bay", with its letters and effect text as built.
 
 What changes:
 
 - The four rows move from the package's file of open questions to [questions-answered/](../questions-answered/README.md).
-- A211 and A212 are added in `SPECS-decisions/`.
+- A212 and A213 are added in `SPECS-decisions/`.
 - `SPECS.md`: the Echo's row of section 12.1 and what follows from it (12.13, the breakpoint tables of 17.1, the record in 18.2); the places that called the Death Throes reading, the name and the count ours to confirm now cite her answer.
 - The data table and the tests that pin the Echo's numbers follow, and the AI's counter table is run again (section 12.16).
 - The balance entry and the patch notes of package 55, not yet merged, carry the final numbers.
-- This adds to the [playtest 3 note](2026-12-21-playtest-3.md): its Q426 answer is replaced by A211, and its readings "Crawlers" and the text "Chaff Bay" are confirmed in part by A212.
+- This adds to the [playtest 3 note](2026-12-21-playtest-3.md): its Q426 answer is replaced by A212, and its readings "Crawlers" and the text "Chaff Bay" are confirmed in part by A213.
 
 ## Open questions
 

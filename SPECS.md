@@ -1252,7 +1252,7 @@ Geometry follows section 6.2 exactly.
      Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, and the poison, burn and ground fields).
      They are inserted so the unit list stays in ID order, and act from the next tick.
      From the moment they appear they are living units like any other: a later death in the same step 8 can damage them (Death Throes) or give them a stack (Expendable).
-  4. **Chaff Bay** (v is a Sentinel whose owner has Chaff Bay, whatever killed it: an attack, poison, a burn, burning ground or Death Throes; A194, and treemom's "Every death", A212): n new Chaff appear for v's owner, n being the whole part of 5 x (v's maximum HP) / 2,200.
+  4. **Chaff Bay** (v is a Sentinel whose owner has Chaff Bay, whatever killed it: an attack, poison, a burn, burning ground or Death Throes; A194, and treemom's "Every death", A213): n new Chaff appear for v's owner, n being the whole part of 5 x (v's maximum HP) / 2,200.
      v's maximum HP is its own effective one, with its owner's techs and its level (R8.1, R17.7); 2,200 is the Sentinel's HP of section 12.1, read from that row, so a change to it changes this rule with it, and 5 is the count of section 12.4.
      So a Sentinel of level 1 leaves 5 Chaff, of level 2 (4,400 HP) 10, of level 3 (6,600 HP) 15, and a tech that raised a Sentinel's maximum HP would raise the count the same way; none exists today.
      In raw values n is (maximum HP as `Fx` x 5) divided by the raw value of the Sentinel's HP, the remainder dropped; no rounding rule of R6.10 is needed.
@@ -2545,7 +2545,7 @@ All values are before techs.
 The numbers changed for the third milestone (A145 to A147, A160 to A166) are recorded with their reasons in section 17.1, the Echo's row (A148) in section 17.4, and the Seeder's (A159) in section 17.9.
 The Echo's attacks per second were 0.4 until treemom's answer to Q399 (A184), and 0.6 from then until the fourth milestone.
 The Echo's HP, damage, attacks per second and splash radius of the fourth milestone, for a pack of one unit (A193), are recorded in section 18.2: they were 700, 160, 0.6 and 15.
-Its HP, damage and splash radius were 1,600, 240 and 20 by A193 until treemom chose 1,800, 280 and 25 after package 55's measurement (A211).
+Its HP, damage and splash radius were 1,600, 240 and 20 by A193 until treemom chose 1,800, 280 and 25 after package 55's measurement (A212).
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2647,7 +2647,7 @@ Every other tech has one level.
 | 39 | `lingering_ground` | Lingering Ground | behaviour | Seeder | Its ground lasts 2 seconds longer (R17.18). |
 | 40 | `chaff_bay` | Chaff Bay | behaviour | Sentinel | When it dies, Chaff appear where it stood: 5, and more the higher its maximum HP (R8.10). |
 
-"Chaff Bay" was a working name (section 18.3) until treemom kept it, with its effect text (A212).
+"Chaff Bay" was a working name (section 18.3) until treemom kept it, with its effect text (A213).
 
 Techs available to each kind, in table order:
 
@@ -2719,7 +2719,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Death Throes | 250 damage within 60 | R8.10 (A131) |
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
-| Chaff Bay | 5 Chaff for a Sentinel with the maximum HP of its row of section 12.1 | R8.10 (A194, A212) |
+| Chaff Bay | 5 Chaff for a Sentinel with the maximum HP of its row of section 12.1 | R8.10 (A194, A213) |
 | Least damage of a hit after armour | 1 | R8.12 (A127) |
 | Experience a pack's units give in all, at level 1 | 360 x the pack's tier: 360, 720, 1,080 | R17.8 (A149) |
 | Base experience threshold of a pack | 720 x the pack's tier: 720, 1,440, 2,160 | R17.10 (A149) |
@@ -3235,7 +3235,7 @@ What the AI's buying reads of each kind against each kind (R19.16, R19.17); no b
 The number is the row kind's against the column kind, in the order of section 12.1: a whole number from -2 to +2, and 0 against itself.
 
 It is filled from `mech-harness balance matrix --seeds 2`, by the row kind's win share W against the column kind: 75 or more gives +2, 60 to 74 gives +1, 41 to 59 gives 0, 26 to 40 gives -1, 25 or less gives -2.
-Package 55 ran it on commit `9aee76cf`, with the Echo as one unit with the numbers of A211 and Chaff Bay (sections 12.1 to 12.3); the matrix it printed is kept with the project's files as `balance/ai-counter-table-2026-12-22/matrix-echo-1800.md`.
+Package 55 ran it on commit `9aee76cf`, with the Echo as one unit with the numbers of A212 and Chaff Bay (sections 12.1 to 12.3); the matrix it printed is kept with the project's files as `balance/ai-counter-table-2026-12-22/matrix-echo-1800.md`.
 Six numbers changed with it from the table of the package's earlier run: the Echo's against the Sentinel and against the Chaff, from -2 to +2, and theirs against the Echo, from +2 to -2; the Echo's against the Skirmisher, from -2 to 0, and the Skirmisher's against the Echo, from +2 to 0.
 The Interceptor wins 75 of 100 against the Echo where it won 100, which is still +2 and -2.
 Package 55's earlier run, on commit `2be67beb` with the Echo's numbers of A193, is `matrix.md` in the same folder; it changed two numbers, the Echo's against the Shield, from -2 to +2, and the Shield's against the Echo, from +2 to -2.
@@ -4428,7 +4428,7 @@ Hits needed to kill the Chaff the attack is aimed at:
 | Artillery | 450 | 1 | 1 |
 
 A change to any number in this table, or to Chaff's HP or Hardened Frame, is checked against it, and the table changes with it.
-Package 55 changed the Echo's rows with its damage (section 18.2): they read 160 and 184 for the pack of two, when the second table's row was "Bruiser, Echo | 160", then 240 and 276 by A193, and read 280 and 322 since treemom's choice of A211.
+Package 55 changed the Echo's rows with its damage (section 18.2): they read 160 and 184 for the pack of two, when the second table's row was "Bruiser, Echo | 160", then 240 and 276 by A193, and read 280 and 322 since treemom's choice of A212.
 
 - **R17.1 Melee splash deals less to the units around the target (Q353).** In R8.11 sub-step 3, every unit other than t that a melee attack's splash reaches takes x x 7/10 (R6.10), not x; Cleave and armour apply to that amount as before.
   The splash of a projectile and of a burst (R8.8) is unchanged: every unit it reaches takes the projectile's full damage.
@@ -4853,7 +4853,7 @@ The tables and measurements below stay as the record of why the numbers were cho
 
 treemom: "echoes 1 unit per pack, massively improve attack speed (66%), scale stats to be reasonable for 1 unit instead of 2".
 Her choice of the three sets measured, Q426 (A193).
-After package 55 measured that set she changed it: HP 1,800, damage 280 and splash radius 25 (A211); the last paragraph of this section has the measurement, and section 12.1 holds.
+After package 55 measured that set she changed it: HP 1,800, damage 280 and splash radius 25 (A212); the last paragraph of this section has the measurement, and section 12.1 holds.
 The "New" column below is her first set, A193's, kept as the record.
 
 Its row of section 12.1:
@@ -4875,13 +4875,13 @@ Its row of section 12.2:
   Its attacks per second of 1.0 is the old 0.6 raised by 66%, to the nearest tenth; its range, speeds, radius, armour, projectile and techs are unchanged.
   Its unit value of 200 follows from domain rule 6, so a surviving Echo takes 200 life points; as a pack of one it gives its pack's whole experience when it dies (R17.8).
 - **The breakpoints of section 17.1.** The Echo's rows of the first table read 240 and, with High-Caliber, 276, and the second table's row "Bruiser, Echo | 160" splits, the Echo's reading 240; it still kills a Chaff of 110 and of 132 HP in one shot, aimed at or in its burst, and the table changes with this number.
-  With A211's damage of 280 they read 280 and 280 x 23/20 = 322, and it still kills both in one shot.
+  With A212's damage of 280 they read 280 and 280 x 23/20 = 322, and it still kills both in one shot.
 - **The Units guide (section 10.15):** "it fires only three shots every five seconds" becomes "it fires once a second, at one target's worth of ground".
   The wording is ours, for treemom to read in the package's pull request.
 - **Measured** with `mech-harness balance` on `main` at `0e0149e`, counter suite and `mixes` with 300 seeds at 2,000 gold and 150 at 4,000, the worth per 100 gold: today's pair -4.3 and -3.8; one Echo of 1,400 HP, 160 damage and radius 15: -4.2 and -4.1; 1,400 HP, 200 damage, radius 15: -3.5 and -3.3; 1,600 HP, 240 damage, radius 20: -2.7 and -3.4.
   Each set passed the Echo's five counter checks, with three packs of one Echo where the suite had three of two; the suite as a whole stayed at 20 of 21 bands.
   The Echo stays below the band of -2.0 to 2.0; package 55 measures her set again with 1,000 seeds and puts a miss to treemom, as package 52 did.
-- **Changed by treemom (A211).** Package 55 measured the set of A193 with `mixes` at 1,000 seeds at 2,000 gold and 500 at 4,000: -3.0 and -2.1 per 100 gold, below the band (`main`'s pair: -4.1 and -2.5).
+- **Changed by treemom (A212).** Package 55 measured the set of A193 with `mixes` at 1,000 seeds at 2,000 gold and 500 at 4,000: -3.0 and -2.1 per 100 gold, below the band (`main`'s pair: -4.1 and -2.5).
   On the package's question about the numbers she picked "1,800 HP, 280 damage, radius 25"; attacks per second stay 1.0 and the range 280.
   That set measures -1.4 and -1.3, inside the band.
   The counter suite, 20 seeds, holds 20 of 21 bands with it, `melee-v-shield` missing as before, and the Echo's five checks pass: `echo-v-chaff` wins 100% losing 7%, `echo-v-skirmisher` 100% and 13%, `striker-v-echo` 94% with the Strikers losing 78%, `dragoon-v-echo` 100% and 39%, `berserker-v-echo` 100% and 42%.
@@ -4889,7 +4889,7 @@ Its row of section 12.2:
 ### 18.3 The Sentinel's Chaff Bay
 
 **Moved by package 55.** The tech's row now lives in section 12.3, its rule in R8.10 (section 8.7) with its count in section 12.4, its offsets in section 12.7, the 40 tech levels in section 6.5, the range of a `tech` field in section 7.2, the largest round plan and `duel-2000` in section 9.3, its suite file in section 13.5 and its golden scenario, `kinds-striker-vs-sentinel`, in section 13.8; where this section and those differ, they hold.
-Confirmed by treemom on the package's page (A212): "whatever killed it" includes Death Throes, which Scavenge leaves out ("Every death"); the count stays 5 ("Keep 5"); the name stays ("Keep Chaff Bay").
+Confirmed by treemom on the package's page (A213): "whatever killed it" includes Death Throes, which Scavenge leaves out ("Every death"); the count stays 5 ("Keep 5"); the name stays ("Keep Chaff Bay").
 Readings made in the move, for treemom to confirm: the 5 stands in the constants of section 12.4, as Scavenge's counts do; the measurement with levelled packs is a suite file of its own, `chaff-bay.json`, beside the `techs` suite's rows; `ffa-5000` has no techs (section 9.3 and the code), so the sentence below that its players own Chaff Bay did not hold, and budget 3 does not see the spawn.
 Each of these has its row in `context/open-questions/P55.md`.
 The text below stays as the record.
@@ -4897,7 +4897,7 @@ The text below stays as the record.
 treemom (B0.20): "give sentinels a tech that makes them explode into crawlers when they die".
 Her answer to Q427 (A194): "let's try something crazy like, based on max hp. so crawlers spawned would scale with levels and other HP techs. let's start with 5 at base hp, and scale a rounded-down proportion of that equivalent to max HP".
 The crawlers are Chaff, as Scavenge spawns them, which she did not change.
-"Chaff Bay" was a working name; treemom kept it (A212).
+"Chaff Bay" was a working name; treemom kept it (A213).
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
@@ -4933,7 +4933,7 @@ Section 12.3 then has 40 techs, the Sentinel 6, and a `tech` field allows 1 to 4
 - The 5 is treemom's first number, not measured: five Chaff are 28 gold of units for each level 1 Sentinel that dies, and a level 3 pack leaves 30 Chaff, more than a pack and a half.
   Package 55 measures it in the `techs` suite, with a levelled pack among its armies, before the milestone is released.
   Measured, it adds 6 points of margin for its 200 gold, where 200 gold of Sentinels adds 32; a count of 8 adds 10 points and 10 adds 12.
-  treemom kept 5 (A212).
+  treemom kept 5 (A213).
 
 ### 18.4 Selling a tech or a level bought in this build phase
 
@@ -5237,7 +5237,7 @@ AC100 to AC105 belong to the AI's levels (section 19).
 | # | Mark | Criterion | Covers |
 | --- | --- | --- | --- |
 | AC106 | Fourth | After Lock in the Build screen still shows the shop's stat block for a hovered item, the info box of a selected pack with its tiles' cards, and the range circles of a hovered pack; a click on a shop item, a tile, Level up, Undo, Rotate or Sell changes neither the plan nor the gold and shows "Locked in". | UI21 |
-| AC107 | Fourth | The data tables hold the Echo's rows of sections 12.1 and 12.2, the numbers of section 18.2 as changed by A211; a pack is one unit worth 200; a test works the Echo's rows of the breakpoint table of section 17.1 from them. | UN28 |
+| AC107 | Fourth | The data tables hold the Echo's rows of sections 12.1 and 12.2, the numbers of section 18.2 as changed by A212; a pack is one unit worth 200; a test works the Echo's rows of the breakpoint table of section 17.1 from them. | UN28 |
 | AC108 | Fourth | A Sentinel whose owner has Chaff Bay, killed by an attack, by poison or by ground fire, leaves 5 living Chaff of its owner at the first five offsets, at level 1, with its `pack_id`; a level 2 Sentinel leaves 10 and a level 5 one 25, the last five on the first five offsets again; a team whose last unit was that Sentinel has not lost while one of them lives; without the tech none appear. | UN29 |
 | AC109 | Fourth | With High-Caliber and then Range bought for one kind in a build phase, selling High-Caliber returns 400 gold and leaves Range in the plan at a cost of 200; selling a level 2 bought this phase leaves level 1; a tech owned before the phase cannot be sold; a pack's level bought this phase is taken back for the pack's cost; Undo restores each. | UN30 |
 | AC110 | Fourth | On the Build screen a pack whose owner has techs for its kind shows one tile per tech above its level line, with bars for levels 2 and 3, for the local player's packs with this phase's purchases and for another player's as of the last battle; no label shows a round; with Pack names off a name shows only for the hovered, selected or dragged pack. | UI22 |

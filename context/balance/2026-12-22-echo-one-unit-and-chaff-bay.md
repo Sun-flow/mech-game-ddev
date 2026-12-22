@@ -10,7 +10,7 @@
 | 12.16 | Counter table | Echo against Shield, Sentinel, Chaff; each against Echo | -2; +2 | +2; -2 |
 | 12.16 | Counter table | Echo against Skirmisher; the reverse | -2; +2 | 0; 0 |
 
-- Reason: treemom's list after playtest 3; she chose the Echo's set (A211) and the count of 5 (A212) on this package's measurement.
+- Reason: treemom's list after playtest 3; she chose the Echo's set (A212) and the count of 5 (A213) on this package's measurement.
 - Evidence: `mech-harness balance`; the log entry of package 55 has the numbers.
   The Echo's worth per 100 gold went from -4.1 and -2.5 to -1.4 and -1.3, inside the band; its five counter checks pass.
   Chaff Bay adds 6 points of margin for 200 gold; 200 gold of Sentinels adds 32.
