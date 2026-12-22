@@ -1879,7 +1879,8 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
          The card takes the place of a tooltip on the icon, which has none.
          It shows for every pack the box shows, another player's too, and while locked in.
          A cell takes no click and is no stop of the keyboard: without a pointer the texts are read in the Units guide (section 10.15), which opens from this screen's top bar.
-         - Our reading (P58.1): the card stands to the left of the box, as a tile's card does and as wide, its top level with the top of the stats, so a tile's card, which stands at the box's foot, can show with it; like a tile's card it opens at once and goes when the pointer leaves the cell.
+         - Our reading (P58.1): the card stands to the left of the box, as a tile's card does and as wide, its foot level with the foot of the stats, so it stays clear of a tile's card, which stands at the box's foot and can show with it; like a tile's card it opens at once and goes when the pointer leaves the cell.
+           The cell is its whole share of the grid's row, the room beside the value too.
          - Our reading (P58.2): the heading is the name the table gives, so "Attacks per second" and "DPS", while the icon's label stays the short name of the text table, "Attacks/s", and DPS's stays "Damage per second".
        - **DPS.** The damage x the attacks per second of the stats the box shows, written with one decimal, rounded half up, as "262.5" and "240.0".
          It is what one unit's attacks deal to one target in a second before armour, for every kind by the same formula: no splash, pass-through or second blast, no behaviour tech (Overwhelm, Entrench, Charge), no rage, poison or burn.
@@ -4679,7 +4680,6 @@ It is written from her answers to Q426 to Q438 of 2026-12-21 (A192 to A201), eac
 **How this section meets the rest of the spec.** As in section 17: sections 4 to 13 describe the game as it is built, and each package of section 18.13 moves the rules and numbers it builds from this section into the sections they belong to, in its own pull request, in a commit before its code.
 Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
 
-**Moved by package 58.** R18.9 (section 18.6) now lives in section 10.5: the card of a stat's cell in item 3 of the info box's contents, with the readings package 58 made while building it (P58.1, P58.2), the twelve texts in the table "What a stat means", and the shop's stat block without cards; the Units guide's cards and its group "What the stats mean" are in section 10.15; where this section and those differ, they hold.
 AC111 stays in section 18.12.
 
 **What is not here.** Two items of her list, the level-up arrow and the level diamonds that did not show in 0.6.0, were repaired ahead of this milestone and released as 0.6.1 (A188, A189).
@@ -4826,6 +4826,8 @@ The label above a pack's box on the Build screen (section 10.5; A99, A157, A188)
 - The tech tiles differ from the diamonds and the arrow by shape and by line, so nothing here relies on colour.
 
 ### 18.6 What a stat means
+
+**Moved by package 58.** R18.9 now lives in section 10.5: the card of a stat's cell in item 3 of the info box's contents, with the readings package 58 made while building it (P58.1, P58.2), the twelve texts in the table "What a stat means", and the shop's stat block without cards; the Units guide's cards and its group "What the stats mean" are in section 10.15; where this section and those differ, they hold.
 
 treemom: "hovering over a stat in a card should show text indicating what the stat is (damage, attack speed, HP, armor [with explanation]".
 
