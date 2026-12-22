@@ -54,7 +54,7 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 - [ ] The third playtest's Build screen: everything shown after Lock in, tech marks over level marks, stat cards, the timer alert, `SPECS.md` 18.1 and 18.5 to 18.7 (UI21, UI22, UI23, UI24)
 - [ ] Spending and the measure switch in the statistics, `SPECS.md` 18.8 (UI25)
 - [ ] The two feedback forms and Send, `SPECS.md` 18.9 (LG7)
-- [ ] The tutorial, `SPECS.md` 18.10 (UI26)
+- [x] The tutorial, `SPECS.md` 10.17, from 18.10 (UI26)
 
 ## 4. Final review
 
