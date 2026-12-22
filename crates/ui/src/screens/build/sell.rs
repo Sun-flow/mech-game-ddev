@@ -35,6 +35,9 @@ const BUTTON_PADDING: f32 = 12.0;
 /// it stands by, in points.
 const VALUE_PADDING: Vec2 = egui::vec2(6.0, 1.0);
 const VALUE_GAP: f32 = 3.0;
+/// How far from the pack its box stands where a neighbour's label fills the
+/// place beside it, in points.
+const VALUE_FAR: f32 = 18.0;
 
 /// Whether the Sell button is pressed, and the pack stepped to with the
 /// keys while it is.
@@ -360,8 +363,8 @@ pub(super) fn paint_values(painter: &Painter, packs: &[Priced], boxes: &[Rect], 
 }
 
 /// Where the value of `pack`, `size` large, stands: above its label, to the
-/// right of its box, to the left of it or under it, the first of these that
-/// covers none of `taken` and is inside `view`; above its label where none
+/// right of its box, to the left of it, under it, or a little further to the
+/// right or the left, the first of these that covers none of `taken` and is inside `view`; above its label where none
 /// is.
 pub(super) fn value_place(pack: &Priced, size: Vec2, taken: &[Rect], view: Rect) -> Rect {
     let area = pack.area;
@@ -381,6 +384,8 @@ pub(super) fn value_place(pack: &Priced, size: Vec2, taken: &[Rect], view: Rect)
         beside(area.right() + VALUE_GAP),
         beside(area.left() - VALUE_GAP - size.x),
         under,
+        beside(area.right() + VALUE_FAR),
+        beside(area.left() - VALUE_FAR - size.x),
     ];
     places
         .into_iter()

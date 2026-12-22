@@ -454,6 +454,14 @@ fn section_20_10_where_a_value_stands() {
         value_place(&pack, size, &[area, over, right, left], view),
         rect(210.0, 243.0, 40.0, 20.0)
     );
+    // Where all four are taken, a little further out rather than over a
+    // neighbour.
+    let under = rect(180.0, 241.0, 100.0, 40.0);
+    let label = rect(255.0, 205.0, 20.0, 15.0);
+    assert_eq!(
+        value_place(&pack, size, &[area, over, label, left, under], view),
+        rect(278.0, 210.0, 40.0, 20.0)
+    );
     pack.label = None;
     assert_eq!(
         value_place(&pack, size, &[area], view),
