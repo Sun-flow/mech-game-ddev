@@ -3235,27 +3235,29 @@ What the AI's buying reads of each kind against each kind (R19.16, R19.17); no b
 The number is the row kind's against the column kind, in the order of section 12.1: a whole number from -2 to +2, and 0 against itself.
 
 It is filled from `mech-harness balance matrix --seeds 2`, by the row kind's win share W against the column kind: 75 or more gives +2, 60 to 74 gives +1, 41 to 59 gives 0, 26 to 40 gives -1, 25 or less gives -2.
-Package 55 ran it on commit `2be67beb`, with the Echo as one unit and Chaff Bay (sections 12.1 to 12.3); the matrix it printed is kept with the project's files as `balance/ai-counter-table-2026-12-22/matrix.md`.
-Two numbers changed with it, the Echo's against the Shield, from -2 to +2, and the Shield's against the Echo, from +2 to -2.
+Package 55 ran it on commit `9aee76cf`, with the Echo as one unit with the numbers of A211 and Chaff Bay (sections 12.1 to 12.3); the matrix it printed is kept with the project's files as `balance/ai-counter-table-2026-12-22/matrix-echo-1800.md`.
+Six numbers changed with it: the Echo's against the Sentinel and against the Chaff, from -2 to +2, and theirs against the Echo, from +2 to -2; the Echo's against the Skirmisher, from -2 to 0, and the Skirmisher's against the Echo, from +2 to 0.
+The Interceptor wins 75 of 100 against the Echo where it won 100, which is still +2 and -2.
+Package 55's earlier run, on commit `2be67beb` with the Echo's numbers of A193, is `matrix.md` in the same folder; it changed two numbers, the Echo's against the Shield, from -2 to +2, and the Shield's against the Echo, from +2 to -2.
 Package 62 first ran it on commit `927f5260`, whose simulation is that of version 0.6.1; that matrix is `balance/ai-counter-table-2026-12-21/matrix.md`.
 A balance change runs the matrix again and changes the table with it (`context/balance/README.md`).
 
 | | Str | Sen | Ran | Sco | Bru | Art | Cha | Sni | Ski | Dra | Ber | Shi | Int | Ech | See |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Striker | 0 | +2 | 0 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 |
-| Sentinel | -2 | 0 | -2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 | -2 | +2 | +2 | +2 | +2 |
+| Sentinel | -2 | 0 | -2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 | -2 | +2 | +2 | -2 | +2 |
 | Ranger | 0 | +2 | 0 | -2 | +2 | -2 | -2 | +2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 |
 | Scout | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 | +2 |
 | Bruiser | -2 | +2 | -2 | -2 | 0 | +2 | +2 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 |
 | Artillery | +2 | -2 | +2 | -2 | -2 | 0 | -2 | -2 | 0 | -2 | -2 | -2 | -2 | +2 | +2 |
-| Chaff | +2 | -2 | +2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 |
+| Chaff | +2 | -2 | +2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 | -2 | +2 | +2 | -2 | +2 |
 | Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 |
-| Skirmisher | +2 | -2 | +2 | 0 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | +2 | +2 |
+| Skirmisher | +2 | -2 | +2 | 0 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | 0 | +2 |
 | Dragoon | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 |
 | Berserker | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 |
 | Shield | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 |
 | Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 |
-| Echo | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | 0 | +2 |
+| Echo | -2 | +2 | -2 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | +2 | -2 | 0 | +2 |
 | Seeder | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | 0 |
 
 ## 13. Dev tools, logging and test environment
