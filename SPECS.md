@@ -2988,6 +2988,7 @@ treemom: "about time for a simple tutorial in the next major build, i think".
   On the Build screen it comes after the field and the info box and before the toolbar (section 10.5); on the Battle and Round result screens it is the last stop (P61.6).
   When the panel goes away while one of its buttons has focus, as after "Skip step" on a step after which the coach waits or "Next" on step 14, focus is not left on nothing (section 10.1, "Focus"; A155): on the Build screen it goes to the field, on the Battle screen to the speed control, on the button of the player's own choice, and on the Round result to Continue (P61.13).
 - **With the screen's own panels.** The info box is drawn over the coach where a small window makes them meet, and so is the Round result's panel (P61.6).
+  In a round with an offer of reinforcement cards the coach stands below the offer or its tab (section 20.10).
 - After step 14 the coach panel is gone and the match goes on as any other.
   Game over shows no coach (section 10.8).
 
@@ -6403,6 +6404,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   It lies at the top in every mode, over the other players' packs, until it is folded (A223; treemom, P71.1).
   In a match of more than two players it covers the folded standings (section 16.8), and its tab stands to the right of the standings list, folded or open.
   While the panel is open the timer alert (section 10.1) shows below it.
+  In the tutorial the coach panel (section 10.17) stands below the panel, and below its tab while it is folded (P71.10).
   A card shows its name (with its kind for a template or a variant, and the kind's shape), its category, its cost as a bare number or "Free", and its text.
   Nothing is marked when it opens.
   Clicking a card takes it; clicking Skip marks Skip and adds its 50 to the Gold shown (R20.8); clicking what is marked unmarks it, which leaves nothing chosen.
