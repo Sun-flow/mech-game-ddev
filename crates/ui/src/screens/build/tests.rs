@@ -42,6 +42,9 @@ mod sell_tests;
 // are.
 #[path = "tests_locked.rs"]
 mod locked;
+// Package 71's tests of the offer of reinforcement cards (section 20.10).
+#[path = "tests_offer.rs"]
+mod offer;
 
 // ---------------------------------------------------------------------------
 // The match the tests play: the mockups' match at round 3 (section 15.4,
@@ -337,6 +340,11 @@ impl Driver {
         let plan = self.draft.plan().clone();
         let mut view = match_view(&self.match_state, &plan, self.stage, self.draft.can_undo());
         set_timer(&mut view, self.timer_left_ms);
+        if let Place::Match(in_match) = &mut view.place
+            && let PhaseView::Build(phase) = &mut in_match.phase
+        {
+            phase.skip_clicked = self.draft.shown().skip_clicked;
+        }
         let actions = std::mem::take(&mut self.actions);
         let input = UiInput {
             view: &view,
@@ -735,7 +743,7 @@ fn section_10_5_the_screens_texts() {
     // name does not show new and the label with its round gone (A196), the
     // two lines that offer a sale (A195), three numerals, a name and an
     // effect per tech, 13 effects of a later level and 32 pairs of letters.
-    assert_eq!(TEXT.len(), 84 + 3 + 2 * 47 + 13 + 32);
+    assert_eq!(TEXT.len(), 84 + 19 + 3 + 2 * 47 + 13 + 32);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)

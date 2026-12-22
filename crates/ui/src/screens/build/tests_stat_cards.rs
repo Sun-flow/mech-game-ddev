@@ -67,6 +67,7 @@ fn view<'a>(sample: &'a SampleMatch, plan: &'a RoundPlan, stage: BuildStage) -> 
             timer_left_ms: Some(41_000),
             stage,
             plan,
+            skip_clicked: false,
             can_undo: false,
         }),
         OnlineView::default(),

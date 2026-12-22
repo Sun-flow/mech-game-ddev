@@ -11,6 +11,7 @@
 mod field;
 mod icons;
 mod info_box;
+mod offer;
 mod shop;
 mod texts;
 mod toolbar;
@@ -32,7 +33,7 @@ mod tests;
 mod tests_stat_cards;
 
 use egui::{Rect, UiBuilder};
-use session::draft::{can_buy, check_edit, gold_back, gold_left};
+use session::draft::{DraftShown, can_buy, check_edit, gold_back, gold_left};
 use session::match_flow::half_turned;
 use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, own_pair};
 use session::{Command, DraftEdit, EditRefusal};
@@ -66,6 +67,8 @@ pub struct State {
     /// Whether the grid is shown. It lasts until the game closes and is not
     /// saved (section 10.5).
     grid: bool,
+    /// The offer of reinforcement cards (section 20.10).
+    offer: offer::Panel,
     /// The shop's items, one stop in the Tab order.
     shop: focus::Group,
     /// The round this state is of; a new round starts afresh.
@@ -147,20 +150,43 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     }
     // The box says anew which of its controls has the focus, if it shows.
     state.sale_focus = None;
-    state.take_escape(&ctx);
+    state.take_escape(&ctx, &build);
 
     let full = context.ui.max_rect();
     let top = toolbar::top_bar(context, &build).rect.bottom();
     let regions = Regions::new(full, top);
     // Section 16.8: in a larger battle the standings float at the upper
     // left of the field.
-    let _ = standings(context, regions.field, true);
+    // The open offer covers the folded list, which is then not drawn
+    // (section 20.10).
+    let list = if state.offer_open(&build) {
+        None
+    } else {
+        standings(context, regions.field, true)
+    };
     let zoom = scale::zoom(context.input.settings.display.interface_scale);
     let settings = context.input.settings;
     let looks = context.looks;
 
     let ui = &mut *context.ui;
     let out = &mut *context.out;
+
+    // Section 20.10: the offer lies over the top of the field and comes
+    // before the shop in the Tab order.
+    let looks_now = &looks;
+    let offer = offer::show(
+        &ctx,
+        state,
+        &build,
+        regions.field,
+        list,
+        looks_now,
+        out,
+        now_ms,
+    );
+    if let Some(offer) = &offer {
+        out.arena_covers.push(scale::view_rect(offer.rect, zoom));
+    }
 
     // Whether the field had focus as the frame began.
     let field_focused = ctx.memory(|memory| memory.has_focus(field::field_id()));
@@ -185,7 +211,13 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         && timer_alert_shows(timer, settings.interface.timer_alert, build.planning())
     {
         let reduced = settings.interface.reduced_motion;
-        timer_alert(&field_ui, regions.field, left, reduced);
+        // "While the panel is open the timer alert shows below it"
+        // (section 20.10).
+        let mut view = regions.field;
+        if let Some(offer) = offer.filter(|offer| offer.open) {
+            view.min.y = offer.rect.bottom().min(view.max.y);
+        }
+        timer_alert(&field_ui, view, left, reduced);
     }
 
     // The info box floats over the arena's lower right corner, drawn after
@@ -424,25 +456,35 @@ impl<'v> Build<'v> {
             .collect()
     }
 
+    /// The draft plan with whether Skip counts as clicked: once the plan
+    /// is locked in a skip is one whether it was clicked or not (R20.8).
+    fn draft(&self) -> DraftShown<'v> {
+        let draft = self.phase.draft();
+        DraftShown {
+            skip_clicked: draft.skip_clicked || !self.planning(),
+            ..draft
+        }
+    }
+
     /// Whether `edit` would be accepted now, and why not.
     fn check(&self, edit: &DraftEdit) -> Result<(), EditRefusal> {
-        check_edit(self.state(), self.slot(), self.phase.draft(), edit)
+        check_edit(self.state(), self.slot(), self.draft(), edit)
     }
 
     /// Whether a pack of `kind` can be bought now, and why not.
     fn can_buy(&self, kind: UnitKind) -> Result<(), EditRefusal> {
-        can_buy(self.state(), self.slot(), self.phase.draft(), kind)
+        can_buy(self.state(), self.slot(), self.draft(), kind)
     }
 
     /// The gold `edit` would give back now, if it would be accepted: what
     /// the sale of a tech or a level taken back returns (R8.25).
     fn gold_back(&self, edit: &DraftEdit) -> Option<u32> {
-        gold_back(self.state(), self.slot(), self.phase.draft(), edit)
+        gold_back(self.state(), self.slot(), self.draft(), edit)
     }
 
     /// The player's gold after the plan (R8.22, step 5).
     fn gold(&self) -> u32 {
-        gold_left(self.state(), self.slot(), self.phase.draft())
+        gold_left(self.state(), self.slot(), self.draft())
     }
 
     /// The army value (R8.26): the packs placed in earlier rounds and this
@@ -577,6 +619,7 @@ impl State {
             self.drag = None;
             self.awaiting_new_pack = None;
             self.notice = None;
+            self.offer = offer::Panel::default();
         }
         if let Some(before) = self.awaiting_new_pack.take()
             && let Some(new) = build.plan().packs.last()
@@ -626,6 +669,7 @@ impl State {
         if self.edits_sent == 0 {
             build.check(&edit)?;
         }
+        self.offer.after_edit(build, &edit);
         out.commands.push(Command::Draft(edit));
         self.edits_sent += 1;
         // A notice lasts until the next edit (section 10.5, "Cannot buy").
@@ -637,20 +681,27 @@ impl State {
     /// that edits was tried once the plan was locked in (section 10.5,
     /// "Locked in"; A192).
     fn say_locked(&mut self, now_ms: u64) {
+        self.say_words(text(&texts::LOCKED_IN).to_string(), now_ms);
+    }
+
+    /// Says `words` in place of the hint line for 5 seconds.
+    fn say_words(&mut self, words: String, now_ms: u64) {
         self.notice = Some(Notice {
-            words: text(&texts::LOCKED_IN).to_string(),
+            words,
             since_ms: now_ms,
         });
+    }
+
+    /// Whether the offer's panel lies over the field.
+    fn offer_open(&self, build: &Build<'_>) -> bool {
+        self.offer.is_open(build)
     }
 
     /// Says why something cannot be bought, in place of the hint line, for
     /// 5 seconds or until the next edit (section 10.5, "Cannot buy"; Q129).
     fn say(&mut self, refusal: EditRefusal, packs_most: u32, now_ms: u64) {
         if let Some(words) = refusal_words(refusal, packs_most) {
-            self.notice = Some(Notice {
-                words,
-                since_ms: now_ms,
-            });
+            self.say_words(words, now_ms);
         }
     }
 
@@ -658,10 +709,16 @@ impl State {
     /// stepping and the grid stay active, and the actions that edit do
     /// nothing and show nothing (A192).
     fn act(&mut self, action: Action, build: &Build<'_>, out: &mut UiOutput, shift: bool) {
+        // While a card waits for a pack the keys step through the packs it
+        // can be given (section 20.10).
+        let stepping = self.offer.waits_for_pack(build);
         match action {
+            Action::BuildNextPack if stepping => self.offer.step(build, true),
+            Action::BuildPreviousPack if stepping => self.offer.step(build, false),
             Action::BuildNextPack => self.step_selection(build, true, shift),
             Action::BuildPreviousPack => self.step_selection(build, false, shift),
             Action::BuildToggleGrid => self.grid = !self.grid,
+            Action::BuildCards => self.offer.toggle(),
             _ if !build.planning() => {}
             Action::BuildRotate => self.rotate(build, out),
             Action::BuildSell => match self.sale_focus {
@@ -728,6 +785,7 @@ impl State {
 
     /// `build.undo`.
     fn undo(&mut self, build: &Build<'_>, out: &mut UiOutput) {
+        self.offer.drop_wait();
         if build.phase.can_undo {
             self.edit(out, build, DraftEdit::Undo).ok();
         }
@@ -768,20 +826,21 @@ impl State {
         }
     }
 
-    /// Escape: cancels a drag or puts grabbed packs back, or else clears the
-    /// selection; with neither it
-    /// is left for the escape menu
-    /// (section 10.5, "Focus and the field").
-    fn take_escape(&mut self, ctx: &egui::Context) {
+    /// Escape: cancels a drag or puts grabbed packs back, or else drops the
+    /// choice a card waits for, or else folds the offer, or else clears the
+    /// selection; with none of them it is left for the escape menu (section
+    /// 10.5, "Focus and the field"; section 20.10).
+    fn take_escape(&mut self, ctx: &egui::Context, build: &Build<'_>) {
         if !focus::escape_pressed(ctx) {
             return;
         }
         if self.drag.is_some() {
             self.drag = None;
-        } else if !self.selection.is_empty() {
+        } else if !self.offer.take_escape(ctx, build) {
+            if self.selection.is_empty() {
+                return;
+            }
             self.selection.clear();
-        } else {
-            return;
         }
         focus::take_escape(ctx);
     }

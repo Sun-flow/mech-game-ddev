@@ -222,12 +222,26 @@ fn world_box(pack: &FieldPack, delta: Vec2) -> [WorldPoint; 2] {
     ]
 }
 
+/// Whether the pack's box holds a ground point.
+fn holds(pack: &FieldPack, point: WorldPoint) -> bool {
+    let [min, max] = world_box(pack, Vec2::ZERO);
+    (min.x..=max.x).contains(&point.x) && (min.y..=max.y).contains(&point.y)
+}
+
 /// The pack whose box holds a ground point: the first in the field's order.
 fn pack_at<'b>(build: &'b Build<'_>, point: WorldPoint) -> Option<&'b FieldPack> {
-    build.packs.iter().find(|pack| {
-        let [min, max] = world_box(pack, Vec2::ZERO);
-        (min.x..=max.x).contains(&point.x) && (min.y..=max.y).contains(&point.y)
-    })
+    build.packs.iter().find(|pack| holds(pack, point))
+}
+
+/// The corners of a pack's box on the screen, moved by `delta`.
+fn screen_corners(pack: &FieldPack, delta: Vec2, projection: Projection) -> [Pos2; 4] {
+    let [min, max] = world_box(pack, delta);
+    [
+        projection.to_screen(min),
+        projection.to_screen(max),
+        projection.to_screen(WorldPoint { x: min.x, y: max.y }),
+        projection.to_screen(WorldPoint { x: max.x, y: min.y }),
+    ]
 }
 
 /// One press of an arrow key: its direction on the screen and whether Shift
@@ -338,6 +352,9 @@ pub(super) fn show(
     };
 
     if let Some(projection) = projection {
+        if state.offer.waits_for_pack(build) {
+            pack_choice(ui, rect, state, build, projection, &response, out);
+        }
         shown.hovered = response
             .hover_pos()
             .and_then(|pos| projection.to_world(pos))
@@ -426,6 +443,18 @@ fn mouse(
     out: &mut UiOutput,
 ) {
     let shift = ctx.input(|input| input.modifiers.shift);
+    if state.offer.waits_for_pack(build) {
+        // Section 20.10: "a click on the field chooses a pack and selects
+        // nothing", and nothing is dragged.
+        if response.clicked_by(PointerButton::Primary)
+            && let Some(pack) = response
+                .interact_pointer_pos()
+                .and_then(|pos| choosable_at(state, build, projection, pos))
+        {
+            state.choose_pack(build, out, pack);
+        }
+        return;
+    }
     if matches!(state.drag, Some(Drag::Packs { grabbed: true, .. })) {
         // Grabbed packs follow the cursor wherever it is, and the next
         // left click on the field, or the release that ends a left drag
@@ -477,6 +506,58 @@ fn mouse(
             (None, true) => {}
         }
     }
+}
+
+/// Of the packs a waiting card can be given, the one at `pos`.
+fn choosable_at(
+    state: &State,
+    build: &Build<'_>,
+    projection: Projection,
+    pos: Pos2,
+) -> Option<PackId> {
+    let point = projection.to_world(pos)?;
+    let packs = state.offer.packs(build);
+    let hit = packs.iter().find(|pack| holds(pack, point));
+    hit.map(|pack| pack.id)
+}
+
+/// The field while a card waits for a pack (section 20.10): Enter on the
+/// field chooses the pack stepped to, the packs that can be chosen have a
+/// dashed outline, and the one under the pointer, or else the one stepped
+/// to, says what the card would do to it.
+fn pack_choice(
+    ui: &Ui,
+    rect: Rect,
+    state: &mut State,
+    build: &Build<'_>,
+    projection: Projection,
+    response: &Response,
+    out: &mut UiOutput,
+) {
+    let enter = response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+    if enter && let Some(pack) = state.offer.stepped() {
+        state.choose_pack(build, out, pack);
+        return;
+    }
+    let boxes: Vec<(PackId, Rect)> = state
+        .offer
+        .packs(build)
+        .into_iter()
+        .map(|pack| {
+            let corners = screen_corners(pack, Vec2::ZERO, projection);
+            (pack.id, Rect::from_points(&corners))
+        })
+        .collect();
+    let pointed = response
+        .hover_pos()
+        .and_then(|pos| Some((choosable_at(state, build, projection, pos)?, pos)));
+    let on = pointed.or_else(|| {
+        let id = state.offer.stepped()?;
+        let (_, area) = boxes.iter().find(|(listed, _)| *listed == id)?;
+        Some((id, area.right_bottom()))
+    });
+    let on = on.and_then(|(id, at)| Some((id, at, state.offer.effect(build, build.pack(id)?)?)));
+    super::offer::paint_pack_choice(&ui.painter_at(rect), &boxes, on);
 }
 
 /// A drag starts at `origin`: on a pack that can be moved it moves the
@@ -795,13 +876,7 @@ fn paint_labels(
             Some(Drag::Packs { packs, delta, .. }) if packs.contains(&pack.id) => *delta,
             _ => Vec2::ZERO,
         };
-        let [min, max] = world_box(pack, delta);
-        let corners = [
-            projection.to_screen(min),
-            projection.to_screen(max),
-            projection.to_screen(WorldPoint { x: min.x, y: max.y }),
-            projection.to_screen(WorldPoint { x: max.x, y: min.y }),
-        ];
+        let corners = screen_corners(pack, delta, projection);
         let top = corners
             .iter()
             .map(|corner| corner.y)
