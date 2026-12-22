@@ -155,8 +155,9 @@ fn section_20_10_the_panel_shows_the_offer_and_marks_nothing() {
     ] {
         assert!(!is_marked(&harness, name), "{name}");
     }
-    // The panel takes the wheel and the drags over it (section 10.12).
-    assert_eq!(harness.state().out.arena_covers.len(), 1);
+    // The panel takes the wheel and the drags over it (section 10.12), as
+    // the Sell button does.
+    assert_eq!(harness.state().out.arena_covers.len(), 2);
 }
 
 /// R20.15: "The offer shows each player their own kind."
@@ -604,7 +605,7 @@ fn panel_rect(harness: &Harness<'_, Driver>) -> egui::Rect {
 /// card that waits is in view.
 #[test]
 fn section_10_13_the_panel_leaves_room_in_a_small_window() {
-    for (scale, both) in [(1.0, true), (1.25, true), (1.5, false)] {
+    for (scale, both) in [(1.0, true), (1.25, false), (1.5, false)] {
         for wait in [None, Some("Line Drop"), Some("Drill")] {
             let mut harness = offered_with(asking_offer(), |driver| {
                 driver.screen.selection = vec![STRIKERS];

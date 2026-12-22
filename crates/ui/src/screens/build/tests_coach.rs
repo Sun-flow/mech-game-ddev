@@ -341,7 +341,8 @@ fn section_10_17_the_panel_is_one_stop_after_the_field_and_the_info_box() {
             .unwrap_or_else(|| panic!("{label} is a stop of {stops:?}"))
     };
     let coach = at("Skip step");
-    assert_eq!(stops[coach - 2], "Field", "{stops:?}");
+    assert_eq!(stops[coach - 3], "Field", "{stops:?}");
+    assert_eq!(stops[coach - 2], "Sell 1 / 1", "{stops:?}");
     assert_eq!(
         stops[coach - 1],
         "Level up · 200",

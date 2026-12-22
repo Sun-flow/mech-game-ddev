@@ -367,6 +367,11 @@ impl Panel {
         }
     }
 
+    /// Drops the choice a card waits for, and leaves the focus alone.
+    pub(super) fn drop_wait(&mut self) {
+        self.wait = None;
+    }
+
     /// Undo: drops the waiting choice. Whether that is all there is to undo:
     /// where choosing the card unmarked something the plan has a step for
     /// it (P71.9).

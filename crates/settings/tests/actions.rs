@@ -10,7 +10,7 @@ use ActiveWhen::{
 /// The table of section 12.10, row by row, in the table's order: the name,
 /// the first and second default keys ("" for an empty slot), and when it is
 /// active.
-const TABLE: [(&str, &str, &str, ActiveWhen); 30] = [
+const TABLE: [(&str, &str, &str, ActiveWhen); 31] = [
     ("camera.pan_up", "KeyW", "ArrowUp", Field),
     ("camera.pan_down", "KeyS", "ArrowDown", Field),
     ("camera.pan_left", "KeyA", "ArrowLeft", Field),
@@ -22,7 +22,8 @@ const TABLE: [(&str, &str, &str, ActiveWhen); 30] = [
     ("camera.recentre", "Space", "", Field),
     ("camera.reset_rotation", "End", "", Field),
     ("build.rotate", "KeyR", "", Build),
-    ("build.sell", "KeyZ", "", Build),
+    ("build.refund", "KeyZ", "", Build),
+    ("build.sell_pack", "KeyX", "", Build),
     ("build.undo", "Ctrl+KeyZ", "", Build),
     ("build.toggle_grid", "KeyG", "", BuildAndWait),
     ("build.next_pack", "Period", "", BuildAndWait),
@@ -69,7 +70,7 @@ fn chord(text: &str) -> KeyChord {
 #[test]
 fn the_table_has_one_row_per_action_in_order() {
     let rows = action_table();
-    assert_eq!(rows.len(), 30);
+    assert_eq!(rows.len(), 31);
     for (row, action) in rows.iter().zip(Action::ALL) {
         assert_eq!(row.action, action);
     }
@@ -228,7 +229,8 @@ fn the_wait_for_plans_keeps_the_camera_and_drops_the_build_actions_that_edit() {
     assert!(is_active(Action::CameraRecentre, wait));
     for action in [
         Action::BuildRotate,
-        Action::BuildSell,
+        Action::BuildRefund,
+        Action::BuildSellPack,
         Action::BuildUndo,
         Action::BuildLockIn,
     ] {
@@ -259,10 +261,10 @@ fn actions_share_a_state_when_some_context_makes_both_active() {
         let share = |a, b| share_a_state(a, b, debug_tools);
         assert!(!share(Action::BuildRotate, Action::GameoverRematch));
         assert!(!share(Action::BuildNextPack, Action::BattleInspectNext));
-        assert!(!share(Action::BattleSpeedUp, Action::BuildSell));
+        assert!(!share(Action::BattleSpeedUp, Action::BuildRefund));
         assert!(share(Action::CameraPanUp, Action::BuildRotate));
         assert!(share(Action::CameraPanUp, Action::BattleSpeedUp));
-        assert!(share(Action::BuildRotate, Action::BuildSell));
+        assert!(share(Action::BuildRotate, Action::BuildRefund));
         assert!(share(Action::BuildRotate, Action::BuildRotate));
         assert!(!share(Action::CameraPanUp, Action::GameoverRematch));
         for other in Action::ALL {

@@ -25,7 +25,8 @@ const TICK_POINTS: f32 = 12.0;
 
 /// The top bar (section 10.5): "Round n", the build timer with its warning
 /// for the last 15 seconds (section 10.1, "Times"; Q300), the player's
-/// gold, "Packs k / 3" and the army value at the left; the banner and every
+/// gold, "Packs k / 3", the army value and, of the round's sells and moves,
+/// those left (section 20.10) at the left; the banner and every
 /// player's LP come from the shared bar.
 pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) -> Response {
     let round = fill(&texts::ROUND, &[(NUMBER, &build.phase.round.to_string())]);
@@ -40,6 +41,8 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
         ],
     );
     let army = thousands(build.army_value().into());
+    let sells = build.sells_shown();
+    let moves = build.moves_shown();
     let board = board_line(build);
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
@@ -59,6 +62,10 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
         // the shop's Chaff.
         crate::base::pieces::coach::mark(ui, crate::base::pieces::coach::Target::Chaff, packs_at);
         labelled(ui, &texts::ARMY_VALUE, army);
+        labelled(ui, &texts::SELL, sells);
+        if let Some(moves) = moves {
+            labelled(ui, &texts::MOVE, moves);
+        }
         if let Some(board) = board {
             ui.add_space(ITEM_SPACING_POINTS * 4.0);
             ui.label(board.words);
@@ -124,9 +131,9 @@ pub(super) fn tooltip_text(name: &TextEntry, bindings: &Bindings, action: Action
     fill(&texts::WITH_KEY, &[("ACTION", text(name)), ("KEY", &key)])
 }
 
-/// Shows the toolbar in `ui`, its region: Undo, Grid, Rotate and Sell, the
+/// Shows the toolbar in `ui`, its region: Undo, Grid, Rotate and Refund, the
 /// hint line, and Lock in. Returns the button pressed, if one was. After
-/// Lock in, Undo, Rotate and Sell are faded as disabled controls are, keep
+/// Lock in, Undo, Rotate and Refund are faded as disabled controls are, keep
 /// their stops and still report a press, so the screen can say "Locked
 /// in"; Grid works as before, and Lock in reads "Locked in" and is disabled
 /// (section 10.5, "Locked in"; A192).
@@ -154,10 +161,10 @@ pub(super) fn show(
         !movable.is_empty() && build.check(&DraftEdit::Rotate { packs: movable }).is_ok();
     // A refund of own packs of this round is refused only when a free copy it
     // brings has no room (R8.25, R20.17): the press then says so.
-    let refundable = build.refundable(&state.selection);
-    let sellable = !refundable.is_empty()
+    let packs = build.refundable(&state.selection);
+    let refundable = !packs.is_empty()
         && matches!(
-            build.check(&DraftEdit::Refund { packs: refundable }),
+            build.check(&DraftEdit::Refund { packs }),
             Ok(()) | Err(EditRefusal::NoRoom)
         );
 
@@ -225,11 +232,11 @@ pub(super) fn show(
     );
     button(
         ui,
-        &texts::SELL,
-        Action::BuildSell,
-        planning && sellable,
+        &texts::REFUND,
+        Action::BuildRefund,
+        planning && refundable,
         None,
-        Press::Sell,
+        Press::Refund,
     );
 
     // Lock in reads "Locked in" once the plan is locked in; it is as wide
@@ -252,6 +259,7 @@ pub(super) fn show(
         .filter(|notice| now_ms.saturating_sub(notice.since_ms) < super::NOTICE_MS);
     let (words, words_colour) = match notice {
         Some(notice) => (notice.words.clone(), colour(COLOURS.warning)),
+        None if state.selling.on => (super::sell::hint(bindings), colour(COLOURS.muted_text)),
         None => (hint_line(bindings), colour(COLOURS.muted_text)),
     };
     ui.allocate_ui_with_layout(

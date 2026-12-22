@@ -1374,10 +1374,10 @@ fn section_12_10_change_stages_the_captured_key() {
 fn section_12_10_escape_cancels_the_wait() {
     let view = menu_view();
     let mut harness = harness(&view, Fixture::default(), on_page(Page::Controls));
-    change_button(&mut harness, Action::BuildSell, 1);
+    change_button(&mut harness, Action::BuildRefund, 1);
     assert!(has_text(
         &harness,
-        "Press a key for Sell pack. Escape cancels."
+        "Press a key for Refund pack. Escape cancels."
     ));
     press(&mut harness, Modifiers::NONE, Key::Escape);
     assert_eq!(

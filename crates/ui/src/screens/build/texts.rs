@@ -80,7 +80,22 @@ texts! {
     /// Toolbar.
     pub(crate) const ROTATE: TextEntry = entry("build.rotate", "Rotate");
     /// Toolbar.
+    pub(crate) const REFUND: TextEntry = entry("build.refund", "Refund");
+    /// The button over the field, and the count in the top bar.
     pub(crate) const SELL: TextEntry = entry("build.sell", "Sell");
+    /// The count of moves left in the top bar.
+    pub(crate) const MOVE: TextEntry = entry("build.move", "Move");
+    /// In the info box, and over the shop while a pack is dragged onto it:
+    /// N is the gold a refund gives back.
+    pub(crate) const REFUND_FOR: TextEntry = entry("build.refund_for", "Refund · N");
+    /// In the info box: N is the gold a sale returns.
+    pub(crate) const SELL_FOR: TextEntry = entry("build.sell_for", "Sell · N");
+    /// In place of the hint line while the Sell button is pressed; KEY is
+    /// that of `build.sell_pack`.
+    pub(crate) const SELLING_HINT: TextEntry = entry(
+        "build.selling_hint",
+        "Sell: click a pack to sell it for the gold above it · Esc or KEY: stop",
+    );
     /// Toolbar.
     pub(crate) const LOCK_IN: TextEntry = entry("build.lock_in", "Lock in");
     /// Section 10.5, "Locked in": what Lock in reads once the plan is locked
@@ -179,6 +194,8 @@ texts! {
     /// What a hint's control does.
     pub(crate) const HINT_ROTATE: TextEntry = entry("build.hint.rotate", "rotate");
     /// What a hint's control does.
+    pub(crate) const HINT_REFUND: TextEntry = entry("build.hint.refund", "refund");
+    /// The effect of `build.sell_pack`.
     pub(crate) const HINT_SELL: TextEntry = entry("build.hint.sell", "sell");
     /// What a hint's control does.
     pub(crate) const HINT_GRID: TextEntry = entry("build.hint.grid", "grid");
@@ -334,10 +351,10 @@ texts! {
     /// On a tech's card: no further level of it can be bought.
     pub(crate) const OWNED: TextEntry = entry("build.owned", "Owned");
     /// The last line of the card of a tile with a level bought this build
-    /// phase, while planning (A195); N is the gold the sale gives back.
-    pub(crate) const SELL_TECH: TextEntry = entry(
-        "build.box.sell_tech",
-        "Bought this round. Right click to sell: +N gold",
+    /// phase, while planning (A195); N is the gold the refund gives back.
+    pub(crate) const REFUND_TECH: TextEntry = entry(
+        "build.box.refund_tech",
+        "Bought this round. Right click to refund: +N gold",
     );
 
     /// The panel with several packs selected: their number.

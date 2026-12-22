@@ -234,23 +234,26 @@ pub(crate) fn closed_chat_top(ctx: &egui::Context) -> Option<f32> {
 /// window's left edge (the Build screen, with the shop at its left) says
 /// where it starts, in points, each frame before chat is drawn; the closed
 /// lines then sit at the lower left of the arena view, clear of the shop.
-pub(crate) fn set_closed_chat_left(ctx: &egui::Context, left: f32) {
+/// `raise` is what stands under the chat in that corner, the Sell button of
+/// section 20.10, in points: the closed lines and the open panel stand that
+/// much higher.
+pub(crate) fn set_chat_corner(ctx: &egui::Context, left: f32, raise: f32) {
     let frame = ctx.cumulative_frame_nr();
-    ctx.data_mut(|data| data.insert_temp(closed_left_id(), (left, frame)));
+    ctx.data_mut(|data| data.insert_temp(chat_corner_id(), (left, raise, frame)));
 }
 
-/// Where [`set_closed_chat_left`] keeps its value.
-fn closed_left_id() -> Id {
-    Id::unique("chat_closed_left")
+/// Where [`set_chat_corner`] keeps its values.
+fn chat_corner_id() -> Id {
+    Id::unique("chat_corner")
 }
 
-/// The left edge of the closed lines this frame: the arena view's, where
-/// the screen said so this frame, else the window's.
-fn closed_chat_left(ctx: &egui::Context) -> f32 {
+/// The left edge of the closed lines this frame and how much the chat is
+/// raised: what the screen said this frame, else the window's edge and 0.
+fn chat_corner(ctx: &egui::Context) -> (f32, f32) {
     let frame = ctx.cumulative_frame_nr();
-    ctx.data(|data| data.get_temp::<(f32, u64)>(closed_left_id()))
-        .filter(|(_, at)| *at == frame)
-        .map_or(0.0, |(left, _)| left)
+    ctx.data(|data| data.get_temp::<(f32, f32, u64)>(chat_corner_id()))
+        .filter(|(_, _, at)| *at == frame)
+        .map_or((0.0, 0.0), |(left, raise, _)| (left, raise))
 }
 
 /// The closed state: new messages at the lower left, each as swatch, name
@@ -276,8 +279,8 @@ fn show_closed(
     if recent.is_empty() {
         return;
     }
-    let inset = bottom_inset(context.input.view);
-    let left = closed_chat_left(&ctx);
+    let (left, raise) = chat_corner(&ctx);
+    let inset = bottom_inset(context.input.view) + raise;
     let clicked = egui::Area::new(closed_area_id())
         .order(Order::Middle)
         .anchor(
@@ -322,7 +325,7 @@ fn show_panel(
     let ctx = context.egui.clone();
     let weight = context.input.settings.interface.team_patterns;
     let looks = context.looks;
-    let inset = bottom_inset(context.input.view);
+    let inset = bottom_inset(context.input.view) + chat_corner(&ctx).1;
     let id = Id::unique("chat_panel");
     let list_id = id.with("messages");
     let field_id = id.with("field");

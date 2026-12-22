@@ -9,7 +9,7 @@
 //! part has a fixed height.
 
 use egui::{
-    Align, Align2, FontId, Grid, Id, Layout, Order, Rect, RichText, Role, Sense, Stroke,
+    Align, Align2, FontId, Grid, Id, Layout, Order, Rect, Response, RichText, Role, Sense, Stroke,
     StrokeKind, TextStyle, TextWrapMode, Ui, UiBuilder, WidgetInfo,
 };
 use session::DraftEdit;
@@ -22,18 +22,18 @@ use sim::{
 };
 
 use super::icons::{self, ICON_POINTS, Stat};
-use super::{Build, FieldPack, State, put, texts};
+use super::{Build, FieldPack, Origin, State, put, texts};
 use crate::base::context::text;
 use crate::base::controls::paint_tick;
 use crate::base::focus::{self, GroupAxis};
 use crate::base::pieces::{
     Looks, NAME, NUMBER, attack_rate, faded_painter, fill, kind_icon, kind_name, number, pack_name,
-    raw_sum, small_muted, team_colour, thousands,
+    raw_sum, small_muted, team_colour, text_width, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
     COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS,
-    PANEL_CORNER_RADIUS_POINTS, SMALL_POINTS, colour, font,
+    PANEL_CORNER_RADIUS_POINTS, SMALL_POINTS, colour, font, paint_control_box,
 };
 
 // ---------------------------------------------------------------------------
@@ -85,23 +85,27 @@ pub(super) enum Asked {
     Tech(UnitKind, Tech),
     /// A level for a pack: Level up.
     Level(PackId),
-    /// The sale of a tech's last level bought this build phase for a kind:
-    /// a right click on its tile, or `build.sell` with the tile focused
+    /// The refund of a tech's last level bought this build phase for a kind:
+    /// a right click on its tile, or `build.refund` with the tile focused
     /// (R8.25; A195).
-    SellTech(UnitKind, Tech),
+    RefundTech(UnitKind, Tech),
     /// A pack's last level bought this build phase is taken back: a right
-    /// click on Level up, or `build.sell` with it focused (R8.25; Q428).
+    /// click on Level up, or `build.refund` with it focused (R8.25; Q428).
     TakeBack(PackId),
+    /// A pack bought this round goes back for what was paid (R20.24).
+    Refund(PackId),
+    /// A pack is sold (R20.24).
+    Sell(PackId),
 }
 
 impl Asked {
-    /// The edit that sells what was bought: for [`Asked::SellTech`] and
-    /// [`Asked::TakeBack`]; a purchase has none.
-    pub(super) fn sale(self) -> Option<DraftEdit> {
+    /// The edit that gives a tech or a level back: for
+    /// [`Asked::RefundTech`] and [`Asked::TakeBack`]; the others have none.
+    pub(super) fn given_back(self) -> Option<DraftEdit> {
         match self {
-            Asked::SellTech(kind, tech) => Some(DraftEdit::RefundTech { kind, tech }),
+            Asked::RefundTech(kind, tech) => Some(DraftEdit::RefundTech { kind, tech }),
             Asked::TakeBack(pack) => Some(DraftEdit::TakeBackLevel { pack }),
-            Asked::Tech(..) | Asked::Level(_) => None,
+            Asked::Tech(..) | Asked::Level(_) | Asked::Refund(_) | Asked::Sell(_) => None,
         }
     }
 }
@@ -216,10 +220,24 @@ impl<'a> OnePack<'a> {
         }
     }
 
-    /// How many controls the box's group holds: Level up for an own pack,
-    /// then the tiles.
+    /// How many controls stand before the tiles in the box's group: for an
+    /// own pack Level up, Refund where it was bought this round, and Sell.
+    fn first_tile(&self) -> usize {
+        if self.own {
+            2 + usize::from(self.refundable())
+        } else {
+            0
+        }
+    }
+
+    /// Whether the pack was bought this round.
+    fn refundable(&self) -> bool {
+        self.pack.origin == Origin::Bought
+    }
+
+    /// How many controls the box's group holds.
     fn stops(&self) -> usize {
-        usize::from(self.own) + self.tiles.len()
+        self.first_tile() + self.tiles.len()
     }
 
     fn height(&self) -> f32 {
@@ -234,6 +252,9 @@ impl<'a> OnePack<'a> {
             + STAT_ROW * stat_rows as f32
             + DIVIDER_HEIGHT
             + TABLE_ROW * 3.0;
+        if self.own {
+            height += XP_ROW + GAP;
+        }
         if !self.tiles.is_empty() {
             let tile_rows = self.tiles.len().div_ceil(TILES_PER_ROW);
             height += DIVIDER_HEIGHT
@@ -479,6 +500,9 @@ fn one_pack(
             state.gains_hidden = false;
         }
         gains = button.pointed && !state.gains_hidden;
+        y += GAP;
+        let buttons = row(inner, &mut y, XP_ROW);
+        asked = refund_and_sell(ui, buttons, state, build, one).or(asked);
     }
     y += GAP;
 
@@ -597,7 +621,7 @@ fn one_pack(
             paint_tile(ui, at, tile, cost, faded);
             response
         };
-        let item = usize::from(one.own) + index;
+        let item = one.first_tile() + index;
         let response =
             state
                 .info_box
@@ -606,9 +630,9 @@ fn one_pack(
             asked = Some(Asked::Tech(kind, tile.tech));
         }
         // A right click sells the level bought this build phase, from a
-        // faded tile too; `build.sell` does while the tile has the focus
+        // faded tile too; `build.refund` does while the tile has the focus
         // (A195). Another player's tile offers neither.
-        let sale = Asked::SellTech(kind, tile.tech);
+        let sale = Asked::RefundTech(kind, tile.tech);
         if build.planning() && tile.bought && response.secondary_clicked() {
             asked = Some(sale);
         }
@@ -616,7 +640,7 @@ fn one_pack(
         // click that buys from a tile leaves the key with the selected
         // packs (P56.4).
         if build.planning() && one.own && response.has_focus() && focus::ring_shown(ui.ctx()) {
-            state.sale_focus = Some((response.id, sale));
+            state.refund_focus = Some((response.id, sale));
         }
         if response.contains_pointer() {
             carded = Some((tile, faded));
@@ -666,40 +690,13 @@ fn level_up(
     let cost = thousands(build.level_price(one.pack.kind).into());
     let words = fill(&texts::LEVEL_UP, &[(NUMBER, &cost)]);
     let small = font(&TextStyle::Small);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(words.clone(), small, colour(COLOURS.text));
-    let width = galley.size().x + 2.0 * ITEM_SPACING_POINTS;
+    let width = text_width(ui, &words, small) + 2.0 * ITEM_SPACING_POINTS;
     let at = Rect::from_min_max(egui::pos2(xp_row.right() - width, xp_row.top()), xp_row.max);
     let can = build
         .check(&DraftEdit::BuyLevel { pack: one.pack.id })
         .is_ok();
     let buys = can && build.planning();
-    let faded = !buys;
-    let shown = |ui: &mut Ui, sense: Sense| {
-        let response = ui.allocate_rect(at, sense);
-        let enabled = buys;
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &words));
-        let painter = faded_painter(ui, at.expand(1.0), faded);
-        let fill_colour = if response.hovered() || response.has_focus() {
-            ui.visuals().widgets.hovered.weak_bg_fill
-        } else {
-            colour(COLOURS.raised)
-        };
-        painter.rect_filled(at, CORNER_RADIUS_POINTS, fill_colour);
-        painter.rect_stroke(
-            at,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(1.0, colour(CONTROL_OUTLINE)),
-            StrokeKind::Inside,
-        );
-        painter.galley(
-            at.center() - galley.size() / 2.0,
-            galley,
-            colour(COLOURS.text),
-        );
-        response
-    };
+    let shown = |ui: &mut Ui, sense: Sense| box_button(ui, sense, at, &words, buys);
     let mut controls = ui.new_child(tiles_builder(xp_row).id_salt("level_up"));
     let response = state
         .info_box
@@ -712,7 +709,7 @@ fn level_up(
         None
     };
     if build.planning() && focused {
-        state.sale_focus = Some((response.id, Asked::TakeBack(one.pack.id)));
+        state.refund_focus = Some((response.id, Asked::TakeBack(one.pack.id)));
     }
     let taken_back = given_back.is_some() && response.secondary_clicked();
     let pointed = response.contains_pointer() || focused;
@@ -736,6 +733,79 @@ fn level_up(
         pointed,
         taken_back,
     }
+}
+
+/// One of the box's buttons with words, in `at`: Level up, Refund or Sell.
+/// While a press would do nothing (`usable` is false) it is faded, keeps its
+/// stop and still takes the press, so the screen can say why (Q129, A192).
+fn box_button(ui: &mut Ui, sense: Sense, at: Rect, words: &str, usable: bool) -> Response {
+    let response = ui.allocate_rect(at, sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, usable, words));
+    let painter = faded_painter(ui, at.expand(1.0), !usable);
+    let fill_colour = if response.hovered() || response.has_focus() {
+        ui.visuals().widgets.hovered.weak_bg_fill
+    } else {
+        colour(COLOURS.raised)
+    };
+    paint_control_box(
+        &painter,
+        at,
+        fill_colour,
+        Stroke::new(1.0, colour(CONTROL_OUTLINE)),
+    );
+    painter.text(
+        at.center(),
+        Align2::CENTER_CENTER,
+        words,
+        font(&TextStyle::Small),
+        colour(COLOURS.text),
+    );
+    response
+}
+
+/// The buttons under Level up for an own pack (section 20.10, "Refund and
+/// Sell"): "Refund · N" for a pack bought this round and "Sell · N" for any,
+/// side by side or the one alone across the box, each with the pack's
+/// `paid` (R20.9). A press that cannot be done says why: with no sell left,
+/// and once the plan is locked in.
+fn refund_and_sell(
+    ui: &mut Ui,
+    at: Rect,
+    state: &mut State,
+    build: &Build<'_>,
+    one: &OnePack<'_>,
+) -> Option<Asked> {
+    let id = one.pack.id;
+    let paid = thousands(one.pack.paid.into());
+    let refund = (&texts::REFUND_FOR, Asked::Refund(id), build.planning());
+    let sells = build.planning() && build.phase.sells_left > 0;
+    let sell = (&texts::SELL_FOR, Asked::Sell(id), sells);
+    let buttons = if one.refundable() {
+        vec![refund, sell]
+    } else {
+        vec![sell]
+    };
+    let count = buttons.len() as f32;
+    let width = (at.width() - GAP * (count - 1.0)) / count;
+    let mut controls = ui.new_child(tiles_builder(at).id_salt("refund_and_sell"));
+    let mut asked = None;
+    for (index, (name, ask, usable)) in buttons.into_iter().enumerate() {
+        let left = at.left() + (width + GAP) * index as f32;
+        let place = Rect::from_min_size(egui::pos2(left, at.top()), egui::vec2(width, at.height()));
+        let words = fill(name, &[(NUMBER, &paid)]);
+        let shown = |ui: &mut Ui, sense: Sense| box_button(ui, sense, place, &words, usable);
+        let response = state.info_box.item(
+            &mut controls,
+            1 + index,
+            one.stops(),
+            GroupAxis::Horizontal,
+            shown,
+        );
+        if response.clicked() {
+            asked = Some(ask);
+        }
+    }
+    asked
 }
 
 /// What Level up reports for one frame.
@@ -1000,7 +1070,7 @@ fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32, sale: O
                     }
                     if let Some(gold) = sale {
                         let gold = thousands(gold.into());
-                        let line = fill(&texts::SELL_TECH, &[(NUMBER, &gold)]);
+                        let line = fill(&texts::REFUND_TECH, &[(NUMBER, &gold)]);
                         ui.add(egui::Label::new(small_muted(line)).wrap());
                     }
                 });

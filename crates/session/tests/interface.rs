@@ -509,7 +509,7 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             "no pack of an earlier round",
         ),
         (EditRefusal::KindBanned, "absent from the shop (R8.29)"),
-        // R8.25: nothing is said; a right click or `build.sell` on a tile or
+        // R8.25: nothing is said; a right click or `build.refund` on a tile or
         // Level up with no purchase of this build phase does nothing.
         (
             EditRefusal::NothingToRefund,

@@ -496,10 +496,10 @@ fn section_10_5_a_bought_pack_is_turned_by_the_seats_camera_direction() {
 
 /// Section 10.5, the toolbar: "The hint line ... names the main controls
 /// with the keys bound at that moment; with the default keys it reads
-/// "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z:
-/// undo · Right drag: pan · Wheel: zoom" (Q241)." Seven hints in that
+/// "Click twice or drag: move · R: rotate · Z: refund · X: sell · G: grid · Ctrl+Z:
+/// undo · Right drag: pan · Wheel: zoom" (Q241)." Eight hints in that
 /// order; the mouse's three are fixed (section 12.10: the mouse is not
-/// rebindable), the other four name the first key of an action.
+/// rebindable), the other five name the first key of an action.
 #[test]
 fn section_10_5_the_hint_line_names_the_keys_bound_at_that_moment() {
     let line = [
@@ -510,9 +510,14 @@ fn section_10_5_the_hint_line_names_the_keys_bound_at_that_moment() {
             "R: rotate",
         ),
         (
-            HintKey::Bound(Action::BuildSell),
+            HintKey::Bound(Action::BuildRefund),
+            HintEffect::Refund,
+            "Z: refund",
+        ),
+        (
+            HintKey::Bound(Action::BuildSellPack),
             HintEffect::Sell,
-            "Delete: sell",
+            "X: sell",
         ),
         (
             HintKey::Bound(Action::BuildToggleGrid),
@@ -527,17 +532,18 @@ fn section_10_5_the_hint_line_names_the_keys_bound_at_that_moment() {
         (HintKey::RightDrag, HintEffect::Pan, "Right drag: pan"),
         (HintKey::Wheel, HintEffect::Zoom, "Wheel: zoom"),
     ];
-    assert_eq!(HINT_LINE.len(), 7);
+    assert_eq!(HINT_LINE.len(), 8);
     for (index, (key, effect, reads)) in line.into_iter().enumerate() {
         assert_eq!(HINT_LINE[index], Hint { key, effect }, "{reads}");
     }
 
-    // The default keys of the four bound hints (section 12.10), by their
+    // The default keys of the five bound hints (section 12.10), by their
     // physical names.
     let defaults = Bindings::defaults();
     let first_key = |action| defaults.of(action)[0].as_ref().map(KeyChord::to_text);
     assert_eq!(first_key(Action::BuildRotate).as_deref(), Some("KeyR"));
-    assert_eq!(first_key(Action::BuildSell).as_deref(), Some("KeyZ"));
+    assert_eq!(first_key(Action::BuildRefund).as_deref(), Some("KeyZ"));
+    assert_eq!(first_key(Action::BuildSellPack).as_deref(), Some("KeyX"));
     assert_eq!(first_key(Action::BuildToggleGrid).as_deref(), Some("KeyG"));
     assert_eq!(first_key(Action::BuildUndo).as_deref(), Some("Ctrl+KeyZ"));
 

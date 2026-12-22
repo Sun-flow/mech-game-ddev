@@ -132,7 +132,9 @@ fn ac106_a_click_on_a_control_that_edits_changes_nothing_and_says_locked_in() {
         "Level up · 200",
         "Undo",
         "Rotate",
-        "Sell",
+        "Refund",
+        "Sell 1 / 1",
+        "Sell · 200",
     ] {
         let mut harness = locked_with(|driver| {
             strikers_xp(driver, 1_560);
@@ -203,22 +205,31 @@ fn section_10_5_focus_on_a_toolbar_button_survives_lock_in() {
 
 /// Section 10.5, "Locked in", "Controls that edit": each keeps its stop in
 /// the Tab order and can be focused, Undo with nothing to undo and Rotate
-/// and Sell with no pack of this round selected too (P54.5); Lock in is
+/// and Refund with no pack of this round selected too (P54.5); Lock in is
 /// disabled, so it is no stop. Enter on one changes nothing and says
 /// "Locked in".
 #[test]
 fn section_10_5_locked_in_the_controls_keep_their_stops() {
     // Nothing bought, nothing selected: while planning Undo, Rotate and
-    // Sell are disabled and no stops.
+    // Refund are disabled and no stops.
     let mut harness = started(|driver| driver.stage = BuildStage::LockedIn);
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     let stops = tab_cycle(&mut harness).expect("a full cycle");
     let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
     assert_eq!(
         labels,
-        ["Field", "Undo", "Grid", "Rotate", "Sell", "Units", "Chaff"]
+        [
+            "Field",
+            "Sell 1 / 1",
+            "Undo",
+            "Grid",
+            "Rotate",
+            "Refund",
+            "Units",
+            "Chaff"
+        ]
     );
-    for name in ["Undo", "Rotate", "Sell"] {
+    for name in ["Undo", "Rotate", "Refund"] {
         while focused_label(&harness).as_deref() != Some(name) {
             key(&mut harness, Modifiers::NONE, Key::Tab);
         }
@@ -248,9 +259,13 @@ fn section_10_5_locked_in_the_controls_keep_their_stops() {
     // Level up, and its tiles are reached by the arrow keys.
     let mut harness = locked_with(|driver| driver.screen.selection = vec![STRIKERS]);
     key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Sell 1 / 1"));
+    key(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Level up · 200"));
     key(&mut harness, Modifiers::NONE, Key::Enter);
     assert!(shows_warning(&harness, "Locked in"));
+    key(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Sell · 200"));
     key(&mut harness, Modifiers::NONE, Key::ArrowRight);
     assert_eq!(focused_label(&harness).as_deref(), Some("Range II"));
     assert!(card_shown(&harness));
@@ -268,7 +283,7 @@ fn section_10_5_locked_in_the_controls_keep_their_stops() {
 /// place and its tooltip; Grid, which edits nothing, is drawn as before.
 #[test]
 fn section_10_5_locked_in_the_controls_are_faded_in_their_places() {
-    let names = ["Undo", "Grid", "Rotate", "Sell", "Chaff", "Strikers"];
+    let names = ["Undo", "Grid", "Rotate", "Refund", "Chaff", "Strikers"];
     let places = |harness: &Harness<'_, Driver>| {
         names.map(|name| {
             harness
@@ -279,7 +294,7 @@ fn section_10_5_locked_in_the_controls_are_faded_in_their_places() {
     let planning = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
     let mut harness = locked();
     assert_eq!(places(&harness), places(&planning));
-    for name in ["Undo", "Rotate", "Sell"] {
+    for name in ["Undo", "Rotate", "Refund"] {
         assert_eq!(opacities(&harness, name), [0.5], "{name}");
     }
     for name in ["Chaff", "Strikers", "Artillery"] {

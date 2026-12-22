@@ -445,6 +445,12 @@ fn read_slot_pair(value: &Value) -> Option<[Option<KeyChord>; 2]> {
 
 fn read_bindings(table: &Table, bindings: &mut Bindings) {
     for (name, value) in table {
+        // Section 12.10: `build.refund` was called `build.sell` until
+        // package 71, and a file with the old name is read as naming it.
+        let name = match name.as_str() {
+            "build.sell" if !table.contains_key("build.refund") => "build.refund",
+            name => name,
+        };
         let (Some(action), Some(pair)) = (Action::from_name(name), read_slot_pair(value)) else {
             continue;
         };
