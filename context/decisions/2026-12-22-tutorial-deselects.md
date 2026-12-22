@@ -2,7 +2,7 @@
 title: treemom's choices on the tutorial's steps, its checklists and three mouse controls
 topic: decision
 sources:
-  - treemom, project thread, 2026-12-22 07:45 and 07:55 UTC and later that day (brief B0.22)
+  - treemom, project thread, 2026-12-22 07:45 and 07:55 UTC and later that day (brief B0.23)
 updated: 2026-12-22
 status: stable
 ---
@@ -11,7 +11,7 @@ status: stable
 
 ## Summary
 
-treemom ruled on the tutorial of package 61 twice on 2026-12-22 (brief B0.22).
+treemom ruled on the tutorial of package 61 twice on 2026-12-22 (brief B0.23).
 First, on a step that ended by itself because buying a pack selects it (P61.11): "in the tutorial, start with the pack unselected after it's bought (when the next tool tip comes up, automatically de-select the unit)".
 Then, shown the twelve steps: the player buys Chaff and learns to use every deployment, and three new steps are checklists of controls, among them three the game did not have.
 The tutorial has fourteen steps now (`SPECS.md` section 10.17).
