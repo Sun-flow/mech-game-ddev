@@ -6,14 +6,13 @@
 //! functions are public so that a replay in the game works its charts and
 //! its "Spent" lines out with the same code as a match (section 13.3, Q223).
 //!
-//! Spending (R18.12, R18.13) is read from the match state, which changes
-//! only when a plan is applied (R8.22): what was bought and sold again in a
-//! build phase is in no plan, never reaches the match state, and so
-//! "counts nowhere".
+//! Spending (R18.12, R18.13) is read from the match state, which adds
+//! up what each plan spent when it is applied (R8.22): what was bought and
+//! refunded in a build phase is in no plan and so "counts nowhere", and "the
+//! gold a sell returns is no spending and takes none away".
 
-use sim::data::pack;
-use sim::rules::{army_value, tech_cost};
-use sim::{BattleState, MatchState, PackId, PlayerState};
+use sim::rules::army_value;
+use sim::{BattleState, MatchState, PackId};
 
 use crate::view::{DamageRow, PackDamage, PlayerRoundStatistics, RoundSpending, RoundStatistics};
 
@@ -80,7 +79,7 @@ fn rank(rows: &mut [DamageRow]) {
 
 /// Section 10.8: the entry of `round` in the match statistics as it stands
 /// when the round's battle starts: every player's army value (R8.26) and the
-/// gold spent on techs and on pack levels so far (R18.12), from the match
+/// gold spent on packs, on techs and on pack levels so far (R18.12), from the match
 /// state the round's plans were applied to. The damage is added when the
 /// round counts.
 pub fn at_battle_start(state: &MatchState, round: u32) -> RoundStatistics {
@@ -92,8 +91,9 @@ pub fn at_battle_start(state: &MatchState, round: u32) -> RoundStatistics {
             .map(|player| PlayerRoundStatistics {
                 slot: player.slot,
                 army_value: army_value(player),
-                tech_gold: tech_gold(player),
-                level_gold: level_gold(player),
+                unit_gold: player.spent.units,
+                tech_gold: player.spent.techs,
+                level_gold: player.spent.levels,
             })
             .collect(),
         damage: None,
@@ -129,11 +129,11 @@ pub fn round_spending(state: &MatchState, statistics: &[RoundStatistics]) -> Vec
             let was = before
                 .and_then(|entry| entry.players.iter().find(|was| was.slot == point.slot))
                 .map_or((0, 0, 0), |was| {
-                    (was.army_value, was.tech_gold, was.level_gold)
+                    (was.unit_gold, was.tech_gold, was.level_gold)
                 });
             RoundSpending {
                 slot: point.slot,
-                units: point.army_value.saturating_sub(was.0),
+                units: point.unit_gold.saturating_sub(was.0),
                 techs: point.tech_gold.saturating_sub(was.1),
                 levels: point.level_gold.saturating_sub(was.2),
             }
@@ -141,40 +141,14 @@ pub fn round_spending(state: &MatchState, statistics: &[RoundStatistics]) -> Vec
         .collect()
 }
 
-/// "The gold the player has spent on techs" (section 10.8): the cost of
-/// each tech owned as it was when bought, 200 more for every tech the
-/// player already had for that kind (R8.22, step 4).
-fn tech_gold(player: &PlayerState) -> u32 {
-    let mut spent = 0u32;
-    for (index, owned) in player.techs.iter().enumerate() {
-        let earlier = player.techs[..index]
-            .iter()
-            .filter(|other| other.kind == owned.kind)
-            .count();
-        spent = spent.saturating_add(tech_cost(u32::try_from(earlier).unwrap_or(u32::MAX)));
-    }
-    spent
-}
-
-/// "The cost of every pack level" (section 10.8): a pack is placed at
-/// level 1, each level a plan buys adds 1 to its level, and "a level costs
-/// the pack's cost, each time" (R17.10; R8.22, the step between 4 and 5).
-fn level_gold(player: &PlayerState) -> u32 {
-    player.packs.iter().fold(0u32, |spent, placed| {
-        let levels = placed.level.saturating_sub(1);
-        spent.saturating_add(pack(placed.kind).cost.saturating_mul(levels))
-    })
-}
-
 #[cfg(test)]
 mod spending_tests;
 
 #[cfg(test)]
 mod tests {
-    use sim::rules::{OwnedTech, PlayerState, tech_cost};
-    use sim::{PackId, Slot, TeamId, UnitId, UnitKind};
+    use sim::{PackId, Slot, UnitId, UnitKind};
 
-    use super::{rank, tech_gold};
+    use super::rank;
     use crate::view::{DamageRow, PackDamage};
 
     /// A row of one pack that dealt `damage`.
@@ -220,37 +194,5 @@ mod tests {
                 (0, UnitKind::Striker, 0),
             ]
         );
-    }
-
-    /// R8.22, step 4: a tech costs "200 + 200 x (techs the player already
-    /// owns for that kind)": the first tech of each kind costs the same, and
-    /// only a second one for the same kind costs more.
-    #[test]
-    fn ui11_tech_gold_counts_each_tech_at_the_cost_it_had() {
-        let sniper = sim::data::techs_for(UnitKind::Sniper);
-        let striker = sim::data::techs_for(UnitKind::Striker);
-        let mut player = PlayerState {
-            slot: Slot(0),
-            team: TeamId(0),
-            lp: 0,
-            gold: 0,
-            out: false,
-            packs: Vec::new(),
-            techs: Vec::new(),
-            next_unit_counter: 1,
-            cards: Vec::new(),
-        };
-        assert_eq!(tech_gold(&player), 0);
-        let mut own = |kind, tech| {
-            player.techs.push(OwnedTech { kind, tech });
-            tech_gold(&player)
-        };
-        assert_eq!(own(UnitKind::Sniper, sniper[0]), tech_cost(0));
-        assert_eq!(own(UnitKind::Striker, striker[0]), 2 * tech_cost(0));
-        assert_eq!(
-            own(UnitKind::Sniper, sniper[1]),
-            2 * tech_cost(0) + tech_cost(1)
-        );
-        assert!(tech_cost(1) > tech_cost(0));
     }
 }

@@ -83,7 +83,7 @@ pub(crate) fn spending_of(round: &RoundStatistics, slot: Slot) -> Spending {
         .iter()
         .find(|point| point.slot == slot)
         .map_or_else(Spending::default, |point| Spending {
-            units: u64::from(point.army_value),
+            units: u64::from(point.unit_gold),
             techs: u64::from(point.tech_gold),
             levels: u64::from(point.level_gold),
         })

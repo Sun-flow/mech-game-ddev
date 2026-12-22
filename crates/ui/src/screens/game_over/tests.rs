@@ -113,6 +113,7 @@ fn point(slot: u8, army_value: u32, tech_gold: u32) -> PlayerRoundStatistics {
     PlayerRoundStatistics {
         slot: Slot(slot),
         army_value,
+        unit_gold: army_value,
         tech_gold,
         level_gold: 0,
     }
@@ -492,7 +493,7 @@ fn section_10_8_the_best_packs() {
     let sample = sample();
     let state = &sample.state;
     assert_eq!(
-        best_pack(state, Measure::Dealt),
+        best_pack(state, &[], Measure::Dealt),
         Some(Best {
             pack: pack_id(1, 1),
             kind: Some(UnitKind::Artillery),
@@ -500,12 +501,12 @@ fn section_10_8_the_best_packs() {
             value: "21,450".to_string(),
         })
     );
-    let soaked = best_pack(state, Measure::Soaked).expect("a best pack");
+    let soaked = best_pack(state, &[], Measure::Soaked).expect("a best pack");
     assert_eq!(
         (soaked.kind, soaked.owner, soaked.value.as_str()),
         (Some(UnitKind::Sentinel), Slot(0), "18,900")
     );
-    let kills = best_pack(state, Measure::Kills).expect("a best pack");
+    let kills = best_pack(state, &[], Measure::Kills).expect("a best pack");
     assert_eq!(
         (kills.kind, kills.owner, kills.value.as_str()),
         (Some(UnitKind::Striker), Slot(0), "64")
@@ -514,20 +515,45 @@ fn section_10_8_the_best_packs() {
     assert_eq!(pack_name(UnitKind::Artillery), "Artillery");
     assert_eq!(pack_name(UnitKind::Sniper), "Sniper");
 
+    // R20.24: a pack that was sold is still best, with the kind its damage
+    // rows give; the match state no longer knows it.
+    let mut sold = state.clone();
+    sold.players[1]
+        .packs
+        .retain(|placed| placed.first_unit_id.0 != pack_id(1, 1).0);
+    let rounds = [RoundStatistics {
+        round: 1,
+        players: Vec::new(),
+        damage: Some(vec![DamageRow {
+            owner: Slot(1),
+            kind: UnitKind::Artillery,
+            packs: vec![PackDamage {
+                pack: pack_id(1, 1),
+                damage_dealt: 1,
+                damage_soaked: 0,
+                kills: 0,
+            }],
+        }]),
+    }];
+    assert_eq!(
+        best_pack(&sold, &rounds, Measure::Dealt),
+        best_pack(state, &[], Measure::Dealt)
+    );
+
     let mut tied: MatchState = state.clone();
     tied.pack_totals[1].whole_match.kills = 64;
     tied.pack_totals.swap(0, 1);
     assert_eq!(
-        best_pack(&tied, Measure::Kills).map(|best| best.pack),
+        best_pack(&tied, &[], Measure::Kills).map(|best| best.pack),
         Some(pack_id(0, 1))
     );
     let mut empty = state.clone();
     for pack in &mut empty.pack_totals {
         pack.whole_match = StatTotals::default();
     }
-    assert_eq!(best_pack(&empty, Measure::Dealt), None);
+    assert_eq!(best_pack(&empty, &[], Measure::Dealt), None);
     empty.pack_totals.clear();
-    assert_eq!(best_pack(&empty, Measure::Kills), None);
+    assert_eq!(best_pack(&empty, &[], Measure::Kills), None);
 }
 
 /// UI11 (Q201): the scale of the army value chart, which "Spending" is

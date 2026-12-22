@@ -553,6 +553,8 @@ mod round_robin_tests {
                     techs: Vec::new(),
                     next_unit_counter: 1,
                     cards: Vec::new(),
+                    beacon: None,
+                    spent: sim::GoldSpent::default(),
                 })
                 .collect(),
             pack_totals: Vec::new(),

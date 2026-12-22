@@ -1,7 +1,9 @@
 //! The golden set of section 13.8, whose exact contents the build chooses:
 //! each kind against three others, every tech in use, each wall layout, and
-//! eight teams on `test-8`; and `ffa4-1`, the free-for-all battle section
-//! 16.9 adds. Every one of them runs until its battle ends:
+//! eight teams on `test-8`; `ffa4-1`, the free-for-all battle section 16.9
+//! adds; `cards-1`, the cards that act on a whole army or change a kind's
+//! stats; `variants-1`, every variant card; and `beacon-1`, a duel with
+//! beacons (R20.25). Every one of them runs until its battle ends:
 //! at the latest the longest battle of section 12.4.
 //!
 //! The packs are placed as a player's are (R8.22, R8.23), but without the
@@ -9,10 +11,12 @@
 //! deploy zone and clear of the blocked cells of the walls.
 
 use super::Scenario;
-use super::armies::{own_every_tech_of, own_techs, place_pack, point};
-use crate::data::{LayoutId, Tech, UnitKind, WallLayoutId, layout, pack, rule_constants};
+use super::armies::{hold_cards, own_every_tech_of, own_techs, place_pack, point};
+use crate::data::{
+    Card, CardCategory, LayoutId, Tech, UnitKind, WallLayoutId, cards, layout, pack, rule_constants,
+};
 use crate::num::{Fx, Slot, Vec2};
-use crate::rules::{MatchState, new_match};
+use crate::rules::{HeldCard, MatchState, PlannedBeacon, new_match};
 use crate::state::create_battle;
 
 use UnitKind::{
@@ -114,6 +118,49 @@ const FFA_8: &str = "ffa-8";
 /// Section 16.9: one battle of a free-for-all.
 const FFA4_1: &str = "ffa4-1";
 
+/// Section 13.8: the kind upgrades and army-wide cards in battle.
+const CARDS_1: &str = "cards-1";
+
+/// `cards-1`: the army-wide cards that act in a battle, which both players
+/// hold (R20.19, R20.21).
+const ARMY_WIDE_CARDS: [Card; 11] = [
+    Card::ForcedMarch,
+    Card::OpeningVolley,
+    Card::DeploymentShields,
+    Card::Adrenaline,
+    Card::LastStand,
+    Card::HardenedArmy,
+    Card::Munitions,
+    Card::FieldRepairs,
+    Card::AttritionDoctrine,
+    Card::CombinedArms,
+    Card::Spearhead,
+];
+
+/// `cards-1`: the kind cards that change a stat, which player 0 holds, each
+/// with a kind that player has a pack of.
+const KIND_CARDS: [(Card, UnitKind); 8] = [
+    (Card::Reinforced, Striker),
+    (Card::Swift, Sentinel),
+    (Card::Sharpened, Artillery),
+    (Card::Extended, Ranger),
+    (Card::Rapid, Seeder),
+    (Card::Improved, Shield),
+    (Card::Plated, Sentinel),
+    (Card::MassProduced, Echo),
+];
+
+/// `cards-1`: the packs of each side, from the front of the column down.
+const CARDS_1_PACKS: [UnitKind; 8] = [
+    Striker, Sentinel, Artillery, Ranger, Seeder, Shield, Sentinel, Echo,
+];
+
+/// Section 13.8: every variant card in play (AC125).
+const VARIANTS_1: &str = "variants-1";
+
+/// Section 13.8 with R20.25: a duel in which both players have a beacon.
+const BEACON_1: &str = "beacon-1";
+
 /// Section 13.8: the `kinds` scenario whose Sentinel player owns Chaff Bay,
 /// the one tech owned in a `kinds` scenario. Its Sentinels die, so the spawn
 /// is seen to fire; in `techs-sentinel` none does.
@@ -128,7 +175,10 @@ pub(super) fn names() -> Vec<&'static str> {
     names.extend(KIND_DUELS.iter().map(|duel| duel.name));
     names.extend(TECH_TRIALS);
     names.extend(WALL_TRIALS);
+    names.push(CARDS_1);
     names.push(FFA4_1);
+    names.push(VARIANTS_1);
+    names.push(BEACON_1);
     names
 }
 
@@ -139,6 +189,15 @@ pub(super) fn build(name: &str) -> Option<Scenario> {
     }
     if name == FFA4_1 {
         return Some(ffa4_1());
+    }
+    if name == CARDS_1 {
+        return Some(cards_1());
+    }
+    if name == VARIANTS_1 {
+        return Some(variants_1());
+    }
+    if name == BEACON_1 {
+        return Some(beacon_1());
     }
     if let Some((n, duel)) = (1u64..).zip(&KIND_DUELS).find(|(_, d)| d.name == name) {
         return Some(kind_duel(duel, n));
@@ -173,7 +232,7 @@ fn place_column(
     gap: i32,
     rotated: bool,
 ) {
-    // At most 6 packs, so these are small whole numbers.
+    // At most 8 packs, so these are small whole numbers.
     let count = kinds.len() as i32;
     for (&kind, i) in kinds.iter().zip(0i32..) {
         let y = 1_260 + gap * i - gap * (count - 1) / 2;
@@ -294,4 +353,91 @@ fn ffa4_1() -> Scenario {
         }
     }
     to_the_end(FFA4_1, &state, 4)
+}
+
+/// `cards-1`: no walls and no techs; both players have the packs of
+/// [`CARDS_1_PACKS`] in a column 250 from the middle line of the arena and
+/// hold [`ARMY_WIDE_CARDS`]; player 0 holds [`KIND_CARDS`] after them. Round
+/// seed 20.
+fn cards_1() -> Scenario {
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let held = |card, kind| HeldCard {
+        card,
+        kind,
+        tech: None,
+        round: 2,
+        used: false,
+    };
+    for player in &mut state.players {
+        player
+            .cards
+            .extend(ARMY_WIDE_CARDS.map(|card| held(card, None)));
+    }
+    state.players[0]
+        .cards
+        .extend(KIND_CARDS.map(|(card, kind)| held(card, Some(kind))));
+    place_column(&mut state, Slot(0), &CARDS_1_PACKS, 470, 150, true);
+    place_column(&mut state, Slot(1), &CARDS_1_PACKS, 970, 150, true);
+    to_the_end(CARDS_1, &state, 20)
+}
+
+/// `variants-1` (section 13.8): no walls; each player holds the fifteen
+/// variant cards and has one pack of every kind, in five rows of three
+/// columns, slot 1 the mirror image of slot 0; no techs; round seed 301.
+/// The frontline kinds stand nearest to the middle, so that every kind
+/// lives long enough to use its variant.
+fn variants_1() -> Scenario {
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let variants: Vec<Card> = cards()
+        .iter()
+        .filter(|row| row.category == CardCategory::Variant)
+        .map(|row| row.card)
+        .collect();
+    let columns = [
+        (600, [Sentinel, Bruiser, Berserker, Dragoon, Chaff]),
+        (480, [Scout, Skirmisher, Striker, Interceptor, Shield]),
+        (340, [Ranger, Echo, Seeder, Sniper, Artillery]),
+    ];
+    for slot in [Slot(0), Slot(1)] {
+        hold_cards(&mut state, slot, &variants);
+        for (x, kinds) in columns {
+            let x = if slot == Slot(0) { x } else { 1_440 - x };
+            place_column(&mut state, slot, &kinds, x, 130, false);
+        }
+    }
+    to_the_end(VARIANTS_1, &state, 301)
+}
+
+/// `beacon-1` (section 13.8): the duel on wall layout 1, whose block stands
+/// in the middle of the arena. Slot 0 has Strikers and Rangers in the circle
+/// of a beacon whose path leads round the block, over its top and down its
+/// right side, and a pack of Chaff and one of Shields outside it; slot 1's
+/// army and beacon are the same turned a half turn, so each path leads past
+/// the other player's Chaff and Shields. No techs; round seed 206.
+fn beacon_1() -> Scenario {
+    let mut state = new_match(LayoutId::Duel, WallLayoutId(1));
+    let packs = [
+        (Striker, 600, 960),
+        (Ranger, 600, 1_060),
+        (Chaff, 440, 1_300),
+        (Shield, 560, 1_500),
+    ];
+    let path = [(600, 1_000), (870, 1_100), (870, 1_560)];
+    for (slot, turned) in [(Slot(0), false), (Slot(1), true)] {
+        let at = |(x, y): (i32, i32)| {
+            if turned {
+                point(1_440 - x, 2_520 - y)
+            } else {
+                point(x, y)
+            }
+        };
+        for (kind, x, y) in packs {
+            place_pack(&mut state, slot, kind, at((x, y)), false);
+        }
+        if let Some(player) = state.player_mut(slot) {
+            let [centre, bend, end] = path.map(at);
+            player.beacon = Some(PlannedBeacon { centre, bend, end });
+        }
+    }
+    to_the_end(BEACON_1, &state, 206)
 }

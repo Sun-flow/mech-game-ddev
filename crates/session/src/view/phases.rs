@@ -73,6 +73,11 @@ pub struct BuildView<'a> {
     pub skip_clicked: bool,
     /// Whether Undo has a step to revert (R8.25).
     pub can_undo: bool,
+    /// The packs the player can still sell this build phase (R20.24).
+    pub sells_left: u32,
+    /// The packs of earlier rounds the player can still move this build
+    /// phase, besides those the plan moves already (R20.23).
+    pub moves_left: u32,
 }
 
 impl<'a> BuildView<'a> {

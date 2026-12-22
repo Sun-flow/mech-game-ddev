@@ -1,6 +1,7 @@
 //! The match state (SPECS.md rule R8.17).
 
 use super::cards::{HeldCard, Offer};
+use super::plan::PlannedBeacon;
 use crate::data::{self, LayoutId, SeatRow, Tech, UnitKind, WallLayoutId, pack, rule_constants};
 use crate::num::{PackId, Slot, TeamId, UnitId, Vec2};
 
@@ -107,10 +108,56 @@ pub struct PlayerState {
     pub next_unit_counter: u32,
     /// The cards held, in the order taken (R20.7).
     pub cards: Vec<HeldCard>,
+    /// The beacon of the round's plan (R20.25), kept for the battle of its
+    /// round; "the next build phase starts without one".
+    pub beacon: Option<PlannedBeacon>,
+    /// The gold spent since the match began (R18.12).
+    pub spent: GoldSpent,
 }
 
-/// A pack a player has placed (R8.17). It takes part in every later battle
-/// and cannot be changed once its round's battle has started (R8.27).
+/// R18.12: the gold a player's plans spent since the match began, as four
+/// sums over the plans applied: what the statistics show as Spending. They
+/// are kept as they grow because a pack sold (R20.24) leaves `packs`, so
+/// what was spent cannot be worked out from what is held.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct GoldSpent {
+    /// On packs: the price of every pack bought.
+    pub units: u32,
+    /// On techs: the price of every tech bought, each level counting.
+    pub techs: u32,
+    /// On pack levels.
+    pub levels: u32,
+    /// On cards.
+    pub cards: u32,
+}
+
+impl GoldSpent {
+    /// Adds what one plan spent.
+    pub(super) fn add(&mut self, plan: GoldSpent) {
+        let GoldSpent {
+            units,
+            techs,
+            levels,
+            cards,
+        } = plan;
+        self.units = self.units.saturating_add(units);
+        self.techs = self.techs.saturating_add(techs);
+        self.levels = self.levels.saturating_add(levels);
+        self.cards = self.cards.saturating_add(cards);
+    }
+
+    /// The four sums together, or `None` when they do not fit.
+    pub(super) fn total(&self) -> Option<u32> {
+        self.units
+            .checked_add(self.techs)?
+            .checked_add(self.levels)?
+            .checked_add(self.cards)
+    }
+}
+
+/// A pack a player has placed (R8.17). It takes part in every later battle;
+/// once its round's battle has started only a card moves it (R20.23) and
+/// only a sell takes it away (R8.27, R20.24).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PlacedPack {
     /// The kind of its units.
@@ -249,6 +296,8 @@ fn starting_player(seat: &SeatRow, rules: &MatchRules) -> PlayerState {
         techs: Vec::new(),
         next_unit_counter: FIRST_UNIT_COUNTER,
         cards: Vec::new(),
+        beacon: None,
+        spent: GoldSpent::default(),
     }
 }
 
@@ -291,7 +340,7 @@ impl PackTotals {
 /// Builders shared by the tests of this folder.
 #[cfg(test)]
 pub(super) mod test_support {
-    use super::{PlacedPack, PlayerState};
+    use super::{GoldSpent, PlacedPack, PlayerState};
     use crate::data::{Tech, UnitKind};
     use crate::num::{Fx, PackId, Slot, TeamId, UnitId, Vec2};
     use crate::rules::{PlannedPack, PlannedTech, RoundPlan};
@@ -311,6 +360,8 @@ pub(super) mod test_support {
             techs: Vec::new(),
             next_unit_counter: 1,
             cards: Vec::new(),
+            beacon: None,
+            spent: GoldSpent::default(),
         }
     }
 

@@ -1,13 +1,15 @@
 //! Tests of the spending of sections 10.7 and 10.8 (R18.12, R18.13): the
-//! gold spent on pack levels, and "Spent this round" as the difference of
+//! gold spent on a pack that is sold later, and "Spent this round" as the difference of
 //! two rounds' entries, in the first round, for a round that is replayed
 //! and for a player who is out.
 
 use sim::data::pack;
-use sim::rules::{MatchState, OwnedTech, PlacedPack, new_match};
-use sim::{LayoutId, Slot, UnitId, UnitKind, Vec2, WallLayoutId};
+use sim::rules::{
+    MatchState, OwnedTech, PlacedPack, apply_plan, begin_round, new_match, tech_cost,
+};
+use sim::{Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2, WallLayoutId};
 
-use super::{at_battle_start, level_gold, round_spending};
+use super::{at_battle_start, round_spending};
 use crate::match_flow::flow::fight::put_round;
 use crate::view::{RoundSpending, RoundStatistics};
 
@@ -16,10 +18,11 @@ fn duel() -> MatchState {
     new_match(LayoutId::Duel, WallLayoutId::NONE)
 }
 
-/// The player in `slot` places a pack of `kind` at `level`, as applying a
+/// The player in `slot` buys and places a pack of `kind`, as applying a
 /// plan leaves it.
-fn place(state: &mut MatchState, slot: usize, kind: UnitKind, level: u32) {
+fn place(state: &mut MatchState, slot: usize, kind: UnitKind) {
     let player = &mut state.players[slot];
+    player.spent.units += pack(kind).cost;
     let counter = player.next_unit_counter;
     player.next_unit_counter += pack(kind).size;
     player.packs.push(PlacedPack {
@@ -28,15 +31,18 @@ fn place(state: &mut MatchState, slot: usize, kind: UnitKind, level: u32) {
         rotated: false,
         first_unit_id: UnitId::from_parts(player.slot, counter),
         round: 1,
-        level,
+        level: 1,
         xp: 0,
         paid: sim::data::pack(kind).cost,
     });
 }
 
-/// The player in `slot` owns one more tech for `kind`.
+/// The player in `slot` buys one more tech for `kind`, the only kind the
+/// player has techs for.
 fn own(state: &mut MatchState, slot: usize, kind: UnitKind) {
-    let owned = &mut state.players[slot].techs;
+    let player = &mut state.players[slot];
+    let owned = &mut player.techs;
+    player.spent.techs += tech_cost(owned.len() as u32);
     let tech = sim::data::techs_for(kind)[owned.len() % 2];
     owned.push(OwnedTech { kind, tech });
 }
@@ -60,22 +66,50 @@ fn begin_battle(statistics: &mut Vec<RoundStatistics>, state: &MatchState, round
     );
 }
 
-/// R17.10 with section 10.8: "the cost of every pack level": a pack is
-/// placed at level 1, and each level above that cost the pack's cost.
+/// R18.12: "units, the price of every pack bought, that of a pack sold in a
+/// later round included, so it is more than the army value once a pack was
+/// sold"; "the gold a sell returns is no spending and takes none away".
 #[test]
-fn r18_12_the_gold_spent_on_levels_is_each_packs_cost_for_each_level_above_the_first() {
+fn r18_12_a_pack_sold_in_a_later_round_stays_in_the_spending_and_leaves_the_army_value() {
     let mut state = duel();
-    assert_eq!(level_gold(&state.players[0]), 0);
-    // A Chaff pack costs 100, Strikers 200, Artillery 300 (section 12.2).
-    place(&mut state, 0, UnitKind::Chaff, 1);
-    assert_eq!(level_gold(&state.players[0]), 0);
-    place(&mut state, 0, UnitKind::Striker, 2);
-    assert_eq!(level_gold(&state.players[0]), 200);
-    place(&mut state, 0, UnitKind::Artillery, 4);
-    assert_eq!(level_gold(&state.players[0]), 200 + 3 * 300);
-    state.players[0].packs[0].level = 3;
-    assert_eq!(level_gold(&state.players[0]), 2 * 100 + 200 + 3 * 300);
-    assert_eq!(level_gold(&state.players[1]), 0);
+    let mut statistics = Vec::new();
+    let buying = |kind: UnitKind, counter, y| PlannedPack {
+        kind: kind as u8,
+        centre: Vec2 {
+            x: Fx::from_int(300),
+            y: Fx::from_int(y),
+        },
+        rotated: false,
+        first_unit_id: UnitId::from_parts(Slot(0), counter),
+    };
+    // Round 1, 300 gold: Strikers (units 1 to 3) for 200.
+    begin_round(&mut state);
+    let first = RoundPlan {
+        packs: vec![buying(UnitKind::Striker, 1, 300)],
+        ..RoundPlan::default()
+    };
+    apply_plan(&mut state, Slot(0), &first).expect("a valid plan");
+    begin_battle(&mut statistics, &state, 1);
+    // Round 2, 100 + 400 gold: the Strikers are sold for their 200, and a
+    // Sniper is bought for 100.
+    begin_round(&mut state);
+    let second = RoundPlan {
+        packs: vec![buying(UnitKind::Sniper, 4, 500)],
+        sells: vec![UnitId::from_parts(Slot(0), 1)],
+        ..RoundPlan::default()
+    };
+    let gold = apply_plan(&mut state, Slot(0), &second).expect("a valid plan");
+    assert_eq!(gold, 100 + 400 + 200 - 100);
+    begin_battle(&mut statistics, &state, 2);
+    let points: Vec<(u32, u32)> = statistics
+        .iter()
+        .map(|entry| (entry.players[0].army_value, entry.players[0].unit_gold))
+        .collect();
+    assert_eq!(points, [(200, 200), (100, 300)]);
+    assert_eq!(
+        round_spending(&state, &statistics),
+        [spent(0, 100, 0, 0), spent(1, 0, 0, 0)]
+    );
 }
 
 /// R18.13: "the costs of that player's plan of the round": all of the
@@ -89,8 +123,8 @@ fn r18_13_the_round_s_spending_is_what_the_round_added() {
 
     // Round 1: Kestrel places Strikers (200); Halcyon Chaff (100) and a
     // tech for them (200).
-    place(&mut state, 0, UnitKind::Striker, 1);
-    place(&mut state, 1, UnitKind::Chaff, 1);
+    place(&mut state, 0, UnitKind::Striker);
+    place(&mut state, 1, UnitKind::Chaff);
     own(&mut state, 1, UnitKind::Chaff);
     begin_battle(&mut statistics, &state, 1);
     assert_eq!(
@@ -102,6 +136,7 @@ fn r18_13_the_round_s_spending_is_what_the_round_added() {
     // (400) and a level for them (100).
     own(&mut state, 1, UnitKind::Chaff);
     state.players[1].packs[0].level = 2;
+    state.players[1].spent.levels += 100;
     begin_battle(&mut statistics, &state, 2);
     assert_eq!(
         round_spending(&state, &statistics),
@@ -117,7 +152,7 @@ fn r18_13_the_round_s_spending_is_what_the_round_added() {
 fn r18_13_a_replayed_round_shows_the_same_spending() {
     let mut state = duel();
     let mut statistics = Vec::new();
-    place(&mut state, 0, UnitKind::Striker, 1);
+    place(&mut state, 0, UnitKind::Striker);
     for _attempt in 0..2 {
         begin_battle(&mut statistics, &state, 1);
         assert_eq!(statistics.len(), 1);
@@ -126,7 +161,7 @@ fn r18_13_a_replayed_round_shows_the_same_spending() {
             [spent(0, 200, 0, 0), spent(1, 0, 0, 0)]
         );
     }
-    place(&mut state, 1, UnitKind::Artillery, 1);
+    place(&mut state, 1, UnitKind::Artillery);
     own(&mut state, 0, UnitKind::Striker);
     for _attempt in 0..2 {
         begin_battle(&mut statistics, &state, 2);
@@ -144,11 +179,11 @@ fn r18_13_a_replayed_round_shows_the_same_spending() {
 fn p59_2_a_player_who_is_out_has_no_spending() {
     let mut state = duel();
     let mut statistics = Vec::new();
-    place(&mut state, 0, UnitKind::Striker, 1);
-    place(&mut state, 1, UnitKind::Chaff, 1);
+    place(&mut state, 0, UnitKind::Striker);
+    place(&mut state, 1, UnitKind::Chaff);
     begin_battle(&mut statistics, &state, 1);
     state.players[1].out = true;
-    place(&mut state, 0, UnitKind::Sniper, 1);
+    place(&mut state, 0, UnitKind::Sniper);
     begin_battle(&mut statistics, &state, 2);
     assert_eq!(round_spending(&state, &statistics), [spent(0, 100, 0, 0)]);
 }

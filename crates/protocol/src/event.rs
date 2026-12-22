@@ -164,10 +164,10 @@ impl From<PlanFault> for PlanInvalidReason {
     fn from(fault: PlanFault) -> PlanInvalidReason {
         match fault {
             PlanFault::Card => PlanInvalidReason::Card,
-            PlanFault::Sell => PlanInvalidReason::Sell,
-            PlanFault::Move => PlanInvalidReason::Move,
+            PlanFault::Sell(_) => PlanInvalidReason::Sell,
+            PlanFault::Move(_) => PlanInvalidReason::Move,
             PlanFault::Drop => PlanInvalidReason::Drop,
-            PlanFault::Beacon => PlanInvalidReason::Beacon,
+            PlanFault::Beacon(_) => PlanInvalidReason::Beacon,
             PlanFault::PackCount => PlanInvalidReason::PackCount,
             PlanFault::Kind => PlanInvalidReason::Kind,
             PlanFault::UnitId => PlanInvalidReason::UnitId,

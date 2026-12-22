@@ -23,6 +23,7 @@ mod shell;
 mod startup;
 mod tools;
 mod transport;
+mod tutorial;
 mod upload;
 mod worker;
 

@@ -19,6 +19,12 @@ use crate::base::access::harness::{
 };
 use crate::base::scale::{self, SMALLEST_WINDOW};
 
+// Package 61's tests, of the tutorial's coach through the router (section
+// 10.17), are in a file of their own beside this one: a child of this
+// module, so it uses the driver and the helpers below as they are.
+#[path = "tests_coach.rs"]
+mod coach;
+
 /// What drives the router in a test: the interface, the view and the rest of
 /// the input, what a screen asks this frame, and what each frame returned.
 struct Driver<'a> {
@@ -1163,6 +1169,8 @@ fn section_12_10_wasd_pan_on_build_but_move_in_its_menus() {
         plan: &NO_PLAN,
         skip_clicked: false,
         can_undo: false,
+        sells_left: 1,
+        moves_left: 0,
     });
     let mut harness = wasd_harness(sample.view(build, OnlineView::default()));
     harness.run_ok();
@@ -1193,6 +1201,8 @@ fn build_harness(sample: &SampleMatch) -> Harness<'_, Driver<'_>> {
         plan: &NO_PLAN,
         skip_clicked: false,
         can_undo: false,
+        sells_left: 1,
+        moves_left: 0,
     });
     let mut harness = wasd_harness(sample.view(build, OnlineView::default()));
     harness.run_ok();
@@ -1795,6 +1805,7 @@ fn r18_14_game_overs_measure_outlasts_settings_and_feedback_and_not_the_match() 
             .map(|slot| PlayerRoundStatistics {
                 slot: Slot(slot),
                 army_value: 200,
+                unit_gold: 200,
                 tech_gold: 0,
                 level_gold: 0,
             })

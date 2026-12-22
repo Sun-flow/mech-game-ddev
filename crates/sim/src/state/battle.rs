@@ -4,8 +4,9 @@
 //! of them must be added to the canonical bytes too; a test fails
 //! otherwise (HR9).
 
-use crate::data::{ProjectileKind, Tech, UnitKind, Wall, rule_constants};
+use crate::data::{Card, ProjectileKind, Tech, UnitKind, Wall, rule_constants};
 use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
+use crate::rules::PlannedBeacon;
 
 /// Everything that determines the outcome of a battle (section 6.5). It is
 /// created by R8.14 ([`crate::state::create_battle`]) and then changed only by
@@ -67,6 +68,23 @@ pub struct BattlePlayer {
     /// stats at level 1: the rows follow from the match's inputs as `stats`
     /// does, and are in no canonical bytes and no digest.
     pub levelled: Vec<LevelledStats>,
+    /// The cards the player holds, in the order taken (R20.7, R20.19).
+    pub cards: Vec<BattleCard>,
+    /// The player's beacon of the round (R20.25), or none.
+    pub beacon: Option<PlannedBeacon>,
+}
+
+/// One card a player holds, as the battle's header keeps it (section 6.5):
+/// what the rules of a battle read of a held card. The round it was taken
+/// in and whether it is used up are not the battle's to know.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct BattleCard {
+    /// The card.
+    pub card: Card,
+    /// The kind it is held with (R20.7); `None` is 255 in the bytes.
+    pub kind: Option<UnitKind>,
+    /// The tech chosen with it (R20.7); `None` is 255 in the bytes.
+    pub tech: Option<Tech>,
 }
 
 /// R17.7: the effective stats of one kind at one level above 1, for one
@@ -78,13 +96,13 @@ pub struct LevelledStats {
     /// The level, 2 or more.
     pub level: u8,
     /// The stats of R8.1 from the kind's row with HP, damage and armour
-    /// multiplied by the level, and the owner's techs then applied.
+    /// multiplied by the level, and the owner's techs and cards then applied.
     pub stats: EffectiveStats,
 }
 
 /// The effective stats of one kind for one player: its row of section 12.1
-/// with the owner's techs applied (R8.1), speeds divided into per-tick
-/// values. The field order is the digest order.
+/// with the owner's techs (R8.1) and held cards (R20.19) applied, speeds
+/// divided into per-tick values. The field order is the digest order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct EffectiveStats {
     /// Maximum HP.
@@ -246,6 +264,43 @@ pub struct Unit {
     pub bulk_used: bool,
     /// Remaining ticks of being bulked up (R21.10).
     pub bulk_ticks: u16,
+    /// Stacks of Elusive, 0 to 6 (R21.7); 0 for a unit that is not a Scout.
+    pub elusive: u8,
+    /// Whether the unit is shrouded: a Scout that dodges the next shot or
+    /// melee blow for certain (R21.7, R21.8).
+    pub shrouded: bool,
+    /// Whether it has made an attack in step 6 (R20.21, Opening Volley).
+    pub attacked: bool,
+    /// What is left of its shield (R20.21, Deployment Shields).
+    pub shield_hp: Fx,
+    /// Ticks since damage last reached it (R20.21, Field Repairs).
+    pub unhit_ticks: u16,
+    /// Armour it has lost to Corrosive Darts and Rending Blades (R20.26).
+    /// It never comes back.
+    pub armour_lost: Fx,
+    /// Remaining ticks of its mark (R20.27).
+    pub mark_ticks: u16,
+    /// How much more damage the mark makes it take, in points of 100
+    /// (R20.27); it means nothing while `mark_ticks` is 0.
+    pub mark_pct: u8,
+    /// Its chill, 0 to 14 (R20.28).
+    pub chill: u8,
+    /// Ticks until its chill is gone (R20.28).
+    pub chill_ticks: u16,
+    /// Remaining ticks in which it gains no chill (R20.28).
+    pub chill_immune: u16,
+    /// Ticks it has stood on toxic ground since that ground last gave it a
+    /// stack of poison, 0 to 29 (R20.29).
+    pub toxic_stand: u16,
+    /// Its melee attacks counted for Shock Hammer, 0 to 3 (R20.30); 0 for a
+    /// unit whose owner has not the card.
+    pub blows: u8,
+    /// The points of its beacon's path it has still to reach: 2, 1 or 0
+    /// (R20.25); 0 for a unit that follows no beacon.
+    pub route_left: u8,
+    /// Where it started less the centre of its beacon's circle (R20.25);
+    /// 0 for a unit that follows no beacon.
+    pub route_offset: Vec2,
 }
 
 impl Unit {
@@ -301,6 +356,26 @@ impl Unit {
             .min(constants.poison_max_stacks);
         self.poison_ticks = constants.poison_ticks;
         self.poison_by = by;
+    }
+
+    /// R8.8: the unit burns for the full time of a burn, credited to the
+    /// unit `by`. Incendiary Rounds, Scorch Flak and Flame Lance (R20.30) come
+    /// here.
+    pub(crate) fn start_burning(&mut self, by: UnitId) {
+        self.burn_ticks = rule_constants().burn_ticks;
+        self.burn_by = by;
+    }
+
+    /// R20.27: whether the unit is marked: its `mark_ticks` is above 0. A
+    /// marked unit takes `mark_pct` points of 100 more damage.
+    pub fn is_marked(&self) -> bool {
+        self.mark_ticks > 0
+    }
+
+    /// R20.28: whether the unit is chilled: its `chill` is above 0.
+    /// Chill itself does not slow; Frost Bolts slows beside it.
+    pub fn is_chilled(&self) -> bool {
+        self.chill > 0
     }
 
     /// R8.7 (A186): an Interceptor's chance to shoot down the next rocket
@@ -368,6 +443,21 @@ impl Unit {
             haste_ticks: 0,
             bulk_used: false,
             bulk_ticks: 0,
+            elusive: 0,
+            shrouded: false,
+            attacked: false,
+            shield_hp: Fx::ZERO,
+            unhit_ticks: 0,
+            armour_lost: Fx::ZERO,
+            mark_ticks: 0,
+            mark_pct: 0,
+            chill: 0,
+            chill_ticks: 0,
+            chill_immune: 0,
+            toxic_stand: 0,
+            blows: 0,
+            route_left: 0,
+            route_offset: Vec2::ZERO,
         }
     }
 }
@@ -432,17 +522,20 @@ pub struct DelayedBlast {
 }
 
 /// One ground (section 6.5): a Seeder's canister from the moment it is
-/// fired. It flies while `delay` is above 0 and lies after that (R17.18).
+/// fired, or a ground that a card leaves (R20.29). It flies while `delay` is
+/// above 0 and lies after that (R17.18).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Ground {
-    /// The team of the Seeder that fired the canister.
+    /// The team of the unit that made it: the Seeder that fired the
+    /// canister, or the unit whose card left the ground.
     pub team: TeamId,
-    /// That Seeder, for statistics and kill credit, even if it has died.
+    /// That unit, for statistics and kill credit, even if it has died.
     pub attacker: UnitId,
     /// Where the canister lands: the position of the unit picked, as it was
-    /// when the canister was created.
+    /// when the canister was created; for a card's ground, its centre.
     pub pos: Vec2,
-    /// The ground's radius: the Seeder's splash radius.
+    /// The ground's radius: the Seeder's splash radius, or the one the
+    /// card's rule gives.
     pub radius: Fx,
     /// Ticks until the canister lands; the ground lies when this is 0.
     pub delay: u16,
@@ -452,6 +545,11 @@ pub struct Ground {
     pub burns: bool,
     /// Whether it freezes (Cryo Canisters).
     pub freezes: bool,
+    /// Whether it poisons what stands on it: a toxic ground (R20.29).
+    pub toxic: bool,
+    /// Whether it slows the units on it: a Seeder's does, a card's does not
+    /// (R20.29).
+    pub slows: bool,
 }
 
 impl Ground {
@@ -507,6 +605,11 @@ pub(crate) fn teams_left(mut teams: impl Iterator<Item = TeamId>) -> TeamsLeft {
 }
 
 impl BattlePlayer {
+    /// Whether the player holds `card`, with any kind.
+    pub fn holds_card(&self, card: Card) -> bool {
+        self.cards.iter().any(|held| held.card == card)
+    }
+
     /// R17.7: the player's effective stats of `kind` at `level`: the
     /// header's at level 1, and the row of `levelled` above it. A level
     /// without a row reads as level 1.
@@ -569,6 +672,13 @@ impl BattleState {
         owner.stats_at(unit.kind, unit.level)
     }
 
+    /// R8.12: the armour that counts for `unit`: that of its effective stats
+    /// less what it has lost (R20.26), never under 0. The damage rule and
+    /// the unit card both ask here.
+    pub fn armour_of(&self, unit: &Unit) -> Fx {
+        (self.stats_of(unit).armour - unit.armour_lost).max(Fx::ZERO)
+    }
+
     /// The largest radius any unit of the battle can have: that of the
     /// widest kind in any player's effective stats, or 0 with no players.
     pub(crate) fn widest_radius(&self) -> Fx {
@@ -596,6 +706,13 @@ impl BattleState {
             .is_some_and(|player| player.techs[kind as usize].has(tech))
     }
 
+    /// Whether the player in `slot` holds `card`: the question every rule
+    /// that a card switches on asks.
+    pub fn holds_card(&self, slot: Slot, card: Card) -> bool {
+        self.player(slot)
+            .is_some_and(|player| player.holds_card(card))
+    }
+
     /// Whether `unit`'s owner has `tech` for the unit's own kind: the
     /// question every rule that a tech switches on asks about a unit.
     pub(crate) fn unit_has_tech(&self, unit: &Unit, tech: Tech) -> bool {
@@ -607,7 +724,7 @@ impl BattleState {
 mod tests {
     use super::*;
     use crate::state::{effective_stats, tech_levels};
-    use crate::testing::{SLOT_1, battle_of, point, unit_on_team};
+    use crate::testing::{SLOT_1, battle_of, give_cards, point, unit_on_team};
 
     #[test]
     fn section_6_5_the_tech_levels_hold_one_level_per_tech_in_table_order() {
@@ -679,6 +796,27 @@ mod tests {
         assert_eq!(state.player(Slot(2)).map(|p| p.team), Some(TeamId(0)));
         assert!(state.player(Slot(0)).is_none());
         assert!(state.player(Slot(1)).is_none());
+    }
+
+    #[test]
+    fn r20_19_a_player_holds_the_cards_of_the_header_and_no_other_player_does() {
+        let mut state = battle_of(&[0, 1], Vec::new(), Vec::new());
+        give_cards(&mut state, 1, &[Card::LastStand]);
+        give_cards(&mut state, 1, &[Card::Munitions]);
+        assert_eq!(
+            state.players[1].cards,
+            [Card::LastStand, Card::Munitions].map(|card| BattleCard {
+                card,
+                kind: None,
+                tech: None,
+            })
+        );
+        assert!(state.holds_card(Slot(1), Card::LastStand));
+        assert!(state.holds_card(Slot(1), Card::Munitions));
+        assert!(!state.holds_card(Slot(1), Card::Adrenaline));
+        assert!(!state.holds_card(Slot(0), Card::LastStand));
+        // No player sits there.
+        assert!(!state.holds_card(Slot(4), Card::LastStand));
     }
 
     #[test]

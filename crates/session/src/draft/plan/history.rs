@@ -19,15 +19,17 @@ pub(super) struct Step {
 ///
 /// Undo retraces the player's edits backwards, each step returning the plan
 /// to a state it was in (R8.25, Q143). The history therefore keeps the plan
-/// as it stood before each edit, whatever the edit was: a buy, a move, a
-/// rotation, a sale of a pack, a tech purchase, a level, the sale of a tech
-/// or a level taken back. A plan holds at most 3 packs and a
-/// few techs, so a copy per edit is small.
+/// as it stood before each edit, whatever the edit was. A plan holds a
+/// few packs and techs, so a copy per edit is small.
 #[derive(Clone, Debug, Default)]
 pub(super) struct History {
-    /// The draft before each edit that has not been undone, the most recent
-    /// last.
-    before: Vec<Step>,
+    /// The draft before each edit that has not been undone, with `own_sold`
+    /// as it was then, the most recent last.
+    before: Vec<(Step, u32)>,
+    /// The sells spent on packs bought this round (R20.24). Such a sale
+    /// leaves no trace in the plan, so "the draft remembers that a sell was
+    /// spent on it" (R8.25) here.
+    own_sold: u32,
     /// The counter after the last unit of every pack this draft has bought,
     /// or 0 before the first buy. Counters below it stay used after a sale
     /// or an undo (R6.19).
@@ -39,6 +41,9 @@ pub(super) struct History {
 pub(super) enum Record {
     /// An edit that changed the plan: one step for Undo.
     Edit,
+    /// The sale of a pack bought this round: an edit that spent a sell the
+    /// plan does not show.
+    SoldOwn,
     /// The most recent step was reverted.
     Undone,
 }
@@ -52,7 +57,22 @@ impl History {
     /// The draft Undo would bring back: the draft before the most recent edit
     /// that has not been undone.
     pub(super) fn before_last_edit(&self) -> Option<&Step> {
-        self.before.last()
+        self.before.last().map(|(step, _)| step)
+    }
+
+    /// The sells spent on packs bought this round.
+    pub(super) fn own_sold(&self) -> u32 {
+        self.own_sold
+    }
+
+    /// The sells spent on packs bought this round once an edit recorded as
+    /// `record` is taken in; before it, for [`Record::Edit`].
+    pub(super) fn own_sold_after(&self, record: Record) -> u32 {
+        match record {
+            Record::Edit => self.own_sold,
+            Record::SoldOwn => self.own_sold.saturating_add(1),
+            Record::Undone => self.before.last().map_or(0, |(_, sold)| *sold),
+        }
     }
 
     /// The counter of the next pack bought (R8.25): at least the player's
@@ -75,12 +95,14 @@ impl History {
     /// Takes in an accepted edit: `before` is the draft it was made to and
     /// `after` the plan it left.
     pub(super) fn record(&mut self, record: Record, before: Step, after: &RoundPlan) {
+        let own_sold = self.own_sold_after(record);
         match record {
-            Record::Edit => self.before.push(before),
+            Record::Edit | Record::SoldOwn => self.before.push((before, self.own_sold)),
             Record::Undone => {
                 self.before.pop();
             }
         }
+        self.own_sold = own_sold;
         self.counter_floor = self.counter_floor.max(counter_after_packs(after));
     }
 }

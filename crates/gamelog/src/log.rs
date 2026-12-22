@@ -481,12 +481,19 @@ impl Writer {
     }
 
     /// A match's file is named by the time its `match_started` event was
-    /// handed to the log.
+    /// handed to the log. Each such event begins a file of its own, also
+    /// for a match ID this log has met: every run of the tutorial has the
+    /// same one (SPECS.md section 10.17), and a later run is not written
+    /// over an earlier one's file, kept or not.
     fn note_match_start(&mut self, time: SystemTime, event: &GameEvent) {
         if let (EventKind::MatchStarted { .. }, Some(match_id)) =
             (&event.kind, event.context.match_id)
         {
-            self.match_record(match_id, time);
+            let record = MatchRecord {
+                name: names::match_file_name(time, &match_id),
+                kept: false,
+            };
+            self.matches.insert(match_id, record);
         }
     }
 

@@ -275,10 +275,13 @@ pub struct PlayerRoundStatistics {
     /// The player.
     pub slot: Slot,
     /// The player's army value (R8.26) at the start of the round's battle:
-    /// the summed cost of every pack placed up to and including that round,
-    /// which is the **units** part of the player's spending, "since a pack
-    /// of an earlier round is never sold".
+    /// the summed cost of every pack the player has.
     pub army_value: u32,
+    /// **Units**: the gold the player has spent on packs up to and
+    /// including that round: "the price of every pack bought, that of a
+    /// pack sold in a later round included, so it is more than the army
+    /// value once a pack was sold".
+    pub unit_gold: u32,
     /// **Techs**: the gold the player has spent on techs up to and
     /// including that round: "the cost of every tech purchase, a level of
     /// a tech counting as a purchase, each at the cost it had when bought".

@@ -146,6 +146,12 @@ texts! {
     pub(crate) const OFFER_NO_CHOICE: TextEntry =
         entry("build.offer.no_choice", "Nothing you can choose for it");
 
+    /// Section 10.5: what a refused rotation shows in place of the hint
+    /// line.
+    pub(crate) const NO_ROOM_TO_TURN: TextEntry = entry(
+        "build.no_room_to_turn",
+        "No room to turn where they stand: try open ground, or fewer packs",
+    );
     /// A toolbar button's tooltip, with the key bound to it.
     pub(crate) const WITH_KEY: TextEntry = entry("build.with_key", "ACTION (KEY)");
 

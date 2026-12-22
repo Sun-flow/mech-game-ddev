@@ -4,6 +4,7 @@ use crate::attack::{Area, Blow, deal_damage, hit_enemies_around};
 use crate::data::{
     Tech, UnitKind, chaff_bay_offset, pack, rule_constants, scavenge_offsets, unit_stats,
 };
+use crate::ground::leave_toxic_pool;
 use crate::num::{Fx, UnitId, Vec2};
 use crate::state::{
     BattleEvent, BattleState, Death, EffectiveStats, TickFrame, Unit, confine_position,
@@ -49,7 +50,8 @@ impl Lookup {
 /// Step 8, kill effects: `frame.deaths` is processed in the order the deaths
 /// happened, a fall under Undying as a death, though its victim is alive
 /// (R21.6); effects that kill append to it, and the loop continues until the
-/// list is exhausted (R8.10: Death Throes, Expendable, Scavenge, Chaff Bay).
+/// list is exhausted (R8.10: Death Throes, Expendable, Scavenge, Chaff Bay,
+/// Toxic Swarm).
 /// A spawned unit is placed with [`crate::state::confine_position`].
 pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFrame) {
     let mut lookup = Lookup::default();
@@ -79,6 +81,8 @@ pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFram
         scavenge(state, frame, &victim, &death, &mut lookup);
         // 4. Chaff Bay.
         chaff_bay(state, frame, &victim, &mut lookup);
+        // 5. Toxic Swarm.
+        leave_toxic_pool(state, &victim);
     }
     // The frame's grid is left holding every living unit, the new ones too.
     lookup.refresh(state, frame);
@@ -723,6 +727,21 @@ mod tests {
             haste_ticks: 0,
             bulk_used: false,
             bulk_ticks: 0,
+            elusive: 0,
+            shrouded: false,
+            attacked: false,
+            shield_hp: Fx::ZERO,
+            unhit_ticks: 0,
+            armour_lost: Fx::ZERO,
+            mark_ticks: 0,
+            mark_pct: 0,
+            chill: 0,
+            chill_ticks: 0,
+            chill_immune: 0,
+            toxic_stand: 0,
+            blows: 0,
+            route_left: 0,
+            route_offset: Vec2::ZERO,
         };
         assert_eq!(of(&state, SPAWN_1), chaff_at(SPAWN_1, point(510, 500)));
         assert_eq!(of(&state, SPAWN_2), chaff_at(SPAWN_2, point(490, 500)));

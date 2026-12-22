@@ -8,11 +8,13 @@ use history::{History, Step};
 
 #[cfg(test)]
 mod card_tests;
+#[cfg(test)]
+mod deployment_tests;
 mod drop;
 pub(super) mod edits;
 mod history;
 #[cfg(test)]
-mod sell_tests;
+mod refund_tests;
 #[cfg(test)]
 pub(super) mod test_support;
 #[cfg(test)]
@@ -72,6 +74,19 @@ impl DraftPlan {
     /// has not been undone. The Build screen disables Undo otherwise.
     pub fn can_undo(&self) -> bool {
         self.history.can_undo()
+    }
+
+    /// R20.24: the packs the player can still sell this build phase, those
+    /// sold that were bought in it counted too.
+    pub fn sells_left(&self, state: &MatchState) -> u32 {
+        let own_sold = self.history.own_sold();
+        edits::sells_left(state, self.slot, &self.plan, own_sold).unwrap_or(0)
+    }
+
+    /// R20.23: the packs of earlier rounds the player can still move this
+    /// build phase, besides those they moved already.
+    pub fn moves_left(&self, state: &MatchState) -> u32 {
+        edits::moves_left(state, self.slot, &self.plan)
     }
 
     /// Applies one edit, or refuses it and changes nothing. `state` is the

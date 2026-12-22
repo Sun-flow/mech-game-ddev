@@ -162,13 +162,29 @@ fn scenario_shows(name: &str, wanted: impl Fn(&BattleEvent) -> bool) -> bool {
     result.events.iter().any(|(_, event)| wanted(event))
 }
 
+/// Whether a Scout dodges by Evasion alone in the golden scenario `name`,
+/// whose Scouts' owner has Elusive too: the same battle is run with Elusive
+/// taken away, so only an Evasion roll can dodge (R21.8).
+fn evasion_alone_dodges_in(name: &str) -> bool {
+    let scenario = scenario::build(name).unwrap_or_else(|| panic!("no scenario {name}"));
+    let mut state = scenario.state;
+    for player in &mut state.players {
+        let techs = &mut player.techs[UnitKind::Scout as usize];
+        techs.0[Tech::Elusive as usize - 1] = 0;
+    }
+    let result = run(state, scenario.ticks);
+    let mut events = result.events.iter();
+    events.any(|(_, event)| matches!(event, BattleEvent::Dodged { .. }))
+}
+
 /// Section 13.8, "every tech in use": the behaviour techs whose effect shows
 /// as its own event do happen in the golden scenarios of their kind.
 #[test]
 fn the_tech_scenarios_set_the_behaviour_techs_off() {
+    assert!(evasion_alone_dodges_in("techs-scout"), "Evasion");
     assert!(
         scenario_shows("techs-scout", |e| matches!(e, BattleEvent::Dodged { .. })),
-        "Evasion"
+        "Evasion and Elusive"
     );
     assert!(
         scenario_shows("techs-interceptor", |e| matches!(
