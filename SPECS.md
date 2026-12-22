@@ -1388,7 +1388,11 @@ Geometry follows section 6.2 exactly.
   It retraces the player's own edits backwards, so each step returns the plan to a state it was in and an Undo is never refused; it reaches back to the first edit of the build phase and never into an earlier one (Q143).
   An undone sale puts the pack back where it stood, with its ID and its place in the purchase order, and takes its cost again.
   An undone sale of a tech, or an undone taking back of a level, puts the entry back at its place in the order, with the costs as they were.
-  Rotating keeps the centre, moved the least distance needed to keep the box inside the deploy zone, and is not applied if the result would overlap.
+  Rotating one pack keeps the centre, moved the least distance needed to keep the box inside the deploy zone, and is not applied if the result would overlap.
+  Rotating several packs together turns them as one block (treemom: "turn the group as a block"; brief B0.22, A230): with (ox, oy) the centre of the box around all their boxes, a pack at (ox + dx, oy + dy) goes to (ox - dy, oy + dx), a quarter turn clockwise on the screen, and its own `rotated` is reversed; then all of them move by one offset, the least that keeps every box inside the deploy zone.
+  The rotation is not applied to any of them if the block does not fit in the zone or one of its boxes would overlap a pack outside the block or a wall.
+  Four turns bring a block back to where it stood, unless the zone's edge moved it.
+  Example: three rotated packs of Chaff (35 x 72.5) with centres (305, 1,260), (360, 1,260) and (415, 1,260) turn about (360, 1,260) into packs not rotated at (360, 1,205), (360, 1,260) and (360, 1,315).
 - **R8.26 Army value.** A player's army value is the summed cost of all their placed packs, this round's packs in the draft plan included (Q140).
   It is shown, not used by any rule.
 - **R8.27 Armies persist.** Every pack a player has placed takes part in every later battle: at the start of each battle all its units are created again at full strength, with the player's current techs.
@@ -2043,7 +2047,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 | Select one pack | left click it | `build.next_pack` and `build.previous_pack` step through the local player's packs in purchase order, then the other players' packs by slot and purchase order |
 | Select several (UN16) | drag a box over them with the left button, as on a desktop: every own pack of this round whose centre is inside the box is selected, and the selection's movable packs are grabbed at once (A123); Shift adds to the selection | hold Shift while cycling to extend the selection |
 | Move | drag a selected pack; all selected packs move together. Dragging a pack of this round that is not selected selects it first. Or grab them: click a pack that is already selected (so a double click on a pack that is not selected selects it, then grabs it), or select with the drag box; the grabbed packs follow the cursor and the next click places them (A123) | with the setting "Arrow keys move packs" on (section 12.11), arrow keys move the selection by 10 (by 1 with Shift; Q148) |
-| Rotate | toolbar; a middle click while packs are grabbed, or dragged with the left button held, turns them (brief B0.22) | `build.rotate`: each selected pack |
+| Rotate | toolbar; a middle click while packs are grabbed, or dragged with the left button held, turns them (brief B0.22) | `build.rotate`: the selected packs, several as one block (A230) |
 | Sell | toolbar | `build.sell`: each selected pack of this round |
 | Undo | toolbar | `build.undo` |
 | Grid | toolbar | `build.toggle_grid`; while the grid is shown, dragging snaps to multiples of 10 |
@@ -2059,7 +2063,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 
 A move or rotation that would make the plan invalid (R8.25) is not applied; while a drag is over such a spot the dragged packs are drawn in the warning colour with a cross (A93).
 With several packs selected, a move, a rotation or a sale applies to all of them or to none, and the whole action is one step for Undo (Q78).
-Packs turn about their own centres, where the plan has them, so packs standing close side by side can refuse to turn together, three packs of Chaff as they are bought among them; a refused rotation shows "No room to turn: move the packs apart first" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons (P61.18).
+Several packs turn together as one block about the centre of the group (R8.25, A230), where the plan has them; a refused rotation shows "No room to turn: try open ground, or fewer packs" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
 Move, rotate and sell act only on the selected packs that are the local player's own packs of this round and leave any other selected pack alone.
 Selling the last pack of a kind keeps the kind's techs, those bought this round included (R8.25; Q151).
 While a tile or Level up of the info box has the keyboard focus, `build.sell` acts on it and not on the selected packs: it sells the tile's last level bought this build phase, or takes back the pack's last level bought in it, and with nothing there to sell it does nothing (A195).
