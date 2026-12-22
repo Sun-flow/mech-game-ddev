@@ -126,6 +126,8 @@ pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit
         haste_ticks: 0,
         bulk_used: false,
         bulk_ticks: 0,
+        elusive: 0,
+        shrouded: false,
         attacked: false,
         shield_hp: Fx::ZERO,
         unhit_ticks: 0,

@@ -695,6 +695,43 @@ fn p67_2_a_shot_a_barrier_absorbs_does_not_reach_the_unit() {
 }
 
 #[test]
+fn r20_21_a_dodged_blow_spends_the_first_attack_and_keeps_the_scouts_quiet_time() {
+    // A shrouded Scout dodges a Bruiser's blow (R21.8): no damage reaches its
+    // shield or its HP, and the Bruiser's first attack is spent (P67.3).
+    let mut bruiser = unit(OURS, UnitKind::Bruiser, point(500, 500));
+    bruiser.target = UnitId(FOE);
+    let mut scout = unit(FOE, UnitKind::Scout, point(500, 530));
+    scout.shrouded = true;
+    scout.shield_hp = whole(10);
+    scout.unhit_ticks = 50;
+    let mut state = battle(Vec::new(), vec![bruiser, scout]);
+    give_cards(&mut state, 0, &[Card::OpeningVolley]);
+    give_techs(&mut state, 1, UnitKind::Scout, &[Tech::Elusive]);
+    let hp = of(&state, FOE).hp;
+    attack_now(&mut state);
+    assert!(of(&state, OURS).attacked);
+    let scout = of(&state, FOE);
+    assert!(!scout.shrouded);
+    assert_eq!(scout.shield_hp, whole(10));
+    assert_eq!(scout.unhit_ticks, 50);
+    assert_eq!(scout.hp, hp);
+}
+
+#[test]
+fn r8_11_field_repairs_and_regeneration_both_heal_in_one_tick() {
+    // A Sentinel of 2,200 maximum HP: 22 from the card and 44 from the tech.
+    let mut state = holder(UnitKind::Sentinel, &[Card::FieldRepairs]);
+    give_techs(&mut state, 0, UnitKind::Sentinel, &[Tech::Regeneration]);
+    set(&mut state, |sentinel| {
+        sentinel.hp = whole(100);
+        sentinel.unhit_ticks = 89;
+    });
+    state.tick = 15;
+    timers(&mut state, 1);
+    assert_eq!(of(&state, OURS).hp, whole(166));
+}
+
+#[test]
 fn r20_21_a_dead_unit_and_an_intangible_one_and_the_ticks_without_damage() {
     let mut state = damaged_sentinel();
     set(&mut state, |sentinel| {

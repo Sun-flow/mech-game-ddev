@@ -104,9 +104,19 @@ pub struct RuleConstants {
     pub unstoppable_below: Ratio,
     /// Unstoppable: the speed multiplier: 6/5.
     pub unstoppable_speed: Ratio,
-    /// Evasion: the chance out of 16,777,216: 4,194,304, which is 25%
-    /// (R8.8, R6.25).
-    pub evasion_chance: u32,
+    /// Evasion: the points of chance, of 100, that a Scout dodges a shot:
+    /// 25 (R21.8).
+    pub evasion_chance: u8,
+    /// Elusive: the points of chance, of 100, that each stack adds: 2
+    /// (R21.8, A216).
+    pub elusive_chance_per_stack: u8,
+    /// Elusive: the stacks at which the Scout becomes shrouded: 7 (R21.7).
+    pub elusive_stacks_to_shroud: u8,
+    /// Regeneration: it heals in each tick that is a multiple of this: 15
+    /// (R21.11, A216).
+    pub regeneration_ticks: u32,
+    /// Regeneration: the fraction of maximum HP healed each time: 2/100.
+    pub regeneration: Ratio,
     /// Reflective Barrier: the fraction of the projectile's damage returned:
     /// 3/20 (R8.9).
     pub reflective_barrier: Ratio,
@@ -295,7 +305,11 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     berserker_rage: ratio(3, 2),
     unstoppable_below: ratio(1, 2),
     unstoppable_speed: ratio(6, 5),
-    evasion_chance: 4_194_304,
+    evasion_chance: 25,
+    elusive_chance_per_stack: 2,
+    elusive_stacks_to_shroud: 7,
+    regeneration_ticks: 15,
+    regeneration: ratio(2, 100),
     reflective_barrier: ratio(3, 20),
     interception_chance_step: 20,
     interception_chance_floor: 20,
@@ -440,7 +454,11 @@ mod tests {
         assert_eq!(constants.berserker_rage, ratio(3, 2));
         assert_eq!(constants.unstoppable_below, ratio(1, 2));
         assert_eq!(constants.unstoppable_speed, ratio(6, 5));
-        assert_eq!(constants.evasion_chance, 4_194_304);
+        assert_eq!(constants.evasion_chance, 25);
+        assert_eq!(constants.elusive_chance_per_stack, 2);
+        assert_eq!(constants.elusive_stacks_to_shroud, 7);
+        assert_eq!(constants.regeneration_ticks, 15);
+        assert_eq!(constants.regeneration, ratio(2, 100));
         assert_eq!(constants.reflective_barrier, ratio(3, 20));
         assert_eq!(constants.interception_chance_step, 20);
         assert_eq!(constants.interception_chance_floor, 20);
@@ -505,11 +523,6 @@ mod tests {
         assert_eq!(constants.xp_given_per_tier, 360);
         assert_eq!(constants.xp_threshold_per_tier, 720);
         assert_eq!(constants.xp_assist_share, ratio(1, 2));
-    }
-
-    #[test]
-    fn evasion_is_a_quarter_of_two_to_the_24th() {
-        assert_eq!(rule_constants().evasion_chance * 4, 16_777_216);
     }
 
     #[test]

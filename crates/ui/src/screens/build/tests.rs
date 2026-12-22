@@ -2139,7 +2139,7 @@ fn un15_the_info_box_of_an_own_pack() {
 }
 
 /// Section 10.5, "Contents" 5: seven tiles fill a row of the box, and the
-/// row wraps after seven. No kind has more than seven techs today, so the
+/// row wraps after seven, as it does for the kinds with nine techs. The
 /// geometry is checked on the numbers.
 #[test]
 fn section_10_5_seven_tiles_fill_a_row() {
