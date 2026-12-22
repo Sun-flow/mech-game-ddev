@@ -85,12 +85,14 @@ On 2026-12-22 treemom split what the game called selling:
 
 > sell can sell units placed this round, too, but it would consume the turn's sell (intended to allow players to sell drops, they just have to spend their sell on the drop). Recall can change into a card called "recycler", which allows a player 2 extra sells a turn. this should probably be in the 100-200 tier.
 
-So: "Refund" (first written as "Take back", which she found clunky) undoes one purchase of this build phase, without a limit; "Sell" is a power with a set number of uses a round, on any pack of the player's; Recycler replaces Recall.
+So: "Refund" (her choice of name; "Take back" was "clunky wording") undoes one purchase of this build phase, without a limit; "Sell" is a power with a set number of uses a round, on any pack of the player's; Recycler replaces Recall.
 This renames the selling of section 18 (a tech, a level) and of R8.25 to refunding; package 69 builds the rule and package 71 the screens.
 
 ## Open questions
 
-Q449 and Q452, in [open-questions/reinforcement-cards.md](../open-questions/reinforcement-cards.md): the first round of Standardized Manufacturing, and whether a round has 1 or 2 sells and what Recycler costs.
+Q452, in [open-questions/reinforcement-cards.md](../open-questions/reinforcement-cards.md): whether a round has 1 or 2 sells and what Recycler costs.
+Q449 she answered on 2026-12-22: "Standardized can go on round 5."
+The name "Refund" is her choice of the same day.
 
 ## Related
 

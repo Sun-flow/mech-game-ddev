@@ -14,3 +14,4 @@
 | Q448 | Veteran's cost? | Three quarters of the pack's cost for each pack of the kind. | [note](../decisions/2026-12-21-reinforcement-cards.md) |
 | Q450 | Do Surplus Stock and Bulk Order fit the rule for economy cards? | The rule is a break-even after about 2.5 rounds: in the second round for a low yield, the third for a high one. Both keep their numbers. | [note](../decisions/2026-12-21-reinforcement-cards.md) |
 | Q451 | Should Corrosive Darts differ from Rending Blades? | No, both are kept. | [note](../decisions/2026-12-21-reinforcement-cards.md) |
+| Q449 | Standardized Manufacturing costs 400, above the top cost step. When is it first offered? | Round 5. | [note](../decisions/2026-12-21-reinforcement-cards.md) |

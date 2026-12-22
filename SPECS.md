@@ -5418,7 +5418,7 @@ Until a package has done so, this section is the law for what it changes, and th
 **First numbers.** Every number of a card (its cost, its first round, its effect) is a first number from arithmetic against the prices of section 12, not a measurement.
 Package 72 measures them with `mech-harness balance` before the milestone is released, and a change to one is a change to this section, proposed to treemom like any other (`context/balance/README.md`).
 
-**Readings for treemom to confirm.** Where the proposal left a point open, this section says "our reading" or names the question she answered (Q439 to Q451, A210); Q449 and Q452 are still open and hold their defaults.
+**Readings for treemom to confirm.** Where the proposal left a point open, this section says "our reading" or names the question she answered (Q439 to Q451, A210); Q452 is still open and holds its default.
 
 ### 20.1 The offer
 
@@ -5508,7 +5508,7 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
 
 - **R20.12 Cost steps (A202).** treemom: "Each card can have an associated cost to it based on its strength and impact, and stronger cards can be offered later in the game. some cards should be free".
   A card's cost is free, 50, 100, 200 or 300 gold, and its first round is 2 for a free card or one of 50, 3 for 100, 5 for 200 and 7 for 300, unless its row gives another.
-  Standardized Manufacturing costs 400, treemom's number, with first round 5 (Q449).
+  Standardized Manufacturing costs 400, treemom's number, with first round 5 (Q449, her answer).
 - **R20.13 Cards that pay every round (A207).** treemom: "these cards shouldn't pay themselves off for 2-3 full rounds".
   A card that gives gold or lowers a price for the rest of the match costs about two and a half rounds of what it yields, is never free, and has first round 3 whatever its cost; Standardized Manufacturing is the exception (R20.12).
   A change to an economy card's numbers keeps to this.
