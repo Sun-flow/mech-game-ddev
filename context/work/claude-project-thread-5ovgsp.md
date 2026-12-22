@@ -1,8 +1,8 @@
 # Package 67: the kind upgrade and army-wide cards in battle
 
 - Branch: `claude/project-thread-5ovgsp`. PR: not opened yet.
-- State: claimed; nothing built.
-- Next action: move R20.19, R20.21 and R20.22 of `SPECS.md` 20.7 into sections 6.5, 6.6, 8.1 and 8.5, then the code in `crates/sim`.
+- State: the shared base (the cards held in the header, the unit fields) is built and pushed; the rules of 20.7 are moved into the main sections; `P67.md` holds the readings.
+- Next action: the code in `crates/sim`: the stat changes of R20.19, then the six rules of R20.21, `cards-1`, a second reading, the gate.
 - Sim: yes
 - Numbers: none
 - Tried and ruled out: nothing.
