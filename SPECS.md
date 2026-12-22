@@ -2325,9 +2325,9 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   A pack with neither line has no label.
   The label shows while planning and after Lock in, for every player's packs; the Battle screen draws none of it.
 - The timer alert of section 10.1 (UI24), over the arena view and under the info box, while the build timer shows 0:15 or less, the setting "Timer alert" is on and the plan is not locked in.
-- A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in, at the right end.
+- A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Refund, each with its key in the tooltip; a hint line; Lock in, at the right end.
   While the grid is shown, Grid looks pressed in and carries the tick of section 10.1 (Q128, Q294).
-  The hint line is one line of small muted text between Sell and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
+  The hint line is one line of small muted text between Refund and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: refund · X: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
   An action with no key keeps its place, with "unbound" where the key would be, as "unbound: rotate", and so does its tooltip (Q125).
   It is cut at the end, never wrapped, where the toolbar is too narrow (A99).
 - The info box (UI16, A153; the selected-pack panel of UI4 until package 50), shown only while a pack is selected.
@@ -2372,7 +2372,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
        Hovering or focusing a tile opens a card to the left of the box with the tech's name and next level, as "High-Caliber II" (a tech with one level shows its name alone), that level's effect text and its cost, or, once no further level can be bought, the level reached, its effect text and "Owned" with the tick of section 10.1 (Q294).
        The effect text of a level 1 is the tech's text of section 12.3; that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1, in the same words, as "Attack range +20.".
        A click, or Enter, buys the next level; a tile the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
-       - **Bought this round (A195).** A tile of an own pack with a level bought this build phase carries a small dot in the success colour in its upper right corner, and while planning its card ends with the line "Bought this round. Right click to sell: +N gold", N being what the sale gives back (R8.25).
+       - **Bought this round (A195).** A tile of an own pack with a level bought this build phase carries a small dot in the success colour in its upper right corner, and while planning its card ends with the line "Bought this round. Right click to refund: +N gold", N being what the refund gives back (R8.25).
          A right click on the tile sells that level; with nothing to sell it does nothing.
          A tile faded for want of gold sells all the same, and shows the dot unfaded and the line: fading speaks of buying only (P56.2).
          The tile of every own pack of the kind carries the dot and sells, since a tech belongs to the kind; another player's pack shows neither (P56.3).
@@ -2392,7 +2392,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   Focus stays on the shop item.
   There is no placement ghost and no placing with Shift (Q136).
 - Selection: one pack or several.
-  Any pack on the field can be selected to inspect it, another player's included; only the local player's packs of this round can be moved, rotated or sold.
+  Any pack on the field can be selected to inspect it, another player's included; only the local player's packs of this round can be moved and rotated, or one of an earlier round with a move (R20.23).
   A click on empty ground, or Escape, clears the selection.
 - Waiting for plans (the Reveal state): as "Locked in".
 - Cannot buy: a shop item is faded when the player lacks the gold, has bought 3 packs this round, or has no room for it in the deploy zone (R8.25); a tech tile is faded when the player lacks the gold, and Level up while the pack cannot level or the player lacks the gold.
@@ -2410,7 +2410,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
     A click or Enter on one changes nothing and shows "Locked in" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
     A tech tile's card shows its cost and effect as while planning, without a second reason.
     A tile that buys nothing while planning either, one of a tech with no further level or of another player's pack, is drawn as while planning, and a click on it shows nothing (P54.1).
-    The keys of `build.rotate`, `build.sell`, `build.undo` and `build.lock_in` do nothing and show nothing (section 12.10; P54.2).
+    The keys of `build.rotate`, `build.refund`, `build.sell_pack`, `build.undo` and `build.lock_in` do nothing and show nothing (section 12.10; P54.2).
   - **Lock in** itself reads "Locked in" and is disabled, so it is no stop; the button is as wide as the longer of its two texts needs, so nothing in the toolbar moves when it changes.
   - **The banner.** In an online match the banner reads "Waiting for the other player" (section 10.1); against the AI no waiting line is shown (Q144).
   - A plan locked in cannot be reopened.
@@ -2425,13 +2425,14 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 | Select several (UN16) | drag a box over them with the left button, as on a desktop: every own pack of this round whose centre is inside the box is selected, and the selection's movable packs are grabbed at once (A123); Shift adds to the selection | hold Shift while cycling to extend the selection |
 | Move | drag a selected pack; all selected packs move together. Dragging a pack of this round that is not selected selects it first. Or grab them: click a pack that is already selected (so a double click on a pack that is not selected selects it, then grabs it), or select with the drag box; the grabbed packs follow the cursor and the next click places them (A123) | with the setting "Arrow keys move packs" on (section 12.11), arrow keys move the selection by 10 (by 1 with Shift; Q148) |
 | Rotate | toolbar; a middle click while packs are grabbed, or dragged with the left button held, turns them (brief B0.23) | `build.rotate`: the selected packs, several as one block (A230) |
-| Sell | toolbar | `build.sell`: each selected pack of this round |
+| Refund a pack bought this round (R20.24) | toolbar; Refund in the info box; drag it back onto the shop | `build.refund`: each selected pack bought this round |
+| Sell a pack (R20.24) | Sell in the info box; or the Sell button over the field, then a click on the pack (section 20.10) | `build.sell_pack`: the selected pack; with none selected it presses or releases the button |
 | Undo | toolbar | `build.undo` |
 | Grid | toolbar | `build.toggle_grid`; while the grid is shown, dragging snaps to multiples of 10 |
 | Buy a tech, or its next level | click its tile in the info box | Tab into the info box, arrow keys to the tile, Enter |
 | Buy a level for a pack | click Level up in the info box | Tab into the info box, Enter on Level up |
-| Sell a tech level bought this build phase | right click its tile in the info box | `build.sell`, with the tile focused |
-| Take back a pack's level bought this build phase | right click Level up | `build.sell`, with Level up focused |
+| Refund a tech level bought this build phase | right click its tile in the info box | `build.refund`, with the tile focused |
+| Take back a pack's level bought this build phase | right click Level up | `build.refund`, with Level up focused |
 | Lock in | button | `build.lock_in` |
 | Camera | section 10.12 | section 10.12 |
 | Put grabbed packs back | right click, anywhere on the field (brief B0.23) | Escape |
@@ -2441,11 +2442,11 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 A move or rotation that would make the plan invalid (R8.25) is not applied; while a drag is over such a spot the dragged packs are drawn in the warning colour with a cross (A93).
 With several packs selected, a move, a rotation or a sale applies to all of them or to none, and the whole action is one step for Undo (Q78).
 Several packs turn together as one block about the centre of the group (R8.25, A230); packs that are grabbed or dragged turn where the plan has them, so there must be room there and not under the cursor; a refused rotation shows "No room to turn where they stand: try open ground, or fewer packs" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
-Move, rotate and sell act only on the selected packs that are the local player's own packs of this round and leave any other selected pack alone.
+Move and rotate act only on the selected packs that are the local player's own packs of this round, and on those of earlier rounds while a move is left or that were moved already (R20.23); refund acts only on those bought this round; each leaves any other selected pack alone.
 Selling the last pack of a kind keeps the kind's techs, those bought this round included (R8.25; Q151).
-While a tile or Level up of the info box has the keyboard focus, `build.sell` acts on it and not on the selected packs: it sells the tile's last level bought this build phase, or takes back the pack's last level bought in it, and with nothing there to sell it does nothing (A195).
-The key is the tile's or Level up's only while the focus ring shows there (section 10.1): a mouse click that buys from a tile leaves `build.sell` with the selected packs, until a key moves or shows the focus (P56.4).
-The toolbar's Sell button always sells the selected packs.
+While a tile or Level up of the info box has the keyboard focus, `build.refund` acts on it and not on the selected packs: it refunds the tile's last level bought this build phase, or takes back the pack's last level bought in it, and with nothing there to refund it does nothing (A195).
+The key is the tile's or Level up's only while the focus ring shows there (section 10.1): a mouse click that buys from a tile leaves `build.refund` with the selected packs, until a key moves or shows the focus (P56.4).
+The toolbar's Refund button always refunds the selected packs.
 A sale of a tech and a level taken back are each one step for Undo.
 The right button over the info box never pans the camera (section 10.12).
 Undo retraces the edits of this build phase and is never refused; it is disabled only while no edit of the phase is left to undo (R8.25; Q143).
@@ -3588,7 +3589,8 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `camera.recentre` | Space; none (Q156) | Build, Battle, Result |
 | `camera.reset_rotation` | End; none | Build, Battle, Result |
 | `build.rotate` | R; none | Build |
-| `build.sell` | Z; none (Q159) | Build; on a focused tile or Level up of the info box it sells that purchase (section 10.5) |
+| `build.refund` | Z; none (Q159) | Build; on a focused tile or Level up of the info box it refunds that purchase (section 10.5). A settings file that names it `build.sell`, as it was called until package 71, is read as naming it |
+| `build.sell_pack` | X; none (P71.6) | Build: it sells the selected pack, or presses the Sell button over the field (section 20.10) |
 | `build.undo` | Ctrl+Z; none | Build |
 | `build.toggle_grid` | G; none | Build, also after Lock in |
 | `build.next_pack`, `build.previous_pack` | . and ,; none | Build, also after Lock in |
@@ -6450,7 +6452,14 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
     - In a small window (section 10.13) the cards stand two by two, the panel leaves the lowest part of the field free and scrolls inside, and while a card waits only that card and its question show.
       The panel also ends above the info box where it can; where the window is too low for both, the info box is not drawn until the panel folds.
 - **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved and sold like a pack of this round.
+  The mark is the icon of the category Unit drops, an arrow onto a line, in the success colour before the name in the pack's label; it shows also where the name does not, and goes with the round.
 - **The board as the draft leaves it.** Wherever the Build screen shows or counts the player's packs, it counts them with the draft's `sells` and `moves` made (R20.23, R20.24): on the field, for the first targets of R17.16, in the army value (R8.26), and in the packs bought, whose limit is the player's packs per round (R20.20).
+  Our readings (P71.11):
+  - Prices are the player's own (R20.16): on the shop's items and in its stat block, on Level up and on the tiles; an item's stat block shows the stats after cards of a pack as it would arrive, so at level 2 with Elite held.
+  - The info box and the labels show a pack at the level the plan leaves it, a level given by the card taken included.
+  - The outline and tint of a pack that can be moved show on the packs of this round and on those of earlier rounds the draft has moved, not on every pack that a move left could still move, so the round's own packs stay told apart.
+  - A move or a turn of more earlier packs than there are moves left is refused with "Not enough moves left this round"; a sale with no sell left with "No sell left this round".
+  - A drag box still selects the packs of this round only.
 - **Refund and Sell.** The info box of a pack, a tech or a level bought this round has "Refund · N" where it had Sell, with what was paid, and `build.sell` becomes `build.refund`.
   Dragging a pack bought this round back onto the shop refunds it too.
   The info box of any pack of the player's has "Sell · N" with its `paid` while a sell is left, and the top bar shows the sells left as "Sell 1/1"; with none left the button is faded and says why when tried.
