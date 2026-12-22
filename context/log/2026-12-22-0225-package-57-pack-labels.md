@@ -1,7 +1,7 @@
 # Package 57: the pack's label in two lines, with tech tiles, without the round, and the Pack names setting
 
 - Date and who: 2026-12-22, an agent session for treemom; written at medium effort and read by a second, lower-tier model at high effort
-- PR and branch: the pull request of branch `claude/project-thread-33g5cb`
+- PR and branch: [pull request 176](https://github.com/Sun-flow/mech-game-ddev/pull/176), `claude/project-thread-33g5cb`
 - Input: `SPECS.md` section 18.13, package 57 (section 18.5, R18.6 to R18.8, and the key `pack_names` of section 18.11; decision A196), after treemom's "begin implementation" for packages 54 to 61 in the project thread on 2026-12-22.
 - Changed:
   - `SPECS.md`, in commits before the code: the label moved from section 18.5 into section 10.5 ("The level line", "The tech line", "Pack names"), the setting into sections 10.9 and 12.11; the label's raise over one it covers (P57.1).
