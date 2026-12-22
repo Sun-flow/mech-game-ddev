@@ -608,8 +608,8 @@ The steps run in this order; the rule for each is in section 8.
    This is the only place the end is tested, so every battle runs at least one tick, also when one side has no units.
 
 A unit that dies in steps 4 to 8 has `alive = 0` from that moment: it can no longer be damaged, targeted or healed.
-A Berserker that falls under Undying (R21.6) does not die: it stays alive, reviving, and its fall joins the death list.
 The exception is step 6, where the list of attackers is fixed before the first attack, so that two units that kill each other in the same tick both land their blow whatever their IDs (R8.11).
+A Berserker that falls under Undying (R21.6) does not die: it stays alive, reviving, and its fall joins the death list.
 
 **The hook (Q293).** `step_with(state, frame, after)` is the same procedure, and calls `after` with the name of a part of the tick each time that part has finished: step 1 (with the emptying of the tick's working memory before it), the rebuild of the uniform grid before step 2 (R8.4), step 2, step 3, the rebuild of the grid after step 3, and steps 4 to 9, each on its own: eleven calls, in that order, in every tick.
 `after` is given the part's name and nothing else, so it can neither read nor change the state.
@@ -1066,6 +1066,7 @@ Geometry follows section 6.2 exactly.
   A frozen unit (R17.20) chooses its target as any other.
 - **Intangible units (R21.1).** An intangible unit is no unit of S in step 1 and no candidate in step 3; a target that is intangible counts as not alive in steps 2 and 3, and so does a `label` that names one in step 4.
   An intangible unit chooses its own target as any other, and so does a reviving one (R21.6), which is frozen.
+  It stays a living unit for everything else: it counts for the end of the battle (R8.15), the separation of R8.4 moves it and others round it, it can be healed, and its own barrier still absorbs; but while a unit is reviving nothing changes its HP except the rise of R21.6.
 - **R17.16 First targets (A153).** `sim` gives a function that takes what R8.14 takes and returns, for every unit, the target it holds after step 2 of the first tick (R8.3), without advancing the battle; it draws no random number.
   The Build screen calls it with the packs it shows: every player's packs of earlier rounds, with the techs and levels they had in the last battle, and the local player's draft plan with their techs and levels as they stand (section 10.5).
   It is worked out again after an edit of the draft plan, at most once a frame.
@@ -1298,7 +1299,7 @@ Geometry follows section 6.2 exactly.
 - **The last tick counts (treemom: "2s of ground time would cause the 1s freeze at the end, as the final tick should still reach the frozen status").** A ground with `ticks_left` = n is seen by step 4 in exactly n ticks, the last of them the tick at whose end it is removed, so a unit that stands on it for its whole time has its counters raised n times.
   A count that needs as many ticks as the ground lasts is therefore reached on the ground's last tick: a burning ground of 60 ticks deals its fourth 20 on that tick, and a freeze that needed 60 ticks of standing would begin on it.
   `frozen_ticks` and its count-down do not need the ground, so a freeze that begins on a ground's last tick runs its full time after the ground is gone.
-- **R17.20 Frozen.** A unit whose `frozen_ticks` is above 0, and a reviving unit whatever its `frozen_ticks` (R21.6), does not move in step 3 (separation and walls still move it; R8.4), is not in the list of attackers of R8.11, launches no canister and intercepts no rocket (R8.7); its timers run, it can be targeted and damaged, and its barrier still absorbs.
+- **R17.20 Frozen.** A unit whose `frozen_ticks` is above 0, and a reviving unit whatever its `frozen_ticks` (R21.6), does not move in step 3 (separation and walls still move it; R8.4), is not in the list of attackers of R8.11, launches no canister and intercepts no rocket (R8.7); its timers run, its barrier still absorbs, and it can be targeted and damaged unless it is intangible, as a reviving unit is (R21.1).
 - **R17.21 Damage to one's own side.** When a unit takes ground damage from a unit of its own team, itself included, the amount removed counts for the victim's `damage_soaked` only: the Seeder's `damage_dealt` and `kills` do not change, it is not added to the victim's `damagers`, and a death by it gives no experience to anyone (R17.8, with w = 0) and is not an enemy's kill for Scavenge.
   Such a death still joins the tick's death list with the Seeder as its killer, so the victim's own Death Throes and Expendable follow (R8.10).
   Ground damage to an enemy counts as any damage does.
