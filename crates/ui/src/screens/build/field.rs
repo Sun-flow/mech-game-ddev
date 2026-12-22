@@ -5,9 +5,9 @@
 //! into moves of the selected packs (Q148); and it draws what the world's
 //! drawing does not: the labels above the packs and the selection box.
 
-use camera::{Camera, ScreenPoint, ViewRect, WorldPoint};
 use std::sync::Arc;
 
+use camera::{Camera, ScreenPoint, ViewRect, WorldPoint};
 use egui::{
     Align2, Color32, EventFilter, FontId, Galley, Id, Key, Painter, PointerButton, Pos2, Rect,
     Response, Role, Sense, Stroke, StrokeKind, TextStyle, Ui, WidgetInfo,
@@ -667,7 +667,7 @@ const TECH_TILE: f32 = 14.0;
 const TECH_TILE_SPACE: f32 = 2.0;
 const TECH_LINE_SPACE: f32 = 3.0;
 const TECH_ICON: f32 = 12.0;
-const TECH_LETTERS: f32 = 8.0;
+const TECH_LETTERS: f32 = 7.0;
 const TECH_BAR: [f32; 2] = [3.0, 1.0];
 
 /// One tile of a pack's tech line (section 10.5, A196): a tech the pack's
@@ -756,8 +756,9 @@ pub(super) fn label_size(level_line: f32, row: f32, tiles: usize) -> egui::Vec2 
 /// packs being dragged carry their label along. Labels never overlap
 /// (A157): they are placed one by one, the dragged, selected and hovered
 /// packs' first, then the rest in the order the packs were bought, each
-/// just above its box or raised by one or two label heights to clear those
-/// already placed; one that still covers a placed label is not drawn.
+/// just above its box or raised to stand [`LABEL_RAISE`] above a placed
+/// label it would cover, at most twice; one that still covers a placed
+/// label is not drawn.
 fn paint_labels(
     ui: &Ui,
     rect: Rect,
@@ -822,17 +823,9 @@ fn paint_labels(
         if size.y <= 0.0 {
             continue;
         }
-        let spot = (0..3)
-            .map(|raise| anchor - egui::vec2(0.0, size.y * raise as f32))
-            .find(|at| {
-                let label =
-                    Rect::from_min_size(egui::pos2(at.x - size.x / 2.0, at.y - size.y), size);
-                !placed.iter().any(|other| other.intersects(label))
-            });
-        let Some(at) = spot else {
+        let Some(label) = place_label(&placed, anchor, size) else {
             continue;
         };
-        let label = Rect::from_min_size(egui::pos2(at.x - size.x / 2.0, at.y - size.y), size);
         placed.push(label);
         let mut tiles_bottom = label.bottom() - TECH_LINE_SPACE;
         if level_line > 0.0 {
@@ -856,6 +849,30 @@ fn paint_labels(
             paint_tech_mark(&painter, tile, tech);
         }
     }
+}
+
+/// How far above a placed label a label that would cover it is raised, in
+/// points (section 10.5; A157).
+const LABEL_RAISE: f32 = 1.0;
+
+/// Where a label of `size` goes among the labels `placed` (section 10.5;
+/// A157): with the middle of its lower edge at `anchor`, or, where it
+/// would cover a placed label there, raised to stand [`LABEL_RAISE`]
+/// above the label it covers, at most twice; `None` where it still covers
+/// one, and it is not drawn.
+pub(super) fn place_label(placed: &[Rect], anchor: Pos2, size: egui::Vec2) -> Option<Rect> {
+    let mut label =
+        Rect::from_min_size(egui::pos2(anchor.x - size.x / 2.0, anchor.y - size.y), size);
+    for _ in 0..2 {
+        let Some(covered) = placed.iter().find(|other| other.intersects(label)) else {
+            return Some(label);
+        };
+        label = label.translate(egui::vec2(
+            0.0,
+            covered.top() - LABEL_RAISE - label.bottom(),
+        ));
+    }
+    (!placed.iter().any(|other| other.intersects(label))).then_some(label)
 }
 
 /// Paints a label's level line in `row`: the words, then the diamonds,

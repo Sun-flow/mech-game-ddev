@@ -8,7 +8,9 @@ use session::DraftEdit;
 use session::view::{BuildStage, PhaseView, Place};
 use sim::{OwnedTech, Tech, UnitKind};
 
-use super::super::field::{TechMark, label_size, level_line_width, tech_line_width, tech_marks};
+use super::super::field::{
+    TechMark, label_size, level_line_width, place_label, tech_line_width, tech_marks,
+};
 use super::super::{Build, field_label};
 use super::{Driver, STRIKERS, click_at, match_view, on_screen, started};
 use crate::base::access::harness::{painted_shapes, painted_texts};
@@ -108,8 +110,8 @@ fn mark(tech: Tech, level: u8) -> TechMark {
 }
 
 /// Section 10.5, "The level line" (A196): "The round a pack was bought is
-/// not written in the label." Every pack's label is its name alone at
-/// level 1, and no text of the screen writes a round after a name.
+/// not written in the label." With nothing selected, every pack's label
+/// is its name alone at level 1, and the field holds no other text.
 #[test]
 fn a196_no_label_shows_the_round_a_pack_was_bought() {
     let harness = started(|_| {});
@@ -162,6 +164,12 @@ fn a196_a_tech_line_has_one_tile_for_each_tech_owned_for_the_kind() {
         [mark(first, 1), mark(last, 1)]
     );
     assert_eq!(marks_of(&driver, UnitKind::Ranger).len(), 1);
+    // Another player's tech at level 2, as the match state holds it.
+    driver.match_state.players[1].techs = vec![owned(UnitKind::Artillery, Tech::ArmourBoost); 2];
+    assert_eq!(
+        marks_of(&driver, UnitKind::Artillery),
+        [mark(Tech::ArmourBoost, 2)]
+    );
 }
 
 /// Section 10.5, "The tech line": "For the local player's packs the line
@@ -286,16 +294,42 @@ fn a196_the_size_of_a_label() {
     assert_eq!(label_size(20.0, 12.0, 2), egui::vec2(30.0, 29.0));
 }
 
+/// Section 10.5 (A157; P57.1): a label goes just above its box "or, where
+/// that would cover a label already placed, raised to stand 1 point above
+/// the label it covers, at most twice, and a label that still covers one
+/// is not drawn". A one-line label beside a two-line one clears it.
+#[test]
+fn a157_a_label_is_raised_over_the_label_it_covers() {
+    let one_line = egui::vec2(60.0, 15.0);
+    let two_lines = egui::vec2(60.0, 32.0);
+    let anchor = egui::pos2(100.0, 200.0);
+    let first = place_label(&[], anchor, two_lines).expect("nothing in its way");
+    assert_eq!(first.center_bottom(), anchor);
+    assert_eq!(first.size(), two_lines);
+    // Beside it, where the two would overlap: raised over it, 1 point clear.
+    let beside = egui::pos2(130.0, 200.0);
+    let second = place_label(&[first], beside, one_line).expect("raised once");
+    assert_eq!(second.center_bottom(), egui::pos2(130.0, first.top() - 1.0));
+    // A third is raised over the first and then over the second.
+    let third = place_label(&[first, second], beside, one_line).expect("raised twice");
+    assert_eq!(third.bottom(), second.top() - 1.0);
+    // A fourth would need a third raise, and is not drawn.
+    assert_eq!(place_label(&[first, second, third], beside, one_line), None);
+    // A label clear of the others stays just above its box.
+    let apart = egui::pos2(300.0, 200.0);
+    let fifth = place_label(&[first, second, third], apart, one_line).expect("clear");
+    assert_eq!(fifth.center_bottom(), apart);
+}
+
 /// Section 10.5, "Pack names" (Q430): with the setting off, "the name
 /// still shows for a pack while the pointer is on it, while it is
 /// selected and while it is dragged or grabbed"; the tech line stays.
 #[test]
 fn a196_with_pack_names_off_a_name_shows_for_the_hovered_and_the_selected_pack() {
     let mut harness = started(|driver| driver.fixture.settings.interface.pack_names = false);
-    let painted = words(&harness);
-    for name in NAMES {
-        assert!(!painted.iter().any(|text| text == name), "{name}");
-    }
+    // No pack is of level 6, so no level line has words: the packs with
+    // no tech have no label at all, the others their tiles alone.
+    assert_eq!(words(&harness), [""; 0]);
     assert_eq!(tech_tiles(&harness).len(), 2);
 
     // The pointer on the Strikers.
@@ -318,8 +352,9 @@ fn a196_with_pack_names_off_a_name_shows_for_the_hovered_and_the_selected_pack()
     assert!(!painted.iter().any(|text| text == "Artillery"));
 }
 
-/// Section 10.5, "Pack names": with the setting off a pack bought this
-/// round shows its name while it is dragged.
+/// Section 10.5, "Pack names" and Q135: with the setting off a pack bought
+/// this round shows its name while it is dragged (a dragged pack is also
+/// selected), and the label follows the pack.
 #[test]
 fn a196_with_pack_names_off_a_name_shows_for_the_dragged_pack() {
     let mut harness = started(|driver| {
@@ -339,14 +374,16 @@ fn a196_with_pack_names_off_a_name_shows_for_the_dragged_pack() {
     harness.run_ok();
     harness.event(Event::PointerMoved(to));
     harness.run_ok();
-    // Off the pack's old place, so that only the drag names it.
     assert!(harness.state().out.world.drag.is_some());
-    assert!(words(&harness).iter().any(|text| text == "Chaff"));
+    let dragged = painted_at(&harness, "Chaff").expect("the dragged pack's name");
+    assert!(
+        (dragged.center().x - to.x).abs() < 1.5,
+        "{dragged:?} {to:?}"
+    );
 }
 
 /// Section 10.5, "The level line" and "Pack names": with the names off, a
-/// pack of level 6 still says "Lv 6", and a pack of level 1 with no tech
-/// has no label at all.
+/// pack of level 6 still says "Lv 6" and nothing else.
 #[test]
 fn a196_with_pack_names_off_the_level_still_shows() {
     let harness = started(|driver| {
@@ -358,8 +395,7 @@ fn a196_with_pack_names_off_the_level_still_shows() {
         );
     });
     let painted = words(&harness);
-    assert!(painted.iter().any(|text| text == "Lv 6"), "{painted:?}");
-    assert!(!painted.iter().any(|text| text.contains("Strikers")));
+    assert_eq!(painted, ["Lv 6"]);
 }
 
 /// Section 10.5: "The label shows while planning and after Lock in, for

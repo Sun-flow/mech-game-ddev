@@ -3495,7 +3495,7 @@ fn level_mark_of(
     build.level_mark(pack)
 }
 
-/// Section 10.5, "Level marks" (A188): a pack's label carries one diamond
+/// Section 10.5, "The level line" (A188): a pack's label carries one diamond
 /// for each level from level 2 to 5, any player's pack; from level 6 it
 /// says "Lv N" instead, and at level 1 it carries nothing.
 #[test]
@@ -3519,7 +3519,7 @@ fn a188_a_packs_label_carries_its_level() {
     );
 }
 
-/// Section 10.5, "Level marks" (A188): the label of an own pack that can
+/// Section 10.5, "The level line" (A188): the label of an own pack that can
 /// level (R17.10: 1,440 for Strikers at level 1) ends in the level-up
 /// arrow while the player plans, whatever their gold; not once the plan is
 /// locked in, and never on another player's pack.
@@ -3539,7 +3539,7 @@ fn a188_the_label_of_an_own_pack_that_can_level_carries_the_arrow() {
     assert!(!mark(&state, BuildStage::Planning, UnitKind::Artillery).can_level);
 }
 
-/// Section 10.5, "Level marks" (A188; Q139): an own pack's label counts
+/// Section 10.5, "The level line" (A188; Q139): an own pack's label counts
 /// the levels bought this round: with the experience of one level, buying
 /// it leaves level 2 and no arrow; with that of two (1,440 and 5,760), the
 /// arrow stays after the first.
