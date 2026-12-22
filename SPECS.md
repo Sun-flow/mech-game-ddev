@@ -4680,8 +4680,6 @@ It is written from her answers to Q426 to Q438 of 2026-12-21 (A192 to A201), eac
 **How this section meets the rest of the spec.** As in section 17: sections 4 to 13 describe the game as it is built, and each package of section 18.13 moves the rules and numbers it builds from this section into the sections they belong to, in its own pull request, in a commit before its code.
 Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
 
-AC111 stays in section 18.12.
-
 **What is not here.** Two items of her list, the level-up arrow and the level diamonds that did not show in 0.6.0, were repaired ahead of this milestone and released as 0.6.1 (A188, A189).
 Section 18.5 builds on that label.
 
@@ -4828,6 +4826,7 @@ The label above a pack's box on the Build screen (section 10.5; A99, A157, A188)
 ### 18.6 What a stat means
 
 **Moved by package 58.** R18.9 now lives in section 10.5: the card of a stat's cell in item 3 of the info box's contents, with the readings package 58 made while building it (P58.1, P58.2), the twelve texts in the table "What a stat means", and the shop's stat block without cards; the Units guide's cards and its group "What the stats mean" are in section 10.15; where this section and those differ, they hold.
+AC111 stays in section 18.12.
 
 treemom: "hovering over a stat in a card should show text indicating what the stat is (damage, attack speed, HP, armor [with explanation]".
 

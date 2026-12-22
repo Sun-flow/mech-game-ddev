@@ -496,12 +496,13 @@ fn one_pack(
             _ => {}
         }
     }
-    if let Some(stat) = meant {
-        // To the left of the box, its top level with the top of the stats.
-        let at = egui::pos2(inner.left() - MARGIN - ITEM_SPACING_POINTS, y);
-        stat_card(ui.ctx(), Align2::RIGHT_TOP, at, stat);
-    }
     y += STAT_ROW * one.stats.len().div_ceil(STAT_COLUMNS) as f32;
+    if let Some(stat) = meant {
+        // To the left of the box, its foot level with the foot of the
+        // stats, clear of a tile's card at the box's foot (P58.1).
+        let at = egui::pos2(inner.left() - MARGIN - ITEM_SPACING_POINTS, y);
+        stat_card(ui.ctx(), Align2::RIGHT_BOTTOM, at, stat);
+    }
     line(ui, inner, &mut y);
 
     // 4. Damage and kills, last round and whole match.
@@ -923,7 +924,8 @@ type StatRow = (
 pub(crate) struct StatLine {
     /// Which stat, for its icon.
     pub(crate) stat: Stat,
-    /// Its name: the icon's tooltip and label, and the guide's word.
+    /// Its name: the icon's label (DPS's is written in full), and the
+    /// guide's word.
     pub(crate) name: &'static str,
     /// The effective value.
     pub(crate) value: String,

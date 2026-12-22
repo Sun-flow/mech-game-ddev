@@ -5,7 +5,7 @@
 
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use session::view::{BuildStage, BuildView, OnlineView, PhaseView, View};
 use sim::{Fx, PackId, PlacedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2};
 
@@ -168,8 +168,8 @@ fn r18_9_the_twelve_texts_are_the_specs() {
 /// R18.9: the cell of each stat of the info box shows that stat's card
 /// while the pointer is on it, on the icon or on the value: the name as a
 /// heading and the text. Between them the three packs show all twelve
-/// stats. The card stands to the left of the box, its top level with the
-/// top of the stats (P58.1), and the icon has no tooltip beside it.
+/// stats. The card stands to the left of the box, its foot level with the
+/// foot of the stats (P58.1), and the icon has no tooltip beside it.
 #[test]
 fn r18_9_each_stat_cell_shows_its_card() {
     let sample = sample();
@@ -182,10 +182,10 @@ fn r18_9_each_stat_cell_shows_its_card() {
         assert!(!card_shown(&harness), "{kind:?}: none before the pointer");
         let box_rect = harness.state().out.arena_covers[0];
         let lines = info_box::box_stats(kind, &[], 1);
-        let stats_top = lines
+        let stats_foot = lines
             .iter()
-            .map(|line| icon_rect(&harness, line).top())
-            .fold(f32::INFINITY, f32::min);
+            .map(|line| icon_rect(&harness, line).bottom())
+            .fold(f32::NEG_INFINITY, f32::max);
         for line in &lines {
             let icon = icon_rect(&harness, line);
             let (name, means) = meanings
@@ -202,8 +202,8 @@ fn r18_9_each_stat_cell_shows_its_card() {
                 assert!(card_shown(&harness), "{kind:?} {name}");
                 let text = harness.get_by_label(means).rect();
                 assert!(text.right() < box_rect.x, "{name}: {text:?}");
-                assert!(text.top() > stats_top, "{name}: {text:?}");
-                assert!(text.top() < stats_top + 40.0, "{name}: {text:?}");
+                assert!(text.bottom() < stats_foot + 20.0, "{name}: {text:?}");
+                assert!(text.bottom() > stats_foot - 40.0, "{name}: {text:?}");
                 let heading = harness
                     .query_all_by_label(name)
                     .map(|node| node.rect())
@@ -234,6 +234,63 @@ fn r18_9_each_stat_cell_shows_its_card() {
     }
     for (name, _) in meanings {
         assert!(seen.contains(&name), "{name} was shown by no pack");
+    }
+}
+
+/// P58.1: a clicked tile keeps the keyboard focus and so its card open at
+/// the box's foot, and a stat's card shown with it stands clear of it, for
+/// every tile and every stat of the three packs.
+#[test]
+fn p58_1_a_stats_card_stands_clear_of_a_tiles_card() {
+    let sample = sample();
+    let plan = RoundPlan::default();
+    let view = view(&sample, &plan, BuildStage::Planning);
+    let area = |harness: &Screen<'_>, id: egui::Id| {
+        let layer = egui::LayerId::new(egui::Order::Tooltip, id);
+        harness.ctx.memory(|memory| {
+            assert!(memory.areas().visible_last_frame(&layer), "{id:?}");
+            memory.area_rect(id).expect("the card's place")
+        })
+    };
+    for (kind, counter) in OWN {
+        let lines = info_box::box_stats(kind, &[], 1);
+        for tech in sim::data::techs_for(kind) {
+            let mut harness = started(&view, vec![pack_id(0, counter)]);
+            let name = texts::tech_name(*tech);
+            let box_left = harness.state().out.arena_covers[0].x;
+            let tile = harness
+                .query_all_by_role(Role::Button)
+                .find(|node| {
+                    // The shop has "Rangers" beside the tile "Range I".
+                    let label = node.accesskit_node().label();
+                    node.rect().left() > box_left
+                        && label.is_some_and(|label| label.starts_with(name))
+                })
+                .expect("the tile")
+                .rect()
+                .center();
+            point_at(&mut harness, tile);
+            for pressed in [true, false] {
+                harness.event(egui::Event::PointerButton {
+                    pos: tile,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            harness.run_ok();
+            for line in &lines {
+                let at = icon_rect(&harness, line).center();
+                point_at(&mut harness, at);
+                let stat = area(&harness, info_box::stat_card_id());
+                let tile = area(&harness, egui::Id::unique("build_info_box_tech_card"));
+                assert!(
+                    stat.bottom() <= tile.top(),
+                    "{kind:?} {name} {}: {stat:?} {tile:?}",
+                    line.name
+                );
+            }
+        }
     }
 }
 

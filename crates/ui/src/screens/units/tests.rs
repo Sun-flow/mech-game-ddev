@@ -74,7 +74,7 @@ fn section_10_15_the_details_of_artillery() {
         ("Attacks/s", "0.4"),
         ("Splash radius", "45"),
     ] {
-        assert!(shows(&harness, name), "{name}");
+        assert!(has_stat_line(&harness, name), "{name}");
         assert!(shows(&harness, value), "{name} {value}");
     }
     assert!(!has_stat_line(&harness, "Barrier HP"), "only where not 0");
@@ -95,7 +95,6 @@ fn a172_the_guide_lists_dps_and_projectile_speed() {
     let view = menu_view();
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Chaff);
-    assert!(shows(&harness, "DPS"));
     assert!(!has_stat_line(&harness, "Projectile speed"));
     assert!(has_stat_line(&harness, "DPS"));
     for _ in 0..3 {
@@ -105,6 +104,9 @@ fn a172_the_guide_lists_dps_and_projectile_speed() {
     for words in ["DPS", "240.0", "Projectile speed", "instant"] {
         assert!(shows(&harness, words), "{words}");
     }
+    for name in ["DPS", "Projectile speed"] {
+        assert!(has_stat_line(&harness, name), "{name}");
+    }
     for _ in 0..10 {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     }
@@ -112,6 +114,9 @@ fn a172_the_guide_lists_dps_and_projectile_speed() {
     // 450 x 0.4.
     for words in ["DPS", "180.0", "Projectile speed", "300"] {
         assert!(shows(&harness, words), "{words}");
+    }
+    for name in ["DPS", "Projectile speed"] {
+        assert!(has_stat_line(&harness, name), "{name}");
     }
     // The guide shows no level's gains.
     for gain in ["+850", "+450", "+180.0"] {
@@ -151,7 +156,7 @@ fn section_10_15_the_details_of_the_echo() {
         ("Move speed", "75"),
         ("Splash radius", "15"),
     ] {
-        assert!(shows(&harness, name), "{name}");
+        assert!(has_stat_line(&harness, name), "{name}");
         assert!(shows(&harness, value), "{name} {value}");
     }
     assert!(
@@ -226,7 +231,7 @@ fn section_10_15_the_details_of_the_seeder() {
         ("Armour", "0"),
         ("Splash radius", "40"),
     ] {
-        assert!(shows(&harness, name), "{name}");
+        assert!(has_stat_line(&harness, name), "{name}");
         assert!(shows(&harness, value), "{name} {value}");
     }
     assert!(
