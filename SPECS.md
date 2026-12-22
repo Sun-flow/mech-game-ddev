@@ -1486,7 +1486,10 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   For a round robin it is 2,520 less that coordinate, because one of the two fights turned a half turn (R16.6).
   A coordinate that is not a whole number is rounded down first (our reading, P62.2).
 - **R19.9 Mass.** The mass of a set of packs is the sum of (across x cost) over the packs divided by the sum of their costs, in whole-number division.
-- **R19.10 Roles.** A data table in `sim`, beside the categories: each kind's role and each role's row depth, the fast kinds and the long-range kinds, in section 12.15.
+- **R19.10 Roles.** A data table in `sim`, beside the categories: each kind's role and each role's row depth, and the fast kinds, in section 12.15.
+  A kind's **row depth** is its role's when the kind is melee; a kind that is not melee (its projectile in section 12.1 is not "none") has its range of section 12.1 plus 10, whatever its role, so it stands as far behind the Front row as its range passes 100 (A215).
+  A kind is **long-range** when its range of section 12.1 is 250 or more.
+  Both read the row of section 12.1 alone, not a Range tech anyone owns; the plus 10 and the 250 are readings (Q455).
 - **R19.11 Clear.** A position is clear when it is valid (R8.24) and the pack's box, grown by 10 on every side, overlaps no box of the AI's other packs, placed or bought earlier this round.
 
 **Placement.**
@@ -1498,7 +1501,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   If the AI has packs from earlier rounds, the anchor is their mass moved towards the target by at most 150; otherwise it is the target.
   So the army starts opposite the opponent's mass, stays together, and drifts towards it over the rounds.
 - **R19.14 A pack's place in its row (Q419, Q420).** The pack is wide.
-  Its depth is its role's row depth, and its across positions are tried in the order anchor, anchor + 20, anchor - 20, anchor + 40, anchor - 40 and so on, leaving out those where the box would leave the zone, until both sides are used up; the first clear position is used.
+  Its depth is its kind's row depth (R19.10), and its across positions are tried in the order anchor, anchor + 20, anchor - 20, anchor + 40, anchor - 40 and so on, leaving out those where the box would leave the zone, until both sides are used up; the first clear position is used.
   If the row has none, the same is tried 70 deeper, and again, while the box stays inside the zone.
   If that finds none, R19.12 places it; if that finds none either, the pack is not bought and no more packs are bought this round.
 - **R19.15 Flanks (Q421).** Before R19.14, for a pack of a fast kind, when no pack was sent to a flank earlier this round.
@@ -3292,18 +3295,21 @@ The numbers were recomputed by hand for this check (S7).
 ### 12.15 The AI's roles
 
 What the AI's placement reads of each kind (R19.10, section 8.12); no battle reads it.
-Every kind has one role, and a role's row depth is the depth of R19.7 at which Medium and Hard first try a pack of it (R19.14).
+Every kind has one role, and a kind's row depth is the depth of R19.7 at which Medium and Hard first try a pack of it (R19.14).
+A melee kind's row depth is its role's; a kind that is not melee has its range of section 12.1 plus 10 (R19.10, A215), whatever its role: the Scout 110, the Dragoon 130, the Striker and the Skirmisher 170, the Echo 210, the Seeder 230, the Interceptor 260, the Ranger 310, the Artillery 410 and the Sniper 510.
+Until A215 the roles Line and Back had the depths 260 and 400, and the Dragoon and the Scout the Front row's 110.
 
 | Role | Kinds | Row depth |
 | --- | --- | --- |
 | Screen | Chaff | 40 |
 | Front | Sentinel, Bruiser, Dragoon, Berserker, Scout | 110 |
 | Support | Shield | 180 |
-| Line | Striker, Ranger, Skirmisher, Interceptor, Echo, Seeder | 260 |
-| Back | Artillery, Sniper | 400 |
+| Line | Striker, Ranger, Skirmisher, Interceptor, Echo, Seeder | range + 10 |
+| Back | Artillery, Sniper | range + 10 |
 
 The **fast** kinds are Scout, Skirmisher and Berserker.
-The **long-range** kinds are Ranger, Artillery, Sniper, Interceptor and Echo.
+The **long-range** kinds are Ranger, Artillery, Sniper and Interceptor.
+They are the kinds whose range is 250 or more (R19.10); the Echo was one of them until its range became 200 (A214, A215).
 
 ### 12.16 The AI's counter table
 
