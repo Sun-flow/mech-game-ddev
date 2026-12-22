@@ -35,7 +35,7 @@ Our readings, for her to confirm or change:
 | --- | --- | --- |
 | How many Chaff | As many as the round deploys, 3: the step ends when no pack can be bought any more | "use all their deploys turn 1"; three packs of Chaff cost the 300 gold of round 1 |
 | Click and drag | A right or middle click is a press and release without dragging; a drag still moves the camera | The right button has dragged the camera since A123 |
-| Where a right click deselects | Anywhere on the field, on a pack too, and after Lock in; over the info box, a tile or Level up it keeps its meaning | "anywhere in the battle zone" |
+| Where a right click deselects | Anywhere on the field, on a pack too, and after Lock in; over the info box, a tile or Level up it keeps its meaning | "anywhere in the battle zone", read as the Build screen's field; in a battle a click away from the units or Escape deselects, as before |
 | "its most recent location" | Where the packs were when grabbed, as Escape does; the selection stays | One meaning for both |
 | Middle click | Turns only while packs are grabbed, or dragged with the left button held; nothing otherwise | Her words |
 | Order of the rows | Select, deselect, grab, place, put back, drag | A pack must be selected before it can be deselected |
