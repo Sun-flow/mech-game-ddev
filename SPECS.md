@@ -1522,7 +1522,7 @@ Geometry follows section 6.2 exactly.
 ### 8.9 Planning: economy, buying and placing
 
 - **R8.17 The match state.** What the rules of this section and of section 8.11 read and change, kept by `session` with types from `sim`.
-  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID, the round it was bought in, its `level` and its `xp` (R17.6) and its `paid` (R20.9); the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter; the cards held, in the order taken (R20.7); `bulk_count` (R20.17); the beacon of the round's plan, or none (R20.25); and the gold spent since the match began on units, techs, levels and cards, four sums over the plans applied (R18.12).
+  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID, the round it was bought in, its `level` and its `xp` (R17.6) and its `paid` (R20.9); the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter; the cards held, in the order taken (R20.7); `bulk_count` (R20.17); the beacon of the round's plan, or none (R20.25); and the gold spent since the match began on units, techs, levels and cards, four sums over the plans applied (R18.12); and `card_gold` (`u32`), the gold its skips and cards have given it since the match began (R20.6, R20.11).
   For the match: the layout, the wall layout in use, the banned kinds, the round number, each pack's statistics totals (R8.16), the match's own numbers and whether reinforcement cards are on (R4.3), and the offer of the round's build phase (R20.4), with each player's kind for Wild Drop when the offer holds it (R20.15).
   All of it follows from the match's inputs (the lobby settings, the ban lists and the plans), which is why a match file can reproduce it.
 - **R17.6 What a pack holds (A149, from Q346 to Q348).** Each placed pack has a `level` (a whole number, 1 when it is bought unless R20.18 says more, and for a drop the level of R20.14) and `xp` (a whole number, 0 when it is bought), part of the match state (R8.17) and kept for the whole match.
@@ -2538,6 +2538,7 @@ The final state of the field stays visible around the panel, and the camera stil
 There is no status row and no speed control: nothing plays on this screen (Q196).
 
 **Spent this round (R18.13).** Under each player's line, in small muted text: "Spent: units N · techs N · levels N", the costs of that player's plan of the round (R8.22): its packs, its techs, a level of a tech counting as a tech, and its pack levels.
+In a match with reinforcement cards it ends " · reinforcements N", the cost of the card taken, and after it stands "From reinforcements: +N" for a player whom skips and cards gave gold for the round, left out at 0 (section 20.10; P71.15).
 The line shows in every state of the status line, since the plan was bought whether or not the round counts.
 A player who was out when the battle started made no plan and has no such line, and neither has a copy on a round robin's board (P59.2).
 In a free-for-all and on each board of a round robin (section 16.8) the line stands under each player's line in the same way.
@@ -2597,8 +2598,8 @@ A round that did not count has no statistics and shows as a gap in the army valu
   The chart is one stop in the Tab order: Left and Right move from round to round, Up and Down between players, and the focused or hovered bar shows its values as text, as "Round 5 · NAME: units 1,000 (63%), techs 400 (25%), levels 200 (13%)", each share rounded to the nearest whole per cent of that bar's total; a bar of nothing reads "Round 1 · NAME: nothing spent".
   A round that did not count still has its bar, since its plans were bought.
   The legend's three names are "Units", "Techs" and "Levels".
+  In a match with reinforcement cards a fourth part stands on top of the three, **reinforcements**, the cost of every card taken, an outline filled with dots, named "Reinforcements" in the legend and last in the values, as ", reinforcements 300 (10%)"; and beside a player's name stands, in small muted text, "From reinforcements: +N", the gold skips and cards gave them in the match, left out at 0 (section 20.10; P71.15).
   Where the rows of many players would not fit the window, each row is drawn lower, with the name in small text and only 0 and the top of the scale written beside it; the scale's lines stay (P59.4).
-  A fourth part, for reinforcement cards, joins when they exist.
 - **Damage by unit kind:** for one player at a time, chosen with a row of player buttons, one stop in the Tab order whose arrow keys move between players, starting on the local player (Q197): a grid with one row per kind that player fielded (in the order of section 12.1) and one column per round; each cell holds a bar whose height is that kind's damage dealt in that round, on one scale for the whole grid.
   Above the grid stands the measure switch of section 10.7 (R18.14), one stop in the Tab order after the player buttons: with "Soaked" or "Kills" chosen the cells hold that measure, scaled by it, and the focused round's text gives its values.
   The grid's heading names the measure, "Damage dealt", "Damage soaked" or "Kills", followed by "by unit kind" (P59.1); every kind fielded keeps its row, also with a measure of 0.
@@ -5924,7 +5925,7 @@ treemom: "post round stats and post match stats could be improved. economy share
   The parts differ by fill, in the text colour, never by the player's colour: units filled, techs crossed by diagonal lines 2 points wide and 4 apart, levels an outline only; a legend names the three.
   The chart is one stop in the Tab order: Left and Right move from round to round, Up and Down between players, and the focused or hovered bar shows its values as text, as "Round 5 · NAME: units 1,000 (63%), techs 400 (25%), levels 200 (13%)", each share rounded to the nearest whole per cent of that bar's total.
   A round that did not count still has its bar, since its plans were bought.
-  A fourth part, for reinforcement cards, joins when they exist.
+  A fourth part, for reinforcement cards, joins in a match with them (section 20.10).
 - **R18.13 Spent this round.** The Round result panel (section 10.7) shows, under each player's line, in small muted text: "Spent: units N · techs N · levels N", the costs of that player's plan of the round.
 - **R18.14 Dealt, soaked, kills (Q437).** "Damage this round" on the Round result and "Damage by unit kind" on Game over each gain a row of three choices above the chart, one stop in the Tab order whose arrow keys choose: "Dealt", "Soaked", "Kills", starting on "Dealt".
   The chart shows the chosen measure of the same statistics (section 8.8): rows ranked, segments divided and cells scaled by it, and its heading reads "Damage dealt", "Damage soaked" or "Kills".
@@ -6509,6 +6510,10 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   - In a round robin the opponent's icon stands beside their name on the Build screen's top bar, and only in the standings list on the others.
   - The variant's tile stands under the info box's tech tiles, with the category's icon, the card's name and the word "Card"; it opens the card as a held tile does, and is the last item of the box's group.
 - **Statistics.** The spending shares of the Round result and Game over screens count the gold spent on cards as a part of its own, named "Reinforcements", and the gold from skips and cards as income, "From reinforcements: +N", left out at 0 (A223; treemom: "call them "Reinforcements"").
+  Our readings (P71.15):
+  - In a match with the cards off nothing of them shows: no fourth part, no name of it in the legend, no "reinforcements 0".
+  - The gold from reinforcements is the skips' 50, what economy cards give at the start of a round, and what they give after a battle; a price a card lowers and a pack sold are not in it.
+  - A round's is what came in between the start of the battle before and the start of the round's own, so gold given after a battle counts in the next round, where it can be spent; Game over's is the sum up to the last battle's start.
 - **Lobby (section 10.3).** "Reinforcement cards: On / Off", the last under "More settings"; rulesets (R20.4) may later stand there too.
   A match setting with three or more values that are not steps of one quantity, which are Mode and Terrain walls, opens a list of all its values (A224; treemom: "clicking on the setting bar should open up a dropdown with the available options (so you can see them all rather than having to scroll through them)").
 - **Units guide (section 10.15).** The guide's header has two buttons, "Units" and "Cards". The page "Cards" lists every card by category with its text, cost and first round.
