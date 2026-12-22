@@ -6115,6 +6115,11 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
     - While a card waits for a pack, a click on the field chooses a pack and selects nothing, a click that hits none of the packs that can be chosen changes nothing, `build.next_pack` and `build.previous_pack` step through those packs and Enter on the field chooses the one stepped to.
     - A purchase is a pack, a tech or a level bought; the panel folds by itself once a round.
     - After Lock in a card tried says "Locked in", as the other controls that edit do (A192).
+    - After Lock in with nothing chosen the panel and its tab show Skip as marked and the Gold counts its 50, as locking in without a choice is a skip (R20.8).
+    - A card that starts to wait for a pack moves the focus to the field, so that Enter and the keys that step work at once; a kind or a tech that completes a choice gives the focus back to its card.
+    - Escape first ends a drag, then drops the waiting choice, then folds the panel, and only then clears the selection.
+    - While the panel is open in a match of more than two players the folded standings under it are not drawn.
+    - A card for which the player has nothing to choose is faded and says "Nothing you can choose for it".
 - **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved and sold like a pack of this round.
 - **Refund and Sell.** The info box of a pack, a tech or a level bought this round has "Refund · N" where it had Sell, with what was paid, and `build.sell` becomes `build.refund`.
   Dragging a pack bought this round back onto the shop refunds it too.
