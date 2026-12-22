@@ -1,7 +1,7 @@
 # Package 61: the tutorial
 
 - Date and who: 2026-12-22, an agent session for treemom; written by an agent at medium effort and read by a second, lower-tier model
-- PR and branch: the pull request opened with this entry, `claude/project-thread-epw2mp`
+- PR and branch: [pull request 184](https://github.com/Sun-flow/mech-game-ddev/pull/184), `claude/project-thread-epw2mp`
 - Input: `SPECS.md` section 18.13, package 61; treemom's "begin implementation" in the project thread, 2026-12-22.
 - Changed:
   - `SPECS.md`, in commits before the code: R18.20 to R18.24 into sections 10.1, 10.2, 10.5, 10.8, the new 10.17 and 12.11; section 13.3 on log file names; a "Moved by package 61" note in section 18.
