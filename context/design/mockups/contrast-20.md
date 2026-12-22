@@ -47,6 +47,8 @@ Written by `make_mockups_20.py`; do not edit by hand. Only what is drawn over th
 | `20-build-ffa` | `#E8ECF1` | `#2A313B` | 13 | 11.1 : 1 | 4.5 : 1 | pass |
 | `20-battle-held` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
 | `20-battle-held` | `#E8ECF1` | `#1E232B` | 13 | 13.3 : 1 | 4.5 : 1 | pass |
+| `20-battle-beacon` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
+| `20-battle-beacon` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
 | `20-battle-ffa` | `#A9B4C2` | `#1E232B` | 13 | 7.5 : 1 | 4.5 : 1 | pass |
 | `20-battle-ffa` | `#E8ECF1` | `#1E232B` | 16 | 13.3 : 1 | 4.5 : 1 | pass |
 | `20-battle-ffa` | `#E8ECF1` | `#2A313B` | 13 | 11.1 : 1 | 4.5 : 1 | pass |

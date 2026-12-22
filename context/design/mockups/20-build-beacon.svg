@@ -60,8 +60,15 @@
 <line x1="800" y1="440" x2="520" y2="262" stroke="#E69F00" stroke-width="3" stroke-linecap="round"/>
 <line x1="520" y1="262" x2="770" y2="130" stroke="#14171C" stroke-width="6"/>
 <line x1="520" y1="262" x2="770" y2="130" stroke="#E69F00" stroke-width="3" stroke-dasharray="10 7" stroke-linecap="round"/>
+<g transform="translate(744 404.4) rotate(-147.56)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
+<g transform="translate(688 368.8) rotate(-147.56)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
+<g transform="translate(632 333.2) rotate(-147.56)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
+<g transform="translate(576 297.6) rotate(-147.56)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
+<g transform="translate(582.5 229) rotate(-27.83)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
+<g transform="translate(645 196) rotate(-27.83)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
+<g transform="translate(707.5 163) rotate(-27.83)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
 <rect x="514" y="256" width="12" height="12" fill="#E69F00" stroke="#E8ECF1" stroke-width="1.5"/>
-<g transform="translate(770 130) rotate(62)"><path d="M 0 -12 L 9 8 L -9 8 Z" fill="#E69F00" stroke="#E8ECF1" stroke-width="1.5"/></g>
+<g transform="translate(770 130) rotate(62)"><path d="M 0 -18 L 11 14 L 0 6 L -11 14 Z" fill="#E69F00" stroke="#E8ECF1" stroke-width="1.5"/></g>
 <path d="M 780 140 L 780 159 L 785 155 L 789 163 L 792 161 L 788 154 L 794 153 Z" fill="#E8ECF1" stroke="#14171C" stroke-width="1.2" />
 <rect x="754.5" y="497.36" width="97.97" height="24" fill="#1E232B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <text x="762" y="513.86" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1">4 units follow</text>

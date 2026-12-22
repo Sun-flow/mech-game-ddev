@@ -11,6 +11,7 @@ texts are read from the tables of section 20.4, never typed here.
 Where a look could go two ways, a second image (suffix -b) shows the other.
 """
 
+import math
 import os
 import re
 import sys
@@ -601,6 +602,18 @@ def sell_mode():
     return "20-build-sell-mode", S
 
 
+def arrowheads(S, points, col, size=9, step=64, edge=INK, opacity=1):
+    """Arrowheads along a path, pointing the way the units go."""
+    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+        length = math.hypot(x2 - x1, y2 - y1)
+        n = max(1, int((length - 40) / step))
+        for k in range(1, n + 1):
+            t = k / (n + 1)
+            x, y = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+            a = math.degrees(math.atan2(y2 - y1, x2 - x1))
+            S.add(f'<g transform="translate({f(x)} {f(y)}) rotate({f(a)})" opacity="{opacity}"><path d="M{f(-size * 1.3)} {f(-size * .9)} L {f(size * 1.5)} 0 L {f(-size * 1.3)} {f(size * .9)} L {f(-size * .5)} 0 Z" fill="{col}" stroke="{edge}" stroke-width="1.5"/></g>')
+
+
 def beacon():
     S = Svg("20.10", "Drawing a beacon", "Command Beacon held: Beacon pressed, the circle and the bend set, the end following the pointer; the band shows how wide the units walk; units that start inside the circle are ringed")
     base(S, "build-r5")
@@ -620,8 +633,9 @@ def beacon():
     for p, q, dash in ((c, b, None), (b, e, "10 7")):
         S.line(*p, *q, INK, 6)
         S.line(*p, *q, col, 3, dash=dash, cap="round")
+    arrowheads(S, (c, b, e), col)
     S.rect(b[0] - 6, b[1] - 6, 12, 12, col, stroke=TEXT, sw=1.5)
-    S.add(f'<g transform="translate({e[0]} {e[1]}) rotate(62)"><path d="M0 -12 L9 8 L-9 8 Z" fill="{col}" stroke="{TEXT}" stroke-width="1.5"/></g>')
+    S.add(f'<g transform="translate({e[0]} {e[1]}) rotate(62)"><path d="M0 -18 L 11 14 L 0 6 L -11 14 Z" fill="{col}" stroke="{TEXT}" stroke-width="1.5"/></g>')
     pointer(S, e[0] + 10, e[1] + 10)
     tip(S, c[0] - 46, c[1] + r + 10, "4 units follow")
     hint(S, "Beacon: click to set the end \u00b7 Esc: drop the last point \u00b7 a leg cannot cross a wall")
@@ -689,6 +703,22 @@ def battle():
 
 
 BATTLE_CLOCK = "1:26"
+
+
+def battle_beacon():
+    S = Svg("20.10", "A beacon during the battle", "The band and its arrowheads, fainter, on the lowest layer of the field: walls, units, health bars and marks are drawn over it")
+    base(S, "battle-r5")
+    play_bar(S, 5, BATTLE_CLOCK, LP5, BATTLE_HELD)
+    k = 1728 / 1476  # from the Build picture's scale to this one's
+    at = [(95.5 + (x - 361.5) * k, 293 + (y - 329) * k) for x, y in ((800, 440), (520, 262), (770, 130))]
+    col = TEAMS[ME][1]
+    S.add('<clipPath id="arena"><rect x="96" y="41" width="1727" height="745"/></clipPath>')
+    S.add('<g clip-path="url(#arena)" style="mix-blend-mode:lighten">')  # stands for the lowest layer: what is brighter in the picture stays on top
+    d = " ".join(("M" if i == 0 else "L") + f"{f(x)} {f(y)}" for i, (x, y) in enumerate(at))
+    S.path(d, stroke="#33291A", sw=160 * PX * k, extra='stroke-linecap="round" stroke-linejoin="round"')
+    arrowheads(S, at, "#6B5220", edge="#6B5220")
+    S.add("</g>")
+    return "20-battle-beacon", S
 
 
 def result():
@@ -1150,7 +1180,7 @@ def states():
 
 
 SCREENS = [offer, offer_kind, offer_tech, offer_pack, drop, sell_and_move, sell_mode, beacon, build_ffa,
-           battle, standings_ffa, result, game_over, lobby, lobby_list, guide, look_sheet, states]
+           battle, battle_beacon, standings_ffa, result, game_over, lobby, lobby_list, guide, look_sheet, states]
 
 
 def main():
