@@ -909,6 +909,10 @@ impl Core {
                     Some(ui::screens::lobby::remembered::lobby_table(&settings));
                 self.write_settings();
             }
+            AppRequest::RememberAiLevel(level) => {
+                self.settings.lobby.ai_level = level;
+                self.write_settings();
+            }
             AppRequest::DismissNotice => self.match_file_unreadable = false,
             AppRequest::ApplySettings(staged) => self.apply_settings(*staged),
             AppRequest::KeepMatchFile => self.keep_match_file(),

@@ -8,7 +8,7 @@ mod common;
 use common::{VERSION, fresh_path, harness, seat, temp_path, usage_of};
 use protocol::hash::random_wall_layout;
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, NOBODY, decode_match_file};
-use protocol::message::{AiBuilder, MatchSettings, SeatKind};
+use protocol::message::{AiLevel, MatchSettings, SeatKind};
 use protocol::plan::decode_round_plan;
 use protocol::{MatchFile, MatchId, Nonce};
 use sim::data::pack;
@@ -64,7 +64,7 @@ fn random_bytes(seed: u64, count: usize) -> Vec<u8> {
 /// nonces in slot order (32 bytes each)."
 #[test]
 fn section_13_5_play_writes_the_match_file_of_two_ai_seats() {
-    let (_, file) = played("play-two-rounds", 42, 2, "random", "counter");
+    let (_, file) = played("play-two-rounds", 42, 2, "easy", "hard");
     let drawn = random_bytes(42, 16 + 2 * 64);
     let mut id = [0; 16];
     id.copy_from_slice(&drawn[..16]);
@@ -73,25 +73,21 @@ fn section_13_5_play_writes_the_match_file_of_two_ai_seats() {
     assert_eq!(file.game_version, VERSION);
     assert_eq!(file.match_id, id);
     assert_eq!(file.layout, 0, "duel");
-    // "Walls random, without draft/ban"; "the file's ai_builder setting
-    // then holds A".
+    // "Walls random, without draft/ban".
     assert_eq!(
         file.settings,
         MatchSettings {
             walls: 6,
             draft_ban: false,
-            ai_builder: AiBuilder::Random,
             ..MatchSettings::against_ai_start()
         }
     );
     assert_eq!(file.walls_in_use, random_wall_layout(LayoutId::Duel, &id).0);
     let seat = |slot: u8, builder| seat(slot, SeatKind::Ai, builder);
+    // Section 13.3, field 6: each seat's level, slot 0's A and slot 1's B.
     assert_eq!(
         file.seats,
-        vec![
-            seat(0, AiBuilder::Random),
-            seat(1, AiBuilder::CounterPicking)
-        ]
+        vec![seat(0, AiLevel::Easy), seat(1, AiLevel::Hard)]
     );
     assert!(file.bans.is_empty());
 
@@ -129,8 +125,9 @@ fn section_13_5_play_writes_the_match_file_of_two_ai_seats() {
 /// `run` prints a result line for each round.
 #[test]
 fn section_13_5_the_file_play_writes_verifies() {
-    let (path, file) = played("play-verify", 3, 2, "counter", "random");
-    assert_eq!(file.settings.ai_builder, AiBuilder::CounterPicking);
+    let (path, file) = played("play-verify", 3, 2, "hard", "random");
+    assert_eq!(file.seats[0].builder, AiLevel::Hard);
+    assert_eq!(file.seats[1].builder, AiLevel::Random);
     let output = harness(&["verify", &path]);
     assert_eq!(
         output.status.code(),
@@ -145,6 +142,35 @@ fn section_13_5_the_file_play_writes_verifies() {
         .count();
     assert_eq!(results, file.rounds.len());
     assert!(text.ends_with("end unfinished - -\n") || file.outcome != MatchOutcome::NotFinished);
+}
+
+/// Section 13.5: `--builder` takes `random`, `easy`, `medium` and `hard`,
+/// the levels of R19.1; the file holds each seat's level, and a replay
+/// makes each AI's plans again at that level, with the opponent it reads
+/// (R19.5; section 13.3).
+#[test]
+fn section_13_5_play_takes_every_level_and_its_file_verifies() {
+    let levels = [
+        ("random", AiLevel::Random),
+        ("easy", AiLevel::Easy),
+        ("medium", AiLevel::Medium),
+        ("hard", AiLevel::Hard),
+    ];
+    for (index, (name, level)) in levels.iter().enumerate() {
+        let (other_name, other) = levels[(index + 1) % levels.len()];
+        let (path, file) = played(&format!("play-level-{name}"), 9, 6, name, other_name);
+        assert_eq!(
+            file.seats,
+            vec![seat(0, SeatKind::Ai, *level), seat(1, SeatKind::Ai, other)]
+        );
+        let output = harness(&["verify", &path]);
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{name}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 }
 
 /// Played until it is decided: the outcome is a win on life points or a
@@ -179,12 +205,12 @@ fn section_13_5_play_runs_until_the_match_is_decided() {
 /// another seed another match.
 #[test]
 fn section_13_5_everything_follows_from_the_seed() {
-    let first = play("play-same-1", "77", "1", "random", "counter");
-    let second = play("play-same-2", "77", "1", "random", "counter");
+    let first = play("play-same-1", "77", "1", "random", "medium");
+    let second = play("play-same-2", "77", "1", "random", "medium");
     assert_eq!(first.0, Some(0));
     assert!(first.1.is_some());
     assert_eq!(first.1, second.1);
-    let other = play("play-other", "78", "1", "random", "counter");
+    let other = play("play-other", "78", "1", "random", "medium");
     assert_eq!(other.0, Some(0));
     let read = |bytes: Option<Vec<u8>>| {
         decode_match_file(&bytes.expect("written"))
@@ -261,7 +287,7 @@ fn section_13_1_play_with_arguments_it_does_not_understand_gives_status_2() {
             "random",
             "--out",
         ],
-        // A builder that is neither `random` nor `counter`.
+        // A builder that is none of `random`, `easy`, `medium` and `hard`.
         vec![
             "play",
             "--seed",
@@ -272,6 +298,20 @@ fn section_13_1_play_with_arguments_it_does_not_understand_gives_status_2() {
             "random",
             "--builder",
             "clever",
+            "--out",
+            o,
+        ],
+        // The counter-picking builder was removed with its name (R19.2).
+        vec![
+            "play",
+            "--seed",
+            "1",
+            "--rounds",
+            "1",
+            "--builder",
+            "random",
+            "--builder",
+            "counter",
             "--out",
             o,
         ],
@@ -384,7 +424,7 @@ fn section_13_5_play_takes_its_options_in_any_order() {
         "--out",
         &out,
         "--builder",
-        "counter",
+        "hard",
         "--rounds",
         "1",
         "--seed",
@@ -394,8 +434,8 @@ fn section_13_5_play_takes_its_options_in_any_order() {
     ]);
     assert_eq!(output.status.code(), Some(0));
     let file = decode_match_file(&std::fs::read(&path).expect("written")).expect("readable");
-    assert_eq!(file.seats[0].builder, AiBuilder::CounterPicking);
-    assert_eq!(file.seats[1].builder, AiBuilder::Random);
+    assert_eq!(file.seats[0].builder, AiLevel::Hard);
+    assert_eq!(file.seats[1].builder, AiLevel::Random);
 }
 
 /// Section 13.1: status 1 when the file cannot be written.
@@ -435,7 +475,7 @@ fn play_with_starting_gold(name: &str, gold: Option<&str>) -> (Option<i32>, Opti
         "--builder",
         "random",
         "--builder",
-        "counter",
+        "medium",
         "--out",
         &out,
     ];

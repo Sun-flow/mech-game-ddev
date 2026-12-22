@@ -61,7 +61,7 @@ Both players need the same version of the game. The version is shown in a corner
 
 ### Play against the AI
 
-Choose **Play against the AI**. In the lobby you can set **Terrain walls**, **Draft/ban** and the **AI builder**: **Random**, or **Counter-picking**, which buys against the army that beat it, then press **Ready** and **Start match**. Against the AI, the escape menu pauses the game.
+Choose **Play against the AI**. In the lobby you can set **Terrain walls** and **Draft/ban**, then press **Ready** and **Start match**. The AI's seat shows its level, **Easy**, **Medium** or **Hard**: click it, or press Left and Right on it, to change it. The game remembers the level you chose. Against the AI, the escape menu pauses the game.
 
 ### A round
 

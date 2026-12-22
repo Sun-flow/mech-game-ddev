@@ -1,6 +1,6 @@
 [package]
 name = "ai"
-description = "The two builders of the AI opponent (SPECS.md section 8.12)."
+description = "The levels of the AI opponent and the random builder (SPECS.md section 8.12)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

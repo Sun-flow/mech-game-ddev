@@ -415,7 +415,6 @@ impl Rig {
         let settings = protocol::message::MatchSettings {
             walls: 0,
             draft_ban: true,
-            ai_builder: protocol::message::AiBuilder::Random,
             ..protocol::message::MatchSettings::online_start()
         };
         assert_eq!(
@@ -1066,6 +1065,50 @@ fn the_display_name_is_saved_in_the_settings_file_at_once() {
         .request(AppRequest::SaveDisplayName("N".repeat(30)));
     assert_eq!(rig.core.settings().network.display_name, "N".repeat(24));
     assert_eq!(settings_on_file(&path).network.display_name, "N".repeat(24));
+    remove_folder_of(&path);
+}
+
+/// The level of the AI in seat 1 of the lobby the rig is in.
+fn ai_level_in_the_lobby(rig: &Rig) -> protocol::message::AiLevel {
+    match &rig.core.session.view().place {
+        Place::Lobby(lobby) => lobby.lobby.seats[1].level,
+        _ => panic!("not in a lobby"),
+    }
+}
+
+/// R19.2 and section 12.11: an AI seat starts at Medium; the level the
+/// player gives it on its seat is written to the settings file at once as
+/// `ai_level`, and the next start's "Play against the AI" opens with it.
+#[test]
+fn r19_2_the_level_given_to_an_ai_seat_is_kept_in_the_settings_file() {
+    use protocol::message::AiLevel;
+    let (mut rig, _log, path) = rig_with_settings_file("ai-level");
+    rig.activate("Play against the AI");
+    assert_eq!(rig.place(), "lobby");
+    assert_eq!(ai_level_in_the_lobby(&rig), AiLevel::Medium);
+    rig.activate("Level of Anvil");
+    assert_eq!(ai_level_in_the_lobby(&rig), AiLevel::Hard);
+    assert_eq!(rig.core.settings().lobby.ai_level, settings::AiLevel::Hard);
+    assert_eq!(
+        settings_on_file(&path).lobby.ai_level,
+        settings::AiLevel::Hard
+    );
+    rig.activate("Level of Anvil");
+    assert_eq!(ai_level_in_the_lobby(&rig), AiLevel::Easy);
+    assert_eq!(
+        settings_on_file(&path).lobby.ai_level,
+        settings::AiLevel::Easy
+    );
+
+    // The next start reads the file.
+    let mut next = Rig::with(
+        Arc::new(Recording::default()),
+        Some(path.clone()),
+        settings_on_file(&path),
+        false,
+    );
+    next.activate("Play against the AI");
+    assert_eq!(ai_level_in_the_lobby(&next), AiLevel::Easy);
     remove_folder_of(&path);
 }
 

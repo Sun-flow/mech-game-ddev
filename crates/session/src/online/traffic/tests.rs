@@ -16,8 +16,7 @@ use protocol::event::{ConnectionLostReason, EventKind, PhaseName, PlanInvalidRea
 use protocol::hash::plan_commitment;
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome, OutReason};
 use protocol::message::{
-    self as wire, AiBuilder, BattleSpeed, GoneReason, LobbyState, MatchSettings, PhaseKind, Seat,
-    SeatKind,
+    self as wire, BattleSpeed, GoneReason, LobbyState, MatchSettings, PhaseKind, Seat, SeatKind,
 };
 use protocol::plan::encode_round_plan;
 use protocol::{Commitment, GameEvent, MatchId, Message, Nonce, StateDigest};

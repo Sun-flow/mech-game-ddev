@@ -152,7 +152,6 @@ fn section_16_9_a_duel_records_no_pairs_and_who_was_out_at_the_end() {
         protocol::message::MatchSettings {
             walls: 0,
             draft_ban: false,
-            ai_builder: protocol::message::AiBuilder::Random,
             ..MatchSettings::online_start()
         },
     );

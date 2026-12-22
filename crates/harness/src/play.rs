@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use protocol::MatchFile;
 use protocol::match_file::{MatchOutcome, encode_match_file};
-use protocol::message::{AiBuilder, MatchSettings, STARTING_GOLD_CHOICES};
+use protocol::message::{AiLevel, MatchSettings, STARTING_GOLD_CHOICES};
 use session::{RandomSource, Session, SessionConfig};
 use sim::{LayoutId, Rng};
 
@@ -23,35 +23,61 @@ const UPDATE_MS: u64 = 1_000;
 /// needs, so it is reached only if the session stops moving.
 const MOST_UPDATES_PER_ROUND: u32 = 10_000;
 
-/// What the command line asks for.
-struct PlayArgs {
-    seed: u64,
-    rounds: u32,
-    builders: [AiBuilder; 2],
+/// The builders by their names on the command line (section 13.5; R19.1),
+/// in the order `ladder` lists them.
+pub(crate) const BUILDERS: [(&str, AiLevel); 4] = [
+    ("random", AiLevel::Random),
+    ("easy", AiLevel::Easy),
+    ("medium", AiLevel::Medium),
+    ("hard", AiLevel::Hard),
+];
+
+/// One match of AI players: what `play` reads from the command line, and
+/// what `ladder` asks for each of its matches.
+pub(crate) struct Asked {
+    pub seed: u64,
+    pub rounds: u32,
+    pub builders: [AiLevel; 2],
     /// Section 16.9: "without it the layout is `duel`".
-    layout: LayoutId,
+    pub layout: LayoutId,
     /// Section 13.5: the Starting gold setting, 100 without the option.
-    starting_gold: u16,
-    out: PathBuf,
+    pub starting_gold: u16,
 }
+
+impl Asked {
+    /// A match as `play` plays it when given only its seed, its rounds and
+    /// its builders: on `duel`, at the Starting gold a lobby starts at.
+    pub(crate) fn duel(seed: u64, rounds: u32, builders: [AiLevel; 2]) -> Asked {
+        Asked {
+            seed,
+            rounds,
+            builders,
+            layout: LayoutId::Duel,
+            starting_gold: MatchSettings::against_ai_start().starting_gold,
+        }
+    }
+}
+
+/// The sentence for a session that refused to start or stopped moving.
+pub(crate) const NO_MATCH_FILE: &str = "The match did not reach a match file.";
 
 /// `mech-harness play ...`.
 pub fn play_command(args: &[String]) -> u8 {
-    let Some(asked) = parse(args) else {
+    let Some((asked, out)) = parse(args) else {
         return usage();
     };
     match play(&asked) {
-        Some(file) => write_match_file(&asked.out, &encode_match_file(&file)),
-        None => fail("The match did not reach a match file."),
+        Some(file) => write_match_file(&out, &encode_match_file(&file)),
+        None => fail(NO_MATCH_FILE),
     }
 }
 
 /// Reads the options, in any order: `--seed` a decimal `u64`, `--rounds` a
-/// decimal number from 1, `--builder` twice (slot 0's first), each `random`
-/// or `counter`, `--out` once, and `--layout` at most once: `duel`, `ffa-4`
+/// decimal number from 1, `--builder` twice (slot 0's first), each `random`,
+/// `easy`, `medium` or `hard`, `--out` once, and `--layout` at most once: `duel`, `ffa-4`
 /// or `rr-8` (section 16.9), and `--starting-gold` at most once: 0, 100 or
 /// 200 (section 13.5). Anything else is not understood.
-fn parse(args: &[String]) -> Option<PlayArgs> {
+fn parse(args: &[String]) -> Option<(Asked, PathBuf)> {
     let mut seed = None;
     let mut rounds = None;
     let mut builders = Vec::new();
@@ -78,23 +104,22 @@ fn parse(args: &[String]) -> Option<PlayArgs> {
     let [a, b] = builders.as_slice() else {
         return None;
     };
-    Some(PlayArgs {
-        seed: seed?,
-        rounds: rounds?,
-        builders: [*a, *b],
-        layout: layout.unwrap_or(LayoutId::Duel),
-        starting_gold: starting_gold.unwrap_or(MatchSettings::against_ai_start().starting_gold),
-        out: out?,
-    })
+    let mut asked = Asked::duel(seed?, rounds?, [*a, *b]);
+    if let Some(layout) = layout {
+        asked.layout = layout;
+    }
+    if let Some(gold) = starting_gold {
+        asked.starting_gold = gold;
+    }
+    Some((asked, out?))
 }
 
-/// A builder's name on the command line.
-fn builder(name: &str) -> Option<AiBuilder> {
-    match name {
-        "random" => Some(AiBuilder::Random),
-        "counter" => Some(AiBuilder::CounterPicking),
-        _ => None,
-    }
+/// A level's name on the command line (section 13.5; R19.1).
+fn builder(name: &str) -> Option<AiLevel> {
+    BUILDERS
+        .iter()
+        .find(|(known, _)| *known == name)
+        .map(|(_, level)| *level)
 }
 
 /// A layout's name on the command line (sections 12.5 and 16.1): one a
@@ -111,7 +136,7 @@ fn layout_named(name: &str) -> Option<LayoutId> {
 /// Plays the match until it is decided or `rounds` rounds were played, and
 /// returns its last match file. `None` if the session refused to start or
 /// stopped moving.
-fn play(asked: &PlayArgs) -> Option<MatchFile> {
+pub(crate) fn play(asked: &Asked) -> Option<MatchFile> {
     let config = SessionConfig {
         game_version: GAME_VERSION.to_string(),
         corrupt_tick: None,

@@ -200,7 +200,7 @@ pub mod test_support {
     use gamelog::feedback::{FeedbackRequest, SavedFeedback, build_feedback, feedback_to_json};
     use gamelog::{DataFolders, GameLog, Levels, LogConfig};
     use protocol::match_file::{FileEndReason, MatchOutcome, OutReason};
-    use protocol::message::{AiBuilder, MatchSettings};
+    use protocol::message::MatchSettings;
     use protocol::{EventLevel, GameEvent, MatchFile, MatchId, MismatchReport};
 
     use super::{FileLog, LogSink};
@@ -216,7 +216,6 @@ pub mod test_support {
             settings: MatchSettings {
                 walls: 0,
                 draft_ban: false,
-                ai_builder: AiBuilder::Random,
                 ..MatchSettings::online_start()
             },
             walls_in_use: 0,

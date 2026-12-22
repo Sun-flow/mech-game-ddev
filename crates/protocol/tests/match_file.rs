@@ -12,7 +12,7 @@ use protocol::match_file::{
     FileSeat, MAX_MATCH_FILE_PAYLOAD_LEN, MatchFile, MatchOutcome, NOBODY, OutReason,
     decode_match_file, encode_match_file, read_game_version,
 };
-use protocol::message::{AiBuilder, MatchSettings, SeatKind};
+use protocol::message::{AiLevel, MatchSettings, SeatKind};
 
 fn sample_file() -> MatchFile {
     MatchFile {
@@ -22,7 +22,6 @@ fn sample_file() -> MatchFile {
         settings: MatchSettings {
             walls: 6,
             draft_ban: true,
-            ai_builder: AiBuilder::CounterPicking,
             ..MatchSettings::online_start()
         },
         walls_in_use: 3,
@@ -32,7 +31,7 @@ fn sample_file() -> MatchFile {
                 team: 0,
                 kind: SeatKind::Person,
                 colour: 1,
-                builder: AiBuilder::Random,
+                builder: AiLevel::Random,
                 name: "Kestrel".to_string(),
             },
             FileSeat {
@@ -40,7 +39,7 @@ fn sample_file() -> MatchFile {
                 team: 1,
                 kind: SeatKind::Ai,
                 colour: 2,
-                builder: AiBuilder::CounterPicking,
+                builder: AiLevel::Hard,
                 name: "Bastion".to_string(),
             },
         ],
@@ -118,7 +117,6 @@ fn minimal_file() -> MatchFile {
         settings: MatchSettings {
             walls: 0,
             draft_ban: false,
-            ai_builder: AiBuilder::Random,
             ..MatchSettings::online_start()
         },
         walls_in_use: 0,
@@ -165,7 +163,6 @@ fn section_13_3_minimal_file_bytes() {
         1, // layout
         0, // walls
         0, // draft_ban
-        0, // ai_builder
         60, 0, 0xB8, 0x17, 0xB8, 0x17, 2, 0xC8, 0x01, 3, 90,  // the settings of section 4.4
         100, // starting_gold, the last of them (R17.13)
         0,   // walls_in_use
@@ -180,12 +177,12 @@ fn section_13_3_minimal_file_bytes() {
         0,   // out_reason
         0,   // out_at_end
     ]);
-    let mut expected = header_bytes(5, 100, payload.len());
+    let mut expected = header_bytes(6, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(
         &expected[0..12],
         &[
-            0x4D, 0x47, 0x44, 0x31, 0x05, 0x00, 100, 0x00, 45, 0x00, 0x00, 0x00
+            0x4D, 0x47, 0x44, 0x31, 0x06, 0x00, 100, 0x00, 44, 0x00, 0x00, 0x00
         ]
     );
     assert_eq!(encode_match_file(&minimal_file()), expected);
@@ -200,7 +197,7 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
         team: 1,
         kind: SeatKind::Ai,
         colour: 4,
-        builder: AiBuilder::CounterPicking,
+        builder: AiLevel::Easy,
         name: "Ké".to_string(),
     }];
     file.rounds = vec![FileRound {
@@ -221,7 +218,7 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
     }];
     let mut payload = vec![1, b'v'];
     payload.extend_from_slice(&[0xEE; 16]);
-    payload.extend_from_slice(&[1, 0, 0, 0]);
+    payload.extend_from_slice(&[1, 0, 0]);
     payload.extend_from_slice(&STARTING_SETTINGS_BYTES);
     payload.push(0);
     // seats: one seat of slot, team, kind, colour, builder, name ("Ké" is
@@ -243,7 +240,7 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
     // outcome, placings (none), winner_team, reason, out_slot, out_reason,
     // out_at_end (none).
     payload.extend_from_slice(&[0, 0, 255, 0, 255, 0, 0]);
-    let mut expected = header_bytes(5, 100, payload.len());
+    let mut expected = header_bytes(6, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
     assert_eq!(decode_match_file(&expected), Ok(file));
@@ -278,7 +275,7 @@ fn section_13_3_wrong_type_or_version_or_header() {
 
 #[test]
 fn section_13_3_payload_up_to_16_mib() {
-    let mut over = header_bytes(5, 100, MAX_MATCH_FILE_PAYLOAD_LEN + 1);
+    let mut over = header_bytes(6, 100, MAX_MATCH_FILE_PAYLOAD_LEN + 1);
     over.push(0);
     assert_eq!(decode_match_file(&over), Err(DecodeError::TooLong));
 
@@ -322,7 +319,7 @@ fn section_13_3_truncated_and_left_over() {
     // A payload with a byte past its last field, and a header that counts it.
     let mut payload = bytes[12..].to_vec();
     payload.push(0);
-    let mut padded = header_bytes(5, 100, payload.len());
+    let mut padded = header_bytes(6, 100, payload.len());
     padded.extend_from_slice(&payload);
     assert_eq!(decode_match_file(&padded), Err(DecodeError::Leftover));
 }
@@ -331,7 +328,7 @@ fn section_13_3_truncated_and_left_over() {
 fn section_13_3_payload_that_does_not_decode() {
     // game_version that is not UTF-8.
     let payload = [2, 0xC3, 0x28];
-    let mut bytes = header_bytes(5, 100, payload.len());
+    let mut bytes = header_bytes(6, 100, payload.len());
     bytes.extend_from_slice(&payload);
     assert_eq!(decode_match_file(&bytes), Err(DecodeError::Payload));
 }
@@ -395,7 +392,7 @@ fn section_13_3_settings_and_walls_ranges() {
 #[test]
 fn section_16_5_a_version_1_match_file_is_another_version() {
     let mut bytes = encode_match_file(&minimal_file());
-    assert_eq!(&bytes[4..6], &[0x05, 0x00]);
+    assert_eq!(&bytes[4..6], &[0x06, 0x00]);
     bytes[4] = 1;
     assert_eq!(
         decode_match_file(&bytes),
@@ -410,7 +407,7 @@ fn four_seats() -> Vec<FileSeat> {
             team: slot,
             kind: SeatKind::Person,
             colour: slot + 1,
-            builder: AiBuilder::Random,
+            builder: AiLevel::Random,
             name: String::new(),
         })
         .collect()
@@ -439,7 +436,7 @@ fn section_16_7_placings_bytes_follow_the_outcome() {
     file.out_at_end = vec![3];
     let mut payload = vec![1, b'v'];
     payload.extend_from_slice(&[0xEE; 16]);
-    payload.extend_from_slice(&[2, 0, 0, 0]);
+    payload.extend_from_slice(&[2, 0, 0]);
     payload.extend_from_slice(&STARTING_SETTINGS_BYTES);
     payload.push(0);
     payload.push(4);
@@ -454,7 +451,7 @@ fn section_16_7_placings_bytes_follow_the_outcome() {
     payload.extend_from_slice(&[2, 3, 3, 1]);
     // out_at_end: one slot, 3 (section 16.9).
     payload.extend_from_slice(&[1, 3]);
-    let mut expected = header_bytes(5, 100, payload.len());
+    let mut expected = header_bytes(6, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
     assert_eq!(decode_match_file(&expected), Ok(file));
@@ -506,9 +503,38 @@ fn section_13_3_seats() {
     assert_out_of_range(&file);
 
     // A person's builder is 0.
-    let mut file = sample_file();
-    file.seats[0].builder = AiBuilder::CounterPicking;
-    assert_out_of_range(&file);
+    for level in [AiLevel::Easy, AiLevel::Medium, AiLevel::Hard] {
+        let mut file = sample_file();
+        file.seats[0].builder = level;
+        assert_out_of_range(&file);
+    }
+
+    // R19.3: an AI seat's builder is 0 to 3, "0 written only by the
+    // harness"; "reading refuses 4 and above".
+    for level in [
+        AiLevel::Random,
+        AiLevel::Easy,
+        AiLevel::Medium,
+        AiLevel::Hard,
+    ] {
+        let mut file = sample_file();
+        file.seats[1].builder = level;
+        assert_round_trips(&file);
+    }
+    let good = encode_match_file(&sample_file());
+    // The second seat's `builder` is the byte before its name's length, 7,
+    // and "Bastion".
+    let at = good
+        .windows(8)
+        .position(|window| window == b"\x07Bastion")
+        .expect("the AI seat's name")
+        - 1;
+    assert_eq!(good[at], 3);
+    for bad_level in [4, 5, 255] {
+        let mut bad = good.clone();
+        bad[at] = bad_level;
+        assert!(decode_match_file(&bad).is_err(), "builder {bad_level}");
+    }
 
     // A name of at most 24 characters (A133); empty is allowed.
     let mut file = sample_file();
@@ -552,11 +578,11 @@ fn section_10_16_read_game_version_reads_field_1_alone() {
     assert_eq!(read_game_version(&bytes), Some("0.1.0".to_string()));
 
     // Not a match file, a short file, or a text that is not a game version.
-    let mut bytes = header_bytes(5, 1, payload.len());
+    let mut bytes = header_bytes(6, 1, payload.len());
     bytes.extend_from_slice(&payload);
     assert_eq!(read_game_version(&bytes), None);
     assert_eq!(read_game_version(&[0x4D, 0x47]), None);
-    let mut bytes = header_bytes(5, 100, 3);
+    let mut bytes = header_bytes(6, 100, 3);
     bytes.extend_from_slice(&[2, 0xC3, 0xA9]);
     assert_eq!(read_game_version(&bytes), None);
 }
@@ -682,7 +708,7 @@ fn section_16_9_pairs_and_out_bytes() {
     let mut payload = vec![1, b'v'];
     payload.extend_from_slice(&[0xEE; 16]);
     // layout 3, settings, walls_in_use, no seats, no bans.
-    payload.extend_from_slice(&[3, 0, 0, 0]);
+    payload.extend_from_slice(&[3, 0, 0]);
     payload.extend_from_slice(&STARTING_SETTINGS_BYTES);
     payload.extend_from_slice(&[0, 0, 0]);
     // rounds: one; round 4; no plans; two pairs.
@@ -697,7 +723,7 @@ fn section_16_9_pairs_and_out_bytes() {
     // out_reason 0, out_at_end of four slots.
     payload.extend_from_slice(&[1, 0, 0, 2, 7, 0]);
     payload.extend_from_slice(&[4, 2, 3, 5, 7]);
-    let mut expected = header_bytes(5, 100, payload.len());
+    let mut expected = header_bytes(6, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
     assert_eq!(decode_match_file(&expected), Ok(file));
@@ -781,7 +807,7 @@ proptest! {
 
     #[test]
     fn random_payloads_never_panic(payload in proptest::collection::vec(any::<u8>(), 0..600)) {
-        let mut bytes = header_bytes(5, 100, payload.len());
+        let mut bytes = header_bytes(6, 100, payload.len());
         bytes.extend_from_slice(&payload);
         if let Ok(file) = decode_match_file(&bytes) {
             prop_assert_eq!(decode_match_file(&encode_match_file(&file)), Ok(file));

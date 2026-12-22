@@ -378,7 +378,7 @@ impl Match {
     }
 
     /// Section 8.12: an AI seat "locks in as soon as every human player has
-    /// locked in", with its builder's plan for the round, and never bans.
+    /// locked in", with its level's plan for the round, and never bans.
     /// The seats commit in slot order, so their nonces are drawn in slot
     /// order (section 13.5). `true` when a seat committed.
     fn ai_seats_commit(&mut self, ctx: &mut Ctx<'_>) -> bool {
@@ -397,12 +397,13 @@ impl Match {
                     let Some(player) = self.player(*slot) else {
                         continue;
                     };
+                    let opponent = self.opponent_read_by(*slot);
                     encode_round_plan(&ai::plan_round(
                         &self.state,
                         &self.match_id,
                         *slot,
-                        player.builder,
-                        &player.last_round,
+                        player.level,
+                        &opponent,
                     ))
                 }
                 PhaseKind::Ban | PhaseKind::Replay => encode_ban_list(&[]),

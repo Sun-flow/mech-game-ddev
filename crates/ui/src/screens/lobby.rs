@@ -12,10 +12,10 @@ mod tests;
 use egui::accesskit::Role;
 use egui::{Align2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
 use protocol::message::{
-    AiBuilder, BANS_PER_PLAYER_CHOICES, BUILD_TIMER_NO_LIMIT, BUILD_TIMERS_S,
-    GOLD_PER_ROUND_CHOICES, LONGEST_BATTLE_CHOICES_S, LobbyState, MAX_STARTING_LP, MatchSettings,
-    PACKS_PER_ROUND_CHOICES, POINTS_TO_WIN_CHOICES, STARTING_GOLD_CHOICES, STARTING_LP_CHOICES,
-    SeatKind, WALLS_OFF, WALLS_RANDOM,
+    AiLevel, BANS_PER_PLAYER_CHOICES, BUILD_TIMER_NO_LIMIT, BUILD_TIMERS_S, GOLD_PER_ROUND_CHOICES,
+    LONGEST_BATTLE_CHOICES_S, MAX_STARTING_LP, MatchSettings, PACKS_PER_ROUND_CHOICES,
+    POINTS_TO_WIN_CHOICES, STARTING_GOLD_CHOICES, STARTING_LP_CHOICES, SeatKind, WALLS_OFF,
+    WALLS_RANDOM,
 };
 use session::Command;
 use session::StartBlocked;
@@ -31,8 +31,8 @@ use crate::base::controls::{
 };
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    Answer, Looks, MAX_NAME_CHARS, NUMBER, TEAM_NAMES, confirmation_dialog, display_name, fill,
-    paint_entry_swatch, small_muted, team_swatch, text_width, thousands,
+    Answer, Looks, MAX_NAME_CHARS, NAME, NUMBER, TEAM_NAMES, confirmation_dialog, display_name,
+    fill, paint_entry_swatch, small_muted, team_swatch, text_width, thousands,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -414,10 +414,68 @@ fn hosts_online(lobby: &LobbyView<'_>) -> bool {
     is_host(lobby) && lobby.mode == PlayMode::Online
 }
 
+/// Whether the local player owns the lobby: the host, or the player against
+/// the AI (section 4.4). The owner changes the level of each AI seat
+/// (R19.2).
+fn owns(lobby: &LobbyView<'_>) -> bool {
+    is_host(lobby) || lobby.mode == PlayMode::AgainstAi
+}
+
+/// R19.1: the levels a lobby offers, in the order the control goes round.
+const AI_LEVELS: [AiLevel; 3] = [AiLevel::Easy, AiLevel::Medium, AiLevel::Hard];
+
+/// The width of the control of an AI seat's level, in points.
+const AI_LEVEL_POINTS: f32 = 150.0;
+
+/// The name of a level as the lobby shows it; `None` for the random
+/// builder, which no lobby offers (R19.1) and no seat of a lobby holds.
+fn level_text(level: AiLevel) -> Option<&'static TextEntry> {
+    match level {
+        AiLevel::Easy => Some(&AI_LEVEL_NAMES[0]),
+        AiLevel::Medium => Some(&AI_LEVEL_NAMES[1]),
+        AiLevel::Hard => Some(&AI_LEVEL_NAMES[2]),
+        AiLevel::Random => None,
+    }
+}
+
+/// Section 10.3 (R19.2): the level of an AI seat, after its name. For the
+/// owner of the lobby it is a value control like a match setting's, named
+/// "Level of" and the AI's name: Left and Right or a click go round Easy,
+/// Medium, Hard. Everyone else reads it as text. A change goes to the
+/// session, and to the settings file as the level a new AI seat starts
+/// at.
+fn ai_level(
+    ui: &mut Ui,
+    lobby: &LobbyView<'_>,
+    seat: &protocol::message::Seat,
+    pushed: &mut Vec<Pushed>,
+) {
+    let Some(shown) = level_text(seat.level) else {
+        return;
+    };
+    if !owns(lobby) {
+        ui.label(small_muted(text(shown)));
+        return;
+    }
+    let slot = Slot(seat.slot);
+    let label = fill(&AI_LEVEL, &[(NAME, &display_name(&seat.name, slot))]);
+    let width = AI_LEVEL_POINTS.min(ui.available_width() * 0.5);
+    let (response, step) = stepper(ui, &label, None, text(shown), true, width);
+    response.on_hover_text(label);
+    if let Some(step) = step {
+        let level = cycle(&AI_LEVELS, seat.level, step);
+        pushed.push(Pushed::Command(Command::SetAiLevel { slot, level }));
+        if let Some(level) = remembered::file_level(level) {
+            pushed.push(Pushed::Request(AppRequest::RememberAiLevel(level)));
+        }
+    }
+}
+
 /// One seat of the seat list: its number, the team swatch, the name, "host"
-/// on seat 0 of an online lobby or "AI" after an AI's made-up name, READY or
-/// "...", and the host's "Add AI" on an empty seat or "Remove" on an AI's
-/// (sections 10.3 and 16.8). Returns the command a button asked for.
+/// on seat 0 of an online lobby or "AI" and the seat's level after an AI's
+/// made-up name (R19.2), READY or "...", and the host's "Add AI" on an empty
+/// seat or "Remove" on an AI's (sections 10.3 and 16.8). Returns the command
+/// a button asked for.
 fn seat_row(
     ui: &mut Ui,
     looks: &Looks,
@@ -470,6 +528,7 @@ fn seat_row(
                         team_swatch(ui, looks, seat.colour, weight);
                         ui.label(display_name(&seat.name, slot));
                         ui.label(small_muted(text(&AI_MARK)));
+                        ai_level(ui, lobby, seat, pushed);
                     }
                     SeatKind::Person => {
                         team_swatch(ui, looks, seat.colour, weight);
@@ -597,7 +656,6 @@ fn match_settings(
     let shown = Shown {
         points: layout.is_some_and(scores_points),
         bans: settings.draft_ban,
-        ai_builder: has_ai_seat(lobby.lobby),
     };
     // The summary wraps inside the column instead of running past it
     // (section 10.13; vs-3).
@@ -626,8 +684,6 @@ struct Shown {
     points: bool,
     /// Bans per player: Draft/ban is on.
     bans: bool,
-    /// AI builder: a seat is the AI's.
-    ai_builder: bool,
 }
 
 /// The settings under the fold, in the order of section 10.3. Returns the
@@ -700,25 +756,6 @@ fn more_settings(
     if let Some(step) = setting_row(ui, &LONGEST_BATTLE, &longest, host, stacked) {
         changed = Some(MatchSettings {
             longest_battle_s: cycle(&LONGEST_BATTLE_CHOICES_S, settings.longest_battle_s, step),
-            ..settings
-        });
-    }
-    if shown.ai_builder
-        && setting_row(
-            ui,
-            &AI_BUILDER,
-            builder_text(settings.ai_builder),
-            host,
-            stacked,
-        )
-        .is_some()
-    {
-        let ai_builder = match settings.ai_builder {
-            AiBuilder::Random => AiBuilder::CounterPicking,
-            AiBuilder::CounterPicking => AiBuilder::Random,
-        };
-        changed = Some(MatchSettings {
-            ai_builder,
             ..settings
         });
     }
@@ -825,9 +862,6 @@ fn more_heading(settings: &MatchSettings, shown: Shown) -> String {
     if settings.longest_battle_s != start.longest_battle_s {
         differs.push((&LONGEST_BATTLE, time_text(settings.longest_battle_s)));
     }
-    if shown.ai_builder && settings.ai_builder != start.ai_builder {
-        differs.push((&AI_BUILDER, builder_text(settings.ai_builder).to_string()));
-    }
     if differs.is_empty() {
         return text(&MORE_SETTINGS).to_string();
     }
@@ -848,14 +882,6 @@ const ITEM: &str = "ITEM";
 /// "Off" or "On".
 fn on_off(on: bool) -> &'static str {
     text(if on { &ON } else { &OFF })
-}
-
-/// An AI builder's name.
-fn builder_text(builder: AiBuilder) -> &'static str {
-    text(match builder {
-        AiBuilder::Random => &BUILDER_RANDOM,
-        AiBuilder::CounterPicking => &BUILDER_COUNTER,
-    })
 }
 
 /// A time of the match settings: "30 s", "90 s", "2 min", or "No limit"
@@ -929,11 +955,6 @@ fn setting_row(
         .1
     })
     .inner
-}
-
-/// Whether a seat of the lobby is the AI's.
-fn has_ai_seat(lobby: &LobbyState) -> bool {
-    lobby.seats.iter().any(|seat| seat.kind == SeatKind::Ai)
 }
 
 /// The name of a `walls` value as the lobby shows it: wall layouts 1 to 5
@@ -1254,14 +1275,17 @@ texts! {
     pub const REMOVE_AI: TextEntry = entry("lobby.remove_ai", "Remove");
     /// Section 16.8 (Q285): the mark after an AI's made-up name.
     pub const AI_MARK: TextEntry = entry("lobby.ai_mark", "AI");
+    /// R19.2: the name of the control of an AI seat's level; NAME is the
+    /// AI's name.
+    pub const AI_LEVEL: TextEntry = entry("lobby.ai_level", "Level of NAME");
+    /// R19.1: the levels' names, in the order the control goes round.
+    pub const AI_LEVEL_NAMES: [TextEntry; 3] = [
+        entry("lobby.ai_level.easy", "Easy"),
+        entry("lobby.ai_level.medium", "Medium"),
+        entry("lobby.ai_level.hard", "Hard"),
+    ];
     /// A match setting.
     pub(crate) const DRAFT_BAN: TextEntry = entry("lobby.draft_ban", "Draft/ban");
-    /// A match setting, with an AI seat only.
-    pub(crate) const AI_BUILDER: TextEntry = entry("lobby.ai_builder", "AI builder");
-    /// AI builder.
-    pub(crate) const BUILDER_RANDOM: TextEntry = entry("lobby.ai_builder.random", "Random");
-    /// AI builder.
-    pub(crate) const BUILDER_COUNTER: TextEntry = entry("lobby.ai_builder.counter", "Counter-picking");
     /// Off: no walls, draft/ban off.
     pub(crate) const OFF: TextEntry = entry("lobby.off", "Off");
     /// On: draft/ban on.

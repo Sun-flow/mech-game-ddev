@@ -14,7 +14,7 @@ use common::{
 };
 use protocol::hash::{round_seed, to_hex};
 use protocol::match_file::{AttemptStatus, FileEndReason, FileSeat, MatchOutcome, NOBODY};
-use protocol::message::{AiBuilder, SeatKind};
+use protocol::message::{AiLevel, SeatKind};
 use protocol::plan::decode_round_plan;
 use protocol::{Nonce, StateDigest};
 use sim::data::pack;
@@ -28,9 +28,9 @@ fn ai_seats(count: u8) -> Vec<FileSeat> {
     (0..count)
         .map(|slot| {
             let builder = if slot % 2 == 0 {
-                AiBuilder::Random
+                AiLevel::Medium
             } else {
-                AiBuilder::CounterPicking
+                AiLevel::Hard
             };
             seat(slot, SeatKind::Ai, builder)
         })

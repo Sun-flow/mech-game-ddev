@@ -23,8 +23,9 @@ fn every_range_matches_the_table() {
 }
 
 #[test]
-fn the_file_version_is_one() {
-    assert_eq!(FILE_VERSION, 1);
+fn the_file_version_is_two() {
+    // R19.3: raised with the key `ai_level`.
+    assert_eq!(FILE_VERSION, 2);
 }
 
 #[test]

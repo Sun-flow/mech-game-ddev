@@ -10,7 +10,7 @@ use protocol::match_file::{
     MatchOutcome, NOBODY, OutReason,
 };
 use protocol::message::{
-    AiBuilder, BattleSpeed, Chat, Commit, Continue, Digest, Gone, GoneReason, Hello, Leave, Lobby,
+    AiLevel, BattleSpeed, Chat, Commit, Continue, Digest, Gone, GoneReason, Hello, Leave, Lobby,
     MessageType, Phase, PhaseKind, Ping, Pong, Refuse, RefuseReason, Rematch, Reveal, SeatKind,
     SetColour, SetName, SetReady, Speed, Start, Surrender, WALLS_OFF, WALLS_RANDOM, Welcome,
 };
@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 fn r7_2_envelope_constants() {
     assert_eq!(MAGIC, *b"MGD1");
     assert_eq!(MAGIC, [0x4D, 0x47, 0x44, 0x31]);
-    assert_eq!(PROTOCOL_VERSION, 5);
+    assert_eq!(PROTOCOL_VERSION, 6);
     assert_eq!(HEADER_LEN, 12);
     assert_eq!(MAX_PAYLOAD_LEN, 65_536);
     // Section 5.2: whole messages are byte strings up to 65,548 bytes.
@@ -74,8 +74,10 @@ fn field_choices_are_numbered_as_in_section_7_2() {
     assert_eq!(SeatKind::Ai as u8, 1);
     assert_eq!(SeatKind::Empty as u8, 2);
 
-    assert_eq!(AiBuilder::Random as u8, 0);
-    assert_eq!(AiBuilder::CounterPicking as u8, 1);
+    assert_eq!(AiLevel::Random as u8, 0);
+    assert_eq!(AiLevel::Easy as u8, 1);
+    assert_eq!(AiLevel::Medium as u8, 2);
+    assert_eq!(AiLevel::Hard as u8, 3);
 
     assert_eq!(PhaseKind::Ban as u8, 1);
     assert_eq!(PhaseKind::Build as u8, 2);

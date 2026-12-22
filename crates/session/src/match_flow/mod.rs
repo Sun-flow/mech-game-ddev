@@ -19,7 +19,9 @@
 //! mode ([`boards_of_round`], [`board_number`], [`starting_board`],
 //! [`create_round_battle`], [`result_on`], [`counted`], [`attempt_digest`],
 //! with [`Fought`]) are public because the stepper and the replay in the
-//! game use them as the live match does.
+//! game use them as the live match does. [`ai_opponent`] (R19.5) is public
+//! because the harness's replay makes an AI's plans again with the opponent
+//! the live match gave it.
 
 mod fault;
 mod flow;
@@ -35,6 +37,7 @@ pub use flow::PointsGain;
 pub use flow::WentOut;
 pub(crate) use flow::absent_players_forfeit;
 pub(crate) use flow::advance;
+pub use flow::ai_opponent;
 pub use flow::at_battle_start;
 pub use flow::attempt_digest;
 pub use flow::ban_vote;

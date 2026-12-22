@@ -7,7 +7,7 @@
 
 mod common;
 
-use ai::LastRound;
+use ai::Opponent;
 use common::{
     battle_of, battle_with, duel_file, fight, file_plan, harness, life_points, nonce, people,
     round_1_plan, state_after_round_1_plans, write_match_file,
@@ -16,7 +16,7 @@ use protocol::StateDigest;
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchFile, MatchOutcome, NOBODY,
 };
-use protocol::message::{AiBuilder, SeatKind};
+use protocol::message::{AiLevel, SeatKind};
 use protocol::plan::encode_round_plan;
 use sim::rules::{
     MatchDecision, MatchState, RoundOutcome, apply_plan, apply_round_result, begin_round,
@@ -116,9 +116,9 @@ fn section_13_5_an_attempt_of_status_4_is_not_compared() {
     assert_eq!(verified.status, Some(0), "{}", verified.stderr);
 }
 
-/// A duel of a person in slot 0 and an AI seat in slot 1 whose builder is
+/// A duel of a person in slot 0 and an AI seat in slot 1 whose level is
 /// `builder`, round 1, with the AI's plan as `ai_plan` says.
-fn ai_file(builder: AiBuilder, ai_plan: impl FnOnce(&MatchState) -> Vec<u8>) -> MatchFile {
+fn ai_file(builder: AiLevel, ai_plan: impl FnOnce(&MatchState) -> Vec<u8>) -> MatchFile {
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
     begin_round(&mut state);
     // R8.31: the AI plans from the state at the start of the build phase.
@@ -144,26 +144,32 @@ fn ai_file(builder: AiBuilder, ai_plan: impl FnOnce(&MatchState) -> Vec<u8>) -> 
     file.seats = people();
     file.seats[1].kind = SeatKind::Ai;
     file.seats[1].builder = builder;
-    file.settings.ai_builder = builder;
     file
 }
 
-/// The plan the builder makes for slot 1 in round 1 (R8.31).
-fn builders_plan(state: &MatchState, builder: AiBuilder) -> Vec<u8> {
+/// The plan the level makes for slot 1 in round 1 (R8.31), when the other
+/// player has placed nothing yet (R19.5).
+fn builders_plan(state: &MatchState, builder: AiLevel) -> Vec<u8> {
     encode_round_plan(&ai::plan_round(
         state,
         &common::MATCH,
         Slot(1),
         builder,
-        &LastRound::default(),
+        &Opponent::nothing(),
     ))
 }
 
-/// Section 13.3: "a replay also produces them again from R8.31, with the
-/// seat's `builder`, and compares".
+/// Section 13.3: "a replay also produces them again from R8.31, at the
+/// level of the seat's `builder` and with the opponent that level reads
+/// (R19.5), and compares".
 #[test]
 fn section_13_5_an_ai_seat_whose_plan_is_its_builders_verifies() {
-    for builder in [AiBuilder::Random, AiBuilder::CounterPicking] {
+    for builder in [
+        AiLevel::Random,
+        AiLevel::Easy,
+        AiLevel::Medium,
+        AiLevel::Hard,
+    ] {
         let file = ai_file(builder, |state| builders_plan(state, builder));
         let verified = verify("verify-ai-plan", &file);
         assert_eq!(verified.status, Some(0), "{builder:?}: {}", verified.stderr);
@@ -173,7 +179,7 @@ fn section_13_5_an_ai_seat_whose_plan_is_its_builders_verifies() {
 /// An AI seat whose plan is valid but not its builder's is a difference.
 #[test]
 fn section_13_5_an_ai_seat_with_another_plan_fails_with_status_1() {
-    let file = ai_file(AiBuilder::Random, |_| {
+    let file = ai_file(AiLevel::Random, |_| {
         encode_round_plan(&sim::RoundPlan {
             packs: vec![common::pack(
                 1,
