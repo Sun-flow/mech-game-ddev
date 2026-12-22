@@ -3578,7 +3578,7 @@ Network addresses appear only in a diagnostics log that holds them and that the 
   Each attempt ends with a `feedback_sent` event (section 13.2).
   The upload limit is 8 MiB, the size of the file as saved; a larger file is not sent, and no event is written for it.
   The client is given its address by its caller, so a test hands it a server on the test's own machine (AC114).
-- **R18.16 The address.** A constant of `game`, of the form `https://HOST`, set in package 60's pull request once treemom has made the service, and empty until then; it is public and may be committed.
+- **R18.16 The address.** A constant of `game`, of the form `https://HOST`: `https://mech-game-uploads.botmech.workers.dev`, the service treemom made on 2026-12-22; it is public and may be committed.
   No setting changes it, so a changed settings file cannot send a player's file elsewhere.
   A build whose constant is empty offers no Send (section 10.14).
 - **R18.17 The service.** A Cloudflare Worker on an account treemom owns, with a bucket of object storage and an index database.
@@ -3589,6 +3589,8 @@ Network addresses appear only in a diagnostics log that holds them and that the 
   One address may make 5 requests in 60 seconds; a request over that is answered 429 and stored nowhere, and the game shows it as "Not sent" like any other failure.
   The limit is counted by the host's own rate limiting, bound to the Worker, which stores nothing of ours (P60.1).
   Nothing can be read through the service: files are fetched by treemom's account only, with the script `server/fetch.py`, which lists the index rows after a date and writes each object to a folder, where `mech-harness feedback` reads it.
+  The Worker's name and the game's address change together, in one pull request: a test, `server/test_address.py`, fails when the address is not the Worker's.
+  A merge to `main` that changes `server/` or the address deploys the service and checks that the address answers as it (P60.9).
 - **R18.18 One service for both uploads.** The path `/v1/match` is kept for uploading each match file at Game over, a later stage of the AI builder work that treemom approved in outline on 2026-12-21 and that is specified when it is opened: it is sent without a press, so it needs a consent setting that feedback does not.
   Until then the service answers that path 404, as any other.
   That stage reuses R18.15's client, R18.16's address and R18.17's program and storage.
