@@ -426,23 +426,23 @@ impl<'v> Build<'v> {
 
     /// Whether `edit` would be accepted now, and why not.
     fn check(&self, edit: &DraftEdit) -> Result<(), EditRefusal> {
-        check_edit(self.state(), self.slot(), self.plan(), edit)
+        check_edit(self.state(), self.slot(), self.phase.draft(), edit)
     }
 
     /// Whether a pack of `kind` can be bought now, and why not.
     fn can_buy(&self, kind: UnitKind) -> Result<(), EditRefusal> {
-        can_buy(self.state(), self.slot(), self.plan(), kind)
+        can_buy(self.state(), self.slot(), self.phase.draft(), kind)
     }
 
     /// The gold `edit` would give back now, if it would be accepted: what
     /// the sale of a tech or a level taken back returns (R8.25).
     fn gold_back(&self, edit: &DraftEdit) -> Option<u32> {
-        gold_back(self.state(), self.slot(), self.plan(), edit)
+        gold_back(self.state(), self.slot(), self.phase.draft(), edit)
     }
 
     /// The player's gold after the plan (R8.22, step 5).
     fn gold(&self) -> u32 {
-        gold_left(self.state(), self.slot(), self.plan())
+        gold_left(self.state(), self.slot(), self.phase.draft())
     }
 
     /// The army value (R8.26): the packs placed in earlier rounds and this

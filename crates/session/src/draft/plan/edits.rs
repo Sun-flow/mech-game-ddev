@@ -17,28 +17,65 @@ use super::drop::{drop_spot, drops_rotated};
 use super::history::{History, Record};
 use crate::draft::edit::{DraftEdit, EditRefusal};
 use crate::draft::preview::gold_left;
+use crate::draft::shown::DraftShown;
 
-/// An accepted edit: the plan after it and what it does to the history.
+/// An accepted edit: the draft after it and what it does to the history.
 pub(super) struct Outcome {
     /// The plan after the edit.
     pub(super) plan: RoundPlan,
+    /// Whether Skip counts as clicked after the edit (R20.8).
+    pub(super) skip_clicked: bool,
     /// What the history makes of it.
     pub(super) record: Record,
 }
 
-/// What `edit` makes of `plan`, the draft of the player in `slot` whose
+/// What `edit` makes of `draft`, the draft of the player in `slot` whose
 /// undo history is `history`, or why it is refused. Nothing is changed.
 pub(super) fn outcome(
     state: &MatchState,
     slot: Slot,
-    plan: &RoundPlan,
+    draft: DraftShown<'_>,
     history: &History,
     edit: &DraftEdit,
 ) -> Result<Outcome, EditRefusal> {
+    if matches!(edit, DraftEdit::Undo) {
+        return undone(history);
+    }
+    let plan = plan_of(state, slot, draft, history, edit)?;
+    let skip_clicked = match edit {
+        DraftEdit::SkipCard => true,
+        DraftEdit::TakeCard { .. } | DraftEdit::ClearCard => false,
+        _ => draft.skip_clicked,
+    };
+    // R20.8: the gold of a skip that was not clicked cannot be spent. The
+    // plan's check, which counts it (R20.6), cannot tell.
+    let after = DraftShown {
+        plan: &plan,
+        skip_clicked,
+    };
+    after
+        .gold_to_spend(state, slot)
+        .ok_or(EditRefusal::NotEnoughGold)?;
+    Ok(Outcome {
+        plan,
+        skip_clicked,
+        record: Record::Edit,
+    })
+}
+
+/// The plan `edit`, any but Undo, makes of `draft`, checked by `sim`.
+fn plan_of(
+    state: &MatchState,
+    slot: Slot,
+    draft: DraftShown<'_>,
+    history: &History,
+    edit: &DraftEdit,
+) -> Result<RoundPlan, EditRefusal> {
+    let plan = draft.plan;
     match edit {
         DraftEdit::Buy { kind } => {
             let counter = history.next_free_counter(state, slot, plan);
-            bought(state, slot, plan, counter, *kind)
+            bought(state, slot, draft, counter, *kind)
         }
         DraftEdit::Move { packs, delta } => placed_again(state, slot, plan, packs, |planned| {
             planned.centre = planned.centre + *delta;
@@ -57,34 +94,37 @@ pub(super) fn outcome(
             tech,
             pack,
         } => card_taken(state, slot, plan, *position, (*kind, *tech, *pack)),
-        DraftEdit::SkipCard => card_dropped(state, slot, plan),
-        DraftEdit::Undo => undone(history),
+        DraftEdit::SkipCard => skip_marked(state, slot, draft),
+        DraftEdit::ClearCard => choice_cleared(state, slot, draft),
+        DraftEdit::Undo => Err(EditRefusal::NothingToUndo),
     }
 }
 
-/// Whether `edit` would be accepted for a draft whose plan is `plan`, as far
-/// as the plan tells: Undo, which depends on the history, is not asked here.
+/// Whether `edit` would be accepted for `draft`, as far as it tells: Undo,
+/// which depends on the history, is not asked here.
 /// A buy is answered for the counter the plan and the match state give; the
 /// draft itself also knows the counters of packs it sold or undid (R6.19),
 /// which matters only once the counters of bought packs are used up.
-pub(in crate::draft) fn check_on_plan(
+pub(in crate::draft) fn check_on_draft(
     state: &MatchState,
     slot: Slot,
-    plan: &RoundPlan,
+    draft: DraftShown<'_>,
     edit: &DraftEdit,
 ) -> Result<(), EditRefusal> {
-    outcome(state, slot, plan, &History::default(), edit).map(|_| ())
+    outcome(state, slot, draft, &History::default(), edit).map(|_| ())
 }
 
-/// The plan `edit` would leave of `plan`, as [`check_on_plan`] asks: what a
-/// preview compares with the plan as it stands.
-pub(in crate::draft) fn plan_after(
+/// The plan `edit` would leave of `draft` and whether Skip would count as
+/// clicked, as [`check_on_draft`] asks: what a preview compares with the
+/// draft as it stands.
+pub(in crate::draft) fn draft_after(
     state: &MatchState,
     slot: Slot,
-    plan: &RoundPlan,
+    draft: DraftShown<'_>,
     edit: &DraftEdit,
-) -> Result<RoundPlan, EditRefusal> {
-    outcome(state, slot, plan, &History::default(), edit).map(|outcome| outcome.plan)
+) -> Result<(RoundPlan, bool), EditRefusal> {
+    outcome(state, slot, draft, &History::default(), edit)
+        .map(|outcome| (outcome.plan, outcome.skip_clicked))
 }
 
 /// R8.25, rotating: `wanted` moved the least distance that puts the box of
@@ -125,10 +165,11 @@ pub(super) fn pack_id_of(planned: &PlannedPack) -> PackId {
 fn bought(
     state: &MatchState,
     slot: Slot,
-    plan: &RoundPlan,
+    draft: DraftShown<'_>,
     counter: u32,
     kind: UnitKind,
-) -> Result<Outcome, EditRefusal> {
+) -> Result<RoundPlan, EditRefusal> {
+    let plan = draft.plan;
     // In the order of R8.22: the number of packs (step 1), with it the
     // counters of bought packs (step 2, R6.19), the kind (step 1), the gold
     // (step 5).
@@ -162,7 +203,7 @@ fn bought(
     let price = player
         .as_ref()
         .map_or(pack(kind).cost, |player| pack_price(player, kind));
-    if gold_left(state, slot, plan) < price {
+    if gold_left(state, slot, draft) < price {
         return Err(EditRefusal::NotEnoughGold);
     }
     let rotated = seat(state, slot).is_some_and(|seat| drops_rotated(seat.camera_up));
@@ -176,10 +217,7 @@ fn bought(
         first_unit_id,
     });
     validated(state, slot, &candidate)?;
-    Ok(Outcome {
-        plan: candidate,
-        record: Record::Edit,
-    })
+    Ok(candidate)
 }
 
 /// Move and Rotate: `change` is made to each of the named own packs of this
@@ -193,7 +231,7 @@ fn placed_again(
     plan: &RoundPlan,
     named: &[PackId],
     change: impl Fn(&mut PlannedPack),
-) -> Result<Outcome, EditRefusal> {
+) -> Result<RoundPlan, EditRefusal> {
     let own = own_packs(plan, named)?;
     let mut candidate = plan.clone();
     for planned in &mut candidate.packs {
@@ -204,10 +242,7 @@ fn placed_again(
     first_placement_fault(state, slot, &candidate, &own)
         .map_or(Ok(()), |fault| Err(EditRefusal::Placement(fault)))?;
     validated(state, slot, &candidate)?;
-    Ok(Outcome {
-        plan: candidate,
-        record: Record::Edit,
-    })
+    Ok(candidate)
 }
 
 /// R8.25: rotating keeps the centre, moved the least distance needed to
@@ -229,17 +264,14 @@ fn sold(
     slot: Slot,
     plan: &RoundPlan,
     named: &[PackId],
-) -> Result<Outcome, EditRefusal> {
+) -> Result<RoundPlan, EditRefusal> {
     let own = own_packs(plan, named)?;
     let mut candidate = plan.clone();
     candidate
         .packs
         .retain(|planned| !own.contains(&pack_id_of(planned)));
     validated(state, slot, &candidate)?;
-    Ok(Outcome {
-        plan: candidate,
-        record: Record::Edit,
-    })
+    Ok(candidate)
 }
 
 /// Buy a tech (R8.22 step 4): appended to the plan's techs.
@@ -249,7 +281,7 @@ fn tech_bought(
     plan: &RoundPlan,
     kind: UnitKind,
     tech: Tech,
-) -> Result<Outcome, EditRefusal> {
+) -> Result<RoundPlan, EditRefusal> {
     let planned = PlannedTech {
         kind: kind as u8,
         tech: tech as u8,
@@ -257,10 +289,7 @@ fn tech_bought(
     let mut candidate = plan.clone();
     candidate.techs.push(planned);
     validated(state, slot, &candidate)?;
-    Ok(Outcome {
-        plan: candidate,
-        record: Record::Edit,
-    })
+    Ok(candidate)
 }
 
 /// Buy a level (R17.10; R8.22, the step between 4 and 5): the pack is
@@ -270,14 +299,11 @@ fn level_bought(
     slot: Slot,
     plan: &RoundPlan,
     pack: PackId,
-) -> Result<Outcome, EditRefusal> {
+) -> Result<RoundPlan, EditRefusal> {
     let mut candidate = plan.clone();
     candidate.levels.push(UnitId(pack.0));
     validated(state, slot, &candidate)?;
-    Ok(Outcome {
-        plan: candidate,
-        record: Record::Edit,
-    })
+    Ok(candidate)
 }
 
 /// Sell a tech (R8.25, A195): the last entry of the plan's techs that
@@ -292,7 +318,7 @@ fn tech_sold(
     plan: &RoundPlan,
     kind: UnitKind,
     tech: Tech,
-) -> Result<Outcome, EditRefusal> {
+) -> Result<RoundPlan, EditRefusal> {
     let sold = PlannedTech {
         kind: kind as u8,
         tech: tech as u8,
@@ -305,10 +331,7 @@ fn tech_sold(
     let mut candidate = plan.clone();
     candidate.techs.remove(last);
     validated(state, slot, &candidate)?;
-    Ok(Outcome {
-        plan: candidate,
-        record: Record::Edit,
-    })
+    Ok(candidate)
 }
 
 /// Take back a level (R8.25, Q428): the last entry of the plan's levels
@@ -319,7 +342,7 @@ fn level_taken_back(
     slot: Slot,
     plan: &RoundPlan,
     pack: PackId,
-) -> Result<Outcome, EditRefusal> {
+) -> Result<RoundPlan, EditRefusal> {
     let last = plan
         .levels
         .iter()
@@ -328,10 +351,7 @@ fn level_taken_back(
     let mut candidate = plan.clone();
     candidate.levels.remove(last);
     validated(state, slot, &candidate)?;
-    Ok(Outcome {
-        plan: candidate,
-        record: Record::Edit,
-    })
+    Ok(candidate)
 }
 
 /// R20.8: "Taking a card, changing it and going back to a skip are edits
@@ -345,7 +365,7 @@ fn card_taken(
     plan: &RoundPlan,
     position: u8,
     choice: (Option<UnitKind>, Option<Tech>, Option<PackId>),
-) -> Result<Outcome, EditRefusal> {
+) -> Result<RoundPlan, EditRefusal> {
     let (kind, tech, pack) = choice;
     // A skip is its own edit, and a pack is never named by 0, the "none"
     // of `card_pack` (R6.19: a counter is at least 1).
@@ -358,30 +378,54 @@ fn card_taken(
     candidate.card_tech = tech.map_or(RoundPlan::NO_TECH, |tech| tech as u8);
     candidate.card_pack = pack.map_or(RoundPlan::NO_PACK, |pack| UnitId(pack.0));
     validated(state, slot, &candidate)?;
-    Ok(Outcome {
-        plan: candidate,
-        record: Record::Edit,
-    })
+    Ok(candidate)
 }
 
-/// R20.8: going back to a skip: the draft's card and its choice go; with
-/// no card there is nothing to drop. It is refused when the plan without
-/// the card is not valid, as when the rest of the plan needs something the
-/// card gave.
-fn card_dropped(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Outcome, EditRefusal> {
-    if plan.card == RoundPlan::NO_CARD {
+/// R20.8: clicking Skip: the draft's card and its choice go, and the skip's
+/// gold counts from now on. Without an offer there is nothing to skip; with
+/// Skip clicked already nothing would change. It is refused when the plan
+/// without the card is not valid, as when the rest of the plan needs
+/// something the card gave.
+fn skip_marked(
+    state: &MatchState,
+    slot: Slot,
+    draft: DraftShown<'_>,
+) -> Result<RoundPlan, EditRefusal> {
+    if state.offer.is_none() {
+        return Err(EditRefusal::Card);
+    }
+    if draft.skip_clicked {
         return Err(EditRefusal::NoCardTaken);
     }
+    without_card(state, slot, draft.plan)
+}
+
+/// R20.8: clicking what is marked, the card or Skip, "which leaves nothing
+/// chosen" (section 20.10).
+fn choice_cleared(
+    state: &MatchState,
+    slot: Slot,
+    draft: DraftShown<'_>,
+) -> Result<RoundPlan, EditRefusal> {
+    if draft.plan.card == RoundPlan::NO_CARD && !draft.skip_clicked {
+        return Err(EditRefusal::NoCardTaken);
+    }
+    without_card(state, slot, draft.plan)
+}
+
+/// `plan` with no card and no choice.
+fn without_card(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+) -> Result<RoundPlan, EditRefusal> {
     let mut candidate = plan.clone();
     candidate.card = RoundPlan::NO_CARD;
     candidate.card_kind = RoundPlan::NO_KIND;
     candidate.card_tech = RoundPlan::NO_TECH;
     candidate.card_pack = RoundPlan::NO_PACK;
     validated(state, slot, &candidate)?;
-    Ok(Outcome {
-        plan: candidate,
-        record: Record::Edit,
-    })
+    Ok(candidate)
 }
 
 /// Undo (R8.25, Q143): the plan is again what it was before the most
@@ -390,10 +434,11 @@ fn card_dropped(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Outc
 /// refused.
 fn undone(history: &History) -> Result<Outcome, EditRefusal> {
     let before = history
-        .plan_before_last_edit()
+        .before_last_edit()
         .ok_or(EditRefusal::NothingToUndo)?;
     Ok(Outcome {
-        plan: before.clone(),
+        plan: before.plan.clone(),
+        skip_clicked: before.skip_clicked,
         record: Record::Undone,
     })
 }

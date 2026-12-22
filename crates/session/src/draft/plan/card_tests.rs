@@ -4,6 +4,7 @@
 //! a kind and a tech.
 
 use sim::data::{Card, SKIP_GOLD};
+use sim::rules::validate_plan;
 use sim::{MatchState, Offer, OfferedCard, RoundPlan, Tech, UnitKind, WallLayoutId};
 
 use super::test_support::{
@@ -13,7 +14,7 @@ use crate::draft::{DraftEdit, DraftPlan, EditRefusal, gold_back, gold_left};
 
 /// The gold player 0 has left after the draft's plan.
 fn gold(state: &MatchState, draft: &DraftPlan) -> u32 {
-    gold_left(state, PLAYER_0, draft.plan())
+    gold_left(state, PLAYER_0, draft.shown())
 }
 
 /// The edit that takes the card at `position`, which asks for nothing.
@@ -47,15 +48,89 @@ fn round_two_with_an_offer(gold: u32) -> MatchState {
 }
 
 #[test]
-fn r20_6_a_draft_that_names_no_card_is_a_skip_and_shows_its_50_gold() {
+fn r20_8_a_drafts_gold_counts_the_skips_50_once_skip_is_clicked() {
     let state = round_two_with_an_offer(1_000);
-    let draft = DraftPlan::new(PLAYER_0);
+    let mut draft = DraftPlan::new(PLAYER_0);
     assert_eq!(draft.plan().card, RoundPlan::NO_CARD);
+    assert_eq!(gold(&state, &draft), 1_000);
+    // R20.6: the plan is a skip all the same, whose gold its check counts.
+    assert_eq!(
+        validate_plan(&state, PLAYER_0, draft.plan()),
+        Ok(1_000 + SKIP_GOLD)
+    );
+    accept(&mut draft, &state, DraftEdit::SkipCard);
     assert_eq!(gold(&state, &draft), 1_000 + SKIP_GOLD);
-    // Without an offer the same draft gives nothing.
+    refuse(
+        &mut draft,
+        &state,
+        DraftEdit::SkipCard,
+        EditRefusal::NoCardTaken,
+    );
+    // Clicking it again leaves nothing chosen, and there is then nothing
+    // to clear.
+    accept(&mut draft, &state, DraftEdit::ClearCard);
+    assert_eq!(gold(&state, &draft), 1_000);
+    refuse(
+        &mut draft,
+        &state,
+        DraftEdit::ClearCard,
+        EditRefusal::NoCardTaken,
+    );
+    // Marking and unmarking are steps of Undo.
+    accept(&mut draft, &state, DraftEdit::Undo);
+    assert!(draft.shown().skip_clicked);
+    accept(&mut draft, &state, DraftEdit::Undo);
+    assert!(!draft.shown().skip_clicked && !draft.can_undo());
+    // Without an offer there is no skip, and no gold is held back.
     let mut plain = state.clone();
     plain.offer = None;
     assert_eq!(gold(&plain, &draft), 1_000);
+    refuse(&mut draft, &plain, DraftEdit::SkipCard, EditRefusal::Card);
+}
+
+#[test]
+fn r20_8_the_gold_of_a_skip_not_clicked_cannot_be_spent_nor_given_up_once_spent() {
+    // 150 gold: Strikers cost 200, which only the skip's 50 pays for.
+    let state = round_two_with_an_offer(150);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    let strikers = || buy(UnitKind::Striker);
+    refuse(&mut draft, &state, strikers(), EditRefusal::NotEnoughGold);
+    accept(&mut draft, &state, DraftEdit::SkipCard);
+    accept(&mut draft, &state, strikers());
+    assert_eq!(gold(&state, &draft), 0);
+    // Spent, the 50 cannot be spared: not by unmarking Skip, and not for a
+    // card in its place, a free one included.
+    refuse(
+        &mut draft,
+        &state,
+        DraftEdit::ClearCard,
+        EditRefusal::NotEnoughGold,
+    );
+    refuse(&mut draft, &state, take(1), EditRefusal::NotEnoughGold);
+    let drill = DraftEdit::TakeCard {
+        position: 2,
+        kind: None,
+        tech: None,
+        pack: Some(pack_id(PLAYER_0, 1)),
+    };
+    refuse(&mut draft, &state, drill, EditRefusal::NotEnoughGold);
+    assert!(draft.shown().skip_clicked);
+}
+
+#[test]
+fn r20_8_a_level_and_a_tech_cannot_spend_the_gold_held_back_either() {
+    let mut state = round_two_with_an_offer(150);
+    state.players[0].packs[0].xp = 1_440;
+    let mut draft = DraftPlan::new(PLAYER_0);
+    let tech = DraftEdit::BuyTech {
+        kind: UnitKind::Striker,
+        tech: Tech::HighCaliber,
+    };
+    for edit in [buy_level(1), tech] {
+        refuse(&mut draft, &state, edit, EditRefusal::NotEnoughGold);
+    }
+    accept(&mut draft, &state, DraftEdit::SkipCard);
+    accept(&mut draft, &state, buy_level(1));
 }
 
 #[test]
@@ -78,9 +153,9 @@ fn r20_8_taking_a_card_costs_it_and_gives_up_the_skips_gold() {
     assert_eq!(draft.plan().card_pack, sim::UnitId(pack_id(PLAYER_0, 1).0));
     assert_eq!(gold(&state, &draft), 1_000);
 
-    // Going back to a skip gives the 50 again, and clears the choice.
+    // Skip in its place gives the 50, and clears the choice.
     assert_eq!(
-        gold_back(&state, PLAYER_0, draft.plan(), &DraftEdit::SkipCard),
+        gold_back(&state, PLAYER_0, draft.shown(), &DraftEdit::SkipCard),
         Some(SKIP_GOLD)
     );
     accept(&mut draft, &state, DraftEdit::SkipCard);
@@ -101,6 +176,12 @@ fn r20_8_undo_takes_a_card_back_like_any_other_edit() {
     accept(&mut draft, &state, take(1));
     accept(&mut draft, &state, DraftEdit::Undo);
     assert_eq!(draft.plan().card, RoundPlan::NO_CARD);
+    assert_eq!(gold(&state, &draft), 1_000);
+    // A card taken after Skip unmarks it, and Undo marks it again.
+    accept(&mut draft, &state, DraftEdit::SkipCard);
+    accept(&mut draft, &state, take(1));
+    assert_eq!(gold(&state, &draft), 900);
+    accept(&mut draft, &state, DraftEdit::Undo);
     assert_eq!(gold(&state, &draft), 1_000 + SKIP_GOLD);
 }
 

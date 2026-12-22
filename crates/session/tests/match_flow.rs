@@ -670,6 +670,7 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
                 timer_left_ms: None,
                 stage: BuildStage::Planning,
                 plan: &no_plan,
+                skip_clicked: false,
                 can_undo: false,
             }),
             escape: EscapeOptions {

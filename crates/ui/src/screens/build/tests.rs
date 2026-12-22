@@ -173,6 +173,7 @@ fn match_view<'a>(
                 timer_left_ms: Some(41_000),
                 stage,
                 plan,
+                skip_clicked: false,
                 can_undo,
             }),
             escape: EscapeOptions {
@@ -3274,6 +3275,7 @@ fn larger_build(plan: &sim::RoundPlan) -> PhaseView<'_> {
         timer_left_ms: Some(41_000),
         stage: BuildStage::Planning,
         plan,
+        skip_clicked: false,
         can_undo: false,
     })
 }

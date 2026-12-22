@@ -1,5 +1,6 @@
 //! Ban, build and battle (SPECS.md sections 10.4 to 10.6).
 
+use crate::draft::DraftShown;
 use protocol::message::BattleSpeed;
 use sim::{BattleState, RoundPlan, Slot, UnitId, UnitKind, Vec2};
 
@@ -66,8 +67,22 @@ pub struct BuildView<'a> {
     /// The local player's draft plan as it stands: valid after every edit
     /// (R8.25).
     pub plan: &'a RoundPlan,
+    /// Whether the player clicked Skip in the offer of reinforcement cards
+    /// (R20.8), which the plan does not hold. With `plan` it makes the
+    /// [`DraftShown`] the functions of [`crate::draft`] ask for.
+    pub skip_clicked: bool,
     /// Whether Undo has a step to revert (R8.25).
     pub can_undo: bool,
+}
+
+impl<'a> BuildView<'a> {
+    /// The draft as the functions of [`crate::draft`] take it.
+    pub fn draft(&self) -> DraftShown<'a> {
+        DraftShown {
+            plan: self.plan,
+            skip_clicked: self.skip_clicked,
+        }
+    }
 }
 
 /// Where a build phase stands (sections 4.1 and 10.5).

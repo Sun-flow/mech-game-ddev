@@ -10,7 +10,7 @@ use ActiveWhen::{
 /// The table of section 12.10, row by row, in the table's order: the name,
 /// the first and second default keys ("" for an empty slot), and when it is
 /// active.
-const TABLE: [(&str, &str, &str, ActiveWhen); 29] = [
+const TABLE: [(&str, &str, &str, ActiveWhen); 30] = [
     ("camera.pan_up", "KeyW", "ArrowUp", Field),
     ("camera.pan_down", "KeyS", "ArrowDown", Field),
     ("camera.pan_left", "KeyA", "ArrowLeft", Field),
@@ -28,6 +28,7 @@ const TABLE: [(&str, &str, &str, ActiveWhen); 29] = [
     ("build.next_pack", "Period", "", BuildAndWait),
     ("build.previous_pack", "Comma", "", BuildAndWait),
     ("build.lock_in", "Ctrl+Enter", "", Build),
+    ("build.cards", "KeyC", "", BuildAndWait),
     ("battle.speed_up", "BracketRight", "", Battle),
     ("battle.speed_down", "BracketLeft", "", Battle),
     ("battle.inspect_next", "Period", "", Battle),
@@ -68,7 +69,7 @@ fn chord(text: &str) -> KeyChord {
 #[test]
 fn the_table_has_one_row_per_action_in_order() {
     let rows = action_table();
-    assert_eq!(rows.len(), 29);
+    assert_eq!(rows.len(), 30);
     for (row, action) in rows.iter().zip(Action::ALL) {
         assert_eq!(row.action, action);
     }
@@ -237,6 +238,7 @@ fn the_wait_for_plans_keeps_the_camera_and_drops_the_build_actions_that_edit() {
         Action::BuildToggleGrid,
         Action::BuildNextPack,
         Action::BuildPreviousPack,
+        Action::BuildCards,
     ] {
         for state in ALL_STATES {
             let expected = matches!(state, InputState::Build | InputState::BuildWait);

@@ -272,7 +272,7 @@ pub(crate) fn take_back_level(counter: u32) -> DraftEdit {
 pub(crate) fn accept(draft: &mut DraftPlan, state: &MatchState, edit: DraftEdit) {
     if edit != DraftEdit::Undo {
         assert_eq!(
-            check_edit(state, draft.slot(), draft.plan(), &edit),
+            check_edit(state, draft.slot(), draft.shown(), &edit),
             Ok(()),
             "the preview of {edit:?}"
         );
@@ -292,7 +292,7 @@ pub(crate) fn refuse(
 ) {
     if edit != DraftEdit::Undo {
         assert_eq!(
-            check_edit(state, draft.slot(), draft.plan(), &edit),
+            check_edit(state, draft.slot(), draft.shown(), &edit),
             Err(refusal),
             "the preview of {edit:?}"
         );

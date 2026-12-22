@@ -15,7 +15,7 @@ use protocol::match_file::{AttemptStatus, FileEndReason, MatchFile, MatchOutcome
 use protocol::message::{AiLevel, BattleSpeed, LobbyState, MatchSettings, Seat, SeatKind};
 use protocol::report::ReportDigest;
 use protocol::{CloseCode, GameEvent, Invite, MatchId, MismatchReport, PathKind, StateDigest};
-use session::draft::{DraftEdit, DraftPlan, EditRefusal};
+use session::draft::{DraftEdit, DraftPlan, DraftShown, EditRefusal};
 use session::match_flow::BattlePacer;
 use session::report::ReportRequest;
 use session::view::{
@@ -423,8 +423,8 @@ fn r8_25_the_draft_edits() {
             tech: Tech::RangeBoost,
         },
         DraftEdit::TakeBackLevel { pack: PackId(1) },
-        // R20.8: taking a card with its whole choice, and going back to a
-        // skip.
+        // R20.8: taking a card with its whole choice, marking Skip, and
+        // leaving nothing chosen.
         DraftEdit::TakeCard {
             position: 1,
             kind: Some(UnitKind::Striker),
@@ -432,6 +432,7 @@ fn r8_25_the_draft_edits() {
             pack: Some(PackId(1)),
         },
         DraftEdit::SkipCard,
+        DraftEdit::ClearCard,
         DraftEdit::Undo,
     ];
     for edit in &edits {
@@ -446,10 +447,11 @@ fn r8_25_the_draft_edits() {
             | DraftEdit::TakeBackLevel { .. }
             | DraftEdit::TakeCard { .. }
             | DraftEdit::SkipCard
+            | DraftEdit::ClearCard
             | DraftEdit::Undo => {}
         }
     }
-    assert_eq!(edits.len(), 11);
+    assert_eq!(edits.len(), 12);
 }
 
 /// Section 10.5: each reason the Build screen shows for a refused edit has a
@@ -501,9 +503,10 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             "no tech or level of this build phase to sell",
         ),
         // R20.8: the offer panel says why a card cannot be taken (section
-        // 20.10); with no card taken, Skip changes nothing.
+        // 20.10); an edit that would
+        // change nothing says nothing.
         (EditRefusal::Card, "the card cannot be taken"),
-        (EditRefusal::NoCardTaken, "a skip already"),
+        (EditRefusal::NoCardTaken, "nothing to change"),
         (EditRefusal::NothingToUndo, "Undo with no step left"),
         (EditRefusal::NoOwnPack, "no own pack of this round is named"),
     ];
@@ -726,6 +729,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
             timer_left_ms,
             stage,
             plan: &plan,
+            skip_clicked: false,
             can_undo: false,
         })
     };
@@ -1121,6 +1125,7 @@ fn section_10_5_the_view_has_each_packs_kind_and_round() {
         timer_left_ms: Some(60_000),
         stage: BuildStage::Planning,
         plan: &plan,
+        skip_clicked: false,
         can_undo: true,
     };
     let labels: Vec<(Option<UnitKind>, u32)> = build
@@ -1262,19 +1267,23 @@ fn section_13_5_a_match_between_two_ai_seats_can_be_started() {
 fn the_draft_plan_works_on_sim_values() {
     let _new: fn(Slot) -> DraftPlan = DraftPlan::new;
     let _plan: for<'a> fn(&'a DraftPlan) -> &'a RoundPlan = DraftPlan::plan;
+    // R20.8: the draft with its memory of Skip, which a plan alone does
+    // not hold.
+    let _shown: for<'a> fn(&'a DraftPlan) -> DraftShown<'a> = DraftPlan::shown;
     let _can_undo: fn(&DraftPlan) -> bool = DraftPlan::can_undo;
     let _apply: fn(&mut DraftPlan, &MatchState, &DraftEdit) -> Result<(), EditRefusal> =
         DraftPlan::apply;
-    let _check: fn(&MatchState, Slot, &RoundPlan, &DraftEdit) -> Result<(), EditRefusal> =
-        session::draft::check_edit;
-    let _gold: fn(&MatchState, Slot, &RoundPlan) -> u32 = session::draft::gold_left;
+    let _check: fn(&MatchState, Slot, DraftShown<'_>, &DraftEdit) -> Result<(), EditRefusal> =
+        |state, slot, draft, edit| session::draft::check_edit(state, slot, draft, edit);
+    let _gold: fn(&MatchState, Slot, DraftShown<'_>) -> u32 =
+        |state, slot, draft| session::draft::gold_left(state, slot, draft);
     // R8.25: what the sale of a tech or a level taken back would give back.
-    let _back: fn(&MatchState, Slot, &RoundPlan, &DraftEdit) -> Option<u32> =
-        session::draft::gold_back;
+    let _back: fn(&MatchState, Slot, DraftShown<'_>, &DraftEdit) -> Option<u32> =
+        |state, slot, draft, edit| session::draft::gold_back(state, slot, draft, edit);
     // Section 10.5, "Cannot buy": the reason a faded shop item gives, the
     // room in the deploy zone included.
-    let _can_buy: fn(&MatchState, Slot, &RoundPlan, UnitKind) -> Result<(), EditRefusal> =
-        session::draft::can_buy;
+    let _can_buy: fn(&MatchState, Slot, DraftShown<'_>, UnitKind) -> Result<(), EditRefusal> =
+        |state, slot, draft, kind| session::draft::can_buy(state, slot, draft, kind);
 
     // Section 10.5, "Buying": a buy names the kind alone, and the pack
     // drops at the centre of the deploy zone, lying across its owner's

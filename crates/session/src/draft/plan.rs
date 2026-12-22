@@ -3,7 +3,8 @@
 use sim::{MatchState, RoundPlan, Slot};
 
 use super::edit::{DraftEdit, EditRefusal};
-use history::History;
+use super::shown::DraftShown;
+use history::{History, Step};
 
 #[cfg(test)]
 mod card_tests;
@@ -28,6 +29,8 @@ pub struct DraftPlan {
     slot: Slot,
     /// The round plan as it stands.
     plan: RoundPlan,
+    /// Whether the player clicked Skip (R20.8), which no plan holds.
+    skip_clicked: bool,
     /// The steps Undo can revert and the unit counters given out.
     history: History,
 }
@@ -39,6 +42,7 @@ impl DraftPlan {
         DraftPlan {
             slot,
             plan: RoundPlan::default(),
+            skip_clicked: false,
             history: History::default(),
         }
     }
@@ -55,6 +59,15 @@ impl DraftPlan {
         &self.plan
     }
 
+    /// The draft as the Build screen shows it: the plan, and whether the
+    /// player clicked Skip (R20.8).
+    pub fn shown(&self) -> DraftShown<'_> {
+        DraftShown {
+            plan: &self.plan,
+            skip_clicked: self.skip_clicked,
+        }
+    }
+
     /// Whether Undo has a step to revert: an edit of this build phase that
     /// has not been undone. The Build screen disables Undo otherwise.
     pub fn can_undo(&self) -> bool {
@@ -65,8 +78,11 @@ impl DraftPlan {
     /// match state of this build phase: the player's gold, earlier packs and
     /// techs, next free unit counter, deploy zone, the walls and the bans.
     pub fn apply(&mut self, state: &MatchState, edit: &DraftEdit) -> Result<(), EditRefusal> {
-        let outcome = edits::outcome(state, self.slot, &self.plan, &self.history, edit)?;
-        let before = std::mem::replace(&mut self.plan, outcome.plan);
+        let outcome = edits::outcome(state, self.slot, self.shown(), &self.history, edit)?;
+        let before = Step {
+            plan: std::mem::replace(&mut self.plan, outcome.plan),
+            skip_clicked: std::mem::replace(&mut self.skip_clicked, outcome.skip_clicked),
+        };
         self.history.record(outcome.record, before, &self.plan);
         Ok(())
     }

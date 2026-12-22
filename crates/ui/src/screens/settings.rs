@@ -1118,6 +1118,7 @@ texts! {
         entry("settings.action.build_next_pack", "Next pack"),
         entry("settings.action.build_previous_pack", "Previous pack"),
         entry("settings.action.build_lock_in", "Lock in"),
+        entry("settings.action.build_cards", "Show or hide cards"),
         entry("settings.action.battle_speed_up", "Battle speed up"),
         entry("settings.action.battle_speed_down", "Battle speed down"),
         entry("settings.action.battle_inspect_next", "Inspect next unit"),

@@ -1161,6 +1161,7 @@ fn section_12_10_wasd_pan_on_build_but_move_in_its_menus() {
         timer_left_ms: Some(30_000),
         stage: session::view::BuildStage::Planning,
         plan: &NO_PLAN,
+        skip_clicked: false,
         can_undo: false,
     });
     let mut harness = wasd_harness(sample.view(build, OnlineView::default()));
@@ -1190,6 +1191,7 @@ fn build_harness(sample: &SampleMatch) -> Harness<'_, Driver<'_>> {
         timer_left_ms: Some(30_000),
         stage: session::view::BuildStage::Planning,
         plan: &NO_PLAN,
+        skip_clicked: false,
         can_undo: false,
     });
     let mut harness = wasd_harness(sample.view(build, OnlineView::default()));

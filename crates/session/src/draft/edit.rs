@@ -106,8 +106,13 @@ pub enum DraftEdit {
         /// The pack chosen, for a card that asks for one.
         pack: Option<PackId>,
     },
-    /// R20.8: goes back to a skip, dropping the card the draft holds.
+    /// R20.8: marks Skip, dropping the card the draft holds. From then on
+    /// the draft counts the skip's 50 gold (A223).
     SkipCard,
+    /// R20.8: drops the card the draft holds, or unmarks Skip, which leaves
+    /// nothing chosen. Unmarking Skip gives its 50 gold up, so it is refused
+    /// with [`EditRefusal::NotEnoughGold`] once they are spent.
+    ClearCard,
     /// Reverts the most recent edit of this build phase that has not been
     /// undone, whatever it was: a buy, a move, a rotation, a sale of a
     /// pack, a tech purchase, a level, the sale of a tech or a level taken
@@ -162,7 +167,8 @@ pub enum EditRefusal {
     /// `beacon` is refused with, which no edit fills until packages 66 and
     /// 69 build theirs.
     Card,
-    /// R20.8: the draft holds a skip already, so there is no card to drop.
+    /// R20.8: Skip is marked already, or nothing is chosen that could be
+    /// dropped: the edit would change nothing.
     NoCardTaken,
     /// Undo with no step to revert: no edit of this build phase is left to
     /// undo. The screen disables Undo then; an Undo is never refused

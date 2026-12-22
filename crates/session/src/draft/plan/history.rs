@@ -4,6 +4,17 @@
 use sim::data::pack;
 use sim::{MatchState, RoundPlan, Slot, UnitKind};
 
+/// A draft as it stood before an edit: its plan, and whether the player had
+/// clicked Skip, since "Marking and unmarking Skip are steps of Undo like
+/// taking a card" (R20.8).
+#[derive(Clone, Debug)]
+pub(super) struct Step {
+    /// The plan.
+    pub(super) plan: RoundPlan,
+    /// Whether Skip was clicked.
+    pub(super) skip_clicked: bool,
+}
+
 /// What Undo needs, and the counters the draft has given out.
 ///
 /// Undo retraces the player's edits backwards, each step returning the plan
@@ -14,9 +25,9 @@ use sim::{MatchState, RoundPlan, Slot, UnitKind};
 /// few techs, so a copy per edit is small.
 #[derive(Clone, Debug, Default)]
 pub(super) struct History {
-    /// The plan before each edit that has not been undone, the most recent
+    /// The draft before each edit that has not been undone, the most recent
     /// last.
-    plans_before: Vec<RoundPlan>,
+    before: Vec<Step>,
     /// The counter after the last unit of every pack this draft has bought,
     /// or 0 before the first buy. Counters below it stay used after a sale
     /// or an undo (R6.19).
@@ -35,13 +46,13 @@ pub(super) enum Record {
 impl History {
     /// Whether Undo has a step to revert.
     pub(super) fn can_undo(&self) -> bool {
-        !self.plans_before.is_empty()
+        !self.before.is_empty()
     }
 
-    /// The plan Undo would bring back: the plan before the most recent edit
+    /// The draft Undo would bring back: the draft before the most recent edit
     /// that has not been undone.
-    pub(super) fn plan_before_last_edit(&self) -> Option<&RoundPlan> {
-        self.plans_before.last()
+    pub(super) fn before_last_edit(&self) -> Option<&Step> {
+        self.before.last()
     }
 
     /// The counter of the next pack bought (R8.25): at least the player's
@@ -61,13 +72,13 @@ impl History {
             .max(self.counter_floor)
     }
 
-    /// Takes in an accepted edit: `before` is the plan it was made to and
+    /// Takes in an accepted edit: `before` is the draft it was made to and
     /// `after` the plan it left.
-    pub(super) fn record(&mut self, record: Record, before: RoundPlan, after: &RoundPlan) {
+    pub(super) fn record(&mut self, record: Record, before: Step, after: &RoundPlan) {
         match record {
-            Record::Edit => self.plans_before.push(before),
+            Record::Edit => self.before.push(before),
             Record::Undone => {
-                self.plans_before.pop();
+                self.before.pop();
             }
         }
         self.counter_floor = self.counter_floor.max(counter_after_packs(after));
