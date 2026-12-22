@@ -160,6 +160,11 @@ def category_icon(S, x, y, category, s=14, col=TEXT):
         S.circle(x + s / 2, y + s / 2, s * .13, col)
 
 
+def category_line(c):
+    """The category, and the kind's name where the title does not hold it."""
+    return c["category"] + (f" \u00b7 {PLURAL[c['kind']]}" if c["kind"] and not c["template"] else "")
+
+
 def tile_width(c):
     return 46 if c["kind"] else 26
 
@@ -206,7 +211,7 @@ def card_face(S, x, y, w, h, c, state="plain", focus=False, team=ME):
         tx = x + 36
     S.text(tx, y + 27, c["title"], 16)
     S.text(x + w - 12, y + 27, c["cost"], 16, anchor="end")
-    S.text(x + 12, y + 48, c["category"], 13, MUTED)
+    S.text(x + 12, y + 48, category_line(c), 13, MUTED)
     if state == "taken":
         S.text(x + w - 12, y + 48, "Taken", 13, GOOD, anchor="end")
         icon_check(S, x + w - 12 - text_width("Taken", 13) - 18, y + 37, 12, GOOD)
@@ -235,7 +240,7 @@ def skip_card(S, x, y, w, h, chosen=False, focus=False):
 CARD_H = 128
 
 
-def offer_panel(S, cards, taken=None, faded=(), focus=None, ask=None, x=290, y=48, w=1620, note=None, skip=True):
+def offer_panel(S, cards, taken=None, faded=(), focus=None, ask=None, x=290, y=48, w=1620, note=None, skip=True, locked=False):
     """The offer: heading, four cards in a row, Skip; `ask` draws the line for a choice and gives its height."""
     ask_h = ask(S, None, None, None) if ask else 0
     h = 40 + CARD_H + 12 + ask_h
@@ -250,7 +255,11 @@ def offer_panel(S, cards, taken=None, faded=(), focus=None, ask=None, x=290, y=4
     for i, c in enumerate(cards):
         cx = x + 12 + i * (cw + 10)
         card_face(S, cx, y + 40, cw, CARD_H, c, ("asking" if ask else "taken") if taken == i else "faded" if i in faded else "plain", focus == i)
+    if locked:
+        S.add('<g opacity="0.5">')
     skip_card(S, x + w - 12 - sw, y + 40, sw, CARD_H, chosen=taken is None or ask is not None, focus=focus == "skip")
+    if locked:
+        S.add("</g>")
     if ask:
         ask(S, x + 12, y + 40 + CARD_H + 10, w - 24)
     S.bg = BG
@@ -373,14 +382,14 @@ OFFER = [card("Improved", "Ranger"), card("Line Drop"), card("Supply Line"), car
 def offer(at="top"):
     b = at == "bottom"
     S = Svg("20.10", "The offer on the Build screen" + (", at the bottom of the field" if b else ""),
-            "Round 3 opens: four cards, nothing taken, so the plan is a skip; focus on the first card")
+            "Round 3 opens: four cards, nothing taken, so the plan is a skip and Gold counts its 50")
     base(S, "build-r3")
-    top_bar(S, 3, "600", "0 / 3", "700", ("2,490", "3,000"), (HELD5[0][:1], HELD5[1][:1]), sells="1 / 1")
+    top_bar(S, 3, "650", "0 / 3", "700", ("2,490", "3,000"), (HELD5[0][:1], HELD5[1][:1]), sells="1 / 1")
     hint(S, HINT)
     if b:
-        offer_panel(S, OFFER, focus=0, y=1040 - 188, x=290, w=1310)
+        offer_panel(S, OFFER, y=1040 - 188, x=290, w=1310)
     else:
-        offer_panel(S, OFFER, focus=0)
+        offer_panel(S, OFFER)
     return "20-build-offer" + ("-b" if b else ""), S
 
 
@@ -402,13 +411,14 @@ def kinds_line(kinds, chosen=None, label="Choose a tier 2 kind", focus=None):
     return draw
 
 
-def offer_kind():
-    S = Svg("20.10", "A card that asks for a kind", "Line Drop clicked: the line under the row asks for a tier 2 kind; until one is chosen the plan is still a skip")
+def offer_kind(b=False):
+    S = Svg("20.10", "A card that asks for a kind" + (", at the foot of the field" if b else ""), "Line Drop clicked: the line under the row asks for a tier 2 kind; until one is chosen the plan is still a skip")
     base(S, "build-r3")
-    top_bar(S, 3, "600", "0 / 3", "700", ("2,490", "3,000"), (HELD5[0][:1], HELD5[1][:1]), sells="1 / 1")
+    top_bar(S, 3, "650", "0 / 3", "700", ("2,490", "3,000"), (HELD5[0][:1], HELD5[1][:1]), sells="1 / 1")
     hint(S, HINT)
-    offer_panel(S, OFFER, taken=1, ask=kinds_line(TIER2, focus=4), note="Line Drop is taken once you choose a kind.")
-    return "20-build-offer-kind", S
+    place = {"x": 290, "y": 1040 - 238, "w": 1310} if b else {}
+    offer_panel(S, OFFER, taken=1, ask=kinds_line(TIER2, focus=4), note="Line Drop is taken once you choose a kind.", **place)
+    return "20-build-offer-kind" + ("-b" if b else ""), S
 
 
 TECHS_ARTILLERY = [("Armour", "Armour"), ("Splash", "Splash radius"), ("Hardened Frame", "HP"), ("Overdrive", "Move speed"), ("Blast Radius", "Br"), ("Slow Shells", "Ss")]
@@ -427,12 +437,15 @@ def tech_line(S, x, y, w):
         S.text(x + 12, y + 26, name, 16, bg=RAISED)
         if i == 1:
             focus_ring(S, x, y + 3, tw + 1, 34)
-            S.text(1896, y + 26, "Splash radius +10.", 13, MUTED, anchor="end")
+            S.text(1896, y + 26, "Splash radius +15.", 13, MUTED, anchor="end")
         x += tw + 8
     return 98
 
 
-HELD5 = ([card("Reinforced", "Ranger"), card("Supply Line"), card("Frost Bolts")], [card("Swift", "Striker"), card("Opening Volley"), card("Salvage Rights")])
+# The duel's story, so that gold and offers add up. Kestrel: Reinforced Rangers (round 2, free), Opening Volley (3, free),
+# Frost Bolts (4, 100), and in round 5 whichever card the image shows. Anvil: Swift Strikers (2, free), a skip, Drill (4, free), a skip.
+# While no card is taken the plan is a skip, so Gold counts its 50 (R20.10).
+HELD5 = ([card("Reinforced", "Ranger"), card("Opening Volley"), card("Frost Bolts")], [card("Swift", "Striker"), card("Drill")])
 LP5 = ("1,158", "3,000")
 OFFER5 = [card("Heavy Drop"), card("Mobile Command"), card("Command Beacon"), card("Line Drop")]
 
@@ -440,7 +453,7 @@ OFFER5 = [card("Heavy Drop"), card("Mobile Command"), card("Command Beacon"), ca
 def offer_tech():
     S = Svg("20.10", "A card that asks for a kind and a tech", "Heavy Drop clicked, Artillery chosen: a second line asks for its tech, each named, the focused one with its text")
     base(S, "build-r5")
-    top_bar(S, 5, "1,080", "0 / 3", "1,900", LP5, HELD5, sells="1 / 1")
+    top_bar(S, 5, "1,150", "0 / 3", "1,900", LP5, HELD5, sells="1 / 1")
     hint(S, HINT)
     offer_panel(S, OFFER5, taken=0, ask=tech_line, note="Heavy Drop is taken once you choose a kind and a tech.")
     return "20-build-offer-tech", S
@@ -454,20 +467,20 @@ def offer_pack():
     S = Svg("20.10", "A card that asks for a pack", "Battlefield Promotion clicked: the packs that can be chosen are ringed on the field, the pointer on one of them")
     base(S, "build-r4")
     cards = [card("Drill"), card("Battlefield Promotion"), card("Frost Bolts"), card("Salvage Rights")]
-    top_bar(S, 4, "740", "0 / 3", "1,300", ("1,970", "3,000"), (HELD5[0][:2], HELD5[1][:2]), sells="1 / 1")
+    top_bar(S, 4, "850", "0 / 3", "1,300", ("1,970", "3,000"), (HELD5[0][:2], HELD5[1][:1]), sells="1 / 1")
 
     def ask(S, x, y, w):
         if x is None:
             return 34
         S.text(x, y + 18, "Choose a pack: click one of yours on the field.", 16)
-        S.text(x + text_width("Choose a pack: click one of yours on the field.", 16) + 16, y + 18, "Tab steps through them, Enter chooses.", 13, MUTED)
+        S.text(x + text_width("Choose a pack: click one of yours on the field.", 16) + 16, y + 18, "The keys of next and previous pack step through them, Enter chooses.", 13, MUTED)
         return 34
 
     for _n, x, y, w, h in OWN_R4:
-        S.rect(x - w / 2 - 5, y - h / 2 - 5, w + 10, h + 10, "none", stroke=ACCENT, sw=2, rx=4, dash="7 4")
+        S.rect(x - w / 2 - 7, y - h / 2 - 17, w + 14, h + 23, "none", stroke=ACCENT, sw=2, rx=4, dash="7 4")
     n, x, y, w, h = OWN_R4[3]
-    S.rect(x - w / 2 - 5, y - h / 2 - 5, w + 10, h + 10, ACCENT, opacity=0.25, rx=4)
-    S.rect(x - w / 2 - 5, y - h / 2 - 5, w + 10, h + 10, "none", stroke=ACCENT, sw=3, rx=4)
+    S.rect(x - w / 2 - 7, y - h / 2 - 17, w + 14, h + 23, ACCENT, opacity=0.25, rx=4)
+    S.rect(x - w / 2 - 7, y - h / 2 - 17, w + 14, h + 23, "none", stroke=ACCENT, sw=3, rx=4)
     pointer(S, x + 12, y + 6)
     tip(S, x + 40, y + 16, "Strikers: level 1 to 2")
     offer_panel(S, cards, taken=1, ask=ask, note="Battlefield Promotion is taken once you choose a pack.")
@@ -523,7 +536,7 @@ def drop():
             "Line Drop taken with Dragoons; the offer folded after the first purchase; a pack bought this round selected")
     base(S, "build-r5-placed")
     held = (HELD5[0] + [card("Line Drop")], HELD5[1])
-    top_bar(S, 5, "480", "2 / 3", "2,600", LP5, held, sells="1 / 1")
+    top_bar(S, 5, "500", "2 / 3", "2,600", LP5, held, sells="1 / 1")
     folded_tab(S, card("Line Drop"), "Dragoon")
     field_pack(S, "Dragoons", "Dragoon", 4, 1460, 430, "Dragoons", "drop")
     selection_outline(S, 1304, 588, 52, 24)
@@ -537,7 +550,7 @@ def sell_and_move():
             "Mobile Command taken: the Artillery of round 4 was moved, its old place dashed; Rangers of round 1 selected, with stats after cards and the variant's tile; the tile of Frost Bolts hovered")
     base(S, "build-r5-old")
     held = (HELD5[0] + [card("Mobile Command")], HELD5[1])
-    top_bar(S, 5, "180", "2 / 3", "2,400", LP5, held, sells="1 / 1", moves="0 / 1")
+    top_bar(S, 5, "200", "2 / 3", "2,400", LP5, held, sells="1 / 1", moves="0 / 1")
     folded_tab(S, card("Mobile Command"))
     # the moved pack: its old place, a line, and the pack where it stands now
     ox, oy, nx, ny = 1120, 710, 1500, 640
@@ -548,6 +561,8 @@ def sell_and_move():
     # The Techs grid gains a second row for the variant's tile
     y, shift = box_with_buttons(S, "build-r5-old", 760, 34 + 40, [("Sell \u00b7 200", False)])
     ty = BB - 44
+    S.rect(BX + 50, ty - 40, 245, 36, PANEL, opacity=0.5)
+    S.rect(8, 894, 264, 104, PANEL, opacity=0.5)
     S.rect(BX + 10.5, ty + .5, 33, 33, RAISED, stroke=GOOD, rx=4)
     S.text(BX + 27, ty + 22, "FB", 13, anchor="middle", bg=RAISED)
     S.text(BX + 52, ty + 14, "Frost Bolts", 13, bg=PANEL)
@@ -570,8 +585,10 @@ def beacon():
     S = Svg("20.10", "Drawing a beacon", "Command Beacon held: Beacon pressed, the circle and the bend set, the end following the pointer; units that start inside the circle are ringed")
     base(S, "build-r5")
     held = (HELD5[0] + [card("Command Beacon")], HELD5[1])
-    top_bar(S, 5, "880", "0 / 3", "1,900", LP5, held, sells="1 / 1", beacon="pressed")
+    top_bar(S, 5, "900", "0 / 3", "1,900", LP5, held, sells="1 / 1", beacon="pressed")
     folded_tab(S, card("Command Beacon"))
+    S.rect(8.5, 1044.5, 62, 31, RAISED, stroke=LINE, rx=4)  # taking the card can be undone
+    S.text(39, 1066, "Undo", 16, anchor="middle", bg=RAISED)
     c, b, e = (800, 440), (520, 262), (770, 130)
     r = 80 * PX
     col = TEAMS[ME][1]
@@ -603,7 +620,7 @@ def big_card(S, x, y, c, w=300, note=None, team=ME):
         tx = x + 36
     S.text(tx, y + 27, c["title"], 16)
     S.text(x + w - 12, y + 27, c["cost"], 16, anchor="end")
-    S.text(x + 12, y + 46, c["category"], 13, MUTED)
+    S.text(x + 12, y + 46, category_line(c), 13, MUTED)
     yy = paragraph(S, x + 12, y + 68, c["text"], 13, w - 24, TEXT, 17)
     if note:
         S.text(x + 12, yy + 3, note, 13, MUTED)
@@ -635,17 +652,17 @@ def play_bar(S, round_n, clock, lp, held, look="letters", hover=None):
     return at
 
 
-BATTLE_HELD = (HELD5[0] + [card("Command Beacon")], HELD5[1] + [card("Line Drop")])
+BATTLE_HELD = (HELD5[0] + [card("Command Beacon")], HELD5[1])
 
 
 def battle(b=False):
     S = Svg("20.10", "Held cards on the Battle screen" + (", with category icons" if b else ""),
-            "A tile of the opponent's hovered: its card opens under it")
+            "A tile hovered: its card opens under it")
     base(S, "battle-r5")
-    at = play_bar(S, 5, BATTLE_CLOCK, LP5, BATTLE_HELD, "icons" if b else "letters", hover=(FOE, 2))
-    x = at[FOE] + 46 + 3 + 29
+    at = play_bar(S, 5, BATTLE_CLOCK, LP5, BATTLE_HELD, "icons" if b else "letters", hover=(ME, 2))
+    x = at[ME] + 46 + 3 + 29
     pointer(S, x + 22, 24)
-    big_card(S, 1920 - 316, 48, BATTLE_HELD[1][2], note="Taken in round 4", team=FOE)
+    big_card(S, x - 20, 48, BATTLE_HELD[0][2], note="Taken in round 4")
     return "20-battle-held" + ("-b" if b else ""), S
 
 
@@ -657,8 +674,8 @@ def result():
     base(S, "result-r5")
     play_bar(S, 5, "1:18", ("-284", "3,000"), BATTLE_HELD)
     S.bg = PANEL
-    for y, spent, income in ((459, "Spent: units 500 \u00b7 techs 200 \u00b7 levels 0 \u00b7 cards 200", "From cards: +40"),
-                             (531, "Spent: units 600 \u00b7 techs 0 \u00b7 levels 400 \u00b7 cards 100", "From cards: +75")):
+    for y, spent, income in ((459, "Spent: units 500 \u00b7 techs 200 \u00b7 levels 0 \u00b7 cards 200", ""),
+                             (531, "Spent: units 600 \u00b7 techs 0 \u00b7 levels 400 \u00b7 cards 0", "From cards and skips: +50")):
         S.rect(650, y - 10, 500, 22, PANEL)
         S.text(656, y + 4, spent, 13, MUTED)
         S.text(656 + text_width(spent, 13) + 22, y + 4, income, 13, MUTED)
@@ -702,10 +719,10 @@ def stacked(S, x, base_y, w, parts, scale):
 
 
 SPEND = {  # sums up to each round: units, techs, levels, cards
-    ME: [(300, 0, 0, 0), (700, 0, 0, 0), (1300, 0, 0, 100), (1900, 0, 0, 200), (2400, 200, 0, 400)],
-    FOE: [(300, 0, 0, 0), (700, 0, 0, 0), (1200, 0, 0, 0), (1700, 400, 0, 200), (2300, 400, 400, 300)],
+    ME: [(300, 0, 0, 0), (700, 0, 0, 0), (1300, 0, 0, 0), (1900, 0, 0, 100), (2400, 200, 0, 300)],
+    FOE: [(300, 0, 0, 0), (700, 0, 0, 0), (1200, 0, 0, 0), (1700, 400, 0, 0), (2300, 400, 400, 0)],
 }
-INCOME = {ME: "From cards and skips: +80", FOE: "From cards and skips: +75"}
+INCOME = {ME: "From cards and skips: +0", FOE: "From cards and skips: +100"}
 
 
 def game_over():
@@ -737,7 +754,7 @@ def game_over():
                 S.text(1373 + i * 114.5, base_y + 20, str(i + 1), 13, MUTED, anchor="middle")
     top = 403 - sum(SPEND[ME][4]) * scale  # the hovered bar and its text
     S.rect(1359 + 4 * 114.5 - 3, top - 3, 34, 403 - top + 6, "none", stroke=FOCUS, sw=2, rx=3)
-    s = "Round 5 \u00b7 Kestrel: units 2,400 (80%), techs 200 (7%), levels 0 (0%), cards 400 (13%)"
+    s = "Round 5 \u00b7 Kestrel: units 2,400 (83%), techs 200 (7%), levels 0 (0%), cards 300 (10%)"
     S.rect(x0 + .5, 520.5, w, 25, PANEL)
     S.text(x0 + w, 538, s, 13, anchor="end")
     S.bg = BG
@@ -755,8 +772,11 @@ def lobby():
     crop(S, "lobby", 0, 822, 1000, 170, 0, 822 + 67)
     S.line(615.5, 800, 615.5, 872, DIVIDER, 1)
     S.bg = "#1B1E24"
-    S.text(625, 819, "Reinforcement cards", 13, MUTED)
-    chooser(S, 625.5, 830.5, 359, 31, "On", focus=True)
+    S.text(625, 818, "Reinforcement cards", 13, MUTED)
+    crop(S, "lobby", 624, 427, 362, 34, 624, 829)
+    S.rect(760, 834, 90, 24, RAISED)
+    S.text(805, 852, "On", 16, anchor="middle", bg=RAISED)
+    focus_ring(S, 625, 830, 360, 32)
     S.bg = BG
     return "20-lobby", S
 
@@ -767,6 +787,15 @@ GX, GY, GW = 920, -2, 984
 def guide():
     S = Svg("20.10", "The Units guide's Cards page", "Opened from the Build screen: the Cards page, the category Variants chosen")
     base(S, "guide")
+    S.defs.append(f'<clipPath id="behind"><rect x="0" y="0" width="918" height="{H}"/></clipPath>')
+    S.add('<g clip-path="url(#behind)">')
+    top_bar(S, 5, "200", "2 / 3", "2,400", LP5, HELD5, sells="1 / 1")
+    hint(S, HINT)
+    folded_tab(S, card("Mobile Command"))
+    for a, b, c, d in ((0, 0, 918, 40), (212, 1040, 706, 40), (285, 45, 370, 40)):
+        S.rect(a, b, c, d, "#000000", opacity=0.45)
+    S.rect(8, 894, 264, 104, PANEL, opacity=0.5)
+    S.add("</g>")
     S.rect(GX + 2, 46, GW - 4, 1066 - 48, PANEL)
     S.rect(GX + 2, 3, 900, 44, PANEL)
     S.bg = PANEL
@@ -811,9 +840,9 @@ def guide():
 
 FFA_PLAYERS = [
     (2, "Anvil", [card("Skirmish Drop"), card("Rapid", "Dragoon"), card("Salvage Rights"), card("Munitions"), card("Toxic Swarm")]),
-    (1, "Kestrel", [card("Reinforced", "Ranger"), card("Supply Line"), card("Frost Bolts"), card("Mobile Command"), card("Line Drop")]),
+    (1, "Kestrel", [card("Reinforced", "Ranger"), card("Opening Volley"), card("Frost Bolts"), card("Mobile Command"), card("Line Drop")]),
     (4, "Cinder", [card("Swift", "Berserker"), card("Rending Blades"), card("Adrenaline"), card("Hardened Army")]),
-    (3, "Bastion", [card("Recon Drop"), card("Deployment Shields"), card("Static Barrier"), card("Field Repairs"), card("War College")]),
+    (3, "Bastion", [card("Recon Drop"), card("Deployment Shields"), card("Static Barrier"), card("Field Repairs")]),
 ]
 
 
@@ -872,7 +901,7 @@ def look_sheet():
     S.rect(0, 0, W, H, PANEL)
     S.bg = PANEL
     S.text(40, 48, "One card of each category", 22)
-    picks = [card("Wild Drop"), card("Veteran", "Dragoon", "300"), card("War Chest"), card("Redeploy"), card("Combined Arms"), card("Toxic Swarm"), card("Standardized Manufacturing")]
+    picks = [card("Wild Drop", "Dragoon"), card("Veteran", "Dragoon", "300"), card("War Chest"), card("Redeploy"), card("Combined Arms"), card("Toxic Swarm"), card("Standardized Manufacturing")]
     for i, c in enumerate(picks):
         card_face(S, 40 + (i % 4) * 375, 66 + (i // 4) * 142, 360, CARD_H, c)
     y = 390
@@ -898,7 +927,7 @@ def look_sheet():
     S.rect(40, y + 20, 1500, 240, GROUND)
     S.bg = GROUND
     big = 40
-    for i, (label, kind) in enumerate((("Marked: a ring above the health bar", "Bruiser"), ("Armour lost: a broken chevron on the bar", "Sentinel"), ("Both, on a worn unit", "Dragoon"))):
+    for i, (label, kind) in enumerate((("Marked: a ring above the health bar", "Bruiser"), ("Armour lost: a broken chevron at the bar's middle", "Sentinel"), ("Both, on a worn unit", "Dragoon"))):
         x, yy = 170 + i * 300, y + 160
         unit(S, x, yy, kind, FOE, big)
         health_bar(S, x, yy, big, 0.8 if i < 2 else 0.4)
@@ -906,8 +935,8 @@ def look_sheet():
         if i in (0, 2):
             S.circle(x, bar - 20, 9, "none", TEXT, 3)
         if i in (1, 2):
-            S.path(f"M{f(x - 14)} {f(bar - 5)} L{f(x - 3)} {f(bar + 11)} M{f(x + 3)} {f(bar + 11)} L{f(x + 14)} {f(bar - 5)}", stroke=INK, sw=9)
-            S.path(f"M{f(x - 14)} {f(bar - 5)} L{f(x - 3)} {f(bar + 11)} M{f(x + 3)} {f(bar + 11)} L{f(x + 14)} {f(bar - 5)}", stroke=TEXT, sw=4)
+            S.path(f"M{f(x - 12)} {f(bar + 5)} L{f(x - 3)} {f(bar + 15)} M{f(x + 3)} {f(bar + 15)} L{f(x + 12)} {f(bar + 5)}", stroke=INK, sw=7)
+            S.path(f"M{f(x - 12)} {f(bar + 5)} L{f(x - 3)} {f(bar + 15)} M{f(x + 3)} {f(bar + 15)} L{f(x + 12)} {f(bar + 5)}", stroke=TEXT, sw=3.5)
         S.text(x, y + 246, label, 13, MUTED, anchor="middle")
     x, yy = 1130, y + 130
     S.circle(x, yy, 78, TEAMS[FOE][1] + "22")
@@ -915,21 +944,97 @@ def look_sheet():
     unit(S, x - 10, yy + 6, "Striker", ME, 28)
     S.text(x, y + 246, "Toxic ground: a dotted edge", 13, MUTED, anchor="middle")
     x = 1400
-    S.rect(x - 95, y + 40, 190, 118, PANEL, stroke=LINE, rx=5)
+    S.rect(x - 125, y + 40, 250, 98, PANEL, stroke=LINE, rx=5)
     S.bg = PANEL
-    S.text(x - 83, y + 64, "Bruiser  Lv 2", 16)
-    S.text(x - 83, y + 86, "HP 1,140 of 1,650", 13)
-    S.text(x - 83, y + 106, "Marked \u00b7 Armour -15", 13)
-    S.text(x - 83, y + 126, "Chilled", 13)
-    S.text(x - 83, y + 146, "Anvil", 13, MUTED)
+    S.text(x - 113, y + 64, "Bruiser  Lv 2", 16)
+    S.text(x - 113, y + 86, "HP 1,940 of 3,000", 13)
+    S.text(x - 113, y + 106, "Marked \u00b7 Armour -15 \u00b7 Chilled", 13)
+    S.text(x - 113, y + 126, "Anvil", 13, MUTED)
     S.bg = GROUND
     S.text(x, y + 246, "The unit card names them", 13, MUTED, anchor="middle")
     S.bg = BG
     return "20-look-sheet", S
 
 
-SCREENS = [offer, lambda: offer("bottom"), offer_kind, offer_tech, offer_pack, drop, sell_and_move, beacon,
-           battle, lambda: battle(True), standings_ffa, result, game_over, lobby, guide, look_sheet]
+def states():
+    S = Svg("20.10", "Look sheet: states of the panel and the buttons", "Reference sheet, not a screen: the folded tabs, the panel after Lock in, a card that cannot be paid, Refund and Sell in each case, many held cards")
+    S.rect(0, 0, W, H, GROUND)
+    S.bg = GROUND
+
+    def head(x, y, s, sub=None):
+        S.bg = GROUND
+        S.text(x, y, s, 22)
+        if sub:
+            S.text(x, y + 22, sub, 13, MUTED)
+
+    head(40, 44, "The folded tab")
+    folded_tab(S, card("Mobile Command"), x=40, y=62)
+    S.bg = GROUND
+    S.text(420, 85, "a card is taken", 13, MUTED)
+    S.rect(560.5, 62.5, 262, 33, PANEL, stroke=LINE, rx=6)
+    S.bg = PANEL
+    S.text(572, 84, "Reinforcements", 13, MUTED)
+    icon_check(S, 676, 73, 13, GOOD)
+    S.text(696, 85, "Skip \u00b7 +50", 16)
+    S.path("M796 76 L 803 83 L 810 76", stroke=TEXT, sw=2)
+    S.bg = GROUND
+    S.text(840, 85, "nothing is taken", 13, MUTED)
+
+    head(40, 144, "The panel after Lock in", "What was chosen stays marked; nothing can be changed, and a click says \"Locked in\" in the hint line.")
+    offer_panel(S, OFFER5, taken=1, faded=(0, 2, 3), x=40, y=182, w=1620, note="Locked in", locked=True)
+
+    head(40, 412, "A card that cannot be paid", "Faded; a click changes nothing and the hint line says why for 5 seconds.")
+    card_face(S, 40, 450, 360, CARD_H, card("War Chest"), "faded")
+    icon_warning(S, 424, 500, 16)
+    S.text(448, 514, "Not enough gold", 13, WARN, bg=GROUND)
+
+    head(640, 412, "Refund and Sell in the info box")
+    rows = [("A pack bought this round", [("Refund \u00b7 200", False), ("Sell \u00b7 200", False)]),
+            ("A pack of an earlier round", [("Sell \u00b7 200", False)]),
+            ("A drop of this round: it can only be sold", [("Sell \u00b7 200", False)]),
+            ("No sell left: faded, says \"No sell left this round\" when tried", [("Sell \u00b7 200", True)])]
+    for i, (label, buttons) in enumerate(rows):
+        x, y = 640, 434 + i * 38
+        S.rect(x + .5, y + .5, 299, 33, PANEL, stroke=DIVIDER, rx=4)
+        S.bg = PANEL
+        bw = (280 - 8 * (len(buttons) - 1)) / len(buttons)
+        for j, (t, faded) in enumerate(buttons):
+            box_button(S, x + 10 + j * (bw + 8), y + 4, bw, t, faded)
+        S.bg = GROUND
+        S.text(x + 316, y + 22, label, 13, MUTED)
+
+    head(1400, 412, "Refund of a tech or a level")
+    S.rect(1400.5, 434.5, 330, 100, PANEL, stroke=LINE, rx=5)
+    S.bg = PANEL
+    S.text(1412, 458, "Range II", 16)
+    S.text(1412, 478, "Attack range +20.", 13)
+    S.text(1412, 500, "400 gold", 16)
+    S.text(1412, 522, "Bought this round. Right click to refund: +200 gold", 13, MUTED)
+    S.rect(1400.5, 546.5, 330, 30, PANEL, stroke=LINE, rx=5)
+    S.text(1412, 566, "Right click to refund the level: +200 gold", 13)
+
+    head(40, 640, "Many held cards", "The duel's top bar shows a player's newest eight; the tile before them counts the rest and opens the whole list.")
+    many = [card("Frost Bolts"), card("Mobile Command"), card("Munitions"), card("Interest"), card("Rapid", "Striker"), card("War College"), card("Line Drop"), card("Combined Arms")]
+    S.rect(40, 678, 900, 40, PANEL)
+    S.bg = PANEL
+    swatch(S, 52, 690, ME, 16)
+    S.text(76, 704, "Kestrel  1,158 LP", 16)
+    S.rect(214.5, 685.5, 33, 25, RAISED, stroke=TEXT, rx=4)
+    S.text(231, 703, "+4", 13, anchor="middle", bg=RAISED)
+    held_row(S, 251, 685, many)
+    S.rect(214.5, 726.5, 420, 158, PANEL, stroke=LINE, rx=5)
+    for i, (n, c) in enumerate([(2, card("Reinforced", "Ranger")), (3, card("Opening Volley")), (4, card("Extra Deployment")), (5, card("Supply Line"))]):
+        yy = 734 + i * 36
+        held_tile(S, 226, yy + 3, c)
+        S.bg = PANEL
+        S.text(284, yy + 21, c["title"], 16)
+        S.text(622, yy + 20, f"round {n}", 13, MUTED, anchor="end")
+    S.bg = BG
+    return "20-state-sheet", S
+
+
+SCREENS = [offer, lambda: offer("bottom"), offer_kind, lambda: offer_kind(True), offer_tech, offer_pack, drop, sell_and_move, beacon,
+           battle, lambda: battle(True), standings_ffa, result, game_over, lobby, guide, look_sheet, states]
 
 
 def main():

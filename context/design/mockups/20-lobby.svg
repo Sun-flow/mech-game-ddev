@@ -6,10 +6,9 @@
 <rect x="0" y="800" width="1920" height="280" fill="#1B1E24"/>
 <svg x="0" y="889" width="1000" height="170" viewBox="0 822 1000 170"><image href="20-base/lobby.png" x="0" y="0" width="1920" height="1080"/></svg>
 <line x1="615.5" y1="800" x2="615.5" y2="872" stroke="#3A424E" stroke-width="1"/>
-<text x="625" y="819" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Reinforcement cards</text>
-<rect x="625.5" y="830.5" width="359" height="31" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<path d="M 643.5 840 L 636.5 846 L 643.5 852" fill="none" stroke="#E8ECF1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 966.5 840 L 973.5 846 L 966.5 852" fill="none" stroke="#E8ECF1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="625" y="818" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Reinforcement cards</text>
+<svg x="624" y="829" width="362" height="34" viewBox="624 427 362 34"><image href="20-base/lobby.png" x="0" y="0" width="1920" height="1080"/></svg>
+<rect x="760" y="834" width="90" height="24" fill="#2A313B"/>
 <text x="805" y="852" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">On</text>
-<rect x="623.5" y="828.5" width="363" height="35" fill="none" rx="6" stroke="#FFD23F" stroke-width="2"/>
+<rect x="623" y="828" width="364" height="36" fill="none" rx="6" stroke="#FFD23F" stroke-width="2"/>
 </svg>

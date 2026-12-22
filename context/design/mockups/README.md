@@ -112,6 +112,7 @@ Card names, costs, first rounds and texts are read from the tables of section 20
 | [20-build-offer.png](20-build-offer.png) | 20.10, The offer | Round 3 opens, the panel at the top of the field as 20.10 says; it covers the other player's packs |
 | [20-build-offer-b.png](20-build-offer-b.png) | 20.10, The offer | The other look: the panel at the foot of the field, where the camera's start leaves room under the deploy zone |
 | [20-build-offer-kind.png](20-build-offer-kind.png) | 20.10, The offer | Line Drop clicked: the line that asks for a tier 2 kind; the plan is still a skip |
+| [20-build-offer-kind-b.png](20-build-offer-kind-b.png) | 20.10, The offer | The same with the panel at the foot of the field |
 | [20-build-offer-tech.png](20-build-offer-tech.png) | 20.10, The offer | Heavy Drop clicked: a kind chosen, a second line for its tech |
 | [20-build-offer-pack.png](20-build-offer-pack.png) | 20.10, The offer | Battlefield Promotion clicked: the packs that can be chosen, ringed on the field |
 | [20-build-drop.png](20-build-drop.png) | 20.10, Drops; Refund and Sell | The offer folded to its tab, a drop with its mark, Refund and Sell in the info box of a pack of this round |
@@ -125,18 +126,27 @@ Card names, costs, first rounds and texts are read from the tables of section 20
 | [20-lobby.png](20-lobby.png) | 20.10, Lobby | The setting, last under "More settings" |
 | [20-guide-cards.png](20-guide-cards.png) | 20.10, Units guide | The Cards page: the categories at the left, the cards of one at the right |
 | [20-look-sheet.png](20-look-sheet.png) | 20.10, 20.9 | Reference sheet, not a screen: a card of each category, a card's states, both looks of the tiles, the battle marks and the unit card |
+| [20-state-sheet.png](20-state-sheet.png) | 20.10 | Reference sheet, not a screen: the folded tab, the panel after Lock in, a card that cannot be paid, Refund and Sell in each case, a player with many cards |
 
 Drawn here and not in the spec, each for treemom to confirm:
 
-- Skip carries the tick while no card is taken, and also while a card that asks for a choice waits for it.
+- Skip carries the tick while no card is taken, and also while a card that asks for a choice waits for it; Gold then counts its 50.
+- The panel's own texts: "Take one card, or skip.", "Line Drop is taken once you choose a kind.", "Choose below" and "Taken" on a card, "Locked in", and what a tech does at the right of the line that asks for one.
+- A card about one kind whose name does not say so names the kind beside its category ("Variants · Rangers").
+- A choice of a pack names its effect at the pointer ("Strikers: level 1 to 2"), and a beacon counts the units in its circle ("4 units follow").
+- While a beacon is drawn, the hint line says what the next click does.
+- A top bar without room shows a player's newest eight cards behind a tile that counts the rest ("+4") and opens the whole list.
+- The variant's tile stands under the tech row with its name and the word "Card".
 - Two letters for every card's tile: the initials of a name of two words, or the first two letters, with nine given by hand so that no two cards share a pair; a card about one kind has the kind's shape before them.
 - A drop's label starts with an arrow onto a line, the icon of the category Unit drops.
-- The top bar shows "Move 0 / 1" beside "Sell 1 / 1" while the player has a move; a moved pack has the outline of a pack of this round, and its old place stays dashed until Lock in.
+- The top bar shows "Move 0 / 1" beside "Sell 1 / 1" while the player has a move; a moved pack has the outline of a pack of this round, and its old place stays dashed, joined to it by a dotted line, until Lock in.
 - The packs a card can be given to have a dashed outline in the accent colour.
 - A held card opened from its tile says the round it was taken in.
 - In a match of more than two players the tiles are in the standings list, as the top bar has no room for them.
-- The guide's header becomes two buttons, "Units" and "Cards".
-- "From cards: +N" on the Round result, and "From cards and skips: +N" on Game over.
+- The guide's header becomes two buttons, "Units" and "Cards", and the list of categories counts the cards of each.
+- "From cards and skips: +N", for the round on the Round result (left out at 0) and for the match on Game over.
+
+Six points among these are questions for treemom: [P71.1 to P71.6](../../open-questions/P71.md).
 
 Made by `make_mockups_20.py`, which reuses `mocklib.py`; its contrast check, of what is drawn over the pictures, is written to [contrast-20.md](contrast-20.md), and every pair passes.
 Run `python3 context/design/mockups/make_mockups_20.py`, then `node context/design/mockups/render_png.js 20-`.
