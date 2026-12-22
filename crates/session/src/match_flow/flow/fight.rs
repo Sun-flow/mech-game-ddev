@@ -34,7 +34,8 @@ use crate::match_flow::pacing::BattlePacer;
 use crate::match_flow::record::out_slots;
 use crate::output::PresentationEvent;
 use crate::view::{
-    DamageRow, MatchEnd, PlayMode, RoundCheck, RoundStatistics, RoundSummary, TickDigest,
+    DamageRow, MatchEnd, PlayMode, RoundCheck, RoundSpending, RoundStatistics, RoundSummary,
+    TickDigest,
 };
 
 mod boards;
@@ -63,6 +64,9 @@ pub(super) struct Fight {
     /// R16.6), in slot order: the re-run of a round robin's mismatch report
     /// is handed them (section 16.9).
     pub(super) out_at_start: Vec<Slot>,
+    /// "Spent this round" (R18.13): what the round's plan cost each player
+    /// who was not out when these boards were created, in slot order.
+    pub(super) spent: Vec<RoundSpending>,
     /// What the view shows of a round that has no board, as a round robin
     /// with nobody left to pair has: a battle with nothing in it.
     no_battle: BattleState,
@@ -402,6 +406,7 @@ impl Match {
         self.note_boards_begun(round);
         let at_start = statistics::at_battle_start(&self.state, round);
         put_round(&mut self.statistics, |entry| entry.round, at_start);
+        let spent = statistics::round_spending(&self.state, &self.statistics);
         self.phase = MatchPhase::Fight(Box::new(Fight {
             round,
             attempt,
@@ -409,6 +414,7 @@ impl Match {
             boards,
             shown: self.board_in_view(),
             out_at_start: out_slots(&self.state),
+            spent,
             no_battle: counted_units(std::iter::empty()),
             pacer: BattlePacer::default(),
             continued: Vec::new(),

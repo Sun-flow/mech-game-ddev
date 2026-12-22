@@ -165,10 +165,14 @@ fn damage_rows() -> Vec<DamageRow> {
                 PackDamage {
                     pack: PackId(1),
                     damage_dealt: 900,
+                    damage_soaked: 0,
+                    kills: 0,
                 },
                 PackDamage {
                     pack: PackId(9),
                     damage_dealt: 300,
+                    damage_soaked: 0,
+                    kills: 0,
                 },
             ],
         },
@@ -178,6 +182,8 @@ fn damage_rows() -> Vec<DamageRow> {
             packs: vec![PackDamage {
                 pack: PackId(0x0100_0001),
                 damage_dealt: 450,
+                damage_soaked: 0,
+                kills: 0,
             }],
         },
     ]
@@ -726,6 +732,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
         points: None,
         confirmation: Confirmation::ComputedLocally,
         damage: Some(&rows),
+        spent: &[],
         clock: ResultClock::Running { left_ms: 4_000 },
     });
     let over = PhaseView::GameOver(GameOverView {
@@ -954,6 +961,7 @@ fn section_10_7_the_damage_of_a_round_by_kind_owner_and_pack() {
         points: None,
         confirmation,
         damage,
+        spent: &[],
         clock: ResultClock::NotStarted,
     };
     assert!(screen(Confirmation::Verified, Some(&rows)).damage.is_some());
@@ -972,6 +980,7 @@ fn section_10_8_the_match_statistics_by_round() {
         slot: Slot(slot),
         army_value,
         tech_gold,
+        level_gold: 0,
     };
     let statistics = [
         RoundStatistics {

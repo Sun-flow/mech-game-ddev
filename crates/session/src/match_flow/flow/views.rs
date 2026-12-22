@@ -173,6 +173,7 @@ impl Match {
             points: ended.points.as_deref(),
             confirmation,
             damage,
+            spent: &fight.spent,
             clock,
         })
     }

@@ -2526,13 +2526,12 @@ fn damage_shown(client: &Client) -> (Option<Vec<DamageRow>>, impl Fn(Slot, u32) 
             let units = result.battle.units.clone();
             let of_pack = move |slot: Slot, counter: u32| {
                 let pack = sim::PackId(UnitId::from_parts(slot, counter).0);
+                let of_pack = || units.iter().filter(|unit| unit.pack_id == pack);
                 PackDamage {
                     pack,
-                    damage_dealt: units
-                        .iter()
-                        .filter(|unit| unit.pack_id == pack)
-                        .map(|unit| unit.damage_dealt)
-                        .sum(),
+                    damage_dealt: of_pack().map(|unit| unit.damage_dealt).sum(),
+                    damage_soaked: of_pack().map(|unit| unit.damage_soaked).sum(),
+                    kills: of_pack().map(|unit| unit.kills).sum(),
                 }
             };
             (result.damage.map(<[DamageRow]>::to_vec), of_pack)
@@ -2640,11 +2639,13 @@ fn ui11_a_counted_round_has_its_army_values_and_its_damage() {
                     slot: Slot(0),
                     army_value: sim::data::pack(UnitKind::Striker).cost,
                     tech_gold: 0,
+                    level_gold: 0,
                 },
                 PlayerRoundStatistics {
                     slot: Slot(1),
                     army_value: 2 * sim::data::pack(UnitKind::Sniper).cost,
                     tech_gold: 0,
+                    level_gold: 0,
                 },
             ],
             damage: Some(rows),
@@ -2654,9 +2655,9 @@ fn ui11_a_counted_round_has_its_army_values_and_its_damage() {
 
 /// Section 10.8: "A round that did not count has no statistics and shows as
 /// a gap", and "a round that was replayed has one entry, for its last
-/// attempt". Tech share: "the gold the player has spent on techs up to and
-/// including that round"; a kind's second tech costs more than its first
-/// (R8.22).
+/// attempt". Spending on techs: the gold the player has spent on techs up
+/// to and including that round; a kind's second tech costs more than its
+/// first (R8.22).
 #[test]
 fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
     let sniper = sim::data::pack(UnitKind::Sniper).cost;
@@ -2667,11 +2668,13 @@ fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
                 slot: Slot(0),
                 army_value: 0,
                 tech_gold: 0,
+                level_gold: 0,
             },
             PlayerRoundStatistics {
                 slot: Slot(1),
                 army_value,
                 tech_gold,
+                level_gold: 0,
             },
         ]
     };
@@ -2685,6 +2688,8 @@ fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
                 .map(|counter| PackDamage {
                     pack: sim::PackId(UnitId::from_parts(Slot(1), *counter).0),
                     damage_dealt: 0,
+                    damage_soaked: 0,
+                    kills: 0,
                 })
                 .collect(),
         }])
