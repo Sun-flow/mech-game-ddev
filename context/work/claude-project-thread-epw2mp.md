@@ -1,8 +1,10 @@
 # Package 61: the tutorial
 
 - Branch: `claude/project-thread-epw2mp`. PR: not opened yet.
-- State: built and committed on the branch, not pushed: the spec (10.1, 10.2, 10.17, 12.11), the readings in `open-questions/P61.md`, `tutorial_seen`, the Main menu's button and offer, the tutorial's match in `game`, the coach panel with its twelve steps, Game over's line.
+- State: built and committed on the branch: the spec (10.1, 10.2, 10.17, 12.11, 13.3), the readings P61.1 to P61.14, `tutorial_seen`, the Main menu's button and offer, the tutorial's match in `game`, the coach panel with its twelve steps, Game over's line.
+  After the second reading (committed, not pushed): the pointer over the panel on Battle, `tutorial_seen` at step 12 on any screen, focus when the panel goes, the question pauses, step 3 ends with its build phase, R11.8 runs with the panel.
   Seen on a virtual display: the Main menu, steps 1 to 7 and 9; step 8 on Round result and Game over only in tests.
+  Not solved: in the smallest window above about 110% scale the Round result's panel covers the coach's buttons at step 8 (keyboard still reaches them; P61.6).
 - Next action: the reviewer's read, the push and the pull request; then the closing commit (log entry, patch note).
 - Sim: no
 - Numbers: none
