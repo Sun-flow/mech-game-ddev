@@ -350,7 +350,7 @@ mod tests {
         );
         // Against Sentinels and Chaff the score comes first: the kinds at
         // +2 against both (counter 20), by cost and then by order. The Echo
-        // is one of them since the matrix run with the numbers of A211
+        // is one of them since the matrix run with the numbers of A212
         // (section 12.16), a pack of 200 after the Berserker's.
         let them = Opponent {
             packs: vec![seen(Sentinel, 1, 0), seen(Chaff, 1, 0)],
