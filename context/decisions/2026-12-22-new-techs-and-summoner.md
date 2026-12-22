@@ -1,5 +1,5 @@
 ---
-title: treemom's new techs and the Summoner (A216, A225, A227, A228)
+title: treemom's new techs and the Summoner (A216, A225, A227, A228, A229)
 topic: decision
 sources:
   - treemom, project thread, 2026-12-22 07:50 and 07:54 UTC (brief B0.22)
@@ -43,7 +43,7 @@ After reading the result she added, at 08:39 UTC: "non-thrall copies still get t
 So a copy of any kind explodes, leaves acid and heals when it dies, as a Thrall does (A228).
 
 Still ours, and said so in section 21: the killer's kill count rises at a fall as well as at the death; Ranged Spawns and the Summoner's stat techs change Thralls only, a copy keeping its own kind's row.
-She wrote "acidic retort" there and "could change to" it in her note to Q470; the tech keeps the name Acidic Retribution until she says to rename it.
+She wrote "acidic retort" there and "could change to" it in her note to Q470; asked, she answered at 08:50 UTC: "acidic retort is good yes". The tech is named Acidic Retort (A229).
 
 ## Decision
 
