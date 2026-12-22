@@ -549,11 +549,25 @@ fn section_10_17_step_4_ends_when_a_pack_was_handled() {
     pass_ms(&mut harness, 60_000);
     assert_eq!(step_shown(&harness), Some(4), "time does not end it");
     assert_eq!(ticks(&harness, &PACK_ROWS), [SELECT, DESELECT, GRAB]);
-    // The next click places it: the fourth row, and the step ends.
+    assert!(!shows(&harness, "Next"));
+    // The next click places it: the fourth row. The step offers "Next"
+    // and stays, so an optional row can still be done.
     hover_ground(&mut harness, FREE_AT.0, FREE_AT.1);
     click_ground(&mut harness, FREE_AT.0, FREE_AT.1);
     assert!(!is_grabbed(&harness));
     assert_eq!(edits_of(&harness).len(), 1, "one move");
+    assert_eq!(ticks(&harness, &PACK_ROWS), [SELECT, DESELECT, GRAB, PLACE]);
+    pass_ms(&mut harness, 60_000);
+    assert_eq!(step_shown(&harness), Some(4), "it waits for Next");
+    assert!(!shows(&harness, "Skip step"));
+    click_ground(&mut harness, FREE_AT.0, FREE_AT.1);
+    assert!(is_grabbed(&harness));
+    click_ground_with(&mut harness, FREE_AT.0, FREE_AT.1, PointerButton::Secondary);
+    assert_eq!(
+        ticks(&harness, &PACK_ROWS),
+        [SELECT, DESELECT, GRAB, PLACE, PUT_BACK]
+    );
+    click_label(&mut harness, "Next");
     assert_eq!(step_shown(&harness), Some(5));
 }
 
@@ -585,6 +599,7 @@ fn section_10_17_step_4_in_another_order() {
     assert_eq!(step_shown(&harness), Some(4));
     let (x, y) = first_pack_at(&harness);
     click_ground(&mut harness, x, y);
+    click_label(&mut harness, "Next");
     assert_eq!(step_shown(&harness), Some(5));
 }
 
@@ -672,6 +687,7 @@ fn section_10_17_step_4_without_a_pack_of_this_round_waits() {
     assert!(is_grabbed(&harness));
     hover_ground(&mut harness, FREE_AT.0, FREE_AT.1);
     click_ground(&mut harness, FREE_AT.0, FREE_AT.1);
+    click_label(&mut harness, "Next");
     assert_eq!(step_shown(&harness), Some(5));
 }
 
@@ -713,6 +729,17 @@ fn section_10_17_step_5_ends_after_a_turn_and_a_box() {
     release(&mut harness, (250.0, 800.0));
     assert!(is_grabbed(&harness));
     assert_eq!(selection(&harness).len(), 2);
+    assert_eq!(step_shown(&harness), Some(5));
+    // "Next" while the packs are still grabbed: step 6 comes up with them
+    // put back and nothing selected (section 10.17, "The selection"), and
+    // does not end by itself.
+    let edits = edits_of(&harness).len();
+    click_label(&mut harness, "Next");
+    assert_eq!(step_shown(&harness), Some(6));
+    assert!(!is_grabbed(&harness));
+    assert!(selection(&harness).is_empty());
+    assert_eq!(edits_of(&harness).len(), edits, "put back, not placed");
+    pass_ms(&mut harness, 10_000);
     assert_eq!(step_shown(&harness), Some(6));
 }
 
@@ -761,6 +788,7 @@ fn section_10_17_step_5_rows_by_each_way() {
     hold_drag(&mut harness, (30.0, 1200.0), (250.0, 1400.0));
     release(&mut harness, (250.0, 1400.0));
     assert!(is_grabbed(&harness));
+    click_label(&mut harness, "Next");
     assert_eq!(step_shown(&harness), Some(6));
 }
 
@@ -778,14 +806,16 @@ fn section_10_17_step_5_without_a_key_names_the_middle_click() {
     hold_drag(&mut harness, (30.0, 250.0), (250.0, 400.0));
     release(&mut harness, (250.0, 400.0));
     assert!(is_grabbed(&harness));
-    assert_eq!(step_shown(&harness), Some(5), "the row holds the step");
+    assert_eq!(step_shown(&harness), Some(5));
+    assert!(!shows(&harness, "Next"), "the row holds the step");
     assert!(ticked(&harness, BOX));
 }
 
-/// Section 10.17, "The selection": a pack selected during steps 4 and 5
-/// stays selected when step 6 comes up, and counts for it.
+/// Section 10.17, "The selection": a pack selected during step 5 is
+/// deselected when step 6 first shows, so that step waits for the player
+/// to select one (P61.15).
 #[test]
-fn section_10_17_a_pack_selected_in_step_5_counts_for_step_6() {
+fn section_10_17_a_pack_selected_in_step_5_is_deselected_for_step_6() {
     let mut harness = tutored(5, with_chaff);
     click_ground(&mut harness, CHAFF_AT.0, CHAFF_AT.1);
     click_ground(&mut harness, CHAFF_AT.0, CHAFF_AT.1);
@@ -794,8 +824,14 @@ fn section_10_17_a_pack_selected_in_step_5_counts_for_step_6() {
     click_ground(&mut harness, FREE_AT.0, FREE_AT.1);
     hold_drag(&mut harness, (30.0, 1200.0), (250.0, 1400.0));
     release(&mut harness, (250.0, 1400.0));
-    assert_eq!(step_shown(&harness), Some(6), "the box ended step 5");
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    click_label(&mut harness, "Next");
+    assert_eq!(step_shown(&harness), Some(6));
+    assert!(selection(&harness).is_empty());
+    pass_ms(&mut harness, 10_000);
+    assert_eq!(step_shown(&harness), Some(6), "nothing is selected");
+    let (x, y) = first_pack_at(&harness);
+    click_ground(&mut harness, x, y);
     pass_ms(&mut harness, 3_100);
     harness.run_ok();
     assert_eq!(step_shown(&harness), Some(7));

@@ -697,11 +697,12 @@ fn camera_drag(harness: &mut Harness<'_, Driver<'_>>, from: camera::CameraInput)
 }
 
 /// Step 2, "Try the camera.": five rows, each ticked by its own use of the
-/// camera, in any order; a tick stays; the step ends when all five are
-/// ticked, and not before. No highlight.
+/// camera, in any order; a tick stays; "Next" is offered when all five
+/// are ticked, and not before, and ends the step. No highlight.
 #[test]
 fn section_10_17_step_2_ends_when_the_camera_was_tried() {
     let sample = SampleMatch::new();
+    let battle = sim::state::create_battle(&sample.state, 7);
     // Each row alone ticks itself and no other.
     for (at, deed) in camera_deeds().into_iter().enumerate() {
         let mut harness = tutored(&sample, build_phase(1, BuildStage::Planning), 2);
@@ -726,16 +727,27 @@ fn section_10_17_step_2_ends_when_the_camera_was_tried() {
         assert_eq!(step_shown(&harness), Some(2));
     }
 
-    // In the reverse order: the step ends with the fifth.
+    // In the reverse order: "Next" comes with the fifth.
     let mut harness = tutored(&sample, build_phase(1, BuildStage::Planning), 2);
     for (done, deed) in camera_deeds().into_iter().rev().enumerate() {
         assert_eq!(step_shown(&harness), Some(2), "{done} rows done");
+        assert!(!shows(&harness, "Next"), "{done} rows done");
         if deed.drag.is_some() {
             camera_drag(&mut harness, deed);
         } else {
             camera_frame(&mut harness, deed);
         }
     }
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(2), "it waits for Next");
+    assert!(CAMERA_ROWS.iter().all(|row| ticked(&harness, row)));
+    assert!(!shows(&harness, "Skip step"));
+    // Locked in without "Next": the checklist is done, and does not come
+    // back in the next round.
+    harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
+    harness.run_ok();
+    assert_eq!(harness.state().ui.coach.step(), 2);
+    harness.state_mut().view = against_ai(&sample, build_phase(1, BuildStage::Planning));
     harness.run_ok();
     assert_eq!(step_shown(&harness), Some(3));
 }
@@ -815,7 +827,7 @@ fn section_10_17_step_2_names_the_keys_in_force() {
     camera_frame(&mut harness, deeds[0]);
     camera_drag(&mut harness, deeds[1]);
     camera_frame(&mut harness, deeds[2]);
-    assert_eq!(step_shown(&harness), Some(2), "Turn still holds it");
+    assert!(!shows(&harness, "Next"), "Turn still holds it");
     camera_frame(
         &mut harness,
         camera::CameraInput {
@@ -824,7 +836,9 @@ fn section_10_17_step_2_names_the_keys_in_force() {
         },
     );
     harness.run_ok();
-    assert_eq!(step_shown(&harness), Some(3), "the unbound row does not");
+    assert!(shows(&harness, "Next"), "the unbound row does not");
+    click(&mut harness, "Next");
+    assert_eq!(step_shown(&harness), Some(3));
 }
 
 /// The round's packs, bought: three of Chaff in the sample's round.
@@ -882,6 +896,7 @@ fn section_10_17_the_fourteen_steps_in_order() {
         }
     }
     harness.run_ok();
+    click(&mut harness, "Next");
     note(&harness);
     assert_eq!(step_shown(&harness), Some(3));
     // 3: the round's packs are bought.

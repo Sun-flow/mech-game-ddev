@@ -154,7 +154,7 @@ struct Step {
     from_round: u32,
     /// What its highlight is on.
     target: Option<Target>,
-    /// Only the button ends it, which then reads "Next".
+    /// Only the button ends it, which then always reads "Next".
     next: bool,
     /// It ends when its screen goes after it has shown: the battle's end,
     /// the Round result closing, the build phase over.
@@ -451,9 +451,12 @@ struct Shared {
     /// Where the panel was drawn in the last frame, while a step still
     /// shows: where it is until this frame draws it.
     last_panel: Option<Rect>,
-    /// Step 4 shows for the first time: the Build screen deselects, and
-    /// ends a grab.
+    /// Step 4 or step 6 shows for the first time: the Build screen
+    /// deselects, and ends a grab.
     deselect: bool,
+    /// The first button reads "Next": only it ends the step, or the rows
+    /// that hold the step's checklist are all ticked.
+    next: bool,
     /// The button pressed this frame.
     pressed: Option<Press>,
     /// The last step was reached or passed (section 10.8).
@@ -541,7 +544,7 @@ impl Coach {
                 ..Coach::default()
             };
         }
-        while self.step < STEPS && self.met(in_match, base) {
+        while self.step < STEPS && self.met(input, in_match, base) {
             self.next_step();
         }
         let showing = (self.step < STEPS && shows(self.step, in_match, base)).then_some(self.step);
@@ -576,7 +579,8 @@ impl Coach {
             marks: Vec::new(),
             panel: None,
             last_panel,
-            deselect: !self.seen && showing == Some(STEP_PACKS),
+            deselect: !self.seen && matches!(showing, Some(STEP_PACKS | STEP_INFO_BOX)),
+            next: showing.is_some_and(|step| TABLE[step].next || self.rows_done(step, input)),
             pressed: None,
             complete: self.step + 1 >= STEPS,
         };
@@ -668,7 +672,6 @@ impl Coach {
         }
 
         let done = match step {
-            STEP_CAMERA | STEP_PACKS | STEP_SEVERAL => self.rows_done(step, input),
             STEP_INFO_BOX => self.selected_ms >= SELECTED_MS || (!covered && stat_card_shown(&ctx)),
             STEP_BATTLE => self.shown_ms >= BATTLE_MS,
             STEP_ENEMY => guide_open || selects_enemy_pack(input, &out.world.selection),
@@ -812,20 +815,24 @@ impl Coach {
         }
     }
 
-    /// Whether every row that holds step `step` is ticked.
+    /// Whether step `step` has a checklist and every row that holds it is
+    /// ticked. The step then offers "Next", and does not end by itself, so
+    /// the player can still try the optional rows.
     fn rows_done(&self, step: usize, input: &UiInput<'_>) -> bool {
         let (rows, _) = checklist(step);
-        (0..rows.len()).all(|at| self.ticks[at] || !row_words(step, at, input).1)
+        !rows.is_empty()
+            && (0..rows.len()).all(|at| self.ticks[at] || !row_words(step, at, input).1)
     }
 
     /// Whether the step reached has ended by the state of the match: its
     /// condition is met on its own screen, which also passes over a step
     /// already met when it is reached, or its screen has gone after it
-    /// showed.
-    fn met(&self, in_match: &MatchView<'_>, base: Screen) -> bool {
+    /// showed, for a step that ends so and for a checklist that is done.
+    fn met(&self, input: &UiInput<'_>, in_match: &MatchView<'_>, base: Screen) -> bool {
         let row = TABLE[self.step];
         if !shows(self.step, in_match, base) {
-            return row.ends_with_screen && self.seen && base != row.screen;
+            let over = row.ends_with_screen || self.rows_done(self.step, input);
+            return over && self.seen && base != row.screen;
         }
         let PhaseView::Build(build) = &in_match.phase else {
             return false;
@@ -977,9 +984,9 @@ pub(crate) fn mark(ui: &Ui, target: Target, rect: Rect) {
     );
 }
 
-/// Section 10.17, "The selection": whether step 4 shows for the first time
-/// in this frame, so the Build screen deselects the packs just bought and
-/// ends a grab.
+/// Section 10.17, "The selection": whether step 4 or step 6 shows for the
+/// first time in this frame, so the Build screen deselects what the step
+/// before left selected and ends a grab.
 pub(crate) fn deselects(ctx: &Context) -> bool {
     read(ctx, |shared| shared.deselect).unwrap_or(false)
 }
@@ -1087,13 +1094,14 @@ pub(crate) fn panel(
 ) -> Option<Rect> {
     let index = slot.0?;
     let ctx = ui.ctx().clone();
-    let (step, words, rows, covered, mut group) = read(&ctx, |shared| {
+    let (step, words, rows, covered, next, mut group) = read(&ctx, |shared| {
         shared.step.map(|step| {
             (
                 step,
                 shared.words.clone(),
                 shared.rows.clone(),
                 shared.covered,
+                shared.next,
                 shared.group,
             )
         })
@@ -1207,11 +1215,7 @@ pub(crate) fn panel(
         response.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, row.ticked, &row.words));
     }
 
-    let first = if TABLE[step].next {
-        &COACH_NEXT
-    } else {
-        &COACH_SKIP
-    };
+    let first = if next { &COACH_NEXT } else { &COACH_SKIP };
     let mut pressed = None;
     let mut focused_button = false;
     let mut x = left;
@@ -1247,6 +1251,13 @@ pub(crate) fn panel(
         if response.is_some_and(|response| response.clicked()) && !covered {
             pressed = Some(press);
         }
+        // "Next" is the panel's primary button.
+        let primary = next && press == Press::Skip;
+        let (fill, ink) = if primary {
+            (COLOURS.accent, COLOURS.text_on_accent)
+        } else {
+            (COLOURS.raised, COLOURS.text)
+        };
         let outline = if hovered || focused {
             outline_stroke(COLOURS.text)
         } else {
@@ -1255,7 +1266,7 @@ pub(crate) fn panel(
         shapes.push(Shape::rect_filled(
             button,
             CORNER_RADIUS_POINTS,
-            colour(COLOURS.raised),
+            colour(fill),
         ));
         shapes.push(Shape::rect_stroke(
             button,
@@ -1264,7 +1275,7 @@ pub(crate) fn panel(
             StrokeKind::Inside,
         ));
         let at_text = button.center() - galley.size() / 2.0;
-        shapes.push(Shape::galley(at_text, galley, colour(COLOURS.text)));
+        shapes.push(Shape::galley(at_text, galley, colour(ink)));
     }
 
     // The panel's box goes under its contents.
