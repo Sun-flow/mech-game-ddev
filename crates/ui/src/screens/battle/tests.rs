@@ -23,6 +23,12 @@ use crate::base::access::harness::{
 use crate::base::context::ScreenContext;
 use crate::base::pieces::{ChatState, show_chat};
 
+// Package 61's tests, of the tutorial's coach on this screen (section
+// 10.17), are in a file of their own beside this one, a child of this
+// module as the Build screen's are.
+#[path = "tests_coach.rs"]
+mod coach;
+
 // ---------------------------------------------------------------------------
 // A battle to show.
 // ---------------------------------------------------------------------------

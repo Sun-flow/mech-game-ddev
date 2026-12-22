@@ -217,6 +217,9 @@ struct Shared {
     marks: Vec<Rect>,
     /// Where the panel was drawn this frame.
     panel: Option<Rect>,
+    /// Where the panel was drawn in the last frame, while a step still
+    /// shows: where it is until this frame draws it.
+    last_panel: Option<Rect>,
     /// The button pressed this frame.
     pressed: Option<Press>,
     /// Step 12 was reached or passed (section 10.8).
@@ -305,6 +308,9 @@ impl Coach {
             self.last_ms = None;
         }
         let covered = covered || self.asking;
+        let last_panel = read(ctx, |shared| shared.panel)
+            .flatten()
+            .filter(|_| showing.is_some());
         let reduced = input.settings.interface.reduced_motion;
         let shared = Shared {
             step: showing,
@@ -317,6 +323,7 @@ impl Coach {
             group: self.group,
             marks: Vec::new(),
             panel: None,
+            last_panel,
             pressed: None,
             complete: self.step + 1 >= STEPS,
         };
@@ -605,6 +612,35 @@ pub(crate) fn mark(ui: &Ui, target: Target, rect: Rect) {
 /// work out the target's rectangle.
 pub(crate) fn points_at(ctx: &Context, target: Target) -> bool {
     read(ctx, |shared| shared.target == Some(target)).unwrap_or(false)
+}
+
+/// Whether the coach panel is at `at`, a point of the window: the pointer
+/// there is the panel's, not the arena's beneath it. On the Battle and
+/// Round result screens the panel is drawn after the screen, so until
+/// then this is where it was in the last frame. False outside the
+/// tutorial and while no step shows.
+pub(crate) fn covers(ctx: &Context, at: egui::Pos2) -> bool {
+    read(ctx, |shared| shared.panel.or(shared.last_panel))
+        .flatten()
+        .is_some_and(|panel| panel.contains(at))
+}
+
+/// A screen's frame with the coach around it, as the router draws it: the
+/// coach begins, asks "Leave the tutorial?" when that is open, `draw` shows
+/// the screen `base`, and the coach finishes. For the screens' own tests.
+#[cfg(test)]
+pub(crate) fn around(
+    context: &mut ScreenContext<'_, '_>,
+    coach: &mut Coach,
+    base: Screen,
+    draw: impl FnOnce(&mut ScreenContext<'_, '_>),
+) {
+    let ctx = context.egui.clone();
+    if coach.begin(&ctx, context.input, base, false) {
+        coach.ask(context);
+    }
+    draw(context);
+    coach.finish(context.ui, context.input, context.out, false);
 }
 
 /// The rectangles marked this frame.
