@@ -7,7 +7,8 @@
 | 12.3 | Chaff Bay (tech 40) | Applies to; effect | none | Sentinel; Chaff appear when it dies |
 | 12.4 | Chaff Bay | Chaff at 2,200 maximum HP | none | 5 |
 | 12.7 | Chaff Bay | Spawn offsets | none | 20 |
-| 12.16 | Counter table | Echo against Shield; Shield against Echo | -2; +2 | +2; -2 |
+| 12.16 | Counter table | Echo against Shield, Sentinel, Chaff; each against Echo | -2; +2 | +2; -2 |
+| 12.16 | Counter table | Echo against Skirmisher; Skirmisher against Echo | -2; +2 | 0; 0 |
 
 - Reason: treemom's list after playtest 3; with this package's measurement she chose the Echo's set (A211) and kept the count of 5 (A212).
 - Evidence: `mech-harness balance` on `main` and on this branch; the numbers and commands are in the log entry of package 55.
