@@ -122,6 +122,8 @@ impl Match {
             stage,
             plan: build.draft.plan(),
             can_undo: stage == BuildStage::Planning && build.draft.can_undo(),
+            sells_left: build.draft.sells_left(&self.state),
+            moves_left: build.draft.moves_left(&self.state),
         }
     }
 

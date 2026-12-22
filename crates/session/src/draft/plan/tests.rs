@@ -6,8 +6,8 @@ use sim::{Fx, LevelFault, PackId, PlacementFault, RoundPlan, Tech, TechFault, Un
 
 use super::test_support::{
     CENTRE_BLOCK, PLAYER_0, PLAYER_1, accept, buy, buy_level, buy_tech, centre_of, earlier_pack,
-    open_round_one, pack_id, pack_of, place, place_rotated, planned, planned_tech, point, refuse,
-    rotate, round_one, round_two_after, round_two_with_packs, sell, unit_id,
+    open_round_one, pack_id, pack_of, place, place_rotated, planned, planned_tech, point, refund,
+    refuse, rotate, round_one, round_two_after, round_two_with_packs, unit_id,
 };
 use crate::draft::{DraftEdit, DraftPlan, EditRefusal, gold_left};
 
@@ -275,7 +275,7 @@ fn r8_25_a_pack_with_no_free_spot_cannot_be_bought() {
         EditRefusal::NoRoom,
     );
     // Selling makes room again.
-    accept(&mut draft, &state, sell(&[pack_id(PLAYER_0, 4_536)]));
+    accept(&mut draft, &state, refund(&[pack_id(PLAYER_0, 4_536)]));
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     assert_eq!(
         draft.plan().packs,
@@ -355,7 +355,7 @@ fn r8_25_a_buy_for_which_the_counters_are_used_up_is_refused_as_the_pack_limit_i
     );
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     assert_eq!(counters(&draft), vec![8_388_606]);
-    accept(&mut draft, &state, sell(&[pack_id(PLAYER_0, 8_388_606)]));
+    accept(&mut draft, &state, refund(&[pack_id(PLAYER_0, 8_388_606)]));
     // 8,388,607 is the last; after it none is left, also once it is sold.
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     assert_eq!(counters(&draft), vec![8_388_607]);
@@ -570,7 +570,7 @@ fn an_edit_naming_no_own_pack_of_this_round_is_refused() {
             EditRefusal::NoOwnPack,
         );
         refuse(&mut draft, &state, rotate(packs), EditRefusal::NoOwnPack);
-        refuse(&mut draft, &state, sell(packs), EditRefusal::NoOwnPack);
+        refuse(&mut draft, &state, refund(packs), EditRefusal::NoOwnPack);
     }
 }
 
@@ -678,7 +678,7 @@ fn r8_25_selling_refunds_the_full_cost() {
     let mut draft = DraftPlan::new(PLAYER_0);
     place(&mut draft, &state, UnitKind::Striker, 400, 480);
     assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 100);
-    accept(&mut draft, &state, sell(&[pack_id(PLAYER_0, 1)]));
+    accept(&mut draft, &state, refund(&[pack_id(PLAYER_0, 1)]));
     assert_eq!(draft.plan(), &RoundPlan::default());
     assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 300);
 }
@@ -688,7 +688,7 @@ fn r6_19_the_counters_of_a_sold_pack_are_not_given_out_again() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
     place(&mut draft, &state, UnitKind::Sniper, 100, 100);
-    accept(&mut draft, &state, sell(&[pack_id(PLAYER_0, 1)]));
+    accept(&mut draft, &state, refund(&[pack_id(PLAYER_0, 1)]));
     place(&mut draft, &state, UnitKind::Sniper, 100, 100);
     assert_eq!(counters(&draft), vec![2]);
 }
@@ -701,7 +701,7 @@ fn r6_19_selling_a_pack_in_the_middle_keeps_the_plan_valid_and_the_counters_unus
     place(&mut draft, &state, UnitKind::Sniper, 100, 100);
     place(&mut draft, &state, UnitKind::Striker, 300, 100);
     place(&mut draft, &state, UnitKind::Sniper, 100, 300);
-    accept(&mut draft, &state, sell(&[pack_id(PLAYER_0, 2)]));
+    accept(&mut draft, &state, refund(&[pack_id(PLAYER_0, 2)]));
     assert_eq!(counters(&draft), vec![1, 5]);
     place(&mut draft, &state, UnitKind::Sniper, 300, 300);
     assert_eq!(counters(&draft), vec![1, 5, 6]);
@@ -715,7 +715,7 @@ fn selling_several_packs_sells_each() {
     place(&mut draft, &state, UnitKind::Striker, 300, 100);
     place(&mut draft, &state, UnitKind::Sniper, 100, 300);
     let first_and_last = [pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 5)];
-    accept(&mut draft, &state, sell(&first_and_last));
+    accept(&mut draft, &state, refund(&first_and_last));
     assert_eq!(counters(&draft), vec![2]);
     // 1,000 - 200 for the Strikers.
     assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 800);
@@ -731,7 +731,7 @@ fn q151_selling_the_last_pack_of_a_kind_keeps_its_techs() {
         &state,
         buy_tech(UnitKind::Sniper, Tech::ArmourBoost),
     );
-    accept(&mut draft, &state, sell(&[sniper]));
+    accept(&mut draft, &state, refund(&[sniper]));
     assert_eq!(
         draft.plan(),
         &RoundPlan {
@@ -763,7 +763,7 @@ fn q151_selling_every_pack_of_a_kind_at_once_keeps_its_techs() {
         &state,
         buy_tech(UnitKind::Sniper, Tech::ArmourBoost),
     );
-    accept(&mut draft, &state, sell(&[first, second]));
+    accept(&mut draft, &state, refund(&[first, second]));
     assert_eq!(
         draft.plan(),
         &RoundPlan {
@@ -785,7 +785,7 @@ fn q151_selling_a_pack_keeps_a_tech_of_a_kind_placed_in_an_earlier_round() {
         &state,
         buy_tech(UnitKind::Striker, Tech::RapidFire),
     );
-    accept(&mut draft, &state, sell(&[pack_id(PLAYER_0, 4)]));
+    accept(&mut draft, &state, refund(&[pack_id(PLAYER_0, 4)]));
     assert_eq!(
         draft.plan(),
         &RoundPlan {
@@ -807,7 +807,7 @@ fn r8_25_an_undone_sale_puts_the_pack_back_with_its_id_and_its_place_in_the_orde
     place(&mut draft, &state, UnitKind::Sniper, 100, 300);
     let before = draft.plan().clone();
     assert_eq!(gold_left(&state, PLAYER_0, &before), 50);
-    accept(&mut draft, &state, sell(&[strikers]));
+    accept(&mut draft, &state, refund(&[strikers]));
     assert_eq!(counters(&draft), vec![1, 5]);
     assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 250);
     accept(&mut draft, &state, DraftEdit::Undo);
@@ -828,7 +828,7 @@ fn r8_25_a_sale_of_several_packs_is_one_step_for_undo() {
     place(&mut draft, &state, UnitKind::Striker, 300, 100);
     let last = place(&mut draft, &state, UnitKind::Sniper, 100, 300);
     let before = draft.plan().clone();
-    accept(&mut draft, &state, sell(&[first, last]));
+    accept(&mut draft, &state, refund(&[first, last]));
     assert_eq!(counters(&draft), vec![2]);
     accept(&mut draft, &state, DraftEdit::Undo);
     assert_eq!(draft.plan(), &before);
@@ -843,7 +843,7 @@ fn r8_25_undo_goes_on_past_a_sale_to_the_packs_earlier_steps() {
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     let first = pack_id(PLAYER_0, 1);
     accept(&mut draft, &state, move_by(&[first], -140, 60));
-    accept(&mut draft, &state, sell(&[first]));
+    accept(&mut draft, &state, refund(&[first]));
     assert_eq!(
         draft.plan().packs,
         vec![planned(UnitKind::Sniper, 2, point(360, 1_220), true)]
@@ -873,7 +873,7 @@ fn r6_19_the_counters_of_a_sold_pack_stay_used_after_the_sale_is_undone() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, buy(UnitKind::Striker));
-    accept(&mut draft, &state, sell(&[pack_id(PLAYER_0, 1)]));
+    accept(&mut draft, &state, refund(&[pack_id(PLAYER_0, 1)]));
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     assert_eq!(counters(&draft), vec![4]);
     // Undo the buy, then the sale: the Strikers are units 1 to 3 again, and
@@ -1186,7 +1186,7 @@ fn q143_undo_of_a_buy_is_not_refused_when_it_leaves_a_tech_without_a_pack() {
         &state,
         buy_tech(UnitKind::Sniper, Tech::ArmourBoost),
     );
-    accept(&mut draft, &state, sell(&[pack_id(PLAYER_0, 1)]));
+    accept(&mut draft, &state, refund(&[pack_id(PLAYER_0, 1)]));
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     assert_eq!(counters(&draft), vec![2]);
     // Without the second Sniper the tech has no pack of its kind, as
@@ -1231,10 +1231,10 @@ fn q143_undo_retraces_every_edit_of_the_build_phase_backwards() {
         buy_tech(UnitKind::Striker, Tech::RapidFire),
         move_by(&[first, second], 30, 200),
         buy(UnitKind::Chaff),
-        sell(&[second]),
+        refund(&[second]),
         buy_tech(UnitKind::Sniper, Tech::ArmourBoost),
         rotate(&[first, third]),
-        sell(&[first, third]),
+        refund(&[first, third]),
         buy(UnitKind::Sniper),
         buy_tech(UnitKind::Chaff, Tech::Frenzy),
         move_by(&[fourth], 7, -3),

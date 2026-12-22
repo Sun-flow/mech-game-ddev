@@ -270,8 +270,8 @@ fn rr8_4000_boards_run_the_same_twice() {
 #[test]
 fn section_16_9_ffa4_1_is_a_free_for_all_with_a_plan_per_seat() {
     let names = scenario::names();
-    assert_eq!(names.last(), Some(&"ffa4-1"));
-    assert_eq!(names[names.len() - 2], "walls-5");
+    // Package 69's `beacon-1` follows it (section 13.8).
+    assert_eq!(names[names.len() - 3..], ["walls-5", "ffa4-1", "beacon-1"]);
     assert!(scenario::build_boards("ffa4-1").is_none());
 
     let Scenario { name, ticks, state } = scenario::build("ffa4-1").expect("ffa4-1");

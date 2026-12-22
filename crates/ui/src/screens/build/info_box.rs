@@ -97,7 +97,7 @@ impl Asked {
     /// [`Asked::TakeBack`]; a purchase has none.
     pub(super) fn sale(self) -> Option<DraftEdit> {
         match self {
-            Asked::SellTech(kind, tech) => Some(DraftEdit::SellTech { kind, tech }),
+            Asked::SellTech(kind, tech) => Some(DraftEdit::RefundTech { kind, tech }),
             Asked::TakeBack(pack) => Some(DraftEdit::TakeBackLevel { pack }),
             Asked::Tech(..) | Asked::Level(_) => None,
         }
@@ -626,7 +626,7 @@ fn one_pack(
         // While planning, the card of a tile with a level bought this
         // build phase ends with what its sale gives back (A195).
         let sale = if build.planning() && tile.bought {
-            build.gold_back(&DraftEdit::SellTech {
+            build.gold_back(&DraftEdit::RefundTech {
                 kind,
                 tech: tile.tech,
             })

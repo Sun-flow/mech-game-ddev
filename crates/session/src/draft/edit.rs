@@ -3,19 +3,18 @@
 //!
 //! Plain data: this file has no behaviour.
 
-use sim::{LevelFault, PackId, PlacementFault, Tech, TechFault, UnitKind, Vec2};
+use sim::{
+    BeaconFault, LevelFault, PackId, PlacementFault, PlannedBeacon, Tech, TechFault, UnitKind, Vec2,
+};
 
 /// One edit of the draft plan (R8.25). The draft plan must be valid after
-/// every edit, so an edit that would make it invalid is refused. In play
-/// only a buy, a tech purchase, a level, a move and a rotation can be
-/// refused; a sale of an own pack of this round, the sale of a tech or the
-/// taking back of a level bought this build phase, and an Undo with a step
-/// to revert never are.
+/// every edit, so an edit that would make it invalid is refused, and so is
+/// one after which the player would have sold more packs than they may
+/// (R20.24). An Undo with a step to revert never is.
 ///
 /// A pack is named by its ID, which is its `first_unit_id` in the plan
 /// (R6.20). An edit that names packs may name any pack on the field: it acts
-/// on those that are the local player's own packs of this round and leaves
-/// any other alone (section 10.5).
+/// on those it can change and leaves any other alone (section 10.5).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum DraftEdit {
     /// Buys a pack: appends it to the plan with the next free counter value
@@ -26,7 +25,13 @@ pub enum DraftEdit {
         /// The kind.
         kind: UnitKind,
     },
-    /// Moves packs by the same offset. All of them move, or none (section
+    /// Moves the player's own packs of this round by the same offset, and
+    /// with them, while the player has moves (R20.23), those of earlier
+    /// rounds. The first move of such a pack uses one of the round's moves;
+    /// brought back to where it stood when the build phase began, it gives
+    /// the move back. With more such packs named than moves left the edit
+    /// is refused, and with no move left they are left alone (R8.25,
+    /// P69.2). All of the packs moved are moved, or none (section
     /// 10.5). One move is one step of the undo history, however many packs
     /// it moves. A drag with the mouse sends one move, when the button is
     /// released; until then the Build screen shows it as a preview.
@@ -36,22 +41,34 @@ pub enum DraftEdit {
         /// The offset, in whole world units.
         delta: Vec2,
     },
-    /// Rotates each pack: it keeps its centre, moved the least distance
+    /// Rotates each pack, of this round or, as for a move, of an earlier
+    /// one: it keeps its centre, moved the least distance
     /// needed to keep its box inside the deploy zone, and is refused if the
     /// result would overlap.
     Rotate {
         /// The packs.
         packs: Vec<PackId>,
     },
-    /// Sells each pack bought this round and refunds its full cost. The
+    /// Refunds each pack bought this round (R20.24): it leaves the plan and
+    /// what the plan paid for it comes back. The
     /// counter values it used are not given out again. The player keeps
-    /// every tech, also when a pack sold was the last of its kind (Q151).
-    /// One sale is one step of the undo history, however many packs it
-    /// sells; undone, each pack is back where it stood, with its ID and its
+    /// every tech, also when a pack refunded was the last of its kind
+    /// (Q151). One refund is one step of the undo history, however many
+    /// packs it names; undone, each pack is back where it stood, with its ID and its
     /// place in the purchase order, and its cost is taken again.
-    Sell {
+    Refund {
         /// The packs.
         packs: Vec<PackId>,
+    },
+    /// Sells one pack (R20.24), which uses one of the round's sells and
+    /// returns what was truly paid for that pack (R20.9): "the pack clicked
+    /// is the pack sold". One of an earlier round becomes an entry of the
+    /// plan's `sells`, and its move and its levels bought this build phase
+    /// leave the plan with it; one bought this round leaves the plan, and
+    /// the draft remembers that a sell was spent on it (R8.25).
+    Sell {
+        /// The pack.
+        pack: PackId,
     },
     /// Buys a tech for a kind (R8.22, step 4).
     BuyTech {
@@ -67,16 +84,16 @@ pub enum DraftEdit {
         /// The pack.
         pack: PackId,
     },
-    /// Sells a tech bought for a kind in this build phase (R8.25, A195):
+    /// Refunds a tech bought for a kind in this build phase (R8.25, A195):
     /// the last entry of the plan's techs that names the kind and the tech
     /// leaves it, so for a tech with levels the highest level bought this
     /// build phase. The purchases that stay cost what R8.22 step 4 gives
     /// them without it, so the gold rises by the plan's cost before less
-    /// its cost after. A level owned from an earlier round is never sold:
-    /// with no such entry the edit is refused with
-    /// [`EditRefusal::NothingToSell`]. Undone, the entry is back at its
+    /// its cost after. A level owned from an earlier round is never
+    /// refunded: with no such entry the edit is refused with
+    /// [`EditRefusal::NothingToRefund`]. Undone, the entry is back at its
     /// place in the order, with the costs as they were.
-    SellTech {
+    RefundTech {
         /// The kind.
         kind: UnitKind,
         /// The tech.
@@ -85,7 +102,7 @@ pub enum DraftEdit {
     /// Takes back a level bought for a pack in this build phase (R8.25,
     /// Q428): the last entry of the plan's levels that names the pack
     /// leaves it, and the pack's cost comes back. With no such entry the
-    /// edit is refused with [`EditRefusal::NothingToSell`]. Undone, the
+    /// edit is refused with [`EditRefusal::NothingToRefund`]. Undone, the
     /// entry is back at its place in the order.
     TakeBackLevel {
         /// The pack.
@@ -108,10 +125,19 @@ pub enum DraftEdit {
     },
     /// R20.8: goes back to a skip, dropping the card the draft holds.
     SkipCard,
+    /// R20.25: draws the player's beacon, in place of the one the draft
+    /// holds. It is refused when the player has none to draw or when it
+    /// does not lie where the rule allows.
+    DrawBeacon {
+        /// The circle's centre, the bend and the end.
+        beacon: PlannedBeacon,
+    },
+    /// R20.25: takes the draft's beacon away.
+    RemoveBeacon,
     /// Reverts the most recent edit of this build phase that has not been
-    /// undone, whatever it was: a buy, a move, a rotation, a sale of a
-    /// pack, a tech purchase, a level, the sale of a tech or a level taken
-    /// back. Each Undo returns the plan to the state it was in before
+    /// undone, whatever it was: a buy, a move, a rotation, a refund or a
+    /// sale of a pack, a tech purchase, a level, the refund of a tech, a
+    /// level taken back, a card, a beacon drawn or removed. Each Undo returns the plan to the state it was in before
     /// that edit, so it is never refused while a step is left; it reaches
     /// back to the first edit of the build phase and never into an earlier
     /// one (Q143). The counter values of an undone buy are not given out
@@ -152,15 +178,26 @@ pub enum EditRefusal {
     /// experience, "Not enough XP", or it is no pack of an earlier round of
     /// the player's, for which the screen offers no level.
     Level(LevelFault),
-    /// The sale of a tech or the taking back of a level for which the plan
-    /// holds no purchase of this build phase: there is nothing to sell, and
-    /// the plan is unchanged (R8.25). The screen says nothing.
-    NothingToSell,
+    /// The refund of a tech or the taking back of a level for which the
+    /// plan holds no purchase of this build phase: there is nothing to
+    /// refund, and the plan is unchanged (R8.25). The screen says nothing.
+    NothingToRefund,
+    /// R20.24: the player would have made more sells than they may this
+    /// round: a sale with none left, or an edit that drops the card that
+    /// gave the sells already used.
+    NoSellLeft,
+    /// R20.23: the player would have moved more packs of earlier rounds
+    /// than they may this round.
+    NoMoveLeft,
+    /// R20.25: the beacon cannot be drawn: which of the rule's demands it
+    /// fails.
+    Beacon(BeaconFault),
+    /// The draft holds no beacon, so there is none to remove.
+    NoBeacon,
     /// R20.8, R20.10 step 0a: the card cannot be taken: the round has no
     /// offer or no such card, a player may not take it, or its choice is
-    /// not one it accepts. Also what a plan's `drops`, `moves`, `sells` or
-    /// `beacon` is refused with, which no edit fills until packages 66 and
-    /// 69 build theirs.
+    /// not one it accepts. Also what a plan's `drops` is refused with,
+    /// which no edit fills until package 66 builds them.
     Card,
     /// R20.8: the draft holds a skip already, so there is no card to drop.
     NoCardTaken,
@@ -168,7 +205,8 @@ pub enum EditRefusal {
     /// undo. The screen disables Undo then; an Undo is never refused
     /// otherwise.
     NothingToUndo,
-    /// None of the named packs is an own pack of this round, so there is
-    /// nothing to change (R8.27).
+    /// None of the named packs is one the edit can change: an own pack of
+    /// this round or, for a move, a rotation and a sale, one of an earlier
+    /// round (R8.27).
     NoOwnPack,
 }

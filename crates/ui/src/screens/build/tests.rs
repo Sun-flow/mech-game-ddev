@@ -99,6 +99,8 @@ fn match_state() -> MatchState {
         }],
         next_unit_counter: 7,
         cards: Vec::new(),
+        beacon: None,
+        spent: sim::GoldSpent::default(),
     };
     let halcyon = PlayerState {
         slot: Slot(1),
@@ -116,6 +118,8 @@ fn match_state() -> MatchState {
         }],
         next_unit_counter: 9,
         cards: Vec::new(),
+        beacon: None,
+        spent: sim::GoldSpent::default(),
     };
     MatchState {
         layout: LayoutId::Duel,
@@ -174,6 +178,8 @@ fn match_view<'a>(
                 stage,
                 plan,
                 can_undo,
+                sells_left: 1,
+                moves_left: 0,
             }),
             escape: EscapeOptions {
                 surrender: Ok(()),
@@ -1670,7 +1676,7 @@ fn q133_every_edit_asked_in_one_frame_is_sent_in_order() {
             rotate.clone(),
             rotate.clone(),
             rotate,
-            DraftEdit::Sell {
+            DraftEdit::Refund {
                 packs: vec![FIRST_NEW]
             }
         ]
@@ -1700,7 +1706,7 @@ fn section_10_5_rotate_sell_and_undo_by_key() {
     act(&mut harness, &[Action::BuildSell]);
     assert_eq!(
         edits(&harness).last(),
-        Some(&DraftEdit::Sell {
+        Some(&DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         })
     );
@@ -1759,7 +1765,7 @@ fn q151_selling_the_last_pack_of_a_kind_keeps_its_tech() {
     act(&mut harness, &[Action::BuildSell]);
     assert_eq!(
         edits(&harness),
-        vec![DraftEdit::Sell {
+        vec![DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         }]
     );
@@ -3275,6 +3281,8 @@ fn larger_build(plan: &sim::RoundPlan) -> PhaseView<'_> {
         stage: BuildStage::Planning,
         plan,
         can_undo: false,
+        sells_left: 1,
+        moves_left: 0,
     })
 }
 

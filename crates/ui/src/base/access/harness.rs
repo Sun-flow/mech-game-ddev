@@ -1035,6 +1035,8 @@ impl SampleMatch {
             techs: Vec::new(),
             next_unit_counter: 1,
             cards: Vec::new(),
+            beacon: None,
+            spent: sim::GoldSpent::default(),
         };
         SampleMatch {
             state: sim::MatchState {
@@ -1151,6 +1153,8 @@ impl LargerMatch {
             techs: Vec::new(),
             next_unit_counter: 1,
             cards: Vec::new(),
+            beacon: None,
+            spent: sim::GoldSpent::default(),
         }
     }
 

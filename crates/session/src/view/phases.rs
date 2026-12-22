@@ -68,6 +68,11 @@ pub struct BuildView<'a> {
     pub plan: &'a RoundPlan,
     /// Whether Undo has a step to revert (R8.25).
     pub can_undo: bool,
+    /// The packs the player can still sell this build phase (R20.24).
+    pub sells_left: u32,
+    /// The packs of earlier rounds the player can still move this build
+    /// phase, besides those the plan moves already (R20.23).
+    pub moves_left: u32,
 }
 
 /// Where a build phase stands (sections 4.1 and 10.5).

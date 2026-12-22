@@ -113,6 +113,7 @@ fn point(slot: u8, army_value: u32, tech_gold: u32) -> PlayerRoundStatistics {
     PlayerRoundStatistics {
         slot: Slot(slot),
         army_value,
+        unit_gold: army_value,
         tech_gold,
         level_gold: 0,
     }

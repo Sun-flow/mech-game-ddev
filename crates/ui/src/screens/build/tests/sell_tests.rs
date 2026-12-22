@@ -38,7 +38,7 @@ fn buy_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
 }
 
 fn sell_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
-    DraftEdit::SellTech { kind, tech }
+    DraftEdit::RefundTech { kind, tech }
 }
 
 /// Selects the pack `pack` alone, as a click on it does.
@@ -338,7 +338,7 @@ fn a195_build_sell_on_a_focused_tile_sells_the_tech_and_not_the_selected_packs()
     act(&mut harness, &[Action::BuildSell]);
     assert_eq!(
         edits(&harness).last(),
-        Some(&DraftEdit::Sell {
+        Some(&DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         })
     );
@@ -360,7 +360,7 @@ fn a195_the_toolbars_sell_button_sells_the_selected_packs() {
     harness.run_ok();
     assert_eq!(
         edits(&harness),
-        vec![DraftEdit::Sell {
+        vec![DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         }]
     );
@@ -498,7 +498,7 @@ fn p56_4_build_sell_after_a_click_on_a_tile_sells_the_selected_packs() {
     act(&mut harness, &[Action::BuildSell]);
     assert_eq!(
         edits(&harness).last(),
-        Some(&DraftEdit::Sell {
+        Some(&DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         })
     );

@@ -708,7 +708,7 @@ impl State {
     fn sell(&mut self, build: &Build<'_>, out: &mut UiOutput) {
         let packs = build.movable(&self.selection);
         if !packs.is_empty() {
-            self.edit(out, build, DraftEdit::Sell { packs }).ok();
+            self.edit(out, build, DraftEdit::Refund { packs }).ok();
         }
     }
 

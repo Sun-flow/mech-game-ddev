@@ -18,8 +18,10 @@ mod tests;
 /// (section 10.5, "Cannot buy"), and whether a move or rotation would be
 /// refused, which the screen shows by the warning colour and a cross,
 /// without a sentence. It answers as [`super::DraftPlan::apply`] would for
-/// every edit but Undo, which depends on the history
-/// ([`crate::view::BuildView::can_undo`]) and is always accepted here.
+/// every edit but those that depend on the history: Undo
+/// ([`crate::view::BuildView::can_undo`]), which is always accepted here,
+/// and a sale after a sale of a pack bought this round, which the plan does
+/// not show ([`crate::view::BuildView::sells_left`]).
 pub fn check_edit(
     state: &MatchState,
     slot: Slot,
@@ -51,10 +53,10 @@ pub fn can_buy(
 
 /// The gold `edit` would give back now: the gold left after it less the
 /// gold left before it. It is the N of "Right click to sell: +N gold" for
-/// the sale of a tech, the cost of the plan before the sale less its cost
-/// after it, and of "Right click to take the level back: +N gold" for a
+/// the refund of a tech, the cost of the plan before the refund less its
+/// cost after it, what a sale would bring (R20.24), and of "Right click to take the level back: +N gold" for a
 /// level, the pack's cost (R8.25; section 10.5). `None` for an edit that
-/// would be refused, as one with nothing to sell is, and for Undo, which
+/// would be refused, as one with nothing to refund is, and for Undo, which
 /// depends on the history; 0 for an accepted edit that gives nothing back.
 pub fn gold_back(
     state: &MatchState,

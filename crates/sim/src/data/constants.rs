@@ -221,6 +221,27 @@ pub struct RuleConstants {
     pub free_for_all_winning_points: u32,
     /// Most kinds banned in a match: 4 (R16.10).
     pub most_kinds_banned: u32,
+    /// Extra Deployment: the packs per round each one held adds: 1
+    /// (R20.20).
+    pub extra_deployment_packs: u32,
+    /// Rapid Deployment: the packs it adds in the round it is taken: 2
+    /// (R20.20).
+    pub rapid_deployment_packs: u32,
+    /// Redeploy: the packs of earlier rounds that can be moved in the round
+    /// it is taken: 2 (R20.23).
+    pub redeploy_moves: u32,
+    /// Mobile Command: the packs of earlier rounds that can be moved each
+    /// round it is held: 1 (R20.23).
+    pub mobile_command_moves: u32,
+    /// The packs a player may sell per round: 1 (R20.24, Q452).
+    pub sells_per_round: u32,
+    /// Recycler: the sells per round it adds: 2 (R20.24).
+    pub recycler_sells: u32,
+    /// A beacon: the radius of its circle: 80 (R20.25).
+    pub beacon_radius: Fx,
+    /// A beacon: how near a unit comes to a point of its path to reach it:
+    /// 20 (R20.25).
+    pub beacon_reach: Fx,
 }
 
 /// The constants of section 12.4.
@@ -317,6 +338,14 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     xp_assist_share: ratio(1, 2),
     free_for_all_winning_points: 3000,
     most_kinds_banned: 4,
+    extra_deployment_packs: 1,
+    rapid_deployment_packs: 2,
+    redeploy_moves: 2,
+    mobile_command_moves: 1,
+    sells_per_round: 1,
+    recycler_sells: 2,
+    beacon_radius: Fx::from_int(80),
+    beacon_reach: Fx::from_int(20),
 };
 
 #[cfg(test)]
@@ -447,6 +476,21 @@ mod tests {
         assert_eq!(constants.expendable_rate_per_stack, ratio(3, 20));
         assert_eq!(constants.chaff_bay_count, 5);
         assert_eq!(constants.least_damage, Fx::from_int(1));
+    }
+
+    /// Section 12.4, the numbers of the deployment cards, selling and
+    /// beacons (R20.20, R20.23 to R20.25).
+    #[test]
+    fn deployment_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.extra_deployment_packs, 1);
+        assert_eq!(constants.rapid_deployment_packs, 2);
+        assert_eq!(constants.redeploy_moves, 2);
+        assert_eq!(constants.mobile_command_moves, 1);
+        assert_eq!(constants.sells_per_round, 1);
+        assert_eq!(constants.recycler_sells, 2);
+        assert_eq!(constants.beacon_radius, Fx::from_int(80));
+        assert_eq!(constants.beacon_reach, Fx::from_int(20));
     }
 
     /// Section 12.4, the experience numbers (A149).

@@ -7,7 +7,7 @@ use sim::{PlacementFault, RoundPlan, Tech, TechFault, UnitKind};
 use super::{can_buy, check_edit, gold_left};
 use crate::draft::plan::test_support::{
     CENTRE_BLOCK, PLAYER_0, PLAYER_1, buy, buy_tech, move_by, open_round_one, pack_id, planned,
-    planned_tech, point, rotate, round_one, round_two_with_packs, sell,
+    planned_tech, point, refund, rotate, round_one, round_two_with_packs,
 };
 use crate::draft::{DraftEdit, DraftPlan, EditRefusal};
 
@@ -249,8 +249,8 @@ fn check_edit_names_the_reasons_of_the_screen() {
         ),
         (move_by(&[pack_id(PLAYER_0, 1)], 0, 100), Ok(())),
         (rotate(&[pack_id(PLAYER_0, 2)]), Ok(())),
-        (sell(&[pack_id(PLAYER_0, 2)]), Ok(())),
-        (sell(&[pack_id(PLAYER_1, 1)]), Err(EditRefusal::NoOwnPack)),
+        (refund(&[pack_id(PLAYER_0, 2)]), Ok(())),
+        (refund(&[pack_id(PLAYER_1, 1)]), Err(EditRefusal::NoOwnPack)),
         (
             buy_tech(UnitKind::Sniper, Tech::ArmourPierce),
             Err(EditRefusal::NotEnoughGold),
@@ -293,11 +293,11 @@ fn check_edit_answers_as_apply_does() {
         buy(UnitKind::Chaff),
         buy_tech(UnitKind::Sniper, Tech::Stabilizer),
         buy_tech(UnitKind::Sniper, Tech::HardenedFrame),
-        sell(&[pack_id(PLAYER_0, 1)]),
+        refund(&[pack_id(PLAYER_0, 1)]),
         buy(UnitKind::Chaff),
         buy(UnitKind::Sniper),
-        sell(&[pack_id(PLAYER_0, 2), pack_id(PLAYER_0, 6)]),
-        sell(&[pack_id(PLAYER_0, 1)]),
+        refund(&[pack_id(PLAYER_0, 2), pack_id(PLAYER_0, 6)]),
+        refund(&[pack_id(PLAYER_0, 1)]),
         buy(UnitKind::Sniper),
         buy_tech(UnitKind::Chaff, Tech::Frenzy),
     ];

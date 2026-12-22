@@ -6,7 +6,9 @@ use protocol::event::PairingBoard;
 use protocol::hash::{board_seed, pairs_seed};
 use protocol::{MatchId, Nonce};
 use sim::field::build_fields;
-use sim::rules::{MatchState, PlannedPack, RoundPlan, apply_plan, begin_round, new_match, put_out};
+use sim::rules::{
+    MatchState, PlannedBeacon, PlannedPack, RoundPlan, apply_plan, begin_round, new_match, put_out,
+};
 use sim::{
     BattleState, Fx, LayoutId, LpLoss, Rng, RoundOutcome, Slot, TeamId, UnitId, UnitKind, Vec2,
     WallLayoutId,
@@ -681,6 +683,56 @@ fn r16_6_a_turned_pack_stands_about_its_turned_centre() {
     expected.sort_by_key(key);
     assert_eq!(turned.len(), 18);
     assert_eq!(turned, expected);
+}
+
+/// R16.6 with R20.25: "the three points of that player's beacon are turned
+/// the same way, and so are the paths of its followers: each `route_offset`
+/// changes sign". So a follower's own path is the one it was planned with,
+/// turned a half turn. Seat 0's beacon and followers stand as planned.
+#[test]
+fn r16_6_the_beacon_of_seat_1_is_turned_with_its_army() {
+    let mut state = two_armies();
+    // Player 2's Strikers stand at (375 | 400 | 425, 1,000), 30 above the
+    // centre; player 5's Sniper of round 2 at (440, 1,600), 40 left of it.
+    let beacon = |x, y| PlannedBeacon {
+        centre: point(x, y),
+        bend: point(x, y + 200),
+        end: point(x + 100, y + 300),
+    };
+    state.players[2].beacon = Some(beacon(400, 1030));
+    state.players[5].beacon = Some(beacon(480, 1600));
+    for copy in [false, true] {
+        let (_, battle) = create_board(&state, &MATCH, 0, &board(1, 2, 5, copy), &[]);
+        assert_eq!(battle.players[0].beacon, Some(beacon(400, 1030)));
+        // (480, 1,600) -> (960, 920); (480, 1,800) -> (960, 720); (580,
+        // 1,900) -> (860, 620).
+        assert_eq!(
+            battle.players[1].beacon,
+            Some(PlannedBeacon {
+                centre: point(960, 920),
+                bend: point(960, 720),
+                end: point(860, 620),
+            })
+        );
+        let routes = |owner: u8| -> Vec<(u8, Vec2)> {
+            battle
+                .units
+                .iter()
+                .filter(|unit| unit.owner == Slot(owner))
+                .map(|unit| (unit.route_left, unit.route_offset))
+                .collect()
+        };
+        assert_eq!(
+            routes(2),
+            [
+                (0, Vec2::ZERO),
+                (2, point(-25, -30)),
+                (2, point(0, -30)),
+                (2, point(25, -30)),
+            ]
+        );
+        assert_eq!(routes(5), [(0, Vec2::ZERO), (2, point(40, 0))]);
+    }
 }
 
 /// R16.5: "the unpaired player takes board seat 0 and the copy seat 1, with

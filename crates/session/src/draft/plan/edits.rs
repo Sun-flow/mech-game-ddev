@@ -5,12 +5,13 @@
 
 use sim::data::{layout, pack};
 use sim::rules::{
-    check_placement, is_banned, pack_box, pack_price, packs_per_round, player_for_plan,
-    validate_plan,
+    check_placement_with, is_banned, moves_per_round, pack_box, pack_price, packs_per_round,
+    player_for_plan, sells_per_round, validate_plan,
 };
 use sim::{
-    MatchState, PackId, PlacementFault, PlanFault, PlannedPack, PlannedTech, Rect, RoundPlan,
-    SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
+    MatchState, MoveFault, PackId, PlacedPack, PlacementFault, PlanFault, PlannedBeacon,
+    PlannedMove, PlannedPack, PlannedTech, Rect, RoundPlan, SeatRow, SellFault, Slot, Tech, UnitId,
+    UnitKind, Vec2,
 };
 
 use super::drop::{drop_spot, drops_rotated};
@@ -35,6 +36,53 @@ pub(super) fn outcome(
     history: &History,
     edit: &DraftEdit,
 ) -> Result<Outcome, EditRefusal> {
+    let outcome = made(state, slot, plan, history, edit)?;
+    // R8.25: "an edit after which the player would have made more sells
+    // than they may ... is refused like one that makes the plan invalid".
+    // The plan that Undo brings back stood within them.
+    let own_sold = history.own_sold_after(outcome.record);
+    if outcome.record != Record::Undone
+        && sells_left(state, slot, &outcome.plan, own_sold).is_none()
+    {
+        return Err(EditRefusal::NoSellLeft);
+    }
+    Ok(outcome)
+}
+
+/// R20.24: the sells the player in `slot` has left with the draft `plan`
+/// and `own_sold` sells spent on packs bought this round, or `None` when
+/// they have made more than they may.
+pub(super) fn sells_left(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    own_sold: u32,
+) -> Option<u32> {
+    let most =
+        player_for_plan(state, slot, plan).map_or(0, |player| sells_per_round(state, &player));
+    let made = u32::try_from(plan.sells.len())
+        .ok()?
+        .checked_add(own_sold)?;
+    most.checked_sub(made)
+}
+
+/// R20.23: the packs of earlier rounds the player in `slot` can still move
+/// this round with the draft `plan`, besides those it moves already.
+pub(super) fn moves_left(state: &MatchState, slot: Slot, plan: &RoundPlan) -> u32 {
+    let most =
+        player_for_plan(state, slot, plan).map_or(0, |player| moves_per_round(state, &player));
+    most.saturating_sub(u32::try_from(plan.moves.len()).unwrap_or(u32::MAX))
+}
+
+/// [`outcome`] by the edit's own rule, before the sells of the round are
+/// counted.
+fn made(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    history: &History,
+    edit: &DraftEdit,
+) -> Result<Outcome, EditRefusal> {
     match edit {
         DraftEdit::Buy { kind } => {
             let counter = history.next_free_counter(state, slot, plan);
@@ -46,10 +94,11 @@ pub(super) fn outcome(
         DraftEdit::Rotate { packs } => placed_again(state, slot, plan, packs, |planned| {
             rotate_inside_zone(state, slot, planned);
         }),
-        DraftEdit::Sell { packs } => sold(state, slot, plan, packs),
+        DraftEdit::Refund { packs } => refunded(state, slot, plan, packs),
+        DraftEdit::Sell { pack } => sold(state, slot, plan, *pack),
         DraftEdit::BuyTech { kind, tech } => tech_bought(state, slot, plan, *kind, *tech),
         DraftEdit::BuyLevel { pack } => level_bought(state, slot, plan, *pack),
-        DraftEdit::SellTech { kind, tech } => tech_sold(state, slot, plan, *kind, *tech),
+        DraftEdit::RefundTech { kind, tech } => tech_refunded(state, slot, plan, *kind, *tech),
         DraftEdit::TakeBackLevel { pack } => level_taken_back(state, slot, plan, *pack),
         DraftEdit::TakeCard {
             position,
@@ -58,6 +107,8 @@ pub(super) fn outcome(
             pack,
         } => card_taken(state, slot, plan, *position, (*kind, *tech, *pack)),
         DraftEdit::SkipCard => card_dropped(state, slot, plan),
+        DraftEdit::DrawBeacon { beacon } => with_beacon(state, slot, plan, Some(*beacon)),
+        DraftEdit::RemoveBeacon => with_beacon(state, slot, plan, None),
         DraftEdit::Undo => undone(history),
     }
 }
@@ -65,8 +116,10 @@ pub(super) fn outcome(
 /// Whether `edit` would be accepted for a draft whose plan is `plan`, as far
 /// as the plan tells: Undo, which depends on the history, is not asked here.
 /// A buy is answered for the counter the plan and the match state give; the
-/// draft itself also knows the counters of packs it sold or undid (R6.19),
-/// which matters only once the counters of bought packs are used up.
+/// draft itself also knows the counters of packs it refunded or undid
+/// (R6.19), which matters only once the counters of bought packs are used
+/// up, and the sells it spent on packs of this round, which
+/// [`crate::view::BuildView::sells_left`] counts.
 pub(in crate::draft) fn check_on_plan(
     state: &MatchState,
     slot: Slot,
@@ -183,7 +236,8 @@ fn bought(
 }
 
 /// Move and Rotate: `change` is made to each of the named own packs of this
-/// round, and all of them are placed again, or none.
+/// round and, while the player has moves (R20.23), to each of those of
+/// earlier rounds; all of them are placed again, or none.
 ///
 /// Moving or rotating several packs is all or none, and one undo step
 /// (section 10.5, Q78).
@@ -194,20 +248,118 @@ fn placed_again(
     named: &[PackId],
     change: impl Fn(&mut PlannedPack),
 ) -> Result<Outcome, EditRefusal> {
-    let own = own_packs(plan, named)?;
+    let mut changed = own_packs(plan, named);
+    let earlier = movable_earlier_packs(state, slot, plan, named)?;
+    if changed.is_empty() && earlier.is_empty() {
+        return Err(EditRefusal::NoOwnPack);
+    }
     let mut candidate = plan.clone();
     for planned in &mut candidate.packs {
-        if own.contains(&pack_id_of(planned)) {
+        if changed.contains(&pack_id_of(planned)) {
             change(planned);
         }
     }
-    first_placement_fault(state, slot, &candidate, &own)
+    for placed in earlier {
+        move_earlier_pack(&mut candidate, &placed, &change);
+        changed.push(PackId(placed.first_unit_id.0));
+    }
+    first_placement_fault(state, slot, &candidate, &changed)
         .map_or(Ok(()), |fault| Err(EditRefusal::Placement(fault)))?;
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
         record: Record::Edit,
     })
+}
+
+/// R8.25 with R20.23: the `named` packs of earlier rounds that Move and
+/// Rotate act on, as the match state holds them, in purchase order: those
+/// `plan` moves already, and the others while there are moves for all of
+/// them. "With no move left, those packs are left alone" (P69.2): the edit
+/// is refused only when it then has nothing at all to act on in a round in
+/// which the player has moves.
+fn movable_earlier_packs(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    named: &[PackId],
+) -> Result<Vec<PlacedPack>, EditRefusal> {
+    let is_moved = |id: UnitId| plan.moves.iter().any(|moved| moved.first_unit_id == id);
+    let mut packs: Vec<PlacedPack> = earlier_packs(state, slot, plan)
+        .filter(|placed| named.contains(&PackId(placed.first_unit_id.0)))
+        .copied()
+        .collect();
+    let fresh = packs
+        .iter()
+        .filter(|placed| !is_moved(placed.first_unit_id))
+        .count();
+    let left = moves_left(state, slot, plan);
+    if u32::try_from(fresh).is_ok_and(|fresh| fresh <= left) {
+        return Ok(packs);
+    }
+    if left > 0 {
+        return Err(EditRefusal::NoMoveLeft);
+    }
+    packs.retain(|placed| is_moved(placed.first_unit_id));
+    let nothing_else = packs.is_empty() && own_packs(plan, named).is_empty();
+    if nothing_else && !plan.moves.is_empty() {
+        return Err(EditRefusal::NoMoveLeft);
+    }
+    Ok(packs)
+}
+
+/// The packs of earlier rounds that the player in `slot` still has with
+/// `plan`: those of the match state it does not sell, where they stood when
+/// the build phase began.
+fn earlier_packs<'a>(
+    state: &'a MatchState,
+    slot: Slot,
+    plan: &'a RoundPlan,
+) -> impl Iterator<Item = &'a PlacedPack> {
+    state
+        .player(slot)
+        .into_iter()
+        .flat_map(|player| &player.packs)
+        .filter(|placed| !plan.sells.contains(&placed.first_unit_id))
+}
+
+/// R8.25: makes `change` to the pack `placed` of an earlier round in
+/// `plan`: "the first move or rotation of such a pack adds its entry to
+/// `moves`, later ones change that entry, and a pack brought back to where
+/// it stood when the build phase began, turned as it was then, leaves
+/// `moves`".
+fn move_earlier_pack(plan: &mut RoundPlan, placed: &PlacedPack, change: impl Fn(&mut PlannedPack)) {
+    let id = placed.first_unit_id;
+    let entry = plan
+        .moves
+        .iter()
+        .position(|moved| moved.first_unit_id == id);
+    let stands = entry.and_then(|index| plan.moves.get(index));
+    let mut pack = PlannedPack {
+        kind: placed.kind as u8,
+        centre: stands.map_or(placed.centre, |moved| moved.centre),
+        rotated: stands.map_or(placed.rotated, |moved| moved.rotated),
+        first_unit_id: id,
+    };
+    change(&mut pack);
+    let moved = PlannedMove {
+        first_unit_id: id,
+        centre: pack.centre,
+        rotated: pack.rotated,
+    };
+    let at_home = (moved.centre, moved.rotated) == (placed.centre, placed.rotated);
+    match entry {
+        Some(index) if at_home => {
+            plan.moves.remove(index);
+        }
+        Some(index) => {
+            if let Some(entry) = plan.moves.get_mut(index) {
+                *entry = moved;
+            }
+        }
+        None if at_home => {}
+        None => plan.moves.push(moved),
+    }
 }
 
 /// R8.25: rotating keeps the centre, moved the least distance needed to
@@ -219,22 +371,78 @@ fn rotate_inside_zone(state: &MatchState, slot: Slot, planned: &mut PlannedPack)
     }
 }
 
-/// Sell: the named own packs of this round leave the plan and their cost is
-/// refunded, which the gold left shows (R8.25). The techs stay, also when a
-/// pack sold was the last of its kind (Q151), so a sale of own packs of
-/// this round is never refused. Selling several packs is one undo step
-/// (section 10.5, Q78).
-fn sold(
+/// Refund (R20.24): the named own packs of this round leave the plan and
+/// what it paid for them comes back, which the gold left shows (R8.25). The
+/// techs stay, also when a pack refunded was the last of its kind (Q151).
+/// Refunding several packs is one undo step (section 10.5, Q78).
+fn refunded(
     state: &MatchState,
     slot: Slot,
     plan: &RoundPlan,
     named: &[PackId],
 ) -> Result<Outcome, EditRefusal> {
-    let own = own_packs(plan, named)?;
+    let own = own_packs(plan, named);
+    if own.is_empty() {
+        return Err(EditRefusal::NoOwnPack);
+    }
     let mut candidate = plan.clone();
     candidate
         .packs
         .retain(|planned| !own.contains(&pack_id_of(planned)));
+    validated(state, slot, &candidate)?;
+    Ok(Outcome {
+        plan: candidate,
+        record: Record::Edit,
+    })
+}
+
+/// Sell (R20.24, R8.25): `pack`, one pack and exactly that one, is sold.
+/// Of an earlier round, it becomes an entry of `sells`, "and its entry in
+/// `moves` and its levels bought this build phase leave the plan with it,
+/// so the gold returned is its `paid` and what those levels cost". Bought
+/// this round, it "leaves `packs` as by a refund", and the history counts
+/// the sell. Whether the player has a sell for it is [`outcome`]'s to say.
+fn sold(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    pack: PackId,
+) -> Result<Outcome, EditRefusal> {
+    let mut candidate = plan.clone();
+    let id = UnitId(pack.0);
+    let record = if plan.packs.iter().any(|planned| planned.first_unit_id == id) {
+        candidate
+            .packs
+            .retain(|planned| planned.first_unit_id != id);
+        Record::SoldOwn
+    } else if earlier_packs(state, slot, plan).any(|placed| placed.first_unit_id == id) {
+        candidate.sells.push(id);
+        candidate.moves.retain(|moved| moved.first_unit_id != id);
+        candidate.levels.retain(|&levelled| levelled != id);
+        Record::Edit
+    } else {
+        return Err(EditRefusal::NoOwnPack);
+    };
+    validated(state, slot, &candidate)?;
+    Ok(Outcome {
+        plan: candidate,
+        record,
+    })
+}
+
+/// R20.25: "drawing a beacon puts it in `beacon`, in place of the one
+/// there; removing it empties the list" (R8.25).
+fn with_beacon(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    beacon: Option<PlannedBeacon>,
+) -> Result<Outcome, EditRefusal> {
+    if beacon.is_none() && plan.beacon.is_empty() {
+        return Err(EditRefusal::NoBeacon);
+    }
+    let mut candidate = plan.clone();
+    candidate.beacon = beacon.into_iter().collect();
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
@@ -280,28 +488,28 @@ fn level_bought(
     })
 }
 
-/// Sell a tech (R8.25, A195): the last entry of the plan's techs that
+/// Refund a tech (R8.25, A195): the last entry of the plan's techs that
 /// names `kind` and `tech` leaves it, so of a tech with levels the highest
 /// level bought this build phase. The validator works the costs of the
 /// entries that stay out again (R8.22 step 4), which the gold left shows.
-/// With no such entry there is nothing to sell; a level owned from an
+/// With no such entry there is nothing to refund; a level owned from an
 /// earlier round is not in the plan.
-fn tech_sold(
+fn tech_refunded(
     state: &MatchState,
     slot: Slot,
     plan: &RoundPlan,
     kind: UnitKind,
     tech: Tech,
 ) -> Result<Outcome, EditRefusal> {
-    let sold = PlannedTech {
+    let refunded = PlannedTech {
         kind: kind as u8,
         tech: tech as u8,
     };
     let last = plan
         .techs
         .iter()
-        .rposition(|planned| *planned == sold)
-        .ok_or(EditRefusal::NothingToSell)?;
+        .rposition(|planned| *planned == refunded)
+        .ok_or(EditRefusal::NothingToRefund)?;
     let mut candidate = plan.clone();
     candidate.techs.remove(last);
     validated(state, slot, &candidate)?;
@@ -324,7 +532,7 @@ fn level_taken_back(
         .levels
         .iter()
         .rposition(|levelled| levelled.0 == pack.0)
-        .ok_or(EditRefusal::NothingToSell)?;
+        .ok_or(EditRefusal::NothingToRefund)?;
     let mut candidate = plan.clone();
     candidate.levels.remove(last);
     validated(state, slot, &candidate)?;
@@ -399,19 +607,45 @@ fn undone(history: &History) -> Result<Outcome, EditRefusal> {
 }
 
 /// The IDs of the `named` packs that are own packs of this round, in
-/// purchase order and each once; refused when there is none (section 10.5).
-fn own_packs(plan: &RoundPlan, named: &[PackId]) -> Result<Vec<PackId>, EditRefusal> {
-    let own: Vec<PackId> = plan
-        .packs
+/// purchase order and each once (section 10.5).
+fn own_packs(plan: &RoundPlan, named: &[PackId]) -> Vec<PackId> {
+    plan.packs
         .iter()
         .map(pack_id_of)
         .filter(|pack| named.contains(pack))
-        .collect();
-    if own.is_empty() {
-        Err(EditRefusal::NoOwnPack)
-    } else {
-        Ok(own)
-    }
+        .collect()
+}
+
+/// A pack on the player's board as a draft plan leaves it.
+struct StandingPack {
+    id: PackId,
+    kind: UnitKind,
+    centre: Vec2,
+    rotated: bool,
+}
+
+/// Where the packs of the player in `slot` stand with `plan`: those of
+/// earlier rounds it does not sell, moved as it moves them, then its own.
+fn board(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Vec<StandingPack> {
+    let earlier = earlier_packs(state, slot, plan).map(|placed| {
+        let id = placed.first_unit_id;
+        let moved = plan.moves.iter().find(|moved| moved.first_unit_id == id);
+        StandingPack {
+            id: PackId(id.0),
+            kind: placed.kind,
+            centre: moved.map_or(placed.centre, |moved| moved.centre),
+            rotated: moved.map_or(placed.rotated, |moved| moved.rotated),
+        }
+    });
+    let own = plan.packs.iter().filter_map(|planned| {
+        Some(StandingPack {
+            id: pack_id_of(planned),
+            kind: UnitKind::from_number(planned.kind)?,
+            centre: planned.centre,
+            rotated: planned.rotated,
+        })
+    });
+    earlier.chain(own).collect()
 }
 
 /// R8.24 for the `changed` packs of `candidate`, each against every other
@@ -424,31 +658,34 @@ fn first_placement_fault(
     candidate: &RoundPlan,
     changed: &[PackId],
 ) -> Option<PlacementFault> {
-    changed
+    let board = board(state, slot, candidate);
+    board
         .iter()
-        .filter_map(|&changed_pack| placement_fault(state, slot, candidate, changed_pack))
+        .filter(|pack| changed.contains(&pack.id))
+        .filter_map(|pack| placement_fault(state, slot, &board, pack))
         .min_by_key(|&fault| rule_order(fault))
 }
 
-/// R8.24 for the pack `changed` of `candidate`, against every other pack.
+/// R8.24 for `changed`, a pack of `board`, against every other pack of it.
 fn placement_fault(
     state: &MatchState,
     slot: Slot,
-    candidate: &RoundPlan,
-    changed: PackId,
+    board: &[StandingPack],
+    changed: &StandingPack,
 ) -> Option<PlacementFault> {
-    let placed = candidate
-        .packs
+    let others = board
         .iter()
-        .find(|planned| pack_id_of(planned) == changed)?;
-    let kind = UnitKind::from_number(placed.kind)?;
-    let others: Vec<PlannedPack> = candidate
-        .packs
-        .iter()
-        .copied()
-        .filter(|planned| pack_id_of(planned) != changed)
-        .collect();
-    check_placement(state, slot, &others, kind, placed.centre, placed.rotated).err()
+        .filter(|pack| pack.id != changed.id)
+        .map(|pack| pack_box(pack.kind, pack.centre, pack.rotated));
+    check_placement_with(
+        state,
+        slot,
+        others,
+        changed.kind,
+        changed.centre,
+        changed.rotated,
+    )
+    .err()
 }
 
 /// The place of `fault` in R8.24's order.
@@ -490,13 +727,17 @@ fn refusal_for(fault: PlanFault) -> EditRefusal {
         PlanFault::Tech(fault) => EditRefusal::Tech(fault),
         PlanFault::Level(fault) => EditRefusal::Level(fault),
         PlanFault::Gold => EditRefusal::NotEnoughGold,
-        // Step 0a of R20.10. The lists of R20.8 fail only in a plan no
-        // edit of this file makes: packages 66 and 69 give them refusals
-        // of their own with the edits that fill them.
-        PlanFault::Card
-        | PlanFault::Sell
-        | PlanFault::Move
-        | PlanFault::Drop
-        | PlanFault::Beacon => EditRefusal::Card,
+        PlanFault::Sell(SellFault::NoneLeft) => EditRefusal::NoSellLeft,
+        PlanFault::Move(MoveFault::NoneLeft) => EditRefusal::NoMoveLeft,
+        PlanFault::Move(MoveFault::Placement(fault)) => EditRefusal::Placement(fault),
+        // No edit of this file names a pack the player does not have, or
+        // one twice.
+        PlanFault::Sell(SellFault::NoSuchPack)
+        | PlanFault::Move(MoveFault::NoSuchPack | MoveFault::MovedTwice) => EditRefusal::NoOwnPack,
+        PlanFault::Beacon(fault) => EditRefusal::Beacon(fault),
+        // Step 0a of R20.10. `drops` fails only in a plan no edit of this
+        // file makes: package 66 gives it refusals of its own with the
+        // edits that fill it.
+        PlanFault::Card | PlanFault::Drop => EditRefusal::Card,
     }
 }

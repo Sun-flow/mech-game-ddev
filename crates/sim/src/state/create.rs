@@ -4,10 +4,10 @@ use super::{
     BattlePlayer, BattleState, LevelledStats, Unit, effective_stats, effective_stats_at_level,
     tech_levels, techs_of_kind,
 };
-use crate::data::{UnitKind, layout, pack, wall_layout};
+use crate::data::{UnitKind, layout, pack, rule_constants, wall_layout};
 use crate::field::build_fields;
-use crate::num::{PackId, Rng, Slot, UnitId, Vec2};
-use crate::rules::{MatchState, PlacedPack, PlayerState};
+use crate::num::{PackId, Rng, Slot, UnitId, Vec2, within};
+use crate::rules::{MatchState, PlacedPack, PlannedBeacon, PlayerState};
 
 /// R8.14: creates the battle state from the match state (the layout, the
 /// wall layout in use, and the slot, team, placed packs from every round so
@@ -90,6 +90,20 @@ fn battle_player(player: &PlayerState) -> BattlePlayer {
                 stats: effective_stats_at_level(kind, &techs[kind as usize], level),
             })
             .collect(),
+        beacon: player.beacon,
+    }
+}
+
+/// R8.14 with R20.25: "a unit that starts the battle within 80 of the
+/// centre of its player's beacon follows it": `route_left`, 2 for a
+/// follower and 0 for any other unit, and `route_offset`, a follower's
+/// position less that centre.
+fn route_from(beacon: Option<&PlannedBeacon>, pos: Vec2) -> (u8, Vec2) {
+    match beacon {
+        Some(beacon) if within(beacon.centre, pos, rule_constants().beacon_radius) => {
+            (2, pos - beacon.centre)
+        }
+        _ => (0, Vec2::ZERO),
     }
 }
 
@@ -101,7 +115,8 @@ fn unit_level(placed: &PlacedPack) -> u8 {
 
 /// R8.14: appends the units of one placed pack of `owner` to `units`, at full
 /// strength: full HP, their barrier HP, `start_pos` and `anchor` at their
-/// position, the pack's level (R17.7), and zero in every other field.
+/// position, the pack's level (R17.7), its place on its player's beacon
+/// ([`route_from`]), and zero in every other field.
 fn create_pack_units(owner: &BattlePlayer, placed: &PlacedPack, units: &mut Vec<Unit>) {
     let level = unit_level(placed);
     let stats = owner.stats_at(placed.kind, level);
@@ -109,8 +124,11 @@ fn create_pack_units(owner: &BattlePlayer, placed: &PlacedPack, units: &mut Vec<
     // Unit number n of the pack has the ID `first_unit_id + n` (R8.22), which
     // a valid plan keeps inside the owner's counter range.
     for (n, pos) in (0u32..).zip(positions) {
+        let (route_left, route_offset) = route_from(owner.beacon.as_ref(), pos);
         units.push(Unit {
             level,
+            route_left,
+            route_offset,
             ..Unit::at_full_strength(
                 UnitId(placed.first_unit_id.0.wrapping_add(n)),
                 owner.slot,
@@ -185,6 +203,8 @@ mod tests {
             techs,
             next_unit_counter: 1,
             cards: Vec::new(),
+            beacon: None,
+            spent: crate::rules::GoldSpent::default(),
         }
     }
 

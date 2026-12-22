@@ -227,6 +227,8 @@ pub(super) fn unit(id: UnitId, kind: UnitKind, pos: [f32; 2]) -> Unit {
         haste_ticks: 0,
         bulk_used: false,
         bulk_ticks: 0,
+        route_left: 0,
+        route_offset: Vec2::ZERO,
     }
 }
 
@@ -237,6 +239,7 @@ fn player(slot: u8) -> BattlePlayer {
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
         techs: UnitKind::ALL.map(|_| tech_levels(&[])),
         levelled: Vec::new(),
+        beacon: None,
     }
 }
 

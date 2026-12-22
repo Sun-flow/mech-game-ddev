@@ -2645,12 +2645,14 @@ fn ui11_a_counted_round_has_its_army_values_and_its_damage() {
                 PlayerRoundStatistics {
                     slot: Slot(0),
                     army_value: sim::data::pack(UnitKind::Striker).cost,
+                    unit_gold: sim::data::pack(UnitKind::Striker).cost,
                     tech_gold: 0,
                     level_gold: 0,
                 },
                 PlayerRoundStatistics {
                     slot: Slot(1),
                     army_value: 2 * sim::data::pack(UnitKind::Sniper).cost,
+                    unit_gold: 2 * sim::data::pack(UnitKind::Sniper).cost,
                     tech_gold: 0,
                     level_gold: 0,
                 },
@@ -2674,12 +2676,14 @@ fn ui11_gaps_replays_and_the_gold_spent_on_techs() {
             PlayerRoundStatistics {
                 slot: Slot(0),
                 army_value: 0,
+                unit_gold: 0,
                 tech_gold: 0,
                 level_gold: 0,
             },
             PlayerRoundStatistics {
                 slot: Slot(1),
                 army_value,
+                unit_gold: army_value,
                 tech_gold,
                 level_gold: 0,
             },

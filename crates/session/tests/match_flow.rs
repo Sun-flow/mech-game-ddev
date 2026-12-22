@@ -671,6 +671,8 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
                 stage: BuildStage::Planning,
                 plan: &no_plan,
                 can_undo: false,
+                sells_left: 1,
+                moves_left: 0,
             }),
             escape: EscapeOptions {
                 surrender: Ok(()),

@@ -232,9 +232,9 @@ pub(crate) fn rotate(packs: &[PackId]) -> DraftEdit {
     }
 }
 
-/// The edit that sells `packs`.
-pub(crate) fn sell(packs: &[PackId]) -> DraftEdit {
-    DraftEdit::Sell {
+/// The edit that refunds `packs`.
+pub(crate) fn refund(packs: &[PackId]) -> DraftEdit {
+    DraftEdit::Refund {
         packs: packs.to_vec(),
     }
 }
@@ -252,10 +252,10 @@ pub(crate) fn buy_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
     DraftEdit::BuyTech { kind, tech }
 }
 
-/// The edit that sells `tech` for `kind`: its last level bought this build
+/// The edit that refunds `tech` for `kind`: its last level bought this build
 /// phase (R8.25).
-pub(crate) fn sell_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
-    DraftEdit::SellTech { kind, tech }
+pub(crate) fn refund_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
+    DraftEdit::RefundTech { kind, tech }
 }
 
 /// The edit that takes back the last level bought this build phase for the
@@ -330,7 +330,7 @@ fn counter_of_next_buy(draft: &DraftPlan, state: &MatchState) -> Option<u32> {
             .iter()
             .map(|planned| PackId(planned.first_unit_id.0))
             .collect();
-        copy.apply(&rich, &sell(&own)).ok()?;
+        copy.apply(&rich, &refund(&own)).ok()?;
     }
     copy.apply(&rich, &buy(UnitKind::Sniper)).ok()?;
     copy.plan()

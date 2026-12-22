@@ -6,6 +6,7 @@
 
 use crate::data::{ProjectileKind, Tech, UnitKind, Wall, rule_constants};
 use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
+use crate::rules::PlannedBeacon;
 
 /// Everything that determines the outcome of a battle (section 6.5). It is
 /// created by R8.14 ([`crate::state::create_battle`]) and then changed only by
@@ -67,6 +68,8 @@ pub struct BattlePlayer {
     /// stats at level 1: the rows follow from the match's inputs as `stats`
     /// does, and are in no canonical bytes and no digest.
     pub levelled: Vec<LevelledStats>,
+    /// The player's beacon of the round (R20.25), or none.
+    pub beacon: Option<PlannedBeacon>,
 }
 
 /// R17.7: the effective stats of one kind at one level above 1, for one
@@ -246,6 +249,12 @@ pub struct Unit {
     pub bulk_used: bool,
     /// Remaining ticks of being bulked up (R21.10).
     pub bulk_ticks: u16,
+    /// The points of its beacon's path it has still to reach: 2, 1 or 0
+    /// (R20.25); 0 for a unit that follows no beacon.
+    pub route_left: u8,
+    /// Where it started less the centre of its beacon's circle (R20.25);
+    /// 0 for a unit that follows no beacon.
+    pub route_offset: Vec2,
 }
 
 impl Unit {
@@ -368,6 +377,8 @@ impl Unit {
             haste_ticks: 0,
             bulk_used: false,
             bulk_ticks: 0,
+            route_left: 0,
+            route_offset: Vec2::ZERO,
         }
     }
 }

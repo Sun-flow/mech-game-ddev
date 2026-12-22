@@ -22,6 +22,8 @@ pub fn begin_round(state: &mut MatchState) {
     let granted = state.rules.gold_per_round.saturating_mul(state.round);
     for player in &mut state.players {
         player.gold = player.gold.saturating_add(granted);
+        // R20.25: "the next build phase starts without one".
+        player.beacon = None;
     }
 }
 

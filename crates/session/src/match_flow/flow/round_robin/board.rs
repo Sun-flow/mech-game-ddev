@@ -101,6 +101,17 @@ pub fn create_board(
             unit.pos = half_turned(width, height, unit.pos);
             unit.start_pos = unit.pos;
             unit.anchor = unit.pos;
+            // R20.25: the path is turned with its beacon.
+            unit.route_offset = Vec2::ZERO - unit.route_offset;
+        }
+    }
+    for player in &mut battle.players {
+        if player.slot == pair.seat1
+            && let Some(beacon) = &mut player.beacon
+        {
+            for point in [&mut beacon.centre, &mut beacon.bend, &mut beacon.end] {
+                *point = half_turned(width, height, *point);
+            }
         }
     }
     // R8.14: "every team's distance field is built", from where the units

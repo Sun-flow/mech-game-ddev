@@ -30,9 +30,9 @@ use session::{
     Session, SessionConfig, StartBlocked, SurrenderBlocked, TransportInput, TransportRequest,
 };
 use sim::{
-    BattleEvent, BattleState, Fx, LayoutId, LevelFault, MatchState, PackId, PlacedPack,
-    PlacementFault, PlannedPack, Rng, RoundOutcome, RoundPlan, RoundResult, Slot, TeamId, Tech,
-    TechFault, UnitId, UnitKind, Vec2, WallLayoutId,
+    BattleEvent, BattleState, BeaconFault, Fx, LayoutId, LevelFault, MatchState, PackId,
+    PlacedPack, PlacementFault, PlannedBeacon, PlannedPack, Rng, RoundOutcome, RoundPlan,
+    RoundResult, Slot, TeamId, Tech, TechFault, UnitId, UnitKind, Vec2, WallLayoutId,
 };
 use support::CountingSource;
 
@@ -410,7 +410,7 @@ fn r8_25_the_draft_edits() {
         DraftEdit::Rotate {
             packs: vec![PackId(1)],
         },
-        DraftEdit::Sell {
+        DraftEdit::Refund {
             packs: vec![PackId(1)],
         },
         DraftEdit::BuyTech {
@@ -418,7 +418,7 @@ fn r8_25_the_draft_edits() {
             tech: Tech::RangeBoost,
         },
         DraftEdit::BuyLevel { pack: PackId(1) },
-        DraftEdit::SellTech {
+        DraftEdit::RefundTech {
             kind: UnitKind::Striker,
             tech: Tech::RangeBoost,
         },
@@ -432,6 +432,16 @@ fn r8_25_the_draft_edits() {
             pack: Some(PackId(1)),
         },
         DraftEdit::SkipCard,
+        // R20.24, R20.25: selling one pack, and the beacon.
+        DraftEdit::Sell { pack: PackId(1) },
+        DraftEdit::DrawBeacon {
+            beacon: PlannedBeacon {
+                centre: Vec2::ZERO,
+                bend: Vec2::ZERO,
+                end: Vec2::ZERO,
+            },
+        },
+        DraftEdit::RemoveBeacon,
         DraftEdit::Undo,
     ];
     for edit in &edits {
@@ -439,17 +449,20 @@ fn r8_25_the_draft_edits() {
             DraftEdit::Buy { .. }
             | DraftEdit::Move { .. }
             | DraftEdit::Rotate { .. }
-            | DraftEdit::Sell { .. }
+            | DraftEdit::Refund { .. }
             | DraftEdit::BuyTech { .. }
             | DraftEdit::BuyLevel { .. }
-            | DraftEdit::SellTech { .. }
+            | DraftEdit::RefundTech { .. }
             | DraftEdit::TakeBackLevel { .. }
             | DraftEdit::TakeCard { .. }
             | DraftEdit::SkipCard
+            | DraftEdit::Sell { .. }
+            | DraftEdit::DrawBeacon { .. }
+            | DraftEdit::RemoveBeacon
             | DraftEdit::Undo => {}
         }
     }
-    assert_eq!(edits.len(), 11);
+    assert_eq!(edits.len(), 14);
 }
 
 /// Section 10.5: each reason the Build screen shows for a refused edit has a
@@ -497,7 +510,7 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
         // R8.25: nothing is said; a right click or `build.sell` on a tile or
         // Level up with no purchase of this build phase does nothing.
         (
-            EditRefusal::NothingToSell,
+            EditRefusal::NothingToRefund,
             "no tech or level of this build phase to sell",
         ),
         // R20.8: the offer panel says why a card cannot be taken (section
@@ -505,7 +518,20 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
         (EditRefusal::Card, "the card cannot be taken"),
         (EditRefusal::NoCardTaken, "a skip already"),
         (EditRefusal::NothingToUndo, "Undo with no step left"),
-        (EditRefusal::NoOwnPack, "no own pack of this round is named"),
+        (
+            EditRefusal::NoOwnPack,
+            "no pack the edit can change is named",
+        ),
+        // R20.23 to R20.25: package 71 gives them their looks (section
+        // 20.10).
+        (EditRefusal::NoSellLeft, "no sell left this round"),
+        (EditRefusal::NoMoveLeft, "no move left this round"),
+        (EditRefusal::Beacon(BeaconFault::NoCard), "no beacon"),
+        (
+            EditRefusal::Beacon(BeaconFault::MeetsWall),
+            "the path meets a wall",
+        ),
+        (EditRefusal::NoBeacon, "no beacon drawn"),
     ];
     for (index, (reason, text)) in reasons.iter().enumerate() {
         let first = reasons.iter().position(|(other, _)| other == reason);
@@ -520,14 +546,18 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             | EditRefusal::Placement(_)
             | EditRefusal::Tech(TechFault::NotForKind | TechFault::AlreadyOwned)
             | EditRefusal::Level(LevelFault::NotEnoughXp | LevelFault::NoSuchPack)
-            | EditRefusal::NothingToSell
+            | EditRefusal::NothingToRefund
             | EditRefusal::Card
             | EditRefusal::NoCardTaken
             | EditRefusal::NothingToUndo
-            | EditRefusal::NoOwnPack => {}
+            | EditRefusal::NoOwnPack
+            | EditRefusal::NoSellLeft
+            | EditRefusal::NoMoveLeft
+            | EditRefusal::Beacon(_)
+            | EditRefusal::NoBeacon => {}
         }
     }
-    assert_eq!(reasons.len(), 16);
+    assert_eq!(reasons.len(), 21);
 }
 
 /// Sections 10.3, 10.4 and 10.10 and R7.21: the reasons outside the draft.
@@ -727,6 +757,8 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
             stage,
             plan: &plan,
             can_undo: false,
+            sells_left: 1,
+            moves_left: 0,
         })
     };
     let fight = PhaseView::Battle(BattleView {
@@ -997,6 +1029,7 @@ fn section_10_8_the_match_statistics_by_round() {
     let standing = |slot, army_value, tech_gold| PlayerRoundStatistics {
         slot: Slot(slot),
         army_value,
+        unit_gold: army_value,
         tech_gold,
         level_gold: 0,
     };
@@ -1122,6 +1155,8 @@ fn section_10_5_the_view_has_each_packs_kind_and_round() {
         stage: BuildStage::Planning,
         plan: &plan,
         can_undo: true,
+        sells_left: 1,
+        moves_left: 0,
     };
     let labels: Vec<(Option<UnitKind>, u32)> = build
         .plan

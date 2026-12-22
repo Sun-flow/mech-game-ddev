@@ -26,6 +26,8 @@ fn build_phase(stage: BuildStage, timer_left_ms: Option<u32>) -> PhaseView<'stat
         stage,
         plan: &NO_PLAN,
         can_undo: false,
+        sells_left: 1,
+        moves_left: 0,
     })
 }
 

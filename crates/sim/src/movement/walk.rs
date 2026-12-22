@@ -2,9 +2,11 @@
 //! (SPECS.md rules R8.4 to R8.6).
 
 use crate::data::{Tech, UnitKind, rule_constants};
-use crate::field::{blocked_rect, follow_field, has_line_of_sight, segment_touches_rect};
+use crate::field::{
+    blocked_rect, follow_field, has_line_of_sight, point_in_rect, segment_touches_rect,
+};
 use crate::num::{Fx, Rect, Vec2, closer_than, dist_sq, len, step_towards, within};
-use crate::state::{BattleState, TickFrame, UniformGrid, Unit, confine_position};
+use crate::state::{BattleState, TickFrame, UniformGrid, Unit, confine_position, inside_arena};
 
 /// Step 3, movement: every living unit's new position is computed from one
 /// snapshot of all positions (its own move, the pushes of separation, then
@@ -29,14 +31,44 @@ pub(crate) fn move_units(state: &mut BattleState, frame: &mut TickFrame) {
         let wish = wish_of(state, unit, &blocked_rects);
         let pushes = pushes_on(state, &frame.grid, unit, widest_radius, &mut nearby);
         let new_pos = confine_position(state, unit.pos + wish + pushes, radius);
-        new_positions.push((index, new_pos));
+        // R20.25, "reaching a point": by the new position, one point a tick.
+        let reached = next_route_point(state, unit, &blocked_rects)
+            .is_some_and(|point| within(new_pos, point, rule_constants().beacon_reach));
+        new_positions.push((index, new_pos, reached));
     }
 
-    for (index, new_pos) in new_positions {
+    for (index, new_pos, reached) in new_positions {
         if let Some(unit) = state.units.get_mut(index) {
             settle(unit, new_pos);
+            unit.route_left = unit.route_left.saturating_sub(u8::from(reached));
         }
     }
+}
+
+/// R20.25, "its own path": the next point of the path `unit` follows, or
+/// `None` for a unit that follows no beacon: the beacon's bend while it has
+/// 2 points left and its end while it has 1, moved by the unit's offset and
+/// kept as far inside the arena as the unit itself is kept; "where that
+/// place lies in a wall's blocked rectangle, it is the beacon's own bend or
+/// end, clamped the same way".
+fn next_route_point(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Option<Vec2> {
+    if unit.route_left == 0 {
+        return None;
+    }
+    let beacon = state.player(unit.owner)?.beacon?;
+    let own = if unit.route_left == 1 {
+        beacon.end
+    } else {
+        beacon.bend
+    };
+    let radius = state.stats_of(unit).radius;
+    let moved = inside_arena(state, own + unit.route_offset, radius);
+    let blocked = blocked_rects.iter().any(|rect| point_in_rect(moved, rect));
+    Some(if blocked {
+        inside_arena(state, own, radius)
+    } else {
+        moved
+    })
 }
 
 /// R8.4 step 1: the distance `unit` may walk this tick. The slow counter is
@@ -80,10 +112,17 @@ fn wish_of(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Vec2 {
     let stats = state.stats_of(unit);
     let p = unit.pos;
 
+    // R20.25: where a follower of a beacon walks to, in place of every
+    // wish below but stepping away and holding.
+    let route = next_route_point(state, unit, blocked_rects);
+
     // No target: follow the field. After step 2 of the tick a target is a
     // living unit or none; anything else counts as none.
     let Some(target) = state.living_unit(unit.target) else {
-        return step_along_field(state, unit, speed);
+        return match route {
+            Some(point) => step_to(state, unit, point, speed, blocked_rects),
+            None => step_along_field(state, unit, speed),
+        };
     };
     let t = target.pos;
 
@@ -98,18 +137,30 @@ fn wish_of(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Vec2 {
     // line is clear, otherwise along the field.
     let advance_beyond = stats.attack_range.scaled(constants.advance_beyond);
     if further_than(p, t, advance_beyond) || !has_line_of_sight(&state.walls, p, t) {
-        let walking_line_clear = blocked_rects
-            .iter()
-            .all(|rect| !segment_touches_rect(p, t, rect));
-        return if walking_line_clear {
-            step_towards(p, t, speed)
-        } else {
-            step_along_field(state, unit, speed)
-        };
+        return step_to(state, unit, route.unwrap_or(t), speed, blocked_rects);
     }
 
     // Otherwise it holds its position.
     Vec2::ZERO
+}
+
+/// R8.4 step 2: the step of length `speed` straight towards `goal` if the
+/// walking line is clear of `blocked_rects`, otherwise along the field.
+fn step_to(
+    state: &BattleState,
+    unit: &Unit,
+    goal: Vec2,
+    speed: Fx,
+    blocked_rects: &[Rect],
+) -> Vec2 {
+    let walking_line_clear = blocked_rects
+        .iter()
+        .all(|rect| !segment_touches_rect(unit.pos, goal, rect));
+    if walking_line_clear {
+        step_towards(unit.pos, goal, speed)
+    } else {
+        step_along_field(state, unit, speed)
+    }
 }
 
 /// R6.12: "further than `r`": `dist_sq(p, q) > (raw r) x (raw r)`, which is
@@ -1149,3 +1200,6 @@ mod tests {
         assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
     }
 }
+
+#[cfg(test)]
+mod beacon_tests;

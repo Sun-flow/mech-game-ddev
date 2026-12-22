@@ -126,6 +126,8 @@ pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit
         haste_ticks: 0,
         bulk_used: false,
         bulk_ticks: 0,
+        route_left: 0,
+        route_offset: Vec2::ZERO,
     }
 }
 
@@ -142,6 +144,7 @@ pub(crate) fn player(slot: u8, team: u8) -> BattlePlayer {
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
         techs: UnitKind::ALL.map(|_| tech_levels(&[])),
         levelled: Vec::new(),
+        beacon: None,
     }
 }
 
@@ -167,6 +170,7 @@ pub(crate) fn bare_player(slot: u8, team: u8) -> BattlePlayer {
         stats: [no_stats; UnitKind::COUNT],
         techs: [TechLevels::NONE; UnitKind::COUNT],
         levelled: Vec::new(),
+        beacon: None,
     }
 }
 

@@ -163,11 +163,14 @@ fn r20_9_a_refund_returns_what_the_plan_paid_for_a_pack_and_for_a_level() {
     accept(&mut draft, &state, buy(UnitKind::Striker));
     assert_eq!(gold(&state, &draft), 800);
     let bought = pack_id(PLAYER_0, 4);
-    let sale = DraftEdit::Sell {
+    let refund = DraftEdit::Refund {
         packs: vec![bought],
     };
-    assert_eq!(gold_back(&state, PLAYER_0, draft.plan(), &sale), Some(200));
-    accept(&mut draft, &state, sale);
+    assert_eq!(
+        gold_back(&state, PLAYER_0, draft.plan(), &refund),
+        Some(200)
+    );
+    accept(&mut draft, &state, refund);
     assert_eq!(gold(&state, &draft), 1_000);
 
     // A level's 200 comes back whole as well.
