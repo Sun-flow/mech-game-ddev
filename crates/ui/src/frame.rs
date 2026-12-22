@@ -100,6 +100,11 @@ pub struct AppStatus<'a> {
     /// tutorial, so the coach shows and Game over has its tutorial line and
     /// button. Never set for a replay, whatever its match ID.
     pub tutorial: bool,
+    /// What `game` gave the camera in this frame (section 10.12): the
+    /// held actions, the wheel and the drag, none of it while a menu, a
+    /// dialog or a text field has the input. The tutorial's coach ticks
+    /// the rows of its camera checklist by it (section 10.17).
+    pub camera_input: CameraInput,
     /// What the Feedback screen shows of `game`'s work (section 10.14).
     pub feedback: FeedbackStatus<'a>,
     /// What the Replays screen shows of `game`'s work (section 10.16).

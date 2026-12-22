@@ -76,6 +76,7 @@ pub(crate) fn app_status() -> AppStatus<'static> {
         timings: DebugTimings::default(),
         crash_offer: false,
         tutorial: false,
+        camera_input: camera::CameraInput::default(),
         feedback: FeedbackStatus::default(),
         replays: ReplaysStatus::default(),
     }

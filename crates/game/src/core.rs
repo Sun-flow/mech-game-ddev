@@ -202,6 +202,10 @@ pub struct Core {
     /// The session's match is the tutorial `game` started: the interface
     /// shows its coach.
     tutorial: bool,
+    /// What the camera was given in this frame's step 4: nothing while it
+    /// did not move by input. The interface is handed it (section 10.17:
+    /// the tutorial's camera checklist).
+    camera_took: CameraInput,
     /// What the camera follows of a round robin (section 16.8): the board
     /// it last showed, whether it is turned a half turn from the planning
     /// frame, and whether the next camera step turns it to the board's
@@ -317,6 +321,7 @@ impl Core {
             camera_of: None,
             tutor,
             tutorial: false,
+            camera_took: CameraInput::default(),
             camera_board: CameraBoard::default(),
             camera_fighting: None,
             input: InputLayer::new(),
@@ -861,6 +866,11 @@ impl Core {
             tutorial: self.tutorial
                 && match_id == Some(TUTORIAL_MATCH_ID)
                 && !self.tools.is_showing(),
+            camera_input: if first_pass {
+                self.camera_took
+            } else {
+                CameraInput::default()
+            },
             feedback: self.feedback.status(self.feedback_service.exists()),
             replays: self.replays.status(self.tools.replay_from_list()),
         };
@@ -1408,6 +1418,7 @@ impl Core {
         let gate = self.gate_in(&view);
         let game_input = self.input.camera_input(gate, began);
         let from_interface = std::mem::take(&mut self.shown.camera);
+        self.camera_took = CameraInput::default();
         let Place::Match(in_match) = &view.place else {
             self.camera_of = None;
             return;
@@ -1435,6 +1446,7 @@ impl Core {
             dt: dt_s,
         };
         self.camera.update(&input, &frame);
+        self.camera_took = input;
         if let Some(bench) = self
             .tools
             .bench_camera(self.now_ms, &scene, self.shown.arena_view)

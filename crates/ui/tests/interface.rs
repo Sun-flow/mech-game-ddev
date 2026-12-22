@@ -346,6 +346,7 @@ fn what_only_game_knows_is_handed_in() {
         timings: DebugTimings::default(),
         crash_offer: true,
         tutorial: false,
+        camera_input: camera::CameraInput::default(),
         feedback: FeedbackStatus {
             offered: &offered,
             save: FeedbackSave::Saved {
