@@ -536,6 +536,14 @@ Dead units stay in the list until the battle ends.
 | 41 | `attacked` | `u8` | 1 once it has made an attack in step 6 (R20.21) |
 | 42 | `shield_hp` | `Fx` | What is left of its shield (R20.21) |
 | 43 | `unhit_ticks` | `u16` | Ticks since damage last reached it (R20.21) |
+| 44 | `armour_lost` | `Fx` | Armour it has lost to hits in this battle (R20.26 in section 8.5) |
+| 45 | `mark_ticks` | `u16` | Remaining ticks of its mark (R20.27) |
+| 46 | `mark_pct` | `u8` | How much more damage the mark makes it take, in points of 100; it means nothing while `mark_ticks` is 0 |
+| 47 | `chill` | `u8` | Points of chill, 0 to 14 (R20.28) |
+| 48 | `chill_ticks` | `u16` | Remaining ticks of those points |
+| 49 | `chill_immune` | `u16` | Remaining ticks in which it gains no chill |
+| 50 | `toxic_stand` | `u16` | Ticks it has stood on toxic ground towards the next stack of poison, 0 to 29 (R20.29 in section 8.6) |
+| 51 | `blows` | `u8` | For a Bruiser whose owner holds Shock Hammer: which attack of three its last one was, 1 to 3, and 0 before its first (R20.30); 0 for every other unit |
 
 The pending counters of R21.5 are no field of the state: the list is empty at the end of every tick and is in no canonical bytes.
 A unit with `revive_ticks` above 0 is alive with 0 HP or more (R21.6).
@@ -576,18 +584,20 @@ A delayed blast is removed from the list when it goes off.
 | 7 | `slows` | `u8` | 1 or 0 |
 
 **Grounds**, a list in the order they were created (R17.18; A159).
-A ground is a Seeder's canister from the moment it is fired: it flies while its `delay` is above 0 and lies after that, and it is removed from the list when its time is over.
+A ground is a Seeder's canister from the moment it is fired, or a ground a card creates (R20.29, R20.30): it flies while its `delay` is above 0 and lies after that, and it is removed from the list when its time is over.
 
 | # | Field | Type | Meaning |
 | --- | --- | --- | --- |
-| 1 | `team` | `u8` | The team of the Seeder that fired the canister |
-| 2 | `attacker` | `u32` | Unit ID of that Seeder |
-| 3 | `pos` | 2 x `Fx` | Where the canister lands: the position of the unit picked, as it was when the canister was created |
-| 4 | `radius` | `Fx` | The Seeder's splash radius |
+| 1 | `team` | `u8` | The team of the Seeder that fired the canister, or of the unit whose death, pulse or shell made the ground |
+| 2 | `attacker` | `u32` | Unit ID of that unit |
+| 3 | `pos` | 2 x `Fx` | Where the canister lands: the position of the unit picked, as it was when the canister was created; the centre of a card's ground |
+| 4 | `radius` | `Fx` | The Seeder's splash radius, or the radius the card's rule gives |
 | 5 | `delay` | `u16` | Ticks until the canister lands; the ground lies when this is 0 |
 | 6 | `ticks_left` | `u16` | Ticks the ground lies, or has left to lie |
-| 7 | `burns` | `u8` | 1 or 0: Incendiary Canisters |
+| 7 | `burns` | `u8` | 1 or 0: Incendiary Canisters, and the ground of Incendiary Shells |
 | 8 | `freezes` | `u8` | 1 or 0: Cryo Canisters |
+| 9 | `toxic` | `u8` | 1 or 0: Toxic Canisters, and the grounds of Toxic Swarm and Toxic Pulse (R20.29) |
+| 10 | `slows` | `u8` | 1 for a Seeder's ground, 0 for a ground a card creates (R20.29) |
 
 **Distance fields**, a list with one item per team that has a player in the match, in ascending team order (rule R8.2).
 Each item is the team ID (`u8`) followed by the list of that field's cells in row order (row 0 first, each row from column 0; the count is rows x columns), each cell being `dist` (`u16`) then `label` (`u32`).
@@ -604,7 +614,7 @@ The steps run in this order; the rule for each is in section 8.
 2. **Targets.** Every living unit chooses its target (R8.3).
 3. **Movement.** Every living unit's new position is computed from one snapshot of all positions: its own move, the pushes of separation, then walls and bounds.
    Then the holding counter is updated (R8.4 to R8.6).
-4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn and freeze it (R17.19); then its timers of section 21 count down: intangible, reviving with its HP, haste, Bulk Up with its healing (R21.1, R21.6, R21.10).
+4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn, freeze and poison it (R17.19, R20.29); then a Static Barrier it stands in slows it, and its mark and its chill count down (R20.22, R20.30); then its timers of section 21 count down: intangible, reviving with its HP, haste, Bulk Up with its healing (R21.1, R21.6, R21.10).
 5. **Interception.** Interceptors shoot at rockets, and shoot them down or miss (R8.7).
    Then the pending counters are made (R21.5).
 6. **Attacks.** Units attack: melee damage lands now, ranged attacks create projectiles (R8.11), and a Seeder's launch creates grounds (R17.17).
@@ -1123,6 +1133,8 @@ Geometry follows section 6.2 exactly.
   The grid holds living units only, answers for the positions at its last rebuild and leaves out a unit that has died since; a lookup with a negative radius finds nothing, and a position outside the arena counts in the nearest edge cell.
 - **R8.5 Slow.** Slow Shells sets the `slow_ticks` of every unit the shell or the pulse hits, directly or by splash, and of every unit a delayed blast of such a pulse damages, to 60 (R8.8; it does not add up).
   A ground slows too: each tick a unit stands on a ground that lies, its `slow_ticks` becomes at least 2 (R17.19; A159).
+  A ground that a card creates does not slow (`slows` is no, R20.29).
+  Frost Bolts (R20.28) and Concussive Blows (R20.30) set `slow_ticks` to 60 as Slow Shells does, and an enemy's Static Barrier raises it to at least 2 as a ground does (R20.30).
   A slowed unit moves at half speed (R8.4 step 1).
   Slow changes nothing else.
 - **R8.6 Holding position and Entrench.** Every unit has an `anchor`, the spot where it settled; at the start of a battle it is the unit's position.
@@ -1134,7 +1146,9 @@ Geometry follows section 6.2 exactly.
 ### 8.5 Attacks and damage
 
 - **R8.12 Damage.** "Unit v takes x damage from unit k" means: if v is not alive, or is intangible (R21.1), nothing happens, and no `Hit` event is produced for an intangible v.
-  Otherwise the amount is x - v's armour, but at least the least damage of a hit after armour, 1 (section 12.4; A127), and never more than x; or x itself when the rule says armour is ignored.
+  **Marked (R20.27).** While v's `mark_ticks` is above 0, x is first multiplied by (100 + `mark_pct`) / 100 (R6.10), also when armour is ignored.
+  Then the amount is x - v's armour, but at least the least damage of a hit after armour, 1 (section 12.4; A127), and never more than x; or x itself when the rule says armour is ignored.
+  v's armour here is its armour stat less its `armour_lost`, never below 0 (R20.26).
   In raw values: max(x - armour, min(1, x)), which is x - armour or 1 for every hit the data of section 12 can make.
   **Bulked up (R21.10).** While v's `bulk_ticks` is above 0 the amount, after armour or with armour ignored, becomes amount x 7/10 (R6.10), at least 1 and never more than it was: max(amount x 7/10, min(1, amount)).
   This is the order of R21.2 for the rules built so far; the cards of section 20 take their places in it when they are built.
@@ -1164,7 +1178,9 @@ Geometry follows section 6.2 exactly.
     So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack, in eight parts (a Sentinel of 2,200 HP with five stacks loses 110 each 15 ticks, 220 a second), and a burn 20 a second for 3 seconds, in six parts of 10; a new burn starts the time again and does not stack.
     The damage is R8.12's: it counts for the statistics of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer, for step 8.
     A unit that dies of poison keeps its `burn_ticks` as they were; `poison_by` and `burn_by` stay as they were when the time has run out.
+    A poison whose `poison_by` is a unit of v's own team, as a toxic ground can give it (R20.29), does its damage as R17.21 has it: nothing for that unit's `damage_dealt` and `kills`, no entry in `damagers`, and no experience for anyone.
     **Grounds (A159).** Then, for the same unit if it is still alive, the grounds it stands on act on it (R17.19).
+    **The variants (R20.22).** Then, for the same unit if it is still alive: Static Barrier slows it (R20.30); `mark_ticks` decreases by 1 if it is above 0 (R20.27); `chill_ticks` decreases by 1 if it is above 0, and when it has reached 0 `chill` becomes 0; `chill_immune` decreases by 1 if it is above 0 (R20.28).
     **The timers of section 21.** Then, for the same unit if it is still alive, in this order, each only if it is above 0 and was not set earlier in this step for this unit (Timers, section 21):
     `intangible_ticks` decreases by 1 (R21.1);
     `revive_ticks` decreases by 1, the unit's HP becomes maximum HP x 3/10 x (60 - `revive_ticks`) / 60 (two R6.10 ratios in that order), and when it has reached 0 `haste_ticks` becomes 180 (R21.6);
@@ -1179,6 +1195,7 @@ Geometry follows section 6.2 exactly.
     A wall can still stop a shot whose target moved behind it after it was fired (R8.8).
     Then, for each attacker in that order, even if it has died since the list was made; but a Berserker that has fallen since (R21.6) makes no attack, and its cooldown is not spent:
     1. `cooldown = cooldown + interval`. (The cooldown was between -1 and 0, so the fraction of a tick carries over and the long-run rate is exact.)
+       Shock Hammer counts the attack here (R20.30).
     2. The damage x = u's damage stat.
        Overwhelm (Chaff whose owner has it): x increases by 3 for each other living Chaff of the same owner within 50 of u, counting at most 6 (A167).
        Bulk Up (u's `bulk_ticks` is above 0, R21.10): x increases by 30, before Charge doubles it.
@@ -1204,6 +1221,33 @@ Geometry follows section 6.2 exactly.
     The counter's damage does not strike (R8.12), and b's `cooldown` and `target` do not change.
     The roll is made only for a pair that passes every test.
   - **Toxic Skin (R21.9).** When a Bruiser v whose owner has it is struck by k (R8.12) and k is alive and not intangible, a roll of 8,388,608 in 16,777,216 is made, straight after the damage and after the hit's own rolls of R8.8 (Toxin, Incendiary Rounds); on success k gains a stack of poison as Toxin gives one: `poison_stacks` = min(5, stacks + 1), `poison_ticks` = 120, `poison_by` = v's ID.
+- **What a variant card does to a unit (section 20.9).** A variant card changes what the units of its one kind do, for the player who holds it (R20.7; the held cards are in the battle state's header), and stacks with the kind's techs.
+  "A hit" of the rules below is the hit itself: a projectile's hit on a unit its segment reaches (R8.8 step 3), each unit a passing shot hits among them, an instant shot that lands (R8.11 sub-step 4), and a melee blow on its target (sub-step 3), a counterattack's too (R21.5).
+  A splash, a burst, a delayed blast and a Flak Burst (P68.1) are not hits, and give a status only where a rule below names the splash; a shot that a barrier absorbs or that is dodged is not a hit.
+  What a hit gives is given straight after its damage, its slow and its rolls (Toxin, Incendiary Rounds, Toxic Skin), and only if the unit is then alive and not intangible (R21.1); so a hit is never made stronger by its own mark or its own armour loss.
+  The card is read when the hit lands, from the slot in the attacker's ID, and counts also when the attacker has died.
+  A status a variant gives counts for the statistics and the experience of the unit that gave it, as R17.15 has it: `poison_by` and `burn_by` name that unit.
+- **R20.26 Armour loss.** Each unit has `armour_lost`, 0 at the start of a battle; its armour in R8.12 is its stat less `armour_lost`, never below 0.
+  A hit by a Skirmisher with Corrosive Darts adds 2 to it, and a blow by a Berserker with Rending Blades adds 5 for its target, not for the units its splash reaches (treemom: "should have armor shred instead, 5 per hit").
+  It lasts for the battle and is counted also for a unit that has no armour left.
+- **R20.27 Mark.** Each unit has `mark_ticks` and `mark_pct`, 0 at the start.
+  A hit by a Scout with Tracer Rounds sets them to 90 and 15, and a Sniper's shot with Hunter's Mark to 150 and 25; a mark is not replaced by a weaker one (a lower `mark_pct`) while it lasts, and one as strong starts its time again.
+  `mark_ticks` falls by 1 in step 4; while it is above 0 every amount of damage the unit takes, from any source, is multiplied by (100 + `mark_pct`) / 100 before armour (R8.12).
+  A barrier absorbs what it would without the mark (R8.9).
+- **R20.28 Chill.** Each unit has `chill`, `chill_ticks` and `chill_immune`, 0 at the start.
+  A chill, while `chill_immune` is 0, adds points to `chill` and raises `chill_ticks` to at least its number: a Striker's hit with Cryo Rounds 3 points and 90 ticks, a Ranger's with Frost Bolts 5 points and 120 ticks, for every unit the shot hits (treemom: "should be able to trigger freeze").
+  At 15 points the unit's `frozen_ticks` becomes at least 22 (R17.20), `chill` 0 and `chill_immune` 90.
+  In step 4 `chill_ticks` and `chill_immune` fall by 1, and `chill` becomes 0 when `chill_ticks` reaches 0.
+  Frost Bolts also sets the `slow_ticks` of each unit hit to 60 (R8.5), whether or not the unit can be chilled.
+- **R20.30 The other variants.**
+  - **Scorch Flak, Flame Lance:** a hit on a unit by an Interceptor whose owner holds Scorch Flak, or by a Dragoon whose owner holds Flame Lance, sets its burn as Incendiary Rounds does on a success (`burn_ticks` 90, `burn_by` the attacker; R8.8), without a roll.
+  - **Concussive Blows:** a Sentinel's blow sets the `slow_ticks` of its target and of every unit its splash damages to 60.
+  - **Shock Hammer:** each attack a Bruiser makes in step 6 raises its `blows` by 1, and the attack after the third makes it 1 again; the blow of an attack that has made it 3 sets the target's `frozen_ticks` to at least 15.
+    An attack whose target died earlier in the step counts too, as it spends the cooldown and a Charge (P68.2).
+  - **Static Barrier:** in step 4 (R20.22), a unit whose centre is within the barrier radius of an enemy Shield that has a barrier and whose owner holds the card has `slow_ticks` of at least 2, as on a ground (R17.19).
+    Which units those are is read once, at the start of step 4, as the grounds of R17.19 are; no intangible unit is one of them.
+  - **Incendiary Shells:** when an Artillery's shell lands its splash, by a hit or at the end of its flight, a burning ground (R17.19) of the shell's splash radius is created at the splash's centre with `slows` no and `delay` 1, so it lies its full 60 ticks from the next tick.
+    A shell that is shot down, absorbed or stopped by a wall leaves none.
 - **R17.17 The launch (A159, Q358).** A Seeder moves and holds a target as every unit does (R8.3, R8.4).
   It is in the list of attackers of R8.11 when its `cooldown` is 0 or below and the list C is not empty: C is every living enemy that is not intangible (R21.1), at a distance from it of at least its minimum range and at most its attack range, to which it has line of sight (R8.13), in ID order; its own target need not be in C.
   Its attack spends the cooldown as sub-step 1 says, then picks one unit of C at random: index (next value of the battle's generator, R6.24) % (the length of C) (treemom: "a random enemy in range, rather than just specifically the closest one").
@@ -1257,6 +1301,7 @@ Geometry follows section 6.2 exactly.
          **Poison and Burn (A152, Q350, Q356).** Then, only if the unit hit is still alive and not intangible: if `poisons`, make a roll of 8,388,608 in 16,777,216 (R6.25), and on success its `poison_stacks` becomes min(5, stacks + 1), its `poison_ticks` 120 and its `poison_by` the attacker's ID; then, if `burns`, make a roll of 5,033,165 in 16,777,216, and on success its `burn_ticks` becomes 90 and its `burn_by` the attacker's ID.
          The rolls are made in that order, after the Evasion roll where there was one, and for each unit a passing shot hits; a unit that dodged, or that the hit killed, felled (R21.6) or made intangible (R21.4), gets no roll.
          Then Toxic Skin's roll, if the unit hit is a Bruiser whose owner has it (R21.9 in section 8.5).
+         Then what the attacker's variant card gives the unit hit (R20.26 to R20.30).
          If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order; splash applies neither poison nor burn and makes no roll.
          The unit that was hit is damaged once, not again by the splash.
          Then, if `pierce_left` is above 0 it decreases by 1, `damage` becomes `damage` x 7/10 (R6.10), and the projectile continues; otherwise the projectile is removed (A147).
@@ -1294,20 +1339,22 @@ Geometry follows section 6.2 exactly.
   At the end of step 7 of the tick, after the delayed blasts, for each ground in list order: if `delay` is above 0 it decreases by 1, and the ground lies from the tick after it reaches 0; otherwise `ticks_left` decreases by 1 and at 0 the ground is removed.
   A ground created in step 6 of a tick is counted in step 7 of that tick, as a projectile created in step 6 moves in it.
   A ground that lies acts on every living unit whose centre is within `radius` of `pos` (R6.12), whichever team it is on, its owner's units included (Q357; treemom: "anything standing on top of it").
-  Every ground slows, with or without a tech, as the first effect of R17.19 says (Q360: treemom chose "Slowing ground from the start"); the two ground techs each add an effect to it.
+  Every ground of a Seeder slows, with or without a tech, as the first effect of R17.19 says (Q360: treemom chose "Slowing ground from the start"); the two ground techs each add an effect to it, and so does a card (R20.29).
+  A canister's ground has `slows` = 1, and `toxic` = 1 when the Seeder's owner holds Toxic Canisters.
   Grounds do not keep a battle from ending (R8.15).
 - **R17.19 Standing on ground.** Each unit has `fire_ticks`, `frost_ticks` and `frozen_ticks` (`u16` each), 0 at the start of a battle.
   In step 4 of the tick, for every living unit u in ID order, after the damage over time of R8.11 and only if u is still alive, with G the grounds that lie and hold u, in list order:
-  1. **Slow.** If G is not empty, u's `slow_ticks` becomes at least 2, so u moves at half speed while it stands there and for a tick after (R8.5; Unstoppable ignores it as any slow).
+  1. **Slow.** If a ground of G has `slows`, u's `slow_ticks` becomes at least 2, so u moves at half speed while it stands there and for a tick after (R8.5; Unstoppable ignores it as any slow).
   2. **Fire.** If a ground of G has `burns`: `fire_ticks` increases by 1, and when it reaches 15 it becomes 0 and u takes 20 from the `attacker` of the first such ground, ignoring armour (R8.12, with R17.21).
      Otherwise `fire_ticks` becomes 0.
      Standing in two burning grounds is the same as standing in one.
   3. **Frost.** If u is still alive: if `frozen_ticks` is above 0 it decreases by 1.
      Otherwise, if a ground of G has `freezes`: `frost_ticks` increases by 1, and when it reaches 45 it becomes 0 and `frozen_ticks` becomes 22 (treemom: "freeze can occur after 1.5 seconds, and lasts .75 seconds"; 0.75 seconds is 22.5 ticks, and treemom chose 22).
      Otherwise `frost_ticks` becomes 0.
+  4. **Poison.** If u is still alive: the toxic grounds of G act on it (R20.29).
   The fire of a ground and the burn of Incendiary Rounds (R8.11) are two effects with a counter each: a burning unit that stands on burning ground takes both.
   The 20 of a burning ground is a number of section 12.4, not the Seeder's damage stat, so it is the same at every level of the Seeder's pack (R17.7).
-  **Intangible units (R21.1).** No ground holds an intangible unit: G is empty for it, so it is not slowed, its `fire_ticks` and `frost_ticks` become 0, and its `frozen_ticks` still counts down; a unit that the fire of sub-step 2 made intangible or felled is not held in sub-step 3.
+  **Intangible units (R21.1).** No ground holds an intangible unit: G is empty for it, so it is not slowed, its `fire_ticks`, `frost_ticks` and `toxic_stand` become 0, and its `frozen_ticks` still counts down; a unit that the fire of sub-step 2 made intangible or felled is not held in sub-steps 3 and 4.
 - **The last tick counts (treemom: "2s of ground time would cause the 1s freeze at the end, as the final tick should still reach the frozen status").** A ground with `ticks_left` = n is seen by step 4 in exactly n ticks, the last of them the tick at whose end it is removed, so a unit that stands on it for its whole time has its counters raised n times.
   A count that needs as many ticks as the ground lasts is therefore reached on the ground's last tick: a burning ground of 60 ticks deals its fourth 20 on that tick, and a freeze that needed 60 ticks of standing would begin on it.
   `frozen_ticks` and its count-down do not need the ground, so a freeze that begins on a ground's last tick runs its full time after the ground is gone.
@@ -1315,6 +1362,16 @@ Geometry follows section 6.2 exactly.
 - **R17.21 Damage to one's own side.** When a unit takes ground damage from a unit of its own team, itself included, the amount removed counts for the victim's `damage_soaked` only: the Seeder's `damage_dealt` and `kills` do not change, it is not added to the victim's `damagers`, and a death by it gives no experience to anyone (R17.8, with w = 0) and is not an enemy's kill for Scavenge.
   Such a death still joins the tick's death list with the Seeder as its killer, so the victim's own Death Throes and Expendable follow (R8.10).
   Ground damage to an enemy counts as any damage does.
+- **R20.29 Toxic ground (A208).** A ground has `toxic` and `slows` (yes or no each).
+  A Seeder's ground has `slows` yes; a ground a card creates (Toxic Swarm, Toxic Pulse, Incendiary Shells) has `slows` no, and R17.19's slow reads the field.
+  Each unit has `toxic_stand`: in step 4, while it stands on a toxic ground of any player it rises by 1, and each time it reaches 30 it becomes 0 and the unit gains a stack of poison as Toxin gives one (R8.8: `poison_stacks` = min(5, stacks + 1), `poison_ticks` = 120), its `poison_by` the `attacker` of the first toxic ground in list order that holds the unit; off such ground it is 0.
+  Standing in two toxic grounds is the same as standing in one.
+  Like every ground it acts on both sides, and R17.21 also covers poison damage whose `poison_by` is a unit of the victim's own team.
+  - **Toxic Swarm:** treemom: "leave toxic pool on the ground, poisoning units that walk thru it. pool lasts 10 seconds and affects allies."
+    When a Chaff whose owner holds the card dies, a spawned one included, a toxic ground of radius 10 is created where it was, with `delay` 0, lying 300 ticks (R8.10, effect 5).
+  - **Toxic Pulse:** treemom: "let this leave a poison pool for 3 seconds".
+    When the pulse of an Echo whose owner holds the card lands its splash, by a hit or at the end of its flight (as R8.8 has it for Aftershock), the unit hit and every unit the splash damages, if then alive and not intangible, gain a stack of poison, and a toxic ground of the pulse's splash radius is created at the splash's centre with `delay` 1, so it lies its full 90 ticks from the next tick; an Aftershock blast gives neither.
+  - **Toxic Canisters:** the grounds of a Seeder whose owner holds the card are toxic, beside what their techs make them.
 
 ### 8.7 Kill effects
 
@@ -1339,6 +1396,8 @@ Geometry follows section 6.2 exactly.
      They are living units from that moment: they count for R8.15, so a team whose last unit was that Sentinel is not yet destroyed; a survivor counts as a Chaff for life points and for a free-for-all's points (unit value 5); its damage and kills count for the Sentinel's pack, and so does the experience it earns.
      A Chaff spawned by Chaff Bay that makes a kill spawns more only if its owner has Scavenge, as any Chaff.
      The `Spawned` events draw as Scavenge's do.
+  5. **Toxic Swarm** (v is a Chaff whose owner holds the card, whatever killed it): a toxic ground is created at v's position: `team` and `attacker` v's, `radius` 10, `delay` 0, `ticks_left` 300, `toxic` yes, and `burns`, `freezes` and `slows` no (R20.29).
+     It is first seen by step 4 of the next tick.
 
 ### 8.8 Start and end of a battle, and the round result
 
@@ -2947,6 +3006,14 @@ Every number below lives once and is read from there by rules and interface alik
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
 | Burning ground | each 15 ticks of standing on it, 20, ignoring armour | R17.19 (A159) |
 | Freezing ground | after 45 ticks of standing on it, frozen for 22 ticks | R17.19, R17.20 (A159) |
+| Corrosive Darts, Rending Blades | 2 and 5 armour lost with each hit | R20.26 (section 8.5) |
+| Tracer Rounds, Hunter's Mark | a mark of + 15 in 100 for 90 ticks, and of + 25 in 100 for 150 ticks | R20.27 |
+| Chill | Cryo Rounds 3 points and 90 ticks, Frost Bolts 5 points and 120 ticks; at 15 points frozen for 22 ticks, then no chill for 90 ticks | R20.28 |
+| Shock Hammer | every 3rd attack freezes its target for 15 ticks | R20.30 |
+| Toxic ground | a stack of poison after each 30 ticks of standing on it | R20.29 (section 8.6) |
+| Toxic Swarm | a toxic ground of radius 10 for 300 ticks | R20.29 |
+| Toxic Pulse | a toxic ground for 90 ticks | R20.29 |
+| Incendiary Shells | a burning ground for 60 ticks | R20.30 |
 | Death Throes | 250 damage within 60 | R8.10 (A131) |
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
@@ -3974,6 +4041,8 @@ The debug screens are in English only, are not in the text table, and are outsid
   Each of those effects is seen in its run: a delayed blast, poison, a burn, a ground that lies 180 ticks within 55 of its centre, its fire, which damages an enemy, and a freeze.
   The fourth milestone adds Chaff Bay to the small scenario `kinds-striker-vs-sentinel`: the player who fields its Sentinels owns Chaff Bay, the one tech owned in a `kinds` scenario, and loses Sentinels in the run, so the spawn is seen to fire, five `Spawned` events at a Sentinel's death (A194).
   `techs-sentinel`, whose player owns every tech of the Sentinel, owns Chaff Bay too, but loses no Sentinel.
+  Package 68 adds `variants-1`, listed after `ffa4-1`: a duel on the open arena in which each player has one pack of every kind and holds all fifteen variant cards, so that every status of section 8.5's variant rules and every ground of R20.29 and R20.30 is in play, each seen in its run (AC125).
+  The cards are held without an offer or a cost, as the techs of a scenario are owned without gold.
   The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
   They are not committed (A144): `main`'s are the regression pins, worked out by CI on each system from `main` itself, and a pull request's digests are compared with them.
   They differ only when the pull request says it changes the simulation: its work file's `Sim: yes` or its log entry's `Compatibility` holding `sim` (`context/log/README.md`).
@@ -6060,35 +6129,11 @@ The deploy zones of a duel are the two halves of the arena (section 12.5), so no
 
 ### 20.9 Variants
 
-A variant changes what the units of its kind do, for the player who holds it, and stacks with the kind's techs.
-Three statuses are new; poison, burn, slow, freeze and grounds are those of R8.5, R8.11 and R17.14 to R17.20.
+**Moved by package 68.** R20.26 (armour loss), R20.27 (the mark), R20.28 (chill) and R20.30 (the other variants) now live in section 8.5, after R8.11, and R20.29 (toxic ground) in section 8.6, after R17.21; the fields are in section 6.5, their part of R20.22 in R8.11 and section 6.6, the slows in R8.5, the mark and the armour loss in R8.12, Toxic Swarm's pool in R8.10, the numbers in section 12.4 and the golden scenario in section 13.8.
+Where this section and those differ, they hold.
+Readings made in building it, for treemom to confirm, are in `context/open-questions/P68.md`.
+The looks stay here for package 71, which reads them from the unit's `mark_ticks`, `armour_lost` and `chill` and the ground's `toxic`.
 
-- **R20.26 Armour loss.** Each unit gains `armour_lost` (`Fx`), 0 at the start of a battle; its armour in R8.12 is its stat less `armour_lost`, never below 0.
-  A hit by a Skirmisher with Corrosive Darts adds 2, and a blow by a Berserker with Rending Blades adds 5 to its target (treemom: "should have armor shred instead, 5 per hit"), after the hit's damage.
-- **R20.27 Mark.** Each unit gains `mark_ticks` (`u16`) and `mark_pct` (`u8`), 0 at the start.
-  A hit by a Scout with Tracer Rounds sets them to 90 and 15, and a Sniper's shot with Hunter's Mark to 150 and 25, after the hit's damage; a mark is not replaced by a weaker one while it lasts.
-  `mark_ticks` falls by 1 in step 4; while it is above 0 every amount of damage the unit takes is x (100 + `mark_pct`) / 100 before armour.
-- **R20.28 Chill.** Each unit gains `chill` (`u8`), `chill_ticks` (`u16`) and `chill_immune` (`u16`), 0 at the start.
-  A chill, while `chill_immune` is 0, adds points to `chill` and raises `chill_ticks` to at least its number: a Striker's hit with Cryo Rounds 3 points and 90 ticks, a Ranger's with Frost Bolts 5 points and 120 ticks, for every unit the shot hits (treemom: "should be able to trigger freeze").
-  At 15 points the unit's `frozen_ticks` becomes at least 22 (R17.20), `chill` 0 and `chill_immune` 90.
-  In step 4 `chill_ticks` and `chill_immune` fall by 1, and `chill` becomes 0 when `chill_ticks` reaches 0.
-  Frost Bolts also sets the `slow_ticks` of each unit hit to 60 (R8.5).
-- **R20.29 Toxic ground (A208).** A ground (R17.18) gains `toxic` (yes or no) and `slows` (yes or no).
-  A Seeder's ground has `slows` yes; a ground a card creates (Toxic Swarm, Toxic Pulse, Incendiary Shells) has `slows` no, and R17.19's slow reads the field.
-  Each unit gains `toxic_stand` (`u16`): in step 4, while it stands on a toxic ground of any player it rises by 1, and each time it reaches 30 it becomes 0 and the unit gains a stack of poison as Toxin gives one (R17.14), its `poison_by` the `attacker` of the first toxic ground in list order that holds the unit; off such ground it is 0.
-  Like every ground it acts on both sides, and R17.21 also covers poison damage whose `poison_by` is a unit of the victim's own team.
-  - **Toxic Swarm:** treemom: "leave toxic pool on the ground, poisoning units that walk thru it. pool lasts 10 seconds and affects allies."
-    When a Chaff of a holder dies, a spawned one included, a toxic ground of radius 10 is created where it was when R8.10 handles the death, after the kind's own death techs, with `delay` 0, lying 300 ticks.
-  - **Toxic Pulse:** treemom: "let this leave a poison pool for 3 seconds".
-    When a holder's pulse lands its splash, by a hit or at the end of its flight (as R8.8 has it for Aftershock), the unit hit and every unit the splash reaches, if still alive, gain a stack of poison, and a toxic ground of the pulse's splash radius is created at the splash's centre with `delay` 1, so it lies its full 90 ticks from the next tick; an Aftershock blast gives neither.
-  - **Toxic Canisters:** a holder's Seeder grounds are toxic, beside what their techs make them.
-- **R20.30 The other variants.**
-  - **Scorch Flak, Flame Lance:** a hit on a unit by a holder's Interceptor or Dragoon sets its burn as Incendiary Rounds does on a success (R17.14), without a roll.
-  - **Concussive Blows:** a holder's Sentinel sets the `slow_ticks` of its target and of every unit its splash reaches to 60.
-  - **Shock Hammer:** each Bruiser gains `blows` (`u8`), raised by 1 with each attack; on every third the target's `frozen_ticks` becomes at least 15 if the blow did not kill it.
-  - **Static Barrier:** in step 4 (R20.22), an enemy unit within the barrier radius of a holder's Shield that has a barrier has `slow_ticks` of at least 2, as on a ground (R17.19).
-  - **Incendiary Shells:** when a holder's Artillery shell lands its splash, by a hit or at the end of its flight, a burning ground (R17.19) of the shell's splash radius is created at the splash's centre with `delay` 1, so it lies its full 60 ticks from the next tick.
-  A status a variant gives counts for the statistics and the experience of the unit that gave it, as R17.15 has it.
 - **Looks.** A marked unit shows a small ring above its health bar, a unit that has lost armour a broken chevron at the bar's middle, both in the light marks colour; a toxic ground is drawn as a ground with a dotted edge; none relies on colour.
   The unit card (section 10.6) names them: "Marked", "Armour -N", "Chilled".
 
