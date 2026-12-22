@@ -32,6 +32,21 @@ fn build_phase(round: u32, stage: BuildStage) -> PhaseView<'static> {
     })
 }
 
+/// Round 1's battle, at its first tick.
+fn battle_phase(battle: &sim::BattleState) -> PhaseView<'_> {
+    PhaseView::Battle(session::view::BattleView {
+        round: 1,
+        attempt: 0,
+        battle,
+        previous_positions: &[],
+        tick_fraction: session::view::TickFraction {
+            numerator: 0,
+            denominator: 1,
+        },
+        speed_in_use: BattleSpeed::X1,
+    })
+}
+
 /// The tutorial's match in `phase`, against the AI, with the coach at step
 /// `step`, from 1.
 fn tutored<'a>(
@@ -217,17 +232,7 @@ fn section_10_17_under_the_escape_menu_the_coach_is_quiet() {
 fn section_10_17_step_7_shows_on_the_battle_for_ten_seconds() {
     let sample = SampleMatch::new();
     let battle = sim::state::create_battle(&sample.state, 7);
-    let phase = PhaseView::Battle(session::view::BattleView {
-        round: 1,
-        attempt: 0,
-        battle: &battle,
-        previous_positions: &[],
-        tick_fraction: session::view::TickFraction {
-            numerator: 0,
-            denominator: 1,
-        },
-        speed_in_use: BattleSpeed::X1,
-    });
+    let phase = battle_phase(&battle);
     // Reached at Lock in, on the Build screen: it waits there.
     let mut harness = tutored(&sample, build_phase(1, BuildStage::LockedIn), 7);
     assert_eq!(step_shown(&harness), None);
@@ -269,17 +274,7 @@ fn section_10_17_step_7_shows_on_the_battle_for_ten_seconds() {
 fn section_10_17_steps_7_to_9_follow_the_screens() {
     let sample = SampleMatch::new();
     let battle = sim::state::create_battle(&sample.state, 7);
-    let fighting = PhaseView::Battle(session::view::BattleView {
-        round: 1,
-        attempt: 0,
-        battle: &battle,
-        previous_positions: &[],
-        tick_fraction: session::view::TickFraction {
-            numerator: 0,
-            denominator: 1,
-        },
-        speed_in_use: BattleSpeed::X1,
-    });
+    let fighting = battle_phase(&battle);
     let result = sim::RoundResult {
         outcome: sim::RoundOutcome::Draw,
         winner_team: None,
@@ -337,6 +332,54 @@ fn section_10_17_steps_7_to_9_follow_the_screens() {
     harness.run_ok();
     assert_eq!(top(&harness), Some(Screen::Build));
     assert_eq!(step_shown(&harness), Some(9), "the Round result closed");
+}
+
+/// Against the AI Lock in leads straight to the battle: the Build screen
+/// never shows a locked plan. Steps 6 and 11, which end at Lock in, then
+/// end with their build phase, as the Battle screen takes its place.
+#[test]
+fn section_10_17_lock_in_against_the_ai_ends_steps_6_and_11() {
+    let sample = SampleMatch::new();
+    let battle = sim::state::create_battle(&sample.state, 7);
+
+    let mut harness = tutored(&sample, build_phase(1, BuildStage::Planning), 6);
+    assert_eq!(step_shown(&harness), Some(6));
+    harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Battle));
+    assert_eq!(step_shown(&harness), Some(7), "step 6 ended with Lock in");
+    assert_eq!(requests(&harness), []);
+
+    let mut harness = tutored(&sample, build_phase(3, BuildStage::Planning), 11);
+    assert_eq!(step_shown(&harness), Some(11));
+    harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Battle));
+    assert_eq!(step_shown(&harness), None, "step 12 is the Build screen's");
+    assert_eq!(harness.state().ui.coach.step(), 11);
+}
+
+/// "The setting": `tutorial_seen` is set "when step 12 is reached",
+/// whatever screen shows. Step 11 ends with Lock in, so step 12 is reached
+/// as the battle starts: `game` is told then, one time, and a match that
+/// ends in that battle says "Tutorial complete" with the setting set.
+#[test]
+fn section_10_17_step_12_reached_in_a_battle_sets_the_setting() {
+    let sample = SampleMatch::new();
+    let battle = sim::state::create_battle(&sample.state, 7);
+    let mut harness = tutored(&sample, build_phase(3, BuildStage::Planning), 11);
+    assert_eq!(requests(&harness), []);
+    harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Battle));
+    assert_eq!(requests(&harness), [AppRequest::TutorialSeen]);
+    assert!(the_coach::complete(&harness.ctx));
+
+    harness.state_mut().view = against_ai(&sample, game_over_phase());
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::GameOver));
+    assert!(shows(&harness, "Tutorial complete"));
+    assert_eq!(requests(&harness), [AppRequest::TutorialSeen], "told once");
 }
 
 /// Step 9 ends when the Units guide is opened while it shows.
@@ -400,7 +443,14 @@ fn section_10_8_game_over_of_the_tutorial() {
         assert_eq!(sent[0], Command::Leave);
         assert!(matches!(sent[1], Command::Remember(_)), "{sent:?}");
         assert_eq!(sent[2], Command::PlayAgainstAi { name });
-        assert_eq!(requests(&harness), []);
+        // The button asks nothing of `game`; a coach that comes to step 12
+        // here, with no frame before, tells `game` so now.
+        let told = if complete {
+            vec![AppRequest::TutorialSeen]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(requests(&harness), told, "{step}");
     }
 }
 

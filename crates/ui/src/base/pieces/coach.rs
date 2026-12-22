@@ -365,6 +365,9 @@ impl Coach {
         guide_open: bool,
     ) {
         let ctx = ui.ctx().clone();
+        // Step 12 can be reached while another screen shows, as when step
+        // 11 ends with its build phase: `game` is told now.
+        self.tell_seen(out);
         let Some((step, covered)) = read(&ctx, |shared| {
             shared.step.map(|step| (step, shared.covered))
         })
@@ -411,8 +414,13 @@ impl Coach {
             None if done => self.next_step(),
             None => {}
         }
-        if self.step + 1 >= STEPS && !self.told_seen {
-            // Section 10.17, "The setting": step 12 is reached.
+        self.tell_seen(out);
+    }
+
+    /// Section 10.17, "The setting": once step 12 is reached, whatever
+    /// screen shows, `game` is told, one time for a run of the tutorial.
+    fn tell_seen(&mut self, out: &mut UiOutput) {
+        if self.match_id.is_some() && self.step + 1 >= STEPS && !self.told_seen {
             self.told_seen = true;
             out.requests.push(AppRequest::TutorialSeen);
         }
