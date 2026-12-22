@@ -20,13 +20,13 @@ use sim::state::stats_at_level;
 use sim::{Fx, PackId, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
 
 use super::icons::{self, ICON_POINTS, Stat};
-use super::{Build, FieldPack, State, pack_label, put, texts};
+use super::{Build, FieldPack, State, put, texts};
 use crate::base::context::text;
 use crate::base::controls::paint_tick;
 use crate::base::focus::{self, GroupAxis};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, attack_rate, faded_painter, fill, kind_icon, kind_name, number, raw_sum,
-    small_muted, team_colour, thousands,
+    Looks, NAME, NUMBER, attack_rate, faded_painter, fill, kind_icon, kind_name, number, pack_name,
+    raw_sum, small_muted, team_colour, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -55,7 +55,7 @@ const STAT_COLUMNS: usize = 3;
 const STAT_COLUMN_EDGES: [f32; STAT_COLUMNS + 1] = [0.0, 96.0 / 280.0, 172.0 / 280.0, 1.0];
 /// Between the box's edge and its contents.
 const MARGIN: f32 = 10.0;
-/// The first line: shape, name, count, round and level.
+/// The first line: shape, name, count and level.
 const HEADER: f32 = 24.0;
 /// The experience bar.
 const BAR: f32 = 6.0;
@@ -389,7 +389,8 @@ fn one_pack(
     let mut asked = None;
     let mut y = inner.top();
 
-    // 1. Shape, name, count, round; the level at the right.
+    // 1. Shape, name, count; the level at the right. The round the pack
+    // was bought is not written (A196).
     let header = row(inner, &mut y, HEADER);
     {
         let mut ui = part(ui, "header", header, Layout::left_to_right(Align::Center));
@@ -402,11 +403,6 @@ fn one_pack(
         ui.label(RichText::new(kind_name(kind)).strong());
         let count = pack(kind).size.to_string();
         ui.label(put(text(&texts::COUNT), &[(NUMBER, &count)]));
-        let round = selected.round.to_string();
-        ui.label(small_muted(put(
-            text(&texts::BOUGHT_IN),
-            &[(NUMBER, &round)],
-        )));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             // Right to left: the diamonds stand after "Lv N" (A171).
             paint_diamonds(ui, level_diamonds(one.level));
@@ -524,9 +520,10 @@ fn one_pack(
     let cost = tech_cost(u32::try_from(one.techs.len()).unwrap_or(u32::MAX));
     let mut carded: Option<(Tile, bool)> = None;
     let mut focused: Option<(Tile, bool)> = None;
-    // Locked in, every control that changes the plan is disabled (section
-    // 10.5, "Locked in"); the tiles still show their cards to the pointer.
-    let mut tiles_ui = ui.new_child(tiles_builder(inner, build.planning()));
+    // Locked in, a tile that could buy a level is faded and buys nothing
+    // (section 10.5, "Locked in"; A192); every tile keeps its stop and its
+    // card.
+    let mut tiles_ui = ui.new_child(tiles_builder(inner));
     for (index, &tile) in one.tiles.iter().enumerate() {
         let at = Rect::from_min_size(
             egui::pos2(
@@ -539,12 +536,13 @@ fn one_pack(
             kind,
             tech: tile.tech,
         });
-        // A tile the player cannot afford is faded (Q129); one with
-        // nothing left to buy, and another player's, is drawn whole.
+        // A tile the player cannot afford is faded (Q129), and after Lock
+        // in every tile that could buy a level; one with nothing left to
+        // buy, and another player's, is drawn whole.
         let faded = tile.more
-            && build.planning()
-            && check.is_err()
-            && !matches!(check, Err(EditRefusal::Tech(TechFault::AlreadyOwned)));
+            && (!build.planning()
+                || check.is_err()
+                    && !matches!(check, Err(EditRefusal::Tech(TechFault::AlreadyOwned))));
         let buyable = tile.more && build.planning() && check.is_ok();
         let shown = |ui: &mut Ui, sense: Sense| {
             let response = ui.allocate_rect(at, sense);
@@ -553,14 +551,11 @@ fn one_pack(
             paint_tile(ui, at, tile, cost, faded);
             response
         };
-        let response = if build.planning() {
-            let item = usize::from(one.own) + index;
+        let item = usize::from(one.own) + index;
+        let response =
             state
                 .info_box
-                .item(&mut tiles_ui, item, stops, GroupAxis::Horizontal, shown)
-        } else {
-            shown(&mut tiles_ui, Sense::hover())
-        };
+                .item(&mut tiles_ui, item, stops, GroupAxis::Horizontal, shown);
         if response.clicked() && tile.more {
             asked = Some(Asked::Tech(kind, tile.tech));
         }
@@ -578,20 +573,17 @@ fn one_pack(
     asked
 }
 
-/// The builder of the Ui the tiles and Level up stand in: disabled once
-/// the plan is locked in.
-fn tiles_builder(inner: Rect, planning: bool) -> UiBuilder {
-    let builder = UiBuilder::new().id_salt("controls").max_rect(inner);
-    if planning {
-        builder
-    } else {
-        builder.disabled()
-    }
+/// The builder of the Ui the tiles and Level up stand in. It is never
+/// disabled: once the plan is locked in they are faded, keep their stops
+/// and still take a click, which says "Locked in" (A192).
+fn tiles_builder(inner: Rect) -> UiBuilder {
+    UiBuilder::new().id_salt("controls").max_rect(inner)
 }
 
 /// Level up, at the right of the line under the bar: "Level up · COST". It
 /// is faded while the pack cannot level or the player lacks the gold, and
-/// still takes a click, so the screen can say why (Q129).
+/// once the plan is locked in, and still takes a click, so the screen can
+/// say why (Q129, A192).
 fn level_up(
     ui: &mut Ui,
     xp_row: Rect,
@@ -611,10 +603,11 @@ fn level_up(
     let can = build
         .check(&DraftEdit::BuyLevel { pack: one.pack.id })
         .is_ok();
-    let faded = build.planning() && !can;
+    let buys = can && build.planning();
+    let faded = !buys;
     let shown = |ui: &mut Ui, sense: Sense| {
         let response = ui.allocate_rect(at, sense);
-        let enabled = can && ui.is_enabled();
+        let enabled = buys;
         response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &words));
         let painter = faded_painter(ui, at.expand(1.0), faded);
         let fill_colour = if response.hovered() || response.has_focus() {
@@ -636,19 +629,15 @@ fn level_up(
         );
         response
     };
-    let mut controls = ui.new_child(tiles_builder(xp_row, build.planning()).id_salt("level_up"));
-    let response = if build.planning() {
-        state
-            .info_box
-            .item(&mut controls, 0, stops, GroupAxis::Horizontal, shown)
-    } else {
-        shown(&mut controls, Sense::hover())
-    };
+    let mut controls = ui.new_child(tiles_builder(xp_row).id_salt("level_up"));
+    let response = state
+        .info_box
+        .item(&mut controls, 0, stops, GroupAxis::Horizontal, shown);
     let focused = response.has_focus() && focus::ring_shown(ui.ctx());
     LevelUp {
         pressed: response.clicked(),
-        buys: can,
-        pointed: build.planning() && (response.contains_pointer() || focused),
+        buys,
+        pointed: response.contains_pointer() || focused,
     }
 }
 
@@ -656,10 +645,11 @@ fn level_up(
 struct LevelUp {
     /// It was clicked, or Enter pressed on it.
     pressed: bool,
-    /// A press buys the level: the pack can level and the player has the
-    /// gold.
+    /// A press buys the level: the pack can level, the player has the
+    /// gold and the plan is not locked in.
     buys: bool,
-    /// The pointer is on it or it has the keyboard focus, while planning.
+    /// The pointer is on it or it has the keyboard focus, while planning
+    /// and after Lock in (A192).
     pointed: bool,
 }
 
@@ -1266,7 +1256,7 @@ fn several_packs(ui: &mut Ui, inner: Rect, packs: &[&FieldPack]) {
             at,
             Layout::left_to_right(Align::Center),
         )
-        .label(pack_label(selected.kind, selected.round));
+        .label(pack_name(selected.kind));
         let cost = thousands(pack(selected.kind).cost.into());
         part(
             ui,

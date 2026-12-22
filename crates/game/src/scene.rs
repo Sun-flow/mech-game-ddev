@@ -34,8 +34,9 @@ pub fn input_context(view: &View<'_>, debug_tools: bool) -> InputContext {
     }
 }
 
-/// The input state of a phase. "Build" ends for the build actions when the
-/// local player has locked in; the camera actions stay active in the wait.
+/// The input state of a phase. "Build" ends for the build actions that edit
+/// when the local player has locked in; the camera actions, the grid toggle
+/// and the pack stepping stay active in the wait (section 12.10).
 fn match_state(phase: &PhaseView<'_>) -> InputState {
     match phase {
         PhaseView::Ban(_) => InputState::Ban,
