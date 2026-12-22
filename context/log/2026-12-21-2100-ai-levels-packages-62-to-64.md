@@ -1,0 +1,23 @@
+# Packages 62 to 64: the AI's levels Easy, Medium and Hard, a level per AI seat, and the ladder
+
+- Date and who: 2026-12-21, an agent session for treemom; each package written by an agent at medium effort and read by a second, lower-tier model
+- PR and branch: [pull request 174](https://github.com/Sun-flow/mech-game-ddev/pull/174), `claude/project-thread-nj45jc`
+- Input: `SPECS.md` section 19 (pull request 172, merged by treemom on 2026-12-21 after "build it" in the project thread), from her answers to the questions on the AI builder ([decision note](../decisions/2026-12-21-ai-builder-stage-1.md)).
+- Changed:
+  - `SPECS.md`, in commits before the code: the levels moved from section 19 into 4.3, 4.4, 7.2, 8.12 (rewritten), 10.3, 12.11, 12.15 and 12.16 (new: roles and counter table), 13.3, 13.5 and 16.2 to 16.4.
+  - `sim` (data only): `data/roles.rs`, the roles, row depths, fast and long-range kinds and the counter table, banded from `mech-harness balance matrix --seeds 2`.
+  - `protocol`: `AiLevel` in place of `AiBuilder`; a `level` per seat in `Lobby`; the match file's seat `builder` holds it; protocol version 6.
+  - `ai`: Easy, Medium and Hard by section 8.12; the random builder kept for tests; the counter-picking builder and `LastRound` removed; `plan_round` takes the level and the `Opponent` it reads.
+  - `session`: an AI seat plays at its seat's level and reads the opponent R19.5 gives it, in all three modes; `Command::SetAiLevel`; a rematch keeps levels; the level last given is remembered.
+  - `settings`: `ai_level` under `[lobby]`, file version 2; `ai_builder` removed.
+  - `ui`, `game`: the lobby shows a level control on each AI seat for the host and plain text for a joiner; the "AI builder" setting is gone.
+  - `harness`: `play --builder random|easy|medium|hard`; replay and `verify` make AI plans again at each seat's level; `ladder`.
+  - `context/balance/README.md`: a balance change runs the matrix again for the counter table. `context/notes.md`: the packages a cloud session needs to see the game.
+- Player-facing: [patch notes](../../patch-notes/2026-12-21-2100-ai-levels-packages-62-to-64.md): difficulty per AI seat, the AI's packs wide and grouped, the "AI builder" setting removed.
+- Compatibility: `protocol` (version 6), `match-file` (the settings lose the builder, a seat's builder holds a level), `settings` (file version 2). The game version must be raised before a zip reaches players.
+- Verified: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean; `cargo test` 3,251 passed, 0 failed, 2 ignored, on package 63's head; after the two last fixes (a joiner keeps the remembered level; the ladder counts a win with no winner as a draw) the tests of `session` and `harness` again. `python3 context/golden_digests.py`: the 1,122 lines match the base's. `python3 context/check.py` passed. The lobby with three AI seats at three levels was seen on a virtual display. Not run: Windows, an online match between two machines at version 6.
+- Open:
+  - The ladder (100 seeds, `mech-harness ladder`): Easy wins 45% against the random builder and 3.5% against Medium; Hard wins 49% against Medium. So there are two strengths, not three. Medium and Hard buy mostly Scouts, Dragoons and Berserkers (75% and 84% of their packs), because the counter table from two seeds holds only -2, 0 and +2. The numbers of section 19 are first numbers; changing them is treemom's choice.
+  - The questions of packages 62, 63 and 64 in `context/open-questions/` wait for treemom, the readings of section 19 with them.
+  - `verify` can report an AI plan as different in a free-for-all or round robin when a person leaves or surrenders between the AI's commitment and the reveal (the last question of package 62's file).
+  - `context/todo.md` has no box for this work: it is at its word limit.

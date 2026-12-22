@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use egui_winit::egui;
 use protocol::EventKind;
-use protocol::message::AiBuilder;
+use protocol::message::AiLevel;
 use protocol::{MatchFile, StateDigest};
 use session::view::{PhaseView, Place, PlayMode};
 use session::{Session, SessionConfig};
@@ -90,7 +90,7 @@ pub(super) fn one_round_file() -> MatchFile {
     };
     let mut session = Session::new(config, Box::new(Seeded::new(21)));
     session
-        .start_ai_only_match([AiBuilder::Random, AiBuilder::Random])
+        .start_ai_only_match([AiLevel::Random, AiLevel::Random])
         .expect("at the main menu");
     let mut now_ms = 0;
     for _ in 0..100_000 {

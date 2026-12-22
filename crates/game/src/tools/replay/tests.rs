@@ -3,7 +3,7 @@
 
 use protocol::MatchFile;
 use protocol::match_file::{AttemptStatus, MatchOutcome, encode_match_file};
-use protocol::message::{AiBuilder, BattleSpeed};
+use protocol::message::{AiLevel, BattleSpeed};
 use session::view::{
     Confirmation, DamageRow, MatchView, PhaseView, Place, PlayMode, ResultClock, RoundStatistics,
     View,
@@ -34,7 +34,7 @@ fn played(seed: u64, rounds: usize) -> MatchFile {
     };
     let mut session = Session::new(config, Box::new(Seeded::new(seed)));
     session
-        .start_ai_only_match([AiBuilder::Random, AiBuilder::CounterPicking])
+        .start_ai_only_match([AiLevel::Random, AiLevel::Hard])
         .expect("a session at the main menu");
     let mut now_ms = 0;
     for _ in 0..100_000 {
@@ -68,7 +68,7 @@ fn played_to_the_end_with_totals(
     };
     let mut session = Session::new(config, Box::new(Seeded::new(seed)));
     session
-        .start_ai_only_match([AiBuilder::Random, AiBuilder::CounterPicking])
+        .start_ai_only_match([AiLevel::Random, AiLevel::Hard])
         .expect("a session at the main menu");
     let mut now_ms = 0;
     for _ in 0..100_000 {
@@ -556,7 +556,7 @@ fn larger_match_played_to_the_end(layout: sim::LayoutId, seed: u64) -> LiveEnd {
     };
     let mut session = Session::new(config, Box::new(Seeded::new(seed)));
     session
-        .start_ai_only_match_on(layout, [AiBuilder::Random, AiBuilder::CounterPicking])
+        .start_ai_only_match_on(layout, [AiLevel::Random, AiLevel::Hard])
         .expect("a session at the main menu");
     let mut now_ms = 0;
     for _ in 0..100_000 {

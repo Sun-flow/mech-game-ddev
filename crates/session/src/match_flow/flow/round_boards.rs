@@ -7,7 +7,8 @@
 //! no pair's (section 16.5); a round robin has one board per pair of the
 //! round. These functions say which boards a round has, which of them a
 //! player's screens start on, how a board's battle is created, what its
-//! result is, which units a round counts and which digest an attempt has.
+//! result is, which units a round counts and which digest an attempt has,
+//! and which opponent an AI reads for a round ([`ai_opponent`], R19.5).
 //!
 //! The live match (`fight.rs` and `fight/boards.rs`) and the stepper that
 //! rebuilds a match from its file ([`crate::replay`]) both call them, so a
@@ -17,6 +18,7 @@
 
 use std::borrow::Cow;
 
+use ai::Opponent;
 use protocol::event::PairingBoard;
 use protocol::hash::{round_digest, round_seed};
 use protocol::{MatchId, Nonce, StateDigest};
@@ -26,6 +28,35 @@ use sim::{BattleState, LayoutId, Slot};
 
 use super::points::scores_points;
 use super::round_robin::{board_result, counted_units, create_board, is_round_robin};
+
+/// R19.5: the player the AI in `slot` reads in a round robin whose round has
+/// `pairs`: "the player this round's pairs give the AI", the other seat of
+/// its board, or, for an unpaired AI, "the player whose army it will fight
+/// a copy of". The player who is copied reads the player of their own
+/// board, not the unpaired one. `None` when `pairs` hold no board the AI
+/// fights on, as in every other mode.
+pub(super) fn paired_with(pairs: &[PairingBoard], slot: Slot) -> Option<Slot> {
+    pairs.iter().find_map(|pair| {
+        if pair.seat0 == slot {
+            Some(pair.seat1)
+        } else if pair.seat1 == slot && !pair.copy {
+            Some(pair.seat0)
+        } else {
+            None
+        }
+    })
+}
+
+/// R19.5: the opponent the AI in `slot` reads for the round `state` is in,
+/// whose pairs are `pairs` (empty outside a round robin): the boards as
+/// they stood before any plan of the round is applied.
+///
+/// The one place that says whom an AI reads. The live match plans its AI
+/// seats with it, and a replay makes their plans again with it from the
+/// pairs the match file holds (section 13.3), so the two cannot differ.
+pub fn ai_opponent(state: &MatchState, slot: Slot, pairs: &[PairingBoard]) -> Opponent {
+    Opponent::of_round(state, slot, paired_with(pairs, slot))
+}
 
 /// A board that was fought: who fought on it, and its battle. The pair is
 /// `None` for the one battle of a duel or a free-for-all, which every

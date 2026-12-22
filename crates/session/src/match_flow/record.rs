@@ -9,7 +9,7 @@ use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePair, FilePlacing, FilePlan, FileRound,
     FileSeat, MatchOutcome, NOBODY, OutReason,
 };
-use protocol::message::{AiBuilder, LobbyState, MatchSettings};
+use protocol::message::{LobbyState, MatchSettings};
 use protocol::{MatchFile, MatchId, StateDigest};
 use sim::rules::MatchState;
 use sim::{Slot, WallLayoutId};
@@ -183,7 +183,6 @@ pub(crate) fn match_file(session: &Session) -> MatchFile {
                 settings: MatchSettings {
                     walls: 0,
                     draft_ban: false,
-                    ai_builder: AiBuilder::Random,
                     ..MatchSettings::online_start()
                 },
                 seats: Vec::new(),

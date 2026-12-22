@@ -4,7 +4,7 @@
 //! Plain data: this file has no behaviour but [`Command::owner`], which says
 //! which module of the crate handles a command.
 
-use protocol::message::{BattleSpeed, MatchSettings};
+use protocol::message::{AiLevel, BattleSpeed, MatchSettings};
 use sim::{LayoutId, Slot, UnitKind};
 
 use crate::draft::{DraftEdit, EditRefusal};
@@ -49,8 +49,9 @@ pub enum Command {
     DismissNotice,
     /// Section 12.11 (A142): the host's remembered match settings, as the
     /// settings file holds them. A lobby this client opens, and a lobby
-    /// whose Mode changes, starts from them (section 4.4). The interface
-    /// gives them before Host and Play against the AI.
+    /// whose Mode changes, starts from them (section 4.4), and its new AI
+    /// seats start at the remembered level (R19.2). The interface gives
+    /// them before Host and Play against the AI.
     Remember(Box<RememberedSettings>),
 
     /// Lobby, Team entry (section 10.3): picks the entry 1 to 8 of section
@@ -90,6 +91,18 @@ pub enum Command {
     RemoveAi {
         /// The seat.
         slot: Slot,
+    },
+    /// Lobby, an AI seat's level (R19.2, section 10.3): whoever owns the
+    /// lobby, the host or the player against the AI, gives the AI in
+    /// `slot` the level Easy, Medium or Hard. Nobody's ready changes. A
+    /// seat an AI is added to later starts at this level. Refused for a
+    /// seat that holds no AI, for a level no lobby offers (the random
+    /// builder, R19.1), and by a joiner.
+    SetAiLevel {
+        /// The seat.
+        slot: Slot,
+        /// The level.
+        level: AiLevel,
     },
 
     /// Draft/ban (section 10.4): toggles a kind between normal and banned.
@@ -178,6 +191,7 @@ impl Command {
             | Command::StartMatch
             | Command::AddAi { .. }
             | Command::RemoveAi { .. }
+            | Command::SetAiLevel { .. }
             | Command::ToggleBan(_)
             | Command::ConfirmBans
             | Command::LockIn
@@ -233,13 +247,30 @@ pub enum SurrenderBlocked {
 /// Section 12.11 (A142): the match settings a host last started a match
 /// with, per mode: duel, free-for-all, round robin, in that order (the
 /// order of [`RememberedSettings::index`]). `None` where none is
-/// remembered.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+/// remembered. With them, the level the local player last gave an AI seat
+/// (R19.2), as the settings file's `ai_level` holds it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct RememberedSettings {
     /// The lobbies this client hosts online.
     pub online: [Option<MatchSettings>; 3],
     /// The lobbies against the AI.
     pub against_ai: [Option<MatchSettings>; 3],
+    /// R19.2: the level a seat starts at when an AI is put in it, online
+    /// and against the AI: Easy, Medium or Hard. Any other value is read
+    /// as Medium.
+    pub ai_level: AiLevel,
+}
+
+/// Nothing remembered: every lobby starts as section 4.4 says, and an AI
+/// seat at Medium (R19.2).
+impl Default for RememberedSettings {
+    fn default() -> RememberedSettings {
+        RememberedSettings {
+            online: [None; 3],
+            against_ai: [None; 3],
+            ai_level: AiLevel::Medium,
+        }
+    }
 }
 
 impl RememberedSettings {

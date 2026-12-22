@@ -19,7 +19,7 @@ A preference stated a second time is marked "(repeated)", and the session propos
 
 ## Gotchas
 
-- A cloud session can run the game on a virtual display with software graphics: start `Xvfb :99`, run the game with `DISPLAY=:99` and a `HOME` of its own, click and type with `xdotool`, take pictures with `import -window root` (packages `libxkbcommon-x11-0`, `xdotool`, `imagemagick`).
+- A cloud session can run the game on a virtual display with software graphics: start `Xvfb :99`, run the game with `DISPLAY=:99` and a `HOME` of its own, click and type with `xdotool`, take pictures with `import -window root` (packages `libxkbcommon-x11-0`, `xdotool`, `imagemagick`, and for the graphics `mesa-vulkan-drivers`, `libegl1`, `libgl1-mesa-dri`).
   That shows looks, layout, flows and log lines.
   The display modes need a window manager (`openbox`): on a bare Xvfb, borderless does nothing and the window has no frame. (2026-12-16)
   Feel (camera, frame times) and budgets 5 to 7 still need treemom's machine, and a join does not connect there: the network policy keeps the transport's discovery host out. (2026-12-13)

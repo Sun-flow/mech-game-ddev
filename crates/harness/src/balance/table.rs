@@ -1,5 +1,6 @@
-//! Writing a Markdown table: every table of the balance report is written
-//! through [`Table`], and its CSV file through [`csv_line`].
+//! Writing a Markdown table: every table of the balance report and the
+//! table of `ladder` are written through [`Table`], and the report's CSV
+//! file through [`csv_line`].
 
 use std::fmt::{Display, Write as _};
 
@@ -49,6 +50,11 @@ impl Table {
             let _ = write!(self.text, " {cell} |");
         }
         self.text.push('\n');
+    }
+
+    /// The table alone, ending with its last row's line.
+    pub fn into_text(self) -> String {
+        self.text
     }
 
     /// Appends the table to `out`, with an empty line after it.

@@ -7,7 +7,7 @@ mod api {
 }
 mod support;
 
-use protocol::message::{AiBuilder, LobbyState, MatchSettings, Seat, SeatKind};
+use protocol::message::{LobbyState, MatchSettings, Seat, SeatKind};
 use session::view::Place;
 use session::{Command, Refusal, StartBlocked};
 use sim::{LayoutId, Slot};
@@ -19,7 +19,6 @@ fn walls(walls: u8) -> MatchSettings {
     MatchSettings {
         walls,
         draft_ban: false,
-        ai_builder: AiBuilder::Random,
         ..MatchSettings::online_start()
     }
 }

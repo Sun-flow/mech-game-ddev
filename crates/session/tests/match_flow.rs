@@ -19,14 +19,14 @@ mod support;
 
 use std::ops::{Deref, DerefMut};
 
-use ai::LastRound;
+use ai::Opponent;
 use protocol::event::{EventKind, EventSeat, LpChange, PhaseName, PlayerCount};
 use protocol::hash::{plan_commitment, random_wall_layout, round_seed};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat, MatchOutcome, NOBODY,
     OutReason, decode_match_file, encode_match_file,
 };
-use protocol::message::{AiBuilder, BattleSpeed, MatchSettings, PhaseKind, SeatKind};
+use protocol::message::{AiLevel, BattleSpeed, MatchSettings, PhaseKind, SeatKind};
 use protocol::plan::{decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Commitment, EventContext, EventLevel, GameEvent, MatchFile, MatchId, StateDigest};
 use session::draft::{DraftEdit, EditRefusal};
@@ -63,12 +63,10 @@ fn match_id_at(from: usize) -> MatchId {
     MatchId(drawn(from))
 }
 
-/// The settings a lobby opens with: no walls, no draft/ban, the random
-/// builder.
+/// The settings a lobby opens with: no walls, no draft/ban.
 const PLAIN: MatchSettings = MatchSettings {
     walls: 0,
     draft_ban: false,
-    ai_builder: AiBuilder::Random,
     ..MatchSettings::against_ai_start()
 };
 
@@ -485,7 +483,6 @@ fn section_10_3_the_lobby_against_the_ai_and_its_refusals() {
     let changed = MatchSettings {
         walls: 3,
         draft_ban: true,
-        ai_builder: AiBuilder::CounterPicking,
         ..MatchSettings::against_ai_start()
     };
     run.ok(Command::SetMatchSettings(changed));
@@ -937,6 +934,35 @@ fn section_4_1_the_escape_menu_pauses_the_timers_and_the_battle_against_the_ai()
 // Section 7.4: commit, then reveal.
 // ---------------------------------------------------------------------------
 
+/// R19.5 through the flow: from round 2 on, the AI's plan is its level's
+/// for the opponent `session` hands it, "the units the opponent placed in
+/// an earlier round": in a duel, the other player's packs in the match
+/// state at the start of the build phase.
+#[test]
+fn r19_5_the_ai_reads_what_the_other_player_placed_in_an_earlier_round() {
+    let mut run = Run::started();
+    run.ok(buy(UnitKind::Sniper));
+    run.ok(Command::LockIn);
+    run.until(1_000, 1_500, |run| run.phase() == Some(PhaseName::Result));
+    run.ok(Command::Continue);
+    run.step(0);
+    assert_eq!(run.phase(), Some(PhaseName::Build));
+
+    let before = run.state();
+    assert_eq!(before.round, 2);
+    let read = Opponent::of_round(&before, Slot(1), None);
+    let kinds: Vec<UnitKind> = read.packs.iter().map(|pack| pack.kind).collect();
+    assert_eq!(kinds, vec![UnitKind::Sniper]);
+    assert!(read.packs[0].across.is_some(), "a duel reads positions");
+    let expected = ai::plan_round(&before, &match_id_at(0), Slot(1), AiLevel::Medium, &read);
+
+    run.ok(Command::LockIn);
+    run.until(1_000, 1_500, |run| run.files.len() >= 2);
+    let file = run.files.last().expect("a match file");
+    assert_eq!(file.rounds[1].plans[1].slot, 1);
+    assert_eq!(file.rounds[1].plans[1].plan, encode_round_plan(&expected));
+}
+
 /// R7.8, R7.9 and section 4.3: the nonce, the commitment, the validation and
 /// the round seed, for the local player and for the AI, "exactly as if they
 /// had arrived from another player". Section 13.5: the nonces are drawn in
@@ -960,12 +986,14 @@ fn r7_8_r7_9_the_commitments_the_plans_and_the_round_seed_of_both_seats() {
     let own_bytes = encode_round_plan(&own_plan);
     // Section 8.12: the AI's plan for the round, from the match state at the
     // start of the build phase.
+    // Section 16.4: the lobby's AI plays at Medium, and reads the other
+    // player's packs of earlier rounds (R19.5): none yet.
     let ai_plan = ai::plan_round(
         &before,
         &id,
         Slot(1),
-        AiBuilder::Random,
-        &LastRound::default(),
+        AiLevel::Medium,
+        &Opponent::of_round(&before, Slot(1), None),
     );
     assert!(
         !ai_plan.packs.is_empty(),
@@ -1848,7 +1876,6 @@ fn section_13_3_the_match_file_after_every_result_screen_and_at_game_over() {
     let settings = MatchSettings {
         walls: 2,
         draft_ban: false,
-        ai_builder: AiBuilder::CounterPicking,
         ..MatchSettings::against_ai_start()
     };
     let mut run = Run::in_lobby(settings, None);
@@ -1883,7 +1910,7 @@ fn section_13_3_the_match_file_after_every_result_screen_and_at_game_over() {
                 kind: SeatKind::Person,
                 colour: 7,
                 // "0 for a person".
-                builder: AiBuilder::Random,
+                builder: AiLevel::Random,
                 // A133: the name the match showed for the seat.
                 name: "Player 1".to_string(),
             },
@@ -1892,7 +1919,8 @@ fn section_13_3_the_match_file_after_every_result_screen_and_at_game_over() {
                 team: 1,
                 kind: SeatKind::Ai,
                 colour: 2,
-                builder: AiBuilder::CounterPicking,
+                // Section 16.4: the lobby's AI plays at Medium.
+                builder: AiLevel::Medium,
                 // A duel's AI seat has no name of its own (section 4.3).
                 name: "Anvil".to_string(),
             },
@@ -2189,7 +2217,6 @@ fn r7_16_a_rematch_returns_to_the_lobby_with_the_same_seats_colours_and_settings
     let settings = MatchSettings {
         walls: 4,
         draft_ban: false,
-        ai_builder: AiBuilder::CounterPicking,
         ..MatchSettings::against_ai_start()
     };
     let mut run = Run::in_lobby(settings, None);
@@ -2674,15 +2701,15 @@ fn section_13_7_the_fault_is_injected_before_the_digest_of_its_tick() {
 // ---------------------------------------------------------------------------
 
 /// Section 13.5: "an offline match between two AI players on the duel
-/// layout, walls random, without draft/ban", slot 0 with builder A and slot
-/// 1 with builder B, "the file's ai_builder setting then holds A"; "session
+/// layout, walls random, without draft/ban", slot 0 at level A and slot 1
+/// at level B, which the file's seats hold (section 13.3, field 6); "session
 /// draws the match ID first (16 bytes), then in each round the nonces in
 /// slot order (32 bytes each)". It runs until it is decided or, here, three
 /// rounds were played.
 #[test]
 fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
     let mut run = Run::new();
-    let builders = [AiBuilder::Random, AiBuilder::CounterPicking];
+    let builders = [AiLevel::Easy, AiLevel::Hard];
     assert_eq!(run.session.start_ai_only_match(builders), Ok(()));
     // "Refused unless the session is at the main menu."
     assert_eq!(
@@ -2780,7 +2807,6 @@ fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
         MatchSettings {
             walls: 6,
             draft_ban: false,
-            ai_builder: AiBuilder::Random,
             ..MatchSettings::against_ai_start()
         }
     );
@@ -2793,7 +2819,7 @@ fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
                 team: 0,
                 kind: SeatKind::Ai,
                 colour: 1,
-                builder: AiBuilder::Random,
+                builder: AiLevel::Easy,
                 name: String::new(),
             },
             FileSeat {
@@ -2801,7 +2827,7 @@ fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
                 team: 1,
                 kind: SeatKind::Ai,
                 colour: 2,
-                builder: AiBuilder::CounterPicking,
+                builder: AiLevel::Hard,
                 name: String::new(),
             },
         ]
@@ -2823,11 +2849,11 @@ fn section_13_5_a_match_between_two_ai_seats_runs_by_itself() {
         assert_eq!(round.attempts[0].status, AttemptStatus::Verified);
     }
 
-    // Round 1's plans are the builders' (R8.31 to R8.34), each seat with
-    // its own builder.
+    // Round 1's plans are the levels' (section 8.12), each seat with its
+    // own level and nothing to read of the other yet (R19.5).
     let state = build_one_state(walls);
     for (slot, builder) in [(0u8, builders[0]), (1u8, builders[1])] {
-        let plan = ai::plan_round(&state, &id, Slot(slot), builder, &LastRound::default());
+        let plan = ai::plan_round(&state, &id, Slot(slot), builder, &Opponent::nothing());
         assert_eq!(
             last.rounds[0].plans[usize::from(slot)].plan,
             encode_round_plan(&plan)
@@ -2859,7 +2885,6 @@ fn two_sessions_with_the_same_inputs_produce_the_same_outputs_and_match_files() 
             MatchSettings {
                 walls: 6,
                 draft_ban: true,
-                ai_builder: AiBuilder::CounterPicking,
                 ..MatchSettings::against_ai_start()
             },
             None,
@@ -2948,7 +2973,7 @@ fn r5_3_another_random_source_gives_another_match() {
 /// included."
 #[test]
 fn section_16_9_a_match_of_ai_seats_on_a_larger_layout_runs_by_itself() {
-    let builders = [AiBuilder::Random, AiBuilder::CounterPicking];
+    let builders = [AiLevel::Random, AiLevel::Hard];
     for (layout, seats) in [(LayoutId::Ffa4, 4u8), (LayoutId::Rr8, 8u8)] {
         let mut run = Run::new();
         assert_eq!(run.session.start_ai_only_match_on(layout, builders), Ok(()));
@@ -2974,7 +2999,6 @@ fn section_16_9_a_match_of_ai_seats_on_a_larger_layout_runs_by_itself() {
             MatchSettings {
                 walls: 6,
                 draft_ban: false,
-                ai_builder: AiBuilder::Random,
                 ..MatchSettings::against_ai_start()
             }
         );
@@ -3011,7 +3035,7 @@ fn section_16_9_a_match_of_ai_seats_on_a_larger_layout_runs_by_itself() {
 /// without.
 #[test]
 fn section_16_9_a_match_of_ai_seats_on_the_duel_layout_is_section_13_5s() {
-    let builders = [AiBuilder::CounterPicking, AiBuilder::Random];
+    let builders = [AiLevel::Medium, AiLevel::Random];
     let mut with_layout = Run::new();
     let mut without = Run::new();
     assert_eq!(
@@ -3112,8 +3136,8 @@ fn section_12_11_a_lobby_opens_with_the_remembered_settings() {
     };
     let mut run = Run::new();
     run.ok(Command::Remember(Box::new(session::RememberedSettings {
-        online: [None; 3],
         against_ai: [Some(duel), Some(free_for_all), None],
+        ..session::RememberedSettings::default()
     })));
     run.ok(Command::PlayAgainstAi {
         name: "Player 1".to_string(),
@@ -3138,8 +3162,8 @@ fn section_12_11_a_lobby_opens_with_the_remembered_settings() {
         ..duel
     };
     run.ok(Command::Remember(Box::new(session::RememberedSettings {
-        online: [None; 3],
         against_ai: [Some(broken), None, None],
+        ..session::RememberedSettings::default()
     })));
     run.ok(Command::PlayAgainstAi {
         name: "Player 1".to_string(),

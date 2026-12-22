@@ -14,7 +14,7 @@ use crate::envelope::{
 use crate::event::PairingBoard;
 use crate::hash::{MatchId, Nonce, StateDigest};
 use crate::message::{
-    AiBuilder, MatchSettings, SeatKind, is_colour, is_game_version, is_layout, is_name, is_slot,
+    AiLevel, MatchSettings, SeatKind, is_colour, is_game_version, is_layout, is_name, is_slot,
     is_walls_setting, require, wire_enum,
 };
 use sim::Slot;
@@ -119,8 +119,9 @@ pub struct FileSeat {
     pub kind: SeatKind,
     /// The colour entry, 1 to 8.
     pub colour: u8,
-    /// For an AI seat the builder it used; random for a person.
-    pub builder: AiBuilder,
+    /// For an AI seat the level it played at (R19.1), the random builder
+    /// in a file the harness wrote; [`AiLevel::Random`] (0) for a person.
+    pub builder: AiLevel,
     /// The name the match showed for the seat, at most 24 characters
     /// (A133); empty in the copy inside a mismatch report or a feedback
     /// file.
@@ -380,7 +381,7 @@ fn check_seat(seat: &FileSeat) -> Result<(), DecodeError> {
     require(seat.kind != SeatKind::Empty)?;
     require(is_slot(seat.slot) && is_slot(seat.team) && is_colour(seat.colour))?;
     require(is_name(&seat.name))?;
-    require(seat.kind == SeatKind::Ai || seat.builder == AiBuilder::Random)
+    require(seat.kind == SeatKind::Ai || seat.builder == AiLevel::Random)
 }
 
 /// Fields 7 and 8: plans are listed in slot order, at most one per slot.

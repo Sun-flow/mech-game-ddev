@@ -479,6 +479,10 @@ pub enum AppRequest {
         /// The settings the match started with.
         settings: protocol::message::MatchSettings,
     },
+    /// Section 12.11 (R19.2): the local player, as host or against the AI,
+    /// gave an AI seat this level: write it to the settings file as
+    /// `ai_level`, at once.
+    RememberAiLevel(settings::AiLevel),
     /// Section 10.2: the next key press or click clears the main menu's
     /// message line. `game` forgets its own notice; the session's is
     /// cleared with `Command::DismissNotice`.

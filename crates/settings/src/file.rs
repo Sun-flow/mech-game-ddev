@@ -14,8 +14,8 @@ use toml::{Table, Value};
 use crate::actions::Action;
 use crate::bindings::{Bindings, KeyChord};
 use crate::values::{
-    DiagLevel, DisplayMode, EventLevel, FILE_VERSION, HealthBars, LobbyAiBuilder, LobbyMode,
-    LobbyTable, LobbyTables, Settings, TeamPatterns, is_display_name,
+    AiLevel, DiagLevel, DisplayMode, EventLevel, FILE_VERSION, HealthBars, LobbyMode, LobbyTable,
+    LobbyTables, Settings, TeamPatterns, is_display_name,
 };
 
 /// The name of the temporary file a save is written to before it replaces the
@@ -117,8 +117,8 @@ choices! {
     TeamPatterns: "normal" = Normal, "bold" = Bold;
     HealthBars: "always" = Always, "damaged" = Impaired, "never" = Never;
     EventLevel: "normal" = Normal, "detail" = Detail;
+    AiLevel: "easy" = Easy, "medium" = Medium, "hard" = Hard;
     DiagLevel: "error" = Error, "warn" = Warn, "info" = Info, "debug" = Debug;
-    LobbyAiBuilder: "random" = Random, "counter" = Counter;
 }
 
 /// `[controls.bindings]`: a table with one entry per action that differs
@@ -219,12 +219,20 @@ const GROUPS: [(&str, &[Key<Settings>]); 5] = [
     ("logging", LOGGING),
 ];
 
+/// The keys of `[lobby]` itself (section 12.11, R19.2). The `[lobby.*]`
+/// tables under it follow it in the file.
+const LOBBY: &[Key<Settings>] = keys! {
+    "ai_level" => lobby.ai_level, "# \"easy\", \"medium\", \"hard\": the level a new AI seat starts at";
+};
+
+/// The name of the group `[lobby]`.
+const LOBBY_GROUP: &str = "lobby";
+
 /// The keys of a `[lobby.*]` table in the file's order (section 12.11,
 /// A142).
 const LOBBY_KEYS: &[Key<LobbyTable>] = keys! {
     "walls" => walls, "# the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows";
     "draft_ban" => draft_ban;
-    "ai_builder" => ai_builder, "# \"random\", \"counter\"";
     "build_timer_s" => build_timer_s, "# 30, 60, 90, 120, 180, or 0 for No limit";
     "last_player_timer" => last_player_timer;
     "starting_lp" => starting_lp, "# 1 to 10,000";
@@ -304,7 +312,7 @@ pub(crate) const APPLICATION_NAME: &str = "mech-game";
 pub enum FileError {
     /// It is not valid TOML.
     NotToml,
-    /// Its `version` is higher than 1.
+    /// Its `version` is higher than [`FILE_VERSION`].
     NewerVersion,
 }
 
@@ -369,7 +377,9 @@ fn parse_noting(text: &str) -> Result<Parsed, FileError> {
     // A display name over the limit is not cut: `clamp` puts the default in
     // its place (Q74).
     let display_name_replaced = !is_display_name(&settings.network.display_name);
-    read_lobby(&group(&root, "lobby"), &mut settings.lobby);
+    let lobby = group(&root, LOBBY_GROUP);
+    read_keys(&lobby, LOBBY, &mut settings);
+    read_lobby(&lobby, &mut settings.lobby);
     settings.clamp();
     Ok(Parsed {
         settings,
@@ -520,15 +530,15 @@ fn group_lines(settings: &Settings) -> Vec<(&'static str, Vec<Line>)> {
         .collect()
 }
 
-/// The `[lobby.*]` tables the settings hold with their lines, in the file's
-/// order.
+/// `[lobby]` and the `[lobby.*]` tables the settings hold with their lines,
+/// in the file's order.
 fn lobby_lines(settings: &Settings) -> Vec<(&'static str, Vec<Line>)> {
-    LOBBY_KINDS
-        .iter()
-        .filter_map(|kind| {
-            let table = kind.of(&settings.lobby).as_ref()?;
-            Some((kind.group, lines_of(LOBBY_KEYS, table)))
-        })
+    let tables = LOBBY_KINDS.iter().filter_map(|kind| {
+        let table = kind.of(&settings.lobby).as_ref()?;
+        Some((kind.group, lines_of(LOBBY_KEYS, table)))
+    });
+    std::iter::once((LOBBY_GROUP, lines_of(LOBBY, settings)))
+        .chain(tables)
         .collect()
 }
 
@@ -573,9 +583,9 @@ pub fn to_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileVal
     without_comments(group_lines(settings))
 }
 
-/// The `[lobby.*]` tables the settings hold, as groups named
-/// `lobby.online_duel` and so on, in the order of section 12.11, each with
-/// the keys it has. [`to_groups`] leaves them out: they are not settings of
+/// `[lobby]` and the `[lobby.*]` tables the settings hold, as groups named
+/// `lobby`, `lobby.online_duel` and so on, in the order of section 12.11,
+/// each with the keys it has. [`to_groups`] leaves them out: they are not settings of
 /// the settings screen.
 pub fn lobby_groups(settings: &Settings) -> Vec<(&'static str, Vec<(String, FileValue)>)> {
     without_comments(lobby_lines(settings))

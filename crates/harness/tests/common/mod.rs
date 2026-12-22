@@ -15,7 +15,7 @@ use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat, MatchOutcome, NOBODY,
     OutReason, decode_match_file, encode_match_file,
 };
-use protocol::message::{AiBuilder, MatchSettings, SeatKind};
+use protocol::message::{AiLevel, MatchSettings, SeatKind};
 use protocol::plan::encode_round_plan;
 use protocol::{MatchFile, MatchId, Nonce, StateDigest};
 use sim::data::layout;
@@ -116,8 +116,8 @@ pub fn write_report(name: &str, report: &MismatchReport) -> String {
     write_temp(name, report_to_json(report).to_string().as_bytes())
 }
 
-/// A match of AI seats on `layout`, slot 0's builder `random` and slot 1's
-/// `counter`, played by `mech-harness play` until it is decided or has
+/// A match of AI seats on `layout`, slot 0's level `medium` and slot 1's
+/// `hard`, played by `mech-harness play` until it is decided or has
 /// `rounds` rounds: the path of its file, and the file. `play` must work
 /// and print nothing.
 pub fn played_on(name: &str, layout: &str, seed: u64, rounds: u32) -> (String, MatchFile) {
@@ -131,9 +131,9 @@ pub fn played_on(name: &str, layout: &str, seed: u64, rounds: u32) -> (String, M
         "--rounds",
         &rounds.to_string(),
         "--builder",
-        "random",
+        "medium",
         "--builder",
-        "counter",
+        "hard",
         "--out",
         &out,
     ]);
@@ -219,7 +219,7 @@ pub fn file_plan(slot: u8, round: u32, plan: &RoundPlan) -> FilePlan {
 /// The seat of `slot` as a match file holds it when no player chose a
 /// team, a colour or a name: its own team, the colour after its slot's
 /// number, no name.
-pub fn seat(slot: u8, kind: SeatKind, builder: AiBuilder) -> FileSeat {
+pub fn seat(slot: u8, kind: SeatKind, builder: AiLevel) -> FileSeat {
     FileSeat {
         slot,
         team: slot,
@@ -233,7 +233,7 @@ pub fn seat(slot: u8, kind: SeatKind, builder: AiBuilder) -> FileSeat {
 /// The seats of a duel: slot 0 and slot 1, teams 0 and 1, both people.
 pub fn people() -> Vec<FileSeat> {
     (0..2)
-        .map(|slot| seat(slot, SeatKind::Person, AiBuilder::Random))
+        .map(|slot| seat(slot, SeatKind::Person, AiLevel::Random))
         .collect()
 }
 
@@ -247,7 +247,6 @@ pub fn duel_file(rounds: Vec<FileRound>) -> MatchFile {
         settings: MatchSettings {
             walls: 0,
             draft_ban: false,
-            ai_builder: AiBuilder::Random,
             ..MatchSettings::online_start()
         },
         walls_in_use: 0,

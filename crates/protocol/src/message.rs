@@ -178,13 +178,21 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// The `ai_builder` setting, and the `builder` of a seat in a match file
-    /// (section 8.12).
-    AiBuilder {
-        /// 0: the random builder.
+    /// R19.1: the level an AI seat plays at, by the numbers a level is
+    /// stored with: the `level` of a seat in `Lobby` (R19.3) and the
+    /// `builder` of a seat in a match file (section 13.3). Number 4 is
+    /// reserved for a level above Hard and is refused wherever it is read.
+    AiLevel {
+        /// 0: the random builder, for tests and the harness only; no lobby
+        /// offers it. It is also what the seat of a person and an empty
+        /// seat carry.
         Random = 0,
-        /// 1: the counter-picking builder.
-        CounterPicking = 1,
+        /// 1: Easy.
+        Easy = 1,
+        /// 2: Medium.
+        Medium = 2,
+        /// 3: Hard.
+        Hard = 3,
     }
 }
 
@@ -289,8 +297,6 @@ pub struct MatchSettings {
     pub walls: u8,
     /// Whether there is a ban phase before round 1.
     pub draft_ban: bool,
-    /// The builder of an AI seat.
-    pub ai_builder: AiBuilder,
     /// The build timer in seconds, one of [`BUILD_TIMERS_S`]; 0 is No
     /// limit (R4.1).
     pub build_timer_s: u16,
@@ -322,7 +328,6 @@ impl MatchSettings {
         MatchSettings {
             walls: WALLS_OFF,
             draft_ban: false,
-            ai_builder: AiBuilder::Random,
             build_timer_s: 60,
             last_player_timer: false,
             starting_lp: 3_000,
@@ -384,6 +389,9 @@ pub struct Seat {
     pub slot: u8,
     /// A person, the AI, or empty.
     pub kind: SeatKind,
+    /// R19.3: the level of an AI seat, Easy, Medium or Hard on the wire;
+    /// [`AiLevel::Random`] (0) for a person or an empty seat.
+    pub level: AiLevel,
     /// The display name; empty for an empty seat.
     pub name: String,
     /// The entry number 1 to 8 of section 12.6; 0 for an empty seat.
@@ -776,8 +784,10 @@ fn check_lobby(lobby: &LobbyState) -> Result<(), DecodeError> {
 }
 
 /// An empty seat has no name and colour 0; any other seat has a colour 1 to
-/// 8 and a name of at most 24 characters.
+/// 8 and a name of at most 24 characters. R19.3: an AI seat has a level 1
+/// to 3, and any other seat 0.
 fn check_seat(seat: &Seat) -> Result<(), DecodeError> {
+    require((seat.kind == SeatKind::Ai) != (seat.level == AiLevel::Random))?;
     if seat.kind == SeatKind::Empty {
         require(seat.colour == 0 && seat.name.is_empty())
     } else {

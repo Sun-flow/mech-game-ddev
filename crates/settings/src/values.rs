@@ -4,7 +4,7 @@ use crate::bindings::Bindings;
 
 /// The `version` of the settings file this game writes. A file with a higher
 /// version is set aside (section 13.1).
-pub const FILE_VERSION: u32 = 1;
+pub const FILE_VERSION: u32 = 2;
 
 /// Every client setting: the groups of `settings.toml`. [`Settings::default`]
 /// is the file a first start writes.
@@ -20,20 +20,37 @@ pub struct Settings {
     pub network: NetworkSettings,
     /// `[logging]`.
     pub logging: LoggingSettings,
-    /// The `[lobby.*]` tables: the host's remembered match settings (section
-    /// 4.4, A142). No first start writes them.
+    /// `[lobby]`: the level a new AI seat starts at (R19.2), and the
+    /// `[lobby.*]` tables: the host's remembered match settings (section
+    /// 4.4, A142). No first start writes the tables.
     pub lobby: LobbyTables,
 }
 
-/// The `[lobby.*]` tables of the settings file (section 12.11, A142): one
-/// per kind of lobby and mode, `None` where the file has none.
+/// `[lobby]` of the settings file (section 12.11): the level a new AI seat
+/// starts at, and the `[lobby.*]` tables (A142), one per kind of lobby and
+/// mode, `None` where the file has none.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct LobbyTables {
+    /// `ai_level` (R19.2): the level the local player, as host or against
+    /// the AI, last gave an AI seat; default medium.
+    pub ai_level: AiLevel,
     /// `[lobby.online_duel]`, `[lobby.online_ffa]`, `[lobby.online_rr]`, in
     /// the order of [`LobbyMode`].
     pub online: [Option<LobbyTable>; 3],
     /// `[lobby.ai_duel]`, `[lobby.ai_ffa]`, `[lobby.ai_rr]`.
     pub against_ai: [Option<LobbyTable>; 3],
+}
+
+/// `lobby.ai_level`: a level of the AI that a lobby offers (R19.1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum AiLevel {
+    /// "easy".
+    Easy,
+    /// "medium".
+    #[default]
+    Medium,
+    /// "hard".
+    Hard,
 }
 
 /// A mode of the lobby, the index of its table in [`LobbyTables`].
@@ -57,8 +74,6 @@ pub struct LobbyTable {
     pub walls: Option<u32>,
     /// `draft_ban`.
     pub draft_ban: Option<bool>,
-    /// `ai_builder`: "random" or "counter".
-    pub ai_builder: Option<LobbyAiBuilder>,
     /// `build_timer_s`; 0 is No limit.
     pub build_timer_s: Option<u32>,
     /// `last_player_timer`.
@@ -77,15 +92,6 @@ pub struct LobbyTable {
     pub longest_battle_s: Option<u32>,
     /// `starting_gold` (R17.13).
     pub starting_gold: Option<u32>,
-}
-
-/// `lobby.*.ai_builder`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum LobbyAiBuilder {
-    /// "random".
-    Random,
-    /// "counter": counter-picking.
-    Counter,
 }
 
 /// `[display]`.
