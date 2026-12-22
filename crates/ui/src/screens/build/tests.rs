@@ -33,7 +33,8 @@ use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
 use crate::frame::{DragPreview, UiInput, UiOutput};
 
-// Package 54's tests, of the screen after Lock in, are in a file of their own beside this one (section 18.13). The module is
+// Package 54's tests, of the screen after Lock in and of the timer alert,
+// are in a file of their own beside this one (section 18.13). The module is
 // a child of this one, so it uses the driver and the helpers below as they
 // are.
 #[path = "tests_locked.rs"]
@@ -2904,10 +2905,13 @@ fn r11_8_the_screen_passes_the_checks() {
     );
     let locked = match_view(&state, &plan, BuildStage::LockedIn, false);
     check_screen(&locked, State::default, show);
-    // The build timer's warning (section 10.1, "Times"; Q300).
-    let mut warning = match_view(&state, &plan, BuildStage::Planning, true);
-    set_timer(&mut warning, Some(5_000));
-    check_screen(&warning, State::default, show);
+    // The build timer's warning (section 10.1, "Times"; Q300), with the
+    // timer alert in the middle and in the corner.
+    for left in [14_000, 5_000] {
+        let mut warning = match_view(&state, &plan, BuildStage::Planning, true);
+        set_timer(&mut warning, Some(left));
+        check_screen(&warning, State::default, show);
+    }
 }
 
 /// The screen draws nothing outside the build phase, where the router may
@@ -3462,16 +3466,24 @@ fn a159_the_seeders_damage_is_a_dash_in_the_info_box_and_the_stat_block() {
     assert!(painted.iter().any(|text| text.words == "-"), "{painted:?}");
 }
 
-/// Section 10.5 with 10.1, "Times" (Q300): the build timer in the top bar
-/// warns for its last 10 seconds, from the moment it shows 0:10 until it
-/// shows 0:00: the time in the warning colour with the warning sign beside
-/// it. At 0:11 it is drawn as before, and a build phase with no time limit
-/// (against the AI, section 4.3) shows no timer and no warning.
+/// Section 10.5 with 10.1, "Times" (Q300, A198): the build timer in the
+/// top bar warns for its last 15 seconds, from the moment it shows 0:15
+/// until it shows 0:00: the time in the warning colour with the warning
+/// sign beside it. At 0:16 it is drawn as before, and a build phase with no
+/// time limit (against the AI, section 4.3) shows no timer and no warning.
+/// The setting "Timer alert" is off here, so the top bar's sign is the only
+/// one; the alert's own tests are in `tests_locked.rs`.
 #[test]
-fn q300_the_build_timer_warns_in_its_last_10_seconds() {
+fn q300_the_build_timer_warns_in_its_last_15_seconds() {
     let text_colour = crate::base::theme::colour(crate::base::theme::COLOURS.text);
-    for (ms, time) in [(11_000, "0:11"), (10_001, "0:11")] {
-        let harness = started(|driver| driver.timer_left_ms = Some(ms));
+    let started = |timer_left_ms: Option<u32>| {
+        started(|driver| {
+            driver.timer_left_ms = timer_left_ms;
+            driver.fixture.settings.interface.timer_alert = false;
+        })
+    };
+    for (ms, time) in [(16_000, "0:16"), (15_001, "0:16")] {
+        let harness = started(Some(ms));
         assert!(harness.query_by_label(time).is_some(), "{ms} ms");
         assert!(!shows_warning(&harness, time), "{ms} ms");
         assert!(warning_signs(&harness).is_empty(), "{ms} ms");
@@ -3479,14 +3491,14 @@ fn q300_the_build_timer_warns_in_its_last_10_seconds() {
         let timer = painted.iter().find(|text| text.words == time);
         assert_eq!(timer.map(|text| text.colour), Some(text_colour), "{ms} ms");
     }
-    for (ms, time) in [(10_000, "0:10"), (9_001, "0:10"), (0, "0:00")] {
-        let harness = started(|driver| driver.timer_left_ms = Some(ms));
+    for (ms, time) in [(15_000, "0:15"), (9_001, "0:10"), (0, "0:00")] {
+        let harness = started(Some(ms));
         assert!(harness.query_by_label("Build time").is_some(), "{ms} ms");
         assert!(harness.query_by_label(time).is_some(), "{ms} ms");
         assert!(shows_warning(&harness, time), "{ms} ms");
         assert_eq!(warning_signs(&harness).len(), 1, "{ms} ms");
     }
-    let harness = started(|driver| driver.timer_left_ms = None);
+    let harness = started(None);
     assert!(harness.query_by_label("Build time").is_none());
     assert!(warning_signs(&harness).is_empty());
 }

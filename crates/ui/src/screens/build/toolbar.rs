@@ -24,7 +24,7 @@ use crate::base::theme::{
 const TICK_POINTS: f32 = 12.0;
 
 /// The top bar (section 10.5): "Round n", the build timer with its warning
-/// for the last 10 seconds (section 10.1, "Times"; Q300), the player's
+/// for the last 15 seconds (section 10.1, "Times"; Q300), the player's
 /// gold, "Packs k / 3" and the army value at the left; the banner and every
 /// player's LP come from the shared bar.
 pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) -> Response {

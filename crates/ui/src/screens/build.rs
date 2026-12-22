@@ -39,7 +39,9 @@ use sim::{
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{NUMBER, fill, key_label, pack_name, standings};
+use crate::base::pieces::{
+    NUMBER, fill, key_label, pack_name, standings, timer_alert, timer_alert_shows,
+};
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
 use crate::frame::{UiOutput, WorldOverlay};
@@ -157,6 +159,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         arrows_move_packs: settings.controls.arrows_move_packs,
     };
     let shown = field::show(&mut field_ui, state, &build, projection, keys, out);
+    // Section 10.1, "The timer alert" (UI24): over the field and its marks
+    // and under the info box, painted so that it takes no pointer; not
+    // once the plan is locked in.
+    let timer = build.phase.timer_left_ms.map(u64::from);
+    if let Some(left) = timer
+        && timer_alert_shows(timer, settings.interface.timer_alert, build.planning())
+    {
+        let reduced = settings.interface.reduced_motion;
+        timer_alert(&field_ui, regions.field, left, reduced);
+    }
 
     // The info box floats over the arena's lower right corner, drawn after
     // the field so that it is on top and the pointer over it is its own,
