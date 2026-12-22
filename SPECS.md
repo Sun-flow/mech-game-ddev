@@ -413,7 +413,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
     The owning client chooses them when it buys the pack (rule R8.25) and they travel in its plan (TC10).
     No two packs of a match hold the same counter value at the same time, and a value is not used twice within one build phase, also after a sale or an undo.
     A value of a pack sold in an earlier build phase can be given out again, because the next free counter follows from the locked plan alone (R8.22 step 2); no unit ever carried it into a battle (Q81).
-  - Units created during a battle (rule R8.10, Scavenge) use counter values from 8,388,609 (`0x800001`) upward: the n-th unit spawned for that owner in that battle gets `0x800000 + n`.
+  - Units created during a battle (rule R8.10, Scavenge and Chaff Bay) use counter values from 8,388,609 (`0x800001`) upward: the n-th unit spawned for that owner in that battle gets `0x800000 + n`.
     These units exist only until the battle ends.
     The counter `0x800000` itself belongs to neither range, and a unit with it does not count as spawned.
     When an ID is built the counter is masked to its 24 bits, so it can never change the slot; a spawn count above `0x7FFFFF`, which no battle reaches, wraps within the counter.
@@ -460,7 +460,7 @@ Its fields, in digest order:
 | 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 15 kinds in table order (rule R8.1), then the tech levels of each of the 15 kinds |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
-The tech levels of a kind are 39 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
+The tech levels of a kind are 40 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
 A tech without levels is at 0 or 1, and a behaviour tech applies when its level is 1.
 The header keeps each player's effective stats per kind at level 1; a unit's maximum HP, damage and armour are those of its `level` (R17.7).
 The battle also holds the match's longest battle in ticks (R8.15), which is not one of its fields above: it is in no canonical bytes and no digest, as every client takes it from the same lobby settings; a battle stopped at another limit ends on another tick, which its `last` digest shows (A142).
@@ -686,7 +686,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre.
-Kind numbers are 0 to 14 in the order of section 12.1, and tech numbers 1 to 39 (section 12.3).
+Kind numbers are 0 to 14 in the order of section 12.1, and tech numbers 1 to 40 (section 12.3).
 Bytes left over after decoding a `plan` make it an invalid plan (R7.11).
 
 The ban phase uses `round` 0 and `attempt` 0 in `Phase`, `Commit` and `Reveal`.
@@ -1252,6 +1252,15 @@ Geometry follows section 6.2 exactly.
      Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, and the poison, burn and ground fields).
      They are inserted so the unit list stays in ID order, and act from the next tick.
      From the moment they appear they are living units like any other: a later death in the same step 8 can damage them (Death Throes) or give them a stack (Expendable).
+  4. **Chaff Bay** (v is a Sentinel whose owner has Chaff Bay, whatever killed it: an attack, poison, a burn, burning ground or Death Throes; A194): n new Chaff appear for v's owner, n being the whole part of 5 x (v's maximum HP) / 2,200.
+     v's maximum HP is its own effective one, with its owner's techs and its level (R8.1, R17.7); 2,200 is the Sentinel's HP of section 12.1, read from that row, so a change to it changes this rule with it, and 5 is the count of section 12.4.
+     So a Sentinel of level 1 leaves 5 Chaff, of level 2 (4,400 HP) 10, of level 3 (6,600 HP) 15, and a tech that raised a Sentinel's maximum HP would raise the count the same way; none exists today.
+     In raw values n is (maximum HP as `Fx` x 5) divided by the raw value of the Sentinel's HP, the remainder dropped; no rounding rule of R6.10 is needed.
+     The i-th Chaff, i from 1, appears at v's position plus offset number ((i - 1) mod 20) + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position; from the 21st on they start on places already used, and the separation of R8.4 moves them apart in the ticks that follow.
+     Each is created as Scavenge creates a Chaff, with v's `owner`, `team` and `pack_id` in place of k's, the owner's effective Chaff stats, and level 1, whatever v's level (R17.7).
+     They are living units from that moment: they count for R8.15, so a team whose last unit was that Sentinel is not yet destroyed; a survivor counts as a Chaff for life points and for a free-for-all's points (unit value 5); its damage and kills count for the Sentinel's pack, and so does the experience it earns.
+     A Chaff spawned by Chaff Bay that makes a kill spawns more only if its owner has Scavenge, as any Chaff.
+     The `Spawned` events draw as Scavenge's do.
 
 ### 8.8 Start and end of a battle, and the round result
 
@@ -1263,7 +1272,7 @@ Geometry follows section 6.2 exactly.
   The generator is seeded (R6.23).
   Every team's distance field is built.
   `tick` = 0.
-- **R17.7 A levelled unit's stats (A149).** A unit's level is its pack's level when the battle is created (R8.14); a unit spawned by Scavenge has level 1, whatever the level of the pack it counts towards.
+- **R17.7 A levelled unit's stats (A149).** A unit's level is its pack's level when the battle is created (R8.14); a unit spawned by Scavenge or by Chaff Bay has level 1, whatever the level of the pack it counts towards.
   A unit's stats are those of R8.1 computed from its kind's row with HP, damage and armour each multiplied by its level, and every other value of the row as it is; the owner's techs are then applied as R8.1 says.
   So a level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (Q347: "the base again per level").
   Flat amounts in rules and techs (Overwhelm's + 3, Death Throes' 250, Fortify's + 250, barrier HP) do not change with level.
@@ -1281,7 +1290,7 @@ Geometry follows section 6.2 exactly.
 - **R8.16 Round result.** Count the teams with a living unit in the final state.
   - **One:** that team wins the round.
     Every player on another team loses LP equal to the sum of the unit values (section 12.2; domain rules 6 and 14) of the winner's living units.
-    Units spawned by Scavenge count as Chaff.
+    Units spawned by Scavenge or by Chaff Bay count as Chaff.
   - **None:** the round is a draw and nobody loses LP.
   - **Two or more** (the time ran out): the round is a draw, and every player loses 1 LP for each living enemy unit.
     A player who is out is not in the battle (R8.14) and loses no LP (Q77).
@@ -1601,6 +1610,8 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan that buys no pack level is under 500 bytes, and each pack level it buys adds at most 5 (Q371, A173) | first |
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds | first |
 
+Budget 9's round plan: the largest legal one names 195 tech purchases, every level of every tech of every kind (section 12.3), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 195 x 2 + 4 = 474 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
+
 Scenarios.
 They are built directly as battle states by a module of `sim`, so the benchmark, the harness and the game's bench scene all use the same ones.
 The state is built exactly as written, without the checks of placement, with one limit: no scenario puts a unit in a blocked cell (R8.2).
@@ -1611,7 +1622,7 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
   Number a player's units p = 0 to 999 in that order.
   Unit p stands at x = 36 + 24 x (p / 64) (whole-number division) for slot 0 and at x = 1,404 - 24 x (p / 64) for slot 1, the mirror image, and at y = 84 + 24 x (p % 64) for both; that keeps every unit out of the blocked cells of both pillars.
   Unit p of slot s has the ID with slot s and counter p + 1, and is its own pack (`pack_id` = its ID).
-  Both players own every tech of every kind, applied in the order of section 12.3.
+  Both players own every tech of every kind, applied in the order of section 12.3, Chaff Bay among them, so each Sentinel that dies there leaves 5 Chaff (R8.10).
   Round seed 1.
   The run is 900 ticks, or until the battle ends.
 - **`ffa-5000`:** the `test-8` layout without walls.
@@ -2301,7 +2312,7 @@ Below, two columns:
 | Dragoon | An armoured frontline unit that shoots back. | Dragoons tank like a lighter Sentinel and still fire at medium range. Their armour makes them strong against moderate ranged fire such as Rangers'; heavy hits and Snipers are their problem. Fortify makes them tougher still. |
 | Berserker | Melee that attacks faster the more it is hurt. | Berserkers grow more dangerous as they lose HP and are fastest close to death. Send them into the enemy's line: Lifesteal keeps them going, Unstoppable catches units that run, and Death Throes punishes enemies that kill them up close. |
 | Interceptor | Shoots down rockets; otherwise a moderate ranged unit. | Interceptors are the answer to Artillery: they shoot its rockets out of the air. Against an army without rockets they are an ordinary ranged unit. Each rocket one shoots down makes its next shot at a rocket less sure, by 20 points down to 20%, and a rocket it misses flies on. Flak Burst turns a downed rocket against the units around where it fell. |
-| Echo | A slow shot that bursts over an area. | Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only three shots every five seconds, so fast units that reach it win. |
+| Echo | A slow shot that bursts over an area. | Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires once a second, at one target's worth of ground, so fast units that reach it win. |
 | Seeder | Lays ground that slows, burns or freezes; deals no damage itself. | It fights from the middle of your army, ahead of your long-range units and behind your front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights. |
 | Artillery | Slow rockets with a large splash: crushes clumps, helpless up close. | Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters. |
 | Shield | Projects a barrier that stops shots aimed at the units inside it. | A Shield's barrier absorbs bullets, lasers, rockets and Sniper shots until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves. |
@@ -2409,7 +2420,8 @@ A kind whose projectile is "canister" is ranged and creates no projectile either
 "Instant" and "canister" are not projectile kinds of the battle state (section 6.5), as no projectile has them.
 All values are before techs.
 The numbers changed for the third milestone (A145 to A147, A160 to A166) are recorded with their reasons in section 17.1, the Echo's row (A148) in section 17.4, and the Seeder's (A159) in section 17.9.
-The Echo's attacks per second were 0.4 until treemom's answer to Q399 (A184).
+The Echo's attacks per second were 0.4 until treemom's answer to Q399 (A184), and 0.6 from then until the fourth milestone.
+The Echo's HP, damage, attacks per second and splash radius of the fourth milestone, for a pack of one unit (A193), are recorded in section 18.2: they were 700, 160, 0.6 and 15.
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2426,7 +2438,7 @@ The Echo's attacks per second were 0.4 until treemom's answer to Q399 (A184).
 | Berserker | 1,000 | 135 | 60 | 0 | 1.5 | none | 0 | 130 | 15 | 15 | 0 | 0 | 0 |
 | Shield | 1,300 | 60 | 100 | 0 | 0.5 | none | 0 | 55 | 15 | 40 | 0 | 80 | 3,500 |
 | Interceptor | 600 | 120 | 250 | 0 | 1.2 | bullet | 450 | 100 | 10 | 0 | 0 | 0 | 0 |
-| Echo | 700 | 160 | 280 | 0 | 0.6 | pulse | 250 | 75 | 12 | 0 | 15 | 0 | 0 |
+| Echo | 1,600 | 240 | 280 | 0 | 1.0 | pulse | 250 | 75 | 12 | 0 | 20 | 0 | 0 |
 | Seeder | 900 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
 
 ### 12.2 Packs
@@ -2437,6 +2449,7 @@ Tier = cost / 100 (rule 5).
 Unit value = cost / size, rounded down (rule 6).
 Spacing is the centre-to-centre distance between neighbouring units, 2.5 x radius.
 Width and height are the pack's bounding box when not rotated: (columns - 1) x spacing + 2 x radius, and the same with rows; rotating swaps them.
+The Echo's pack is one Echo, named "Echo" as the Sniper's pack is "Sniper", since the fourth milestone (A193, section 18.2); it was two, named "Echoes".
 
 | Pack | Kind | Rows | Columns | Size | Cost | Tier | Unit value | Spacing | Width | Height |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2451,14 +2464,14 @@ Width and height are the pack's bounding box when not rotated: (columns - 1) x s
 | Dragoons | Dragoon | 1 | 4 | 4 | 200 | 2 | 50 | 37.5 | 142.5 | 30 |
 | Berserkers | Berserker | 1 | 3 | 3 | 200 | 2 | 66 | 37.5 | 105 | 30 |
 | Interceptors | Interceptor | 1 | 3 | 3 | 200 | 2 | 66 | 25 | 70 | 20 |
-| Echoes | Echo | 1 | 2 | 2 | 200 | 2 | 100 | 30 | 54 | 24 |
+| Echo | Echo | 1 | 1 | 1 | 200 | 2 | 200 | 30 | 24 | 24 |
 | Seeders | Seeder | 1 | 2 | 2 | 200 | 2 | 100 | 30 | 54 | 24 |
 | Artillery | Artillery | 1 | 2 | 2 | 300 | 3 | 150 | 37.5 | 67.5 | 30 |
 | Shields | Shield | 1 | 2 | 2 | 300 | 3 | 150 | 37.5 | 67.5 | 30 |
 
 ### 12.3 Techs
 
-39 techs.
+40 techs.
 A tech is bought for one unit kind and applies to every unit of that kind the player owns (domain rules 7 to 9).
 "Stat" techs change the kind's stats when units are created; "behaviour" techs change rules in battle.
 Multipliers are exact fractions (R6.10).
@@ -2508,13 +2521,16 @@ Every other tech has one level.
 | 37 | `twin_launch` | Twin Launch | behaviour | Seeder | Each launch fires a second canister at a second enemy in range (R17.17). |
 | 38 | `wide_canisters` | Wide Canisters | stat | Seeder | Splash radius +10, so its ground is wider. |
 | 39 | `lingering_ground` | Lingering Ground | behaviour | Seeder | Its ground lasts 2 seconds longer (R17.18). |
+| 40 | `chaff_bay` | Chaff Bay | behaviour | Sentinel | When it dies, Chaff appear where it stood: 5, and more the higher its maximum HP (R8.10). |
+
+"Chaff Bay" is a working name (section 18.3); only the text table and this section change with it.
 
 Techs available to each kind, in table order:
 
 | Kind | Count | Techs |
 | --- | --- | --- |
 | Striker | 6 | Range, Armour, Hardened Frame, High-Caliber, Rapid Fire, Armour Pierce |
-| Sentinel | 5 | Armour, Splash, Overdrive, Barrier, Taunt Aura |
+| Sentinel | 6 | Armour, Splash, Overdrive, Barrier, Taunt Aura, Chaff Bay |
 | Ranger | 7 | Range, Armour, Hardened Frame, High-Caliber, Pierce, Entrench, Toxin |
 | Scout | 4 | Range, Armour, Hardened Frame, Evasion |
 | Bruiser | 6 | Armour, Splash, Overdrive, High-Caliber, Cleave, Charge |
@@ -2579,6 +2595,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Death Throes | 250 damage within 60 | R8.10 (A131) |
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
+| Chaff Bay | 5 Chaff for a Sentinel with the maximum HP of its row of section 12.1 | R8.10 (A194) |
 | Least damage of a hit after armour | 1 | R8.12 (A127) |
 | Experience a pack's units give in all, at level 1 | 360 x the pack's tier: 360, 720, 1,080 | R17.8 (A149) |
 | Base experience threshold of a pack | 720 x the pack's tier: 720, 1,440, 2,160 | R17.10 (A149) |
@@ -2683,7 +2700,7 @@ How they are used:
 
 ### 12.7 Scavenge spawn offsets
 
-Offsets from the victim's position for the n new Chaff of R8.10, as raw `Fx` pairs:
+**Scavenge.** Offsets from the victim's position for the n new Chaff of R8.10, as raw `Fx` pairs:
 
 | n | Offsets |
 | --- | --- |
@@ -2692,6 +2709,18 @@ Offsets from the victim's position for the n new Chaff of R8.10, as raw `Fx` pai
 | 3 | (655,360, 0), (-327,680, 567,558), (-327,680, -567,558) |
 
 These are the points at distance 10 at 0, 120 and 240 degrees (10 x 0.8660254 = 8.660254, raw 567,558).
+
+**Chaff Bay.** Offsets from the Sentinel's position for the new Chaff of R8.10, as raw `Fx` pairs: a ring of 8 at distance 10 and then a ring of 12 at distance 20, each ordered so that the first few lie on opposite sides (A194).
+
+| # | Offset | # | Offset | # | Offset | # | Offset |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | (655,360, 0) | 6 | (-463,410, -463,410) | 11 | (0, 1,310,720) | 16 | (655,360, -1,135,117) |
+| 2 | (-655,360, 0) | 7 | (-463,410, 463,410) | 12 | (0, -1,310,720) | 17 | (655,360, 1,135,117) |
+| 3 | (0, 655,360) | 8 | (463,410, -463,410) | 13 | (1,135,117, 655,360) | 18 | (-655,360, -1,135,117) |
+| 4 | (0, -655,360) | 9 | (1,310,720, 0) | 14 | (-1,135,117, -655,360) | 19 | (-1,135,117, 655,360) |
+| 5 | (463,410, 463,410) | 10 | (-1,310,720, 0) | 15 | (-655,360, 1,135,117) | 20 | (1,135,117, -655,360) |
+
+463,410 is 10 / √2 = 7.07106781 as a raw value, and 1,135,117 is 20 x √3 / 2 = 17.3205081.
 
 ### 12.8 A match ledger
 
@@ -2754,7 +2783,7 @@ The outline is silver at level 2, gold at level 3 and ruby from level 4 on; no l
 Its width is r / 4 in silver, 5 r / 16 in gold and 3 r / 8 in ruby, r being the radius the unit is drawn with (section 10.13), so the three also differ by their width and not by colour alone (R11.4), and never less than 2 pixels at 100% scale (treemom, A189: the first outline, half as wide and 1 pixel at least, was "still quite hard to see").
 The least width is the same for all three.
 A level outline is the one thing of a unit drawn outside the circle of its radius.
-A unit of level 1 has no outline, and so a unit spawned by Scavenge, whose level is 1 (R17.7).
+A unit of level 1 has no outline, and so a unit spawned by Scavenge or by Chaff Bay, whose level is 1 (R17.7).
 The battle draws no level diamonds, which would crowd the view (treemom, A188); the Build screen draws no level outline: there a pack's level stands in its label (section 10.5).
 A splash ring is drawn at the splash radius for 300 ms; a death mark, an X of the unit's size in the colour `#A9B4C2`, for 600 ms.
 A damage number rises by 12 points during its 0.6 s and fades over the last 0.2 s.
@@ -3009,7 +3038,7 @@ In the first milestone the game does not read these files when it runs; loading 
 
 Computed from the tables above with the arithmetic of section 6; each was recomputed independently of any game code.
 "Raw" is the fixed-point integer (value x 65,536).
-The nominal interval is 30 divided by the rate; the game uses the raw interval of section 8.5, which differs from it in the last digits where the rate is not exact in binary (Sentinel, Artillery, Sniper, Dragoon, Interceptor, Echo).
+The nominal interval is 30 divided by the rate; the game uses the raw interval of section 8.5, which differs from it in the last digits where the rate is not exact in binary (Sentinel, Artillery, Sniper, Dragoon, Interceptor).
 
 | Kind | Attacks/s raw | Nominal interval, ticks | Interval raw | Move per tick raw | Projectile per tick raw | Damage per second | Unit value | Pack HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -3026,7 +3055,7 @@ The nominal interval is 30 divided by the rate; the game uses the raw interval o
 | Berserker | 98,304 | 20 | 1,310,720 | 283,989 | - | 202.5 | 66 | 3,000 |
 | Shield | 32,768 | 60 | 3,932,160 | 120,149 | - | 30 | 150 | 2,600 |
 | Interceptor | 78,643 | 25 | 1,638,404 | 218,453 | 983,040 | 144 | 66 | 1,800 |
-| Echo | 39,322 | 50 | 3,276,766 | 163,840 | 546,133 | 96 | 100 | 1,400 |
+| Echo | 65,536 | 30 | 1,966,080 | 163,840 | 546,133 | 240 | 200 | 1,600 |
 | Seeder | 16,384 | 120 | 7,864,320 | 152,917 | 546,133 (canister) | 0 | 100 | 1,800 |
 
 ### 12.14 The data against the domain rules
@@ -3039,9 +3068,9 @@ The numbers were recomputed by hand for this check (S7).
 | 1. Player IDs are canonical | Slots 0 to 7 (R6.17); every message carries `from` (R7.4); the layouts key seats by slot (12.5) |
 | 2. Unit IDs unique, assigned by the owner | R6.19, R8.22: the slot is in the ID, no two packs hold the same counter at the same time (Q81), spawned units use a separate range |
 | 3. Exactly 15 kinds, one pack each | 12.1 has 15 rows; 12.2 has 15 rows, one per kind |
-| 4. Pack size = rows x columns | 12.2: 18, 12, 6, 1, 3, 2, 2, 3, 4, 3, 3, 2, 2, 2, 2; R8.23 creates exactly that many units |
+| 4. Pack size = rows x columns | 12.2: 18, 12, 6, 1, 3, 2, 2, 3, 4, 3, 3, 1, 2, 2, 2; R8.23 creates exactly that many units |
 | 5. Tier = cost / 100, in 1 to 3 | 12.2: costs 100, 200, 300 only |
-| 6. Unit value = cost / size, rounded down | 12.2: 100/18 = 5, 100/12 = 8, 100/6 = 16, 100/1 = 100, 200/3 = 66, 200/2 = 100, 200/4 = 50, 300/2 = 150 |
+| 6. Unit value = cost / size, rounded down | 12.2: 100/18 = 5, 100/12 = 8, 100/6 = 16, 100/1 = 100, 200/3 = 66, 200/2 = 100, 200/4 = 50, 200/1 = 200, 300/2 = 150 |
 | 7. A tech lists its kinds; owned at most once per kind, or up to three times for a tech with levels | 12.3 "Applies to" and its list of the techs with levels; R8.22 step 4 |
 | 8. Tech cost = 200 + 200 x owned for that kind, each level counted | R8.22 step 4; example 14 of 8.13 |
 | 9. Stats = base stats with the owner's techs in purchase order | R8.1 |
@@ -3373,7 +3402,7 @@ A headless command-line program (DV1, DV4):
   The output is the same, byte for byte, on every run; the command exits with status 1 when a matchup misses its bands, a pack on the flank has no place or a file cannot be read or written.
   It is not run by CI.
   **The counter suite** is the suite file `crates/harness/suites/counters.json`: one matchup for each designed counter, with its band (`context/design/balance-testing.md`).
-  For the Echo (section 12.1) it holds `echo-v-chaff` (2 packs of Sentinels and 3 of Echoes against 2 of Sentinels and 6 of Chaff) and `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo side to win at least 65%; and `striker-v-echo`, `dragoon-v-echo` and `berserker-v-echo` (3 packs against 3 packs of Echoes), each needing the first side to win at least 65% while losing at least 15% of its value.
+  For the Echo (section 12.1) it holds `echo-v-chaff` (2 packs of Sentinels and 3 packs of Echo, three Echoes, against 2 of Sentinels and 6 of Chaff) and `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo side to win at least 65%; and `striker-v-echo`, `dragoon-v-echo` and `berserker-v-echo` (3 packs against 3 packs of Echo), each needing the first side to win at least 65% while losing at least 15% of its value.
   Its `interceptor-v-artillery` (2 packs of Sentinels and 3 of Interceptors against 2 of Sentinels and 2 of Artillery) needs the Interceptor side to win at least 65% while losing at least 20% of its value (A187).
   Its win had an upper end of 90% until the fading interception of R8.7: the measurement of that rule's variants showed that none brings the win under 100%, as other ranged kinds in the Interceptors' place already beat those Artillery armies, so the band asks only that the counter wins and pays for it; this band is a reading for treemom to confirm.
   Its `berserker-v-artillery` (2 packs of Sentinels and 3 of Berserkers against 2 of Sentinels and 2 of Artillery) places the Berserkers in the middle line, behind their Sentinels (Q405, A185; they stood on the flank from A167 until then, and no check of the suite uses the flank now); the Berserker side must win at least 65% while losing at least 15% of its value.
@@ -3382,6 +3411,10 @@ A headless command-line program (DV1, DV4):
   In `shield-v-ranged-without`, the same army with the Shields' 600 gold spent on 3 packs of Sentinels must win at most 50%.
   A suite file has no band that compares two matchups, so "the same gold without Shields does worse" is held by those two bands, 15 points apart.
   Its `mixed-even` sets 2 packs of Sentinels, 2 of Strikers and 1 of Artillery against 2 packs of Dragoons, 1 of Strikers, 1 of Rangers and 1 of Artillery, an army that the `mixes` fit rates within 2.0 points of the first (12.0 and 10.6 at 2,000 gold), the only one of ten such armies measured inside the band (Q409, A185; the army is a reading for treemom to confirm); the first side must win between 35% and 65%.
+  **The Chaff Bay suite** is the suite file `crates/harness/suites/chaff-bay.json`, which measures Chaff Bay (section 12.3) with levelled packs and has no band, so it judges nothing (A194).
+  It holds three armies of Sentinels alone, 1,000 gold each as a suite file counts a level: `l1`, 5 packs at level 1; `l2`, 2 packs at level 2 and 1 at level 1; `l3`, 1 pack at level 3 and 2 at level 1.
+  Each army meets each of the four reference armies of `techs`, written out in the file, once as it is and once with Chaff Bay: 24 matchups, named as `l2:base-v-siege` and `l2:chaff_bay-v-siege`.
+  What Chaff Bay adds to an army is its margin over the same army's without it.
 
 ### 13.6 The benchmark: `mech-bench`
 
@@ -3423,6 +3456,8 @@ The debug screens are in English only, are not in the text table, and are outsid
   Apart from those two (section 9.3), their exact contents (which opponents, positions and seeds) are chosen by the build and named in `mech-harness scenario --list`.
   The third milestone adds `third-1`, listed last: a duel of 4,000 gold a side, its packs and one level, that fields Echoes with Aftershock, Rangers with Toxin, Pierce and Range at level 2, Skirmishers with Incendiary Rounds, a Sniper, Sentinels with Armour at level 3, Seeders with all five of their own techs, Wide Canisters at level 2 and Lingering Ground at level 3, and one level 2 pack on each side; the techs and their levels (R8.1) are owned without gold, as in every scenario, and it is built by the harness from `sim`'s public functions.
   Each of those effects is seen in its run: a delayed blast, poison, a burn, a ground that lies 180 ticks within 55 of its centre, its fire, which damages an enemy, and a freeze.
+  The fourth milestone adds Chaff Bay to the small scenario `kinds-striker-vs-sentinel`: the player who fields its Sentinels owns Chaff Bay, the one tech owned in a `kinds` scenario, and loses Sentinels in the run, so the spawn is seen to fire, five `Spawned` events at a Sentinel's death (A194).
+  `techs-sentinel`, whose player owns every tech of the Sentinel, owns Chaff Bay too, but loses no Sentinel.
   The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
   They are not committed (A144): `main`'s are the regression pins, worked out by CI on each system from `main` itself, and a pull request's digests are compared with them.
   They differ only when the pull request says it changes the simulation: its work file's `Sim: yes` or its log entry's `Compatibility` holding `sim` (`context/log/README.md`).
@@ -3518,7 +3553,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC9 | First | A search of `sim` finds no random source other than the generator of section 6.4, and that generator's words are in the digest. | HR10 |
 | AC10 | First | Each of the 15 packs can be bought and fielded, and the data test shows every value of sections 12.1 and 12.2. | UN1, UN5 |
 | AC11 | First | For each of the 15 kinds a test written from section 8 shows it moving, choosing a target, attacking and dying, and its defining behaviour (rage, barrier, interception, retreat inside minimum range, splash). | UN2, UN9 |
-| AC12 | First | For each of the 39 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
+| AC12 | First | For each of the 40 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
 | AC13 | First | Tests show the rulings of 2026-12-09: Death Throes damages the dead Berserker's enemies; Expendable triggers when a Chaff is shot dead; a shell damages the unit it hit once; a piercing shot hits two different units; an evading Scout rolls once per shot; an entrenched unit keeps its stacks when nudged by less than 10 and loses them when it walks further. | UN17 |
 | AC14 | First | Tests show the rulings of 2026-12-10: two units that kill each other in the same tick both die; a shell that ends its flight without a hit bursts there, and one stopped by a wall does not; an Interceptor does not shoot down a rocket behind a wall; no unit is ever in a blocked cell, whether by a push, by its own step, by placement or when it appears; Scavenge spawns Chaff when the Chaff that made the kill died in the same tick. | UN20 |
 | AC15 | First | Each worked example of section 8.13 passes as a test with the numbers printed there. | UN9, S7 |
@@ -3921,7 +3956,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
 - **R16.3 Points, not life points (Q246).** treemom: "surviving units give points to their owner, totaling at 3000. the first player to reach 3000 wins the game." In a free-for-all no player has LP, R8.16's LP losses and R8.30's rule on 0 LP do not apply, and nobody goes out except by surrendering or forfeiting.
   A round's result lists no LP loss there, in a live match and in a replay of its match file alike (A175).
   Every player starts with 0 points.
-  After each round that counts (R7.12), every player who was in the battle gains the sum of the unit values (section 12.2) of their own units alive in the final state, units spawned by Scavenge counting as Chaff, whether one team, none or several were left.
+  After each round that counts (R7.12), every player who was in the battle gains the sum of the unit values (section 12.2) of their own units alive in the final state, units spawned by Scavenge or by Chaff Bay counting as Chaff, whether one team, none or several were left.
   Then, if any player has the match's points to win (section 4.4), 3,000 to start, or more, the player with the most points wins the match; if two or more share the most, the match is a draw with no winner.
   A player who surrenders or forfeits is out at once and keeps their points; when one player is left in the match, that player wins.
   A player who surrenders or forfeits while a battle runs was in that battle and still gains its points when the round counts, and the test of 3,000 and of the most points is made over every player, whoever is out, so every client gives the same points and the same winner whenever the message reached it, except when the surrender or forfeit leaves one player in the match and so ends it before the round's end on some clients: that case is R7.21's exception of two events crossing.
@@ -4243,8 +4278,8 @@ Hits needed to kill one Chaff standing in the splash, at 110 HP and at 132 HP wi
 | Berserker with High-Caliber and the Splash tech | 108.675 | 2 | 2 |
 | Bruiser | 112 | 1 | 2 |
 | Bruiser with High-Caliber | 128.8 | 1 | 2 |
-| Echo (section 17.4; not melee, full splash) | 160 | 1 | 1 |
-| Echo with High-Caliber | 184 | 1 | 1 |
+| Echo (section 12.1; not melee, full splash) | 240 | 1 | 1 |
+| Echo with High-Caliber | 276 | 1 | 1 |
 | Artillery (not melee, full splash) | 450 | 1 | 1 |
 
 Hits needed to kill the Chaff the attack is aimed at:
@@ -4254,11 +4289,13 @@ Hits needed to kill the Chaff the attack is aimed at:
 | Scout | 80 | 2 | 2 |
 | Sentinel | 85 | 2 | 2 |
 | Berserker | 135 | 1 | 1 |
-| Bruiser, Echo | 160 | 1 | 1 |
+| Bruiser | 160 | 1 | 1 |
 | Dragoon | 180 | 1 | 1 |
+| Echo | 240 | 1 | 1 |
 | Artillery | 450 | 1 | 1 |
 
 A change to any number in this table, or to Chaff's HP or Hardened Frame, is checked against it, and the table changes with it.
+Package 55 changed the Echo's rows with its damage of 240 (section 18.2, A193): they read 160 and 184 before, and the second table's row was "Bruiser, Echo | 160".
 
 - **R17.1 Melee splash deals less to the units around the target (Q353).** In R8.11 sub-step 3, every unit other than t that a melee attack's splash reaches takes x x 7/10 (R6.10), not x; Cleave and armour apply to that amount as before.
   The splash of a projectile and of a burst (R8.8) is unchanged: every unit it reaches takes the projectile's full damage.
@@ -4299,6 +4336,7 @@ treemom changed it (Q380, A172): every stat block has a projectile speed row, an
 
 **Moved by package 46.** The Echo's rows now live in sections 12.1 to 12.3, its category in R8.33, the pulse in R8.7 and R8.8, Aftershock and the delayed blasts in sections 6.5 and 6.6, R8.8, R8.15 and section 12.4, its look in section 12.9 and its texts in sections 10.4 and 10.15; where this section and those differ, they hold.
 Package 53 added the Seeder of section 17.9, so the kinds are 15 and the range of a `kind` field is 0 to 14; the text below stays as the record.
+Package 55 made the Echo's pack one unit with other numbers (section 18.2), so its rows and its guide text below are the record of the pack of two.
 
 A fourteenth kind (Q343, Q354, Q355, A148): a ranged kind whose slow shot bursts over an area.
 It is meant to beat Chaff and Skirmishers and to lose to Strikers, Dragoons and Berserkers at equal gold.
@@ -4672,6 +4710,9 @@ treemom: "allow players to hover units on board and in shop after locking in. al
 
 ### 18.2 The Echo is one unit
 
+**Moved by package 55.** The Echo's rows now live in sections 12.1 and 12.2, with their derived values in sections 12.13 and 12.14, its breakpoints in section 17.1, its guide text in section 10.15 and the counter suite's wording in section 13.5; where this section and those differ, they hold.
+The tables and measurements below stay as the record of why the numbers were chosen.
+
 treemom: "echoes 1 unit per pack, massively improve attack speed (66%), scale stats to be reasonable for 1 unit instead of 2".
 Her choice of the three sets measured, Q426 (A193).
 
@@ -4701,6 +4742,10 @@ Its row of section 12.2:
   The Echo stays below the band of -2.0 to 2.0; package 55 measures her set again with 1,000 seeds and puts a miss to treemom, as package 52 did.
 
 ### 18.3 The Sentinel's Chaff Bay
+
+**Moved by package 55.** The tech's row now lives in section 12.3, its rule in R8.10 (section 8.7) with its count in section 12.4, its offsets in section 12.7, the 40 tech levels in section 6.5, the range of a `tech` field in section 7.2, the largest round plan and `duel-2000` in section 9.3, its suite file in section 13.5 and its golden scenario, `kinds-striker-vs-sentinel`, in section 13.8; where this section and those differ, they hold.
+Readings made in the move, for treemom to confirm: the 5 stands in the constants of section 12.4, as Scavenge's counts do; "whatever killed it" includes Death Throes, which Scavenge leaves out; the measurement with levelled packs is a suite file of its own, `chaff-bay.json`, beside the `techs` suite's rows.
+The text below stays as the record.
 
 treemom (B0.20): "give sentinels a tech that makes them explode into crawlers when they die".
 Her answer to Q427 (A194): "let's try something crazy like, based on max hp. so crawlers spawned would scale with levels and other HP techs. let's start with 5 at base hp, and scale a rounded-down proportion of that equivalent to max HP".
