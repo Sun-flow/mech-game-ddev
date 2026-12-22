@@ -3,6 +3,7 @@
 The small web service the game sends a feedback file to when a player presses Send on the Feedback screen (`SPECS.md` section 13.10, rules R18.15 to R18.18).
 It is a Cloudflare Worker on an account treemom owns, with a bucket of object storage (R2) for the files and a database (D1) for an index of them.
 It is not part of the cargo workspace or of the game's zip: nothing here is built by `cargo`, and nothing here reaches a player's machine.
+The deployed service's address is `https://mech-game-uploads.botmech.workers.dev`, which is also the game's `SERVICE_ADDRESS` in `crates/game/src/upload.rs` (R18.16); it is public.
 
 | File | What it is |
 | --- | --- |
@@ -10,7 +11,7 @@ It is not part of the cargo workspace or of the game's zip: nothing here is buil
 | `wrangler.toml` | Its name, its bucket, its database and its rate limit |
 | `schema.sql` | The index table |
 | `fetch.py` | Lists the index and downloads the files, for treemom's account only |
-| `worker.test.mjs`, `test_fetch.py` | The tests |
+| `worker.test.mjs`, `test_fetch.py`, `test_address.py` | The tests |
 
 ## What it does
 
@@ -56,6 +57,7 @@ The binding counts in each of the host's locations on its own and is not exact, 
 You need Node.js 22 or newer.
 Wrangler, Cloudflare's command-line tool, must be 4.36.0 or later for the rate limit; `npx wrangler` fetches the current one.
 All commands are run in this folder, `server/`.
+The repository's `wrangler.toml` describes the deployed service; the steps below are for a new account, whose address has its own `SUBDOMAIN`.
 
 1. Log in. A browser window opens and asks you to allow Wrangler.
 
@@ -77,7 +79,7 @@ All commands are run in this folder, `server/`.
 
    It prints a `database_id`.
    If it offers to add the database to the configuration file, answer no.
-   Open `wrangler.toml` and put the id in place of `00000000-0000-0000-0000-000000000000` under `[[d1_databases]]`.
+   The `database_id` under `[[d1_databases]]` in `wrangler.toml` is the deployed service's; on a new account, put the new id in its place.
    The id is not a secret and may be committed.
 
 4. Make the index table.
@@ -86,22 +88,25 @@ All commands are run in this folder, `server/`.
    npx wrangler d1 execute mech-game-uploads --remote --file schema.sql
    ```
 
-5. Deploy the program.
+5. Register the account's `workers.dev` subdomain, if it has none: in the Cloudflare dashboard, under Workers & Pages.
+   It becomes part of the public address, so it is not a personal name.
+   On an account with no subdomain the deploy of step 6 can fail with "name is unavailable".
+
+6. Deploy the program.
 
    ```
    npx wrangler deploy
    ```
 
-   The first deploy may ask you to choose the account's `workers.dev` subdomain.
    Its last lines print the service's address, `https://mech-game-uploads.SUBDOMAIN.workers.dev`.
-   That address, without a path, is what goes into the constant of `game` that R18.16 names, in a pull request; it is public.
+   That address, without a path, is what goes into the constant of `game` that R18.16 names (`SERVICE_ADDRESS` in `crates/game/src/upload.rs`), in a pull request; it is public.
 
 To check the configuration without deploying anything, run `npx wrangler deploy --dry-run`.
 After a change to `src/worker.js` or `wrangler.toml`, run `npx wrangler deploy` again.
 
 ## Checking it
 
-Send one tiny valid file, with the address from step 5 in place of `SUBDOMAIN`:
+Send one tiny valid file, with the address from step 6 in place of `SUBDOMAIN`:
 
 ```
 curl -i -X POST -H "Content-Type: application/json" --data '{"format":2,"game_version":"0.0.0","form":"problem","kind":"BUG","screen":"test"}' https://mech-game-uploads.SUBDOMAIN.workers.dev/v1/feedback
@@ -112,8 +117,7 @@ The same command with `"format":1` answers 400, and `curl -i https://mech-game-u
 The test file is stored like any other: `fetch.py` lists it with version `0.0.0`.
 
 Then send one valid file of nearly 8 MiB, the largest the game sends.
-The Worker decodes and parses the whole body, which for a file of 5 to 8 MiB took about 7 to 12 ms of processor time in Node on a developer's machine.
-Cloudflare's free plan allows a request about 10 ms of processor time; that figure is from memory and must be checked on the account.
+The Worker decodes and parses the whole body, which for a file of 5 to 8 MiB took about 7 to 12 ms of processor time in Node on a developer's machine, and the free plan limits a request's processor time.
 Make the file in a folder outside the repository and post it:
 
 ```
@@ -126,8 +130,48 @@ If the answer is another status, or the connection breaks off, the Worker ran ou
 treemom then chooses between the paid Workers plan and a lower upload limit (open question `P60.8`); until she does, the limit stays 8 MiB.
 Delete `../big.json` afterwards.
 
+### Measured at the deployment of 2026-12-22
+
+On the free plan, with Wrangler 4.176.2, against `https://mech-game-uploads.botmech.workers.dev`:
+
+| Check | Result |
+| --- | --- |
+| `POST /v1/feedback`, a tiny valid file | 201 |
+| `GET /` and `GET /v1/feedback` | 404 |
+| `POST /v1/feedback`, `"format":1` | 400 |
+| `POST /v1/feedback`, a valid file of 8,380,053 bytes, twice | 201, 201 |
+| `POST /v1/feedback`, a file of 8,400,053 bytes | 413 |
+| Quick posts in a row from one address | 27 accepted, the 28th answered 429 |
+| `fetch.py` on Windows | listed and downloaded every stored file |
+
+The rate limit let 27 posts through, not 5, because the binding counts in each location on its own and is not exact ("The rate limit" above; open question `P60.1`).
+
 These checks use `curl`, so they do not check how the game verifies the service's certificate.
 The repository's tests post over plain HTTP to the test's own machine, so the first real Send from a release build is the check of the certificate path, and nothing else is.
+
+## Deploying on a merge
+
+The workflow `.github/workflows/deploy-server.yml` keeps the service the same as `server/` on `main`.
+It runs on a push to `main` that changes `server/`, `crates/game/src/upload.rs` or the workflow itself, and can be started by hand in the Actions tab.
+It runs the tests of this folder, makes the index table if it is missing, deploys the Worker with Wrangler 4.176.2, and then posts a file of format 1 to the game's `SERVICE_ADDRESS`: the answer must be 400, which only this service gives and which stores nothing.
+
+It needs two repository secrets, which only treemom can add (Settings > Secrets and variables > Actions):
+
+| Secret | What it is |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | A Cloudflare API token allowed to edit the account's Workers scripts, D1 and R2 |
+| `CLOUDFLARE_ACCOUNT_ID` | The account's id |
+
+Without them the deploy step only warns, and the run still checks that the game's address answers; the deploy is then by hand, with step 6.
+
+Renaming the service:
+
+- The Worker's name is `name` in `wrangler.toml`, and it is part of the address.
+  A pull request that changes it changes `SERVICE_ADDRESS` too, or `test_address.py` fails in CI.
+  The merge deploys the Worker under the new name; the Worker of the old name stays until it is deleted in the dashboard.
+- The account's `workers.dev` subdomain is renamed by hand in the dashboard, under Workers & Pages, and never by the workflow.
+  `SERVICE_ADDRESS` changes in a pull request at the same time, and the workflow's check is red until both are done.
+- Builds already given to players keep the address they were built with, so the address changes only together with a release.
 
 ## Fetching the files
 
@@ -160,7 +204,8 @@ node --test server/worker.test.mjs
 python3 -m unittest discover -s server -p "test_*.py"
 ```
 
-CI runs both in its job `server`.
+`test_address.py` fails when the game's `SERVICE_ADDRESS` is neither empty nor `https://NAME.SUBDOMAIN.workers.dev`, NAME being `name` of `wrangler.toml`.
+CI runs both commands in its job `server`.
 
 ## Removing it
 

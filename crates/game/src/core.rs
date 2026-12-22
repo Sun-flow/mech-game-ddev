@@ -329,7 +329,7 @@ impl Core {
             running_marker: config.running_marker,
             graphics_backend: GraphicsBackend::None,
             feedback: Form::default(),
-            feedback_service: Service::of_the_game(),
+            feedback_service: Service::of_this_build(),
             replay_path: None,
             replays: replays::Page::default(),
             times: FrameTimes::default(),

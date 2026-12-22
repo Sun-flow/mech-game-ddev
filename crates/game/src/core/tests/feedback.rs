@@ -116,6 +116,17 @@ fn file_of(bytes: &[u8]) -> FeedbackFile {
     feedback_from_json(&String::from_utf8_lossy(bytes)).expect("a sound feedback file")
 }
 
+/// A game made in a test starts with no service, so a test that sets none
+/// cannot send to the game's own (R18.16): Send needs a test's own server.
+#[test]
+fn r18_16_a_game_in_a_test_starts_with_no_service() {
+    let (mut rig, _log) = recording_rig();
+    assert!(!rig.core.feedback_service.exists());
+    rig.activate("Send feedback");
+    rig.wait_for("Save");
+    assert!(rig.control("Send").is_none());
+}
+
 /// AC69 and AC70 through the game, in a build with no service address:
 /// from the main menu the screen offers today's logs, has no Send, and
 /// Save writes one feedback file of format 2 on the worker thread with the

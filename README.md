@@ -139,7 +139,7 @@ Nothing is sent until you press **Send**, and only the file you see named on the
 - **Send on GitHub** opens a new issue on this repository in your browser, filled in with your answers. Drag the file into the issue before you submit it. The page is public, and your GitHub name shows with what you post.
 - **Send it myself** shows the file in its folder, so you can attach it to an email or a message the way your build's instructions say.
 
-The same two ways are offered when the upload fails ("Could not send it"), next to **Try again**, and when the file is too large to upload (over 8 MiB); the file is saved either way. A build made without the developers' service has no **Send**: its **Save** button does what **Save only** does.
+The same two ways are offered when the upload fails ("Could not send it"), next to **Try again**, and when the file is too large to upload (over 8 MiB); the file is saved either way.
 
 Please write no names, addresses or other personal details in the text boxes. The logs name players by seat only and hold no names or chat. A diagnostics log holds network addresses only when Settings > Logging > Network diagnostics was on; the screen marks that log and leaves it unticked.
 

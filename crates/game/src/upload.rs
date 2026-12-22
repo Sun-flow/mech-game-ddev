@@ -21,13 +21,21 @@ mod tests;
 /// R18.16: the address of the game's feedback service, of the form
 /// `https://HOST` with no path and no slash at its end.
 ///
-/// It is EMPTY until the service exists: a build whose address is empty
-/// offers no Send, and its Feedback screen saves a file as before (section
-/// 10.14, "No service"). Set it here, once, in package 60's pull request
-/// when treemom has made the service (`server/README.md`). The address is
-/// public and may be committed. Nothing else reads an address for the
-/// upload: no setting, no option and no environment variable.
-pub const SERVICE_ADDRESS: &str = "";
+/// It is the address of the service deployed from `server/`
+/// (`server/README.md`). The Worker's `name` in `server/wrangler.toml` and
+/// this address change together, in one pull request:
+/// `server/test_address.py` fails when they disagree, and
+/// `.github/workflows/deploy-server.yml` deploys the service on a merge
+/// and checks that this address answers as it. Builds already given to
+/// players keep the address they were built with, so it changes only
+/// together with a release.
+///
+/// An empty address still means a build with no service: it offers no
+/// Send, and its Feedback screen saves a file (section 10.14, "No
+/// service"). The address is public and may be committed. Nothing else
+/// reads an address for the upload: no setting, no option and no
+/// environment variable.
+pub const SERVICE_ADDRESS: &str = "https://mech-game-uploads.botmech.workers.dev";
 
 /// R18.15: the path the feedback file is posted to.
 pub const FEEDBACK_PATH: &str = "/v1/feedback";
@@ -61,6 +69,25 @@ impl Service {
         Service {
             address: SERVICE_ADDRESS.to_string(),
             time_limit: TIME_LIMIT,
+        }
+    }
+
+    /// A build with no service: the empty address (R18.16).
+    pub fn none() -> Service {
+        Service {
+            address: String::new(),
+            time_limit: TIME_LIMIT,
+        }
+    }
+
+    /// The service a new game starts with: the game's own. In a test build
+    /// it is none, so that no test sends to the real service; a test that
+    /// wants a service gives the game its own server on this machine.
+    pub fn of_this_build() -> Service {
+        if cfg!(test) {
+            Service::none()
+        } else {
+            Service::of_the_game()
         }
     }
 
@@ -120,6 +147,13 @@ pub fn post_feedback(service: &Service, body: Vec<u8>, game_version: &str) -> Re
     if u64::try_from(body.len()).unwrap_or(u64::MAX) > UPLOAD_LIMIT_BYTES {
         return Err(Failure::TooLarge);
     }
+    // No test posts anywhere but to this machine, whatever it was handed:
+    // the game's own service is never reached from a test.
+    #[cfg(test)]
+    assert!(
+        service.address.starts_with("http://127.0.0.1:"),
+        "a test posts to a server on this machine only"
+    );
     install_crypto_provider();
     let client = Client::builder()
         .timeout(service.time_limit)

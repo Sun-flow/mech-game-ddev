@@ -19,8 +19,7 @@ fn body() -> Vec<u8> {
 }
 
 /// R18.16: the address is a constant of the form `https://HOST`, or empty
-/// until the service exists; a build whose constant is empty has no
-/// service.
+/// in a build with no service, which then has none.
 #[test]
 fn r18_16_the_address_is_empty_or_https_with_a_host_only() {
     if SERVICE_ADDRESS.is_empty() {
@@ -37,6 +36,26 @@ fn r18_16_the_address_is_empty_or_https_with_a_host_only() {
         assert!(Service::of_the_game().exists());
     }
     assert_eq!(Service::of_the_game().address, SERVICE_ADDRESS);
+}
+
+/// No test reaches the game's own service: a game made in a test build
+/// starts with no service, and the client itself refuses, in a test build,
+/// any address that is not on this machine.
+#[test]
+fn a_test_build_starts_with_no_service() {
+    assert!(!Service::of_this_build().exists());
+    assert_eq!(Service::none().address, "");
+    assert_eq!(Service::none().time_limit, TIME_LIMIT);
+}
+
+#[test]
+#[should_panic(expected = "a test posts to a server on this machine only")]
+fn a_test_cannot_post_to_the_games_own_service() {
+    let service = Service {
+        address: "https://service.invalid".to_string(),
+        time_limit: Duration::from_millis(1),
+    };
+    let _ = post_feedback(&service, body(), "0.7.0");
 }
 
 /// R18.15: the limits and names of the request.

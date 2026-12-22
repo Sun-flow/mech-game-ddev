@@ -3,8 +3,9 @@ name = "mech-game-uploads"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
 
-# The service's address is https://mech-game-uploads.SUBDOMAIN.workers.dev;
-# no preview addresses.
+# The service's address is https://NAME.SUBDOMAIN.workers.dev, NAME being
+# `name` above, and it is the game's SERVICE_ADDRESS: change both together
+# (test_address.py). No preview addresses.
 workers_dev = true
 preview_urls = false
 
@@ -18,12 +19,13 @@ binding = "BUCKET"
 bucket_name = "mech-game-uploads"
 
 # The index, one row for each upload (schema.sql).
-# Replace database_id with the id that `npx wrangler d1 create
-# mech-game-uploads` prints. It is not a secret.
+# database_id is the deployed service's. A new account replaces it with the
+# id that `npx wrangler d1 create mech-game-uploads` prints. It is not a
+# secret.
 [[d1_databases]]
 binding = "DB"
 database_name = "mech-game-uploads"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "e98eb4e5-6935-4e5d-812b-4405d9d5ba19"
 
 # The host's own rate limit: 5 requests in 60 seconds for one key, which is
 # the connecting address. The binding offers periods of 10 or 60 seconds
