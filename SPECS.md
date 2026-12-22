@@ -1851,7 +1851,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 - The shop's stat block (Q232).
   While the pointer rests on a shop item, faded or not, a small panel shows beside the pointer, below and to the right of it, moved inside the window where it would not fit; while a shop item has keyboard focus and the pointer is not on an item, it shows beside that item, at its right.
   It holds the kind's shape, the pack's name, its unit count and cost; the kind's one-line summary (section 10.15); and the pack's effective stats with the info box's icons, in its grid of three columns and in its order, DPS and projectile speed included (UI16; A171, A172), counting the local player's techs for that kind, those bought this round included, at level 1, as a pack is bought, with a changed stat's base value beside it in small muted text (Q138, Q139).
-  It never shows the gains of a level.
+  It never shows the gains of a level, and its stats show no cards (R18.9): it follows the pointer and takes none.
   It holds no control and takes no click; it goes as soon as the pointer leaves the item or focus leaves the shop.
   It shows after Lock in as it does while planning (A192).
   It serves as the item's tooltip for R11.7.
@@ -1892,10 +1892,17 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
     3. The stats in a grid of three columns, each an icon and the value: damage, attacks per second and DPS in the first row, so that DPS stands next to both (A171); then HP, armour, move speed and range; then projectile speed for a kind that is not melee (A172), and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138); attacks per second and its base value written with at least one decimal, as "1.0" (section 10.1; Q294), here and in the shop's stat block.
        A kind whose damage is 0, the Seeder, shows a dash, "-", where its damage would stand and where its DPS would, here and in the shop's stat block (A159).
        A stat changed by techs or a level shows its base value, the kind's own at level 1, beside it in small muted text.
-       Each icon has the stat's name as its tooltip and as its label for R11.8.
+       Each icon has the stat's name as its label for R11.8.
+       - **What a stat means (R18.9, A197).** Each stat's cell, its icon and its value together with the base value or the gain beside them, shows a card while the pointer is on it: the stat's name as a heading and its text from the table "What a stat means" below.
+         The card takes the place of a tooltip on the icon, which has none.
+         It shows for every pack the box shows, another player's too, and while locked in.
+         A cell takes no click and is no stop of the keyboard: without a pointer the texts are read in the Units guide (section 10.15), which opens from this screen's top bar.
+         - Our reading (P58.1): the card stands to the left of the box, as a tile's card does and as wide, its foot level with the foot of the stats, so it stays clear of a tile's card, which stands at the box's foot and can show with it; like a tile's card it opens at once and goes when the pointer leaves the cell.
+           The cell is its whole share of the grid's row, the room beside the value too.
+         - Our reading (P58.2): the heading is the name the table gives, so "Attacks per second" and "DPS", while the icon's label stays the short name of the text table, "Attacks/s", and DPS's stays "Damage per second".
        - **DPS.** The damage x the attacks per second of the stats the box shows, written with one decimal, rounded half up, as "262.5" and "240.0".
          It is what one unit's attacks deal to one target in a second before armour, for every kind by the same formula: no splash, pass-through or second blast, no behaviour tech (Overwhelm, Entrench, Charge), no rage, poison or burn.
-         In place of an icon it carries the letters "DPS" in small muted text, with "Damage per second" as their tooltip and their label.
+         In place of an icon it carries the letters "DPS" in small muted text, with "Damage per second" as their label; its card is that of the other stats.
          Its base value is the kind's own damage x attacks per second at level 1.
        - **Projectile speed.** The kind's projectile speed of section 12.1, which no tech or level changes; for a kind whose projectile is "instant" (the Sniper) the word "instant" stands where the number would; a melee kind, whose projectile is "none", has no such stat.
        - **The gains of a level (A171).** While the pointer is on Level up or Level up has the keyboard focus, each stat a level would raise shows that gain beside its value as "+N", in small text in the success colour: the stat at the next level with the same techs, less the stat now, written as the stat is, so HP, damage and armour (R17.7) and, with damage, DPS.
@@ -1998,6 +2005,23 @@ Escape clears the selection, or else opens the escape menu; Tab moves on.
 While focus is on a control outside the field that uses the arrow keys, such as the shop, they belong to that control, and elsewhere they act through their bindings, by default panning the camera (Q153); the letter keys of section 12.10 work wherever focus is, except in a text field.
 Enter activates the focused control, such as a shop item or a toolbar button.
 Space activates nothing on this screen, outside a menu or dialog open over it, while the setting "Arrow keys move packs" is off: its binding fires wherever focus is, so by default it recentres the camera; with the setting on, Space activates the focused control as Enter does and recentres only while no control it activates has focus (section 12.10; Q216).
+
+**What a stat means (R18.9, A197).** The text of each stat's card in the info box, and of the Units guide's cards and its group "What the stats mean" (section 10.15), in the order the guide lists them:
+
+| Stat | Text |
+| --- | --- |
+| HP | The damage a unit can take before it is destroyed. |
+| Damage | What one attack takes from its target's HP, before armour. |
+| Attacks per second | How often the unit attacks. |
+| DPS | Damage per second: damage x attacks per second against one target, before armour. |
+| Armour | Taken off every hit before it lands, so a hit of 100 on 30 armour removes 70. A hit always removes at least 1. Strong against many small hits, weak against a few large ones. |
+| Move speed | How far the unit moves in a second. |
+| Range | How far away the unit can attack. |
+| Minimum range | The unit cannot attack an enemy nearer than this. |
+| Projectile speed | How fast its shot travels. An instant shot lands at once. |
+| Splash radius | Its attack also hits enemies within this distance of where it lands. A melee attack's splash deals 70%. |
+| Barrier radius | The size of the barrier that stops enemy shots. |
+| Barrier HP | The damage the barrier absorbs before it breaks. |
 
 **The info box for other selections.** For another player's pack it is the same box with that player's level, experience and statistics, the stats with their techs and level as they were in the last battle, no Level up, and tiles only for the techs they own, with their levels; nothing can be bought, and a tile's card reads "Owned".
 Techs and levels that player bought this round are not known and not shown.
@@ -2318,6 +2342,11 @@ Below, two columns:
   A kind banned in the match is listed as any other.
   The chosen kind is drawn as a selected item.
 - The chosen kind, at the right, scrolling where it does not fit: the kind's shape and name (as "Artillery"); the line "PACK pack · N units · N gold · tier N"; the kind's one-line summary in body text; its playstyle in small muted text; the heading "Stats" and the stats of the kind's row in section 12.1, one line per stat with its name and value, as the selected-pack panel laid them out before the info box (the guide keeps the names; the icons are the info box's and the shop's): HP, damage, attacks per second, DPS, range, minimum range, projectile speed, move speed, armour, splash radius, barrier radius and barrier HP, of which minimum range, splash radius, barrier radius and barrier HP show each only when not 0 (Q138) and projectile speed only for a kind that is not melee, attacks per second written with at least one decimal, as "1.0" (section 10.1; Q294), and a damage of 0, the Seeder's, and its DPS each written as a dash (A159); DPS and projectile speed are as the info box writes them (section 10.5; A171, A172), under the names "DPS" and "Projectile speed", so the Sniper's line reads "Projectile speed instant" (R8.11); the heading "Range" with the line "against every kind; the dashed part is too close to fire at", over a bar chart with one row per kind, sorted by range and then by the order of section 12.2, each row the kind's name, a bar as long as its range on one scale from 0 to the longest range, and the number; the chosen kind's bar and name are drawn in the accent colour and the others in the muted colour, and a kind with a minimum range has that part of its bar drawn as a dashed outline without fill, so the chart does not rely on colour (R11.4); then the heading "Techs" and each tech the kind can buy (section 12.3, in the order of its row there), its name followed by its effect text as the selected-pack panel words it.
+  Last comes the heading "What the stats mean" and, under it, all twelve stats of the table "What a stat means" of section 10.5, in its order, each a line with the stat's name as that table gives it, followed by its text (R18.9, A197).
+  The group is the same for every kind and holds all twelve, also those the chosen kind lacks, so every text can be read without a pointer: it scrolls with the right column.
+  Each line of the stats under "Stats", its name and its value together, shows that stat's card while the pointer is on it, as a stat's cell does in the info box (section 10.5): the name as a heading and the text.
+  A stat line is no stop of the keyboard.
+  - Our reading (P58.1): the card stands to the right of the stats, its top level with the line the pointer is on, as wide as a tile's card of the info box, and opens at once.
 
 | Kind | One-line summary (also in the shop's stat block) | Playstyle |
 | --- | --- | --- |
@@ -4834,6 +4863,9 @@ The label above a pack's box on the Build screen (section 10.5; A99, A157, A188)
 - The tech tiles differ from the diamonds and the arrow by shape and by line, so nothing here relies on colour.
 
 ### 18.6 What a stat means
+
+**Moved by package 58.** R18.9 now lives in section 10.5: the card of a stat's cell in item 3 of the info box's contents, with the readings package 58 made while building it (P58.1, P58.2), the twelve texts in the table "What a stat means", and the shop's stat block without cards; the Units guide's cards and its group "What the stats mean" are in section 10.15; where this section and those differ, they hold.
+AC111 stays in section 18.12.
 
 treemom: "hovering over a stat in a card should show text indicating what the stat is (damage, attack speed, HP, armor [with explanation]".
 

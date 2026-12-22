@@ -454,7 +454,9 @@ fn one_pack(
     }
     y += GAP;
 
-    // 3. The stats, each an icon and the value.
+    // 3. The stats, each an icon and the value. The cell the pointer is on
+    // shows its stat's card (R18.9).
+    let mut meant: Option<Stat> = None;
     for (index, stat) in one.stats.iter().enumerate() {
         let column = index % STAT_COLUMNS;
         let (from, to) = (STAT_COLUMN_EDGES[column], STAT_COLUMN_EDGES[column + 1]);
@@ -471,6 +473,9 @@ fn one_pack(
             cell,
             Layout::left_to_right(Align::Center),
         );
+        if ui.rect_contains_pointer(cell) {
+            meant = Some(stat.stat);
+        }
         stat_icon(&mut ui, stat.stat, stat.name);
         ui.label(&stat.value);
         // A level's gain stands where the base value stands.
@@ -488,6 +493,12 @@ fn one_pack(
         }
     }
     y += STAT_ROW * one.stats.len().div_ceil(STAT_COLUMNS) as f32;
+    if let Some(stat) = meant {
+        // To the left of the box, its foot level with the foot of the
+        // stats, clear of a tile's card at the box's foot (P58.1).
+        let at = egui::pos2(inner.left() - MARGIN - ITEM_SPACING_POINTS, y);
+        stat_card(ui.ctx(), Align2::RIGHT_BOTTOM, at, stat);
+    }
     line(ui, inner, &mut y);
 
     // 4. Damage and kills, last round and whole match.
@@ -681,12 +692,12 @@ fn paint_diamonds(ui: &mut Ui, count: usize) {
     );
 }
 
-/// A stat's icon, with the stat's name as its tooltip and its label
-/// (R11.8).
+/// A stat's icon, with the stat's name as its label (R11.8). It has no
+/// tooltip: its cell shows the stat's card (R18.9).
 fn stat_icon(ui: &mut Ui, stat: Stat, name: &'static str) {
     if stat == Stat::Dps {
         // The letters "DPS" stand where an icon would, with the words
-        // "Damage per second" as their tooltip and label (A171).
+        // "Damage per second" as their label (A171).
         let long = text(&texts::DPS_LONG);
         let galley = ui.painter().layout_no_wrap(
             name.to_string(),
@@ -699,7 +710,6 @@ fn stat_icon(ui: &mut Ui, stat: Stat, name: &'static str) {
             ui.painter()
                 .galley(rect.min, galley, colour(COLOURS.muted_text));
         }
-        response.on_hover_text(long);
         return;
     }
     let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(ICON_POINTS), Sense::hover());
@@ -707,7 +717,83 @@ fn stat_icon(ui: &mut Ui, stat: Stat, name: &'static str) {
     if ui.is_rect_visible(rect) {
         icons::paint(ui.painter(), rect, stat, colour(COLOURS.text));
     }
-    response.on_hover_text(name);
+}
+
+/// The stats in the order of the table "What a stat means" (section 10.5),
+/// which is the order of the Units guide's group.
+const MEANT: [Stat; 12] = [
+    Stat::Hp,
+    Stat::Damage,
+    Stat::Attacks,
+    Stat::Dps,
+    Stat::Armour,
+    Stat::MoveSpeed,
+    Stat::Range,
+    Stat::MinRange,
+    Stat::ProjectileSpeed,
+    Stat::Splash,
+    Stat::BarrierRadius,
+    Stat::BarrierHp,
+];
+
+/// What a stat means (R18.9, A197): the name the table gives it, which is
+/// the heading of its card, and its text. The name is the stat's own but
+/// for attacks per second, written in full here and "Attacks/s" beside its
+/// value.
+fn meaning(stat: Stat) -> (&'static str, &'static str) {
+    let (name, means) = match stat {
+        Stat::Hp => (&texts::HP, &texts::HP_MEANS),
+        Stat::Damage => (&texts::DAMAGE, &texts::DAMAGE_MEANS),
+        Stat::Range => (&texts::RANGE, &texts::RANGE_MEANS),
+        Stat::Attacks => (&texts::ATTACKS_LONG, &texts::ATTACKS_MEANS),
+        Stat::MoveSpeed => (&texts::MOVE_SPEED, &texts::MOVE_SPEED_MEANS),
+        Stat::Armour => (&texts::ARMOUR, &texts::ARMOUR_MEANS),
+        Stat::Dps => (&texts::DPS, &texts::DPS_MEANS),
+        Stat::ProjectileSpeed => (&texts::PROJECTILE_SPEED, &texts::PROJECTILE_SPEED_MEANS),
+        Stat::MinRange => (&texts::MIN_RANGE, &texts::MIN_RANGE_MEANS),
+        Stat::Splash => (&texts::SPLASH, &texts::SPLASH_MEANS),
+        Stat::BarrierRadius => (&texts::BARRIER_RADIUS, &texts::BARRIER_RADIUS_MEANS),
+        Stat::BarrierHp => (&texts::BARRIER_HP, &texts::BARRIER_HP_MEANS),
+    };
+    (text(name), text(means))
+}
+
+/// All twelve stats with what they mean, each its name and its text, in
+/// the table's order: the Units guide's group "What the stats mean"
+/// (section 10.15).
+pub(crate) fn stat_meanings() -> [(&'static str, &'static str); 12] {
+    MEANT.map(meaning)
+}
+
+/// The id of a stat's card, and of its layer: one card shows at a time, the
+/// info box's or the Units guide's.
+pub(super) fn stat_card_id() -> Id {
+    Id::unique("build_stat_card")
+}
+
+/// A stat's card (R18.9): the stat's name as a heading and what the stat
+/// means, as wide as a tile's card and framed as one. `pivot` is the
+/// corner of the card that stands at `at`.
+fn stat_card(ctx: &egui::Context, pivot: Align2, at: egui::Pos2, stat: Stat) {
+    let (name, means) = meaning(stat);
+    egui::Area::new(stat_card_id())
+        .order(Order::Tooltip)
+        .pivot(pivot)
+        .fixed_pos(at)
+        .constrain_to(ctx.content_rect())
+        .interactable(false)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(colour(COLOURS.panel))
+                .stroke(Stroke::new(1.0, colour(CONTROL_OUTLINE)))
+                .inner_margin(ITEM_SPACING_POINTS)
+                .corner_radius(CORNER_RADIUS_POINTS)
+                .show(ui, |ui| {
+                    ui.set_width(CARD_POINTS - 2.0 * ITEM_SPACING_POINTS);
+                    ui.label(RichText::new(name).strong());
+                    ui.add(egui::Label::new(small_muted(means)).wrap());
+                });
+        });
 }
 
 /// Paints one tile: the tech's icon or its two letters; in its lower right
@@ -828,7 +914,8 @@ type StatRow = (
 pub(crate) struct StatLine {
     /// Which stat, for its icon.
     pub(crate) stat: Stat,
-    /// Its name: the icon's tooltip and label, and the guide's word.
+    /// Its name: the icon's label (DPS's is written in full), and the
+    /// guide's word.
     pub(crate) name: &'static str,
     /// The effective value.
     pub(crate) value: String,
@@ -1032,22 +1119,40 @@ pub(crate) fn box_stats(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatL
 }
 
 /// The stats as the Units guide shows them (section 10.15): a grid of
-/// name and value, one line per stat.
+/// name and value, one line per stat. The line the pointer is on shows its
+/// stat's card to the right of the grid, its top level with the line
+/// (R18.9).
 pub(crate) fn stats(ui: &mut Ui, id_salt: &str, kind: UnitKind, techs: &[Tech]) {
-    Grid::new(id_salt)
+    const ROW_GAP: f32 = 2.0;
+    // Each line's stat with its top and bottom.
+    let mut lines: Vec<(Stat, egui::Rangef)> = Vec::new();
+    let grid = Grid::new(id_salt)
         .num_columns(3)
-        .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, 2.0))
+        .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, ROW_GAP))
         .show(ui, |ui| {
             for line in stat_lines(kind, techs, 1) {
-                ui.label(small_muted(line.name));
-                ui.label(line.value);
+                let name = ui.label(small_muted(line.name)).rect;
+                let value = ui.label(line.value).rect;
                 match line.base {
                     Some(base) => ui.label(small_muted(base)),
                     None => ui.label(""),
                 };
                 ui.end_row();
+                lines.push((line.stat, name.union(value).y_range()));
             }
-        });
+        })
+        .response
+        .rect;
+    // A line reaches half way to its neighbours, so that the card does not
+    // flicker as the pointer crosses from one line to the next.
+    let pointed = lines.into_iter().find(|(_, rows)| {
+        let line = Rect::from_x_y_ranges(grid.x_range(), rows.expand(ROW_GAP / 2.0));
+        ui.rect_contains_pointer(line)
+    });
+    if let Some((stat, rows)) = pointed {
+        let at = egui::pos2(grid.right() + 2.0 * ITEM_SPACING_POINTS, rows.min);
+        stat_card(ui.ctx(), Align2::LEFT_TOP, at, stat);
+    }
 }
 
 /// The pack's damage dealt and kills, last round and whole match (UN15): a
