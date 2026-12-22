@@ -48,7 +48,7 @@ The first unticked box of [todo.md](todo.md).
 | Feedback | The three forms' look and F8 on screen have not been seen; a Send behind a proxy reads "Could not send it"; the deploy workflow has no secrets yet, so it only checks | (2026-12-22) | [log](log/2026-12-22-0610-package-60-feedback-forms-and-upload.md) |
 | Units guide | The guide's and the shop stat block's look on screen have not been seen; AC72 is a playtest check | (2026-12-12) | [log](log/2026-12-12-0020-units-guide.md) |
 | Larger battles | A free-for-all of four people seen on one Windows machine (A137); round robin screens not seen; the four-machine review (AC81), budgets 11 to 13 on the reference machine and Windows runs are not done (`final-review.md` section G) | (2026-12-13) | [log](log/2026-12-13-0415-package-44-harness-bench-golden.md) |
-| Cards | Not on screen, no effects (packages 66 to 71) | (2026-12-22) | [log](log/2026-12-22-0950-package-65-card-base.md) |
+| Cards | Only the offer shows, no effects (packages 66-71) | (2026-12-22) | [log](log/2026-12-22-1805-package-71-card-offer-panel.md) |
 | Licence | None chosen | (2026-12-11) | `DEVELOPING.md`, "Licence" |
 
 ## Open questions
