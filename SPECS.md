@@ -4970,7 +4970,7 @@ Her answer to Q438 (A201): a guided match against the AI.
   The settings file keeps `tutorial_seen` (section 18.11), set by "Not now", by finishing the tutorial and by leaving it.
 - **R18.21 It is a real match.** The tutorial is a match against the AI on the duel layout with the settings a lobby against the AI starts with (section 4.4), no walls, no draft, the build timer at No limit, and a fixed `match_id`, a constant of `game`.
   The AI's plan of round 1 is then the same every time on one game version; later rounds differ with the battles, whose seeds take the player's nonce (R7.10), so no step's text or condition depends on what the opponent fields.
-  Once the AI has difficulty levels (the AI builder's first stage, in a pull request of its own), the tutorial's opponent is Easy.
+  The tutorial's opponent is Easy (section 8.12), the AI seat's level being set by `game` and not by a lobby.
   Nothing in `sim`, `session` or the protocol knows the match is a tutorial: every rule holds, the match file is written, and it replays as any match.
 - **R18.22 The coach.** A panel 320 points wide in the upper left corner of the arena view, over the field and under the info box, with: "Tutorial · step k of n"; the step's text, at most three lines; "Skip step" and "Leave tutorial".
   The control or area the step is about carries a highlight, an outline 2 points wide in the focus ring colour drawn 3 points outside it, which with reduced motion off fades between full and half opacity once a second.
@@ -5026,7 +5026,7 @@ Her answer to Q438 (A201): a guided match against the AI.
 ### 18.12 Acceptance criteria
 
 Their mark is "Fourth", the fourth milestone.
-AC100 to AC105 belong to the AI builder's first stage, in its own pull request.
+AC100 to AC105 belong to the AI's levels (section 19).
 
 | # | Mark | Criterion | Covers |
 | --- | --- | --- | --- |
@@ -5052,29 +5052,45 @@ Package 60 needs the service address from treemom before it can be finished.
 
 | # | Package | Crate | Sections to read | Needs | Tier |
 | --- | --- | --- | --- | --- | --- |
-| 54 | The Build screen after Lock in; the round mark removed; the Pack names and Timer alert settings and the alert | `ui`, `settings` | 10.1, 10.4, 10.5, 10.9, 12.10, 12.11, 18.1, 18.5 (R18.6, R18.8), 18.7, 18.11 | none | Standard |
-| 55 | The Echo as one unit; Chaff Bay; the harness's suites; the balance measurement of both, with a page for treemom where a number misses its target | `sim`, `ai`, `ui`, `harness`, `bench` | 6.5, 7.2, 8.7, 9.3, 12.1 to 12.3, 12.7, 13.5, 13.8, 17.1, 18.2, 18.3 | none | Deep |
-| 56 | Selling a tech and taking back a level | `session`, `ui` | 8.9, 10.5, 12.10, 18.4 | 54 | Standard |
-| 57 | The tech line above packs | `ui` | 10.5, 18.5 (R18.7) | 54 | Standard |
-| 58 | Stat cards in the info box and the Units guide | `ui` | 10.5, 10.15, 18.6 | 56 | Light |
+| 54 | The Build screen after Lock in; the round mark out of the info box; the Timer alert setting, the top bar's warning and the alert | `ui`, `settings` | 10.1, 10.4, 10.5, 10.9, 12.10, 12.11, 18.1, 18.7, 18.11 | none | Standard |
+| 55 | The Echo as one unit; Chaff Bay; the harness's suites; the AI's counter table run again (section 12.16); the balance measurement of both, with a page for treemom where a number misses its target | `sim`, `ai`, `ui`, `harness`, `bench` | 6.5, 7.2, 8.7, 8.12, 9.3, 12.1 to 12.3, 12.7, 12.16, 13.5, 13.8, 17.1, 18.2, 18.3 | none | Deep |
+| 56 | Selling a tech and taking back a level | `session`, `ui` | 8.9, 10.5, 12.10, 18.4 | none | Standard |
+| 57 | The pack's label: the round mark out, the level line, the tech line, the Pack names setting | `ui`, `settings` | 10.5, 10.9, 12.11, 18.5, 18.11 | none | Standard |
+| 58 | Stat cards in the info box and the Units guide | `ui` | 10.5, 10.15, 18.6 | none | Light |
 | 59 | Statistics: Spending, spent this round, the measure switch | `session`, `ui` | 8.8, 10.7, 10.8, 18.8 | none | Standard |
 | 60 | Feedback: the three forms, format 2, Send, the repaired GitHub button, the service's program and its fetch script, the README | `protocol`, `gamelog`, `game`, `ui`, `harness`, `server/` | 7.11, 10.14, 13.2, 13.10, 18.9 | none | Deep |
-| 61 | The tutorial; the patch notes and the milestone's review | `game`, `ui`, `settings`, repository | 10.2, 10.5 to 10.8, 18.10, 18.12 | 54, 55, 56, 57, 58 | Deep |
+| 61 | The tutorial and its setting | `game`, `ui`, `settings` | 8.12, 10.2, 10.5 to 10.8, 18.10, 18.11 | 54, 58 | Deep |
 
-Packages 54, 55, 59 and 60 run side by side; then 56 and 57; then 58; then 61.
-The draft plan's edits and their Undo live in `session`, which is where package 56 adds its two.
-So that the packages do not meet in one file:
+**Depth and waves.** Seven packages, 54 to 60, need nothing of each other and run side by side; package 61 follows packages 54 and 58, so the longest chain is two packages.
+Package 61 needs package 54 for the Build screen its step 6 leads into, and package 58 for the stat card its step 4 points at; it needs none of 55, 56, 57, 59 and 60, and starts when 54 and 58 have merged.
+The longest single pieces are package 55, with its measurement and its possible page, and package 60, which cannot be finished before treemom gives the service address; neither holds another package up.
+Inside package 60 the service's program in `server/` and the game's side share only the request of R18.15 to R18.17, so two writers build them side by side.
+The milestone's review (the criteria of section 18.12 marked Playtest, and the final review's sections for the screens changed) is run with the release of 0.7.0, when all eight have merged; each package writes its own file in `patch-notes/`.
+
+**Why these need nothing of each other.**
+Package 56's right click and package 54's fading both read the flag the Build screen already holds for "the plan can be edited"; package 56 offers no sale when it is off, and adds its two draft edits and their Undo in `session`, where the draft plan's edits live.
+Package 58 changes the stat cells of the info box, package 56 its tiles and Level up, package 54 how the tiles are faded: three places of one file.
+Package 57 owns the whole label, so no other package draws in it.
+Package 59 reads what a locked plan cost, so a sale of package 56 never reaches it.
+
+So that the packages do not meet in one place:
 
 | Package | Owns |
 | --- | --- |
-| 54 | the Build screen's locked state in `build.rs`, `shop.rs`, `toolbar.rs` and `info_box.rs`; the round mark out of `field.rs`, `info_box.rs` and `texts.rs`; the label's level line in `field.rs`; the top bar's warning and the alert; the three settings keys |
-| 55 | the Echo's rows and the new tech's row in `data/`, the fourth kill effect, the spawn offsets; the suites of `harness`; in `ui` only the guide text and the pack's name |
-| 56 | the two draft edits and their Undo; in `info_box.rs`, after package 54 has merged, the tiles' and Level up's right click, `build.sell`, dot and card line |
-| 57 | the label's tech line in `field.rs`, after package 54 has merged |
-| 58 | the stat cells' cards in `info_box.rs`, after package 56 has merged; the Units guide's cards and group |
+| 54 | the Build screen's locked state in `build.rs`, `shop.rs`, `toolbar.rs` and, in `info_box.rs`, how tiles and Level up are faded and the round mark's removal; the top bar's warning and the alert; the key `timer_alert` and its row on the settings screen |
+| 55 | the Echo's rows and the new tech's row in `data/`, the fourth kill effect, the spawn offsets, the counter table's numbers; the suites of `harness`; in `ui` only the guide text and the pack's name |
+| 56 | the two draft edits and their Undo; in `info_box.rs` the tiles' and Level up's right click, `build.sell`, dot and card line |
+| 57 | the label in `field.rs`: the round mark's removal, the level line, the tech line, the name; the key `pack_names` and its row on the settings screen |
+| 58 | the stat cells' cards in `info_box.rs`; the Units guide's cards and group |
 | 59 | the Round result and Game over charts |
 | 60 | the Feedback screen, the feedback file, the upload client, `server/` |
-| 61 | the coach, the main menu's button and offer, Game over's tutorial line |
+| 61 | the coach, the main menu's button and offer, Game over's tutorial line; the key `tutorial_seen` |
+
+Where two packages must add to one file, each adds at a place of its own and never at the file's end, since two additions at one place conflict:
+a package's tests of the Build screen go in a test file of its own beside `build/tests.rs`;
+its texts go in the `texts!` block next to the texts of the part they belong to;
+its settings key goes in the order of section 18.11.
+Of two packages that still meet, the second to merge merges `main` first.
 
 ## 19. The AI's difficulty levels
 
