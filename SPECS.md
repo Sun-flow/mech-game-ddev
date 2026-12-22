@@ -2374,10 +2374,10 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
        The effect text of a level 1 is the tech's text of section 12.3; that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1, in the same words, as "Attack range +20.".
        A click, or Enter, buys the next level; a tile the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
        - **Bought this round (A195).** A tile of an own pack with a level bought this build phase carries a small dot in the success colour in its upper right corner, and while planning its card ends with the line "Bought this round. Right click to refund: +N gold", N being what the refund gives back (R8.25).
-         A right click on the tile sells that level; with nothing to sell it does nothing.
-         A tile faded for want of gold sells all the same, and shows the dot unfaded and the line: fading speaks of buying only (P56.2).
-         The tile of every own pack of the kind carries the dot and sells, since a tech belongs to the kind; another player's pack shows neither (P56.3).
-         After Lock in the dot stays and the line and the sale are gone (P56.1).
+         A right click on the tile refunds that level; with nothing to refund it does nothing.
+         A tile faded for want of gold gives the refund all the same, and shows the dot unfaded and the line: fading speaks of buying only (P56.2).
+         The tile of every own pack of the kind carries the dot and refunds, since a tech belongs to the kind; another player's pack shows neither (P56.3).
+         After Lock in the dot stays and the line and the refund are gone (P56.1).
          The dot is a mark of its own shape on the tile, and while planning the card's line says it in words, so the colour is not its only sign (R11.4).
   - **Icons.** One per stat, drawn by `ui` in the text colour: HP a heart, damage a blade, range a dashed circle with a dot, attacks per second three bars of rising length, move speed an arrow, armour a shield, projectile speed a dot with two short lines trailing it, minimum range a dashed circle crossed out, splash radius a burst, barrier radius a ring, barrier HP a ring with a bar.
     DPS has letters in place of an icon, as item 3 says.
@@ -2407,7 +2407,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   What changes is only that no edit can be made: no purchase, sale, move, rotation, undo, tech, level or lock; nothing is grabbed.
   - **What only shows** works as while planning: the shop's stat block for the item under the pointer or with focus; selecting any pack, by click, drag box or `build.next_pack` and `build.previous_pack`, and reading its info box; a tech tile's card; the gains of a level while Level up is hovered or focused; the range circles of the selected and the hovered pack; focus lines; the marks above a pack, the level-up arrow among them; the Units guide; the grid, by its button and by `build.toggle_grid`; the camera and chat (Q130).
   - **Controls that edit.** Each shop item, each tech tile that could buy a level, Level up, Refund and Sell in the info box, the Sell button over the field, and Undo, Rotate and Refund, is drawn as a control that cannot be used (section 10.1), keeps its place, its tooltip and its stop in the Tab order, and can be focused.
-    That holds whatever the control would be while planning, so Undo with nothing to undo, and Rotate and Sell with no pack of this round selected, are stops too and say "Locked in" (P54.5).
+    That holds whatever the control would be while planning, so Undo with nothing to undo, and Rotate and Refund with no pack of this round selected, are stops too and say "Locked in" (P54.5).
     A click or Enter on one changes nothing and shows "Locked in" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
     A tech tile's card shows its cost and effect as while planning, without a second reason.
     A tile that buys nothing while planning either, one of a tech with no further level or of another player's pack, is drawn as while planning, and a click on it shows nothing (P54.1).
@@ -2473,7 +2473,7 @@ A drag of either button moves the camera (section 10.12) and is never a click; d
   During a drag with the left button held it counts wherever the cursor is, as the drag itself does.
   `build.rotate` itself turns grabbed and dragged packs too, as it did before.
   With nothing grabbed or dragged a middle click does nothing.
-- A right click over the info box keeps its meaning there: it sells on a tile or on Level up, and does nothing to the selection.
+- A right click over the info box keeps its meaning there: it refunds on a tile or on Level up, and does nothing to the selection.
   Over the shop, the toolbar and the tutorial's panel (section 10.17) neither click does anything.
 - A drag of packs with the left button held ends when the left button is let go, whatever other button was pressed or let go meanwhile; so does a left drag that places grabbed packs.
   When the window loses the keyboard focus during a drag with the left button held, the drag is dropped and nothing moves, since the release may never be seen.
@@ -3593,7 +3593,7 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `camera.reset_rotation` | End; none | Build, Battle, Result |
 | `build.rotate` | R; none | Build |
 | `build.refund` | Z; none (Q159) | Build; on a focused tile or Level up of the info box it refunds that purchase (section 10.5). A settings file that names it `build.sell`, as it was called until package 71, is read as naming it |
-| `build.sell_pack` | X; none (P71.6) | Build: it sells the selected pack, or presses the Sell button over the field (section 20.10) |
+| `build.sell_pack` | X; none (P71.6) | Build: it sells the selected pack, or presses the Sell button over the field (section 20.10). It is newer than settings files players have: one that does not name it and gives its default key to another action leaves it unbound |
 | `build.undo` | Ctrl+Z; none | Build |
 | `build.toggle_grid` | G; none | Build, also after Lock in |
 | `build.next_pack`, `build.previous_pack` | . and ,; none | Build, also after Lock in |
@@ -3632,7 +3632,7 @@ Space and the arrow keys also hold default bindings, and W, A, S and D also move
   They are not fixed keys: they can be bound to actions like any key, and a binding of them fires where no focused control uses them.
 - Shift is a modifier with fixed meanings and is never part of a binding: with the arrow keys moving packs it makes the step 1; with `build.next_pack` and `build.previous_pack` it adds to the selection; with a click or a drag box it adds to the selection.
   A binding fires whether or not Shift is held.
-- Mouse: the left button buys from the shop, selects, drags and grabs; a left drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click places what is grabbed (section 10.5; A123); in battle the left button selects a unit and keeps its card shown (section 10.6; A124); the middle button and the right button drag the camera (A123, in place of Q172's "the right button has no use"); on the Build field a right click, with no drag, clears the selection or puts grabbed packs back, and a middle click turns the packs that are grabbed or dragged (section 10.5; brief B0.23); a right click on a tile or on Level up of the Build screen's info box sells what was bought there this build phase (section 10.5; A195); the wheel scrolls the panel, list or chart under the cursor and zooms the camera over open arena (section 10.12; A123).
+- Mouse: the left button buys from the shop, selects, drags and grabs; a left drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click places what is grabbed (section 10.5; A123); in battle the left button selects a unit and keeps its card shown (section 10.6; A124); the middle button and the right button drag the camera (A123, in place of Q172's "the right button has no use"); on the Build field a right click, with no drag, clears the selection or puts grabbed packs back, and a middle click turns the packs that are grabbed or dragged (section 10.5; brief B0.23); a right click on a tile or on Level up of the Build screen's info box refunds what was bought there this build phase (section 10.5; A195); the wheel scrolls the panel, list or chart under the cursor and zooms the camera over open arena (section 10.12; A123).
 
 How a key press is matched: a binding fires when its key goes down with exactly the Ctrl and Alt state the binding names.
 Bindings with Ctrl or Alt whose action is active in the current state are matched before the interface sees the key (section 5.4), so Ctrl+Enter locks in and does not activate the focused control.
@@ -6462,7 +6462,9 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   - Prices are the player's own (R20.16): on the shop's items and in its stat block, on Level up and on the tiles; an item's stat block shows the stats after cards of a pack as it would arrive, so at level 2 with Elite held.
   - The info box and the labels show a pack at the level the plan leaves it, a level given by the card taken included.
   - The outline and tint of a pack that can be moved show on the packs of this round and on those of earlier rounds the draft has moved, not on every pack that a move left could still move, so the round's own packs stay told apart.
-  - A move or a turn of more earlier packs than there are moves left is refused with "Not enough moves left this round"; a sale with no sell left with "No sell left this round".
+  - A move or a turn of more earlier packs than there are moves left is refused with "Not enough moves left this round"; with no move left at all the packs of earlier rounds stay where they are, as before the cards, and nothing is said (P69.2).
+    A sale with no sell left is refused with "No sell left this round", and so is giving up a card whose sells were made.
+  - The info box has a tile for a tech Cross-Training allows for the pack's kind, after the kind's own techs, and the pack's label shows the tech once it is owned.
   - A drag box still selects the packs of this round only.
 - **Refund and Sell.** The info box of a pack, a tech or a level bought this round has "Refund · N" where it had Sell, with what was paid, and `build.sell` becomes `build.refund`.
   Dragging a pack bought this round back onto the shop refunds it too.
@@ -6476,6 +6478,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   - Only one thing takes the next click on a pack: pressing the button drops a card's wait for a pack, a card that starts to wait for one releases the button, and so does buying a pack, which becomes the selection.
   - While the button is pressed nothing is selected or dragged, a click elsewhere does nothing, and the hint line says "Sell: click a pack to sell it for the gold above it · Esc or X: stop".
   - The order of Tab is the field, the Sell button over it, then the info box; in the box Level up, Refund, Sell, then the tiles.
+    A pack refunded or sold from the box takes the box with it, and the focus goes to the field.
   - A pack dragged onto the shop is refunded when the button of the mouse is let go there, and until then the shop says "Refund · N"; of several packs those bought this round are refunded and the others stay where they were.
 - **Moves and beacons.** With a move left, a pack of an earlier round can be grabbed and turned as one of this round; with a beacon, the button "Beacon" in the top bar starts drawing: a click sets the circle, a second the bend, a third the end, and Escape drops the last point.
   A first click on one of the player's packs sets the circle's centre, where the line starts, on the centre of that pack; one on open ground sets it there.
@@ -6523,7 +6526,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   - The bar keeps the focus while its list is open, and moving the focus away closes it; so do a second click on the bar and choosing.
     The value to be chosen is marked by its background, the current one by a tick, and the pointer moves that mark as Up and Down do, which go round at the ends.
   - A mode that cannot be chosen now (section 16.5) is in the list in muted text; Up and Down step over it and a click on it does nothing.
-  - Left and Right change the value while the list is open too, and it stays open.
+  - Left and Right change the value while the list is open too, and it stays open with the new value marked.
   - The heading of the fold names Reinforcement cards when they are off, as it names every other setting changed.
 - **Units guide (section 10.15).** The guide's header has two buttons, "Units" and "Cards". The page "Cards" lists every card by category with its text, cost and first round.
   Our readings (P71.17):
