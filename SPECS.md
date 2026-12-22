@@ -441,7 +441,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   The third milestone adds the rolls of Toxin and Incendiary Rounds (R8.8; A152) and the Seeder's pick of the unit its canister is fired at (R17.17 in section 8.5; A159).
   The Seeder's pick uses a next value whole, not a chance roll: index = (next value) % (the number of units to pick from).
   The fading interception adds the roll of an Interceptor's shot at a rocket (R8.7; A186).
-  Elusive adds to the Evasion roll, which becomes the Scout's dodge (R21.8; A216), and draws in one new place: when a melee blow is aimed at a Scout whose owner has it.
+  Elusive adds to the Evasion roll, which becomes the Scout's dodge (R21.8; A216), and draws in one new place: when a melee blow is aimed at a Scout whose owner has it and that has a stack and no shroud.
   All arithmetic below wraps at 64 bits.
 - **R6.23 Seeding.** The generator is seeded from the 64-bit round seed (rule R7.9) with SplitMix64: set z to the seed; four times, do `z += 0x9E3779B97F4A7C15`, then `x = z`, `x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9`, `x = (x ^ (x >> 27)) * 0x94D049BB133111EB`, and output `x ^ (x >> 31)`.
   The four outputs are `s0`, `s1`, `s2`, `s3`.
@@ -1162,7 +1162,7 @@ Geometry follows section 6.2 exactly.
   A canister is created for that unit (R17.18).
   With Twin Launch, if C holds another unit, a second is picked the same way from C without the first, and a second canister is created for it.
   A Seeder's attack damages nothing, so sub-steps 2 to 4 of R8.11 do not apply to it.
-  This is the second use of the generator after the Evasion roll (R6.22), and the status rolls of R8.8 are the third.
+  This is the second use of the generator after the Scout's dodge (R6.22), and the status rolls of R8.8 are the third.
   C is made when the list of attackers is made, with the rest of that list, so a unit of C that has died earlier in the step can still be picked, and its canister lands where it lies, as a projectile is still created for a target that has died (sub-step 4).
   An `Attacked` event (R6.6) is emitted for each canister, with the unit picked as its target.
 - **R21.7 Elusive's stacks (A216; treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% increased dodge chance. at 7 stacks, become *shrouded*", "cannot gain elusive while shrouded").** Each unit has `elusive` and `shrouded` (`u8` each), 0 at the start of a battle.
@@ -1228,7 +1228,7 @@ Geometry follows section 6.2 exactly.
          A dodge is not a hit: it uses no `pierce_left` and leaves `damage` as it is.
     4. **Move on.** If it still exists: `pos` = b and `travel_left` decreases by m.
        If `travel_left` is now 0 or less, its flight is over.
-       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll, no poison and no burn.
+       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no dodge (R21.8), no poison and no burn.
        Then the projectile is removed.
        A shot without splash that hits nothing does nothing.
        A projectile stopped by a wall (1) or absorbed by a barrier (2) does not burst.
@@ -2727,7 +2727,7 @@ Every other tech has one level.
 | 13 | `fortify` | Fortify | stat | Dragoon | Maximum HP +250 and armour +15. |
 | 14 | `fortress_mode` | Fortress Mode | stat | Shield | Barrier HP +1,500; move speed becomes 0. |
 | 15 | `pierce` | Pierce | behaviour | Ranger | Each shot can pass through two more units (R8.8). |
-| 16 | `evasion` | Evasion | behaviour | Scout | 25% chance to dodge each projectile that would hit it directly (R8.8). |
+| 16 | `evasion` | Evasion | behaviour | Scout | 25% chance to dodge each projectile that would hit it directly (R21.8). |
 | 17 | `cleave` | Cleave | behaviour | Bruiser | Its splash damage ignores armour (the main target still uses armour). |
 | 18 | `slow_shells` | Slow Shells | behaviour | Artillery, Echo | Every unit its shell hits, directly or by splash, is slowed for 60 ticks (R8.5). |
 | 19 | `overwhelm` | Overwhelm | behaviour | Chaff | Damage +3 for each other living Chaff of the same owner within 50, counting at most 6. |
