@@ -2,99 +2,165 @@
 //!
 //! The AI is a player whose round plans are produced by code instead of a
 //! person (UN12). [`plan_round`] produces its [`RoundPlan`] for one build
-//! phase, by the rules R8.31 to R8.34: its own generator for the round
-//! (R8.31), levels for the packs that can level (R17.10), then techs
-//! (R8.32), then up to 3 packs chosen by the random or
-//! the counter-picking builder (R8.33), each placed by R8.34. The plan goes
-//! through `sim`'s validation (R8.22) like any other player's.
+//! phase at one of the levels of R19.1: Easy, Medium or Hard, or by the
+//! random builder that tests and the harness keep. The plan goes through
+//! `sim`'s validation (R8.22) like any other player's.
+//!
+//! | Level | Before the packs | Packs | Placement | After the packs |
+//! | --- | --- | --- | --- | --- |
+//! | Random builder | levels (R17.10), techs (R8.32) | R8.33 | R8.34, not rotated | nothing |
+//! | Easy | levels, techs (R19.20) | R19.18, R19.19 | R19.12: R8.34, wide | nothing |
+//! | Medium | the anchor (R19.13) | R19.17, R19.18 | R19.15, R19.14 | R19.21 |
+//! | Hard | the anchor, saving (R19.19) | R19.17, R19.18 | R19.15, R19.14 | R19.21 |
 //!
 //! The crate reads no clock and no random source of its own (R5.3): every
 //! random choice comes from the round's generator, seeded from the match ID,
-//! the round and the AI's slot, so a replay of the match file gives the same
-//! plans. It keeps no state between calls: what the counter-picking builder
-//! needs to know about the last round that counted is passed in as a
-//! [`LastRound`], which `session` keeps between rounds.
+//! the round and the AI's slot, and is drawn in the order the rules are
+//! written (R19.4), so a replay of the match file gives the same plans. It
+//! keeps no state between calls: what a level reads of its opponent (R19.5)
+//! is passed in as an [`Opponent`], which [`Opponent::of_round`] reads from
+//! the match state.
 //!
 //! | Module | Holds |
 //! | --- | --- |
 //! | `draws` | The round's generator and "pick one of n at random" (R8.31) |
-//! | `levels` | Buying levels, before the techs (R17.10) |
-//! | `techs` | Buying techs (R8.32) |
-//! | `packs` | Buying packs, and the random builder (R8.33) |
-//! | `counter` | The counter-picking builder's shares and category (R8.33) |
-//! | `army` | What the AI knows of the last round that counted (R8.33) |
-//! | `placement` | Where a pack goes (R8.34) |
+//! | `levels` | Buying pack levels before the techs (R17.10, R19.20) |
+//! | `techs` | Buying techs before the packs (R8.32) |
+//! | `packs` | Buying packs at each level (R8.33, R19.18, R19.19) |
+//! | `category` | The categories' shares and Easy's choice (R8.33, R19.18) |
+//! | `score` | A kind's score and the order by it (R19.17) |
+//! | `opponent` | The opponent an AI reads (R19.5, R19.6, R19.8) |
+//! | `field` | Across and depth, the anchor, rows and flanks (R19.7 to R19.15) |
+//! | `placement` | R8.34, for the random builder and Easy (R19.12) |
+//! | `upgrades` | Levels and techs after the packs (R19.21) |
 
 #![forbid(unsafe_code)]
 #![deny(clippy::float_arithmetic)]
 #![warn(missing_docs)]
 
-mod army;
-mod counter;
+mod category;
 mod draws;
+mod field;
 mod levels;
+mod opponent;
 mod packs;
 mod placement;
+mod score;
 mod techs;
+#[cfg(test)]
+mod testing;
+mod upgrades;
 
-pub use army::CategoryCounts;
-pub use army::LastRound;
-pub use army::opposing_army;
-pub use army::won_by_another_team;
 pub use draws::Draws;
+pub use opponent::Opponent;
+pub use opponent::OpponentPack;
+pub use opponent::Positions;
 pub use placement::find_position;
 
 use protocol::hash::MatchId;
-use protocol::message::AiBuilder;
+use protocol::message::AiLevel;
 use sim::Slot;
-use sim::rules::{MatchState, PlannedTech, RoundPlan};
+use sim::rules::{MatchState, OwnedTech, PlannedPack, PlannedTech, PlayerState, RoundPlan};
 
 use crate::levels::buy_levels;
-use crate::packs::buy_packs;
+use crate::packs::{buy_packs_at_random, buy_packs_by_score, buy_packs_easy, hard_saves};
 use crate::techs::buy_techs;
+use crate::upgrades::buy_upgrades;
 
-/// R8.31 to R8.34: the plan of the AI in `slot` for the build phase of the
+/// Section 8.12: the plan of the AI in `slot` for the build phase of the
 /// round the match state is in (`state.round`, after `sim`'s `begin_round`
-/// has granted the round's gold), made by `builder`.
+/// has granted the round's gold), at `level`.
 ///
-/// `last_round` is what the counter-picking builder knows of the last round
-/// that counted; the random builder ignores it. The plan passes `sim`'s
-/// `validate_plan` for `slot` against `state`. A slot without a player gets
-/// the empty plan.
+/// `opponent` is what the AI reads of the opponent it is about to fight
+/// (R19.5); Easy and the random builder read none of it (R19.6), and Medium
+/// reads no pack level and no tech. The plan passes `sim`'s `validate_plan`
+/// for `slot` against `state`. A slot without a player gets the empty plan.
 pub fn plan_round(
     state: &MatchState,
     match_id: &MatchId,
     slot: Slot,
-    builder: AiBuilder,
-    last_round: &LastRound,
+    level: AiLevel,
+    opponent: &Opponent,
 ) -> RoundPlan {
     let Some(player) = state.player(slot) else {
         return RoundPlan::default();
     };
     let mut draws = Draws::for_round(match_id, state.round, slot);
-    let levels = buy_levels(player, &mut draws);
+    match level {
+        AiLevel::Random | AiLevel::Easy => {
+            plan_with_upgrades_first(state, player, level, &mut draws)
+        }
+        AiLevel::Medium | AiLevel::Hard => {
+            plan_with_packs_first(state, player, level, opponent, &mut draws)
+        }
+    }
+}
+
+/// The random builder and Easy: levels (R17.10, R19.20), then techs
+/// (R8.32), then packs with the gold left.
+fn plan_with_upgrades_first(
+    state: &MatchState,
+    player: &PlayerState,
+    level: AiLevel,
+    draws: &mut Draws,
+) -> RoundPlan {
+    let levels = buy_levels(player, draws);
     // The gold left after the levels is the G of R8.32.
     let gold_after_levels = player.gold.saturating_sub(levels.spent);
-    let techs = buy_techs(player, gold_after_levels, &mut draws);
+    let techs = buy_techs(player, gold_after_levels, draws);
     let gold_after_techs = gold_after_levels.saturating_sub(techs.spent);
-    let packs = buy_packs(
-        state,
-        player,
-        builder,
-        last_round,
-        gold_after_techs,
-        &mut draws,
-    );
+    let packs = if level == AiLevel::Easy {
+        buy_packs_easy(state, player, gold_after_techs, draws)
+    } else {
+        buy_packs_at_random(state, player, gold_after_techs, draws)
+    };
     RoundPlan {
         packs,
-        techs: techs
-            .techs
-            .iter()
-            .map(|owned| PlannedTech {
-                kind: owned.kind as u8,
-                tech: owned.tech as u8,
-            })
-            .collect(),
+        techs: planned_techs(&techs.techs),
         levels: levels.levels,
     }
+}
+
+/// Medium and Hard: Hard's saving (R19.19), the packs (R19.18), then levels
+/// and techs with the gold left (R19.21).
+fn plan_with_packs_first(
+    state: &MatchState,
+    player: &PlayerState,
+    level: AiLevel,
+    opponent: &Opponent,
+    draws: &mut Draws,
+) -> RoundPlan {
+    // R19.19: "it buys nothing this round", and R19.21: "A round in which
+    // Hard saves buys none."
+    if level == AiLevel::Hard && hard_saves(state, player, opponent) {
+        return RoundPlan::default();
+    }
+    let packs = buy_packs_by_score(state, player, level, opponent, draws);
+    let upgrades = buy_upgrades(player, &packs, player.gold.saturating_sub(cost_of(&packs)));
+    RoundPlan {
+        packs,
+        techs: planned_techs(&upgrades.techs),
+        levels: upgrades.levels,
+    }
+}
+
+/// The summed cost of the packs of a plan.
+fn cost_of(packs: &[PlannedPack]) -> u32 {
+    packs
+        .iter()
+        .filter_map(PlannedPack::kind)
+        .fold(0, |cost, kind| {
+            cost.saturating_add(sim::data::pack(kind).cost)
+        })
+}
+
+/// Techs as a plan carries them.
+fn planned_techs(techs: &[OwnedTech]) -> Vec<PlannedTech> {
+    techs
+        .iter()
+        .map(|owned| PlannedTech {
+            kind: owned.kind as u8,
+            tech: owned.tech as u8,
+        })
+        .collect()
 }

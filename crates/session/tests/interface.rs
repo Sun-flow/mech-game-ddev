@@ -12,7 +12,7 @@ mod support;
 use net::{ConnectError, ConnectionId, HostError, TransportEvent};
 use protocol::event::{JoinFailure, LpChange, PhaseName};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchFile, MatchOutcome, OutReason};
-use protocol::message::{AiBuilder, BattleSpeed, LobbyState, MatchSettings, Seat, SeatKind};
+use protocol::message::{AiLevel, BattleSpeed, LobbyState, MatchSettings, Seat, SeatKind};
 use protocol::report::ReportDigest;
 use protocol::{CloseCode, GameEvent, Invite, MatchId, MismatchReport, PathKind, StateDigest};
 use session::draft::{DraftEdit, DraftPlan, EditRefusal};
@@ -79,13 +79,13 @@ fn lobby_state() -> LobbyState {
         settings: MatchSettings {
             walls: 0,
             draft_ban: false,
-            ai_builder: AiBuilder::Random,
             ..MatchSettings::online_start()
         },
         seats: vec![
             Seat {
                 slot: 0,
                 kind: SeatKind::Person,
+                level: AiLevel::Random,
                 name: "Player 1".to_string(),
                 colour: 1,
                 ready: false,
@@ -93,6 +93,7 @@ fn lobby_state() -> LobbyState {
             Seat {
                 slot: 1,
                 kind: SeatKind::Empty,
+                level: AiLevel::Random,
                 name: String::new(),
                 colour: 0,
                 ready: false,
@@ -274,7 +275,6 @@ fn every_command() -> Vec<(Command, &'static str)> {
             Command::SetMatchSettings(MatchSettings {
                 walls: 6,
                 draft_ban: true,
-                ai_builder: AiBuilder::CounterPicking,
                 ..MatchSettings::online_start()
             }),
             "10.3 Match settings",
@@ -286,6 +286,13 @@ fn every_command() -> Vec<(Command, &'static str)> {
             "16.4 an AI in an empty seat",
         ),
         (Command::RemoveAi { slot: Slot(1) }, "16.4 the AI taken out"),
+        (
+            Command::SetAiLevel {
+                slot: Slot(1),
+                level: AiLevel::Hard,
+            },
+            "10.3 an AI seat's level",
+        ),
         (Command::ToggleBan(UnitKind::Sniper), "10.4 toggle a ban"),
         (Command::ConfirmBans, "10.4 Confirm bans"),
         (Command::Draft(DraftEdit::Undo), "10.5 the draft plan"),
@@ -316,7 +323,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
 #[test]
 fn sections_4_1_and_10_every_player_action_is_a_command() {
     let commands = every_command();
-    assert_eq!(commands.len(), 26);
+    assert_eq!(commands.len(), 27);
     for (command, _named_in) in &commands {
         match command {
             Command::Host { .. }
@@ -333,6 +340,7 @@ fn sections_4_1_and_10_every_player_action_is_a_command() {
             | Command::StartMatch
             | Command::AddAi { .. }
             | Command::RemoveAi { .. }
+            | Command::SetAiLevel { .. }
             | Command::ToggleBan(_)
             | Command::ConfirmBans
             | Command::Draft(_)
@@ -1191,14 +1199,14 @@ fn the_online_part_of_the_view_when_there_is_a_network() {
 }
 
 /// Section 13.5: `mech-harness play --builder A --builder B` plays "an
-/// offline match between two AI players", A for slot 0 and B for slot 1,
-/// "the one case where two seats have different builders".
+/// offline match between two AI players", slot 0 at level A and slot 1 at
+/// level B (R19.1).
 #[test]
 fn section_13_5_a_match_between_two_ai_seats_can_be_started() {
-    let _start: fn(&mut Session, [AiBuilder; 2]) -> Result<(), Refusal> =
+    let _start: fn(&mut Session, [AiLevel; 2]) -> Result<(), Refusal> =
         Session::start_ai_only_match;
-    let builders = [AiBuilder::Random, AiBuilder::CounterPicking];
-    assert_ne!(builders[0], builders[1]);
+    let levels = [AiLevel::Easy, AiLevel::Hard];
+    assert_ne!(levels[0], levels[1]);
 }
 
 // ---------------------------------------------------------------------------

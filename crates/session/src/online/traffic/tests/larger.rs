@@ -237,7 +237,6 @@ fn r16_9_ai_seats_fill_the_lobby_and_stay_ready() {
         Command::SetMatchSettings(MatchSettings {
             walls: 0,
             draft_ban: true,
-            ai_builder: AiBuilder::CounterPicking,
             ..MatchSettings::online_start()
         }),
     );
@@ -335,7 +334,7 @@ fn r16_9_every_client_works_out_the_ai_seats_plans_and_the_rounds_are_verified()
                 );
             }
         }
-        // The AI seats did plan: each bought something in round 1 (R8.33).
+        // The AI seats did plan: each bought something in round 1 (section 8.12).
         let first = &file.rounds[0];
         for plan in first.plans.iter().filter(|plan| plan.slot >= 2) {
             let bought = protocol::plan::decode_round_plan(&plan.plan).expect("a valid plan");
@@ -383,7 +382,6 @@ fn r16_10_the_ban_vote_bans_4_kinds_on_every_client() {
         Command::SetMatchSettings(MatchSettings {
             walls: 0,
             draft_ban: true,
-            ai_builder: AiBuilder::Random,
             ..MatchSettings::online_start()
         }),
     );

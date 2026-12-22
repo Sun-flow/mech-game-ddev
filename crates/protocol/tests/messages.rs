@@ -11,15 +11,15 @@ use protocol::envelope::{
 };
 use protocol::hash::{Commitment, MatchId, Nonce, StateDigest};
 use protocol::message::{
-    AiBuilder, BattleSpeed, Chat, Commit, Continue, Digest, ForeignRefuse, Gone, GoneReason, Hello,
+    AiLevel, BattleSpeed, Chat, Commit, Continue, Digest, ForeignRefuse, Gone, GoneReason, Hello,
     Leave, Lobby, LobbyState, MatchSettings, Message, MessageType, Phase, PhaseKind, Ping, Pong,
     Refuse, RefuseReason, Rematch, Reveal, Seat, SeatKind, SetColour, SetName, SetReady, Speed,
     Start, Surrender, Welcome, decode_foreign_refuse, decode_message, encode_message,
 };
 
-/// A whole message of protocol version 5 with a hand-written payload.
+/// A whole message of protocol version 6 with a hand-written payload.
 fn raw_message(message_type: u8, payload: &[u8]) -> Vec<u8> {
-    let mut bytes = header_bytes(5, message_type, payload.len());
+    let mut bytes = header_bytes(6, message_type, payload.len());
     bytes.extend_from_slice(payload);
     bytes
 }
@@ -30,13 +30,13 @@ fn two_seat_lobby() -> LobbyState {
         settings: MatchSettings {
             walls: 6,
             draft_ban: true,
-            ai_builder: AiBuilder::CounterPicking,
             ..MatchSettings::online_start()
         },
         seats: vec![
             Seat {
                 slot: 0,
                 kind: SeatKind::Person,
+                level: AiLevel::Random,
                 name: "Player 1".to_string(),
                 colour: 3,
                 ready: true,
@@ -44,6 +44,7 @@ fn two_seat_lobby() -> LobbyState {
             Seat {
                 slot: 1,
                 kind: SeatKind::Empty,
+                level: AiLevel::Random,
                 name: String::new(),
                 colour: 0,
                 ready: false,
@@ -174,7 +175,7 @@ fn message_types_and_header_types_agree() {
         );
         let bytes = encode_message(&message);
         assert_eq!(bytes[6], number, "{message:?}");
-        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x05, 0x00]);
+        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x06, 0x00]);
         assert_eq!(bytes[7], 0);
         let payload_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
         assert_eq!(payload_len as usize, bytes.len() - HEADER_LEN);
@@ -205,8 +206,15 @@ fn field_choice_numbers_convert_both_ways() {
     assert_eq!(RefuseReason::from_number(5), None);
     assert_eq!(SeatKind::from_number(2), Some(SeatKind::Empty));
     assert_eq!(SeatKind::from_number(3), None);
-    assert_eq!(AiBuilder::from_number(1), Some(AiBuilder::CounterPicking));
-    assert_eq!(AiBuilder::from_number(2), None);
+    // R19.1: 0 the random builder, 1 Easy, 2 Medium, 3 Hard; 4 is reserved
+    // and refused.
+    assert_eq!(AiLevel::from_number(0), Some(AiLevel::Random));
+    assert_eq!(AiLevel::from_number(1), Some(AiLevel::Easy));
+    assert_eq!(AiLevel::from_number(2), Some(AiLevel::Medium));
+    assert_eq!(AiLevel::from_number(3), Some(AiLevel::Hard));
+    assert_eq!(AiLevel::from_number(4), None);
+    assert_eq!(AiLevel::from_number(255), None);
+    assert_eq!(AiLevel::Hard.number(), 3);
     assert_eq!(PhaseKind::from_number(3), Some(PhaseKind::Replay));
     assert_eq!(PhaseKind::from_number(0), None);
     assert_eq!(GoneReason::from_number(4), Some(GoneReason::ProtocolError));
@@ -237,7 +245,7 @@ fn ping_bytes() {
     assert_eq!(
         bytes,
         vec![
-            0x4D, 0x47, 0x44, 0x31, 0x05, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
+            0x4D, 0x47, 0x44, 0x31, 0x06, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
         ]
     );
 }
@@ -261,11 +269,13 @@ fn lobby_bytes() {
         from: 0,
         lobby: two_seat_lobby(),
     }));
-    let mut payload = vec![0, 0, 6, 1, 1];
+    // R19.3: no `ai_builder` after `draft_ban`, and each seat's `level`
+    // after its `kind`.
+    let mut payload = vec![0, 0, 6, 1];
     payload.extend_from_slice(&STARTING_SETTINGS_BYTES);
-    payload.extend_from_slice(&[2, 0, 0, 8]);
+    payload.extend_from_slice(&[2, 0, 0, 0, 8]);
     payload.extend_from_slice(b"Player 1");
-    payload.extend_from_slice(&[3, 1, 1, 2, 0, 0, 0]);
+    payload.extend_from_slice(&[3, 1, 1, 2, 0, 0, 0, 0]);
     assert_eq!(bytes, raw_message(4, &payload));
 }
 
@@ -278,11 +288,11 @@ fn start_bytes_put_the_match_id_before_the_lobby() {
     }));
     let mut payload = vec![0];
     payload.extend_from_slice(&[0xA5; 16]);
-    payload.extend_from_slice(&[0, 6, 1, 1]);
+    payload.extend_from_slice(&[0, 6, 1]);
     payload.extend_from_slice(&STARTING_SETTINGS_BYTES);
-    payload.extend_from_slice(&[2, 0, 0, 8]);
+    payload.extend_from_slice(&[2, 0, 0, 0, 8]);
     payload.extend_from_slice(b"Player 1");
-    payload.extend_from_slice(&[3, 1, 1, 2, 0, 0, 0]);
+    payload.extend_from_slice(&[3, 1, 1, 2, 0, 0, 0, 0]);
     assert_eq!(bytes, raw_message(7, &payload));
 }
 
@@ -355,14 +365,13 @@ fn small_message_bytes() {
                     settings: MatchSettings {
                         walls: 0,
                         draft_ban: false,
-                        ai_builder: AiBuilder::Random,
                         ..MatchSettings::online_start()
                     },
                     seats: vec![],
                 },
             }),
             2,
-            [&[0, 1, 0, 0, 0, 0][..], &STARTING_SETTINGS_BYTES, &[0]].concat(),
+            [&[0, 1, 0, 0, 0][..], &STARTING_SETTINGS_BYTES, &[0]].concat(),
         ),
         (
             Message::SetColour(SetColour { from: 1, colour: 5 }),
@@ -459,7 +468,7 @@ fn r7_3_fewer_bytes_than_the_header_is_truncated() {
 
 #[test]
 fn r7_3_fewer_bytes_than_the_header_says_is_truncated() {
-    let mut bytes = header_bytes(5, 18, 3);
+    let mut bytes = header_bytes(6, 18, 3);
     bytes.extend_from_slice(&[1, 0xAC]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::Truncated));
 }
@@ -513,12 +522,12 @@ fn r7_3_unknown_type() {
 
 #[test]
 fn r7_3_length_over_the_limit() {
-    let mut bytes = header_bytes(5, 14, MAX_PAYLOAD_LEN + 1);
+    let mut bytes = header_bytes(6, 14, MAX_PAYLOAD_LEN + 1);
     bytes.extend_from_slice(&[0, 0]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::TooLong));
 
     let huge = encode_header(Header {
-        version: 5,
+        version: 6,
         message_type: 14,
         payload_len: u32::MAX,
     });
@@ -629,18 +638,33 @@ fn r7_3_choice_numbers_the_field_does_not_allow() {
         (20, vec![1, 0]),
         (20, vec![1, 3]),
         (20, vec![1, 8]),
-        // A lobby whose ai_builder is 2.
-        (
-            4,
-            [&[0, 0, 0, 0, 2][..], &STARTING_SETTINGS_BYTES, &[0]].concat(),
-        ),
         // A lobby whose seat kind is 3.
         (
             4,
             [
-                &[0, 0, 0, 0, 0][..],
+                &[0, 0, 0, 0][..],
                 &STARTING_SETTINGS_BYTES,
-                &[1, 0, 3, 0, 0, 0],
+                &[1, 0, 3, 0, 0, 0, 0],
+            ]
+            .concat(),
+        ),
+        // R19.3: a lobby whose AI seat has the reserved level 4, and one
+        // with level 9.
+        (
+            4,
+            [
+                &[0, 0, 0, 0][..],
+                &STARTING_SETTINGS_BYTES,
+                &[1, 0, 1, 4, 1, b'A', 1, 1],
+            ]
+            .concat(),
+        ),
+        (
+            4,
+            [
+                &[0, 0, 0, 0][..],
+                &STARTING_SETTINGS_BYTES,
+                &[1, 0, 1, 9, 1, b'A', 1, 1],
             ]
             .concat(),
         ),
@@ -809,20 +833,74 @@ fn section_16_5_digest_board_is_0_to_4() {
     }
 }
 
-/// Section 4.4 (A142, A151, A190): protocol version 5; a client of version
-/// 4, 3, 2 or 1 is refused with close code 2, whatever its message.
+/// Section 4.4 (A142, A151, A190, R19.3): protocol version 6; a client of
+/// version 5, 4, 3, 2 or 1 is refused with close code 2, whatever its
+/// message.
 #[test]
-fn section_4_4_protocol_version_5_refuses_versions_4_3_2_and_1() {
-    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 5);
+fn section_4_4_protocol_version_6_refuses_versions_5_4_3_2_and_1() {
+    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 6);
     for message in one_of_each() {
         let mut bytes = encode_message(&message);
-        assert_eq!(&bytes[4..6], &[0x05, 0x00], "{message:?}");
-        for older in [4, 3, 2, 1] {
+        assert_eq!(&bytes[4..6], &[0x06, 0x00], "{message:?}");
+        for older in [5, 4, 3, 2, 1] {
             bytes[4] = older;
             let error = decode_message(&bytes);
             let found = u16::from(older);
             assert_eq!(error, Err(DecodeError::Version { found }), "{message:?}");
             assert_eq!(error.unwrap_err().close_code().number(), 2);
+        }
+    }
+}
+
+/// R19.3: "1 to 3 for an AI seat, 0 for a person or an empty seat; any
+/// other value, 4 included, is a protocol error", in every message that
+/// carries the seats.
+#[test]
+fn r19_3_a_seats_level_is_1_to_3_for_an_ai_and_0_for_any_other_seat() {
+    let with_seat_1 = |kind: SeatKind, level: AiLevel| {
+        let mut lobby = two_seat_lobby();
+        lobby.seats[1] = Seat {
+            slot: 1,
+            kind,
+            level,
+            name: if kind == SeatKind::Empty { "" } else { "Anvil" }.to_string(),
+            colour: if kind == SeatKind::Empty { 0 } else { 4 },
+            ready: kind == SeatKind::Ai,
+        };
+        lobby
+    };
+    let in_each = |lobby: LobbyState| {
+        [
+            lobby_message(lobby.clone()),
+            Message::Welcome(Welcome {
+                from: 0,
+                your_slot: 1,
+                lobby: lobby.clone(),
+            }),
+            Message::Start(Start {
+                from: 0,
+                match_id: MatchId([0; 16]),
+                lobby,
+            }),
+        ]
+    };
+    for level in [AiLevel::Easy, AiLevel::Medium, AiLevel::Hard] {
+        for message in in_each(with_seat_1(SeatKind::Ai, level)) {
+            assert_round_trips(&message);
+        }
+        for kind in [SeatKind::Person, SeatKind::Empty] {
+            for message in in_each(with_seat_1(kind, level)) {
+                assert_out_of_range(&message);
+            }
+        }
+    }
+    // The random builder is offered by no lobby.
+    for message in in_each(with_seat_1(SeatKind::Ai, AiLevel::Random)) {
+        assert_out_of_range(&message);
+    }
+    for kind in [SeatKind::Person, SeatKind::Empty] {
+        for message in in_each(with_seat_1(kind, AiLevel::Random)) {
+            assert_round_trips(&message);
         }
     }
 }
@@ -843,6 +921,7 @@ fn lobby_seat_colour_is_1_to_8_and_0_for_an_empty_seat() {
 
     let mut lobby = two_seat_lobby();
     lobby.seats[1].kind = SeatKind::Ai;
+    lobby.seats[1].level = AiLevel::Medium;
     lobby.seats[1].name = "AI".to_string();
     lobby.seats[1].colour = 8;
     let message = lobby_message(lobby);
@@ -876,6 +955,7 @@ fn lobby_seats_are_in_slot_order_one_per_slot() {
         .map(|slot| Seat {
             slot,
             kind: SeatKind::Empty,
+            level: AiLevel::Random,
             name: String::new(),
             colour: 0,
             ready: false,
@@ -1034,6 +1114,7 @@ fn r7_3_seat_names_over_24_characters_are_refused() {
     lobby.seats[1] = Seat {
         slot: 1,
         kind: SeatKind::Ai,
+        level: AiLevel::Medium,
         name: "y".repeat(25),
         colour: 4,
         ready: true,
@@ -1105,7 +1186,7 @@ fn section_7_3_the_same_message_is_a_version_error_to_decode_message() {
 fn section_7_3_foreign_refuse_is_none_for_anything_else() {
     // This client's own version.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(5, 1, "0.3.0")),
+        decode_foreign_refuse(&foreign_refuse_bytes(6, 1, "0.3.0")),
         None
     );
     // Another type.

@@ -2,7 +2,7 @@
 //! (SPECS.md sections 5.1 and 5.4).
 
 use protocol::Message;
-use protocol::message::{AiBuilder, MatchSettings};
+use protocol::message::{AiLevel, MatchSettings};
 use sim::LayoutId;
 
 use crate::command::{Command, CommandOwner, Refusal};
@@ -92,29 +92,29 @@ impl Session {
 
     /// Section 13.5, `mech-harness play`: starts an offline match between
     /// two AI players on the `duel` layout, walls random, without draft/ban,
-    /// with `builders[0]` in slot 0 and `builders[1]` in slot 1: "the one
-    /// case where two seats have different builders". No person plays, so
+    /// with slot 0 at the level `levels[0]` and slot 1 at `levels[1]`. No
+    /// person plays, so
     /// no command follows; the caller drives [`Session::update`] until the
     /// match is decided or it has seen enough rounds. The view's local slot
     /// is 0, as in a replay. Refused unless the session is at the main menu.
-    pub fn start_ai_only_match(&mut self, builders: [AiBuilder; 2]) -> Result<(), Refusal> {
-        self.start_ai_only_match_on(LayoutId::Duel, builders)
+    pub fn start_ai_only_match(&mut self, levels: [AiLevel; 2]) -> Result<(), Refusal> {
+        self.start_ai_only_match_on(LayoutId::Duel, levels)
     }
 
     /// Section 16.9, `mech-harness play --layout`: the same on `layout`,
     /// `duel`, `ffa-4` or `rr-8`: "Every seat of the layout is an AI ... the
     /// seats with an even slot use A and those with an odd slot B", which
-    /// are `builders[0]` and `builders[1]`. "Walls are random among those
+    /// are the levels `levels[0]` and `levels[1]`. "Walls are random among those
     /// the layout allows (R16.1), and everything else is as section 13.5
     /// says." Refused unless the session is at the main menu, and for the
     /// test layout, which no match is played on.
     pub fn start_ai_only_match_on(
         &mut self,
         layout: LayoutId,
-        builders: [AiBuilder; 2],
+        levels: [AiLevel; 2],
     ) -> Result<(), Refusal> {
         let starting_gold = MatchSettings::against_ai_start().starting_gold;
-        self.start_ai_only_match_with(layout, builders, starting_gold)
+        self.start_ai_only_match_with(layout, levels, starting_gold)
     }
 
     /// Section 13.5, `mech-harness play --starting-gold`: the same with the
@@ -123,10 +123,10 @@ impl Session {
     pub fn start_ai_only_match_with(
         &mut self,
         layout: LayoutId,
-        builders: [AiBuilder; 2],
+        levels: [AiLevel; 2],
         starting_gold: u16,
     ) -> Result<(), Refusal> {
-        match_flow::start_ai_only_match(self, layout, builders, starting_gold)
+        match_flow::start_ai_only_match(self, layout, levels, starting_gold)
     }
 
     /// Section 5.4, step 1: an edit of the local player's draft plan. It is

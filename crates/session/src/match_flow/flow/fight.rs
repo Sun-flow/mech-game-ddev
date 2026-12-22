@@ -8,11 +8,10 @@
 //! | `fight/result.rs` | The Result screen: its 10 s, `Continue`, and what its end leads to |
 //! | `fight/phases.rs` | The host's `Phase` after a battle: which follows, and how it is entered |
 
-use ai::LastRound;
 use protocol::event::{EventKind, LpChange, PhaseName, PlayerCount, PointsChange};
 use protocol::hash::{battle_digest, digest_due};
 use protocol::match_file::{AttemptStatus, FileEndReason, MatchOutcome};
-use protocol::message::{self as wire, SeatKind};
+use protocol::message::{self as wire};
 use protocol::{EventContext, GameEvent, Message, Nonce, StateDigest};
 use sim::rules::{MatchDecision, apply_round_result, match_decision, record_statistics};
 use sim::{
@@ -325,7 +324,6 @@ fn count_round(
             change.after = player.lp;
         }
     }
-    remember_for_ai_seats(players, boards);
     let round = state.round;
     // R16.3: a free-for-all is decided on points, won or drawn.
     let (decision, draw_reason) = if scores_points {
@@ -345,24 +343,6 @@ fn count_round(
             round,
         )),
         MatchDecision::Draw => Some(match_end(MatchOutcome::Draw, None, draw_reason, round)),
-    }
-}
-
-/// R8.33: what a counter-picking AI knows of the last round that counted:
-/// the battle it fought in. In a round robin that is its own board, "a
-/// copy's included" (section 16.3); an AI with no board this round keeps
-/// what it knew.
-fn remember_for_ai_seats(players: &mut [Player], boards: &[Board]) {
-    for player in players {
-        if player.kind != SeatKind::Ai {
-            continue;
-        }
-        let own = boards.iter().find(|board| board.is_fought_by(player.slot));
-        if let Some(board) = own
-            && let Some(end) = &board.end
-        {
-            player.last_round = LastRound::of_battle(&board.battle, &end.result, player.team);
-        }
     }
 }
 

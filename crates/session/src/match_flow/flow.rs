@@ -18,7 +18,7 @@
 use protocol::envelope::FROM_HOST;
 use protocol::event::PairingBoard;
 use protocol::match_file::{AttemptStatus, OutReason};
-use protocol::message::{self as wire, AiBuilder, PhaseKind};
+use protocol::message::{self as wire, AiLevel, PhaseKind};
 use protocol::{MatchId, Message};
 use sim::{LayoutId, MatchState, Slot};
 
@@ -41,6 +41,7 @@ pub use self::points::points_decision;
 pub use self::points::points_gained;
 pub use self::points::scores_points;
 pub use self::round_boards::Fought;
+pub use self::round_boards::ai_opponent;
 pub use self::round_boards::attempt_digest;
 pub use self::round_boards::board_number;
 pub use self::round_boards::boards_of_round;
@@ -200,7 +201,7 @@ impl Flow {
 
     /// `Start` (section 7.3) on the client that owns the lobby: a fresh
     /// match ID of 16 random bytes, "followed at once by the first Phase".
-    fn start_match(&mut self, ctx: &mut Ctx<'_>, builders: Option<[AiBuilder; 2]>) {
+    fn start_match(&mut self, ctx: &mut Ctx<'_>) {
         let Stage::Lobby(lobby) = &self.stage else {
             return;
         };
@@ -219,17 +220,12 @@ impl Flow {
             attempt,
             phase,
         }));
-        self.begin_match(ctx, match_id, builders);
+        self.begin_match(ctx, match_id);
     }
 
     /// The match of the lobby the session is in begins, in its first phase.
     /// A lobby whose layout is not one of the game's stays as it is.
-    fn begin_match(
-        &mut self,
-        ctx: &mut Ctx<'_>,
-        match_id: MatchId,
-        builders: Option<[AiBuilder; 2]>,
-    ) {
+    fn begin_match(&mut self, ctx: &mut Ctx<'_>, match_id: MatchId) {
         let Stage::Lobby(lobby) = &self.stage else {
             return;
         };
@@ -242,7 +238,6 @@ impl Flow {
             lobby.local_slot,
             lobby.state.clone(),
             match_id,
-            builders,
         );
         if let Some(game) = begun {
             self.stage = Stage::Match(Box::new(game));
@@ -266,9 +261,16 @@ impl Flow {
             },
             Stage::Lobby(lobby) => {
                 match lobby.command(ctx, command)? {
-                    LobbyStep::Stay => {}
+                    // R19.2: the level the player last gave an AI seat is
+                    // the one a lobby opened later starts its AI seats at.
+                    // A joiner gives no seat a level, so joining keeps it.
+                    LobbyStep::Stay => {
+                        if lobby.paces() {
+                            self.remembered.ai_level = lobby.ai_level;
+                        }
+                    }
                     LobbyStep::Leave => self.stage = Stage::Menu,
-                    LobbyStep::Start => self.start_match(ctx, None),
+                    LobbyStep::Start => self.start_match(ctx),
                 }
                 Ok(())
             }
@@ -347,7 +349,7 @@ impl Flow {
                 if let Some(match_id) = lobby.starting
                     && asked == first_phase(&lobby.state)
                 {
-                    self.begin_match(ctx, match_id, None);
+                    self.begin_match(ctx, match_id);
                 }
             }
             _ => {}
@@ -395,22 +397,28 @@ pub(crate) fn command(session: &mut Session, command: Command) -> Result<(), Ref
 }
 
 /// Sections 13.5 and 16.9: starts a match on `layout` in which every seat
-/// is an AI, with no person in it: the seats with an even slot use
-/// `builders[0]` and those with an odd slot `builders[1]`, with the
+/// is an AI, with no person in it: the seats with an even slot play at
+/// `levels[0]` and those with an odd slot at `levels[1]`, with the
 /// Starting gold setting at `starting_gold`. Called by
 /// [`Session::start_ai_only_match_with`].
 pub(crate) fn start_ai_only_match(
     session: &mut Session,
     layout: LayoutId,
-    builders: [AiBuilder; 2],
+    levels: [AiLevel; 2],
     starting_gold: u16,
 ) -> Result<(), Refusal> {
+    // A seat of the random builder has level 0, which no `Lobby` or `Start`
+    // on the wire may carry (R19.3): such a match exists only where nobody
+    // listens, in a session with no network (section 4.3).
+    if !session.online.is_off() {
+        return Err(Refusal::NotNow);
+    }
     let (flow, mut ctx, _) = parts(session);
     if !matches!(flow.stage, Stage::Menu) || layout == LayoutId::Test8 {
         return Err(Refusal::NotNow);
     }
-    flow.stage = Stage::Lobby(Lobby::of_ai_seats(layout, builders, starting_gold));
-    flow.start_match(&mut ctx, Some(builders));
+    flow.stage = Stage::Lobby(Lobby::of_ai_seats(layout, levels, starting_gold));
+    flow.start_match(&mut ctx);
     Ok(())
 }
 

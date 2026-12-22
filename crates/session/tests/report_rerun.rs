@@ -20,7 +20,7 @@ use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat, MatchOutcome, NOBODY,
     OutReason, encode_match_file,
 };
-use protocol::message::{AiBuilder, SeatKind};
+use protocol::message::{AiLevel, SeatKind};
 use protocol::plan::encode_round_plan;
 use protocol::report::{EntityHash, ReportDigest};
 use protocol::{MatchFile, MatchId, Nonce, StateDigest};
@@ -140,7 +140,7 @@ fn duel_file(rounds: Vec<FileRound>) -> MatchFile {
                 team: slot,
                 kind: SeatKind::Person,
                 colour: slot + 1,
-                builder: AiBuilder::Random,
+                builder: AiLevel::Random,
                 name: String::new(),
             })
             .collect(),

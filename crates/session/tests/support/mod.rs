@@ -23,7 +23,7 @@ use protocol::hash::state_digest;
 use protocol::invite::parse_invite;
 use protocol::match_file::AttemptStatus;
 use protocol::message::{
-    self as wire, AiBuilder, LobbyState, MatchSettings, PhaseKind, Seat, SeatKind, decode_message,
+    self as wire, AiLevel, LobbyState, MatchSettings, PhaseKind, Seat, SeatKind, decode_message,
     encode_message,
 };
 use protocol::{
@@ -123,13 +123,12 @@ pub fn buy(kind: UnitKind) -> Command {
     Command::Draft(DraftEdit::Buy { kind })
 }
 
-/// The match settings most tests play with: no walls, no draft/ban, the
-/// random builder, and every other setting as an online lobby starts
+/// The match settings most tests play with: no walls, no draft/ban, and
+/// every other setting as an online lobby starts
 /// (section 4.4).
 pub const PLAIN: MatchSettings = MatchSettings {
     walls: 0,
     draft_ban: false,
-    ai_builder: AiBuilder::Random,
     ..MatchSettings::online_start()
 };
 
@@ -138,6 +137,7 @@ pub fn person_seat(slot: u8, name: &str, colour: u8, ready: bool) -> Seat {
     Seat {
         slot,
         kind: SeatKind::Person,
+        level: AiLevel::Random,
         name: name.to_string(),
         colour,
         ready,
@@ -150,6 +150,7 @@ pub fn ai_seat(slot: u8, name: &str, colour: u8) -> Seat {
     Seat {
         slot,
         kind: SeatKind::Ai,
+        level: AiLevel::Medium,
         name: name.to_string(),
         colour,
         ready: true,
@@ -161,6 +162,7 @@ pub fn empty_seat(slot: u8) -> Seat {
     Seat {
         slot,
         kind: SeatKind::Empty,
+        level: AiLevel::Random,
         name: String::new(),
         colour: 0,
         ready: false,

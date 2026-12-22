@@ -2091,6 +2091,7 @@ fn r7_6_a_joiner_gets_the_lowest_empty_slot_and_the_lowest_free_colour() {
         Seat {
             slot: 1,
             kind: SeatKind::Person,
+            level: protocol::message::AiLevel::Random,
             name: "NAME".to_string(),
             // The host holds entry 1.
             colour: 2,

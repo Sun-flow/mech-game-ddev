@@ -1,0 +1,139 @@
+//! The AI's roles and counter table against `SPECS.md` (sections 12.15 and
+//! 12.16, rules R19.10 and R19.16): the test reads the spec's two tables and
+//! compares every row with `sim`'s data.
+
+use std::fs;
+use std::path::PathBuf;
+
+use sim::UnitKind;
+use sim::data::{Role, counter, is_fast, is_long_range, role};
+
+/// The text of the section of `SPECS.md` whose heading line is `heading`, up
+/// to the next heading.
+fn section(heading: &str) -> String {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../SPECS.md");
+    // A Windows checkout may end its lines with a carriage return and a line
+    // feed; the headings and rows are looked for with line feeds alone.
+    let spec = fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"))
+        .replace("\r\n", "\n");
+    let start = spec
+        .find(&format!("\n{heading}\n"))
+        .unwrap_or_else(|| panic!("no heading {heading:?}"));
+    let body = &spec[start + heading.len() + 2..];
+    let end = body.find("\n#").unwrap_or(body.len());
+    body[..end].to_string()
+}
+
+/// The cells of every table row of `text`, the header and the rule under it
+/// left out.
+fn table_rows(text: &str) -> Vec<Vec<String>> {
+    text.lines()
+        .filter(|line| line.starts_with('|'))
+        .map(|line| {
+            line.trim()
+                .trim_matches('|')
+                .split('|')
+                .map(|cell| cell.trim().to_string())
+                .collect::<Vec<String>>()
+        })
+        .skip(2)
+        .collect()
+}
+
+/// The kind the spec writes as `name`, as "Striker" or "Chaff".
+fn kind_named(name: &str) -> UnitKind {
+    UnitKind::ALL
+        .into_iter()
+        .find(|kind| kind.name() == name.to_lowercase())
+        .unwrap_or_else(|| panic!("no kind named {name:?}"))
+}
+
+/// The kinds of a sentence of the form "... kinds are A, B and C.".
+fn kinds_of_sentence(text: &str, start: &str) -> Vec<UnitKind> {
+    let line = text
+        .lines()
+        .find(|line| line.starts_with(start))
+        .unwrap_or_else(|| panic!("no line starting {start:?}"));
+    line[start.len()..]
+        .trim_end_matches('.')
+        .replace(" and ", ", ")
+        .split(", ")
+        .map(kind_named)
+        .collect()
+}
+
+fn role_named(name: &str) -> Role {
+    match name {
+        "Screen" => Role::Screen,
+        "Front" => Role::Front,
+        "Support" => Role::Support,
+        "Line" => Role::Line,
+        "Back" => Role::Back,
+        other => panic!("no role named {other:?}"),
+    }
+}
+
+#[test]
+fn every_kind_has_the_role_and_row_depth_of_section_12_15() {
+    let rows = table_rows(&section("### 12.15 The AI's roles"));
+    assert_eq!(rows.len(), 5, "{rows:?}");
+    let mut seen = Vec::new();
+    for row in &rows {
+        let wanted = role_named(&row[0]);
+        let depth: i32 = row[2].parse().expect("a row depth");
+        assert_eq!(wanted.row_depth(), depth, "{wanted:?}");
+        for name in row[1].split(", ") {
+            let kind = kind_named(name);
+            assert_eq!(role(kind), wanted, "{kind:?}");
+            seen.push(kind);
+        }
+    }
+    seen.sort();
+    assert_eq!(seen, UnitKind::ALL, "every kind has one role");
+}
+
+#[test]
+fn the_fast_and_the_long_range_kinds_are_those_of_section_12_15() {
+    let text = section("### 12.15 The AI's roles");
+    let fast = kinds_of_sentence(&text, "The **fast** kinds are ");
+    let long_range = kinds_of_sentence(&text, "The **long-range** kinds are ");
+    assert_eq!(fast.len(), 3);
+    assert_eq!(long_range.len(), 5);
+    for kind in UnitKind::ALL {
+        assert_eq!(is_fast(kind), fast.contains(&kind), "{kind:?}");
+        assert_eq!(is_long_range(kind), long_range.contains(&kind), "{kind:?}");
+    }
+}
+
+#[test]
+fn every_number_of_the_counter_table_is_that_of_section_12_16() {
+    let rows = table_rows(&section("### 12.16 The AI's counter table"));
+    assert_eq!(rows.len(), UnitKind::COUNT, "{rows:?}");
+    for (row, kind) in rows.iter().zip(UnitKind::ALL) {
+        assert_eq!(
+            kind_named(&row[0]),
+            kind,
+            "the rows are in the order of 12.1"
+        );
+        assert_eq!(row.len(), UnitKind::COUNT + 1, "{row:?}");
+        for (cell, against) in row[1..].iter().zip(UnitKind::ALL) {
+            let wanted: i8 = cell.trim_start_matches('+').parse().expect("a number");
+            assert_eq!(
+                counter(kind, against),
+                wanted,
+                "{kind:?} against {against:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn r19_16_every_number_is_from_minus_2_to_2_and_0_against_itself() {
+    for kind in UnitKind::ALL {
+        assert_eq!(counter(kind, kind), 0, "{kind:?}");
+        for against in UnitKind::ALL {
+            assert!((-2..=2).contains(&counter(kind, against)));
+        }
+    }
+}

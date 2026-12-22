@@ -10,7 +10,7 @@ use protocol::envelope::{Header, encode_header};
 use protocol::match_file::{
     FileEndReason, FilePlacing, FileRound, FileSeat, MatchOutcome, NOBODY, encode_match_file,
 };
-use protocol::message::{AiBuilder, SeatKind};
+use protocol::message::{AiLevel, SeatKind};
 use protocol::{EventKind, MatchFile, MatchId};
 use ui::frame::{
     LocalTime, ReplayMode, ReplayName, ReplayPlayers, ReplayResult, ReplaySummary, ReplaysMessage,
@@ -27,7 +27,7 @@ fn seat(slot: u8, kind: SeatKind, name: &str) -> FileSeat {
         team: slot,
         kind,
         colour: slot + 1,
-        builder: AiBuilder::Random,
+        builder: AiLevel::Random,
         name: name.to_string(),
     }
 }

@@ -11,6 +11,7 @@
 mod balance;
 mod compare;
 mod feedback;
+mod ladder;
 mod play;
 mod replay;
 mod report_match;
@@ -38,9 +39,12 @@ usage:
   mech-harness scenario NAME               run a golden scenario and print its digests
   mech-harness scenario --list             print the names of the golden scenarios
   mech-harness play --seed N --rounds R --builder A --builder B --out FILE [--layout L]
-      [--starting-gold G]                  play a match of AI players (A and B: random or
-                                           counter; L: duel, ffa-4 or rr-8; G: 0, 100 or
-                                           200) and write its match file
+      [--starting-gold G]                  play a match of AI players (A and B: random,
+                                           easy, medium or hard; L: duel, ffa-4 or rr-8;
+                                           G: 0, 100 or 200) and write its match file
+  mech-harness ladder [--seeds N]          play duels between every two of random, easy,
+                                           medium and hard, N seeds each (100 unless
+                                           given), and print the table of who won
   mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]
                                            run a balance suite (matrix, techs, mixes or a
                                            JSON file) of headless battles and print its tables
@@ -68,6 +72,7 @@ fn main() -> ExitCode {
             "feedback" => feedback::feedback_command(rest),
             "scenario" => scenario_command(rest),
             "play" => play::play_command(rest),
+            "ladder" => ladder::ladder_command(rest),
             "balance" => balance::balance_command(rest),
             _ => usage(),
         },
@@ -90,7 +95,8 @@ fn fail(message: &str) -> u8 {
 }
 
 /// The options of a command line as (option, value) pairs, in order, for
-/// the commands whose options each take one value (`play`, `balance`);
+/// the commands whose options each take one value (`play`, `ladder`,
+/// `balance`);
 /// `None` when the last option has no value.
 fn option_pairs(args: &[String]) -> Option<Vec<(&str, &str)>> {
     args.chunks(2)

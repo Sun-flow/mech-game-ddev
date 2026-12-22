@@ -30,7 +30,7 @@ fn played(name: &str, seed: u64, rounds: u32) -> String {
         "--rounds",
         &rounds.to_string(),
         "--builder",
-        "counter",
+        "easy",
         "--builder",
         "random",
         "--starting-gold",

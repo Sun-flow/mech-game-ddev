@@ -2,8 +2,8 @@
 
 use super::UnitKind;
 
-/// The category of a kind, which the counter-picking builder of R8.33 and the
-/// interface read.
+/// The category of a kind (R8.33), which the AI's buying (R19.17, R19.18)
+/// and the interface read.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Category {
     /// Sentinel, Bruiser, Dragoon.
