@@ -47,6 +47,7 @@ Every stage: tests first, from the spec (CQ2, CQ3, CQ4, CQ5, CQ6); the spec lead
 - [ ] The ground-effect kind and ground effects, `SPECS.md` 17.9 (UN26)
 - [ ] The AI's difficulty levels, `SPECS.md` section 19 (UN27)
 - [ ] Reinforcement cards, `SPECS.md` section 20 (UN31 to UN36, UI27, UI28)
+- [ ] New techs, `SPECS.md` sections 21.1 to 21.6 (UN37, UI29), and the Summoner, sections 21.7 to 21.12 (UN38 to UN40, UI30)
 - [ ] Levels and experience, tech levels and starting gold, `SPECS.md` 17.5 to 17.7 (UN22, UN23)
 - [ ] The info box and the targets shown before battle, `SPECS.md` 17.10, and the Health bars setting, `SPECS.md` 12.11 (UI16, UI17, UI18)
 - [ ] A pack's level in its label and as its units' outline in battle, and the level-up arrow, `SPECS.md` 10.5, 10.6 and 12.9 (UI19)

@@ -129,6 +129,10 @@ The decision note maps every row to its item.
 | UN34 | Cards for drops, prices, gold, experience, techs, packs per round, moving and recalling packs, and beacons do what their rules say. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.5, 20.6, 20.8; a test per card |
 | UN35 | Cards that change units in battle (kind upgrades, army-wide cards, variants and their statuses) do what their rules say, on every platform alike and within the budgets. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.7, 20.9; AC123, AC125, AC128 |
 | UN36 | The AI takes cards, and its plans with them pass validation. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.11; AC127 |
+| UN37 | Seven new techs: the Berserker's Final Stand, Undying and Retribution, the Scout's Elusive, the Bruiser's Toxic Skin and Bulk Up, and Regeneration for four kinds, each doing what its rule says on every platform alike. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.1 to 21.6; AC129 to AC137 |
+| UN38 | The Summoner, a sixteenth kind of tier 3 that does not attack and summons a Thrall every 7 seconds; its stat techs and its level apply to its Thralls. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.7, 21.8, 21.12; AC139, AC140, AC144 |
+| UN39 | The Summoner's techs Necromancy, Acidic Retribution, Healing Spawns and Soul Link do what their rules say. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.9 to 21.11; AC141 to AC144 |
+| UN40 | The AI buys, places and counters the Summoner, and the harness measures it and the new techs. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.6, 21.12; AC138, AC145, AC146 |
 
 ## UI. Screens and interface
 
@@ -165,6 +169,8 @@ Layout and controls are specified from the wireframes in `design/wireframes/` on
 | UI26 | Playtest 3: a tutorial, a guided match against the AI, teaches buying, placing, reading a pack, locking in, techs and levels. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.10; a person new to the game plays it |
 | UI27 | Reinforcement cards: the Build screen shows the offer as an overlay, lets the player take a card, make its choice and skip, by keyboard or mouse, and shows what was chosen after Lock in. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.10; AC126; treemom reviews the mockups |
 | UI28 | Every player's held cards can be read on the Build, Battle and Round result screens, the statistics count card spending, and the Units guide lists the cards. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.10; AC126 |
+| UI29 | The states the new techs give (intangible, reviving, haste, shrouded, bulked up) each have a mark that does not rely on colour and a line on the unit card, and the Units guide lists the techs. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.6; AC138 |
+| UI30 | The Summoner can be bought, banned and read on every screen that shows kinds, the Draft/ban screen shows sixteen cards, and a Thrall and an acid ground have their own looks. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.12; AC145; treemom reviews the mockup |
 
 ## CA. Camera
 

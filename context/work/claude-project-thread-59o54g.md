@@ -1,10 +1,10 @@
 # Spec the new techs and the Summoner
 
 - Branch: `claude/project-thread-59o54g`. PR: not opened yet.
-- State: claimed; treemom's list of 2026-12-22 (seven techs for existing kinds, Regeneration for four kinds, a sixteenth kind, the Summoner, with five techs) is being written as `SPECS.md` section 21 with a build plan.
-- Next action: write section 21, the open questions and the decision page.
+- State: section 21 written on defaults (packages 73 to 79), with brief B0.22, the decision note, A215 and A216, Q455 to Q470 and the definition-of-done items UN37 to UN40, UI29, UI30.
+- Next action: the second reading, then the decision page for treemom; when she answers, record the answers and close out.
 - Sim: no (a spec only; its packages will change the simulation)
-- Numbers: A215 to A222, Q455 to Q474
+- Numbers: A215, A216, Q455 to Q470
 - Tried and ruled out: nothing yet
-- Waiting on treemom: nothing yet
+- Waiting on treemom: Q455 to Q470 (Q455 to Q461 first, for 0.7.0).
 - Last verified: `python3 context/check.py`, all checks passed, 2026-12-22
