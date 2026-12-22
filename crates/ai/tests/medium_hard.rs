@@ -67,8 +67,12 @@ fn r19_18_hard_buys_the_first_kind_of_the_order_into_its_row() {
     assert_eq!((d(2), d(3)), (5, 30));
     for id in 2..=9 {
         assert_eq!(
-            hard(&duel(1, 300), id).packs,
-            vec![planned_wide(UnitKind::Artillery, 1, 1_205 + d(id), 1_260)],
+            hard(&duel(1, 300), id),
+            RoundPlan {
+                packs: vec![planned_wide(UnitKind::Artillery, 1, 1_205 + d(id), 1_260)],
+                techs: vec![],
+                levels: vec![],
+            },
             "match {id}"
         );
     }

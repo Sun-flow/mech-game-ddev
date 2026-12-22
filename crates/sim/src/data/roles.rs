@@ -51,7 +51,7 @@ const LONG_RANGE: i32 = 250;
 pub fn row_depth(kind: UnitKind, range: Fx) -> i32 {
     match (unit_stats(kind).projectile, role(kind).row_depth()) {
         (None, Some(depth)) => depth,
-        _ => FRONT_DEPTH + (range.floor() - FRONT_RANGE) * 5 / 4,
+        _ => FRONT_DEPTH + ((range.floor() - FRONT_RANGE) * 5).div_euclid(4),
     }
 }
 
