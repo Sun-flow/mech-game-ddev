@@ -122,7 +122,7 @@ The decision note maps every row to its item.
 | UN27 | The AI's levels differ in what they read and do: Easy reads nothing of its opponent and places at random with its packs turned wide; Medium and Hard read the opponent they are about to fight as a person saw it, place in rows by role, flank, and buy by a counter table; the harness reports each level's win rate against the others. | brief B0.18; decision 2026-12-21-ai-builder-stage-1.md | `SPECS.md` section 19; a test per rule; `mech-harness ladder` |
 | UN28 | Playtest 3: an Echo pack is one unit, with a faster attack and stats sized for one unit. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.2; the data tables against the spec; the counter checks of `mech-harness balance` |
 | UN29 | Playtest 3: a Sentinel tech makes a Sentinel burst into Chaff when it dies, 5 of them and more the higher its maximum HP. | brief B0.20; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.3; a test per rule |
-| UN30 | Playtest 3: a tech level, and a pack's level, bought in this build phase can be sold again in it for what it cost, the prices of the other purchases worked out again. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.4; a test of the worked example |
+| UN30 | Playtest 3: a tech level, and a pack's level, bought in this build phase can be sold again in it for what it cost, the prices of the other purchases worked out again. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` R8.25 and 10.5; the tests of `session`'s `draft/plan/sell_tests.rs`, the worked example among them, and of `ui`'s `build/tests/sell_tests.rs` |
 
 ## UI. Screens and interface
 
