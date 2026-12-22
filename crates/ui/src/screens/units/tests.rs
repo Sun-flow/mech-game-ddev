@@ -151,7 +151,7 @@ fn section_10_15_the_details_of_the_echo() {
     for (name, value) in [
         ("HP", "1,800"),
         ("Damage", "280"),
-        ("Range", "280"),
+        ("Range", "200"),
         ("Attacks/s", "1.0"),
         ("Move speed", "75"),
         ("Splash radius", "25"),
@@ -159,9 +159,9 @@ fn section_10_15_the_details_of_the_echo() {
         assert!(has_stat_line(&harness, name), "{name}");
         assert!(shows(&harness, value), "{name} {value}");
     }
-    // Its damage and its range are both 280 (section 12.1), so the value
-    // stands twice.
-    assert_eq!(harness.query_all_by_label("280").count(), 2);
+    // Its damage is 280 and its range 200 (section 12.1), so the damage's
+    // value stands once.
+    assert_eq!(harness.query_all_by_label("280").count(), 1);
     assert!(
         !has_stat_line(&harness, "Minimum range"),
         "only where not 0"

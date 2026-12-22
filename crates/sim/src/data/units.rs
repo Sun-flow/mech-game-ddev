@@ -125,7 +125,7 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
     UnitStats {
         hp: whole(850),
         damage: whole(450),
-        range: whole(450),
+        range: whole(400),
         min_range: whole(150),
         attacks_per_second: Fx::from_decimal(2, 5),
         projectile: Some(ProjectileKind::Rocket),
@@ -185,7 +185,7 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
     UnitStats {
         hp: whole(900),
         damage: whole(180),
-        range: whole(150),
+        range: whole(120),
         min_range: whole(0),
         attacks_per_second: Fx::from_decimal(11, 20),
         projectile: Some(ProjectileKind::Bullet),
@@ -245,7 +245,7 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
     UnitStats {
         hp: whole(1_800),
         damage: whole(280),
-        range: whole(280),
+        range: whole(200),
         min_range: whole(0),
         attacks_per_second: Fx::from_decimal(1, 1),
         projectile: Some(ProjectileKind::Pulse),
@@ -310,15 +310,15 @@ mod tests {
             row(UnitKind::Ranger, 850, 185, 300, 0, (3, 4), Some(Laser), 500, 80, 10, 0, 0, 0, 0),
             row(UnitKind::Scout, 340, 80, 100, 0, (3, 2), Some(Bullet), 300, 190, 8, 0, 0, 0, 0),
             row(UnitKind::Bruiser, 1500, 160, 100, 0, (1, 1), None, 0, 90, 15, 25, 15, 0, 0),
-            row(UnitKind::Artillery, 850, 450, 450, 150, (2, 5), Some(Rocket), 300, 50, 15, 0, 45, 0, 0),
+            row(UnitKind::Artillery, 850, 450, 400, 150, (2, 5), Some(Rocket), 300, 50, 15, 0, 45, 0, 0),
             row(UnitKind::Chaff, 110, 30, 30, 0, (3, 2), None, 0, 150, 5, 0, 0, 0, 0),
             row(UnitKind::Sniper, 650, 800, 500, 150, (3, 10), Some(InstantShot), 0, 45, 10, 0, 0, 0, 0),
             row(UnitKind::Skirmisher, 90, 30, 160, 0, (2, 1), Some(Bullet), 350, 150, 5, 0, 0, 0, 0),
-            row(UnitKind::Dragoon, 900, 180, 150, 0, (11, 20), Some(Bullet), 350, 85, 15, 35, 0, 0, 0),
+            row(UnitKind::Dragoon, 900, 180, 120, 0, (11, 20), Some(Bullet), 350, 85, 15, 35, 0, 0, 0),
             row(UnitKind::Berserker, 1000, 135, 60, 0, (3, 2), None, 0, 130, 15, 15, 0, 0, 0),
             row(UnitKind::Shield, 1300, 60, 100, 0, (1, 2), None, 0, 55, 15, 40, 0, 80, 3500),
             row(UnitKind::Interceptor, 600, 120, 250, 0, (6, 5), Some(Bullet), 450, 100, 10, 0, 0, 0, 0),
-            row(UnitKind::Echo, 1800, 280, 280, 0, (1, 1), Some(Pulse), 250, 75, 12, 0, 25, 0, 0),
+            row(UnitKind::Echo, 1800, 280, 200, 0, (1, 1), Some(Pulse), 250, 75, 12, 0, 25, 0, 0),
             row(UnitKind::Seeder, 900, 0, 220, 0, (1, 4), Some(Canister), 250, 70, 12, 0, 40, 0, 0),
         ]
     }
@@ -517,8 +517,9 @@ mod tests {
         assert_eq!(stats.damage, whole(280));
         assert_eq!(stats.attacks_per_second, Fx::from_decimal(10, 10));
         assert_eq!(stats.splash_radius, whole(25));
-        // Unchanged: its range, speeds, radius and armour.
-        assert_eq!(stats.range, whole(280));
+        // Its range of section 12.1, 200 since A214.
+        assert_eq!(stats.range, whole(200));
+        // Unchanged: its speeds, radius and armour.
         assert_eq!(stats.projectile_speed, whole(250));
         assert_eq!(stats.move_speed, whole(75));
         assert_eq!(stats.radius, whole(12));

@@ -442,10 +442,10 @@ mod tests {
 
     #[test]
     fn r8_11_the_target_must_not_be_closer_than_the_minimum_range() {
-        // An Artillery's minimum range is 150 and its range 450.
+        // An Artillery's minimum range is 150 and its range 400.
         assert!(attacks(pair(UnitKind::Artillery, 150)));
-        assert!(attacks(pair(UnitKind::Artillery, 450)));
-        assert!(!attacks(pair(UnitKind::Artillery, 451)));
+        assert!(attacks(pair(UnitKind::Artillery, 400)));
+        assert!(!attacks(pair(UnitKind::Artillery, 401)));
         let mut too_close = pair(UnitKind::Artillery, 150);
         too_close.units[1].pos.x -= Fx::from_raw(1);
         assert!(!attacks(too_close));

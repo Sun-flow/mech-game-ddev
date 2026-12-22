@@ -2985,7 +2985,7 @@ fn a128_selected_and_hovered_packs_show_their_range_with_techs() {
         ranges(&harness),
         vec![
             (RANGERS, Fx::from_int(340), Fx::ZERO),
-            (id(1, 1), Fx::from_int(450), Fx::from_int(150)),
+            (id(1, 1), Fx::from_int(400), Fx::from_int(150)),
         ]
     );
     // The world's drawing gets no card in the Build screen.
