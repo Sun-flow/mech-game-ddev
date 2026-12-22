@@ -2,7 +2,11 @@
 
 | Type | Area | Change |
 | --- | --- | --- |
-| New | Screens | A tutorial: a real match against the Easy AI in which a panel walks you through twelve steps, from buying and placing packs to techs and levels. It has a button of its own on the main menu, which also offers it at the first start until you play it or press "Not now". You can skip any step, or leave at any time. |
+| New | Screens | A tutorial: a real match against the Easy AI in which a panel walks you through fourteen steps: the camera, buying a round's packs, selecting, grabbing, placing and turning them, then techs and levels. Three of the steps are checklists that tick off each control as you try it. It has a button of its own on the main menu, which also offers it at the first start until you play it or press "Not now". You can skip any step, or leave at any time. |
+| New | Controls | On the Build screen a right click on the field deselects, on a pack too. A drag with the right button still moves the camera. |
+| New | Controls | While you are grabbing packs, a right click puts them back where they were, as Escape does. |
+| New | Controls | A middle click turns the packs you are grabbing or dragging, as R does. |
+| Fixed | Controls | Packs dragged with the left button no longer stay stuck to the cursor when another mouse button is let go during the drag. |
 
 | Area | Issue | Workaround |
 | --- | --- | --- |

@@ -15,7 +15,7 @@
   - `game` hands the interface what the camera was given each frame (`AppStatus.camera_input`), which ticks the camera checklist.
 - Player-facing: [patch notes](../../patch-notes/2026-12-22-0709-package-61-tutorial.md): the tutorial, its button and first-start offer; the three mouse controls; one known issue at large interface scales.
 - Compatibility: none. The settings file gains a key with a default, and its version stays.
-- Verified: VERIFIED_LINE
+- Verified: `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` clean; with twelve steps, every crate's tests after merging `main` with packages 56 to 60, 3458 passed, 0 failed, 2 ignored, and the tutorial played on a virtual screen from the first-start offer to Game over, which found the line "NAME wants a rematch" on Game over, now left out. With fourteen steps and the three controls, on Linux: the tests of `ui`, `game`, `settings`, `render` and `camera`, 1,445 passed, 0 failed, 1 ignored, among them the clicks and the camera checklist driven through `game`'s whole frame; the coach's panel passes the checks of R11.8 at 75% to 150% in 1280 by 720; `python3 context/check.py` passes. The suites of `sim`, `session` and `harness` were not run again: no file of theirs changed.
 - Open:
   - The readings P61.1 to P61.17 but P61.11 wait for treemom, and those of the decision note.
   - The fourteen steps and the three controls were not played by hand on a screen: tests drive them through the interface and through `game`'s frame. At 1280 by 720 and 150% scale the info box covers the right end of step 4's rows (P61.17). The Build toolbar's hint line does not name the new clicks: it has no room.
