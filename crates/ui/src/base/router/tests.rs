@@ -15,7 +15,7 @@ use sim::{Slot, TeamId};
 use super::*;
 use crate::base::access::harness::{
     Fixture, SampleMatch, ban_phase, check_screen, chord, click, focused_label, menu_view, press,
-    test_looks,
+    shows, test_looks,
 };
 use crate::base::scale::{self, SMALLEST_WINDOW};
 
@@ -1448,6 +1448,7 @@ fn q216_space_on_result_does_not_continue_and_enter_does() {
             points: None,
             confirmation: Confirmation::Verified,
             damage: None,
+            spent: &[],
             clock: ResultClock::Running { left_ms: 2_100 },
         })
     };
@@ -1667,4 +1668,186 @@ fn section_10_15_the_guide_opens_only_where_its_icon_is() {
     harness.run_ok();
     ask(&mut harness, ScreenRequest::Open(Screen::Units));
     assert_eq!(top(&harness), Some(Screen::DraftBan));
+}
+
+// ---------------------------------------------------------------------------
+// The measure switch of Round result and Game over (R18.14).
+// ---------------------------------------------------------------------------
+
+/// Presses Tab until the stop named `label` has focus.
+fn tab_to(harness: &mut Harness<'_, Driver<'_>>, label: &str) {
+    for _ in 0..40 {
+        if focused_label(harness).as_deref() == Some(label) {
+            return;
+        }
+        press(harness, Modifiers::NONE, Key::Tab);
+    }
+    panic!("Tab does not reach `{label}`");
+}
+
+/// Puts the measure switch on "Kills" with the keys, so focus is on it.
+fn choose_kills(harness: &mut Harness<'_, Driver<'_>>) {
+    tab_to(harness, "Dealt");
+    press(harness, Modifiers::NONE, Key::ArrowRight);
+    press(harness, Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(focused_label(harness).as_deref(), Some("Kills"));
+}
+
+/// One row of one pack: 1,200 dealt, 300 soaked, 4 kills.
+fn striker_row() -> session::view::DamageRow {
+    session::view::DamageRow {
+        owner: Slot(0),
+        kind: sim::UnitKind::Striker,
+        packs: vec![session::view::PackDamage {
+            pack: sim::PackId(1),
+            damage_dealt: 1_200 << 16,
+            damage_soaked: 300 << 16,
+            kills: 4,
+        }],
+    }
+}
+
+/// Section 10.7 (R18.14): the switch "starts on "Dealt" each time the
+/// screen opens", and the choice lasts for the screen: the Escape menu
+/// closing over the Result screen is not an opening, so the choice stays
+/// and focus goes back to the switch (R11.6). The next round's result, a
+/// replayed attempt's, and the same round's of another match start on
+/// "Dealt".
+#[test]
+fn r18_14_the_result_screens_measure_outlasts_a_menu_and_not_the_round() {
+    use protocol::event::LpChange;
+    use session::view::{Confirmation, ResultClock, ResultView};
+    let sample = SampleMatch::new();
+    let battle = sim::state::create_battle(&sample.state, 7);
+    let result = sim::RoundResult {
+        outcome: sim::RoundOutcome::Draw,
+        winner_team: None,
+        lp_losses: Vec::new(),
+    };
+    let lp = [0, 1].map(|slot| LpChange {
+        player: Slot(slot),
+        before: 2602,
+        after: 2602,
+    });
+    let rows = [striker_row()];
+    let phase = |round, attempt| {
+        PhaseView::Result(ResultView {
+            round,
+            attempt,
+            battle: &battle,
+            result: &result,
+            lp: &lp,
+            points: None,
+            confirmation: Confirmation::Verified,
+            damage: Some(&rows),
+            spent: &[],
+            clock: ResultClock::Running { left_ms: 2_100 },
+        })
+    };
+    let view = |round, attempt| sample.view(phase(round, attempt), OnlineView::default());
+
+    let mut harness = harness(Driver::new(view(3, 0)));
+    harness.run_ok();
+    assert!(shows(&harness, "Damage dealt this round"));
+    choose_kills(&mut harness);
+    assert!(shows(&harness, "Kills this round"));
+
+    // The Escape menu opens over the screen and closes again. Asked for as
+    // a screen asks, since the Escape key itself takes focus from a
+    // control before the router can remember it.
+    ask(&mut harness, ScreenRequest::Open(Screen::EscapeMenu));
+    assert_eq!(top(&harness), Some(Screen::EscapeMenu));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Resume"));
+    key(&mut harness, Key::Enter);
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::RoundResult));
+    assert!(shows(&harness, "Kills this round"), "the choice is kept");
+    assert!(!shows(&harness, "Damage dealt this round"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Kills"));
+
+    // The next round's result starts on "Dealt"; so does a replayed
+    // attempt's.
+    harness.state_mut().view = view(4, 0);
+    harness.run_ok();
+    assert!(shows(&harness, "Damage dealt this round"));
+    choose_kills(&mut harness);
+    harness.state_mut().view = view(4, 1);
+    harness.run_ok();
+    assert!(shows(&harness, "Damage dealt this round"));
+
+    // Another match's result of the same round and attempt (or the same
+    // replay watched again) is a new opening too: the session's place was
+    // elsewhere in between.
+    choose_kills(&mut harness);
+    harness.state_mut().view = sample.view(ban_phase(), OnlineView::default());
+    harness.run_ok();
+    harness.state_mut().view = view(4, 1);
+    harness.run_ok();
+    assert!(shows(&harness, "Damage dealt this round"));
+    assert!(!shows(&harness, "Kills this round"));
+}
+
+/// Section 10.8 (R18.14): Game over's switch follows section 10.7's:
+/// Settings or the Feedback screen closing over Game over is not an
+/// opening, so the choice stays and focus goes back to the switch; the
+/// next match's Game over starts on "Dealt".
+#[test]
+fn r18_14_game_overs_measure_outlasts_settings_and_feedback_and_not_the_match() {
+    use session::view::{PlayerRoundStatistics, RoundStatistics};
+    let sample = SampleMatch::new();
+    let statistics = [RoundStatistics {
+        round: 1,
+        players: [0, 1]
+            .map(|slot| PlayerRoundStatistics {
+                slot: Slot(slot),
+                army_value: 200,
+                tech_gold: 0,
+                level_gold: 0,
+            })
+            .to_vec(),
+        damage: Some(vec![striker_row()]),
+    }];
+    let over = || {
+        let PhaseView::GameOver(over) = game_over_phase() else {
+            unreachable!("a Game over phase");
+        };
+        sample.view(
+            PhaseView::GameOver(GameOverView {
+                statistics: &statistics,
+                ..over
+            }),
+            OnlineView::default(),
+        )
+    };
+
+    let mut harness = harness(Driver::new(over()));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::GameOver));
+    assert!(shows(&harness, "Damage dealt by unit kind"));
+    choose_kills(&mut harness);
+    assert!(shows(&harness, "Kills by unit kind"));
+
+    for screen in [Screen::Settings, Screen::Feedback] {
+        ask(&mut harness, ScreenRequest::Open(screen));
+        assert_eq!(top(&harness), Some(screen));
+        ask(&mut harness, ScreenRequest::Close);
+        assert_eq!(top(&harness), Some(Screen::GameOver));
+        assert!(
+            shows(&harness, "Kills by unit kind"),
+            "the choice is kept after {screen:?}"
+        );
+        assert_eq!(
+            focused_label(&harness).as_deref(),
+            Some("Kills"),
+            "after {screen:?}"
+        );
+    }
+
+    // A rematch: the next match's Game over starts on "Dealt".
+    harness.state_mut().view = sample.view(ban_phase(), OnlineView::default());
+    harness.run_ok();
+    harness.state_mut().view = over();
+    harness.run_ok();
+    assert!(shows(&harness, "Damage dealt by unit kind"));
+    assert!(!shows(&harness, "Kills by unit kind"));
 }

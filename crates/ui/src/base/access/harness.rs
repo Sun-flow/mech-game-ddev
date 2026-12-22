@@ -380,6 +380,9 @@ pub(crate) struct PaintedText {
     pub colour: egui::Color32,
     /// Where it is, in points.
     pub rect: egui::Rect,
+    /// Whether it was cut short to fit its room: `words` is the whole text
+    /// also then.
+    pub elided: bool,
     /// The opacity it was painted at, to one decimal: 1 as written, 0.5 on
     /// a control drawn as one that cannot be used (section 10.1, "Disabled
     /// controls"). Every text colour of the theme is opaque, so it is the
@@ -435,6 +438,7 @@ pub(crate) fn painted_texts<S>(harness: &Harness<'_, S>) -> Vec<PaintedText> {
                 words: text.galley.text().to_string(),
                 colour,
                 rect: shape.visual_bounding_rect(),
+                elided: text.galley.elided,
                 opacity,
             })
         })

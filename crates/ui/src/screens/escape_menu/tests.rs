@@ -51,6 +51,7 @@ fn result_phase<'a>(
         points: None,
         confirmation: Confirmation::Verified,
         damage: None,
+        spent: &[],
         clock,
     })
 }
