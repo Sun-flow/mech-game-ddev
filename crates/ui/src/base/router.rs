@@ -198,6 +198,16 @@ impl Ui {
         // shows before the screen is drawn.
         let covered = self.screen_open_over() || self.chat.is_open();
         let leaving_asked = self.coach.begin(&ctx, input, base, covered);
+        if self.coach.hands_focus() && !covered {
+            // Section 10.17, "Keyboard": the panel went away while it had
+            // focus, which goes to the control the screen names (A155).
+            match base {
+                Screen::Build => screens::build::focus_field(&ctx),
+                Screen::Battle => self.states.battle.focus_speed(),
+                Screen::RoundResult => self.states.round_result.focus_continue(),
+                _ => {}
+            }
+        }
         let mut frame = Frame {
             ctx: &ctx,
             ui,

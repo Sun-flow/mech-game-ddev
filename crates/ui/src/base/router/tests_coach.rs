@@ -268,6 +268,115 @@ fn section_10_17_under_the_escape_menu_the_coach_is_quiet() {
 }
 
 // ---------------------------------------------------------------------------
+// Focus when the panel goes away (section 10.1, "Focus"; A155).
+// ---------------------------------------------------------------------------
+
+/// Presses Tab until focus is on the control named `label`.
+fn tab_to(harness: &mut Harness<'_, Driver<'_>>, label: &str) {
+    for _ in 0..60 {
+        if focused_label(harness).as_deref() == Some(label) {
+            return;
+        }
+        key(harness, Key::Tab);
+    }
+    panic!("Tab never reached `{label}`");
+}
+
+/// The Round result of round 1, a draw, with Continue to press.
+fn result_phase<'a>(
+    battle: &'a sim::BattleState,
+    result: &'a sim::RoundResult,
+    lp: &'a [LpChange],
+) -> PhaseView<'a> {
+    PhaseView::Result(ResultView {
+        round: 1,
+        attempt: 0,
+        battle,
+        result,
+        lp,
+        points: None,
+        confirmation: Confirmation::Verified,
+        damage: None,
+        spent: &[],
+        clock: ResultClock::Running { left_ms: 2_100 },
+    })
+}
+
+static DRAW: sim::RoundResult = sim::RoundResult {
+    outcome: sim::RoundOutcome::Draw,
+    winner_team: None,
+    lp_losses: Vec::new(),
+};
+
+static NO_CHANGE: [LpChange; 2] = [
+    LpChange {
+        player: Slot(0),
+        before: 2602,
+        after: 2602,
+    },
+    LpChange {
+        player: Slot(1),
+        before: 2868,
+        after: 2868,
+    },
+];
+
+/// "When the panel goes away while one of its buttons has focus ... focus
+/// is not left on nothing: on the Build screen it goes to the field":
+/// after "Next" on step 12, and after "Skip step" on step 6, after which
+/// the coach waits for the battle. A "Skip step" that leads to a step of
+/// the same screen leaves focus on the button.
+#[test]
+fn section_10_17_focus_goes_to_the_field_when_the_panel_goes() {
+    let sample = SampleMatch::new();
+    for (step, button) in [(12, "Next"), (6, "Skip step")] {
+        let mut harness = tutored(&sample, build_phase(3, BuildStage::Planning), step);
+        assert_eq!(step_shown(&harness), Some(step));
+        tab_to(&mut harness, button);
+        key(&mut harness, Key::Enter);
+        harness.run_ok();
+        assert_eq!(step_shown(&harness), None, "step {step}");
+        assert_eq!(
+            focused_label(&harness).as_deref(),
+            Some("Field"),
+            "step {step}"
+        );
+    }
+
+    let mut harness = tutored(&sample, build_phase(3, BuildStage::Planning), 2);
+    tab_to(&mut harness, "Skip step");
+    key(&mut harness, Key::Enter);
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(3));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Skip step"));
+}
+
+/// On the Battle screen focus goes to the speed control, on the button of
+/// the player's own choice, and on the Round result to Continue (P61.13).
+#[test]
+fn section_10_17_focus_goes_to_the_speed_control_and_to_continue() {
+    let sample = SampleMatch::new();
+    let battle = sim::state::create_battle(&sample.state, 7);
+
+    let mut harness = tutored(&sample, battle_phase(&battle), 7);
+    assert_eq!(focused_label(&harness), None, "the Battle screen's start");
+    tab_to(&mut harness, "Skip step");
+    key(&mut harness, Key::Enter);
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), None, "step 8 waits for the result");
+    assert_eq!(focused_label(&harness).as_deref(), Some("1x"));
+
+    let ended = result_phase(&battle, &DRAW, &NO_CHANGE);
+    let mut harness = tutored(&sample, ended, 8);
+    assert_eq!(step_shown(&harness), Some(8));
+    tab_to(&mut harness, "Skip step");
+    key(&mut harness, Key::Enter);
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), None, "step 9 waits for round 2");
+    assert_eq!(focused_label(&harness).as_deref(), Some("Continue"));
+}
+
+// ---------------------------------------------------------------------------
 // The Battle and Round result screens.
 // ---------------------------------------------------------------------------
 
@@ -320,35 +429,7 @@ fn section_10_17_steps_7_to_9_follow_the_screens() {
     let sample = SampleMatch::new();
     let battle = sim::state::create_battle(&sample.state, 7);
     let fighting = battle_phase(&battle);
-    let result = sim::RoundResult {
-        outcome: sim::RoundOutcome::Draw,
-        winner_team: None,
-        lp_losses: Vec::new(),
-    };
-    let lp = [
-        LpChange {
-            player: Slot(0),
-            before: 2602,
-            after: 2602,
-        },
-        LpChange {
-            player: Slot(1),
-            before: 2868,
-            after: 2868,
-        },
-    ];
-    let ended = PhaseView::Result(ResultView {
-        round: 1,
-        attempt: 0,
-        battle: &battle,
-        result: &result,
-        lp: &lp,
-        points: None,
-        confirmation: Confirmation::Verified,
-        damage: None,
-        spent: &[],
-        clock: ResultClock::Running { left_ms: 2_100 },
-    });
+    let ended = result_phase(&battle, &DRAW, &NO_CHANGE);
 
     let mut harness = tutored(&sample, fighting, 7);
     assert_eq!(step_shown(&harness), Some(7));

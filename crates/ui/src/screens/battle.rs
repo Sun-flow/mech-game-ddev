@@ -71,6 +71,15 @@ pub struct State {
     board: Option<u8>,
 }
 
+impl State {
+    /// Section 10.17, "Keyboard": the tutorial's coach panel went away
+    /// while it had focus, and on this screen focus goes to the speed
+    /// control, on the button of the player's own choice.
+    pub(crate) fn focus_speed(&mut self) {
+        self.speed.focus_current();
+    }
+}
+
 /// A card asked for by key (section 10.6): it closes on Escape and on any
 /// camera movement.
 #[derive(Clone, Copy, PartialEq, Debug)]

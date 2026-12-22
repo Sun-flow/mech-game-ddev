@@ -202,6 +202,12 @@ pub(crate) struct Coach {
     told_seen: bool,
     /// The panel's two buttons, one stop in the Tab order.
     group: focus::Group,
+    /// The screen on which one of the panel's buttons had focus in the
+    /// last frame.
+    focus_in: Option<Screen>,
+    /// The panel has gone from under the focus: the router hands focus to
+    /// the screen's named control ([`Coach::hands_focus`]).
+    hands_focus: bool,
 }
 
 /// What the coach and the screens share during one frame, kept on the
@@ -221,6 +227,8 @@ struct Shared {
     covered: bool,
     /// The panel's buttons.
     group: focus::Group,
+    /// One of the panel's buttons has focus this frame.
+    focused: bool,
     /// The rectangles marked for `target` this frame.
     marks: Vec<Rect>,
     /// Where the panel was drawn this frame.
@@ -321,6 +329,9 @@ impl Coach {
             self.asking = false;
             self.last_ms = None;
         }
+        // The panel went away while one of its buttons had focus, on the
+        // screen that still shows.
+        self.hands_focus = showing.is_none() && self.focus_in.take() == Some(base);
         let covered = covered || self.asking;
         let last_panel = read(ctx, |shared| shared.panel)
             .flatten()
@@ -335,6 +346,7 @@ impl Coach {
             words: showing.map(|step| words(step, input)).unwrap_or_default(),
             covered,
             group: self.group,
+            focused: false,
             marks: Vec::new(),
             panel: None,
             last_panel,
@@ -399,10 +411,13 @@ impl Coach {
             let slot = reserve(ui);
             let _ = panel(ui, out, slot, arena, None, zoom);
         }
-        let Some((pressed, group)) = read(&ctx, |shared| (shared.pressed, shared.group)) else {
+        let Some((pressed, group, focused)) = read(&ctx, |shared| {
+            (shared.pressed, shared.group, shared.focused)
+        }) else {
             return;
         };
         self.group = group;
+        self.focus_in = focused.then_some(TABLE[step].screen);
         self.seen = true;
 
         let passed = self
@@ -457,6 +472,15 @@ impl Coach {
             self.told_seen = true;
             out.requests.push(AppRequest::TutorialSeen);
         }
+    }
+
+    /// Section 10.17, "Keyboard": whether the panel went away this frame
+    /// while one of its buttons had focus, as after "Skip step" on a step
+    /// after which the coach waits, or "Next" on step 12. Focus is then
+    /// not left on nothing (section 10.1, A155): the router gives it to
+    /// the control the screen names for it. True once for each time.
+    pub(crate) fn hands_focus(&mut self) -> bool {
+        std::mem::take(&mut self.hands_focus)
     }
 
     /// The step reached, from 0; [`STEPS`] after the last.
@@ -808,6 +832,7 @@ pub(crate) fn panel(
         &COACH_SKIP
     };
     let mut pressed = None;
+    let mut focused_button = false;
     let mut x = left;
     for (at, (entry, press)) in [(first, Press::Skip), (&COACH_LEAVE, Press::Leave)]
         .into_iter()
@@ -837,6 +862,7 @@ pub(crate) fn panel(
         });
         let hovered = response.as_ref().is_some_and(Response::hovered);
         let focused = response.as_ref().is_some_and(Response::has_focus);
+        focused_button |= focused;
         if response.is_some_and(|response| response.clicked()) && !covered {
             pressed = Some(press);
         }
@@ -878,6 +904,7 @@ pub(crate) fn panel(
         let shared = data.get_temp_mut_or_default::<Shared>(shared_id());
         shared.panel = Some(rect);
         shared.group = group;
+        shared.focused = focused_button;
         shared.pressed = pressed.or(shared.pressed);
     });
     #[cfg(test)]

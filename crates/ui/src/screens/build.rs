@@ -475,6 +475,13 @@ impl<'v> Build<'v> {
     }
 }
 
+/// Section 10.17, "Keyboard": the tutorial's coach panel went away while
+/// it had focus, and on this screen focus goes to the field, where the
+/// screen opens (section 10.5; Q216).
+pub(crate) fn focus_field(ctx: &egui::Context) {
+    ctx.memory_mut(|memory| memory.request_focus(field::field_id()));
+}
+
 /// Section 16.8, the Build screen of a round robin: the field is "the
 /// player's own board in their planning frame: their half at the bottom,
 /// and the opponent's packs from earlier rounds on the other half, turned
