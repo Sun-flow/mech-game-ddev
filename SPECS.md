@@ -1704,7 +1704,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 - **Focus (W2).** The focused control has a 2-pixel ring in the focus colour, scaled with the interface, while the keyboard is in use (A155).
   The keyboard is in use from a press of Tab or Shift+Tab, or of an arrow key or Enter while a control has focus on a screen other than Build, Battle and Result (or with a menu, dialog or panel open over them), until the next press of a mouse button; with the setting "Arrow keys move packs" on it is always in use.
   Focus moves and keys act as this section says whether or not the ring shows: only the ring, the brighter outline a focused control otherwise shares with a hovered one, and the marks a chart draws on its focused item wait for it.
-  A control that loses focus because it was pressed (Apply turns disabled, a line appears above Save match file) does not leave focus on nothing: focus goes to the control named for it (sections 10.8 and 10.9; A155).
+  A control that loses focus because it was pressed (Apply turns disabled, a line appears above Save match file) does not leave focus on nothing: focus goes to the control named for it (sections 10.8, 10.9 and 10.17; A155).
   When a screen opens, focus is on its first control unless stated; the Build screen opens with focus on the field (section 10.5; Q216).
 - **Labels (W7).** Every control has a visible text label, or a tooltip that also appears when the control has keyboard focus.
 - **Disabled controls.** A disabled control stays where it is and is drawn whole at 50% opacity, with no colour of its own; the contrast rules of section 11 do not apply to it (Q107).
@@ -2533,11 +2533,14 @@ treemom: "about time for a simple tutorial in the next major build, i think".
   A step whose condition is already met when it is reached is passed over.
   A condition is read as a state of the build phase wherever it can be, as the table says; steps 4, 7 and 9 count only what happens while their step shows, and their seconds do not run while a menu, a dialog or the Units guide is open over the screen (P61.2).
 - **A step waits for its screen.** While the step reached belongs to another screen, or to a later round, neither the panel nor a highlight is shown, and the step stays as it is.
-  A round in the table is the first round the step shows in, so a step never lapses: a player who locks in during step 3 sees step 3 again in the next build phase (P61.1).
-  Only steps 6, 7, 8 and 11 end with their screen, once they have shown: the build phase is over, the battle has ended, the Round result has closed.
+  A round in the table is the first round the step shows in, so a step never lapses: a player who locks in during step 4 sees step 4 again in the next build phase (P61.1).
+  Only steps 3, 6, 7, 8 and 11 end with their screen, once they have shown: the build phase is over, the battle has ended, the Round result has closed.
+  Step 3 is one of them because the packs of an earlier round cannot be moved (R8.27): shown again in a later round it could have no pack to drag, so the build phase after the one it showed in starts at step 4 (P61.12).
 - **Leave tutorial** asks "Leave the tutorial?" with Leave and "Keep playing" (section 10.1, "Dialogs": focus on "Keep playing", which Escape answers), and Leave leads to the main menu as the escape menu's "Leave match" does.
+  While the question is asked the match is paused, as it is under the escape menu against the AI (section 10.10); "Keep playing" resumes it (P61.14).
 - **Keyboard.** The panel is one stop in the Tab order: Left and Right move between its two buttons and Enter presses.
   On the Build screen it comes after the field and the info box and before the toolbar (section 10.5); on the Battle and Round result screens it is the last stop (P61.6).
+  When the panel goes away while one of its buttons has focus, as after "Skip step" on a step after which the coach waits or "Next" on step 12, focus is not left on nothing (section 10.1, "Focus"; A155): on the Build screen it goes to the field, on the Battle screen to the speed control, on the button of the player's own choice, and on the Round result to Continue (P61.13).
 - **With the screen's own panels.** The info box is drawn over the coach where a small window makes them meet, and so is the Round result's panel (P61.6).
 - After step 12 the coach panel is gone and the match goes on as any other.
   Game over shows no coach (section 10.8).
@@ -2548,8 +2551,8 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 | --- | --- | --- | --- | --- |
 | 1 | Build, from round 1 | "Two armies fight on their own. You choose what to field and where it stands. The first to run out of life points loses." | every player's life points in the top bar | "Next" is pressed |
 | 2 | Build | "Buy a pack of Strikers from the shop. Point at a pack to see what it does." | the Strikers item | this round's plan holds a pack |
-| 3 | Build | "Drag the pack to move it inside your zone. Press R to turn it." | the local player's deploy zone | a pack of this round stands elsewhere, or turned otherwise, than where it was bought |
-| 4 | Build | "Click the pack. The box shows its stats; point at one to see what it means. The dashed circle is its range." | the info box | while the step shows, a pack has been selected for 3 seconds, or a stat card was shown (section 18.6) |
+| 3 | Build | "Drag the pack to move it inside your zone. Press R to turn it." | the local player's deploy zone | a pack of this round stands elsewhere, or turned otherwise, than where it was bought, or the build phase the step showed in is over |
+| 4 | Build | "Click the pack. The box shows its stats; point at one to see what it means. The dashed circle is its range." | the info box | while the step shows, a pack has been selected for 3 seconds, or a stat card of the info box was shown (section 10.5) |
 | 5 | Build | "Spend the rest of your gold. Sturdy units in front keep your shooters alive." | the gold in the top bar | the player has less than 100 gold, or has bought this round every pack a round allows (3; section 4.4) |
 | 6 | Build | "Lock in when you are ready. The battle starts when both sides have." | Lock in | the plan is locked in |
 | 7 | Battle | "The battle runs by itself. Drag with the right button to pan, and use the wheel to zoom." | none | the step has shown for 10 seconds, or the battle ends |
@@ -2563,7 +2566,8 @@ The key named in step 3 is the one bound to `build.rotate` at that moment (secti
 The right button and the wheel of step 7 cannot be rebound.
 
 **The setting.** `tutorial_seen` (section 12.11) is set by "Not now" on the offer line, when step 12 is reached, which is the tutorial finished, and when the player leaves the tutorial's match for the main menu by any way: "Leave tutorial", the escape menu's "Leave match", or a button of Game over (P61.4).
-Closing the game during the tutorial before step 12 sets nothing.
+Step 12 can be reached while another screen shows, as when step 11 ends with its build phase and the battle starts: the setting is set at that moment, whatever screen shows, and not when the step's panel first shows.
+Closing the game during the tutorial before step 12 is reached sets nothing.
 
 ## 11. Accessibility rules
 
@@ -3443,6 +3447,7 @@ The 20 newest are kept, checked at start and after every write of a match file (
 "Newest" is by file name, which sorts by start time, and the file just written is never deleted.
 The temporary file is `NAME.tmp` beside the real one, renamed over it (mismatch reports are written the same way); one left by a crash is not cleaned up.
 A match kept and then saved again is written in `kept/`; a save for a match whose `match_started` this log never saw is named by the time of the save; keeping a match that is unknown or already kept writes no event.
+Each `match_started` event the log is handed begins a new file name, from its own time, also for a match ID the log has met: every run of the tutorial has the same match ID (section 10.17), and a later run is never written over an earlier run's file, kept or not (P61.10).
 A match file or report that cannot be written gives a warn line in the diagnostics file, with no path in it.
 
 The file is the 12 header bytes of R7.2 with type 100 (a type that is never sent; on the wire it is an unknown type), followed by a payload that may be up to 16 MiB.
