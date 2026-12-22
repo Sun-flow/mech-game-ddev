@@ -756,7 +756,13 @@ fn contents(
         ui.label(words);
     }
     ui.add_space(ITEM_SPACING_POINTS);
-    lines_grid(ui, parts, result);
+    let lines = ui.scope(|ui| lines_grid(ui, parts, result)).response.rect;
+    // Section 10.17: the tutorial's eighth step points here.
+    crate::base::pieces::coach::mark(
+        ui,
+        crate::base::pieces::coach::Target::LifePointLines,
+        lines,
+    );
     if let Some(words) = reached_line(parts.in_match, result) {
         ui.add_space(ITEM_SPACING_POINTS);
         ui.label(RichText::new(words).strong());

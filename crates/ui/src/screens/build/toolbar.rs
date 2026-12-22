@@ -53,7 +53,9 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
             ui.label(small_muted(text(&texts::BUILD_TIME)));
             phase_timer(ui, ms, |time| time);
         }
-        labelled(ui, &texts::GOLD, gold);
+        let gold_at = labelled(ui, &texts::GOLD, gold);
+        // Section 10.17: the tutorial's fifth step points here.
+        crate::base::pieces::coach::mark(ui, crate::base::pieces::coach::Target::Gold, gold_at);
         labelled(ui, &texts::PACKS, packs);
         labelled(ui, &texts::ARMY_VALUE, army);
         if let Some(board) = board {
@@ -107,10 +109,11 @@ fn board_line(build: &Build<'_>) -> Option<BoardLine> {
 }
 
 /// A value of the top bar with its name in small muted text before it.
-fn labelled(ui: &mut Ui, name: &TextEntry, value: String) {
+/// Returns where the two stand.
+fn labelled(ui: &mut Ui, name: &TextEntry, value: String) -> egui::Rect {
     ui.add_space(ITEM_SPACING_POINTS * 2.0);
-    ui.label(small_muted(text(name)));
-    ui.label(value);
+    let name = ui.label(small_muted(text(name)));
+    name.rect.union(ui.label(value).rect)
 }
 
 /// A button's tooltip: its name and the key bound to its action, or
@@ -274,6 +277,8 @@ pub(super) fn show(
             .fill(colour(COLOURS.accent))
             .min_size(egui::vec2(lock_width, 0.0)),
     );
+    // Section 10.17: the tutorial's sixth step points here.
+    crate::base::pieces::coach::mark(ui, crate::base::pieces::coach::Target::LockIn, lock.rect);
     // Locked in, the button's key does nothing, so its tooltip names none.
     let lock = if planning {
         focus::tooltip(

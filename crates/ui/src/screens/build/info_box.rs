@@ -513,6 +513,21 @@ fn one_pack(
     // (section 10.5, "Locked in"; A192); every tile keeps its stop and its
     // card.
     let mut tiles_ui = ui.new_child(tiles_builder(inner));
+    // Section 10.17: the tutorial's tenth step points at the tiles.
+    let tile_step = TILE_POINTS + tile_gap();
+    let across = one.tiles.len().min(TILES_PER_ROW) as f32;
+    let down = one.tiles.len().div_ceil(TILES_PER_ROW) as f32;
+    crate::base::pieces::coach::mark(
+        &tiles_ui,
+        crate::base::pieces::coach::Target::Tiles,
+        Rect::from_min_size(
+            egui::pos2(inner.left(), y),
+            egui::vec2(
+                tile_step * across - tile_gap(),
+                tile_step * down - tile_gap(),
+            ),
+        ),
+    );
     for (index, &tile) in one.tiles.iter().enumerate() {
         let at = Rect::from_min_size(
             egui::pos2(

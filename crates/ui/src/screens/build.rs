@@ -8,6 +8,7 @@
 //!
 //! The table of the hint line, [`HINT_LINE`], belongs to the interface.
 
+mod coach;
 mod field;
 mod icons;
 mod info_box;
@@ -170,6 +171,10 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         timer_alert(&field_ui, regions.field, left, reduced);
     }
 
+    // Section 10.17: in the tutorial the coach panel is over the field and
+    // under the info box.
+    let coach_slot = coach::after_field(&field_ui, &build, projection, regions.field);
+
     // The info box floats over the arena's lower right corner, drawn after
     // the field so that it is on top and the pointer over it is its own,
     // and before the toolbar, as it comes after the field in the Tab
@@ -189,6 +194,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         }
     }
 
+    // The coach panel is a stop after the field and the info box.
+    let coach_rect = coach::after_info_box(ui, out, coach_slot, regions.field, box_rect, zoom);
+
     let mut toolbar_ui = region(ui, "build_toolbar", regions.toolbar);
     let press = toolbar::show(
         &mut toolbar_ui,
@@ -202,10 +210,14 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     }
 
     // The pointer over the info box is the box's, not the pack's beneath
-    // it (Q146).
+    // it (Q146), and so it is over the coach panel.
     let hovered = shown.hovered.filter(|_| {
-        !ctx.pointer_hover_pos()
-            .is_some_and(|at| box_rect.is_some_and(|rect| rect.contains(at)))
+        !ctx.pointer_hover_pos().is_some_and(|at| {
+            [box_rect, coach_rect]
+                .into_iter()
+                .flatten()
+                .any(|rect| rect.contains(at))
+        })
     });
     out.world = WorldOverlay {
         selection: state.selection.clone(),

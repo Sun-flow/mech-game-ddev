@@ -31,6 +31,7 @@
 
 mod boards;
 mod chat;
+pub(crate) mod coach;
 mod standings;
 mod timer_alert;
 
@@ -169,6 +170,91 @@ texts! {
     /// and over or beside the time left.
     pub(crate) const TIMER_ALERT_WORDS: TextEntry =
         entry("base.timer_alert", "Time is running out");
+
+    /// Section 10.17: the coach panel's first line, with the step's number
+    /// and how many steps there are.
+    pub(crate) const COACH_STEP_OF: TextEntry =
+        entry("base.coach.step_of", "Tutorial · step K of N");
+
+    /// Section 10.17, "The steps": the twelve texts, in order. `KEY` in the
+    /// third is the key bound to `build.rotate`.
+    pub(crate) const COACH_STEPS: [TextEntry; 12] = [
+        entry(
+            "base.coach.step.1",
+            "Two armies fight on their own. You choose what to field and where it stands. The first to run out of life points loses.",
+        ),
+        entry(
+            "base.coach.step.2",
+            "Buy a pack of Strikers from the shop. Point at a pack to see what it does.",
+        ),
+        entry(
+            "base.coach.step.3",
+            "Drag the pack to move it inside your zone. Press KEY to turn it.",
+        ),
+        entry(
+            "base.coach.step.4",
+            "Click the pack. The box shows its stats; point at one to see what it means. The dashed circle is its range.",
+        ),
+        entry(
+            "base.coach.step.5",
+            "Spend the rest of your gold. Sturdy units in front keep your shooters alive.",
+        ),
+        entry(
+            "base.coach.step.6",
+            "Lock in when you are ready. The battle starts when both sides have.",
+        ),
+        entry(
+            "base.coach.step.7",
+            "The battle runs by itself. Drag with the right button to pan, and use the wheel to zoom.",
+        ),
+        entry(
+            "base.coach.step.8",
+            "The loser pays life points for the enemy units left standing, by their value. Units you bought stay for the whole match.",
+        ),
+        entry(
+            "base.coach.step.9",
+            "You can now see what the enemy fielded. Click one of their packs to inspect it. The book in the corner explains every unit.",
+        ),
+        entry(
+            "base.coach.step.10",
+            "Techs improve every unit of one kind. Select one of your packs and buy a tech from its box.",
+        ),
+        entry(
+            "base.coach.step.11",
+            "Units earn experience from kills. When a pack shows a green arrow, it can level up: its HP, damage and armour rise by the kind's own again.",
+        ),
+        entry(
+            "base.coach.step.12",
+            "That is everything. Play the match out, or leave when you like.",
+        ),
+    ];
+
+    /// Section 10.17: the third step's text while `build.rotate` has no
+    /// key.
+    pub(crate) const COACH_STEP_3_NO_KEY: TextEntry = entry(
+        "base.coach.step.3.no_key",
+        "Drag the pack to move it inside your zone. Rotate in the toolbar turns it.",
+    );
+
+    /// Section 10.17: the coach's first button.
+    pub(crate) const COACH_SKIP: TextEntry = entry("base.coach.skip", "Skip step");
+
+    /// Section 10.17: the first button on a step that only it ends.
+    pub(crate) const COACH_NEXT: TextEntry = entry("base.coach.next", "Next");
+
+    /// Section 10.17: the coach's second button.
+    pub(crate) const COACH_LEAVE: TextEntry = entry("base.coach.leave", "Leave tutorial");
+
+    /// Section 10.17: the question of "Leave tutorial".
+    pub(crate) const COACH_LEAVE_QUESTION: TextEntry =
+        entry("base.coach.leave.question", "Leave the tutorial?");
+
+    /// Section 10.17: the question's button that leaves.
+    pub(crate) const COACH_LEAVE_CONFIRM: TextEntry = entry("base.coach.leave.confirm", "Leave");
+
+    /// Section 10.17: the question's button that stays.
+    pub(crate) const COACH_LEAVE_STAY: TextEntry =
+        entry("base.coach.leave.stay", "Keep playing");
 
     /// Section 10.10: a confirmation's second button.
     pub(crate) const CANCEL: TextEntry = entry("base.cancel", "Cancel");
@@ -864,38 +950,42 @@ pub fn lp_strip(
     let small_of_points = |ui: &mut Ui| {
         ui.label(small_muted(of_points.as_str()));
     };
-    ui.scope(|ui| {
-        if points && ui.layout().prefer_right_to_left() {
-            small_of_points(ui);
-            ui.add_space(ITEM_SPACING_POINTS);
-        }
-        for player in order {
-            let standing = thousands(view.standing(player.slot));
-            let lp_text = if points {
-                standing
-            } else {
-                fill(&LIFE_POINTS, &[(NUMBER, &standing)])
-            };
-            let name = display_name(player.name, player.slot);
-            ui.scope(|ui| {
-                ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
-                if ui.layout().prefer_right_to_left() {
-                    ui.label(lp_text);
-                    ui.label(name);
-                    team_swatch(ui, looks, player.colour, weight);
+    let strip = ui
+        .scope(|ui| {
+            if points && ui.layout().prefer_right_to_left() {
+                small_of_points(ui);
+                ui.add_space(ITEM_SPACING_POINTS);
+            }
+            for player in order {
+                let standing = thousands(view.standing(player.slot));
+                let lp_text = if points {
+                    standing
                 } else {
-                    team_swatch(ui, looks, player.colour, weight);
-                    ui.label(name);
-                    ui.label(lp_text);
-                }
-            });
-            ui.add_space(ITEM_SPACING_POINTS * 3.0);
-        }
-        if points && !ui.layout().prefer_right_to_left() {
-            small_of_points(ui);
-        }
-    })
-    .response
+                    fill(&LIFE_POINTS, &[(NUMBER, &standing)])
+                };
+                let name = display_name(player.name, player.slot);
+                ui.scope(|ui| {
+                    ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
+                    if ui.layout().prefer_right_to_left() {
+                        ui.label(lp_text);
+                        ui.label(name);
+                        team_swatch(ui, looks, player.colour, weight);
+                    } else {
+                        team_swatch(ui, looks, player.colour, weight);
+                        ui.label(name);
+                        ui.label(lp_text);
+                    }
+                });
+                ui.add_space(ITEM_SPACING_POINTS * 3.0);
+            }
+            if points && !ui.layout().prefer_right_to_left() {
+                small_of_points(ui);
+            }
+        })
+        .response;
+    // Section 10.17: the tutorial's first step points here.
+    coach::mark(ui, coach::Target::LifePoints, strip.rect);
+    strip
 }
 
 /// Paints the warning sign that goes with an alert (R11.4): a triangle

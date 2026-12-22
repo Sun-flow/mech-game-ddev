@@ -110,6 +110,14 @@ pub(super) fn show(
                 if response.clicked() {
                     chosen = Some(kind);
                 }
+                if kind == UnitKind::Striker {
+                    // Section 10.17: the tutorial's second step points here.
+                    crate::base::pieces::coach::mark(
+                        ui,
+                        crate::base::pieces::coach::Target::Strikers,
+                        response.rect,
+                    );
+                }
                 if let Some(pointer) = response.hover_pos() {
                     hovered = Some((kind, pointer));
                 } else if response.has_focus() {

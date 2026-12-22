@@ -234,6 +234,14 @@ texts! {
     /// Section 10.8: Rematch.
     pub(crate) const REMATCH: TextEntry = entry("game_over.rematch", "Rematch");
 
+    /// Section 10.8 (UI26): in the tutorial's match, where Rematch stands.
+    pub(crate) const PLAY_AI: TextEntry = entry("game_over.play_ai", "Play against the AI");
+
+    /// Section 10.8 (UI26): above the headline once the tutorial's step 12
+    /// was reached or passed.
+    pub(crate) const TUTORIAL_COMPLETE: TextEntry =
+        entry("game_over.tutorial_complete", "Tutorial complete");
+
     /// Rematch once asked for: takes the request back (R7.16).
     pub(crate) const CANCEL_REMATCH: TextEntry = entry("game_over.cancel_rematch", "Cancel rematch");
 
@@ -807,6 +815,8 @@ const TWO_COLUMNS_POINTS: f32 = 600.0;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Button {
     Rematch,
+    /// In the tutorial's match, where Rematch stands (section 10.8).
+    PlayAi,
     Save,
     Feedback,
     Settings,
@@ -825,9 +835,20 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     };
     let replay = in_match.mode == PlayMode::Replay;
     let wants = local_wants(in_match);
-    let can_rematch = over.rematch_available && !replay;
+    // Section 10.8 (UI26): in the tutorial's match "Play against the AI"
+    // stands where Rematch stands, and no rematch can be asked for.
+    let tutorial = context.input.app.tutorial && !replay;
+    let can_rematch = over.rematch_available && !replay && !tutorial;
     let buttons: &[Button] = if replay {
         &[Button::MainMenu]
+    } else if tutorial {
+        &[
+            Button::PlayAi,
+            Button::Save,
+            Button::Feedback,
+            Button::Settings,
+            Button::MainMenu,
+        ]
     } else {
         &[
             Button::Rematch,
@@ -861,6 +882,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         looks: context.looks,
         weight: context.input.settings.interface.team_patterns,
         debug_tools: context.input.app.debug_tools,
+        tutorial_complete: tutorial && crate::base::pieces::coach::complete(context.egui),
     };
     let kept = context.input.app.kept_match_file.filter(|_| !replay);
     let ui = &mut *context.ui;
@@ -878,6 +900,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let words_of = |button: Button| match button {
         Button::Rematch if wants => text(&CANCEL_REMATCH),
         Button::Rematch => text(&REMATCH),
+        Button::PlayAi => text(&PLAY_AI),
         Button::Save => text(&SAVE),
         Button::Feedback => text(&SEND_FEEDBACK),
         Button::Settings => text(&SETTINGS),
@@ -979,6 +1002,20 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 context.out.commands.push(Command::SetRematch(!wants));
             }
             Button::Rematch => {}
+            Button::PlayAi if !left => {
+                // As the main menu's button, from the menu the match is
+                // left for (section 10.2).
+                left = true;
+                let settings = context.input.settings;
+                context.out.commands.push(Command::Leave);
+                context.out.commands.push(Command::Remember(Box::new(
+                    super::lobby::remembered::remembered_settings(&settings.lobby),
+                )));
+                context.out.commands.push(Command::PlayAgainstAi {
+                    name: settings.network.display_name.clone(),
+                });
+            }
+            Button::PlayAi => {}
             Button::Save => context.out.requests.push(AppRequest::KeepMatchFile),
             Button::Feedback => {
                 state.back_from = Some(Button::Feedback);
@@ -1006,6 +1043,8 @@ struct Parts<'c, 'v> {
     /// Whether the debug tools are on, which show the verification words
     /// (section 10.1, Q214).
     debug_tools: bool,
+    /// The tutorial's match reached or passed step 12 (section 10.8).
+    tutorial_complete: bool,
 }
 
 impl Parts<'_, '_> {
@@ -1045,6 +1084,9 @@ fn contents(
                 .size(HEADING_POINTS)
                 .color(colour(COLOURS.muted_text)),
         );
+        if parts.tutorial_complete {
+            ui.label(RichText::new(text(&TUTORIAL_COMPLETE)).strong());
+        }
     });
     let (words, winner, alert) = headline(in_match, over, parts.debug_tools);
     let style = RichText::new(words).size(HEADING_POINTS * 1.5).strong();

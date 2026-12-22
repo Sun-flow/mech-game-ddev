@@ -33,6 +33,12 @@ use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
 use crate::frame::{DragPreview, UiInput, UiOutput};
 
+// Package 61's tests, of the tutorial's coach on this screen (section
+// 10.17), are in a file of their own beside this one, a child of this
+// module as package 54's are.
+#[path = "tests_coach.rs"]
+mod coach;
+
 // Package 54's tests, of the screen after Lock in and of the timer alert,
 // are in a file of their own beside this one (section 18.13). The module is
 // a child of this one, so it uses the driver and the helpers below as they
