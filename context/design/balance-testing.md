@@ -13,7 +13,7 @@ status: draft
 
 ## Summary
 
-Every change to a unit kind, a pack or a tech is measured with `mech-harness balance` before it is proposed and again before it merges. Four suites answer four questions: is any kind far above or below the others for its gold (`mixes`), what beats what (`matrix`), does each designed counter work without becoming a shutdown (`crates/harness/suites/counters.json`), and is each tech worth its price (`techs`). A proposal is a set of numbers that lowers the spread of kind worth and keeps every counter band, shown to treemom with the before and after tables; she decides, and the change then follows the steps in [../balance/README.md](../balance/README.md).
+Every change to a unit kind, a pack or a tech is measured with `mech-harness balance` before it is proposed and again before it merges. Four suites answer four questions, and a fifth, a suite file, measures one tech with levelled packs (`crates/harness/suites/chaff-bay.json`, in the table below): is any kind far above or below the others for its gold (`mixes`), what beats what (`matrix`), does each designed counter work without becoming a shutdown (`crates/harness/suites/counters.json`), and is each tech worth its price (`techs`). A proposal is a set of numbers that lowers the spread of kind worth and keeps every counter band, shown to treemom with the before and after tables; she decides, and the change then follows the steps in [../balance/README.md](../balance/README.md).
 
 ## Details
 
@@ -25,6 +25,7 @@ Every change to a unit kind, a pack or a tech is measured with `mech-harness bal
 | `matrix` | `... balance matrix --seeds 2` | 480 | 15 s | What each kind does alone against each other kind at equal gold | The win % grid, the verdict grid and the Mean column |
 | counters | `... balance crates/harness/suites/counters.json` | 480 | 15 s | Does each designed counter win without a shutdown | The Pass column; the command exits 1 on any `false` |
 | `techs` | `... balance techs` | about 3,600 | 2 min | What each tech adds to its kind's army, against what its price in packs adds | "Worth its price": `yes`, `part`, `none` |
+| Chaff Bay | `... balance crates/harness/suites/chaff-bay.json` | 24 matchups, 4 seeds each | seconds | What Chaff Bay adds to Sentinel packs of level 1, 2 and 3, which `techs` does not field (`SPECS.md` 13.5) | The win % of each `chaff_bay` matchup beside its `base` one; it has no band, so it judges nothing |
 
 Add `--csv FILE` to keep one line per battle. The output is the same, byte for byte, on every run, so a report can be compared with `diff` against the last one.
 
@@ -52,7 +53,7 @@ Tier 3 kinds and narrow kinds are allowed to be poor value outside their niche (
 
 ### Steps for a change to a number
 
-1. Run all four suites on `main` and keep the reports (outside the repository; they are output of a command).
+1. Run the four suites on `main`, and `chaff-bay.json` when the change touches the Sentinel, the Chaff or Chaff Bay, and keep the reports (outside the repository; they are output of a command).
 2. In a scratch worktree (`git worktree add`), change the numbers in `crates/sim/src/data/`, build the harness and run the suites again. Repeat until the spread falls and the counter bands hold. Never commit from the scratch worktree.
 3. Put the proposal to treemom on a decision page: one row per kind or tech, each with the before and after worth, matrix mean and counter results.
 4. With her answers, follow [../balance/README.md](../balance/README.md) on a branch of its own: decision note, `SPECS.md` first, data tables, tests, golden digests, patch notes, balance entry. Paste the after tables into the pull request.

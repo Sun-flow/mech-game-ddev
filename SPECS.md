@@ -1296,7 +1296,7 @@ Geometry follows section 6.2 exactly.
     A player who is out is not in the battle (R8.14) and loses no LP (Q77).
     The result is computed by every client from its own final state.
     No client takes it from another (section 7).
-- **Statistics (UN15).** After a battle, each unit's `damage_dealt`, `damage_soaked` and `kills` are added to its pack's totals for the round and for the match; spawned units count towards the pack of the Chaff that spawned them.
+- **Statistics (UN15).** After a battle, each unit's `damage_dealt`, `damage_soaked` and `kills` are added to its pack's totals for the round and for the match; spawned units count towards the pack of the Chaff that spawned them (Scavenge) or of the Sentinel that left them (Chaff Bay; R8.10 item 4).
   Starting a round's statistics first sets every pack's last-round totals to 0; a pack ID not seen before gets a row.
 - **R17.9 Experience into the pack.** After a battle, with the statistics of R8.16, each unit's `xp_earned` is added to its pack's `xp` (R17.6); a spawned unit's goes to the pack it counts towards.
   A round that is not verified or not confirmed adds nothing, as its statistics are discarded.
@@ -2523,7 +2523,7 @@ Every other tech has one level.
 | 39 | `lingering_ground` | Lingering Ground | behaviour | Seeder | Its ground lasts 2 seconds longer (R17.18). |
 | 40 | `chaff_bay` | Chaff Bay | behaviour | Sentinel | When it dies, Chaff appear where it stood: 5, and more the higher its maximum HP (R8.10). |
 
-"Chaff Bay" is a working name (section 18.3); only the text table and this section change with it.
+"Chaff Bay" is a working name (section 18.3); only the text table and the places in this document that name it change with it.
 
 Techs available to each kind, in table order:
 
@@ -4351,7 +4351,7 @@ Its row of section 12.1:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Echo | 700 | 160 | 280 | 0 | 0.4 | pulse | 250 | 75 | 12 | 0 | 15 | 0 | 0 |
 
-Its attacks per second are 0.6 since treemom's answer to Q399 (A184): section 12.1 holds, and the 0.4 above is the record of its first number.
+Its attacks per second became 0.6 with treemom's answer to Q399 (A184), and 1.0 when section 18.2 made the pack one unit (A193): section 12.1 holds, and the 0.4 above is the record of its first number.
 The splash radius is treemom's answer to Q354: "15 radius".
 With a fresh pack of 18 Chaff standing 12.5 apart in 3 rows of 6, a burst on a front-row unit reaches 4 of them and one on a middle-row unit 5 (at radius 25 it would be 9 and 11, at 30, 13 and 15).
 
@@ -4634,7 +4634,7 @@ Their mark is "Third", the third milestone.
 
 | # | Mark | Criterion | Covers |
 | --- | --- | --- | --- |
-| AC85 | Third | The data tables hold the rows of sections 17.1 and 17.4, and a test works the breakpoint table of 17.1 from them: each attacker kills a Chaff of 110 and of 132 HP in the stated number of hits, with splash at 70% where the attack is melee. | UN21, UN25 |
+| AC85 | Third | The data tables hold the rows of sections 17.1 and 17.4, the Echo's as changed by section 18.2 (AC107), and a test works the breakpoint table of 17.1 from them: each attacker kills a Chaff of 110 and of 132 HP in the stated number of hits, with splash at 70% where the attack is melee. | UN21, UN25 |
 | AC86 | Third | A Sniper's attack removes its damage from its target in the tick it fires, with a unit of the target's team standing between them untouched; with a barrier on the line the barrier loses that much and the target nothing. | UN24 |
 | AC87 | Third | A Ranger's shot fired along a line of four enemy units deals 185 and 129.5 without Pierce and 185, 129.5, 90.65 and 63.455 with it. | UN24 |
 | AC88 | Third | An Echo's pulse that hits one of a group damages every enemy within its splash radius and no other; with Aftershock the same units still within the radius 30 ticks later take the second blast; an Interceptor in range does not shoot the pulse down. | UN21 |
@@ -4746,7 +4746,8 @@ Its row of section 12.2:
 ### 18.3 The Sentinel's Chaff Bay
 
 **Moved by package 55.** The tech's row now lives in section 12.3, its rule in R8.10 (section 8.7) with its count in section 12.4, its offsets in section 12.7, the 40 tech levels in section 6.5, the range of a `tech` field in section 7.2, the largest round plan and `duel-2000` in section 9.3, its suite file in section 13.5 and its golden scenario, `kinds-striker-vs-sentinel`, in section 13.8; where this section and those differ, they hold.
-Readings made in the move, for treemom to confirm: the 5 stands in the constants of section 12.4, as Scavenge's counts do; "whatever killed it" includes Death Throes, which Scavenge leaves out; the measurement with levelled packs is a suite file of its own, `chaff-bay.json`, beside the `techs` suite's rows.
+Readings made in the move, for treemom to confirm: the 5 stands in the constants of section 12.4, as Scavenge's counts do; "whatever killed it" includes Death Throes, which Scavenge leaves out; the measurement with levelled packs is a suite file of its own, `chaff-bay.json`, beside the `techs` suite's rows; `ffa-5000` has no techs (section 9.3 and the code), so the sentence below that its players own Chaff Bay did not hold, and budget 3 does not see the spawn.
+Each reading has its row in `context/open-questions/P55.md`.
 The text below stays as the record.
 
 treemom (B0.20): "give sentinels a tech that makes them explode into crawlers when they die".
