@@ -1,8 +1,10 @@
-//! Damage (SPECS.md rule R8.12).
+//! Damage (SPECS.md rule R8.12), with what a blow can set off: the fall of
+//! Undying, Final Stand and Bulk Up, and being struck (rules R21.2 to R21.6,
+//! R21.9 and R21.10).
 
 use super::experience::{note_damager, share_kill_experience};
-use crate::data::rule_constants;
-use crate::num::{Fx, UnitId, Vec2};
+use crate::data::{Tech, UnitKind, rule_constants};
+use crate::num::{Fx, Ratio, UnitId};
 use crate::state::{BattleEvent, BattleState, Death, TickFrame};
 
 /// One application of R8.12: "unit v takes x damage from unit k".
@@ -20,11 +22,21 @@ pub(crate) struct Blow {
     /// Whether this is the damage of Death Throes; a death it causes is
     /// marked so in the death list (R8.10).
     pub death_throes: bool,
+    /// Whether it strikes (R21.2): a melee blow and its splash, a
+    /// projectile's hit, splash and burst, an instant shot, a delayed blast
+    /// and a Flak Burst do; poison, burn, a ground, a kill effect,
+    /// Reflective Barrier and a counterattack do not.
+    pub strikes: bool,
+    /// Whether k has the credit. It has not for the fire of a ground on its
+    /// own side (R17.21): nothing for k's `damage_dealt` and `kills`, no
+    /// entry in v's `damagers`, and no experience for anyone.
+    pub credited: bool,
 }
 
 impl Blow {
-    /// A blow that is not the damage of Death Throes: every other source of
-    /// damage makes its blows here.
+    /// A blow that does not strike and is not the damage of Death Throes:
+    /// poison, burn, a ground, Reflective Barrier and a counterattack make
+    /// their blows here.
     pub(crate) fn new(victim: UnitId, attacker: UnitId, amount: Fx, ignores_armour: bool) -> Blow {
         Blow {
             victim,
@@ -32,86 +44,230 @@ impl Blow {
             amount,
             ignores_armour,
             death_throes: false,
+            strikes: false,
+            credited: true,
+        }
+    }
+
+    /// A blow that strikes (R21.2): the sources of damage that Retribution
+    /// and Toxic Skin answer make their blows here.
+    pub(crate) fn strike(
+        victim: UnitId,
+        attacker: UnitId,
+        amount: Fx,
+        ignores_armour: bool,
+    ) -> Blow {
+        Blow {
+            strikes: true,
+            ..Blow::new(victim, attacker, amount, ignores_armour)
         }
     }
 }
 
-/// R8.12: applies one blow and returns `removed`, the HP taken. If the victim
-/// is not alive nothing happens and the result is zero. Otherwise the HP and
-/// both units' statistics change, a `Hit` event is added, and if the victim's
-/// HP reaches 0 it dies at once: the killer's `kills` goes up, a `Died` event
-/// is added and the death is appended to `frame.deaths`. A blow that removes
-/// HP names its attacker among the victim's `damagers`, and a kill's
-/// experience is shared out (R17.8).
-///
-/// Every package that deals damage calls this one function.
-pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: Blow) -> Fx {
-    let Some(victim) = state.living_unit(blow.victim) else {
-        return Fx::ZERO;
+/// What a blow did.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Dealt {
+    /// `removed` of R8.12: the HP taken.
+    pub removed: Fx,
+    /// Whether the victim was struck by the attacker (R21.2).
+    pub struck: bool,
+}
+
+impl Dealt {
+    /// The blow found no living unit, or an intangible one.
+    const NOTHING: Dealt = Dealt {
+        removed: Fx::ZERO,
+        struck: false,
     };
-    let victim_hp = victim.hp;
-    let victim_pos = victim.pos;
+}
+
+/// R8.12: applies one blow and returns `removed`, the HP taken; then, if the
+/// blow struck a Bruiser whose owner has Toxic Skin, makes that roll
+/// (R21.9). It is [`deal_blow`] for every source of damage whose hit makes
+/// no roll of its own after the damage.
+///
+/// Every package that deals damage calls this function or [`deal_blow`].
+pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: Blow) -> Fx {
+    let dealt = deal_blow(state, frame, blow);
+    if dealt.struck {
+        roll_toxic_skin(state, blow.victim, blow.attacker);
+    }
+    dealt.removed
+}
+
+/// R8.12: applies one blow. If the victim is not alive, or is intangible
+/// (R21.1), nothing happens. Otherwise the HP and both units' statistics
+/// change, a `Hit` event is added, and if the victim's HP reaches 0 it dies
+/// at once: the killer's `kills` goes up, a `Died` event is added and the
+/// death is appended to `frame.deaths`. A blow that removes HP names its
+/// attacker among the victim's `damagers`, and a kill's experience is
+/// shared out (R17.8).
+///
+/// Section 21: a bulked-up victim takes 7/10 of the amount (R21.10); a
+/// Berserker with Undying whose HP reaches 0 for the first time falls and
+/// does not die (R21.6); a blow that leaves the victim alive at or below a
+/// share of its HP fires Final Stand or Bulk Up, once a battle (R21.3); and
+/// a Berserker with Retribution that is struck and still alive adds its pair
+/// to the pending counters (R21.5). Toxic Skin's roll is the caller's to
+/// make, with [`roll_toxic_skin`], when the result says the victim was
+/// struck: it comes after the hit's own rolls (R21.9).
+pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Blow) -> Dealt {
+    let Some(victim) = state.living_unit(blow.victim) else {
+        return Dealt::NOTHING;
+    };
+    if victim.is_intangible() {
+        return Dealt::NOTHING;
+    }
+    let constants = rule_constants();
+    let stats = state.stats_of(victim);
+    let (max_hp, armour) = (stats.max_hp, stats.armour);
+    let (victim_hp, victim_pos, kind) = (victim.hp, victim.pos, victim.kind);
 
     // R8.12: armour reduces a hit, but never below the least damage of a
     // hit (1), nor above the hit itself: max(x - armour, min(1, x)).
-    let amount = if blow.ignores_armour {
+    let mut amount = if blow.ignores_armour {
         blow.amount
     } else {
-        let armour = state.stats_of(victim).armour;
-        (blow.amount - armour).max(rule_constants().least_damage.min(blow.amount))
+        (blow.amount - armour).max(constants.least_damage.min(blow.amount))
     }
     .max(Fx::ZERO);
+    // R21.2, the order of the amount: Bulk Up's resistance comes after
+    // armour, with the same floor, also when armour is ignored (R21.10).
+    if victim.is_bulked_up() {
+        amount = amount
+            .scaled(constants.bulk_up_taken)
+            .max(constants.least_damage.min(amount));
+    }
     let removed = amount.min(victim_hp);
     let hp_left = victim_hp - removed;
-    let died = hp_left <= Fx::ZERO;
+    let emptied = hp_left <= Fx::ZERO;
+
+    // R21.6: the first time its HP reaches 0, a Berserker with Undying
+    // falls and stays alive.
+    let falls = emptied
+        && kind == UnitKind::Berserker
+        && !victim.undying_used
+        && state.unit_has_tech(victim, Tech::Undying);
+    let died = emptied && !falls;
+    // R21.3: the first time damage leaves it alive at or below the share.
+    let lowered = removed > Fx::ZERO && !emptied;
+    let makes_final_stand = lowered
+        && kind == UnitKind::Berserker
+        && !victim.final_stand_used
+        && at_or_below(hp_left, max_hp, constants.final_stand_below)
+        && state.unit_has_tech(victim, Tech::FinalStand);
+    let bulks_up = lowered
+        && kind == UnitKind::Bruiser
+        && !victim.bulk_used
+        && at_or_below(hp_left, max_hp, constants.bulk_up_below)
+        && state.unit_has_tech(victim, Tech::BulkUp);
+    // R21.2: struck by an enemy, by a source that strikes.
+    let struck = blow.strikes
+        && state
+            .unit(blow.attacker)
+            .is_some_and(|attacker| attacker.team != victim.team);
+    let counters = struck
+        && !died
+        && kind == UnitKind::Berserker
+        && state.unit_has_tech(victim, Tech::Retribution);
     let removed_raw = i64::from(removed.raw());
 
     if let Some(unit) = state.unit_mut(blow.victim) {
         unit.hp = hp_left;
         unit.damage_soaked = unit.damage_soaked.saturating_add(removed_raw);
         unit.alive = !died;
-        if removed > Fx::ZERO {
+        if removed > Fx::ZERO && blow.credited {
             note_damager(unit, blow.attacker);
         }
-    }
-    // Dead units stay in the list, so a dead attacker is still credited.
-    if let Some(unit) = state.unit_mut(blow.attacker) {
-        unit.damage_dealt = unit.damage_dealt.saturating_add(removed_raw);
-        if died {
-            unit.kills = unit.kills.saturating_add(1);
+        if falls {
+            unit.undying_used = true;
+            unit.revive_ticks = constants.undying_revive_ticks;
+            // Or a poisoned Berserker would die again as it returns.
+            unit.poison_stacks = 0;
+            unit.poison_ticks = 0;
+            unit.burn_ticks = 0;
+        }
+        if makes_final_stand {
+            unit.final_stand_used = true;
+            unit.intangible_ticks = constants.final_stand_ticks;
+        }
+        if bulks_up {
+            unit.bulk_used = true;
+            unit.bulk_ticks = constants.bulk_up_ticks;
         }
     }
-
-    if died {
-        share_kill_experience(state, blow.victim, blow.attacker);
+    if blow.credited {
+        // Dead units stay in the list, so a dead attacker is still
+        // credited. A fall is a kill for the statistics (R21.6).
+        if let Some(unit) = state.unit_mut(blow.attacker) {
+            unit.damage_dealt = unit.damage_dealt.saturating_add(removed_raw);
+            if emptied {
+                unit.kills = unit.kills.saturating_add(1);
+            }
+        }
+        // A fall gives no experience: its death will.
+        if died {
+            share_kill_experience(state, blow.victim, blow.attacker);
+        }
     }
-    report_hit(frame, blow, removed, victim_pos, died);
-    removed
-}
+    if counters {
+        frame.counters.push((blow.victim, blow.attacker));
+    }
 
-/// R6.6 and R8.12: what a tick reports of a blow that took `removed` from
-/// its living victim at `pos`: a `Hit` event, also when nothing was removed,
-/// and, if the victim `died`, a `Died` event and its entry at the end of
-/// `frame.deaths`. [`deal_damage`] and the fire of a ground on its own side
-/// (R17.21) report through it.
-pub(crate) fn report_hit(frame: &mut TickFrame, blow: Blow, removed: Fx, pos: Vec2, died: bool) {
+    // R6.6: a `Hit` event, also when nothing was removed; a death has its
+    // `Died` event too, and a fall has none, the unit being alive.
     frame.events.push(BattleEvent::Hit {
         victim: blow.victim,
         attacker: blow.attacker,
         removed,
-        pos,
+        pos: victim_pos,
     });
     if died {
         frame.events.push(BattleEvent::Died {
             victim: blow.victim,
             killer: blow.attacker,
-            pos,
+            pos: victim_pos,
         });
+    }
+    if emptied {
         frame.deaths.push(Death {
             victim: blow.victim,
             killer: blow.attacker,
             by_death_throes: blow.death_throes,
+            fall: falls,
         });
+    }
+    Dealt { removed, struck }
+}
+
+/// R21.3: whether `hp` is at or below the `share` of `max_hp`, on raw
+/// values in `i64`: hp x d <= maximum HP x n.
+fn at_or_below(hp: Fx, max_hp: Fx, share: Ratio) -> bool {
+    i64::from(hp.raw()) * share.d <= i64::from(max_hp.raw()) * share.n
+}
+
+/// R21.9, Toxic Skin: `victim` has been struck by `attacker`. If the victim
+/// is a Bruiser whose owner has the tech, dead or alive, and the attacker
+/// is alive and not intangible, the roll is made, and on success the
+/// attacker gains a stack of poison as Toxin gives one, credited to the
+/// Bruiser. No value of the generator is used otherwise.
+pub(crate) fn roll_toxic_skin(state: &mut BattleState, victim: UnitId, attacker: UnitId) {
+    let Some(bruiser) = state.unit(victim) else {
+        return;
+    };
+    if bruiser.kind != UnitKind::Bruiser || !state.unit_has_tech(bruiser, Tech::ToxicSkin) {
+        return;
+    }
+    if !state
+        .unit(attacker)
+        .is_some_and(|attacker| attacker.can_be_reached())
+    {
+        return;
+    }
+    if state.rng.chance(rule_constants().toxic_skin_chance)
+        && let Some(unit) = state.unit_mut(attacker)
+    {
+        unit.gain_poison_stack(victim);
     }
 }
 
@@ -190,6 +346,8 @@ mod tests {
             amount: Fx::from_int(amount),
             ignores_armour: false,
             death_throes: false,
+            strikes: false,
+            credited: true,
         }
     }
 
@@ -327,6 +485,7 @@ mod tests {
                 victim: UnitId(ENEMY_CHAFF),
                 killer: UnitId(STRIKER),
                 by_death_throes: false,
+                fall: false,
             }]
         );
         // Dead units stay in the list.
@@ -364,6 +523,7 @@ mod tests {
                 victim: UnitId(ENEMY_CHAFF),
                 killer: UnitId(STRIKER),
                 by_death_throes: true,
+                fall: false,
             }]
         );
     }

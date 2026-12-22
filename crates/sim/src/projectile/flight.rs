@@ -3,7 +3,10 @@
 
 use super::delayed_blast::{count_down_delayed_blasts, leave_delayed_blast};
 use super::status::roll_statuses;
-use crate::attack::{Area, Blow, deal_damage, evades, hit_enemies_around, nearest_passing};
+use crate::attack::{
+    Area, Blow, deal_blow, deal_damage, evades, hit_enemies_around, make_counters, nearest_passing,
+    roll_toxic_skin,
+};
 use crate::data::{Tech, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, raw_delta, step_towards, within};
@@ -66,6 +69,8 @@ pub(crate) fn fly_projectiles(state: &mut BattleState, frame: &mut TickFrame) {
     count_down_delayed_blasts(state, frame, waiting);
     // Then the grounds, those of this tick's step 6 included (R17.18).
     crate::ground::count_down_grounds(state);
+    // Then the pending counters (R21.5).
+    make_counters(state, frame);
 }
 
 /// Step 7 without the delayed blasts: the flight of every projectile.
@@ -315,7 +320,8 @@ pub(crate) fn absorb(
 }
 
 /// R8.8 step 3, the collection: fills `touched` with every living enemy unit
-/// of `near` that is not in the projectile's `tested` list and whose hit disc
+/// of `near` that is not intangible (R21.1), is not in the projectile's
+/// `tested` list and whose hit disc
 /// the segment touches, in ascending order of key, the lower ID first on a
 /// tie.
 fn collect_touched(
@@ -330,7 +336,10 @@ fn collect_touched(
     touched.clear();
     for &index in near {
         let unit = &state.units[index];
-        if unit.team == projectile.team || projectile.tested.contains(&unit.id) {
+        if unit.team == projectile.team
+            || unit.is_intangible()
+            || projectile.tested.contains(&unit.id)
+        {
             continue;
         }
         let radius = state.stats_of(unit).radius + margin;
@@ -361,6 +370,11 @@ fn meet_unit(
     // as written: it rolls, or it is "hit", which removes no HP (R8.12) but
     // splashes and uses the projectile or its pierce up.
     let unit = state.units[touched.index].clone();
+    // But one that an earlier hit has made intangible is passed through:
+    // nothing happens for it, and it is not added to `tested` (R21.1).
+    if unit.is_intangible() {
+        return Fate::FliesOn;
+    }
 
     if evades(state, &unit) {
         projectile.tested.push(unit.id);
@@ -371,9 +385,13 @@ fn meet_unit(
         return Fate::FliesOn;
     }
 
-    strike(state, frame, blow_of(projectile, unit.id), projectile.slows);
+    let struck = strike(state, frame, blow_of(projectile, unit.id), projectile.slows);
     // Poison and Burn: the rolls of a hit, never of its splash (A152).
     roll_statuses(state, projectile, unit.id);
+    // Toxic Skin's roll comes after the hit's own (R21.9).
+    if struck {
+        roll_toxic_skin(state, unit.id, projectile.attacker);
+    }
     if projectile.splash_radius > Fx::ZERO {
         // The unit that was hit is damaged once, not again by the splash.
         splash(
@@ -400,9 +418,9 @@ fn meet_unit(
 }
 
 /// The blow of a projectile on one unit: its damage from its attacker,
-/// ignoring armour if the projectile pierces it.
+/// ignoring armour if the projectile pierces it. It strikes (R21.2).
 fn blow_of(projectile: &Projectile, victim: UnitId) -> Blow {
-    Blow::new(
+    Blow::strike(
         victim,
         projectile.attacker,
         projectile.damage,
@@ -411,16 +429,26 @@ fn blow_of(projectile: &Projectile, victim: UnitId) -> Blow {
 }
 
 /// One unit takes a blow (R8.12) and, if `slows`, is slowed: also when
-/// nothing was removed, but not if it died (R8.5). The hit and the splash of
-/// a projectile and a delayed blast call it.
-pub(super) fn strike(state: &mut BattleState, frame: &mut TickFrame, blow: Blow, slows: bool) {
-    deal_damage(state, frame, blow);
-    if !slows {
-        return;
-    }
-    if let Some(unit) = state.unit_mut(blow.victim).filter(|unit| unit.alive) {
+/// nothing was removed, but not if it died (R8.5), nor if the blow felled
+/// it or made it intangible (R21.1). The hit and the splash of a projectile
+/// and a delayed blast call it. The answer is whether the unit was struck
+/// (R21.2): Toxic Skin's roll is then the caller's to make, after the
+/// hit's own rolls (R21.9).
+pub(super) fn strike(
+    state: &mut BattleState,
+    frame: &mut TickFrame,
+    blow: Blow,
+    slows: bool,
+) -> bool {
+    let dealt = deal_blow(state, frame, blow);
+    if slows
+        && let Some(unit) = state
+            .unit_mut(blow.victim)
+            .filter(|unit| unit.can_be_reached())
+    {
         unit.slow_ticks = rule_constants().slow_ticks;
     }
+    dealt.struck
 }
 
 /// The splash of a hit or of a burst: every living enemy within the
@@ -447,7 +475,9 @@ fn splash(
         spared,
         in_splash,
         |state, frame, victim| {
-            strike(state, frame, blow_of(projectile, victim), projectile.slows);
+            if strike(state, frame, blow_of(projectile, victim), projectile.slows) {
+                roll_toxic_skin(state, victim, projectile.attacker);
+            }
         },
     );
     // Aftershock: a pulse that lands its splash leaves a delayed blast there.
@@ -1263,6 +1293,7 @@ mod tests {
                 victim: UnitId(GUN),
                 killer: UnitId(FOE),
                 by_death_throes: false,
+                fall: false,
             }]
         );
     }
@@ -1422,6 +1453,7 @@ mod tests {
                 victim: UnitId(FOE),
                 killer: UnitId(GUN),
                 by_death_throes: false,
+                fall: false,
             }]
         );
         assert_eq!(

@@ -6,7 +6,8 @@ use crate::field::has_line_of_sight;
 use crate::num::{Fx, Vec2, closer_than, len};
 use crate::state::{BattleEvent, BattleState, Ground, TickFrame, UniformGrid, Unit};
 
-/// R17.17: the list C of the Seeder `seeder`: every living enemy at a
+/// R17.17: the list C of the Seeder `seeder`: every living enemy that is
+/// not intangible (R21.1), at a
 /// distance from it of at least its minimum range and at most its attack
 /// range, to which it has line of sight, in ID order. Their places in
 /// `state.units` are appended to `out`; `nearby` is working memory.
@@ -23,6 +24,7 @@ pub(crate) fn units_to_pick_from(
     for &place in nearby.iter() {
         let other = &state.units[place];
         if other.team != seeder.team
+            && !other.is_intangible()
             && !closer_than(seeder.pos, other.pos, stats.min_range)
             && has_line_of_sight(&state.walls, seeder.pos, other.pos)
         {

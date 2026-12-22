@@ -327,6 +327,13 @@ texts! {
         entry("build.tech.wide_canisters", "Wide Canisters"),
         entry("build.tech.lingering_ground", "Lingering Ground"),
         entry("build.tech.chaff_bay", "Chaff Bay"),
+        entry("build.tech.final_stand", "Final Stand"),
+        entry("build.tech.undying", "Undying"),
+        entry("build.tech.retribution", "Retribution"),
+        entry("build.tech.elusive", "Elusive"),
+        entry("build.tech.toxic_skin", "Toxic Skin"),
+        entry("build.tech.bulk_up", "Bulk Up"),
+        entry("build.tech.regeneration", "Regeneration"),
     ];
 
     /// The effects of section 12.3, in the order of the table, without the
@@ -459,6 +466,34 @@ texts! {
             "build.effect.chaff_bay",
             "When it dies, Chaff appear where it stood: 5, and more the higher its maximum HP.",
         ),
+        entry(
+            "build.effect.final_stand",
+            "The first time it falls to 30% of its HP it becomes intangible for 2 seconds: it cannot be targeted or damaged, and shots pass through it.",
+        ),
+        entry(
+            "build.effect.undying",
+            "The first time it would die it instead freezes, intangible, for 2 seconds while its HP rises to 30%, then fights on at double move speed for 6 seconds.",
+        ),
+        entry(
+            "build.effect.retribution",
+            "When an enemy within its reach strikes it, it has a 30% chance to strike back at once, without spending its cooldown.",
+        ),
+        entry(
+            "build.effect.elusive",
+            "Each attack gives a stack: +2% chance to dodge a shot or a blow aimed at it. At 7 stacks it is shrouded: it dodges the next one for certain, and the stacks start again.",
+        ),
+        entry(
+            "build.effect.toxic_skin",
+            "Each enemy that strikes it has a 50% chance to gain a stack of poison.",
+        ),
+        entry(
+            "build.effect.bulk_up",
+            "The first time it falls to 50% of its HP, for 10 seconds it takes 30% less damage, heals 20 HP a second and deals 30 more damage.",
+        ),
+        entry(
+            "build.effect.regeneration",
+            "It heals 4% of its maximum HP a second.",
+        ),
     ];
 
     /// The effect of a level 2 or 3 of each tech that has levels: the
@@ -491,7 +526,7 @@ texts! {
 
     /// The two letters a behaviour tech's tile shows in place of an icon
     /// (section 10.5, "Icons"), each with the tech's name in the data.
-    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 25] = [
+    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 32] = [
         ("pierce", entry("build.letters.pierce", "Pi")),
         ("evasion", entry("build.letters.evasion", "Ev")),
         ("cleave", entry("build.letters.cleave", "Cl")),
@@ -517,6 +552,13 @@ texts! {
         ("twin_launch", entry("build.letters.twin_launch", "TL")),
         ("lingering_ground", entry("build.letters.lingering_ground", "LG")),
         ("chaff_bay", entry("build.letters.chaff_bay", "CB")),
+        ("final_stand", entry("build.letters.final_stand", "FS")),
+        ("undying", entry("build.letters.undying", "Ud")),
+        ("retribution", entry("build.letters.retribution", "Re")),
+        ("elusive", entry("build.letters.elusive", "El")),
+        ("toxic_skin", entry("build.letters.toxic_skin", "TS")),
+        ("bulk_up", entry("build.letters.bulk_up", "BU")),
+        ("regeneration", entry("build.letters.regeneration", "Rg")),
     ];
 }
 
