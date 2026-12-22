@@ -1995,9 +1995,14 @@ With reduced motion on, splash rings, death marks and hit flashes are not drawn,
 
 ### 10.7 Round result
 
-**Contents.** A panel in the centre of the screen: "Round n result"; the headline: "NAME wins the round" with the swatch, or "Draw", or "Time ran out: draw"; for each player a line with name, LP before, the change ("-730"; "-0" when the round took no life points from that player, A182), LP after, and for the loser "survivors worth X"; on a timeout each line shows "N enemy units alive: -N"; the status line, empty for a verified round; "Damage this round", a bar chart (UI10); Continue with the countdown.
+**Contents.** A panel in the centre of the screen: "Round n result"; the headline: "NAME wins the round" with the swatch, or "Draw", or "Time ran out: draw"; for each player a line with name, LP before, the change ("-730"; "-0" when the round took no life points from that player, A182), LP after, and for the loser "survivors worth X"; on a timeout each line shows "N enemy units alive: -N"; under each player's line what the player spent in the round (below); the status line, empty for a verified round; "Damage this round", a bar chart (UI10) with its measure switch; Continue with the countdown.
 The final state of the field stays visible around the panel, and the camera still works.
 There is no status row and no speed control: nothing plays on this screen (Q196).
+
+**Spent this round (R18.13).** Under each player's line, in small muted text: "Spent: units N · techs N · levels N", the costs of that player's plan of the round (R8.22): its packs, its techs, a level of a tech counting as a tech, and its pack levels.
+The line shows in every state of the status line, since the plan was bought whether or not the round counts.
+A player who was out when the battle started made no plan and has no such line, and neither has a copy on a round robin's board (P59.2).
+In a free-for-all and on each board of a round robin (section 16.8) the line stands under each player's line in the same way.
 
 **Damage this round (UI10).** One row for each unit kind each player fielded in the battle, ranked by the damage that kind dealt in the round, highest first (on a tie the lower slot first, then the order of section 12.1).
 A row holds the owner's swatch, the kind's shape and name, a horizontal bar and the number.
@@ -2007,6 +2012,14 @@ Bars are filled like a swatch, with the owner's colour and pattern and a one-pix
 Up to 8 rows show and the list scrolls.
 The chart is one stop in the Tab order: Up and Down move between rows, Left and Right between a row's segments.
 It shows while the round is being checked, and is not shown once the round is not verified or not confirmed, because those statistics are discarded (Q203).
+
+**The measure switch (R18.14; Q437).** Above the chart stands a row of three choices, "Dealt", "Soaked" and "Kills", one stop in the Tab order, before the chart's, whose Left and Right keys choose; a click chooses too.
+It starts on "Dealt" each time the screen opens, and the choice is not kept.
+The chart shows the chosen measure of the round's statistics (section 8.8): damage dealt, damage soaked or kills.
+Rows are ranked by it with the same tie rule, bars and segments are as long as their share of it, and the number beside a bar and a segment's "Pack k: N" are its values, kills as whole numbers.
+Every kind fielded keeps its row, also with a measure of 0.
+The chart's heading names the measure: "Damage dealt", "Damage soaked" or "Kills", each followed by "this round" in small muted text (P59.1).
+In a round robin the one choice holds for every board's chart (P59.3).
 
 **States of the status line (HR3).** What a player sees depends on the debug tools (section 10.1; Q203).
 - Checking: Continue disabled; the countdown has not started (R7.22).
@@ -2035,11 +2048,21 @@ Focus starts on the first control, as section 10.1 says (Q198).
 
 **Match statistics (UI11).** Three charts over the rounds of the match, each with the round numbers along the bottom.
 `session` keeps what they need for as long as the match lasts: every player's plans, and each counted round's statistics per pack (section 8.8).
-A round that did not count has no statistics and shows as a gap.
+A round that did not count has no statistics and shows as a gap in the army value chart and in the damage grid; in "Spending" it has its bar.
 - **Army value:** one line per player, the player's army value (R8.26) at the start of each round's battle.
-- **Tech share:** one line per player: the gold the player has spent on techs up to and including that round, as a percentage of that gold plus the army value, rounded to the nearest whole per cent.
+- **Spending (R18.12; Q436, A199):** where "Tech share" stood until the fourth milestone.
+  A player's spending up to a round is three sums over the plans of the rounds so far, that round's included: **units**, the cost of every pack placed, which is the army value, since a pack of an earlier round is never sold; **techs**, the cost of every tech purchase, a level of a tech counting as a purchase, each at the cost it had when bought (R8.22 step 4); **levels**, the cost of every pack level (R17.10).
+  A pack or tech sold in its build phase is in no plan and counts nowhere.
+  The chart has one row for each player, in slot order, the local player first, each headed by the player's swatch and name, and in each row one bar for each round.
+  A bar's height is that player's total spending up to that round, on one scale for the whole chart, marked as the army value chart's is; it is stacked, from the bottom: units, techs, levels.
+  The parts differ by fill, in the text colour, never by the player's colour: units filled, techs crossed by diagonal lines 2 points wide and 4 apart, levels an outline only; a legend names the three.
+  The chart is one stop in the Tab order: Left and Right move from round to round, Up and Down between players, and the focused or hovered bar shows its values as text, as "Round 5 · NAME: units 1,000 (63%), techs 400 (25%), levels 200 (13%)", each share rounded to the nearest whole per cent of that bar's total; a bar of nothing reads "Round 1 · NAME: nothing spent".
+  A round that did not count still has its bar, since its plans were bought.
+  A fourth part, for reinforcement cards, joins when they exist.
 - **Damage by unit kind:** for one player at a time, chosen with a row of player buttons, one stop in the Tab order whose arrow keys move between players, starting on the local player (Q197): a grid with one row per kind that player fielded (in the order of section 12.1) and one column per round; each cell holds a bar whose height is that kind's damage dealt in that round, on one scale for the whole grid.
-  A player's line is labelled with swatch and name, and lines differ by more than colour: each seat has its own marker shape at every point (circle, square, triangle, diamond, then again with hollow markers) and its own dash pattern.
+  Above the grid stands the measure switch of section 10.7 (R18.14), one stop in the Tab order after the player buttons: with "Soaked" or "Kills" chosen the cells hold that measure, scaled by it, and the focused round's text gives its values.
+  The grid's heading names the measure, "Damage dealt", "Damage soaked" or "Kills", followed by "by unit kind" (P59.1); every kind fielded keeps its row, also with a measure of 0.
+  In the army value chart a player's line is labelled with swatch and name, and lines differ by more than colour: each seat has its own marker shape at every point (circle, square, triangle, diamond, then again with hollow markers) and its own dash pattern.
   The army chart's scale is marked in steps of 1, 2 or 5 times a power of ten (Q201).
   Each chart is one stop in the Tab order; the arrow keys move from round to round, and the focused or hovered round shows its values as text.
   The charts scroll with the screen where they do not fit.
@@ -4069,7 +4092,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
   Round robin: one block per board in a column, the local player's first, each with its headline ("NAME wins the board", "Draw", "Time ran out: draw") and its two players' lines; on a copy's board the copy is named "Copy of NAME" and has no LP line.
   Beside the column, the damage chart of the board in view (Q278).
   The board tabs stay in the top bar, so the board in view can be changed.
-- **Game over (10.8).** At the top the placings table of R16.11, with the best packs beside it, and the match statistics' army value and tech share below them (Q279, Q284).
+- **Game over (10.8).** At the top the placings table of R16.11, with the best packs beside it, and the match statistics' army value and spending below them (Q279, Q284).
   Below those, reached by scrolling, the Rounds panel and the damage by unit kind of section 10.8 (Q286); in a round robin the Rounds panel lists, for each round, the winner of each board, or "Draw".
   The buttons stay at the bottom while the rest scrolls.
   The headline is "You win" or "NAME wins the match".
@@ -4838,6 +4861,9 @@ treemom: "make a toggle able setting (default on) to have the "time is running o
 - No sound; sound is Later.
 
 ### 18.8 Statistics
+
+**Moved by package 59.** R18.12 now lives in section 10.8, and R18.13 and R18.14 in section 10.7 (the switch of "Damage by unit kind" in section 10.8), with the readings package 59 made while building them (P59.1 to P59.3); where this section and those differ, they hold.
+AC113 stays in section 18.12.
 
 treemom: "post round stats and post match stats could be improved. economy share could be split into a graph of how much of spent money share is taken by units, techs, levels, (in the future, reinforcement cards) etc."
 
