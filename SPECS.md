@@ -479,7 +479,7 @@ Its fields, in digest order:
 | 4 | `spawn_count` | 8 x `u32` | Per slot, how many units were spawned in this battle |
 | 5 | `arena_width`, `arena_height` | 2 x `Fx` | From the layout (section 12.5) |
 | 6 | `walls` | list | Each wall: centre x, centre y, half width, half height (`Fx` each), in layout order |
-| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 15 kinds in table order (rule R8.1), then the tech levels of each of the 15 kinds |
+| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 15 kinds in table order (rule R8.1), then the tech levels of each of the 15 kinds, then the player's beacon (R20.25): a list of at most one, the circle's centre, the bend and the end (x, y as `Fx` each) |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
 The tech levels of a kind are 47 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
@@ -532,6 +532,8 @@ Dead units stay in the list until the battle ends.
 | 38 | `haste_ticks` | `u16` | Remaining ticks of doubled move speed (R21.6) |
 | 39 | `bulk_used` | `u8` | 1 once Bulk Up has fired for it (R21.10) |
 | 40 | `bulk_ticks` | `u16` | Remaining ticks of being bulked up (R21.10) |
+| 41 | `route_left` | `u8` | The points of its beacon's path it has still to reach: 2, 1 or 0 (R20.25); 0 for a unit that follows no beacon |
+| 42 | `route_offset` | 2 x `Fx` | Where it started less the centre of its beacon's circle (R20.25); 0 for a unit that follows no beacon |
 
 The pending counters of R21.5 are no field of the state: the list is empty at the end of every tick and is in no canonical bytes.
 A unit with `revive_ticks` above 0 is alive with 0 HP or more (R21.6).
@@ -1101,6 +1103,7 @@ Geometry follows section 6.2 exactly.
        So a unit whose straight way to its target crosses the blocked cells walks around them.
      - Otherwise u holds its position.
      - A step towards a target or a cell centre is always the full v, also when the goal is nearer than that: there is no shorter last step.
+     - A unit with `route_left` above 0 walks its beacon's path in place of all of these but holding and stepping away (R20.25, "In battle", below).
   3. **Separation.** For every other living unit o (of any team) whose snapshot position is closer to p than m = (radius of u + radius of o) x 21/20: let e be the distance between them. u is pushed away from o by (m - e) / 2 (the step of R6.14 from o's position towards p, of that length).
      If e = 0, the push is (m / 2, 0) for the unit with the lower ID and (-m / 2, 0) for the other.
      The pushes from all such units are added together.
@@ -1113,6 +1116,17 @@ Geometry follows section 6.2 exactly.
   6. **Bounds.** Clamp x to [radius, arena width - radius] and y to [radius, arena height - radius].
      Where the limits would cross (a radius wider than half the arena, which no kind has), the upper limit wins.
 - A unit whose speed v after step 1 is 0 (Fortress Mode, or a frozen unit) has no wish but is still pushed by steps 3 to 6.
+- **R20.25 Beacons, in battle (A209, A223).** The rest of the rule, who may draw a beacon and where, is in section 8.9.
+  A unit that starts the battle within 80 of the centre of its player's beacon follows it: its `route_left` is 2 at the start, and its `route_offset` is where it starts less that centre (R8.14).
+  A unit that appears during the battle follows none.
+  - **Its own path.** Each follower has a path of its own, the beacon's path moved to where the unit starts, with the same directions and lengths (treemom, P71.7: "they should all follow identical shape relative to their starting position, defined by the shape of the core line").
+    Its next point is the beacon's bend while `route_left` is 2 and the beacon's end while it is 1, plus its `route_offset`, with x clamped to [radius, arena width - radius] and y to [radius, arena height - radius]; where that place lies in a wall's blocked rectangle (R8.2), it is the beacon's own bend or end, clamped the same way.
+    The clamp also holds for the beacon's own point, so that a wide unit can come within 20 of a point in a corner of the arena.
+  - **Walking it.** In sub-step 2 of R8.4 a follower whose wish is to hold its position or to step away from its target does so.
+    Any other wish, that of a unit without a target included, is replaced: when the walking line from p to its next point is clear, the unit steps towards that point by v; otherwise it follows the field for that tick.
+    So a follower fights whatever comes within its range on the way, and walks on when nothing there is left to fight.
+  - **Reaching a point.** After sub-step 6 of R8.4, a living follower whose new position is within 20 of its next point has its `route_left` lowered by 1, by 1 a tick at most.
+    A route ends only so (treemom, Q446: "route ends when units reach its end"); from then on the unit moves as any other.
 - **Uniform grid.** Neighbour lookups (separation, target search, splash, auras) use a uniform grid rebuilt each tick by a counting sort of the units in ID order.
   The cell size is an implementation value (50 to start with) and must not change any result: every rule above is defined by distances, not by cells, so when and how often it is rebuilt within a tick (step 2 reads positions from before the move, steps 5 to 8 from after it, and step 8 adds units) is the implementation's choice.
   No step of the tick may compare every unit with every other unit (HR4).
@@ -1338,9 +1352,10 @@ Geometry follows section 6.2 exactly.
 
 ### 8.8 Start and end of a battle, and the round result
 
-- **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far) and techs of every player who is not out, and the round seed.
+- **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far), techs and beacon of the round (R20.25) of every player who is not out, and the round seed.
   A player who is out has no units in any later battle (Q77); in a duel this never arises, because the match ends when a player is out.
   For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, and the poison, burn and ground fields), with `damagers` empty.
+  A unit whose position is within 80 of the centre of its player's beacon then has `route_left` 2 and as `route_offset` its position less that centre (R20.25).
   `spawn_count` is zero for every slot and `next_projectile_id` is 1; there are no projectiles, delayed blasts or grounds.
   The unit list is sorted by ID.
   The generator is seeded (R6.23).
@@ -1381,7 +1396,7 @@ Geometry follows section 6.2 exactly.
 ### 8.9 Planning: economy, buying and placing
 
 - **R8.17 The match state.** What the rules of this section and of section 8.11 read and change, kept by `session` with types from `sim`.
-  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID, the round it was bought in, its `level` and its `xp` (R17.6) and its `paid` (R20.9); the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter; the cards held, in the order taken (R20.7).
+  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID, the round it was bought in, its `level` and its `xp` (R17.6) and its `paid` (R20.9); the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter; the cards held, in the order taken (R20.7); the beacon of the round's plan, or none (R20.25); and the gold spent since the match began on units, techs, levels and cards, four sums over the plans applied (R18.12).
   For the match: the layout, the wall layout in use, the banned kinds, the round number, each pack's statistics totals (R8.16), the match's own numbers and whether reinforcement cards are on (R4.3), and the offer of the round's build phase (R20.4), with each player's kind for Wild Drop when the offer holds it (R20.15).
   All of it follows from the match's inputs (the lobby settings, the ban lists and the plans), which is why a match file can reproduce it.
 - **R17.6 What a pack holds (A149, from Q346 to Q348).** Each placed pack has a `level` (a whole number, 1 when it is bought) and `xp` (a whole number, 0 when it is bought), part of the match state (R8.17) and kept for the whole match.
@@ -1390,6 +1405,8 @@ Geometry follows section 6.2 exactly.
   At the start of the build phase of round n (n = 1, 2, ...) each player receives the match's gold per round x n gold, 200 x n to start, (a player who is out also receives it, though they no longer plan: R7.9 collects plans only from the players still in the match), added to what they kept (domain rule 12).
   A player may buy at most the match's packs per round, 3 to start.
   Their values to start are data (section 12.4); the match's are its settings (R4.3).
+- **R20.20 Packs per round.** A player's packs per round are the match's, plus 1 for each Extra Deployment held, plus 2 for each Rapid Deployment taken this round.
+  treemom made Extra Deployment repeatable without a limit.
 - **R20.2 When (A202).** At the start of the build phase of every round n from 2 on, each player who is not out is offered four cards.
   treemom: "offering players the ability to draft 1 of 4 randomly offered options".
   There is no offer in round 1.
@@ -1436,8 +1453,8 @@ Geometry follows section 6.2 exactly.
   - `levels`: the packs levelled this round (R17.10), in purchase order, each named by its `first_unit_id`; a pack may appear more than once.
   - the card taken and what it brings (R20.8): `card`, `card_kind`, `card_tech`, `card_pack`, `drops`, `moves`, `sells` and `beacon`.
 
-  Selling a pack bought this round, moving it, rotating it and undoing are edits of the plan before it is locked in; they leave no trace in it.
-  Packs from earlier rounds cannot be moved, rotated or sold (R8.27); techs for their kinds can still be bought.
+  Refunding a pack bought this round, moving it, rotating it and undoing are edits of the plan before it is locked in; they leave no trace in it.
+  Packs from earlier rounds can be moved and rotated only as R20.23 says and sold only as R20.24 says (R8.27); techs for their kinds can still be bought.
 - **R20.8 The choice is part of the plan (A204).** The `RoundPlan` (R8.21) holds, after `levels`:
   - `card`: `u8`, 0 for a skip, 1 to 4 for the offer's position;
   - `card_kind`: `u8`, the kind chosen for a card that asks for one, 255 otherwise;
@@ -1456,7 +1473,8 @@ Geometry follows section 6.2 exactly.
   Package 71 builds this memory of Skip with the panel; until it does, no control marks Skip and the draft counts the 50 from the start.
   Prices and `paid` follow from the plan as it stands: taking, changing or dropping a card prices every pack, tech and level of the draft again (R20.16).
   Taking a card, changing it and going back to a skip are edits of R8.25: each is refused when it would leave the plan invalid (a card dropped while a fourth pack bought on its extra deployment stands), is explained when the player tries it, and is undone by Undo like any other.
-  In a round with no offer, and with the setting off, every one of these fields must be empty or hold its "none" value; `card` 0 is then not a skip and gives no gold.
+  In a round with no offer, and with the setting off, every one of these fields but `sells` must be empty or hold its "none" value; `card` 0 is then not a skip and gives no gold.
+  `sells` may hold entries in any round, because selling needs no card (R20.24, R20.1; our reading, P69.1).
 
 - **R8.22 Validating and applying a plan.** Every client applies every player's plan with the same function, which checks, in this order, and rejects the plan at the first failure with the reason and the index of the failing entry:
   0. The card (step 0a of R20.10), with the reason `card` and no index.
@@ -1465,8 +1483,14 @@ Geometry follows section 6.2 exactly.
      With a card: every player could take it, gold aside (R20.3), which holds for every card of an offer unless a later package's test says otherwise for this player; `card_kind` is a kind's number when the card asks for a kind and 255 otherwise, `card_tech` a tech's number when it asks for a tech and 255 otherwise, and `card_pack` the `first_unit_id` of a pack the player placed in an earlier round when it asks for a pack and 0 otherwise; the card is added to the player's held cards (R20.7) with the round, with `used` no, with the tech chosen, and with the kind the template was drawn with, the kind chosen, or the player's kind for Wild Drop.
      Which kinds, techs and packs a card accepts beyond that (R20.14, R20.18), and what a held card does, are built by packages 66 to 69.
      In a round with no offer, and with the setting off, `card` is 0 and the three choices hold their "none" values; nothing is added to the gold.
-     Until packages 66 and 69 build what fills them (R20.10 steps 0b, 2, 3 and 4b), a plan whose `sells`, `moves`, `drops` or `beacon` is not empty is rejected, in any round, with the reason `sell`, `move`, `drop` or `beacon` and no index, at the place of that step: the sells and the moves straight after the card, the drops before step 2, the beacon after the levels.
-  1. At most the match's packs per round (R8.20).
+     Until package 66 builds what fills it (R20.10 steps 2 and 3), a plan whose `drops` is not empty is rejected, in any round, with the reason `drop` and no index, before step 2.
+
+     Then the sells (step 0b of R20.10), each entry of `sells` in order: it is rejected with the reason `sell` and its index when the player has no sell left for it (R20.24) or when it names no pack the player placed in an earlier round, a pack sold by an entry before it included; otherwise the pack leaves the player's packs and its `paid` is added to the player's gold.
+
+     Then the moves, each entry of `moves` in order: it is rejected with the reason `move` and its index when the player has no move left for it (R20.23), when it names no pack the player placed in an earlier round and still has, or when an entry before it names the same pack; otherwise the pack takes the new centre and rotation.
+     When all of them are made, each moved pack, in the order of `moves`, is checked by R8.24 against the walls, the deploy zone and all the player's other packs as they now stand, so two packs can change places; the first that is not valid is rejected with the reason `move` and its index.
+     The steps after this read the packs, the gold and the cards as they now are.
+  1. At most the player's packs per round (R20.20).
      Each `kind` is one of the 13 and is not banned in this match.
   2. For each pack in order: `first_unit_id` has the player's slot in its top 8 bits; its counter part is at least the player's next free counter (1 at the start of the match; after a pack, that pack's counter + its size) and counter + size - 1 is at most 8,388,607.
      The pack's units get the IDs `first_unit_id`, `first_unit_id + 1`, ... in the order of R8.23.
@@ -1478,6 +1502,8 @@ Geometry follows section 6.2 exactly.
      Then the levels (R17.10), a step between 4 and 5: each entry of `levels`, in order, must name a pack the player placed in an earlier round, and that pack must be able to level, counting the entries before it; applying an entry takes the threshold from the pack's `xp` and adds 1 to its `level`.
      A level costs the pack's cost (section 12.2), each time.
      A plan that fails this step is rejected with the reason `level` and the entry's index.
+
+     Then the beacon (step 4b of R20.10): a plan whose `beacon` holds more than one entry, or one that R20.25 does not allow, is rejected with the reason `beacon` and no index.
   5. The cost of all packs plus all techs plus all levels, plus the cost of the card taken (section 12.17; Veteran's is that of R20.18, worked out from the packs the player placed in earlier rounds), is not more than the player's gold, the skip's 50 included.
      The remainder is the player's gold after the round.
      Each pack is placed with the price it was checked at as its `paid`, and each level adds its price to its pack's `paid` (R20.9).
@@ -1510,23 +1536,49 @@ Geometry follows section 6.2 exactly.
   Buying appends a pack, takes the next free counter value as its ID, and drops the pack into the deploy zone, turned as section 10.5 says (A90), at the free spot nearest the zone's centre: of all centres in whole world units at which its box is validly placed (R8.24), the one at the smallest straight-line distance from the centre of the deploy zone; on a tie, the one with the smaller y, then the smaller x (Q147).
   The spot keeps a margin from the player's other packs so that the packs' labels stay apart (Q322): the search first takes only the centres at which the box, grown by 20 world units on every side, overlaps none of the boxes of the player's packs from earlier rounds and of this plan (the zone and the walls are judged as R8.24 says, without the margin); only when there is no such centre does it take the nearest validly placed one as above. A pack the player moves may go nearer than the margin.
   A buy is checked for the pack limit, then a banned kind, then gold, then room: a pack with no such spot cannot be bought; a buy for which the unit counters are used up is refused as the pack limit is.
-  Selling removes a pack bought this round and refunds what the plan paid for it (R20.9), its full cost until a card changes a price (R20.16); the counter values it used are not given out again; the player keeps every tech they own, those bought this round included, also when the pack sold was their last of its kind (Q151).
-  Selling a tech for a kind removes the last entry of the draft plan's `techs` that names that kind and that tech, so for a tech with levels the highest level bought this build phase; a level owned from an earlier round is never sold (A195).
-  The costs of the plan's remaining entries are worked out again as R8.22 step 4 does, each purchase for a kind costing 200 + 200 x (those before it), so the player's gold rises by the cost of the plan before the sale less its cost after it.
-  Example: a player with no techs for Strikers buys High-Caliber (200) and then Range (400); selling High-Caliber leaves Range as the first purchase at 200, and 400 gold comes back.
+  Refunding removes a pack bought this round and returns what the plan paid for it (R20.9), its full cost until a card changes a price (R20.16); the counter values it used are not given out again; the player keeps every tech they own, those bought this round included, also when the pack sold was their last of its kind (Q151).
+  Refunding a tech for a kind removes the last entry of the draft plan's `techs` that names that kind and that tech, so for a tech with levels the highest level bought this build phase; a level owned from an earlier round is never refunded (A195).
+  The costs of the plan's remaining entries are worked out again as R8.22 step 4 does, each purchase for a kind costing 200 + 200 x (those before it), so the player's gold rises by the cost of the plan before the refund less its cost after it.
+  Example: a player with no techs for Strikers buys High-Caliber (200) and then Range (400); refunding High-Caliber leaves Range as the first purchase at 200, and 400 gold comes back.
   Taking back a pack's level removes the last entry of the draft plan's `levels` that names that pack and gives back the pack's cost (Q428).
   Neither can fail while the plan holds such an entry, and the plan it leaves is valid: a tech's later level is always removed before an earlier one.
-  With no such entry there is nothing to sell, and the plan is unchanged.
-  Undo reverts the most recent edit of this build phase that has not been undone, whatever it was: a buy, a move (of one pack or of a group moved together), a rotation, a sale of a pack, a tech purchase, a level, the sale of a tech or a level taken back.
+  With no such entry there is nothing to refund, and the plan is unchanged.
+  Undo reverts the most recent edit of this build phase that has not been undone, whatever it was: a buy, a move (of one pack or of a group moved together), a rotation, a refund or a sale of a pack, a tech purchase, a level, the refund of a tech, a level taken back, a card, a beacon drawn or removed.
   It retraces the player's own edits backwards, so each step returns the plan to a state it was in and an Undo is never refused; it reaches back to the first edit of the build phase and never into an earlier one (Q143).
-  An undone sale puts the pack back where it stood, with its ID and its place in the purchase order, and takes its cost again.
-  An undone sale of a tech, or an undone taking back of a level, puts the entry back at its place in the order, with the costs as they were.
+  An undone refund or sale puts the pack back where it stood, with its ID and its place in the purchase order, takes its gold again, and gives the sell back.
+  An undone refund of a tech, or an undone taking back of a level, puts the entry back at its place in the order, with the costs as they were.
   Rotating keeps the centre, moved the least distance needed to keep the box inside the deploy zone, and is not applied if the result would overlap.
+  Moving and rotating also act on packs of earlier rounds while the player has moves (R20.23): the first move or rotation of such a pack adds its entry to `moves`, later ones change that entry, and a pack brought back to where it stood when the build phase began, turned as it was then, leaves `moves` and gives its move back.
+  An edit that names more packs of earlier rounds not yet moved than the player has moves left changes nothing and is refused; with no move left, those packs are left alone and the edit acts on the others it names (our reading, P69.2).
+  Selling (R20.24) names one pack, and that pack is sold: one of an earlier round becomes an entry of `sells`, and its entry in `moves` and its levels bought this build phase leave the plan with it, so the gold returned is its `paid` and what those levels cost; one bought this round leaves `packs` as by a refund, and the draft remembers that a sell was spent on it.
+  Drawing a beacon puts it in `beacon`, in place of the one there; removing it empties the list.
+  An edit after which the player would have made more sells than they may, such as dropping Recycler after three sells, is refused like one that makes the plan invalid.
 - **R8.26 Army value.** A player's army value is the summed cost of all their placed packs, this round's packs in the draft plan included (Q140).
   It is shown, not used by any rule.
 - **R8.27 Armies persist.** Every pack a player has placed takes part in every later battle: at the start of each battle all its units are created again at full strength, with the player's current techs.
-  Once a round's battle has started, that round's packs are locked: they cannot be moved, rotated or sold for the rest of the match.
+  Once a round's battle has started, that round's packs are locked: for the rest of the match they can be moved and rotated only with a card (R20.23) and sold only with a sell (R20.24).
   Locking concerns only where a pack stands and that it stays in the army: a locked pack can still be selected and inspected, and techs for its kind can be bought from its panel (Q130, Q150).
+- **R20.23 Moving packs of earlier rounds.** With Redeploy taken this round a plan's `moves` may hold up to 2 entries, and with Mobile Command held 1 more.
+  Each names a pack the player placed in an earlier round, no pack twice, and gives it a new centre and rotation; the moves are applied before the round's packs are checked, and the board after them must be valid (R8.24).
+  The pack stands there from then on.
+  R8.27's lock otherwise holds.
+- **R20.24 Refunding and selling (A211).** treemom: "I wanted to rethink how sell worked, such that it was not just a mis-named targetted 'undo this specific action this turn' button"; "making the 'sell' a battlefield power that could be used 1-2 times per turn".
+  What R8.25 and section 18 call selling, for a pack, a tech or a level bought in this build phase, is named a **refund**: it undoes that one purchase, returns what was paid, has no limit and leaves no trace in the plan.
+  Refunding a card takes back what it gave, its drops with it.
+  **Selling** is a power: a player may sell 1 pack a round (Q452), and 2 more with Recycler held.
+  A sell removes a pack of the player's, placed in an earlier round (an entry of `sells`) or in this one, and returns its `paid` (R20.9).
+  A pack bought this round can be sold, which spends a sell where a refund would not; a drop of this round can only be sold.
+  The sells of a round are the entries of `sells` plus the drops sold (R20.10), and are not more than the player may make.
+  A pack sold leaves the army with its level and experience, and its statistics stay in the match's totals; the player keeps the techs of its kind (R8.25).
+  R8.27's lock holds for everything else.
+  The number of sells is data (section 12.4), and it holds with the setting off and in every round (P69.1).
+  A pack sold and a pack refunded look the same in the plan, so only the player's own client counts a sell spent on a pack bought this round: no other client can tell, and nothing in the match depends on it.
+- **R20.25 Beacons (A209).** treemom: "draw a line with one angle allowed that governs the movement path of units contained within some area, either as a single-use card or a reusable power each round".
+  With Mobile Beacon taken this round, or Command Beacon held, a plan may hold one beacon: a circle of radius 80 whose centre lies in the player's deploy zone, and a path of two straight legs, from the centre to the bend and from the bend to the end, both points inside the arena; the edges of the zone and of the arena count as inside.
+  Neither leg may touch a wall's blocked rectangle (R8.2), by the segment test of section 8.3.
+  The match state keeps the beacon for the battle of its round, and the next build phase starts without one.
+  What the units inside the circle then do is in section 8.4 (R20.25, "In battle").
+  A beacon is shown to every player from the reveal on, in its owner's colour.
 - **R8.28 Lock-in.** A player ends their build phase by locking in; when the build timer ends, or the last player timer for the last player (R4.2), the draft plan as it stands is locked in automatically.
   With the build timer at No limit, which is where it starts against the AI (section 4.3), only locking in or the last player timer ends it.
   What happens next is section 7.4.
@@ -2314,8 +2366,8 @@ Focus starts on the first control, as section 10.1 says (Q198).
 A round that did not count has no statistics and shows as a gap in the army value chart and in the damage grid; in "Spending" it has its bar.
 - **Army value:** one line per player, the player's army value (R8.26) at the start of each round's battle.
 - **Spending (R18.12; Q436, A199):** where "Tech share" stood until the fourth milestone.
-  A player's spending up to a round is three sums over the plans of the rounds so far, that round's included: **units**, the cost of every pack placed, which is the army value, since a pack of an earlier round is never sold; **techs**, the cost of every tech purchase, a level of a tech counting as a purchase, each at the cost it had when bought (R8.22 step 4); **levels**, the cost of every pack level (R17.10).
-  A pack or tech sold in its build phase is in no plan and counts nowhere.
+  A player's spending up to a round is three sums over the plans of the rounds so far, that round's included: **units**, the price of every pack bought, that of a pack sold in a later round included, so it is more than the army value once a pack was sold; **techs**, the cost of every tech purchase, a level of a tech counting as a purchase, each at the cost it had when bought (R8.22 step 4); **levels**, the cost of every pack level (R17.10).
+  A pack or tech refunded in its build phase is in no plan and counts nowhere, and the gold a sell returns is no spending and takes none away.
   The chart has one row for each player, in slot order, the local player first, each headed by the player's swatch and name, and in each row one bar for each round.
   A bar's height is that player's total spending up to that round, on one scale for the whole chart, marked as the army value chart's is; it is stacked, from the bottom: units, techs, levels.
   The parts differ by fill, in the text colour, never by the player's colour: units filled, techs crossed by diagonal lines 2 points wide and 4 apart, levels an outline only; a legend names the three.
@@ -2906,6 +2958,10 @@ Every number below lives once and is read from there by rules and interface alik
 | Gold granted at the start of round n | 200 x n, the value a lobby starts at; the host's setting | R8.20 |
 | Starting gold | 100, the value a lobby starts at; the host's setting | R8.20, R17.13 (A151) |
 | Packs a player may buy per round | 3, the value a lobby starts at; the host's setting | R8.22 |
+| Packs per round from cards | + 1 for each Extra Deployment held, + 2 for each Rapid Deployment taken this round | R20.20 |
+| Moves of packs of earlier rounds | 2 with Redeploy taken this round, + 1 with Mobile Command held | R20.23 |
+| Sells per round | 1, + 2 with Recycler held | R20.24 (Q452) |
+| Beacon | a circle of radius 80; a point of the path is reached within 20 | R20.25 |
 | Tech cost | 200 + 200 x techs and tech levels already owned for that kind | R8.22 |
 | Bans per player | 2, the value a lobby starts at; the host's setting | R8.29 |
 | Ticks per second | 30 | R6.4 |
@@ -3970,6 +4026,7 @@ The debug screens are in English only, are not in the text table, and are outsid
   Each of those effects is seen in its run: a delayed blast, poison, a burn, a ground that lies 180 ticks within 55 of its centre, its fire, which damages an enemy, and a freeze.
   The fourth milestone adds Chaff Bay to the small scenario `kinds-striker-vs-sentinel`: the player who fields its Sentinels owns Chaff Bay, the one tech owned in a `kinds` scenario, and loses Sentinels in the run, so the spawn is seen to fire, five `Spawned` events at a Sentinel's death (A194).
   `techs-sentinel`, whose player owns every tech of the Sentinel, owns Chaff Bay too, but loses no Sentinel.
+  Package 69 adds `beacon-1` to `sim`'s own scenarios, after `ffa4-1`: a duel on wall layout 1 in which both players have a beacon (R20.25), with followers that fight on the way, follow the field round the wall, and reach the end of their path.
   The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
   They are not committed (A144): `main`'s are the regression pins, worked out by CI on each system from `main` itself, and a pull request's digests are compared with them.
   They differ only when the pull request says it changes the simulation: its work file's `Sim: yes` or its log entry's `Compatibility` holding `sim` (`context/log/README.md`).
@@ -4536,13 +4593,14 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   "Unpaired in round n - 1" goes by that round's pairs, fought or not.
 - **R16.5 Fighting a copy (Q244).** An unpaired player fights a copy of another player's army on the next board.
   Whose army is drawn from the same generator, after the shuffle: one of the other players who are not out, in ascending slot order, by `next value % (k - 1)`; the value is drawn once the shuffle to use is known, straight after that shuffle when it is the first that passes, and after the hundredth when none does.
-  The copy is that player's army as it stands for this round's battle: every pack they have placed, this round's included, and their techs.
+  The copy is that player's army as it stands for this round's battle: every pack they have placed, this round's included, their techs and the beacon of their plan.
   The unpaired player takes board seat 0 and the copy seat 1, with the copied player's slot and team.
   Only the real player's LP can change: if the copy wins the board, the real player loses the value of the copy's survivors as R8.16 says; if the real player wins, nobody else loses LP; a timeout costs the real player 1 LP per living unit of the copy.
   The copy's statistics count for nobody.
 - **R16.6 The battles.** Each pair's battle is created by R8.14 on the duel arena with the round's walls, from that pair's two players only, or from the player and the copy.
   A board is fought under the match's settings (section 4.4), as the one battle of the other modes is: it ends at the match's longest battle (R8.15), not always at 2,700 ticks (A174).
   The player in board seat 1 has their army turned a half turn about the arena's centre: every unit that R8.23 places at (x, y) in that player's plans stands at (1,440 - x, 2,520 - y).
+  The three points of that player's beacon (R20.25) are turned the same way, and so are the paths of its followers: each `route_offset` changes sign.
   Plans are validated in the planning frame (R8.24), before the turn.
   Each battle has its own seed: the first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/board/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, the board number as one byte, the N of the pair's two players in slot order, or for a copy the N of the real player and then that of the copied player); a player with no plan applied this round adds no N. The pairs stand for the whole round: a player who goes out after they were worked out has no units on their board (R8.14), which is fought all the same, and a copy of such a player is still their army as it stood.
   The battles are independent states: `session` steps every board once per tick, in board order, and may step them on separate threads, because no board reads another.
@@ -5922,20 +5980,19 @@ Readings made in building it, for treemom to confirm, each written where its rul
 ### 20.2 Checking a plan with a card
 
 **Moved by package 65.** R20.9 (what is paid is what is refunded) now lives in section 8.9, after R17.10, and R8.25 reads it; of R20.10, step 0a (the card), the skip and the card's cost in step 5 live in R8.22.
-The rest of R20.10 stays here for the packages that build it (66 and 69); until they do, R8.22 rejects a plan that fills `drops`, `moves`, `sells` or `beacon`.
+The rest of R20.10 stays here for package 66, which builds it; until it does, R8.22 rejects a plan that fills `drops`.
 
 - **R20.10 The order of checks.** R8.22 gains steps before its step 1, and its other steps read what they set.
   A plan that fails one is rejected with the reason named and, for a list, the index of the entry.
   - **0a, the card (`card`).** `card` is 0 to 4 and no more than the offer's length; the card can be taken (R20.7); `card_kind`, `card_tech` and `card_pack` hold what the card's row asks for (R20.14, R20.18) and "none" otherwise; the card is added to the player's held cards.
     In a round with an offer, `card` 0 is a skip and adds 50 to the player's gold.
     A card that acts on packs when taken (Drill, Battlefield Promotion, War College, Veteran) acts here, on packs placed in earlier rounds only.
-  - **0b, sells (`sell`), then moves (`move`).** R20.24 and R20.23; a pack sold cannot be moved.
-  - **1.** The packs per round are the match's plus those of the player's cards (R20.20); `drops` are not counted.
+  - **0b and 1.** Moved by package 69 into R8.22: the sells, then the moves, and the packs per round of R20.20, in which `drops` are not counted.
   - **2 and 3.** These hold for `packs` and `drops` together (`drop` for an entry of `drops`): each list's unit IDs ascend, every one is at or above the player's next free ID at the start of the round, and no two entries of the two lists overlap; the next free ID becomes the highest used plus 1.
     The entries of `drops` are those the player's cards give this round (R20.14, R20.17), or fewer: each one given and not in the list was sold, counts as one of the round's sells (R20.24), and adds its `paid` (R20.9) to the player's gold.
     Of the drops of one kind, those sold are of the lowest levels (R20.8, P65.6).
   - **4.** Techs and levels as written, at the prices of R20.16.
-  - **4b, the beacon (`beacon`).** R20.25.
+  - **4b.** Moved by package 69 into R8.22: the beacon.
   - **5.** The cost of the card is added to the packs', the techs' and the levels'; the total is not more than the player's gold, the skip's 50 and the refunds of sells included.
 - **R20.11 Gold from cards.** At the start of a round, after the grant of R8.20, for each held card in the order taken:
   - **Supply Line:** +40, from the round after it was taken.
@@ -6013,8 +6070,6 @@ The rest of R20.10 stays here for the packages that build it (66 and 69); until 
   The inputs of a battle (R8.14) gain each player's held cards and beacon, and the battle state's header (section 6.5) gains, per player and after its last field, the held cards as a `u32` count and then (`card` `u8`, `kind` `u8`, `tech` `u8`) each, so the digest covers them.
   A copy in a round robin (R16.5) fights with the copied player's cards and beacon, and for board seat 1 a beacon's three points are turned as R16.6 turns units.
   Every field this section adds to a unit, a ground or a player is written after the last field of its struct in section 6.5, in the order of this section's rules.
-- **R20.20 Packs per round.** A player's packs per round are the match's, plus 1 for each Extra Deployment held, plus 2 for each Rapid Deployment taken this round.
-  treemom made Extra Deployment repeatable without a limit.
 - **R20.21 Army-wide rules in battle.** Each holds for every unit of a player who holds the card.
   - **Opening Volley:** each unit gains `attacked` (`u8`), 0 at the start and 1 after its first attack in step 6 (a canister launch and an interception not counting); the damage of that first attack is x 3/2, splash and pass-through included.
   - **Attrition Doctrine:** from tick 900 on, the damage of the unit's attacks made in step 6 is x 5/4; poison, burn, grounds, Flak Burst and Death Throes are not changed.
@@ -6032,27 +6087,7 @@ The rest of R20.10 stays here for the packages that build it (66 and 69); until 
 
 The deploy zones of a duel are the two halves of the arena (section 12.5), so no card grows a zone or places a pack outside it (A209).
 
-- **R20.23 Moving packs of earlier rounds.** With Redeploy taken this round a plan's `moves` may hold up to 2 entries, and with Mobile Command held 1 more.
-  Each names a pack the player placed in an earlier round, no pack twice, and gives it a new centre and rotation; the moves are applied before the round's packs are checked, and the board after them must be valid (R8.24).
-  R8.27's lock otherwise holds.
-- **R20.24 Refunding and selling (A211).** treemom: "I wanted to rethink how sell worked, such that it was not just a mis-named targetted 'undo this specific action this turn' button"; "making the 'sell' a battlefield power that could be used 1-2 times per turn".
-  What R8.25 and section 18 call selling, for a pack, a tech or a level bought in this build phase, is named a **refund**: it undoes that one purchase, returns what was paid, has no limit and leaves no trace in the plan.
-  Refunding a card takes back what it gave, its drops with it.
-  **Selling** is a power: a player may sell 1 pack a round (Q452), and 2 more with Recycler held.
-  A sell removes a pack of the player's, placed in an earlier round (an entry of `sells`) or in this one, and returns its `paid` (R20.9).
-  A pack bought this round can be sold, which spends a sell where a refund would not; a drop of this round can only be sold.
-  The sells of a round are the entries of `sells` plus the drops sold (R20.10), and are not more than the player may make.
-  A pack sold leaves the army with its level and experience, and its statistics stay in the match's totals; the player keeps the techs of its kind (R8.25).
-  R8.27's lock holds for everything else.
-- **R20.25 Beacons (A209).** treemom: "draw a line with one angle allowed that governs the movement path of units contained within some area, either as a single-use card or a reusable power each round".
-  With Mobile Beacon taken this round, or Command Beacon held, a plan may hold one beacon: a circle of radius 80 whose centre lies in the player's deploy zone, and a path of two straight legs, from the centre to the bend and from the bend to the end, both points inside the arena.
-  Neither leg may cross a wall's blocked rectangle (R8.2).
-  Each unit of the player that starts the battle within 80 of the centre gains `route_left` (`u8`: 2, then 1, then 0; 0 for every other unit) and `route_offset` (two `Fx`, x and y: where it starts less the circle's centre; 0 for every other unit); the two points are read from the beacon in the header.
-  Each follower has a path of its own, the beacon's path moved to where the unit starts, with the same directions and lengths (treemom, P71.7: "they should all follow identical shape relative to their starting position, defined by the shape of the core line"): a unit's own bend and end are the beacon's plus its `route_offset`, each clamped so that the unit lies inside the arena; where that place is inside a wall's blocked rectangle (R8.2), the beacon's own point is used.
-  In step 3 a unit whose wish by R8.4 is to hold or to step away does so; any other wish, while `route_left` is above 0, is replaced: the unit moves at its speed straight towards its own next point, or, when its walking line to the point is not clear (R8.4), follows the distance field for that tick.
-  Within 20 of that point `route_left` falls by 1.
-  A route ends only when the unit reaches its end (treemom, Q446: "route ends when units reach its end").
-  A beacon is shown to every player from the reveal on, in its owner's colour.
+**Moved by package 69.** R20.23 (moving packs of earlier rounds), R20.24 (refunding and selling) and R20.25 (beacons) now live in section 8.9, after R8.27, with what a beacon does in battle in section 8.4, before the uniform grid; R20.20 (packs per round) in section 8.9, after R8.20; their checks in R8.22, their edits in R8.25, their numbers in section 12.4.
 
 ### 20.9 Variants
 
