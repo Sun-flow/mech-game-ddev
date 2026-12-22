@@ -321,12 +321,27 @@ mod tests {
             vec![with_barrier(FOE + 1, UnitKind::Shield, point(650, 500))],
         );
         give_techs(&mut state, 1, UnitKind::Scout, &[Tech::Evasion]);
+        state.units[1].shrouded = true;
 
         run(&mut state);
 
         assert_eq!(state.rng, Rng::from_seed(1));
         assert_eq!(of(&state, FOE + 1).barrier_hp, whole(2_700));
         assert_eq!(of(&state, FOE).hp, whole(340));
+        assert!(of(&state, FOE).shrouded, "the shroud waits for a hit");
+    }
+
+    #[test]
+    fn r21_8_a_shrouded_scout_dodges_an_instant_shot_without_a_roll() {
+        let mut state = sniper_at(UnitKind::Scout, Vec::new());
+        give_techs(&mut state, 1, UnitKind::Scout, &[Tech::Elusive]);
+        state.units[1].shrouded = true;
+
+        run(&mut state);
+
+        assert_eq!(of(&state, FOE).hp, whole(340));
+        assert!(!of(&state, FOE).shrouded);
+        assert_eq!(state.rng, Rng::from_seed(1));
     }
 
     #[test]

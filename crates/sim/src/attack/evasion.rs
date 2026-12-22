@@ -130,7 +130,8 @@ mod tests {
         (dodged, used)
     }
 
-    /// Step 6 with every cooldown at 0 and both units aiming at each other.
+    /// Step 6 with every cooldown at 0; a unit without a target does not
+    /// attack.
     fn step_6(state: &mut BattleState) -> TickFrame {
         for unit in &mut state.units {
             unit.cooldown = Fx::ZERO;

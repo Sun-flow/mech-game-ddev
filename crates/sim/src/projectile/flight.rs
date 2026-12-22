@@ -2209,6 +2209,54 @@ mod tests {
         assert_eq!(burst.rng, rng);
     }
 
+    #[test]
+    fn r21_8_a_shrouded_scout_dodges_one_shot_without_a_roll() {
+        let mut state = scout_under_fire(2);
+        give_techs(&mut state, 1, UnitKind::Scout, &[Tech::Elusive]);
+        let scout = state.unit_mut(UnitId(FOE)).unwrap();
+        scout.shrouded = true;
+
+        let frame = run(&mut state);
+
+        // Shot 1 meets the shroud and flies on as it was; shot 2 meets a
+        // Scout with no stack.
+        assert_eq!(
+            frame.events,
+            vec![
+                BattleEvent::Dodged {
+                    unit: UnitId(FOE),
+                    projectile: Some(ProjectileId(1)),
+                },
+                hit(FOE, GUN, 25, point(600, 500)),
+            ]
+        );
+        assert_eq!(ids(&state), vec![1]);
+        assert_eq!(state.projectiles[0].tested, vec![UnitId(FOE)]);
+        assert_eq!(state.projectiles[0].damage, whole(25));
+        assert!(!of(&state, FOE).shrouded);
+        assert_eq!(state.rng, Rng::from_seed(1));
+    }
+
+    #[test]
+    fn r21_8_a_shroud_dodges_no_splash_and_no_burst_and_is_kept() {
+        // A shell that hits a Chaff beside the Scout, and one that bursts
+        // beside it at the end of its flight.
+        for (beside, left) in [(true, 1_000), (false, 10)] {
+            let mut foes = vec![unit(FOE, UnitKind::Scout, point(600, 530))];
+            foes[0].shrouded = true;
+            foes[0].hp = whole(3_000);
+            if beside {
+                foes.push(unit(FOE + 1, UnitKind::Chaff, point(605, 500)));
+            }
+            let mut state = scene_with(UnitKind::Artillery, foes);
+            give_techs(&mut state, 1, UnitKind::Scout, &[Tech::Elusive]);
+            state.projectiles.push(shell(1, 590, 500, 20, left));
+            run(&mut state);
+            assert!(of(&state, FOE).hp < whole(3_000), "damaged");
+            assert!(of(&state, FOE).shrouded, "still shrouded");
+        }
+    }
+
     // ---- The disc test ----
 
     #[test]

@@ -25,7 +25,7 @@ mod tests {
     use super::super::count_down_timers;
     use crate::data::{Tech, UnitKind};
     use crate::num::Fx;
-    use crate::state::{BattleState, LevelledStats, effective_stats_at_level};
+    use crate::state::{BattleState, LevelledStats, TickFrame, effective_stats_at_level, step};
     use crate::testing::{SLOT_1, battle, frame_of, give_techs, of, point, unit, whole};
 
     /// The four kinds of section 12.3 with 2/100 of their maximum HP at
@@ -140,6 +140,27 @@ mod tests {
         state.units[0].poison_ticks = 16;
         step_4_of(&mut state, 15);
         assert_eq!(of(&state, 1).hp, whole(100));
+    }
+
+    #[test]
+    fn r21_11_through_the_whole_tick_it_heals_in_ticks_0_15_and_30() {
+        let mut state = hurt(UnitKind::Sentinel);
+        // An enemy out of reach, so that the battle goes on.
+        let foe = unit(SLOT_1 | 1, UnitKind::Artillery, point(500, 1_600));
+        state.units.push(foe);
+        state.units[1].cooldown = whole(1_000);
+        let mut frame = TickFrame::default();
+        let hp_after = |ticks: u32, state: &mut BattleState, frame: &mut TickFrame| {
+            for _ in 0..ticks {
+                step(state, frame);
+            }
+            of(state, 1).hp
+        };
+        // The first call of `step` is tick 0, the sixteenth tick 15.
+        assert_eq!(hp_after(1, &mut state, &mut frame), whole(144));
+        assert_eq!(hp_after(14, &mut state, &mut frame), whole(144));
+        assert_eq!(hp_after(1, &mut state, &mut frame), whole(188));
+        assert_eq!(hp_after(15, &mut state, &mut frame), whole(232));
     }
 
     #[test]

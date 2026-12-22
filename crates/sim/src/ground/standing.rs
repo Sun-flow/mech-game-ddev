@@ -471,6 +471,25 @@ mod tests {
     }
 
     #[test]
+    fn r21_11_the_grounds_act_before_regeneration_and_a_unit_they_kill_stays_dead() {
+        for (hp, after) in [(20, 0), (21, 1 + 44)] {
+            let mut state = scene(
+                vec![sentinel(FOE, point(520, 500))],
+                vec![ground(1_000, true, false)],
+            );
+            give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::Regeneration]);
+            let foe = state.unit_mut(UnitId(FOE)).unwrap();
+            foe.hp = whole(hp);
+            // The fire's 20 are due in this tick, and so is the healing.
+            foe.fire_ticks = 14;
+            state.tick = 15;
+            step_4(&mut state);
+            assert_eq!(of(&state, FOE).hp, whole(after));
+            assert_eq!(of(&state, FOE).alive, after > 0);
+        }
+    }
+
+    #[test]
     fn r17_19_a_ground_fire_and_a_burn_are_two_effects_and_a_unit_takes_both() {
         // Burning from Incendiary Rounds (10 each 15 ticks, R8.11) and on
         // burning ground (20 each 15 ticks).

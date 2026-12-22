@@ -1522,7 +1522,7 @@ mod tests {
             validate_plan(&state, Slot(0), &plan(&[], &[on_strikers])),
             rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
         );
-        // Tech 40, Chaff Bay, the last, is for Sentinels (A194) and for no
+        // Tech 40, Chaff Bay, is for Sentinels (A194) and for no
         // other kind.
         let sentinels = planned_pack(UnitKind::Sentinel, 0, 4, point(100, 100));
         let bay = planned_tech(UnitKind::Sentinel, Tech::ChaffBay);
@@ -1536,6 +1536,33 @@ mod tests {
             validate_plan(&state, Slot(0), &plan(&[], &[bay_on_strikers])),
             rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
         );
+        // Tech 44, Elusive, is for Scouts and tech 47, Regeneration, the
+        // last, for four kinds (A216); each has one level and is for no
+        // other kind.
+        for (tech, kinds) in [
+            (Tech::Elusive, &[UnitKind::Scout][..]),
+            (
+                Tech::Regeneration,
+                &[
+                    UnitKind::Bruiser,
+                    UnitKind::Sentinel,
+                    UnitKind::Dragoon,
+                    UnitKind::Seeder,
+                ],
+            ),
+        ] {
+            for kind in UnitKind::ALL {
+                let fault = validate_plan(&state, Slot(0), &plan(&[], &[planned_tech(kind, tech)]))
+                    .err()
+                    .map(|error| error.fault);
+                let not_for_kind = Some(PlanFault::Tech(TechFault::NotForKind));
+                assert_eq!(
+                    fault != not_for_kind,
+                    kinds.contains(&kind),
+                    "{tech:?} for {kind:?}"
+                );
+            }
+        }
         // Tech 33, Toxin, is for Rangers and tech 34, Incendiary Rounds, for
         // Skirmishers (A152); neither is for the other, and
         // each has one level.
