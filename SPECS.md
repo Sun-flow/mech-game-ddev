@@ -1667,6 +1667,7 @@ Main menu
   |-- Host match -----------> Lobby --+
   |-- Join match (panel) ---> Lobby --+--> [Ban] --> Build --> Battle --> Result --+
   |-- Play against the AI --> Lobby --+                ^                           |
+  |-- Tutorial --> Build 1 of a match against the AI, with the coach (10.17)       |
   |-- Settings                                         +------- next round --------+
   |-- Replays --> Replays (10.16) --> a replay (13.3) --> back to Replays          |
   \-- Quit                                                                         |
@@ -1748,10 +1749,17 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 
 ### 10.2 Main menu and the Join panel
 
-**Contents.** The title; a message line under it, empty unless the player was just brought back here ("The host closed the lobby.", "Connection lost.", "That match file could not be read."), cleared by the next key press or click, which still does what it would otherwise do (Q118); or, at a start that found the game had not closed cleanly (section 13.1), "The game closed unexpectedly last time." followed by a "Send feedback" button, which stay until the player leaves the main menu (Q230); the buttons Host match, Join match, Play against the AI, Replays, Settings, Send feedback, Quit, and Sandbox while the debug tools are on (section 13.7; Q116); the game version in a corner, reading "Version N" (Q118); a Display name field; the Units icon in the top right corner (section 10.15; Q232).
+**Contents.** The title; a message line under it, empty unless the player was just brought back here ("The host closed the lobby.", "Connection lost.", "That match file could not be read."), cleared by the next key press or click, which still does what it would otherwise do (Q118); or, at a start that found the game had not closed cleanly (section 13.1), "The game closed unexpectedly last time." followed by a "Send feedback" button, which stay until the player leaves the main menu (Q230); under those lines, until the tutorial has been finished or the line dismissed, the tutorial offer (below; UI26); the buttons Host match, Join match, Play against the AI, Tutorial, Replays, Settings, Send feedback, Quit, and Sandbox while the debug tools are on (section 13.7; Q116); the game version in a corner, reading "Version N" (Q118); a Display name field; the Units icon in the top right corner (section 10.15; Q232).
+
+**The tutorial offer (UI26; Q438, A201).** While the setting `tutorial_seen` is off (section 12.11), as it is at the first start, the main menu shows, on a line of its own under the message line and the crash line, "New here? The tutorial takes about five minutes." with the buttons "Play the tutorial" and "Not now".
+The line is not cleared by a key press or a click, and the message line and the crash line stand above it as before.
+"Not now" sets `tutorial_seen` and the line goes; so do finishing the tutorial and leaving it (section 10.17).
+The button Tutorial stays on the menu whatever the setting.
 
 **States.**
 - Default: focus on Host match.
+- Tutorial offered: focus starts on "Play the tutorial", also when the crash line's "Send feedback" stands above it (P61.9).
+  When "Not now" has removed the line, focus goes to Host match (section 10.1, "Focus").
 - First run: the name field holds a generated name, "Player" and four digits, made once at the first start and saved; the game is fully usable without typing a name.
   A player who empties the field is shown to others as "Player" and their seat number (R7.6).
 - Join panel open: a panel with the label "Invite code", one text field, Paste, Connect, Cancel and a message line.
@@ -1775,6 +1783,8 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 | Cancel | Escape | Closes the panel; cancels a connection attempt |
 | Retry (under Host match, after hosting failed) | Enter | Tries to host again |
 | Play against the AI | Enter | The lobby with the AI in the second seat |
+| Tutorial, and "Play the tutorial" on the offer line | Enter | The tutorial: Build 1 of a match against the AI, with no lobby (section 10.17) |
+| "Not now" on the offer line | Enter | Removes the offer line and sets `tutorial_seen` (section 12.11) |
 | Replays | Enter | The Replays screen (section 10.16); Back returns here |
 | Settings | Enter | Settings; Back returns here |
 | Send feedback | Enter | The Feedback screen (section 10.14); Cancel or Done returns here |
@@ -1990,6 +2000,7 @@ While packs are grabbed, holding the middle or right button drags the camera and
 
 **Focus and the field.** The arena is one stop in the Tab order, called the field, between the shop and the toolbar.
 While a pack is selected the info box is one stop too, after the field and before the toolbar: Tab enters it at Level up, or at the first tile where the box has no Level up, the arrow keys Left and Right move between Level up and the tiles in their order, and Enter buys (UI16); a box with neither is no stop.
+In the tutorial the coach panel is one stop more, after the field and the info box and before the toolbar (section 10.17).
 The screen opens with focus on the field (Q216), and a click on the arena also gives it focus.
 The field has no tooltip; its label "Field" serves the check of R11.8 (Q142).
 The field does not use the arrow keys itself: while it has focus the camera pans only through the bindings of the pan actions, whose second slots hold the arrow keys by default, so a player who rebinds or clears the arrow keys pans with the keys they chose (Q148, Q153, Q222).
@@ -2057,7 +2068,7 @@ The next state follows section 4.1.
 
 **Contents.** No match top bar (section 10.1; Q194).
 At the top centre, where the banner goes, the line "NAME wants a rematch", shown only for players still in the match (Q199).
-"Match over"; the headline, the same on every client apart from wording: "You win" or "NAME wins the match" with the swatch; or "Draw"; or "Match ended: it could not be completed" (with the debug tools on: "Match ended: results could not be verified"; Q214); the reason: "NAME reached 0 LP in round n", "NAME surrendered", "NAME disconnected", "NAME ran out of waiting time", "NAME left the match", "NAME was disconnected: protocol error", "NAME sent a plan that breaks the rules", "Both players reached 0 LP in round n", "Both players sent a plan that breaks the rules"; only when some round was not verified or not confirmed, a line with a warning icon naming those rounds, as "Did not count: rounds 2, 4", and with the debug tools on as "Did not count: rounds 2 (not verified), 4 (not confirmed)" (in a replay: as the file records them); a table of rounds with each round's winner, where a round that did not count shows a warning sign and "Did not count", with the debug tools on followed by the same words in brackets (Q214), a timeout reads "Time ran out: draw" and a round that did not finish "Not finished"; the best packs of the match by damage dealt, damage soaked and kills, a tie going to the lower pack number and a value of 0 never best (it shows "None"); the match statistics (UI11, below); Rematch, Save match file, Send feedback, Settings, Main menu.
+"Match over"; in the tutorial's match, once step 12 was reached or passed, the line "Tutorial complete" above the headline (section 10.17; UI26); the headline, the same on every client apart from wording: "You win" or "NAME wins the match" with the swatch; or "Draw"; or "Match ended: it could not be completed" (with the debug tools on: "Match ended: results could not be verified"; Q214); the reason: "NAME reached 0 LP in round n", "NAME surrendered", "NAME disconnected", "NAME ran out of waiting time", "NAME left the match", "NAME was disconnected: protocol error", "NAME sent a plan that breaks the rules", "Both players reached 0 LP in round n", "Both players sent a plan that breaks the rules"; only when some round was not verified or not confirmed, a line with a warning icon naming those rounds, as "Did not count: rounds 2, 4", and with the debug tools on as "Did not count: rounds 2 (not verified), 4 (not confirmed)" (in a replay: as the file records them); a table of rounds with each round's winner, where a round that did not count shows a warning sign and "Did not count", with the debug tools on followed by the same words in brackets (Q214), a timeout reads "Time ran out: draw" and a round that did not finish "Not finished"; the best packs of the match by damage dealt, damage soaked and kills, a tie going to the lower pack number and a value of 0 never best (it shows "None"); the match statistics (UI11, below); Rematch, Save match file, Send feedback, Settings, Main menu.
 When no round reached a battle the screen says "No round reached a battle." and shows no charts (Q200, Q201).
 Focus starts on the first control, as section 10.1 says (Q198).
 
@@ -2085,6 +2096,9 @@ A round that did not count has no statistics and shows as a gap.
 | Main menu | Escape, or Enter on the button | The main menu, at once; leaves the session |
 
 In a replay, Game over has one button: "Back to replays" for a replay started from the Replays screen, which returns there with that match chosen, and otherwise Main menu (section 13.3).
+
+In the tutorial's match (section 10.17) "Play against the AI" stands where Rematch stands, whether or not the tutorial is complete (P61.5): Enter on it leaves the match and opens the lobby against the AI, as the main menu's button does (section 10.2).
+The key of `gameover.rematch` does nothing there, and no rematch line shows.
 
 ### 10.9 Settings and display modes
 
@@ -2399,6 +2413,65 @@ Each row is one match file:
 
 The Tab order is the list, Watch, Save, Open data folder, Back.
 Nothing on this screen deletes a file: a player deletes one from the data folder.
+
+### 10.17 The tutorial
+
+A guided match against the AI (UI26; Q438, A201), started with Tutorial on the main menu or "Play the tutorial" on its offer line (section 10.2).
+treemom: "about time for a simple tutorial in the next major build, i think".
+
+**It is a real match.**
+- The tutorial is a match against the AI on the duel layout, with the settings a lobby against the AI starts with (section 4.4) whatever the settings file remembers: no walls, no draft, the build timer at No limit.
+  It opens on Build 1; no lobby is shown, and the remembered match settings and the remembered AI level (section 12.11) are neither used nor written.
+- The opponent is an AI at Easy (section 8.12), set by `game` and not by a lobby.
+- Its `match_id` is fixed, a constant of `game`: the 16 bytes of the text `mgd-tutorial-001`.
+  `session` draws a match ID from the random source it was handed (R5.3), and for this match `game` hands it those bytes.
+  The AI's plan of round 1 is then the same every time on one game version (R8.31); later rounds differ with the battles, whose seeds take the player's nonce (R7.10), so no step's text or condition depends on what the opponent fields.
+- Nothing in `sim`, `session` or the protocol knows the match is a tutorial: every rule holds, the escape menu pauses and leaves as in any match against the AI, the match file is written, and it replays as any match.
+  Each run of the tutorial writes a match file of its own, named by its own start time, although every run has the same match ID (section 13.3; P61.10).
+- The tutorial is not offered inside a replay, and a replay of the tutorial's match file shows no coach: the coach belongs to the match `game` started as the tutorial, not to the match ID.
+
+**The coach.** A panel 320 points wide in the upper left corner of the arena view, 10 points from its edges, over the field and its marks and under the info box.
+- **Contents.** "Tutorial · step k of 12" in small muted text; the step's text, at normal size, wrapped inside the panel, which is as high as its contents: at 100% the longest texts take four lines, not the three of R18.22 (P61.3); the buttons "Skip step" and "Leave tutorial".
+  On steps 1 and 12, which only the button ends, "Skip step" reads "Next".
+- **The highlight.** The control or area the step is about carries an outline 2 points wide in the focus ring colour (section 12.12), drawn 3 points outside it.
+  With reduced motion off it fades between full and half opacity once a second; with reduced motion on it stays at full opacity.
+  Where the bar or the view the target stands in ends less than 5 points from it, the outline is drawn at that edge, so it shows whole: an area of the field is cut at the arena view's edges.
+  A target that is not on screen, such as the info box while no pack is selected, carries no highlight; no highlight is drawn while a menu, a dialog or the Units guide is open over the screen (P61.8).
+- **How a step ends.** A step ends when its condition is met by what the player does, or by "Skip step"; nothing else is blocked, so a player may do anything the screen allows at any step.
+  A step whose condition is already met when it is reached is passed over.
+  A condition is read as a state of the build phase wherever it can be, as the table says; steps 4, 7 and 9 count only what happens while their step shows, and their seconds do not run while a menu, a dialog or the Units guide is open over the screen (P61.2).
+- **A step waits for its screen.** While the step reached belongs to another screen, or to a later round, neither the panel nor a highlight is shown, and the step stays as it is.
+  A round in the table is the first round the step shows in, so a step never lapses: a player who locks in during step 3 sees step 3 again in the next build phase (P61.1).
+  Only steps 6, 7, 8 and 11 end with their screen, once they have shown: the build phase is over, the battle has ended, the Round result has closed.
+- **Leave tutorial** asks "Leave the tutorial?" with Leave and "Keep playing" (section 10.1, "Dialogs": focus on "Keep playing", which Escape answers), and Leave leads to the main menu as the escape menu's "Leave match" does.
+- **Keyboard.** The panel is one stop in the Tab order: Left and Right move between its two buttons and Enter presses.
+  On the Build screen it comes after the field and the info box and before the toolbar (section 10.5); on the Battle and Round result screens it is the last stop (P61.6).
+- **With the screen's own panels.** The info box is drawn over the coach where a small window makes them meet, and so is the Round result's panel (P61.6).
+- After step 12 the coach panel is gone and the match goes on as any other.
+  Game over shows no coach (section 10.8).
+
+**The steps.** The texts are in the text table; the wording is ours, for treemom to read.
+
+| # | Screen | Text | Highlight | Ends when |
+| --- | --- | --- | --- | --- |
+| 1 | Build, from round 1 | "Two armies fight on their own. You choose what to field and where it stands. The first to run out of life points loses." | every player's life points in the top bar | "Next" is pressed |
+| 2 | Build | "Buy a pack of Strikers from the shop. Point at a pack to see what it does." | the Strikers item | this round's plan holds a pack |
+| 3 | Build | "Drag the pack to move it inside your zone. Press R to turn it." | the local player's deploy zone | a pack of this round stands elsewhere, or turned otherwise, than where it was bought |
+| 4 | Build | "Click the pack. The box shows its stats; point at one to see what it means. The dashed circle is its range." | the info box | while the step shows, a pack has been selected for 3 seconds, or a stat card was shown (section 18.6) |
+| 5 | Build | "Spend the rest of your gold. Sturdy units in front keep your shooters alive." | the gold in the top bar | the player has less than 100 gold, or has bought this round every pack a round allows (3; section 4.4) |
+| 6 | Build | "Lock in when you are ready. The battle starts when both sides have." | Lock in | the plan is locked in |
+| 7 | Battle | "The battle runs by itself. Drag with the right button to pan, and use the wheel to zoom." | none | the step has shown for 10 seconds, or the battle ends |
+| 8 | Round result | "The loser pays life points for the enemy units left standing, by their value. Units you bought stay for the whole match." | the players' life point lines | Continue is pressed, or the Round result closes |
+| 9 | Build, from round 2 | "You can now see what the enemy fielded. Click one of their packs to inspect it. The book in the corner explains every unit." | the opponent's deploy zone | while the step shows, an enemy pack is selected, or the Units guide is opened |
+| 10 | Build | "Techs improve every unit of one kind. Select one of your packs and buy a tech from its box." | the info box's tiles | the player owns a tech, this phase's purchases included |
+| 11 | Build, from round 3 | "Units earn experience from kills. When a pack shows a green arrow, it can level up: its HP, damage and armour rise by the kind's own again." | the first of the player's packs, in purchase order, that can level, or else none | one of the player's packs is above level 1, this phase's levels included, or the plan is locked in |
+| 12 | Build | "That is everything. Play the match out, or leave when you like." | none | "Next" is pressed |
+
+The key named in step 3 is the one bound to `build.rotate` at that moment (section 12.10); with none bound the step reads "Drag the pack to move it inside your zone. Rotate in the toolbar turns it." (P61.7).
+The right button and the wheel of step 7 cannot be rebound.
+
+**The setting.** `tutorial_seen` (section 12.11) is set by "Not now" on the offer line, when step 12 is reached, which is the tutorial finished, and when the player leaves the tutorial's match for the main menu by any way: "Leave tutorial", the escape menu's "Leave match", or a button of Game over (P61.4).
+Closing the game during the tutorial before step 12 sets nothing.
 
 ## 11. Accessibility rules
 
@@ -2904,6 +2977,7 @@ team_patterns = "normal"     # "normal", "bold"
 health_bars = "damaged"      # "always", "damaged", "never"
 damage_numbers = false
 timer_alert = true           # the large countdown for a timer's last 15 seconds
+tutorial_seen = false        # the main menu no longer offers the tutorial
 
 [network]
 display_name = ""            # the first start fills in "Player" and four digits
@@ -2918,6 +2992,9 @@ network_diagnostics = false
 [lobby]
 ai_level = "medium"          # "easy", "medium", "hard": the level a new AI seat starts at
 ```
+
+`tutorial_seen` (UI26) is written at once when it is set, as a changed display name is; nothing sets it back, and Apply on the Settings screen keeps it as it is.
+A missing key takes its default, so `version` did not rise for it.
 
 `ai_level` (R19.2) is the level the local player, as host or against the AI, last gave an AI seat; one key serves the online lobbies and those against the AI (our reading, P63.3).
 The game writes it when the player changes an AI seat's level, at once, as it writes a changed display name.
@@ -2976,6 +3053,7 @@ A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they
 | Interface | Health bars | never, impaired (a unit that has lost HP, or is poisoned, burning or frozen; section 12.9), always (A169) | impaired | yes |
 | Interface | Damage numbers (section 10.6) | on, off | off | yes |
 | Interface | Timer alert (section 10.1) | on, off | on | yes, with the line "A large countdown for the last 15 seconds of a timer" |
+| Interface | Tutorial offer (sections 10.2 and 10.17) | seen, not seen | not seen | no: the main menu and the tutorial set it |
 | Network | Display name | up to 24 characters; a longer one found in the settings file is replaced by the default (Q74) | "Player" and four digits, made at the first start | yes |
 | Network | Relay address (under Advanced) | empty, or a relay URL | empty | yes |
 | Logging | Game event level | normal, detail | normal | yes |
@@ -4692,6 +4770,12 @@ Section 18.5 builds on that label.
 Where this section and those differ, they hold.
 The pack's label, with its round mark, and the keys `pack_names` and `tutorial_seen` are not moved: they are packages 57's and 61's.
 AC106 and AC112 stay in section 18.12.
+
+**Moved by package 61.** R18.20 to R18.24 (section 18.10) now live in section 10.2 (the button Tutorial and the offer line), in the new section 10.17 (the match, the coach and the twelve steps), in sections 10.5 (the coach's stop in the Tab order) and 10.8 (Game over), with the flow of section 10.1; the key `tutorial_seen` and its rows of section 18.11 in section 12.11, whatever the note above says of that key; with the readings package 61 made while building them (P61.1 to P61.11).
+Where this section and those differ, they hold.
+No step's text was changed.
+Step 4's second ending, "a stat card was shown", waits for the stat cards of package 58 (section 18.6).
+AC116 stays in section 18.12.
 
 ### 18.1 The Build screen after Lock in
 
