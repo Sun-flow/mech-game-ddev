@@ -123,7 +123,7 @@ mod tests {
         state
     }
 
-    /// An Echo's pulse without stat techs (160, splash 15) of the gun at
+    /// A pulse of 160 with splash 15 (the Echo's until A193) of the gun at
     /// (`x`, 500), flying right at 20 a tick, which may travel `travel`.
     fn pulse(id: u32, x: i32, travel: i32) -> Projectile {
         Projectile {
@@ -648,8 +648,8 @@ mod tests {
         assert_eq!(step(&mut state, &mut frame), BattleStatus::Running);
         assert_eq!(state.projectiles.len(), 1);
         assert_eq!(state.projectiles[0].kind, ProjectileKind::Pulse);
-        assert_eq!(state.projectiles[0].splash_radius, whole(15));
-        assert_eq!(state.projectiles[0].damage, whole(160));
+        assert_eq!(state.projectiles[0].splash_radius, whole(25));
+        assert_eq!(state.projectiles[0].damage, whole(280));
         assert!(frame.events.contains(&BattleEvent::ProjectileCreated {
             projectile: state.projectiles[0].id,
             attacker: UnitId(GUN),
@@ -666,9 +666,9 @@ mod tests {
         // The tick whose step 7 created the blast left it at 30.
         assert_eq!(state.delayed_blasts.len(), 1);
         assert_eq!(state.delayed_blasts[0].ticks_left, 30);
-        assert_eq!(state.delayed_blasts[0].damage, whole(80));
+        assert_eq!(state.delayed_blasts[0].damage, whole(140));
         let hp_after_pulse = of(&state, FOE).hp;
-        assert_eq!(hp_after_pulse, whole(600 - 160));
+        assert_eq!(hp_after_pulse, whole(600 - 280));
 
         // The next tick counts it down by one.
         step(&mut state, &mut frame);

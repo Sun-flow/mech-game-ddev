@@ -320,6 +320,7 @@ texts! {
         entry("build.tech.twin_launch", "Twin Launch"),
         entry("build.tech.wide_canisters", "Wide Canisters"),
         entry("build.tech.lingering_ground", "Lingering Ground"),
+        entry("build.tech.chaff_bay", "Chaff Bay"),
     ];
 
     /// The effects of section 12.3, in the order of the table, without the
@@ -448,6 +449,10 @@ texts! {
             "build.effect.lingering_ground",
             "Its ground lasts 2 seconds longer.",
         ),
+        entry(
+            "build.effect.chaff_bay",
+            "When it dies, Chaff appear where it stood: 5, and more the higher its maximum HP.",
+        ),
     ];
 
     /// The effect of a level 2 or 3 of each tech that has levels: the
@@ -480,7 +485,7 @@ texts! {
 
     /// The two letters a behaviour tech's tile shows in place of an icon
     /// (section 10.5, "Icons"), each with the tech's name in the data.
-    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 24] = [
+    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 25] = [
         ("pierce", entry("build.letters.pierce", "Pi")),
         ("evasion", entry("build.letters.evasion", "Ev")),
         ("cleave", entry("build.letters.cleave", "Cl")),
@@ -505,6 +510,7 @@ texts! {
         ("cryo_canisters", entry("build.letters.cryo_canisters", "CC")),
         ("twin_launch", entry("build.letters.twin_launch", "TL")),
         ("lingering_ground", entry("build.letters.lingering_ground", "LG")),
+        ("chaff_bay", entry("build.letters.chaff_bay", "CB")),
     ];
 }
 
