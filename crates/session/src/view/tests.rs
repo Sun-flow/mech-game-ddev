@@ -235,6 +235,7 @@ fn section_16_5_a_round_has_its_boards_in_every_mode() {
         points: None,
         confirmation: Confirmation::ComputedLocally,
         damage: Some(&damage),
+        spent: &[],
         clock: ResultClock::NotStarted,
     });
     let boards = shown.boards();
@@ -333,6 +334,7 @@ fn section_10_7_a_round_changes_each_players_standing() {
         points: None,
         confirmation: Confirmation::Verified,
         damage: None,
+        spent: &[],
         clock: ResultClock::NotStarted,
     };
     assert!(!shown.scores_points());

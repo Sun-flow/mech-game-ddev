@@ -46,6 +46,15 @@ pub struct ResultView<'a> {
     /// final state. `None` when the round is not verified or not confirmed:
     /// those statistics are discarded and the chart is not shown.
     pub damage: Option<&'a [DamageRow]>,
+    /// "Spent this round" (R18.13, section 10.7): what the plan of the
+    /// round cost each player who planned in it, in slot order. A player
+    /// who was out when the battle started made no plan and has no entry.
+    /// A player's entry is the same in every state of the status line and
+    /// on every attempt, "since the plan was bought whether or not the
+    /// round counts"; a player who leaves between an attempt that was not
+    /// verified and its replay is out when the second battle starts, and
+    /// has no entry on that attempt.
+    pub spent: &'a [RoundSpending],
     /// The screen's clock (R7.22).
     pub clock: ResultClock,
 }
@@ -138,6 +147,22 @@ pub enum Confirmation {
     ComputedLocally,
 }
 
+/// "Spent this round" (R18.13): the costs of one player's plan of one round
+/// (R8.22): "its packs, its techs, a level of a tech counting as a tech, and
+/// its pack levels".
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct RoundSpending {
+    /// The player.
+    pub slot: Slot,
+    /// The cost of the packs the plan placed.
+    pub units: u32,
+    /// The cost of the techs the plan bought, each at the cost it had when
+    /// bought (R8.22 step 4).
+    pub techs: u32,
+    /// The cost of the pack levels the plan bought (R17.10).
+    pub levels: u32,
+}
+
 /// One row of "Damage this round" (UI10): the damage the units of one kind
 /// of one player dealt in one round, pack by pack. There is a row for each
 /// kind each player fielded in the battle, also when it dealt no damage.
@@ -162,15 +187,20 @@ impl DamageRow {
     }
 }
 
-/// One segment of a [`DamageRow`]: the damage one pack dealt in the round.
+/// One segment of a [`DamageRow`]: the statistics of one pack in the round
+/// (section 8.8, UN15): units spawned by Scavenge count towards the pack of
+/// the Chaff that spawned them. The rows are ranked by the damage dealt;
+/// the measure switch of the screens shows the other two (R18.14).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PackDamage {
     /// The pack.
     pub pack: PackId,
-    /// The damage its units dealt in the round, as a raw `Fx` sum (section
-    /// 8.8, UN15): units spawned by Scavenge count towards the pack of the
-    /// Chaff that spawned them.
+    /// The damage its units dealt in the round, as a raw `Fx` sum.
     pub damage_dealt: i64,
+    /// The damage its units soaked in the round, as a raw `Fx` sum.
+    pub damage_soaked: i64,
+    /// The kills its units made in the round.
+    pub kills: u32,
 }
 
 /// The clock of the Result screen (R7.22).
@@ -219,33 +249,40 @@ pub struct RoundStatistics {
     /// The round.
     pub round: u32,
     /// The players of the match, in slot order, as they stood at the start
-    /// of the round's battle: the points of the "Army value" and "Tech
-    /// share" charts. They follow from the plans, so they are present for
-    /// a round that did not count too; whether those two charts also show
-    /// a gap there (section 10.8) is the screen's choice, made from
-    /// [`RoundStatistics::damage`] being `None`.
+    /// of the round's battle: the points of the "Army value" chart and the
+    /// bars of "Spending". They follow from the plans, so they are present
+    /// for a round that did not count too: "Spending" has its bar there,
+    /// and the army value chart shows a gap (section 10.8), which is the
+    /// screen's choice, made from [`RoundStatistics::damage`] being `None`.
     pub players: Vec<PlayerRoundStatistics>,
-    /// "Damage by unit kind": the damage each kind of each player dealt in
-    /// the round, as the rows of that round's damage chart (UI10); a kind's
-    /// damage is its row's [`DamageRow::total`]. `None` for a round that did
+    /// "Damage by unit kind": the damage each kind of each player dealt and
+    /// soaked in the round, and its kills, as the rows of that round's
+    /// damage chart (UI10); a kind's damage dealt is its row's
+    /// [`DamageRow::total`]. `None` for a round that did
     /// not count (not verified or not confirmed): it has no statistics and
     /// shows as a gap.
     pub damage: Option<Vec<DamageRow>>,
 }
 
-/// One player's point of the "Army value" and "Tech share" charts in one
-/// round (UI11).
+/// One player's point of the "Army value" chart and bar of "Spending" in
+/// one round (UI11): the player's spending up to that round, "three sums
+/// over the plans of the rounds so far, that round's included" (R18.12).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PlayerRoundStatistics {
     /// The player.
     pub slot: Slot,
     /// The player's army value (R8.26) at the start of the round's battle:
-    /// the summed cost of every pack placed up to and including that round.
+    /// the summed cost of every pack placed up to and including that round,
+    /// which is the **units** part of the player's spending, "since a pack
+    /// of an earlier round is never sold".
     pub army_value: u32,
-    /// The gold the player has spent on techs up to and including that
-    /// round. The tech share is this as a percentage of this plus
-    /// `army_value`; whoever draws divides.
+    /// **Techs**: the gold the player has spent on techs up to and
+    /// including that round: "the cost of every tech purchase, a level of
+    /// a tech counting as a purchase, each at the cost it had when bought".
     pub tech_gold: u32,
+    /// **Levels**: the gold the player has spent on pack levels up to and
+    /// including that round: "the cost of every pack level" (R17.10).
+    pub level_gold: u32,
 }
 
 /// How a match ended: field 9 of the match file (section 13.3), which is the

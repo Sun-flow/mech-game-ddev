@@ -417,7 +417,7 @@ pub struct UiOutput {
 /// it on to `render`, with the two colours of the theme that part of the
 /// world is drawn in (`base::theme::COLOURS`: success and warning).
 ///
-/// The labels above the packs' boxes ("Strikers · R2") are not here: they
+/// The labels above the packs' boxes ("Strikers") are not here: they
 /// are text, which this crate draws itself, from the view.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct WorldOverlay {

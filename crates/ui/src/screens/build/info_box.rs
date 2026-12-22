@@ -83,6 +83,25 @@ pub(super) enum Asked {
     Tech(UnitKind, Tech),
     /// A level for a pack: Level up.
     Level(PackId),
+    /// The sale of a tech's last level bought this build phase for a kind:
+    /// a right click on its tile, or `build.sell` with the tile focused
+    /// (R8.25; A195).
+    SellTech(UnitKind, Tech),
+    /// A pack's last level bought this build phase is taken back: a right
+    /// click on Level up, or `build.sell` with it focused (R8.25; Q428).
+    TakeBack(PackId),
+}
+
+impl Asked {
+    /// The edit that sells what was bought: for [`Asked::SellTech`] and
+    /// [`Asked::TakeBack`]; a purchase has none.
+    pub(super) fn sale(self) -> Option<DraftEdit> {
+        match self {
+            Asked::SellTech(kind, tech) => Some(DraftEdit::SellTech { kind, tech }),
+            Asked::TakeBack(pack) => Some(DraftEdit::TakeBackLevel { pack }),
+            Asked::Tech(..) | Asked::Level(_) => None,
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -132,6 +151,9 @@ struct Tile {
     /// Whether a further level can be bought: by the local player, for an
     /// own pack, while the tech has a level left.
     more: bool,
+    /// Whether a level of it was bought this build phase, for an own pack:
+    /// the tile carries the dot, and that level can be sold (A195).
+    bought: bool,
 }
 
 impl Tile {
@@ -191,6 +213,7 @@ impl<'a> OnePack<'a> {
                 tech,
                 owned: owned(tech),
                 more: own && owned(tech) < tech.levels(),
+                bought: own && bought_this_phase(build, pack.kind, tech),
             })
             // Another player's pack shows only the techs they own.
             .filter(|tile| own || tile.owned > 0)
@@ -234,6 +257,22 @@ impl<'a> OnePack<'a> {
         }
         height
     }
+}
+
+/// Whether this build phase's plan holds a purchase of `tech` for `kind`:
+/// a level of it that can be sold (R8.25; A195).
+fn bought_this_phase(build: &Build<'_>, kind: UnitKind, tech: Tech) -> bool {
+    build
+        .plan()
+        .techs
+        .iter()
+        .any(|planned| planned.kind == kind as u8 && planned.tech == tech as u8)
+}
+
+/// Whether this build phase's plan holds a level for the pack `pack`: one
+/// that can be taken back (R8.25; Q428).
+fn levelled_this_phase(build: &Build<'_>, pack: PackId) -> bool {
+    build.plan().levels.iter().any(|named| named.0 == pack.0)
 }
 
 /// The space between two tiles: seven fill the box's width.
@@ -447,6 +486,9 @@ fn one_pack(
             asked = Some(Asked::Level(selected.id));
             state.gains_hidden |= button.buys;
         }
+        if button.taken_back {
+            asked = Some(Asked::TakeBack(selected.id));
+        }
         if !button.pointed {
             state.gains_hidden = false;
         }
@@ -454,7 +496,9 @@ fn one_pack(
     }
     y += GAP;
 
-    // 3. The stats, each an icon and the value.
+    // 3. The stats, each an icon and the value. The cell the pointer is on
+    // shows its stat's card (R18.9).
+    let mut meant: Option<Stat> = None;
     for (index, stat) in one.stats.iter().enumerate() {
         let column = index % STAT_COLUMNS;
         let (from, to) = (STAT_COLUMN_EDGES[column], STAT_COLUMN_EDGES[column + 1]);
@@ -471,6 +515,9 @@ fn one_pack(
             cell,
             Layout::left_to_right(Align::Center),
         );
+        if ui.rect_contains_pointer(cell) {
+            meant = Some(stat.stat);
+        }
         stat_icon(&mut ui, stat.stat, stat.name);
         ui.label(&stat.value);
         // A level's gain stands where the base value stands.
@@ -488,6 +535,12 @@ fn one_pack(
         }
     }
     y += STAT_ROW * one.stats.len().div_ceil(STAT_COLUMNS) as f32;
+    if let Some(stat) = meant {
+        // To the left of the box, its foot level with the foot of the
+        // stats, clear of a tile's card at the box's foot (P58.1).
+        let at = egui::pos2(inner.left() - MARGIN - ITEM_SPACING_POINTS, y);
+        stat_card(ui.ctx(), Align2::RIGHT_BOTTOM, at, stat);
+    }
     line(ui, inner, &mut y);
 
     // 4. Damage and kills, last round and whole match.
@@ -563,6 +616,19 @@ fn one_pack(
         if response.clicked() && tile.more {
             asked = Some(Asked::Tech(kind, tile.tech));
         }
+        // A right click sells the level bought this build phase, from a
+        // faded tile too; `build.sell` does while the tile has the focus
+        // (A195). Another player's tile offers neither.
+        let sale = Asked::SellTech(kind, tile.tech);
+        if build.planning() && tile.bought && response.secondary_clicked() {
+            asked = Some(sale);
+        }
+        // The key is the tile's only while the focus ring shows on it: a
+        // click that buys from a tile leaves the key with the selected
+        // packs (P56.4).
+        if build.planning() && one.own && response.has_focus() && focus::ring_shown(ui.ctx()) {
+            state.sale_focus = Some((response.id, sale));
+        }
         if response.contains_pointer() {
             carded = Some((tile, faded));
         } else if response.has_focus() {
@@ -572,7 +638,17 @@ fn one_pack(
     // Hovering or focusing a tile opens its card to the left of the box.
     if let Some((tile, _)) = carded.or(focused) {
         let box_rect = inner.expand(MARGIN);
-        tech_card(ui.ctx(), box_rect, tile, cost);
+        // While planning, the card of a tile with a level bought this
+        // build phase ends with what its sale gives back (A195).
+        let sale = if build.planning() && tile.bought {
+            build.gold_back(&DraftEdit::SellTech {
+                kind,
+                tech: tile.tech,
+            })
+        } else {
+            None
+        };
+        tech_card(ui.ctx(), box_rect, tile, cost, sale);
     }
     asked
 }
@@ -587,7 +663,9 @@ fn tiles_builder(inner: Rect) -> UiBuilder {
 /// Level up, at the right of the line under the bar: "Level up · COST". It
 /// is faded while the pack cannot level or the player lacks the gold, and
 /// once the plan is locked in, and still takes a click, so the screen can
-/// say why (Q129, A192).
+/// say why (Q129, A192). For a pack levelled this build phase it has,
+/// while planning, a tooltip line that offers the level back, and a right
+/// click takes it back, faded or not (R8.25; Q428).
 fn level_up(
     ui: &mut Ui,
     xp_row: Rect,
@@ -638,10 +716,36 @@ fn level_up(
         .info_box
         .item(&mut controls, 0, stops, GroupAxis::Horizontal, shown);
     let focused = response.has_focus() && focus::ring_shown(ui.ctx());
+    let take_back = DraftEdit::TakeBackLevel { pack: one.pack.id };
+    let given_back = if build.planning() && levelled_this_phase(build, one.pack.id) {
+        build.gold_back(&take_back)
+    } else {
+        None
+    };
+    if build.planning() && focused {
+        state.sale_focus = Some((response.id, Asked::TakeBack(one.pack.id)));
+    }
+    let taken_back = given_back.is_some() && response.secondary_clicked();
+    let pointed = response.contains_pointer() || focused;
+    let pressed = response.clicked();
+    if let Some(gold) = given_back {
+        let gold = thousands(gold.into());
+        let line = fill(&texts::TAKE_BACK_LEVEL, &[(NUMBER, &gold)]);
+        // The line shows to the pointer, and to the keyboard focus as a
+        // tooltip does (R11.7), above the button: under it stand the stats
+        // with the gains of a level, which the same hover shows (A171).
+        let mut tooltip = egui::Tooltip::for_widget(&response);
+        let open = focused || egui::Tooltip::should_show_tooltip(&response, true);
+        tooltip.popup = tooltip.popup.open(open).align(egui::RectAlign::TOP_END);
+        tooltip.show(|ui| {
+            ui.label(&line);
+        });
+    }
     LevelUp {
-        pressed: response.clicked(),
+        pressed,
         buys,
-        pointed: response.contains_pointer() || focused,
+        pointed,
+        taken_back,
     }
 }
 
@@ -655,7 +759,15 @@ struct LevelUp {
     /// The pointer is on it or it has the keyboard focus, while planning
     /// and after Lock in (A192).
     pointed: bool,
+    /// It was right clicked while the pack has a level bought this build
+    /// phase to take back.
+    taken_back: bool,
 }
+
+/// The radius of the dot of a tile with a level bought this build phase,
+/// and its centre's distance from the tile's upper and right edges.
+const DOT_RADIUS: f32 = 2.5;
+const DOT_INSET: f32 = 6.0;
 
 /// The most levels the box draws as diamonds (section 10.5, "Contents" 1).
 pub(super) const MOST_DIAMONDS: u32 = 5;
@@ -696,12 +808,12 @@ fn paint_diamonds(ui: &mut Ui, count: usize) {
     );
 }
 
-/// A stat's icon, with the stat's name as its tooltip and its label
-/// (R11.8).
+/// A stat's icon, with the stat's name as its label (R11.8). It has no
+/// tooltip: its cell shows the stat's card (R18.9).
 fn stat_icon(ui: &mut Ui, stat: Stat, name: &'static str) {
     if stat == Stat::Dps {
         // The letters "DPS" stand where an icon would, with the words
-        // "Damage per second" as their tooltip and label (A171).
+        // "Damage per second" as their label (A171).
         let long = text(&texts::DPS_LONG);
         let galley = ui.painter().layout_no_wrap(
             name.to_string(),
@@ -714,7 +826,6 @@ fn stat_icon(ui: &mut Ui, stat: Stat, name: &'static str) {
             ui.painter()
                 .galley(rect.min, galley, colour(COLOURS.muted_text));
         }
-        response.on_hover_text(long);
         return;
     }
     let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(ICON_POINTS), Sense::hover());
@@ -722,14 +833,91 @@ fn stat_icon(ui: &mut Ui, stat: Stat, name: &'static str) {
     if ui.is_rect_visible(rect) {
         icons::paint(ui.painter(), rect, stat, colour(COLOURS.text));
     }
-    response.on_hover_text(name);
+}
+
+/// The stats in the order of the table "What a stat means" (section 10.5),
+/// which is the order of the Units guide's group.
+const MEANT: [Stat; 12] = [
+    Stat::Hp,
+    Stat::Damage,
+    Stat::Attacks,
+    Stat::Dps,
+    Stat::Armour,
+    Stat::MoveSpeed,
+    Stat::Range,
+    Stat::MinRange,
+    Stat::ProjectileSpeed,
+    Stat::Splash,
+    Stat::BarrierRadius,
+    Stat::BarrierHp,
+];
+
+/// What a stat means (R18.9, A197): the name the table gives it, which is
+/// the heading of its card, and its text. The name is the stat's own but
+/// for attacks per second, written in full here and "Attacks/s" beside its
+/// value.
+fn meaning(stat: Stat) -> (&'static str, &'static str) {
+    let (name, means) = match stat {
+        Stat::Hp => (&texts::HP, &texts::HP_MEANS),
+        Stat::Damage => (&texts::DAMAGE, &texts::DAMAGE_MEANS),
+        Stat::Range => (&texts::RANGE, &texts::RANGE_MEANS),
+        Stat::Attacks => (&texts::ATTACKS_LONG, &texts::ATTACKS_MEANS),
+        Stat::MoveSpeed => (&texts::MOVE_SPEED, &texts::MOVE_SPEED_MEANS),
+        Stat::Armour => (&texts::ARMOUR, &texts::ARMOUR_MEANS),
+        Stat::Dps => (&texts::DPS, &texts::DPS_MEANS),
+        Stat::ProjectileSpeed => (&texts::PROJECTILE_SPEED, &texts::PROJECTILE_SPEED_MEANS),
+        Stat::MinRange => (&texts::MIN_RANGE, &texts::MIN_RANGE_MEANS),
+        Stat::Splash => (&texts::SPLASH, &texts::SPLASH_MEANS),
+        Stat::BarrierRadius => (&texts::BARRIER_RADIUS, &texts::BARRIER_RADIUS_MEANS),
+        Stat::BarrierHp => (&texts::BARRIER_HP, &texts::BARRIER_HP_MEANS),
+    };
+    (text(name), text(means))
+}
+
+/// All twelve stats with what they mean, each its name and its text, in
+/// the table's order: the Units guide's group "What the stats mean"
+/// (section 10.15).
+pub(crate) fn stat_meanings() -> [(&'static str, &'static str); 12] {
+    MEANT.map(meaning)
+}
+
+/// The id of a stat's card, and of its layer: one card shows at a time, the
+/// info box's or the Units guide's.
+pub(super) fn stat_card_id() -> Id {
+    Id::unique("build_stat_card")
+}
+
+/// A stat's card (R18.9): the stat's name as a heading and what the stat
+/// means, as wide as a tile's card and framed as one. `pivot` is the
+/// corner of the card that stands at `at`.
+fn stat_card(ctx: &egui::Context, pivot: Align2, at: egui::Pos2, stat: Stat) {
+    let (name, means) = meaning(stat);
+    egui::Area::new(stat_card_id())
+        .order(Order::Tooltip)
+        .pivot(pivot)
+        .fixed_pos(at)
+        .constrain_to(ctx.content_rect())
+        .interactable(false)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(colour(COLOURS.panel))
+                .stroke(Stroke::new(1.0, colour(CONTROL_OUTLINE)))
+                .inner_margin(ITEM_SPACING_POINTS)
+                .corner_radius(CORNER_RADIUS_POINTS)
+                .show(ui, |ui| {
+                    ui.set_width(CARD_POINTS - 2.0 * ITEM_SPACING_POINTS);
+                    ui.label(RichText::new(name).strong());
+                    ui.add(egui::Label::new(small_muted(means)).wrap());
+                });
+        });
 }
 
 /// Paints one tile: the tech's icon or its two letters; in its lower right
 /// corner the cost of its next level, or the level it is owned at once no
 /// further level can be bought; in its lower left corner the level reached
-/// while another can be bought; and its outline in the success colour once
-/// the tech is owned.
+/// while another can be bought; its outline in the success colour once
+/// the tech is owned; and in its upper right corner a small dot in the
+/// success colour while a level of it was bought this build phase (A195).
 fn paint_tile(ui: &Ui, at: Rect, tile: Tile, cost: u32, faded: bool) {
     if !ui.is_rect_visible(at) {
         return;
@@ -761,6 +949,13 @@ fn paint_tile(ui: &Ui, at: Rect, tile: Tile, cost: u32, faded: bool) {
             );
         }
     }
+    if tile.bought {
+        // The dot speaks of selling, the fading of buying only, so a tile
+        // faded for want of gold shows it whole.
+        let centre = egui::pos2(at.right() - DOT_INSET, at.top() + DOT_INSET);
+        ui.painter_at(at.expand(1.0))
+            .circle_filled(centre, DOT_RADIUS, colour(COLOURS.success));
+    }
     let tiny = FontId::proportional(TILE_TEXT_POINTS);
     let right = egui::pos2(at.right() - 3.0, at.bottom() - 2.0);
     let left = egui::pos2(at.left() + 3.0, at.bottom() - 2.0);
@@ -779,8 +974,10 @@ fn paint_tile(ui: &Ui, at: Rect, tile: Tile, cost: u32, faded: bool) {
 
 /// A tile's card, to the left of the box: the tech's name and the level it
 /// names, that level's effect, and its cost, or "Owned" with the tick once
-/// no further level can be bought.
-fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32) {
+/// no further level can be bought. With `sale`, the gold the sale of the
+/// level bought this build phase gives back, it ends with the line that
+/// offers the sale (A195).
+fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32, sale: Option<u32>) {
     let at = egui::pos2(box_rect.left() - ITEM_SPACING_POINTS, box_rect.bottom());
     egui::Area::new(Id::unique("build_info_box_tech_card"))
         .order(Order::Tooltip)
@@ -811,6 +1008,11 @@ fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32) {
                             paint_tick(ui.painter(), mark, success);
                             ui.label(RichText::new(text(&texts::OWNED)).color(success));
                         });
+                    }
+                    if let Some(gold) = sale {
+                        let gold = thousands(gold.into());
+                        let line = fill(&texts::SELL_TECH, &[(NUMBER, &gold)]);
+                        ui.add(egui::Label::new(small_muted(line)).wrap());
                     }
                 });
         });
@@ -843,7 +1045,8 @@ type StatRow = (
 pub(crate) struct StatLine {
     /// Which stat, for its icon.
     pub(crate) stat: Stat,
-    /// Its name: the icon's tooltip and label, and the guide's word.
+    /// Its name: the icon's label (DPS's is written in full), and the
+    /// guide's word.
     pub(crate) name: &'static str,
     /// The effective value.
     pub(crate) value: String,
@@ -1047,22 +1250,40 @@ pub(crate) fn box_stats(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatL
 }
 
 /// The stats as the Units guide shows them (section 10.15): a grid of
-/// name and value, one line per stat.
+/// name and value, one line per stat. The line the pointer is on shows its
+/// stat's card to the right of the grid, its top level with the line
+/// (R18.9).
 pub(crate) fn stats(ui: &mut Ui, id_salt: &str, kind: UnitKind, techs: &[Tech]) {
-    Grid::new(id_salt)
+    const ROW_GAP: f32 = 2.0;
+    // Each line's stat with its top and bottom.
+    let mut lines: Vec<(Stat, egui::Rangef)> = Vec::new();
+    let grid = Grid::new(id_salt)
         .num_columns(3)
-        .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, 2.0))
+        .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, ROW_GAP))
         .show(ui, |ui| {
             for line in stat_lines(kind, techs, 1) {
-                ui.label(small_muted(line.name));
-                ui.label(line.value);
+                let name = ui.label(small_muted(line.name)).rect;
+                let value = ui.label(line.value).rect;
                 match line.base {
                     Some(base) => ui.label(small_muted(base)),
                     None => ui.label(""),
                 };
                 ui.end_row();
+                lines.push((line.stat, name.union(value).y_range()));
             }
-        });
+        })
+        .response
+        .rect;
+    // A line reaches half way to its neighbours, so that the card does not
+    // flicker as the pointer crosses from one line to the next.
+    let pointed = lines.into_iter().find(|(_, rows)| {
+        let line = Rect::from_x_y_ranges(grid.x_range(), rows.expand(ROW_GAP / 2.0));
+        ui.rect_contains_pointer(line)
+    });
+    if let Some((stat, rows)) = pointed {
+        let at = egui::pos2(grid.right() + 2.0 * ITEM_SPACING_POINTS, rows.min);
+        stat_card(ui.ctx(), Align2::LEFT_TOP, at, stat);
+    }
 }
 
 /// The pack's damage dealt and kills, last round and whole match (UN15): a

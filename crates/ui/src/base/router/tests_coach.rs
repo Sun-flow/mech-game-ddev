@@ -306,6 +306,7 @@ fn section_10_17_steps_7_to_9_follow_the_screens() {
         points: None,
         confirmation: Confirmation::Verified,
         damage: None,
+        spent: &[],
         clock: ResultClock::Running { left_ms: 2_100 },
     });
 

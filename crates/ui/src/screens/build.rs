@@ -19,14 +19,19 @@ mod toolbar;
 // The Units guide (section 10.15) shows a kind's stats as lines with
 // their names, and its techs in this screen's words.
 pub(crate) use info_box::stats;
+// Its group "What the stats mean" lists the texts of the stats' cards
+// (R18.9).
+pub(crate) use info_box::stat_meanings;
 pub(crate) use texts::tech_effect;
 pub(crate) use texts::tech_name;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_stat_cards;
 
 use egui::{Rect, UiBuilder};
-use session::draft::{can_buy, check_edit, gold_left};
+use session::draft::{can_buy, check_edit, gold_back, gold_left};
 use session::match_flow::half_turned;
 use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, own_pair};
 use session::{Command, DraftEdit, EditRefusal};
@@ -80,6 +85,10 @@ pub struct State {
     /// the box shows the new totals without a level's gains until it has
     /// left Level up and come back (A171).
     gains_hidden: bool,
+    /// The tile or Level up of the info box that had the keyboard focus
+    /// when the box was last shown, and the sale `build.sell` makes there
+    /// in place of the selected packs' (section 10.5; A195).
+    sale_focus: Option<(egui::Id, info_box::Asked)>,
     /// How many edits of the plan were sent this frame. Every edit asked
     /// for is sent, in order (section 10.5; Q133); only the first of a
     /// frame meets the plan this frame's view shows, so only it is held
@@ -127,10 +136,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let now_ms = context.input.now_ms;
     state.begin_frame(&build, now_ms);
 
+    // `build.sell` is the info box's while a tile or Level up of it still
+    // has the keyboard focus (section 10.5; A195).
+    let focused = focus::focused(&ctx);
+    state.sale_focus = state.sale_focus.filter(|&(id, _)| focused == Some(id));
     let shift = ctx.input(|input| input.modifiers.shift);
     for &action in context.input.actions {
         state.act(action, &build, context.out, shift);
     }
+    // The box says anew which of its controls has the focus, if it shows.
+    state.sale_focus = None;
     state.take_escape(&ctx);
 
     let full = context.ui.max_rect();
@@ -158,6 +173,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let keys = field::Keys {
         focused: field_focused,
         arrows_move_packs: settings.controls.arrows_move_packs,
+        pack_names: settings.interface.pack_names,
     };
     let shown = field::show(&mut field_ui, state, &build, projection, keys, out);
     // Section 10.1, "The timer alert" (UI24): over the field and its marks
@@ -190,6 +206,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 state.buy_tech(&build, out, kind, tech, now_ms);
             }
             Some(info_box::Asked::Level(pack)) => state.buy_level(&build, out, pack, now_ms),
+            Some(sale) => state.sell_bought(&build, out, sale),
             None => {}
         }
     }
@@ -367,9 +384,9 @@ impl<'v> Build<'v> {
         after_levels(pack.kind, pack.level, pack.xp, UnitId(pack.id.0), bought)
     }
 
-    /// Section 10.5 (A188): what the label of `pack` on the field carries
-    /// after its name and round. The arrow shows while planning and after
-    /// Lock in alike (A192).
+    /// Section 10.5 (A188): what the level line of the label of `pack` on
+    /// the field carries after its name. The arrow shows while planning
+    /// and after Lock in alike (A192).
     fn level_mark(&self, pack: &FieldPack) -> LevelMark {
         let (level, xp) = self.level_and_xp(pack);
         LevelMark {
@@ -425,6 +442,12 @@ impl<'v> Build<'v> {
     /// Whether a pack of `kind` can be bought now, and why not.
     fn can_buy(&self, kind: UnitKind) -> Result<(), EditRefusal> {
         can_buy(self.state(), self.slot(), self.plan(), kind)
+    }
+
+    /// The gold `edit` would give back now, if it would be accepted: what
+    /// the sale of a tech or a level taken back returns (R8.25).
+    fn gold_back(&self, edit: &DraftEdit) -> Option<u32> {
+        gold_back(self.state(), self.slot(), self.plan(), edit)
     }
 
     /// The player's gold after the plan (R8.22, step 5).
@@ -651,7 +674,10 @@ impl State {
             Action::BuildToggleGrid => self.grid = !self.grid,
             _ if !build.planning() => {}
             Action::BuildRotate => self.rotate(build, out),
-            Action::BuildSell => self.sell(build, out),
+            Action::BuildSell => match self.sale_focus {
+                Some((_, sale)) => self.sell_bought(build, out, sale),
+                None => self.sell(build, out),
+            },
             Action::BuildUndo => self.undo(build, out),
             Action::BuildLockIn => self.lock_in(out),
             _ => {}
@@ -696,6 +722,20 @@ impl State {
         }
     }
 
+    /// A right click on a tile or on Level up of the info box, or
+    /// `build.sell` with one of them focused: the tech's last level bought
+    /// this build phase is sold, or the pack's last level bought in it
+    /// taken back (R8.25; A195, Q428). With nothing there to sell, and once
+    /// locked in, nothing happens, and nothing is said.
+    fn sell_bought(&mut self, build: &Build<'_>, out: &mut UiOutput, sale: info_box::Asked) {
+        if !build.planning() {
+            return;
+        }
+        if let Some(edit) = sale.sale() {
+            self.edit(out, build, edit).ok();
+        }
+    }
+
     /// `build.undo`.
     fn undo(&mut self, build: &Build<'_>, out: &mut UiOutput) {
         if build.phase.can_undo {
@@ -727,6 +767,9 @@ impl State {
             (None, false) => count - 1,
         };
         let id = build.packs[next].id;
+        // The box will show another pack: `build.sell` asked for in this
+        // frame is not the old box's tile's.
+        self.sale_focus = None;
         if extend {
             self.selection.retain(|&selected| selected != id);
             self.selection.push(id);
@@ -824,8 +867,8 @@ impl State {
 // Words.
 // ---------------------------------------------------------------------------
 
-/// What a pack's label on the field carries after its name and round
-/// (section 10.5, A188).
+/// What the level line of a pack's label on the field carries after its
+/// name (section 10.5; A188, A196).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct LevelMark {
     /// The pack's level, an own pack's with the levels bought this round.
@@ -836,7 +879,7 @@ struct LevelMark {
 }
 
 impl LevelMark {
-    /// How many diamonds follow the name and round: one for each level
+    /// How many diamonds follow the name: one for each level
     /// from level 2 to level 5, and none at level 1 or from level 6, where
     /// the label says "Lv N" instead.
     fn diamonds(self) -> usize {
@@ -848,26 +891,23 @@ impl LevelMark {
     }
 }
 
-/// The words of a pack's label on the field: "Strikers · R2", and from
-/// level 6, where no diamonds are drawn, "Strikers · R2 · Lv 6" (A188).
-fn field_label(kind: UnitKind, round: u32, level: u32) -> String {
-    let label = pack_label(kind, round);
-    if level > info_box::MOST_DIAMONDS {
-        put(
+/// The words of the level line of a pack's label on the field (section
+/// 10.5; A188, A196): the pack's name where it shows (`named`), as
+/// "Strikers", and from level 6, where no diamonds are drawn, "Strikers ·
+/// Lv 6", or "Lv 6" without the name. The round a pack was bought is not
+/// written. Empty where the line has no words.
+fn field_label(kind: UnitKind, level: u32, named: bool) -> String {
+    let lettered = level > info_box::MOST_DIAMONDS;
+    let level = level.to_string();
+    match (named, lettered) {
+        (true, true) => put(
             text(&texts::PACK_LABEL_LEVEL),
-            &[("LABEL", &label), ("LEVEL", &level.to_string())],
-        )
-    } else {
-        label
+            &[("LABEL", pack_name(kind)), ("LEVEL", &level)],
+        ),
+        (true, false) => pack_name(kind).to_string(),
+        (false, true) => put(text(&texts::PACK_LEVEL), &[("LEVEL", &level)]),
+        (false, false) => String::new(),
     }
-}
-
-/// The label above a pack's box: "Strikers · R2" (A99).
-fn pack_label(kind: UnitKind, round: u32) -> String {
-    put(
-        text(&texts::PACK_LABEL),
-        &[("NAME", pack_name(kind)), ("N", &round.to_string())],
-    )
 }
 
 /// `template` with each placeholder replaced by its value, scanning it once

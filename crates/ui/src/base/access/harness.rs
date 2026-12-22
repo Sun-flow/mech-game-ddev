@@ -381,6 +381,9 @@ pub(crate) struct PaintedText {
     pub colour: egui::Color32,
     /// Where it is, in points.
     pub rect: egui::Rect,
+    /// Whether it was cut short to fit its room: `words` is the whole text
+    /// also then.
+    pub elided: bool,
     /// The opacity it was painted at, to one decimal: 1 as written, 0.5 on
     /// a control drawn as one that cannot be used (section 10.1, "Disabled
     /// controls"). Every text colour of the theme is opaque, so it is the
@@ -389,7 +392,7 @@ pub(crate) struct PaintedText {
 }
 
 /// Every shape the last frame painted, nested ones included.
-fn painted_shapes<S>(harness: &Harness<'_, S>) -> Vec<egui::Shape> {
+pub(crate) fn painted_shapes<S>(harness: &Harness<'_, S>) -> Vec<egui::Shape> {
     fn walk(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
         match shape {
             egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, out)),
@@ -436,6 +439,7 @@ pub(crate) fn painted_texts<S>(harness: &Harness<'_, S>) -> Vec<PaintedText> {
                 words: text.galley.text().to_string(),
                 colour,
                 rect: shape.visual_bounding_rect(),
+                elided: text.galley.elided,
                 opacity,
             })
         })
@@ -455,6 +459,21 @@ pub(crate) fn warning_signs<S>(harness: &Harness<'_, S>) -> Vec<egui::Rect> {
                     && path.stroke.color == egui::epaint::ColorMode::Solid(warning) =>
             {
                 Some(shape.visual_bounding_rect())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Every filled circle the last frame painted, with its fill colour, as
+/// the dot of a Build screen tile with a level bought this build phase is
+/// (section 10.5; A195).
+pub(crate) fn painted_dots<S>(harness: &Harness<'_, S>) -> Vec<(egui::Rect, egui::Color32)> {
+    painted_shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match &shape {
+            egui::Shape::Circle(circle) if circle.fill != egui::Color32::TRANSPARENT => {
+                Some((shape.visual_bounding_rect(), circle.fill))
             }
             _ => None,
         })

@@ -9,6 +9,8 @@ mod drop;
 pub(super) mod edits;
 mod history;
 #[cfg(test)]
+mod sell_tests;
+#[cfg(test)]
 pub(super) mod test_support;
 #[cfg(test)]
 mod tests;

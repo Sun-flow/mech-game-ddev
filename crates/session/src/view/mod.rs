@@ -58,6 +58,7 @@ pub use result::PackDamage;
 pub use result::PlayerRoundStatistics;
 pub use result::ResultClock;
 pub use result::ResultView;
+pub use result::RoundSpending;
 pub use result::RoundStatistics;
 pub use result::RoundSummary;
 pub use result::StandingChange;
@@ -90,7 +91,15 @@ pub struct View<'a> {
 }
 
 /// Where the session is: the top of the state machine of section 4.1.
+///
+/// A match's view is much larger than the others. One `Place` is made for a
+/// frame and read by reference, never kept in number, so the size costs
+/// nothing and a box would only add an allocation to every frame.
 #[derive(Clone, PartialEq, Eq, Debug)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one value a frame, read by reference"
+)]
 pub enum Place<'a> {
     /// No lobby and no match: the main menu (section 10.2). Hosting and
     /// joining in progress are in [`OnlineView`].

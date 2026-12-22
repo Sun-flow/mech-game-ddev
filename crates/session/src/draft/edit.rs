@@ -8,8 +8,9 @@ use sim::{LevelFault, PackId, PlacementFault, Tech, TechFault, UnitKind, Vec2};
 /// One edit of the draft plan (R8.25). The draft plan must be valid after
 /// every edit, so an edit that would make it invalid is refused. In play
 /// only a buy, a tech purchase, a level, a move and a rotation can be
-/// refused; a sale of an own pack of this round and an Undo with a step to
-/// revert never are.
+/// refused; a sale of an own pack of this round, the sale of a tech or the
+/// taking back of a level bought this build phase, and an Undo with a step
+/// to revert never are.
 ///
 /// A pack is named by its ID, which is its `first_unit_id` in the plan
 /// (R6.20). An edit that names packs may name any pack on the field: it acts
@@ -66,9 +67,34 @@ pub enum DraftEdit {
         /// The pack.
         pack: PackId,
     },
+    /// Sells a tech bought for a kind in this build phase (R8.25, A195):
+    /// the last entry of the plan's techs that names the kind and the tech
+    /// leaves it, so for a tech with levels the highest level bought this
+    /// build phase. The purchases that stay cost what R8.22 step 4 gives
+    /// them without it, so the gold rises by the plan's cost before less
+    /// its cost after. A level owned from an earlier round is never sold:
+    /// with no such entry the edit is refused with
+    /// [`EditRefusal::NothingToSell`]. Undone, the entry is back at its
+    /// place in the order, with the costs as they were.
+    SellTech {
+        /// The kind.
+        kind: UnitKind,
+        /// The tech.
+        tech: Tech,
+    },
+    /// Takes back a level bought for a pack in this build phase (R8.25,
+    /// Q428): the last entry of the plan's levels that names the pack
+    /// leaves it, and the pack's cost comes back. With no such entry the
+    /// edit is refused with [`EditRefusal::NothingToSell`]. Undone, the
+    /// entry is back at its place in the order.
+    TakeBackLevel {
+        /// The pack.
+        pack: PackId,
+    },
     /// Reverts the most recent edit of this build phase that has not been
-    /// undone, whatever it was: a buy, a move, a rotation, a sale, a tech
-    /// purchase or a level. Each Undo returns the plan to the state it was in before
+    /// undone, whatever it was: a buy, a move, a rotation, a sale of a
+    /// pack, a tech purchase, a level, the sale of a tech or a level taken
+    /// back. Each Undo returns the plan to the state it was in before
     /// that edit, so it is never refused while a step is left; it reaches
     /// back to the first edit of the build phase and never into an earlier
     /// one (Q143). The counter values of an undone buy are not given out
@@ -109,6 +135,10 @@ pub enum EditRefusal {
     /// experience, "Not enough XP", or it is no pack of an earlier round of
     /// the player's, for which the screen offers no level.
     Level(LevelFault),
+    /// The sale of a tech or the taking back of a level for which the plan
+    /// holds no purchase of this build phase: there is nothing to sell, and
+    /// the plan is unchanged (R8.25). The screen says nothing.
+    NothingToSell,
     /// Undo with no step to revert: no edit of this build phase is left to
     /// undo. The screen disables Undo then; an Undo is never refused
     /// otherwise.

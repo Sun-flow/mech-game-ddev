@@ -1,15 +1,21 @@
 //! What the charts of the result screens show: "Damage this round" (UI10,
 //! SPECS.md section 10.7) and the match statistics (UI11, section 10.8).
 //!
-//! Both are worked out from data every client holds: the final state of a
-//! battle, and the match state the plans were applied to. The two functions
-//! are public so that a replay in the game works its charts out with the
-//! same code as a match (section 13.3, Q223).
+//! All are worked out from data every client holds: the final state of a
+//! battle, and the match state the plans were applied to. The three
+//! functions are public so that a replay in the game works its charts and
+//! its "Spent" lines out with the same code as a match (section 13.3, Q223).
+//!
+//! Spending (R18.12, R18.13) is read from the match state, which changes
+//! only when a plan is applied (R8.22): what was bought and sold again in a
+//! build phase is in no plan, never reaches the match state, and so
+//! "counts nowhere".
 
+use sim::data::pack;
 use sim::rules::{army_value, tech_cost};
 use sim::{BattleState, MatchState, PackId, PlayerState};
 
-use crate::view::{DamageRow, PackDamage, PlayerRoundStatistics, RoundStatistics};
+use crate::view::{DamageRow, PackDamage, PlayerRoundStatistics, RoundSpending, RoundStatistics};
 
 /// Section 10.7: the rows of "Damage this round" for the battle that ended
 /// in `battle`, fought with the packs of `state`: "One row for each unit kind
@@ -28,15 +34,20 @@ pub fn damage_rows(state: &MatchState, battle: &BattleState) -> Vec<DamageRow> {
         // are too.
         for placed in &player.packs {
             let pack = PackId(placed.first_unit_id.0);
-            let mut units = battle.units.iter().filter(|unit| unit.pack_id == pack);
-            let Some(first) = units.next() else {
+            let mut part: Option<PackDamage> = None;
+            for unit in battle.units.iter().filter(|unit| unit.pack_id == pack) {
+                let part = part.get_or_insert(PackDamage {
+                    pack,
+                    damage_dealt: 0,
+                    damage_soaked: 0,
+                    kills: 0,
+                });
+                part.damage_dealt = part.damage_dealt.saturating_add(unit.damage_dealt);
+                part.damage_soaked = part.damage_soaked.saturating_add(unit.damage_soaked);
+                part.kills = part.kills.saturating_add(unit.kills);
+            }
+            let Some(part) = part else {
                 continue;
-            };
-            let part = PackDamage {
-                pack,
-                damage_dealt: units.fold(first.damage_dealt, |sum, unit| {
-                    sum.saturating_add(unit.damage_dealt)
-                }),
             };
             let row = rows
                 .iter_mut()
@@ -68,8 +79,9 @@ fn rank(rows: &mut [DamageRow]) {
 
 /// Section 10.8: the entry of `round` in the match statistics as it stands
 /// when the round's battle starts: every player's army value (R8.26) and the
-/// gold spent on techs so far, from the match state the round's plans were
-/// applied to. The damage is added when the round counts.
+/// gold spent on techs and on pack levels so far (R18.12), from the match
+/// state the round's plans were applied to. The damage is added when the
+/// round counts.
 pub fn at_battle_start(state: &MatchState, round: u32) -> RoundStatistics {
     RoundStatistics {
         round,
@@ -80,10 +92,52 @@ pub fn at_battle_start(state: &MatchState, round: u32) -> RoundStatistics {
                 slot: player.slot,
                 army_value: army_value(player),
                 tech_gold: tech_gold(player),
+                level_gold: level_gold(player),
             })
             .collect(),
         damage: None,
     }
+}
+
+/// "Spent this round" (R18.13, section 10.7): what the plan of the latest
+/// round of `statistics` cost each player who planned in it, in slot order:
+/// that round's entry less the entry of the round before it, or all of it
+/// in the first round. `state` is the match state as it stood when that
+/// round's battle started: "A player who was out when the battle started
+/// made no plan and has no such line."
+///
+/// A round's plans are applied once, before its first battle, and a round
+/// that is replayed keeps its one entry (section 10.8), so a player's
+/// numbers are the same on every attempt. Who has a line can differ: a
+/// player who leaves between an attempt that was not verified and its
+/// replay is out when the second battle starts, and has no line there.
+pub fn round_spending(state: &MatchState, statistics: &[RoundStatistics]) -> Vec<RoundSpending> {
+    let Some((now, earlier)) = statistics.split_last() else {
+        return Vec::new();
+    };
+    let before = earlier.last();
+    now.players
+        .iter()
+        .filter(|point| {
+            state
+                .players
+                .iter()
+                .any(|player| player.slot == point.slot && !player.out)
+        })
+        .map(|point| {
+            let was = before
+                .and_then(|entry| entry.players.iter().find(|was| was.slot == point.slot))
+                .map_or((0, 0, 0), |was| {
+                    (was.army_value, was.tech_gold, was.level_gold)
+                });
+            RoundSpending {
+                slot: point.slot,
+                units: point.army_value.saturating_sub(was.0),
+                techs: point.tech_gold.saturating_sub(was.1),
+                levels: point.level_gold.saturating_sub(was.2),
+            }
+        })
+        .collect()
 }
 
 /// "The gold the player has spent on techs" (section 10.8): the cost of
@@ -101,6 +155,19 @@ fn tech_gold(player: &PlayerState) -> u32 {
     spent
 }
 
+/// "The cost of every pack level" (section 10.8): a pack is placed at
+/// level 1, each level a plan buys adds 1 to its level, and "a level costs
+/// the pack's cost, each time" (R17.10; R8.22, the step between 4 and 5).
+fn level_gold(player: &PlayerState) -> u32 {
+    player.packs.iter().fold(0u32, |spent, placed| {
+        let levels = placed.level.saturating_sub(1);
+        spent.saturating_add(pack(placed.kind).cost.saturating_mul(levels))
+    })
+}
+
+#[cfg(test)]
+mod spending_tests;
+
 #[cfg(test)]
 mod tests {
     use sim::rules::{OwnedTech, PlayerState, tech_cost};
@@ -117,6 +184,8 @@ mod tests {
             packs: vec![PackDamage {
                 pack: PackId(UnitId::from_parts(Slot(slot), 1).0),
                 damage_dealt: damage,
+                damage_soaked: 0,
+                kills: 0,
             }],
         }
     }

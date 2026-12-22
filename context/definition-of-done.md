@@ -122,7 +122,13 @@ The decision note maps every row to its item.
 | UN27 | The AI's levels differ in what they read and do: Easy reads nothing of its opponent and places at random with its packs turned wide; Medium and Hard read the opponent they are about to fight as a person saw it, place in rows by role, flank, and buy by a counter table; the harness reports each level's win rate against the others. | brief B0.18; decision 2026-12-21-ai-builder-stage-1.md | `SPECS.md` section 19; a test per rule; `mech-harness ladder` |
 | UN28 | Playtest 3: an Echo pack is one unit, with a faster attack and stats sized for one unit. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.2; the data tables against the spec; the counter checks of `mech-harness balance` |
 | UN29 | Playtest 3: a Sentinel tech makes a Sentinel burst into Chaff when it dies, 5 of them and more the higher its maximum HP. | brief B0.20; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.3; a test per rule |
-| UN30 | Playtest 3: a tech level, and a pack's level, bought in this build phase can be sold again in it for what it cost, the prices of the other purchases worked out again. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.4; a test of the worked example |
+| UN30 | Playtest 3: a tech level, and a pack's level, bought in this build phase can be sold again in it for what it cost, the prices of the other purchases worked out again. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` R8.25 and 10.5; the tests of `session`'s `draft/plan/sell_tests.rs`, the worked example among them, and of `ui`'s `build/tests/sell_tests.rs` |
+| UN31 | Reinforcement cards: from round 2 each player is offered four cards drawn at random, the same four for every player, and takes one for its cost or skips for 50 gold; a match setting turns them off. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.1 to 20.3; AC119 to AC121 |
+| UN32 | A pack records the gold truly paid for it, and refunding or selling it returns exactly that; a refund undoes a purchase of this build phase without a limit, and selling is a power with a set number of uses a round. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.2; AC122 |
+| UN33 | The card set: 72 cards in seven categories, each with a cost and a first round, as data that a test compares with the spec. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.4; AC124 |
+| UN34 | Cards for drops, prices, gold, experience, techs, packs per round, moving and recalling packs, and beacons do what their rules say. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.5, 20.6, 20.8; a test per card |
+| UN35 | Cards that change units in battle (kind upgrades, army-wide cards, variants and their statuses) do what their rules say, on every platform alike and within the budgets. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.7, 20.9; AC123, AC125, AC128 |
+| UN36 | The AI takes cards, and its plans with them pass validation. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.11; AC127 |
 
 ## UI. Screens and interface
 
@@ -157,6 +163,8 @@ Layout and controls are specified from the wireframes in `design/wireframes/` on
 | UI24 | Playtest 3: a timer's last 15 seconds show a large warning in the middle of the screen, which a setting turns off. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 10.1, "The timer alert" (from 18.7); a screen test |
 | UI25 | Playtest 3: the match statistics show each player's spending by round, split into units, techs and levels; the round and match charts can show damage soaked and kills. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.8; compare the charts with a hand-counted match |
 | UI26 | Playtest 3: a tutorial, a guided match against the AI, teaches buying, placing, reading a pack, locking in, techs and levels. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 10.17; a person new to the game plays it |
+| UI27 | Reinforcement cards: the Build screen shows the offer as an overlay, lets the player take a card, make its choice and skip, by keyboard or mouse, and shows what was chosen after Lock in. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.10; AC126; treemom reviews the mockups |
+| UI28 | Every player's held cards can be read on the Build, Battle and Round result screens, the statistics count card spending, and the Units guide lists the cards. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.10; AC126 |
 
 ## CA. Camera
 

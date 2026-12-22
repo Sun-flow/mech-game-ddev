@@ -80,6 +80,9 @@ pub struct Ui {
     coach: Coach,
     /// The screen that was on top in the last frame.
     top: Option<Screen>,
+    /// The screen of the session's place in the last frame, whatever was
+    /// open over it.
+    base: Option<Screen>,
     /// Focus was just given back to what opened a screen that closed, so the
     /// screen now on top does not start on its first control.
     focus_restored: bool,
@@ -166,6 +169,7 @@ impl Ui {
 
         let focus_at_start = focus::focus_at_start(&ctx);
         let base = Screen::for_place(&input.view.place);
+        self.note_base(base);
         self.note_keyboard_use(&ctx, base, input);
         let pauses = escape_menu_pauses(input);
         let mut out = UiOutput::default();
@@ -317,6 +321,22 @@ impl Ui {
             matches!(top, Screen::Build | Screen::Battle | Screen::RoundResult) && !out.menu_open;
         focus::set_wasd_moves(&ctx, !panning && !out.text_field_focused);
         out
+    }
+
+    /// Tells the Result and Game over screens when they open: when the
+    /// session's place comes to them from another screen. A menu, Settings
+    /// or the Feedback screen closing over them is not an opening, though
+    /// it sets `ScreenContext::opened`; what they keep only "each time the
+    /// screen opens" (the measure switch, R18.14) starts again here.
+    fn note_base(&mut self, base: Screen) {
+        if self.base != Some(base) {
+            match base {
+                Screen::RoundResult => self.states.round_result.opens(),
+                Screen::GameOver => self.states.game_over.opens(),
+                _ => {}
+            }
+        }
+        self.base = Some(base);
     }
 
     /// Section 10.1, "Focus" (A155): notes whether the keyboard is in use,
