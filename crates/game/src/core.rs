@@ -42,6 +42,7 @@ use crate::scene;
 use crate::startup::{app_event, save_settings, this_os};
 use crate::tools::{Phase, PhaseWatch, ToolEvent, Tools, current_view};
 use crate::transport::{Online, TransportFactory, has_network_session};
+use crate::tutorial::{self, TUTORIAL_MATCH_ID};
 use crate::worker::Worker;
 
 #[cfg(test)]
@@ -194,6 +195,12 @@ pub struct Core {
     camera: Camera,
     /// The match the camera was started for (section 10.12, "Start").
     camera_of: Option<MatchId>,
+    /// Makes the next match ID the session draws the tutorial's (section
+    /// 10.17).
+    tutor: tutorial::Arm,
+    /// The session's match is the tutorial `game` started: the interface
+    /// shows its coach.
+    tutorial: bool,
     /// What the camera follows of a round robin (section 16.8): the board
     /// it last showed, whether it is turned a half turn from the planning
     /// frame, and whether the next camera step turns it to the board's
@@ -290,6 +297,7 @@ impl Core {
             corrupt_tick: config.corrupt_tick,
         };
         let plan = resolve(&config.settings.display, &[], true);
+        let (random, tutor) = tutorial::Tutor::new(random);
         Core {
             game_version: config.game_version,
             debug_tools: config.debug_tools,
@@ -297,11 +305,13 @@ impl Core {
             settings_path: config.settings_path,
             settings: config.settings,
             file_bindings: config.file_bindings,
-            session: Session::new(session_config, random),
+            session: Session::new(session_config, Box::new(random)),
             tools: Tools::new(config.corrupt_tick),
             ui: ui::Ui::new(),
             camera: Camera::default(),
             camera_of: None,
+            tutor,
+            tutorial: false,
             camera_board: CameraBoard::default(),
             camera_fighting: None,
             input: InputLayer::new(),
@@ -517,6 +527,7 @@ impl Core {
         if !matches!(current_view(&self.tools, &self.session).place, Place::Menu) {
             self.crash_offer = false;
         }
+        self.follow_tutorial();
 
         self.bench_mark(Phase::Update);
 
@@ -841,6 +852,9 @@ impl Core {
                 frame_us: self.times.frame_us(),
             },
             crash_offer: self.crash_offer,
+            tutorial: self.tutorial
+                && match_id == Some(TUTORIAL_MATCH_ID)
+                && !self.tools.is_showing(),
             feedback: self.feedback.status(),
             replays: self.replays.status(self.tools.replay_from_list()),
         };
@@ -885,6 +899,70 @@ impl Core {
         }
     }
 
+    /// Section 10.17: starts the tutorial's match from the main menu: a
+    /// lobby against the AI at Easy with the settings such a lobby starts
+    /// with, which no frame shows, and its match under the tutorial's match
+    /// ID. The settings the file remembers are neither used nor changed,
+    /// and are handed to the session again for the next lobby.
+    fn start_tutorial(&mut self, name: &str) {
+        let at_menu = matches!(self.session.view().place, Place::Menu);
+        if self.tools.is_showing() || !at_menu {
+            return;
+        }
+        for command in tutorial::lobby_commands(name) {
+            self.command(command);
+        }
+        self.tutor.arm();
+        self.command(Command::StartMatch);
+        self.tutor.disarm();
+        self.command(Command::Remember(Box::new(
+            ui::screens::lobby::remembered::remembered_settings(&self.settings.lobby),
+        )));
+        let started = matches!(
+            &self.session.view().place,
+            Place::Match(in_match) if in_match.match_id == TUTORIAL_MATCH_ID
+        );
+        if started {
+            self.tutorial = true;
+            // Another run of the tutorial is another match under the same
+            // match ID: nothing of the last one is carried over.
+            self.kept_match_file = None;
+            self.camera_of = None;
+        } else {
+            // The session refused a step: it is not left in a lobby that
+            // no screen was meant to show.
+            tracing::warn!("the tutorial's match did not start");
+            if matches!(self.session.view().place, Place::Lobby(_)) {
+                self.command(Command::Leave);
+            }
+        }
+    }
+
+    /// Section 10.17, "The setting": the main menu no longer offers the
+    /// tutorial.
+    fn tutorial_seen(&mut self) {
+        if !self.settings.interface.tutorial_seen {
+            self.settings.interface.tutorial_seen = true;
+            self.write_settings();
+        }
+    }
+
+    /// Section 10.17, "The setting": once the tutorial's match is left, by
+    /// any way, it is over and `tutorial_seen` is set.
+    fn follow_tutorial(&mut self) {
+        if !self.tutorial {
+            return;
+        }
+        let in_it = matches!(
+            &self.session.view().place,
+            Place::Match(in_match) if in_match.match_id == TUTORIAL_MATCH_ID
+        );
+        if !in_it {
+            self.tutorial = false;
+            self.tutorial_seen();
+        }
+    }
+
     /// Carries out what a screen asked of `game`.
     pub(crate) fn request(&mut self, request: AppRequest) {
         match request {
@@ -913,6 +991,8 @@ impl Core {
                 self.settings.lobby.ai_level = level;
                 self.write_settings();
             }
+            AppRequest::StartTutorial { name } => self.start_tutorial(&name),
+            AppRequest::TutorialSeen => self.tutorial_seen(),
             AppRequest::DismissNotice => self.match_file_unreadable = false,
             AppRequest::ApplySettings(staged) => self.apply_settings(*staged),
             AppRequest::KeepMatchFile => self.keep_match_file(),
@@ -1115,6 +1195,10 @@ impl Core {
     fn apply_settings(&mut self, staged: Settings) {
         self.remember_window_size();
         let before = DisplayChoice::of(&self.settings.display);
+        let mut staged = staged;
+        // Not on the Settings screen (section 12.11): what was staged
+        // before the tutorial was seen does not bring its offer back.
+        staged.interface.tutorial_seen |= self.settings.interface.tutorial_seen;
         let applied = apply_staged(&self.settings, staged);
         self.settings = applied.settings;
         // What the player applied is what the file holds from now on.

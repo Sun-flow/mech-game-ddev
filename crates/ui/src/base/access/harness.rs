@@ -75,6 +75,7 @@ pub(crate) fn app_status() -> AppStatus<'static> {
         match_file_unreadable: false,
         timings: DebugTimings::default(),
         crash_offer: false,
+        tutorial: false,
         feedback: FeedbackStatus::default(),
         replays: ReplaysStatus::default(),
     }
