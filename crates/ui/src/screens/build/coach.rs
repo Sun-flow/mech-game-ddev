@@ -17,6 +17,11 @@ use crate::frame::UiOutput;
 /// so that its outline shows where the area runs out of view.
 const VIEW_INSET_POINTS: f32 = coach::HIGHLIGHT_GAP_POINTS + coach::HIGHLIGHT_WIDTH_POINTS;
 
+/// Whether the tutorial deselects every pack in this frame.
+pub(super) fn deselects(ctx: &egui::Context) -> bool {
+    coach::deselects(ctx)
+}
+
 /// Called after the field is drawn and before the info box: marks the
 /// areas of the field that a step points at (the local player's deploy
 /// zone, the opponent's, the first own pack that can level) and keeps the

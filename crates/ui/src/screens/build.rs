@@ -135,6 +135,11 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     }
     let now_ms = context.input.now_ms;
     state.begin_frame(&build, now_ms);
+    // After a pack just bought was selected, so that it goes too (section
+    // 10.17, "The selection").
+    if coach::deselects(&ctx) {
+        state.selection.clear();
+    }
 
     // `build.sell` is the info box's while a tile or Level up of it still
     // has the keyboard focus (section 10.5; A195).

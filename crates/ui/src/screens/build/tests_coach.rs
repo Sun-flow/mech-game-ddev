@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::base::pieces::coach::{self as the_coach, Coach};
+use crate::base::pieces::world_units;
 use crate::frame::AppRequest;
 
 /// The screen's driver with a coach around it.
@@ -296,7 +297,7 @@ fn section_10_17_step_3_ends_when_a_pack_is_moved_or_turned() {
         assert_eq!(step_shown(&harness), Some(3));
         assert!(shows(
             &harness,
-            "Drag the pack to move it inside your zone. Press R to turn it."
+            "Drag the pack to move it inside your zone, or click it and press R to turn it."
         ));
         let zone = highlight(&harness);
         assert!(arena(&harness).contains_rect(zone));
@@ -328,7 +329,7 @@ fn section_10_17_step_3_without_a_key_names_the_toolbar() {
     });
     assert!(shows(
         &harness,
-        "Drag the pack to move it inside your zone. Rotate in the toolbar turns it."
+        "Drag the pack to move it inside your zone, or click it and press Rotate in the toolbar to turn it."
     ));
 }
 
@@ -355,6 +356,46 @@ fn section_10_17_step_4_ends_after_three_seconds_of_a_selection() {
     pass_ms(&mut harness, 200);
     harness.run_ok();
     assert_eq!(step_shown(&harness), Some(5));
+}
+
+/// Section 10.17, "The selection": the pack a purchase selects is
+/// deselected when step 3 comes up, and the one a drag selects when step 4
+/// does, so step 4 waits for a click. A step seen before leaves the
+/// player's selection alone.
+#[test]
+fn section_10_17_steps_3_and_4_start_with_nothing_selected() {
+    let selection =
+        |harness: &Harness<'_, Tutored>| harness.state().driver.out.world.selection.clone();
+    let mut harness = tutored(2, |_| {});
+    click_label(&mut harness, "Strikers");
+    assert_eq!(step_shown(&harness), Some(3));
+    assert_eq!(harness.state().driver.draft.plan().packs.len(), 1);
+    assert!(selection(&harness).is_empty(), "bought");
+
+    // A click selects it, and it stays selected while step 3 shows.
+    let centre = harness.state().driver.draft.plan().packs[0].centre;
+    let (x, y) = (world_units(centre.x), world_units(centre.y));
+    click_ground(&mut harness, x, y);
+    pass_ms(&mut harness, 5_000);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    assert_eq!(step_shown(&harness), Some(3));
+
+    harness.state_mut().driver.edit(DraftEdit::Move {
+        packs: vec![FIRST_NEW],
+        delta: point(20, 0),
+    });
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(4));
+    assert!(selection(&harness).is_empty(), "moved");
+    pass_ms(&mut harness, 5_000);
+    pass_ms(&mut harness, 5_000);
+    assert_eq!(step_shown(&harness), Some(4), "it waits for a click");
+    click_ground(&mut harness, x + 20.0, y);
+    assert_eq!(selection(&harness), vec![FIRST_NEW]);
+    pass_ms(&mut harness, 3_100);
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(5));
+    assert_eq!(selection(&harness), vec![FIRST_NEW], "step 5 keeps it");
 }
 
 /// Step 4's second ending: the step ends as soon as a stat's card was
@@ -619,7 +660,7 @@ fn r11_8_the_build_screen_with_the_coach_passes_the_checks() {
             let coach = if asking {
                 Coach::asking_at(MATCH, step - 1)
             } else {
-                Coach::at_step(MATCH, step - 1)
+                Coach::within_step(MATCH, step - 1)
             };
             let state = State {
                 selection: selection.clone(),
@@ -669,7 +710,7 @@ fn section_10_17_the_info_box_leaves_the_panels_buttons_whole() {
             fixture.clone(),
             150,
             scale::SMALLEST_WINDOW,
-            (shown, Coach::at_step(MATCH, 3)),
+            (shown, Coach::within_step(MATCH, 3)),
             checked_show,
         );
         harness.run_ok();

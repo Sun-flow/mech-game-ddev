@@ -189,7 +189,7 @@ texts! {
         ),
         entry(
             "base.coach.step.3",
-            "Drag the pack to move it inside your zone. Press KEY to turn it.",
+            "Drag the pack to move it inside your zone, or click it and press KEY to turn it.",
         ),
         entry(
             "base.coach.step.4",
@@ -233,7 +233,7 @@ texts! {
     /// key.
     pub(crate) const COACH_STEP_3_NO_KEY: TextEntry = entry(
         "base.coach.step.3.no_key",
-        "Drag the pack to move it inside your zone. Rotate in the toolbar turns it.",
+        "Drag the pack to move it inside your zone, or click it and press Rotate in the toolbar to turn it.",
     );
 
     /// Section 10.17: the coach's first button.
