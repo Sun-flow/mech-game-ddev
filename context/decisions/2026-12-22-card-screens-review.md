@@ -36,6 +36,7 @@ treemom reviewed the package 71 mockups of the screens of `SPECS.md` 20.10 (A223
 
 - On the standings: "I'd like to be able to hover over an icon for each player indicating "reinforcements" that, when hovered, will show a list of the reinforcements and their descriptions."
 - On Refund and Sell: "sell should have a button on the battlefield window (HUD style) that, when clicked, allows you to select a unit to sell by clicking on it. When you click the sell button, unit values should show up above packs"
+- On the Sell button, after seeing it drawn at the middle of the field's foot (project thread, 07:57 UTC): "put the sell button in the lower left of the battlefield hud, and give it a money icon of some sort"
 - On the beacon: "show a transparent width indicator around the line the radius of the beacon, to show where units will actually travel"
 - On the Round result and Game over: "call them "Reinforcements""
 - On the lobby: "this is where rules could go later. lightly related, for any of these options that have 3+ options that are not linear / numerical in relationship, clicking on the setting bar should open up a dropdown with the available options (so you can see them all rather than having to scroll through them)"
