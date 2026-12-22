@@ -2608,6 +2608,8 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 - **How a step ends.** A step ends when its condition is met by what the player does, or by "Skip step"; nothing else is blocked, so a player may do anything the screen allows at any step.
   A step whose condition is already met when it is reached is passed over.
   A condition is read as a state of the build phase wherever it can be, as the table says; steps 4, 7 and 9 count only what happens while their step shows, and their seconds do not run while a menu, a dialog or the Units guide is open over the screen (P61.2).
+- **The selection.** When step 3 first shows, and again when step 4 first shows, whatever is selected is deselected (treemom, brief B0.22; P61.11).
+  Buying a pack selects it, and so does dragging it, so without this step 4, "Click the pack", would end by itself.
 - **A step waits for its screen.** While the step reached belongs to another screen, or to a later round, neither the panel nor a highlight is shown, and the step stays as it is.
   A round in the table is the first round the step shows in, so a step never lapses: a player who locks in during step 4 sees step 4 again in the next build phase (P61.1).
   Only steps 3, 6, 7, 8 and 11 end with their screen, once they have shown: the build phase is over, the battle has ended, the Round result has closed.
@@ -2627,7 +2629,7 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 | --- | --- | --- | --- | --- |
 | 1 | Build, from round 1 | "Two armies fight on their own. You choose what to field and where it stands. The first to run out of life points loses." | every player's life points in the top bar | "Next" is pressed |
 | 2 | Build | "Buy a pack of Strikers from the shop. Point at a pack to see what it does." | the Strikers item | this round's plan holds a pack |
-| 3 | Build | "Drag the pack to move it inside your zone. Press R to turn it." | the local player's deploy zone | a pack of this round stands elsewhere, or turned otherwise, than where it was bought, or the build phase the step showed in is over |
+| 3 | Build | "Drag the pack to move it inside your zone, or click it and press R to turn it." | the local player's deploy zone | a pack of this round stands elsewhere, or turned otherwise, than where it was bought, or the build phase the step showed in is over |
 | 4 | Build | "Click the pack. The box shows its stats; point at one to see what it means. The dashed circle is its range." | the info box | while the step shows, a pack has been selected for 3 seconds, or a stat card of the info box was shown (section 10.5) |
 | 5 | Build | "Spend the rest of your gold. Sturdy units in front keep your shooters alive." | the gold in the top bar | the player has less than 100 gold, or has bought this round every pack a round allows (3; section 4.4) |
 | 6 | Build | "Lock in when you are ready. The battle starts when both sides have." | Lock in | the plan is locked in |
@@ -2638,7 +2640,7 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 | 11 | Build, from round 3 | "Units earn experience from kills. When a pack shows a green arrow, it can level up: its HP, damage and armour rise by the kind's own again." | the first of the player's packs, in purchase order, that can level, or else none | one of the player's packs is above level 1, this phase's levels included, or the plan is locked in |
 | 12 | Build | "That is everything. Play the match out, or leave when you like." | none | "Next" is pressed |
 
-The key named in step 3 is the one bound to `build.rotate` at that moment (section 12.10); with none bound the step reads "Drag the pack to move it inside your zone. Rotate in the toolbar turns it." (P61.7).
+The key named in step 3 is the one bound to `build.rotate` at that moment (section 12.10); with none bound the step reads "Drag the pack to move it inside your zone, or click it and press Rotate in the toolbar to turn it." (P61.7).
 The right button and the wheel of step 7 cannot be rebound.
 
 **The setting.** `tutorial_seen` (section 12.11) is set by "Not now" on the offer line, when step 12 is reached, which is the tutorial finished, and when the player leaves the tutorial's match for the main menu by any way: "Leave tutorial", the escape menu's "Leave match", or a button of Game over (P61.4).
@@ -4991,7 +4993,7 @@ AC106 and AC112 stay in section 18.12.
 
 **Moved by package 61.** R18.20 to R18.24 (section 18.10) now live in section 10.2 (the button Tutorial and the offer line), in the new section 10.17 (the match, the coach and the twelve steps), in sections 10.5 (the coach's stop in the Tab order) and 10.8 (Game over), with the flow of section 10.1; the key `tutorial_seen` and its rows of section 18.11 in section 12.11, whatever the note above says of that key; with the readings package 61 made while building them (P61.1 to P61.14).
 Where this section and those differ, they hold.
-No step's text was changed.
+Only step 3's text was changed, as R turns a selected pack and the bought one is deselected (brief B0.22).
 Step 4's second ending, "a stat card was shown", is met in the frame after the info box shows a stat's card (section 10.5).
 AC116 stays in section 18.12.
 
