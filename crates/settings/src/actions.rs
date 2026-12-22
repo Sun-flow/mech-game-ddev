@@ -56,9 +56,9 @@ actions! {
     BuildRotate = "build.rotate", "KeyR", Build;
     BuildSell = "build.sell", "KeyZ", Build;
     BuildUndo = "build.undo", "Ctrl+KeyZ", Build;
-    BuildToggleGrid = "build.toggle_grid", "KeyG", Build;
-    BuildNextPack = "build.next_pack", "Period", Build;
-    BuildPreviousPack = "build.previous_pack", "Comma", Build;
+    BuildToggleGrid = "build.toggle_grid", "KeyG", BuildAndWait;
+    BuildNextPack = "build.next_pack", "Period", BuildAndWait;
+    BuildPreviousPack = "build.previous_pack", "Comma", BuildAndWait;
     BuildLockIn = "build.lock_in", "Ctrl+Enter", Build;
     BattleSpeedUp = "battle.speed_up", "BracketRight", Battle;
     BattleSpeedDown = "battle.speed_down", "BracketLeft", Battle;
@@ -108,8 +108,9 @@ pub enum InputState {
     Ban,
     /// The build phase, until the local player has locked in.
     Build,
-    /// The wait for plans after locking in. The table counts it as "Build"
-    /// for the camera actions; the build actions are not active in it.
+    /// The time after locking in, the wait for plans included. The table
+    /// counts it as "Build" for the camera actions; of the build actions
+    /// only those marked "also after Lock in" are active in it.
     BuildWait,
     /// The battle.
     Battle,
@@ -137,6 +138,9 @@ pub enum ActiveWhen {
     Field,
     /// Build, before locking in.
     Build,
+    /// "Build, also after Lock in": the build phase until the battle
+    /// starts, the wait for plans included (A192).
+    BuildAndWait,
     /// Battle.
     Battle,
     /// The lobby and every state of an online match.
@@ -220,6 +224,9 @@ impl ActiveWhen {
                 InputState::Build | InputState::BuildWait | InputState::Battle | InputState::Result
             ),
             ActiveWhen::Build => context.state == InputState::Build,
+            ActiveWhen::BuildAndWait => {
+                matches!(context.state, InputState::Build | InputState::BuildWait)
+            }
             ActiveWhen::Battle => context.state == InputState::Battle,
             ActiveWhen::Chat => context.online && context.state != InputState::Menu,
             ActiveWhen::GameOver => context.state == InputState::GameOver,

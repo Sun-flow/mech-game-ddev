@@ -3,7 +3,9 @@
 use settings::actions::{action_table, is_active, share_a_state};
 use settings::{Action, ActiveWhen, InputContext, InputState, KeyChord};
 
-use ActiveWhen::{Battle, Build, Chat, Debug, DebugOffline, Everywhere, Field, GameOver};
+use ActiveWhen::{
+    Battle, Build, BuildAndWait, Chat, Debug, DebugOffline, Everywhere, Field, GameOver,
+};
 
 /// The table of section 12.10, row by row, in the table's order: the name,
 /// the first and second default keys ("" for an empty slot), and when it is
@@ -22,9 +24,9 @@ const TABLE: [(&str, &str, &str, ActiveWhen); 29] = [
     ("build.rotate", "KeyR", "", Build),
     ("build.sell", "KeyZ", "", Build),
     ("build.undo", "Ctrl+KeyZ", "", Build),
-    ("build.toggle_grid", "KeyG", "", Build),
-    ("build.next_pack", "Period", "", Build),
-    ("build.previous_pack", "Comma", "", Build),
+    ("build.toggle_grid", "KeyG", "", BuildAndWait),
+    ("build.next_pack", "Period", "", BuildAndWait),
+    ("build.previous_pack", "Comma", "", BuildAndWait),
     ("build.lock_in", "Ctrl+Enter", "", Build),
     ("battle.speed_up", "BracketRight", "", Battle),
     ("battle.speed_down", "BracketLeft", "", Battle),
@@ -217,11 +219,36 @@ fn the_debug_panel_needs_debug_tools_and_no_online_match() {
     }
 }
 
+/// Section 12.10 (Q130, A192): after Lock in the camera, the grid toggle
+/// and the pack stepping stay active; the build actions that edit do not.
 #[test]
-fn the_wait_for_plans_keeps_the_camera_and_drops_the_build_actions() {
+fn the_wait_for_plans_keeps_the_camera_and_drops_the_build_actions_that_edit() {
     let wait = context(InputState::BuildWait, false, false);
     assert!(is_active(Action::CameraRecentre, wait));
-    assert!(!is_active(Action::BuildUndo, wait));
+    for action in [
+        Action::BuildRotate,
+        Action::BuildSell,
+        Action::BuildUndo,
+        Action::BuildLockIn,
+    ] {
+        assert!(!is_active(action, wait), "{action:?}");
+    }
+    for action in [
+        Action::BuildToggleGrid,
+        Action::BuildNextPack,
+        Action::BuildPreviousPack,
+    ] {
+        for state in ALL_STATES {
+            let expected = matches!(state, InputState::Build | InputState::BuildWait);
+            for online in [false, true] {
+                assert_eq!(
+                    is_active(action, context(state, online, false)),
+                    expected,
+                    "{action:?} in {state:?}"
+                );
+            }
+        }
+    }
 }
 
 #[test]

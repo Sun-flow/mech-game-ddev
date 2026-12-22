@@ -116,6 +116,7 @@ pub(super) fn settings() -> InterfaceSettings {
         team_patterns: TeamPatterns::Normal,
         health_bars: HealthBars::Impaired,
         damage_numbers: false,
+        timer_alert: true,
     }
 }
 

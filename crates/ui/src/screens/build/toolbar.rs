@@ -1,7 +1,7 @@
 //! The top bar's items and the toolbar (SPECS.md section 10.5, "Contents",
 //! and section 10.1, "Bars").
 
-use egui::{Button, Label, Layout, Response, RichText, TextStyle, Ui};
+use egui::{Button, Label, Layout, Response, RichText, Role, TextStyle, Ui, WidgetInfo};
 use session::DraftEdit;
 use session::view::own_pair;
 use settings::{Action, Bindings};
@@ -24,7 +24,7 @@ use crate::base::theme::{
 const TICK_POINTS: f32 = 12.0;
 
 /// The top bar (section 10.5): "Round n", the build timer with its warning
-/// for the last 10 seconds (section 10.1, "Times"; Q300), the player's
+/// for the last 15 seconds (section 10.1, "Times"; Q300), the player's
 /// gold, "Packs k / 3" and the army value at the left; the banner and every
 /// player's LP come from the shared bar.
 pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) -> Response {
@@ -121,7 +121,11 @@ pub(super) fn tooltip_text(name: &TextEntry, bindings: &Bindings, action: Action
 }
 
 /// Shows the toolbar in `ui`, its region: Undo, Grid, Rotate and Sell, the
-/// hint line, and Lock in. Returns the button pressed, if one was.
+/// hint line, and Lock in. Returns the button pressed, if one was. After
+/// Lock in, Undo, Rotate and Sell are faded as disabled controls are, keep
+/// their stops and still report a press, so the screen can say "Locked
+/// in"; Grid works as before, and Lock in reads "Locked in" and is disabled
+/// (section 10.5, "Locked in"; A192).
 pub(super) fn show(
     ui: &mut Ui,
     state: &State,
@@ -163,7 +167,18 @@ pub(super) fn show(
         if let Some(selected) = selected {
             widget = widget.selected(selected);
         }
-        let response = ui.add_enabled(enabled, widget);
+        // One scope in both states, so the button keeps its id, and with it
+        // the keyboard focus, when the plan is locked in.
+        let locked = !(planning || press == Press::Grid);
+        let response = ui
+            .scope(|ui| {
+                if locked {
+                    locked_button(ui, widget, text(name))
+                } else {
+                    ui.add_enabled(enabled, widget)
+                }
+            })
+            .inner;
         if selected == Some(true) {
             // The grid is shown: the tick of section 10.1 (Q294) in the
             // button's left padding, its ink 8 points wide.
@@ -190,7 +205,7 @@ pub(super) fn show(
         ui,
         &texts::GRID,
         Action::BuildToggleGrid,
-        planning,
+        true,
         Some(state.grid),
         Press::Grid,
     );
@@ -211,9 +226,19 @@ pub(super) fn show(
         Press::Sell,
     );
 
-    let lock_words = text(&texts::LOCK_IN);
-    let lock_width =
-        text_width(ui, lock_words, font(&TextStyle::Button)) + ui.spacing().button_padding.x * 4.0;
+    // Lock in reads "Locked in" once the plan is locked in; it is as wide
+    // as the longer of its two texts needs, so nothing in the toolbar moves
+    // when it changes.
+    let lock_words = text(if planning {
+        &texts::LOCK_IN
+    } else {
+        &texts::LOCKED_IN
+    });
+    let lock_width = [&texts::LOCK_IN, &texts::LOCKED_IN]
+        .into_iter()
+        .map(|words| text_width(ui, text(words), font(&TextStyle::Button)))
+        .fold(0.0, f32::max)
+        + ui.spacing().button_padding.x * 4.0;
     let hint_width = (ui.available_width() - lock_width - ITEM_SPACING_POINTS).max(0.0);
     let notice = state
         .notice
@@ -249,12 +274,33 @@ pub(super) fn show(
             .fill(colour(COLOURS.accent))
             .min_size(egui::vec2(lock_width, 0.0)),
     );
-    let lock = focus::tooltip(
-        lock,
-        &tooltip_text(&texts::LOCK_IN, bindings, Action::BuildLockIn),
-    );
+    // Locked in, the button's key does nothing, so its tooltip names none.
+    let lock = if planning {
+        focus::tooltip(
+            lock,
+            &tooltip_text(&texts::LOCK_IN, bindings, Action::BuildLockIn),
+        )
+    } else {
+        lock
+    };
     if lock.clicked() {
         pressed = Some(Press::LockIn);
     }
     pressed
+}
+
+/// A toolbar button that edits, once the plan is locked in, in a scope of its
+/// caller's: drawn whole at
+/// the opacity of a disabled control, with no hover or press look of its
+/// own (section 10.1, "Disabled controls"), and named as one that cannot be
+/// used; it keeps its place and its stop and still senses a click, which
+/// egui's own disabled state would not.
+fn locked_button(ui: &mut Ui, widget: Button<'_>, name: &str) -> Response {
+    ui.multiply_opacity(ui.visuals().disabled_alpha());
+    let widgets = &mut ui.visuals_mut().widgets;
+    widgets.hovered = widgets.inactive;
+    widgets.active = widgets.inactive;
+    let response = ui.add(widget);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, false, name));
+    response
 }
