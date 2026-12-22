@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use sim::UnitKind;
-use sim::data::{Role, counter, is_fast, is_long_range, role};
+use sim::data::{Role, counter, is_fast, is_long_range, role, row_depth, unit_stats};
 
 /// The text of the section of `SPECS.md` whose heading line is `heading`, up
 /// to the next heading.
@@ -81,11 +81,22 @@ fn every_kind_has_the_role_and_row_depth_of_section_12_15() {
     let mut seen = Vec::new();
     for row in &rows {
         let wanted = role_named(&row[0]);
-        let depth: i32 = row[2].parse().expect("a row depth");
+        // A role's cell is a depth, which its melee kinds have, or "range +
+        // 10" for a role of ranged kinds alone (R19.10, A215).
+        let depth: Option<i32> = match row[2].as_str() {
+            "range + 10" => None,
+            cell => Some(cell.parse().expect("a row depth")),
+        };
         assert_eq!(wanted.row_depth(), depth, "{wanted:?}");
         for name in row[1].split(", ") {
             let kind = kind_named(name);
             assert_eq!(role(kind), wanted, "{kind:?}");
+            let stats = unit_stats(kind);
+            let expected = match (stats.projectile, depth) {
+                (None, Some(depth)) => depth,
+                _ => stats.range.floor() + 10,
+            };
+            assert_eq!(row_depth(kind), expected, "{kind:?}");
             seen.push(kind);
         }
     }
@@ -99,10 +110,47 @@ fn the_fast_and_the_long_range_kinds_are_those_of_section_12_15() {
     let fast = kinds_of_sentence(&text, "The **fast** kinds are ");
     let long_range = kinds_of_sentence(&text, "The **long-range** kinds are ");
     assert_eq!(fast.len(), 3);
-    assert_eq!(long_range.len(), 5);
+    assert_eq!(long_range.len(), 4);
     for kind in UnitKind::ALL {
         assert_eq!(is_fast(kind), fast.contains(&kind), "{kind:?}");
         assert_eq!(is_long_range(kind), long_range.contains(&kind), "{kind:?}");
+        // R19.10: long-range is a range of 250 or more.
+        assert_eq!(
+            is_long_range(kind),
+            unit_stats(kind).range.floor() >= 250,
+            "{kind:?}"
+        );
+    }
+}
+
+/// Section 12.15 writes out the row depth of every kind that is not melee.
+#[test]
+fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
+    use UnitKind::*;
+    let text = section("### 12.15 The AI's roles");
+    let named = [
+        (Scout, "the Scout 110"),
+        (Dragoon, "the Dragoon 130"),
+        (Striker, "the Striker and the Skirmisher 170"),
+        (Skirmisher, "the Striker and the Skirmisher 170"),
+        (Echo, "the Echo 210"),
+        (Seeder, "the Seeder 230"),
+        (Interceptor, "the Interceptor 260"),
+        (Ranger, "the Ranger 310"),
+        (Artillery, "the Artillery 410"),
+        (Sniper, "the Sniper 510"),
+    ];
+    for (kind, words) in named {
+        assert!(text.contains(words), "{words}");
+        let depth: i32 = words.rsplit(' ').next().unwrap().parse().unwrap();
+        assert_eq!(row_depth(kind), depth, "{kind:?}");
+    }
+    // Every other kind is melee and stands in its role's row.
+    for kind in UnitKind::ALL {
+        if !named.iter().any(|(ranged, _)| *ranged == kind) {
+            assert_eq!(unit_stats(kind).projectile, None, "{kind:?}");
+            assert_eq!(Some(row_depth(kind)), role(kind).row_depth(), "{kind:?}");
+        }
     }
 }
 

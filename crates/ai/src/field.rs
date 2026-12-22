@@ -1,7 +1,7 @@
 //! The field as the AI measures it (SPECS.md rules R19.7, R19.9 and R19.11)
 //! and where Medium and Hard place a pack (R19.13 to R19.15).
 
-use sim::data::{layout, pack, role};
+use sim::data::{layout, pack, row_depth};
 use sim::rules::{
     MatchState, PlannedPack, check_placement, own_pack_boxes, pack_box, rects_overlap,
 };
@@ -256,7 +256,7 @@ pub(crate) fn row_place(
 ) -> Option<Place> {
     let turned = field.turned(kind, Lie::Wide);
     let places = row_places(field, anchor, turned.ha);
-    let mut depth = i64::from(role(kind).row_depth());
+    let mut depth = i64::from(row_depth(kind));
     while depth + turned.hd <= field.depth() {
         let found = places
             .iter()
@@ -593,25 +593,31 @@ mod tests {
         assert!(board.is_clear(UnitKind::Sniper, point(900, 530), false));
     }
 
-    /// R19.14: "The pack is wide. Its depth is its role's row depth ...; the
+    /// R19.14: "The pack is wide. Its depth is its kind's row depth ...; the
     /// first clear position is used."
     #[test]
-    fn r19_14_a_pack_stands_wide_in_its_roles_row_at_the_anchor() {
+    fn r19_14_a_pack_stands_wide_in_its_kinds_row_at_the_anchor() {
         let state = match_on(LayoutId::Duel);
         let ai = field(LayoutId::Duel, 1);
         let place = |kind| row_place(&ai, board(&state, &[]), kind, 1_260);
-        // Screen 40, Front 110, Support 180, Line 260, Back 400, from the
-        // front edge x = 720.
+        // Melee kinds by their role, Screen 40, Front 110, Support 180,
+        // from the front edge x = 720.
         assert_eq!(place(UnitKind::Chaff), Some((point(760, 1_260), true)));
         assert_eq!(place(UnitKind::Sentinel), Some((point(830, 1_260), true)));
         assert_eq!(place(UnitKind::Shield), Some((point(900, 1_260), true)));
-        assert_eq!(place(UnitKind::Striker), Some((point(980, 1_260), true)));
+        // A kind that is not melee by its range plus 10 (R19.10, A215): the
+        // Dragoon 130, the Striker 170, the Echo 210, the Seeder 230, the
+        // Artillery 410.
+        assert_eq!(place(UnitKind::Dragoon), Some((point(850, 1_260), true)));
+        assert_eq!(place(UnitKind::Striker), Some((point(890, 1_260), true)));
+        assert_eq!(place(UnitKind::Seeder), Some((point(950, 1_260), true)));
         assert_eq!(
             place(UnitKind::Artillery),
-            Some((point(1_120, 1_260), true))
+            Some((point(1_130, 1_260), true))
         );
-        // A square box is not rotated.
-        assert_eq!(place(UnitKind::Sniper), Some((point(1_120, 1_260), false)));
+        // A square box is not rotated: the Echo at 210, the Sniper at 510.
+        assert_eq!(place(UnitKind::Echo), Some((point(930, 1_260), false)));
+        assert_eq!(place(UnitKind::Sniper), Some((point(1_230, 1_260), false)));
     }
 
     #[test]
