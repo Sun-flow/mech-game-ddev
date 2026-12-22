@@ -3,7 +3,7 @@
 use super::{UnitKind, ratio, whole};
 use crate::num::{Fx, Ratio};
 
-/// A tech. Its number, 1 to 39, is the "#" column of section 12.3; that
+/// A tech. Its number, 1 to 40, is the "#" column of section 12.3; that
 /// number is what plans and files carry, and its place in the tech levels of
 /// the state. It is
 /// the enum's value: `tech as u8`.
@@ -88,11 +88,13 @@ pub enum Tech {
     WideCanisters = 38,
     /// Tech 39, `lingering_ground` (A159).
     LingeringGround = 39,
+    /// Tech 40, `chaff_bay` (A194).
+    ChaffBay = 40,
 }
 
 impl Tech {
     /// The number of techs.
-    pub const COUNT: usize = 39;
+    pub const COUNT: usize = 40;
 
     /// Every tech in the order of section 12.3, so `ALL[n - 1]` has number
     /// `n`.
@@ -136,6 +138,7 @@ impl Tech {
         Tech::TwinLaunch,
         Tech::WideCanisters,
         Tech::LingeringGround,
+        Tech::ChaffBay,
     ];
 
     /// Every tech's identifier from section 12.3, as logs write it (section
@@ -182,9 +185,10 @@ impl Tech {
         "twin_launch",
         "wide_canisters",
         "lingering_ground",
+        "chaff_bay",
     ];
 
-    /// The tech with number `n`, or `None` when `n` is not 1 to 39.
+    /// The tech with number `n`, or `None` when `n` is not 1 to 40.
     pub fn from_number(n: u8) -> Option<Tech> {
         let index = usize::from(n).checked_sub(1)?;
         Tech::ALL.get(index).copied()
@@ -659,6 +663,13 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
         stat_changes: &[],
         kind_changes: &[],
     },
+    TechRow {
+        tech: Tech::ChaffBay,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Sentinel],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
 ];
 
 /// The techs available to `kind`, in the order of the table of section 12.3
@@ -917,6 +928,7 @@ mod tests {
                 vec![add(SplashRadius, 10)],
             ),
             expected_row(Tech::LingeringGround, Behaviour, &[Seeder], vec![]),
+            expected_row(Tech::ChaffBay, Behaviour, &[Sentinel], vec![]),
         ]
     }
 
@@ -927,9 +939,9 @@ mod tests {
     }
 
     #[test]
-    fn there_are_39_rows_numbered_one_to_thirty_nine() {
+    fn there_are_40_rows_numbered_one_to_forty() {
         let rows = section_12_3();
-        assert_eq!(rows.len(), 39);
+        assert_eq!(rows.len(), 40);
         for (index, expected) in rows.iter().enumerate() {
             assert_eq!(usize::from(expected.tech as u8), index + 1);
             assert_eq!(tech_row(expected.tech).tech, expected.tech);
@@ -1044,6 +1056,7 @@ mod tests {
                     Tech::Overdrive,
                     Tech::Barrier,
                     Tech::TauntAura,
+                    Tech::ChaffBay,
                 ],
             ),
             (
@@ -1185,7 +1198,7 @@ mod tests {
                 ],
             ),
         ];
-        let counts = [6, 5, 7, 4, 6, 6, 6, 4, 4, 5, 6, 5, 6, 6, 8];
+        let counts = [6, 6, 7, 4, 6, 6, 6, 4, 4, 5, 6, 5, 6, 6, 8];
         for ((kind, techs), count) in expected.into_iter().zip(counts) {
             assert_eq!(techs.len(), count, "{kind:?} literal count");
             assert_eq!(techs_for(kind), techs.as_slice(), "{kind:?}");
@@ -1204,7 +1217,7 @@ mod tests {
     }
 
     #[test]
-    fn from_number_knows_one_to_thirty_nine_only() {
+    fn from_number_knows_one_to_forty_only() {
         assert_eq!(Tech::from_number(0), None);
         assert_eq!(Tech::from_number(1), Some(Tech::RangeBoost));
         assert_eq!(Tech::from_number(14), Some(Tech::FortressMode));
@@ -1217,7 +1230,8 @@ mod tests {
         assert_eq!(Tech::from_number(37), Some(Tech::TwinLaunch));
         assert_eq!(Tech::from_number(38), Some(Tech::WideCanisters));
         assert_eq!(Tech::from_number(39), Some(Tech::LingeringGround));
-        assert_eq!(Tech::from_number(40), None);
+        assert_eq!(Tech::from_number(40), Some(Tech::ChaffBay));
+        assert_eq!(Tech::from_number(41), None);
         assert_eq!(Tech::from_number(255), None);
     }
 }

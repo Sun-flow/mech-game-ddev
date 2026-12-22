@@ -172,6 +172,9 @@ pub struct RuleConstants {
     pub expendable_ticks: u16,
     /// Expendable: attack rate added per stack: 3/20 (section 8.5).
     pub expendable_rate_per_stack: Ratio,
+    /// Chaff Bay: the Chaff a Sentinel leaves at the maximum HP of its row
+    /// of section 12.1: 5 (R8.10, A194).
+    pub chaff_bay_count: u32,
     /// The least damage of a hit after armour: 1 (R8.12, A127).
     pub least_damage: Fx,
     /// The experience a pack's units give in all at level 1, for each tier
@@ -263,6 +266,7 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     expendable_max_stacks: 3,
     expendable_ticks: 90,
     expendable_rate_per_stack: ratio(3, 20),
+    chaff_bay_count: 5,
     least_damage: Fx::ONE,
     xp_given_per_tier: 360,
     xp_threshold_per_tier: 720,
@@ -383,6 +387,7 @@ mod tests {
         assert_eq!(constants.expendable_max_stacks, 3);
         assert_eq!(constants.expendable_ticks, 90);
         assert_eq!(constants.expendable_rate_per_stack, ratio(3, 20));
+        assert_eq!(constants.chaff_bay_count, 5);
         assert_eq!(constants.least_damage, Fx::from_int(1));
     }
 

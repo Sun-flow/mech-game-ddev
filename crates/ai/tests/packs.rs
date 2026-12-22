@@ -4,7 +4,8 @@
 //! Packs are listed by kind in the order of section 12.1. Half boxes for
 //! R8.34, rounded up (section 12.2): Sentinels 45 x 20, Rangers, Strikers
 //! and Interceptors 35 x 10, Scouts 28 x 18, Skirmishers 24 x 18, Dragoons
-//! 72 x 15, Bruisers and Shields 34 x 15, Sniper 10 x 10, Echoes 27 x 12.
+//! 72 x 15, Bruisers and Shields 34 x 15, Sniper 10 x 10, Seeders 27 x 12,
+//! an Echo 12 x 12.
 //! The AI's zone runs from x 720 to 1,440 and from y 0 to 2,520 (section
 //! 12.5): the random x is 1,080 +
 //! `next value % 101` - 50 and the random y is y0 + hh +
@@ -122,7 +123,8 @@ fn r8_33_unit_ids_continue_from_the_players_next_free_counter() {
 // longer side, rounded up, and the random y is hh + `next value % (2,520 -
 // 2 x hh + 1)`: % 2,377 for Dragoons (72), % 2,431 for Sentinels (45),
 // % 2,451 for Rangers (35), % 2,453 for Artillery (34), % 2,465 for Scouts
-// (28), % 2,467 for Echoes and Seeders (27), % 2,501 for a Sniper (10).
+// (28), % 2,467 for Seeders (27), % 2,497 for an Echo (12), % 2,501 for a
+// Sniper (10).
 
 #[test]
 fn r19_18_easy_follows_the_shares() {
@@ -210,15 +212,16 @@ fn r19_18_easy_buys_echoes_as_a_ranged_kind() {
     //   1,030 to 1,060). Units 1 to 4; 400 left.
     // Pack 2: d3 % 4 = 1. Ranged 21,000 against frontline 1,000.
     //   Affordable ranged: [Echo]; d4 picks it although there is one.
-    //   Echoes are 54 x 24, so hh = 27: x = 1,080 + 70 - 50 = 1,100, y = 27
-    //   + d6 % 2,467 = 27 + 1,813 = 1,840 (box x 1,088 to 1,112, clear of
-    //   the Dragoons). Units 5 and 6; 200 left.
+    //   An Echo pack is one unit, 24 x 24, a square box that is not
+    //   rotated, so hh = 12: x = 1,080 + 70 - 50 = 1,100, y = 12 + d6 %
+    //   2,497 = 12 + 1,217 = 1,229 (box x 1,088 to 1,112, clear of the
+    //   Dragoons). Unit 5; 200 left.
     // Pack 3: d7 % 4 = 1. Frontline and ranged 1,000, support and swarm
     //   9,000: support wins the tie. Affordable support: [Interceptor,
     //   Seeder] (Shields cost 300); d8 % 2 = 1, Seeders: x = 1,080 + 40 -
-    //   50 = 1,070, y = 27 + d10 % 2,467 = 27 + 192 = 219. Units 7 and 8.
+    //   50 = 1,070, y = 27 + d10 % 2,467 = 27 + 192 = 219. Units 6 and 7.
     let d = draws(3, 1, AI, 11);
-    assert_eq!((d[5] % 101, d[6] % 2_467), (70, 1_813));
+    assert_eq!((d[5] % 101, d[6] % 2_497), (70, 1_217));
     assert_eq!((d[8] % 2, d[9] % 101, d[10] % 2_467), (1, 40, 192));
     let mut state = duel(1, 600);
     state.banned = vec![
@@ -232,8 +235,8 @@ fn r19_18_easy_buys_echoes_as_a_ranged_kind() {
         plan.packs,
         vec![
             planned_wide(UnitKind::Dragoon, 1, 1_045, 1_886),
-            planned_wide(UnitKind::Echo, 5, 1_100, 1_840),
-            planned_wide(UnitKind::Seeder, 7, 1_070, 219),
+            planned(UnitKind::Echo, 5, 1_100, 1_229),
+            planned_wide(UnitKind::Seeder, 6, 1_070, 219),
         ]
     );
 }

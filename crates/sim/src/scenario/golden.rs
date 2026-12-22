@@ -9,8 +9,8 @@
 //! deploy zone and clear of the blocked cells of the walls.
 
 use super::Scenario;
-use super::armies::{own_every_tech_of, place_pack, point};
-use crate::data::{LayoutId, UnitKind, WallLayoutId, layout, pack, rule_constants};
+use super::armies::{own_every_tech_of, own_techs, place_pack, point};
+use crate::data::{LayoutId, Tech, UnitKind, WallLayoutId, layout, pack, rule_constants};
 use crate::num::{Fx, Slot, Vec2};
 use crate::rules::{MatchState, new_match};
 use crate::state::create_battle;
@@ -114,6 +114,11 @@ const FFA_8: &str = "ffa-8";
 /// Section 16.9: one battle of a free-for-all.
 const FFA4_1: &str = "ffa4-1";
 
+/// Section 13.8: the `kinds` scenario whose Sentinel player owns Chaff Bay,
+/// the one tech owned in a `kinds` scenario. Its Sentinels die, so the spawn
+/// is seen to fire; in `techs-sentinel` none does.
+const CHAFF_BAY_DUEL: &str = "kinds-striker-vs-sentinel";
+
 /// The gold each side of a `kinds-A-vs-B` scenario spends on packs.
 const KIND_DUEL_GOLD: u32 = 600;
 
@@ -179,8 +184,16 @@ fn place_column(
 /// `kinds-A-vs-B`: no walls; each side spends 600 gold on packs of its one
 /// kind (6 packs of a tier-1 kind, 3 of tier 2, 2 of tier 3), in a column
 /// 100 from the middle line of the arena; the n-th duel has round seed n.
+/// No techs, but for Chaff Bay in [`CHAFF_BAY_DUEL`].
 fn kind_duel(duel: &KindDuel, n: u64) -> Scenario {
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    if duel.name == CHAFF_BAY_DUEL {
+        for (slot, kind) in [(Slot(0), duel.left), (Slot(1), duel.right)] {
+            if kind == Sentinel {
+                own_techs(&mut state, slot, kind, &[Tech::ChaffBay]);
+            }
+        }
+    }
     for (slot, kind, x) in [(Slot(0), duel.left, 620), (Slot(1), duel.right, 820)] {
         let packs = KIND_DUEL_GOLD / pack(kind).cost;
         let kinds = vec![kind; packs as usize];

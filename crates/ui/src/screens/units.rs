@@ -645,7 +645,7 @@ texts! {
         ),
         entry(
             "units.play.echo",
-            "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only three shots every five seconds, so fast units that reach it win.",
+            "Clears swarms from behind a front line. Fast units that reach it win.",
         ),
         entry(
             "units.play.seeder",

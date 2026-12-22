@@ -18,7 +18,7 @@ The numbers themselves live in `SPECS.md` section 12; the reasoning behind the o
 2. Change the row in `SPECS.md` section 12 (12.1 unit kinds, 12.2 packs, 12.3 techs, 12.4 constants, 12.5 layouts).
    Recompute by hand every value that follows from it: the derived values of 12.13, the domain checks of 12.14 against [../domain.md](../domain.md), the ledger of 12.8 and the worked examples of 8.13.
    Commit `SPECS.md` in a commit of its own, before any code (definition of done P11).
-3. Change the same number in `crates/sim/src/data/` (one file per table: `units.rs`, `packs.rs`, `techs.rs`, `constants.rs`, `layouts.rs`, `scavenge.rs`).
+3. Change the same number in `crates/sim/src/data/` (one file per table: `units.rs`, `packs.rs`, `techs.rs`, `constants.rs`, `layouts.rs`, `scavenge.rs`, `chaff_bay.rs`).
    Every game number comes from there alone (CQ12).
 4. Change the tests that pin it to the new `SPECS.md` value, and no other way: the expected rows in the same file (for example `every_row_matches_section_12_1` and `derived_values_match_section_12_13_and_their_formulas` in `units.rs`, the `*_match_section_12_4` tests in `constants.rs`), and any rule test or worked example in `crates/sim` that fails.
    Tests are never weakened ([setup.md](../setup.md) rule 12).

@@ -1104,7 +1104,7 @@ pub(crate) fn number_motion(age_ms: u64, reduced_motion: bool) -> (f32, f32) {
 
 /// Section 10.6 (UI16): the damage dealt (a raw `Fx` sum) and the kills of
 /// the pack `pack` in `battle` so far, summed over its units, dead or
-/// alive, and those a Scavenge spawned for it.
+/// alive, and those a Scavenge or a Chaff Bay spawned for it.
 pub(crate) fn pack_this_round(battle: &sim::BattleState, pack: sim::PackId) -> (i64, u32) {
     battle
         .units
