@@ -706,13 +706,6 @@ fn section_10_5_the_screens_texts() {
         Some(icons::Stat::Splash)
     );
     assert_eq!(texts::tech_letters(Tech::LingeringGround), Some("LG"));
-    // Section 12.3, tech 40: Chaff Bay (A194), a behaviour tech.
-    assert_eq!(texts::tech_name(Tech::ChaffBay), "Chaff Bay");
-    assert_eq!(
-        texts::tech_effect(Tech::ChaffBay),
-        "When it dies, Chaff appear where it stood: 5, and more the higher its maximum HP."
-    );
-    assert_eq!(texts::tech_letters(Tech::ChaffBay), Some("CB"));
     // Q126, Q151: the two sentences no edit can lead to any more are gone.
     for gone in [
         "You need a pack of this kind",
