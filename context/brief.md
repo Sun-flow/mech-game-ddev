@@ -222,7 +222,11 @@ Asked whether these go into 0.7.0 with the cards or the release after:
 
 > techs can probably go in now. summoner is likely to have to wait until next release, but we can start building it now.
 
-[Led to SPECS.md section 21 and Q456 to Q471, recorded as A216 and A225; her answers of the same day as A227.]
+After her answers were written into the spec:
+
+> non-thrall copies still get the other summon effects like acidic retort and healing thralls. most effects should apply to all of summoners summons, whether they are specifically thralls or not.
+
+[Led to SPECS.md section 21 and Q456 to Q471, recorded as A216 and A225; her answers of the same day as A227, and her word on copies as A228.]
 
 ## B1. The project
 

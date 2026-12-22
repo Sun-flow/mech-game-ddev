@@ -1,5 +1,5 @@
 ---
-title: treemom's new techs and the Summoner (A216, A225, A227)
+title: treemom's new techs and the Summoner (A216, A225, A227, A228)
 topic: decision
 sources:
   - treemom, project thread, 2026-12-22 07:50 and 07:54 UTC (brief B0.22)
@@ -39,8 +39,12 @@ Changed, or with a note:
 - Q469: she chose "Copies count too" for Soul Link.
 - Q470: keep both names, with "could change to "Acidic Retort"".
 
-Still ours after her answers, and said so in section 21: the killer's kill count rises at a fall as well as at the death; a copy of a kind other than the Thrall does not explode or heal under Acidic Retribution and Healing Spawns.
+After reading the result she added, at 08:39 UTC: "non-thrall copies still get the other summon effects like acidic retort and healing thralls. most effects should apply to all of summoners summons, whether they are specifically thralls or not."
+So a copy of any kind explodes, leaves acid and heals when it dies, as a Thrall does (A228).
+
+Still ours, and said so in section 21: the killer's kill count rises at a fall as well as at the death; Ranged Spawns and the Summoner's stat techs change Thralls only, a copy keeping its own kind's row.
+She wrote "acidic retort" there and "could change to" it in her note to Q470; the tech keeps the name Acidic Retribution until she says to rename it.
 
 ## Decision
 
-A216 and A225 for her list, and A227 for her answers, as the rows of `SPECS-decisions/` give them.
+A216 and A225 for her list, A227 for her answers and A228 for her word on copies, as the rows of `SPECS-decisions/` give them.
