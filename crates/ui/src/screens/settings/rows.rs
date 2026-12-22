@@ -84,6 +84,8 @@ pub(crate) enum Row {
     HealthBars,
     /// Interface, Damage numbers.
     DamageNumbers,
+    /// Interface, Pack names (section 10.5; A196).
+    PackNames,
     /// Interface, Timer alert (section 10.1, "The timer alert").
     TimerAlert,
     /// Network, Display name.
@@ -209,7 +211,7 @@ pub(crate) const RELAY_LIMIT: usize = 255;
 
 impl Row {
     /// Every row, in the order the pages show them.
-    pub(crate) const ALL: [Row; 23] = [
+    pub(crate) const ALL: [Row; 24] = [
         Row::Mode,
         Row::Monitor,
         Row::Resolution,
@@ -227,6 +229,7 @@ impl Row {
         Row::TeamPatterns,
         Row::HealthBars,
         Row::DamageNumbers,
+        Row::PackNames,
         Row::TimerAlert,
         Row::DisplayName,
         Row::Relay,
@@ -255,6 +258,7 @@ impl Row {
             | Row::TeamPatterns
             | Row::HealthBars
             | Row::DamageNumbers
+            | Row::PackNames
             | Row::TimerAlert => Page::Interface,
             Row::DisplayName | Row::Relay => Page::Network,
             Row::EventLevel | Row::DiagLevel | Row::NetworkDiagnostics => Page::Logging,
@@ -318,6 +322,7 @@ impl Row {
                 HealthBars::Always => HEALTH_ALWAYS,
             )),
             Row::DamageNumbers => Value::Flag(place!(interface.damage_numbers)),
+            Row::PackNames => Value::Flag(place!(interface.pack_names)),
             Row::TimerAlert => Value::Flag(place!(interface.timer_alert)),
             Row::DisplayName => Value::Text(place!(network.display_name), MAX_NAME_CHARS),
             Row::Relay => Value::Text(place!(network.relay), RELAY_LIMIT),

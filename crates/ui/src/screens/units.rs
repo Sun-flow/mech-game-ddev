@@ -32,7 +32,7 @@ use crate::base::theme::{
     COLOURS, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
     PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font, panel_frame,
 };
-use crate::screens::build::{stats, tech_effect, tech_name, unit_count};
+use crate::screens::build::{stat_meanings, stats, tech_effect, tech_name, unit_count};
 
 /// What the guide keeps from one frame to the next, and from one opening to
 /// the next until the game closes: the chosen kind, and how far its
@@ -381,6 +381,16 @@ fn detail_body(
             ui.label(small_muted(tech_effect(tech)));
         });
     }
+    // All twelve stats, whatever the kind, so that what a stat's card says
+    // can be read without a pointer (R18.9).
+    divider(ui);
+    ui.label(text(&STAT_MEANINGS));
+    for (name, means) in stat_meanings() {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(name).text_style(TextStyle::Small));
+            ui.label(small_muted(means));
+        });
+    }
 }
 
 /// The kinds in the order of the range chart: by range, then in the order
@@ -521,6 +531,10 @@ texts! {
     );
     /// The heading of the techs.
     pub(crate) const TECHS: TextEntry = entry("units.techs", "Techs");
+    /// The heading of the last group: every stat's name and what it means
+    /// (R18.9).
+    pub(crate) const STAT_MEANINGS: TextEntry =
+        entry("units.stat_meanings", "What the stats mean");
 
     /// Each kind's one-line summary, in the order of section 12.2.
     pub(crate) const SUMMARIES: [TextEntry; UnitKind::COUNT] = [
