@@ -11,7 +11,7 @@ status: stable
 
 ## Summary
 
-treemom reviewed the package 71 mockups of the screens of `SPECS.md` 20.10 (A215, A216). She approved the screens as drawn, with additions of her own to four of them. She kept the offer at the top of the field in every mode, chose category icons over letters for held cards, and wants a skip's gold to show only once Skip is clicked.
+treemom reviewed the package 71 mockups of the screens of `SPECS.md` 20.10 (A223, A224). She approved the screens as drawn, with additions of her own to four of them. She kept the offer at the top of the field in every mode, chose category icons over letters for held cards, and wants a skip's gold to show only once Skip is clicked.
 
 ## Her choices
 
