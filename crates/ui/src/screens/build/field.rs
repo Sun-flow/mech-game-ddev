@@ -188,7 +188,7 @@ pub(super) fn seat_axis(up: Direction, direction: egui::Vec2) -> Direction {
 
 /// A ground point as a whole-unit point of the world, snapped to the grid
 /// while it is shown.
-fn whole_point(point: WorldPoint, grid: bool) -> Vec2 {
+pub(super) fn whole_point(point: WorldPoint, grid: bool) -> Vec2 {
     Vec2 {
         x: whole(point.x, grid),
         y: whole(point.y, grid),
@@ -306,7 +306,7 @@ pub(super) fn show(
     // Above the Sell button (section 20.10).
     crate::base::pieces::set_chat_corner(&ctx, rect.left(), super::sell::CHAT_RAISE);
 
-    if keys.focused && keys.arrows_move_packs {
+    if keys.focused && keys.arrows_move_packs && state.beacon.is_none() {
         move_by_arrow_keys(&ctx, state, build, projection, out);
     }
 
@@ -337,7 +337,11 @@ pub(super) fn show(
         response.request_focus();
     }
     if let Some(projection) = projection {
-        mouse(&ctx, &response, state, build, projection, refunded, out);
+        if state.beacon.is_some() {
+            state.draw_beacon(&ctx, &response, build, projection, keys, out);
+        } else {
+            mouse(&ctx, &response, state, build, projection, refunded, out);
+        }
     }
 
     shown.drag = match &state.drag {
@@ -437,7 +441,24 @@ fn move_by_arrow_keys(
     if movable.is_empty() {
         return;
     }
-    // Section 12.10 (Q148, Q153): while they move packs the arrow keys
+    for delta in arrow_steps(ctx, build, projection) {
+        let edit = DraftEdit::Move {
+            packs: movable.clone(),
+            delta,
+        };
+        state.edit(out, build, edit).ok();
+    }
+}
+
+/// This frame's presses of the arrow keys as steps in the world, taken by
+/// the field: by 10, or by 1 with Shift, along the seat's world axis nearest
+/// the key's direction on the screen (Q132).
+pub(super) fn arrow_steps(
+    ctx: &egui::Context,
+    build: &Build<'_>,
+    projection: Option<Projection>,
+) -> Vec<Vec2> {
+    // Section 12.10 (Q148, Q153): while they move something the arrow keys
     // are the field's, not their bindings'.
     focus::hold_keys(
         ctx,
@@ -448,21 +469,19 @@ fn move_by_arrow_keys(
             Key::ArrowRight,
         ],
     );
-    for arrow in &take_arrows(ctx) {
-        let axis = projection
-            .and_then(|projection| projection.axis(arrow.direction))
-            .unwrap_or_else(|| seat_axis(build.camera_up(), arrow.direction));
-        let step = if arrow.fine { 1 } else { KEY_STEP };
-        let delta = Vec2 {
-            x: Fx::from_int(i32::from(axis.x) * step),
-            y: Fx::from_int(i32::from(axis.y) * step),
-        };
-        let edit = DraftEdit::Move {
-            packs: movable.clone(),
-            delta,
-        };
-        state.edit(out, build, edit).ok();
-    }
+    take_arrows(ctx)
+        .iter()
+        .map(|arrow| {
+            let axis = projection
+                .and_then(|projection| projection.axis(arrow.direction))
+                .unwrap_or_else(|| seat_axis(build.camera_up(), arrow.direction));
+            let step = if arrow.fine { 1 } else { KEY_STEP };
+            Vec2 {
+                x: Fx::from_int(i32::from(axis.x) * step),
+                y: Fx::from_int(i32::from(axis.y) * step),
+            }
+        })
+        .collect()
 }
 
 /// The mouse over the field (section 10.5, "Controls").
@@ -637,7 +656,7 @@ fn mouse(
 }
 
 /// The player's own pack at `pos`.
-fn own_pack_at(build: &Build<'_>, projection: Projection, pos: Pos2) -> Option<PackId> {
+pub(super) fn own_pack_at(build: &Build<'_>, projection: Projection, pos: Pos2) -> Option<PackId> {
     let point = projection.to_world(pos)?;
     let hit = super::sell::own_packs(build).find(|pack| holds(pack, point));
     hit.map(|pack| pack.id)

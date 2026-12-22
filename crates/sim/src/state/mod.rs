@@ -30,6 +30,7 @@ pub(crate) use battle::teams_left;
 pub(crate) use confine::confine_position;
 pub(crate) use confine::inside_arena;
 pub use create::create_battle;
+pub use create::follows_beacon;
 pub use create::pack_unit_positions;
 pub use digest::write_delayed_blast_bytes;
 pub use digest::write_ground_bytes;

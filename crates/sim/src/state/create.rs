@@ -110,11 +110,15 @@ fn battle_player(player: &PlayerState) -> BattlePlayer {
 /// position less that centre.
 fn route_from(beacon: Option<&PlannedBeacon>, pos: Vec2) -> (u8, Vec2) {
     match beacon {
-        Some(beacon) if within(beacon.centre, pos, rule_constants().beacon_radius) => {
-            (2, pos - beacon.centre)
-        }
+        Some(beacon) if follows_beacon(beacon, pos) => (2, pos - beacon.centre),
         _ => (0, Vec2::ZERO),
     }
+}
+
+/// R20.25: whether a unit that starts the battle at `pos` follows its
+/// player's `beacon`: it starts within the radius of the beacon's centre.
+pub fn follows_beacon(beacon: &PlannedBeacon, pos: Vec2) -> bool {
+    within(beacon.centre, pos, rule_constants().beacon_radius)
 }
 
 /// R17.7: the level of the units of `placed`: the pack's level, which the

@@ -8,6 +8,7 @@
 //!
 //! The table of the hint line, [`HINT_LINE`], belongs to the interface.
 
+mod beacon;
 mod coach;
 mod field;
 mod icons;
@@ -110,6 +111,9 @@ pub struct State {
     refund_focus: Option<(egui::Id, info_box::Asked)>,
     /// The Sell button over the field (section 20.10).
     selling: sell::Selling,
+    /// The beacon being drawn, while the button "Beacon" is pressed
+    /// (section 20.10).
+    beacon: Option<beacon::Drawing>,
     /// How many edits of the plan were sent this frame. Every edit asked
     /// for is sent, in order (section 10.5; Q133); only the first of a
     /// frame meets the plan this frame's view shows, so only it is held
@@ -177,7 +181,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     state.take_escape(&ctx, &build);
 
     let full = context.ui.max_rect();
-    let top = toolbar::top_bar(context, &build).rect.bottom();
+    let drawing = state.beacon.is_some();
+    let (bar, beacon_pressed) = toolbar::top_bar(context, &build, drawing);
+    let top = bar.rect.bottom();
     let regions = Regions::new(full, top);
     // Section 16.8: in a larger battle the standings float at the upper
     // left of the field.
@@ -236,6 +242,25 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         &refunded,
         out,
     );
+    // Once the field has been shown, so that the press of Enter that begins
+    // the drawing does not also set its first point.
+    if beacon_pressed {
+        state.toggle_beacon(&ctx, &build);
+    }
+    // Section 20.10: the label at a beacon's circle, with its button, is a
+    // stop after the field.
+    let mut beacon_ui = region(ui, "build_beacon", regions.field);
+    let beacon_label = projection.and_then(|projection| {
+        beacon::label(&mut beacon_ui, regions.field, state, &build, projection)
+    });
+    let beacon_rect = beacon_label.map(|(rect, _)| rect);
+    if let Some((rect, removed)) = beacon_label {
+        out.arena_covers.push(scale::view_rect(rect, zoom));
+        if removed {
+            state.edit(out, &build, DraftEdit::RemoveBeacon).ok();
+            focus::start_on(&ctx, field::field_id());
+        }
+    }
     // Section 10.1, "The timer alert" (UI24): over the field and its marks
     // and under the info box, painted so that it takes no pointer; not
     // once the plan is locked in.
@@ -322,7 +347,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     // it (Q146), and so it is over the coach panel.
     let hovered = shown.hovered.filter(|_| {
         !ctx.pointer_hover_pos().is_some_and(|at| {
-            [box_rect, coach_rect, Some(sell_rect)]
+            [box_rect, coach_rect, beacon_rect, Some(sell_rect)]
                 .into_iter()
                 .flatten()
                 .any(|rect| rect.contains(at))
@@ -331,6 +356,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     out.world = WorldOverlay {
         selection: state.selection.clone(),
         drag: shown.drag,
+        beacon: state.beacon_drawn(&build),
         grid: state.grid,
         ranges: build.ranges(&state.selection, hovered),
         carded_units: Vec::new(),
@@ -837,8 +863,10 @@ impl State {
             self.notice = None;
             self.offer = offer::Panel::default();
             self.selling = sell::Selling::default();
+            self.beacon = None;
         }
         self.begin_selling(build);
+        self.begin_beacon(build);
         if let Some(before) = self.awaiting_new_pack.take()
             && let Some(new) = build.plan().packs.last()
         {
@@ -940,6 +968,8 @@ impl State {
         match action {
             Action::BuildNextPack if stepping => self.offer.step(build, true),
             Action::BuildPreviousPack if stepping => self.offer.step(build, false),
+            Action::BuildNextPack if self.beacon.is_some() => self.step_beacon(build, true),
+            Action::BuildPreviousPack if self.beacon.is_some() => self.step_beacon(build, false),
             Action::BuildNextPack if self.selling.on => self.step_sale(build, true),
             Action::BuildPreviousPack if self.selling.on => self.step_sale(build, false),
             Action::BuildNextPack => self.step_selection(build, true, shift),
@@ -1096,7 +1126,8 @@ impl State {
     }
 
     /// Escape: cancels a drag or puts grabbed packs back, or else releases
-    /// the Sell button over the field, or else drops the
+    /// the Sell button over the field, or else drops the last point of a
+    /// beacon being drawn, or else drops the
     /// choice a card waits for, or else folds the offer, or else clears the
     /// selection; with none of them it is left for the escape menu (section
     /// 10.5, "Focus and the field"; section 20.10).
@@ -1108,6 +1139,8 @@ impl State {
             self.put_back(ctx);
         } else if self.selling.on {
             self.selling = sell::Selling::default();
+        } else if self.beacon.is_some() {
+            self.drop_beacon_point();
         } else if !self.offer.take_escape(ctx, build) {
             if self.selection.is_empty() {
                 return;
@@ -1143,6 +1176,7 @@ impl State {
                 self.drag = None;
                 // The new pack becomes the selection.
                 self.selling = sell::Selling::default();
+                self.beacon = None;
                 self.awaiting_new_pack = Some(before);
             }
             Err(refusal) => self.say(refusal, build.packs_most(), now_ms),
@@ -1288,6 +1322,7 @@ fn refusal_words(refusal: EditRefusal, packs_most: u32) -> Option<String> {
         EditRefusal::NoRoom => text(&texts::NO_ROOM).to_string(),
         EditRefusal::NoSellLeft => text(&texts::NO_SELL_LEFT).to_string(),
         EditRefusal::NoMoveLeft => text(&texts::NO_MOVE_LEFT).to_string(),
+        EditRefusal::Beacon(fault) => text(beacon::fault_words(fault)?).to_string(),
         EditRefusal::Level(_) => text(&texts::NOT_ENOUGH_XP).to_string(),
         _ => return None,
     };

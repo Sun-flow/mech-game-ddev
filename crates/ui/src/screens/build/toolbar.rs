@@ -28,7 +28,18 @@ const TICK_POINTS: f32 = 12.0;
 /// gold, "Packs k / 3", the army value and, of the round's sells and moves,
 /// those left (section 20.10) at the left; the banner and every
 /// player's LP come from the shared bar.
-pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) -> Response {
+///
+/// Then the button "Beacon", for a player with one to draw, pressed while
+/// it is drawn (section 20.10). Returns the bar and whether the button was
+/// pressed.
+pub(super) fn top_bar(
+    context: &mut ScreenContext<'_, '_>,
+    build: &Build<'_>,
+    drawing: bool,
+) -> (Response, bool) {
+    let beacon = super::beacon::has_one(build);
+    let mut beacon_pressed = false;
+    let pressed = &mut beacon_pressed;
     let round = fill(&texts::ROUND, &[(NUMBER, &build.phase.round.to_string())]);
     let timer = build.phase.timer_left_ms.map(u64::from);
     let gold = thousands(build.gold().into());
@@ -66,6 +77,9 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
         if let Some(moves) = moves {
             labelled(ui, &texts::MOVE, moves);
         }
+        if beacon {
+            *pressed = super::beacon::button(ui, drawing, build.planning());
+        }
         if let Some(board) = board {
             ui.add_space(ITEM_SPACING_POINTS * 4.0);
             ui.label(board.words);
@@ -79,7 +93,7 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
     if units {
         context.open(crate::Screen::Units);
     }
-    bar
+    (bar, beacon_pressed)
 }
 
 /// Section 16.8: what a round robin's top bar adds on the Build screen.
@@ -260,7 +274,13 @@ pub(super) fn show(
     let (words, words_colour) = match notice {
         Some(notice) => (notice.words.clone(), colour(COLOURS.warning)),
         None if state.selling.on => (super::sell::hint(bindings), colour(COLOURS.muted_text)),
-        None => (hint_line(bindings), colour(COLOURS.muted_text)),
+        None => {
+            let words = state.beacon.as_ref().map_or_else(
+                || hint_line(bindings),
+                |drawing| super::beacon::hint(drawing).to_string(),
+            );
+            (words, colour(COLOURS.muted_text))
+        }
     };
     ui.allocate_ui_with_layout(
         egui::vec2(hint_width, ui.available_height()),
@@ -311,7 +331,7 @@ pub(super) fn show(
 /// own (section 10.1, "Disabled controls"), and named as one that cannot be
 /// used; it keeps its place and its stop and still senses a click, which
 /// egui's own disabled state would not.
-fn locked_button(ui: &mut Ui, widget: Button<'_>, name: &str) -> Response {
+pub(super) fn locked_button(ui: &mut Ui, widget: Button<'_>, name: &str) -> Response {
     ui.multiply_opacity(ui.visuals().disabled_alpha());
     let widgets = &mut ui.visuals_mut().widgets;
     widgets.hovered = widgets.inactive;

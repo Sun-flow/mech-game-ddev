@@ -125,6 +125,7 @@ impl Build {
             ranges: &[],
             board: None,
             drag: None,
+            beacon: None,
             grid: false,
             colours: COLOURS,
         }

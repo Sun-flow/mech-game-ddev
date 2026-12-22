@@ -423,11 +423,12 @@ fn section_5_4_what_a_frame_returns() {
     let WorldOverlay {
         selection,
         drag,
+        beacon,
         grid,
         ranges,
         carded_units,
     } = WorldOverlay::default();
-    assert!(selection.is_empty() && drag.is_none() && !grid);
+    assert!(selection.is_empty() && drag.is_none() && beacon.is_none() && !grid);
     assert!(ranges.is_empty() && carded_units.is_empty());
     let overlay = WorldOverlay {
         selection: vec![PackId(1)],
@@ -438,6 +439,7 @@ fn section_5_4_what_a_frame_returns() {
             delta: Vec2::ZERO,
             valid: true,
         }),
+        beacon: None,
         grid: true,
         ranges: vec![(PackId(1), sim::Fx::from_int(200), sim::Fx::ZERO)],
         carded_units: Vec::new(),

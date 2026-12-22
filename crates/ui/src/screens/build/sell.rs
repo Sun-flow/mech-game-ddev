@@ -83,6 +83,7 @@ impl State {
             }
             self.selection.clear();
             self.drag = None;
+            self.beacon = None;
             self.selling.on = true;
             self.notice = None;
             focus::start_on(ctx, field::field_id());

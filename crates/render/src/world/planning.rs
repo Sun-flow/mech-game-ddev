@@ -16,6 +16,7 @@ use sim::{
 use super::canvas::fx;
 
 use super::arena::ArenaPlan;
+use super::beacon;
 use super::canvas::{Bounds, Canvas, Dash, Rgba, ScreenBox, add, direction, point, sub};
 use super::memory::Memory;
 use super::unit_look::{UnitAt, UnitLooks, UnitPaint, paint_unit, team_paint};
@@ -338,6 +339,17 @@ pub(super) fn paint(
         }
     }
     paint_old_places(canvas, scene, &packs);
+    let beacons: Vec<beacon::Path> = scene
+        .draft
+        .beacon
+        .iter()
+        .map(beacon::Path::drawn)
+        .chain(scene.beacon.as_ref().map(beacon::Path::being_drawn))
+        .collect();
+    let beacon_colour = team_paint(&world.team_entries, scene.owner, 1.0).fill.rgb();
+    for path in &beacons {
+        beacon::paint_planned_band(canvas, path, beacon_colour, arena);
+    }
     for pack in &packs {
         let screen_box = canvas.screen_box(&pack.bounds());
         paint_mark(canvas, scene, pack.style, &screen_box);
@@ -366,6 +378,9 @@ pub(super) fn paint(
         if pack.style == PackStyle::Invalid {
             paint_cross(canvas, screen_box.centre);
         }
+    }
+    for path in &beacons {
+        beacon::paint_planned_path(canvas, path, beacon_colour, &scene.colours);
     }
     for &(id, range, _) in scene.ranges {
         if let Some(circles) = circles_around(canvas, &packs, id, range) {

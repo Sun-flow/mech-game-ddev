@@ -96,6 +96,48 @@ texts! {
         "build.selling_hint",
         "Sell: click a pack to sell it for the gold above it · Esc or KEY: stop",
     );
+    /// The button of the top bar that draws a beacon (section 20.10).
+    pub(crate) const BEACON: TextEntry = entry("build.beacon", "Beacon");
+    /// What the button does.
+    pub(crate) const BEACON_TIP: TextEntry = entry(
+        "build.beacon_tip",
+        "Draw a path with one bend: the units that start inside its circle follow it",
+    );
+    /// In place of the hint line while the circle is set.
+    pub(crate) const BEACON_CIRCLE_HINT: TextEntry = entry(
+        "build.beacon_circle_hint",
+        "Beacon: click a pack or the ground to set the circle · Esc: stop",
+    );
+    /// In place of the hint line while the bend is set.
+    pub(crate) const BEACON_BEND_HINT: TextEntry = entry(
+        "build.beacon_bend_hint",
+        "Beacon: click to set the bend · Esc: drop the last point · a leg cannot cross a wall",
+    );
+    /// In place of the hint line while the end is set.
+    pub(crate) const BEACON_END_HINT: TextEntry = entry(
+        "build.beacon_end_hint",
+        "Beacon: click to set the end · Esc: drop the last point · a leg cannot cross a wall",
+    );
+    /// Why a beacon's circle cannot be set.
+    pub(crate) const BEACON_OUTSIDE_ZONE: TextEntry = entry(
+        "build.beacon_outside_zone",
+        "A beacon starts in your deploy zone",
+    );
+    /// Why a point of a beacon's path cannot be set.
+    pub(crate) const BEACON_OUTSIDE_ARENA: TextEntry = entry(
+        "build.beacon_outside_arena",
+        "The path stays inside the arena",
+    );
+    /// Why a point of a beacon's path cannot be set.
+    pub(crate) const BEACON_MEETS_WALL: TextEntry =
+        entry("build.beacon_meets_wall", "The path cannot cross a wall");
+    /// Under a beacon's circle: N is how many units start inside it.
+    pub(crate) const UNITS_FOLLOW: TextEntry = entry("build.units_follow", "N units follow");
+    /// Under a beacon's circle with one unit inside it.
+    pub(crate) const ONE_UNIT_FOLLOWS: TextEntry =
+        entry("build.one_unit_follows", "1 unit follows");
+    /// Beside that count: takes the beacon out of the draft.
+    pub(crate) const REMOVE_BEACON: TextEntry = entry("build.remove_beacon", "Remove");
     /// Toolbar.
     pub(crate) const LOCK_IN: TextEntry = entry("build.lock_in", "Lock in");
     /// Section 10.5, "Locked in": what Lock in reads once the plan is locked

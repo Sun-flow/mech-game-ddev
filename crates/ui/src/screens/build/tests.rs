@@ -39,6 +39,7 @@ use crate::frame::{DragPreview, UiInput, UiOutput};
 #[path = "tests_coach.rs"]
 mod coach;
 
+mod beacon;
 /// Package 57's tests: the pack's label (section 10.5; A196).
 mod label;
 mod refund_and_sell;
@@ -776,9 +777,9 @@ fn section_10_5_the_screens_texts() {
     // "Attacks per second" (R18.9), the level of a pack from level 6 whose
     // name does not show new and the label with its round gone (A196), the
     // two lines that offer a sale (A195), the two reasons for no sell and
-    // no move left (R20.23, R20.24), three numerals, a name and an
+    // no move left (R20.23, R20.24), eleven of the beacon (20.10), three numerals, a name and an
     // effect per tech, 13 effects of a later level and 32 pairs of letters.
-    assert_eq!(TEXT.len(), 93 + 20 + 3 + 2 * 47 + 13 + 32);
+    assert_eq!(TEXT.len(), 104 + 20 + 3 + 2 * 47 + 13 + 32);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)

@@ -16,6 +16,7 @@
 
 mod arena;
 mod battle;
+mod beacon;
 mod canvas;
 mod clip;
 mod debug;

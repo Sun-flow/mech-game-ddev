@@ -110,6 +110,9 @@ pub struct PlanningScene<'a> {
     pub board: Option<PlanningBoard>,
     /// The packs being dragged with the mouse, while a drag is under way.
     pub drag: Option<Drag<'a>>,
+    /// The beacon being drawn, beside the one the draft holds (section
+    /// 20.10).
+    pub beacon: Option<BeaconPreview>,
     /// Whether the grid is shown: lines every 10.
     pub grid: bool,
     /// The interface colours this scene is drawn with.
@@ -146,6 +149,22 @@ pub struct PlanningColours {
     /// The focus ring colour: the corner brackets of the selection, as the
     /// mockups draw them (Q212).
     pub selection: Rgb,
+}
+
+/// A beacon that the player is drawing (section 20.10; R20.25): the points
+/// set so far and the one that follows the pointer, the last of them.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct BeaconPreview {
+    /// The circle's centre.
+    pub centre: Vec2,
+    /// The bend, once the centre is set.
+    pub bend: Option<Vec2>,
+    /// The end, once the bend is set.
+    pub end: Option<Vec2>,
+    /// Whether the last of the points could be set where it is. Where it
+    /// could not, its leg is drawn in [`PlanningColours::invalid`], with a
+    /// cross at the point.
+    pub valid: bool,
 }
 
 /// Placed packs of the draft that are being dragged and have not moved yet

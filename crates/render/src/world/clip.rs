@@ -40,7 +40,7 @@ fn clip_triangle(subject: &Triangle, window: &Triangle) -> Vec<[f32; 2]> {
 
 /// The part of `polygon` on the left of the edge from `a` to `b`, the side
 /// of a triangle wound the crate's way.
-fn cut(polygon: &[[f32; 2]], a: [f32; 2], b: [f32; 2]) -> Vec<[f32; 2]> {
+pub(super) fn cut(polygon: &[[f32; 2]], a: [f32; 2], b: [f32; 2]) -> Vec<[f32; 2]> {
     let side = |p: [f32; 2]| (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
     let mut kept = Vec::with_capacity(polygon.len() + 1);
     for (k, &current) in polygon.iter().enumerate() {
