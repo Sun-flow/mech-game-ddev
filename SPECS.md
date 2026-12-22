@@ -1453,7 +1453,7 @@ Geometry follows section 6.2 exactly.
   The draft also remembers whether the player clicked Skip, which is not part of the plan: until they did, the 50 gold of the skip is left out of the gold the Build screen shows and lets them spend (A223; treemom, P71.3).
   Locking in without having clicked it is a skip all the same (R20.6), and its 50 gold is then the player's.
   Marking and unmarking Skip are steps of Undo like taking a card, and choosing a card unmarks it at once, also while the card still waits for its choice.
-  Package 71 builds this memory of Skip with the panel; until it does, no control marks Skip and the draft counts the 50 from the start.
+  While Skip is not marked and no card is taken, an edit that would leave less than the 50 held back is refused with "Not enough gold" (P71.8).
   Prices and `paid` follow from the plan as it stands: taking, changing or dropping a card prices every pack, tech and level of the draft again (R20.16).
   Taking a card, changing it and going back to a skip are edits of R8.25: each is refused when it would leave the plan invalid (a card dropped while a fourth pack bought on its extra deployment stands), is explained when the player tries it, and is undone by Undo like any other.
   In a round with no offer, and with the setting off, every one of these fields must be empty or hold its "none" value; `card` 0 is then not a skip and gives no gold.
@@ -3173,6 +3173,7 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `build.toggle_grid` | G; none | Build, also after Lock in |
 | `build.next_pack`, `build.previous_pack` | . and ,; none | Build, also after Lock in |
 | `build.lock_in` | Ctrl+Enter; none | Build |
+| `build.cards` | C; none | Build, also after Lock in: it folds and opens the offer of reinforcement cards (section 20.10) |
 | `battle.speed_up`, `battle.speed_down` | ] and [; none | Battle |
 | `battle.inspect_next`, `battle.inspect_previous` | . and ,; none | Battle |
 | `battle.next_board`, `battle.previous_board` | Page Down and Page Up; none | Battle (section 16.8: a round robin's board tabs; nothing in another mode) |
@@ -3184,7 +3185,7 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `debug.panel` | F4; none | everywhere but in an online match, when debug tools are on |
 
 For the camera actions "Build" includes the time after Lock in and the wait for plans.
-For a build action "Build" ends when the local player locks in, unless its entry says "also after Lock in": `build.toggle_grid`, `build.next_pack` and `build.previous_pack` stay active until the battle starts, and the build actions that edit do not (Q130, A192).
+For a build action "Build" ends when the local player locks in, unless its entry says "also after Lock in": `build.toggle_grid`, `build.next_pack`, `build.previous_pack` and `build.cards` stay active until the battle starts, and the build actions that edit do not (Q130, A192).
 
 Fixed keys and buttons, shown in the list but not rebindable, because they are how the interface itself is operated (W1).
 Space and the arrow keys also hold default bindings, and W, A, S and D also move through menus:
@@ -6107,6 +6108,13 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   The panel folds to a tab that names the card taken, or "Skip · +50", or "Choose a card" while nothing is chosen, and opens again with a click or `build.cards` (C by default); it folds by itself at the first purchase after a choice.
   Arrow keys move between the cards and Skip; Space or Enter takes; Escape folds the panel.
   After Lock in the panel shows the choice and nothing in it can be changed.
+  - Our readings (P71.9), made in building it:
+    - The screen still opens with focus on the field (Q216); in the order of Tab the panel comes after the Units guide's icon and before the shop, its fold button first, then the cards and Skip as one group, then the choices of a card that waits for one.
+    - A card that waits for its choice has the outline of a focused choice and is named by the tab as "Choose a card"; clicking it again, or Escape, drops the wait, and Escape folds the panel only when no choice waits.
+    - The kinds and the techs offered as choices are those the plan's check accepts (R20.14, R20.18); one whose card the player cannot pay for is refused as the card is.
+    - While a card waits for a pack, a click on the field chooses a pack and selects nothing, a click that hits none of the packs that can be chosen changes nothing, `build.next_pack` and `build.previous_pack` step through those packs and Enter on the field chooses the one stepped to.
+    - A purchase is a pack, a tech or a level bought; the panel folds by itself once a round.
+    - After Lock in a card tried says "Locked in", as the other controls that edit do (A192).
 - **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved and sold like a pack of this round.
 - **Refund and Sell.** The info box of a pack, a tech or a level bought this round has "Refund · N" where it had Sell, with what was paid, and `build.sell` becomes `build.refund`.
   Dragging a pack bought this round back onto the shop refunds it too.
