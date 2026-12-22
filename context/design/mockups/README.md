@@ -97,3 +97,47 @@ Free-for-all: Kestrel (slot 0, entry 1), Halcyon (2), Marlin (3) and the AI Anvi
 Readings drawn where 16.8 says nothing, now in the spec and marked for treemom in A130: the board tabs stay in the top bar on the Result screen, so the damage chart can show another board; a round robin's Rounds panel lists every board's winner; the buttons stay while Game over scrolls. Also drawn and not in the spec: the standings mark the local player with "you", and the free-for-all's headline is "Time ran out" when several armies are left at the battle clock's end.
 
 Made by `make_mockups_16.py`, which reuses `mocklib.py` and the pieces of `make_mockups.py`, so the first milestone's images are unchanged; its contrast check is written to [contrast-16.md](contrast-16.md), and every pair passes. Run `python3 context/design/mockups/make_mockups_16.py`, then `node context/design/mockups/render_png.js 16-` (the argument renders only the SVGs whose names start with it).
+
+## The reinforcement cards' screens (package 71)
+
+`SPECS.md` 20.10 adds the cards to the Build, Battle, Round result and Game over screens, the lobby and the Units guide.
+Made 2026-12-22; not yet reviewed by treemom, and no screen of the cards is built before she has.
+
+Unlike the images above, these are drawn over pictures of the game as built (`20-base/`, taken from version 0.6.1 with packages 54 to 60 merged), so only what the cards add is a drawing.
+The pictures are of a duel of Kestrel against the AI Anvil and of a free-for-all against three AIs; no other name is in them.
+Card names, costs, first rounds and texts are read from the tables of section 20.4 when the script runs.
+
+| Image | Spec section | State shown |
+| --- | --- | --- |
+| [20-build-offer.png](20-build-offer.png) | 20.10, The offer | Round 3 opens, the panel at the top of the field as 20.10 says; it covers the other player's packs |
+| [20-build-offer-b.png](20-build-offer-b.png) | 20.10, The offer | The other look: the panel at the foot of the field, where the camera's start leaves room under the deploy zone |
+| [20-build-offer-kind.png](20-build-offer-kind.png) | 20.10, The offer | Line Drop clicked: the line that asks for a tier 2 kind; the plan is still a skip |
+| [20-build-offer-tech.png](20-build-offer-tech.png) | 20.10, The offer | Heavy Drop clicked: a kind chosen, a second line for its tech |
+| [20-build-offer-pack.png](20-build-offer-pack.png) | 20.10, The offer | Battlefield Promotion clicked: the packs that can be chosen, ringed on the field |
+| [20-build-drop.png](20-build-drop.png) | 20.10, Drops; Refund and Sell | The offer folded to its tab, a drop with its mark, Refund and Sell in the info box of a pack of this round |
+| [20-build-sell-move.png](20-build-sell-move.png) | 20.10, Refund and Sell; Moves; Held cards | A pack of an earlier round selected: Sell, stats after cards, the variant's tile; another pack moved, its old place dashed |
+| [20-build-beacon.png](20-build-beacon.png) | 20.10, Moves and beacons | A beacon being drawn: circle and bend set, the end under the pointer |
+| [20-battle-held.png](20-battle-held.png) | 20.10, Held cards | Tiles with two letters beside each name, one hovered |
+| [20-battle-held-b.png](20-battle-held-b.png) | 20.10, Held cards | The other look: tiles with an icon of the card's category |
+| [20-battle-ffa.png](20-battle-ffa.png) | 20.10, Held cards; 16.8 | Four players: the tiles in the standings list |
+| [20-result.png](20-result.png) | 20.10, Statistics | "cards N" in the Spent line, and the gold from cards beside it |
+| [20-game-over.png](20-game-over.png) | 20.10, Statistics | Cards as the fourth part of the Spending chart, dotted; the gold from cards and skips beside each name |
+| [20-lobby.png](20-lobby.png) | 20.10, Lobby | The setting, last under "More settings" |
+| [20-guide-cards.png](20-guide-cards.png) | 20.10, Units guide | The Cards page: the categories at the left, the cards of one at the right |
+| [20-look-sheet.png](20-look-sheet.png) | 20.10, 20.9 | Reference sheet, not a screen: a card of each category, a card's states, both looks of the tiles, the battle marks and the unit card |
+
+Drawn here and not in the spec, each for treemom to confirm:
+
+- Skip carries the tick while no card is taken, and also while a card that asks for a choice waits for it.
+- Two letters for every card's tile: the initials of a name of two words, or the first two letters, with nine given by hand so that no two cards share a pair; a card about one kind has the kind's shape before them.
+- A drop's label starts with an arrow onto a line, the icon of the category Unit drops.
+- The top bar shows "Move 0 / 1" beside "Sell 1 / 1" while the player has a move; a moved pack has the outline of a pack of this round, and its old place stays dashed until Lock in.
+- The packs a card can be given to have a dashed outline in the accent colour.
+- A held card opened from its tile says the round it was taken in.
+- In a match of more than two players the tiles are in the standings list, as the top bar has no room for them.
+- The guide's header becomes two buttons, "Units" and "Cards".
+- "From cards: +N" on the Round result, and "From cards and skips: +N" on Game over.
+
+Made by `make_mockups_20.py`, which reuses `mocklib.py`; its contrast check, of what is drawn over the pictures, is written to [contrast-20.md](contrast-20.md), and every pair passes.
+Run `python3 context/design/mockups/make_mockups_20.py`, then `node context/design/mockups/render_png.js 20-`.
+The PNGs were rendered with the interface library's own fonts (Ubuntu Light, Hack), installed from the `epaint_default_fonts` crate.
