@@ -173,17 +173,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
 
     // Section 20.10: the offer lies over the top of the field and comes
     // before the shop in the Tab order.
-    let looks_now = &looks;
-    let offer = offer::show(
-        &ctx,
-        state,
-        &build,
-        regions.field,
-        list,
-        looks_now,
-        out,
-        now_ms,
-    );
+    let room = (regions.field, list);
+    let offer = offer::show(&ctx, state, &build, room, &looks, out, now_ms);
     if let Some(offer) = &offer {
         out.arena_covers.push(scale::view_rect(offer.rect, zoom));
     }

@@ -103,6 +103,9 @@ texts! {
     pub(crate) const OFFER_TAB: TextEntry = entry("build.offer.tab", "Reinforcements: CHOICE");
     /// A card taken with a kind chosen for it.
     pub(crate) const OFFER_TAKEN_KIND: TextEntry = entry("build.offer.taken_kind", "CARD: KIND");
+    /// A card taken with a kind and a tech chosen for it.
+    pub(crate) const OFFER_TAKEN_TECH: TextEntry =
+        entry("build.offer.taken_tech", "CARD: KIND, TECH");
     /// The category of a card about one kind its name does not say.
     pub(crate) const OFFER_CATEGORY_KIND: TextEntry =
         entry("build.offer.category_kind", "CATEGORY · KIND");

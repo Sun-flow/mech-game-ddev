@@ -743,7 +743,7 @@ fn section_10_5_the_screens_texts() {
     // name does not show new and the label with its round gone (A196), the
     // two lines that offer a sale (A195), three numerals, a name and an
     // effect per tech, 13 effects of a later level and 32 pairs of letters.
-    assert_eq!(TEXT.len(), 84 + 19 + 3 + 2 * 47 + 13 + 32);
+    assert_eq!(TEXT.len(), 84 + 20 + 3 + 2 * 47 + 13 + 32);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)

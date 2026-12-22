@@ -550,8 +550,7 @@ pub(super) fn show(
     ctx: &egui::Context,
     state: &mut State,
     build: &Build<'_>,
-    field: Rect,
-    standings: Option<Rect>,
+    (field, standings): (Rect, Option<Rect>),
     looks: &Looks,
     out: &mut UiOutput,
     now_ms: u64,
@@ -656,16 +655,21 @@ fn cost_words(build: &Build<'_>, offered: &OfferedCard) -> String {
     }
 }
 
-/// The name of the card at `position`: with the kind chosen for it once it
-/// is taken, as "Line Drop: Strikers".
+/// The name of a card: with the kind and the tech chosen for it once it is
+/// taken, as "Line Drop: Strikers".
 fn title(build: &Build<'_>, offered: &OfferedCard, taken: bool) -> String {
     let name = offered_name(offered);
-    match UnitKind::from_number(build.plan().card_kind).filter(|_| taken) {
-        Some(kind) => fill(
-            &texts::OFFER_TAKEN_KIND,
-            &[("CARD", &name), ("KIND", pack_name(kind))],
+    let plan = build.plan();
+    let Some(kind) = UnitKind::from_number(plan.card_kind).filter(|_| taken) else {
+        return name;
+    };
+    let chosen = [("CARD", name.as_str()), ("KIND", pack_name(kind))];
+    match Tech::from_number(plan.card_tech) {
+        Some(tech) => fill(
+            &texts::OFFER_TAKEN_TECH,
+            &[chosen[0], chosen[1], ("TECH", texts::tech_name(tech))],
         ),
-        None => name,
+        None => fill(&texts::OFFER_TAKEN_KIND, &chosen),
     }
 }
 
@@ -1243,7 +1247,11 @@ impl Ask {
     ) {
         let words = line(painter, question, &TextStyle::Body, false);
         let start = words.size().x + 2.0 * ITEM_SPACING_POINTS;
-        let top = self.height;
+        let top = if self.rows.is_empty() {
+            0.0
+        } else {
+            self.height + ITEM_SPACING_POINTS
+        };
         let mut at = egui::pos2(start, top);
         let mut laid = Vec::new();
         for &tile in tiles {
@@ -1260,7 +1268,7 @@ impl Ask {
             at.x = rect.right() + ITEM_SPACING_POINTS;
             laid.push((tile, name, rect));
         }
-        self.height = at.y + CONTROL_HEIGHT_POINTS + ITEM_SPACING_POINTS;
+        self.height = at.y + CONTROL_HEIGHT_POINTS;
         self.rows.push(AskRow {
             words,
             top,
