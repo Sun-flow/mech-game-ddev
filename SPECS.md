@@ -1488,8 +1488,8 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
 - **R19.9 Mass.** The mass of a set of packs is the sum of (across x cost) over the packs divided by the sum of their costs, in whole-number division.
 - **R19.10 Roles.** A data table in `sim`, beside the categories: each kind's role and each role's row depth, and the fast kinds, in section 12.15.
   A kind's **row depth** is its role's when the kind is melee.
-  A kind that is not melee (its projectile in section 12.1 is not "none") has the row depth 110 + (r - 100) x 5/4, rounded down, whatever its role: it stands behind the Front row by its range past 100 and a quarter more, which leaves room between the layers (A215, A226).
-  There r is the **range the AI reads** for the kind: the range the kind has for the AI with the levels of Range it owns (R8.1); where the kind can buy Range (section 12.3) and the AI owns no level of it, the first level is counted as if owned, so the kind already stands where it will after the AI buys the tech (R19.21; A226).
+  A kind that is not melee (its projectile in section 12.1 is not "none") has the row depth 110 + (r - 100) x 5/4, rounded down, whatever its role: it stands behind the Front row by its range past 100 and a quarter more, which leaves more room between the layers (A215, A226).
+  There r is the **range the AI reads** for the kind: the range the kind has for the AI with the levels of Range it owns (R8.1); where the kind can buy Range (section 12.3) and the AI owns no level of it, the first level is counted as if owned, so the kind already stands where it will after the AI buys its first level (R19.21; A226).
   It was the range of section 12.1 plus 10 from A215 until A226.
   A kind is **long-range** when its range of section 12.1 is 250 or more; this reads the row of section 12.1 alone, not a Range tech the opponent owns.
   The 5/4 and the 250 are readings (Q455, Q472).
@@ -1507,7 +1507,8 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   Its depth is drawn: it picks one of the 31 whole depths from its kind's row depth (R19.10) to 30 more at random (R8.31), so the packs of a layer stand in a band 30 deep and not on a line (A226).
   A drawn depth at which the box would leave the zone is replaced by the deepest at which it stays inside, when the box stays inside at the row depth itself.
   Its across positions are tried in the order anchor, anchor + 20, anchor - 20, anchor + 40, anchor - 40 and so on, leaving out those where the box would leave the zone, until both sides are used up; the first clear position is used.
-  If the row has none, the same is tried 70 deeper, and again, while the box stays inside the zone.
+  If the row has none, the same is tried 70 deeper than that depth, and again, while the box stays inside the zone.
+  The value is drawn once for each pack this rule is to place, also when the box stays inside at no depth, and not again for a deeper try; a pack R19.15 has placed on a flank draws none.
   If that finds none, R19.12 places it; if that finds none either, the pack is not bought and no more packs are bought this round.
 - **R19.15 Flanks (Q421).** Before R19.14, for a pack of a fast kind, when no pack was sent to a flank earlier this round.
   An opponent's pack is **exposed** when its kind is long-range and no pack of theirs with the role Screen or Front stands within 250 of it across; only packs whose positions are read count (R19.5).
@@ -3300,7 +3301,7 @@ The numbers were recomputed by hand for this check (S7).
 ### 12.15 The AI's roles
 
 What the AI's placement reads of each kind (R19.10, section 8.12); no battle reads it.
-Every kind has one role, and a kind's row depth is the depth of R19.7 at which Medium and Hard first try a pack of it (R19.14).
+Every kind has one role, and a kind's row depth is the least depth of R19.7 at which Medium and Hard try a pack of it (R19.14).
 A melee kind's row depth is its role's; a kind that is not melee has 110 + (r - 100) x 5/4, rounded down, whatever its role, where r is the range the AI reads for it (R19.10; A215, A226).
 For an AI that owns no level of Range, which counts the first level's 40 for the eight kinds that can buy it, the row depths are: the Scout 160, the Dragoon 185, the Striker and the Skirmisher 235, the Echo 285, the Seeder 310, the Interceptor 347, the Ranger 410, the Artillery 485 and the Sniper 610.
 A pack stands at a depth drawn from its row depth to 30 more (R19.14).
