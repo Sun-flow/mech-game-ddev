@@ -2815,8 +2815,8 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `build.rotate` | R; none | Build |
 | `build.sell` | Z; none (Q159) | Build |
 | `build.undo` | Ctrl+Z; none | Build |
-| `build.toggle_grid` | G; none | Build |
-| `build.next_pack`, `build.previous_pack` | . and ,; none | Build |
+| `build.toggle_grid` | G; none | Build, also after Lock in |
+| `build.next_pack`, `build.previous_pack` | . and ,; none | Build, also after Lock in |
 | `build.lock_in` | Ctrl+Enter; none | Build |
 | `battle.speed_up`, `battle.speed_down` | ] and [; none | Battle |
 | `battle.inspect_next`, `battle.inspect_previous` | . and ,; none | Battle |
@@ -2828,7 +2828,8 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `debug.overlay` | F3; none | everywhere, when debug tools are on |
 | `debug.panel` | F4; none | everywhere but in an online match, when debug tools are on |
 
-"Build" includes the time after Lock in and the wait for plans; the camera actions, `build.next_pack`, `build.previous_pack` and `build.toggle_grid` stay active there, the other build actions do not (Q130, A192).
+For the camera actions "Build" includes the time after Lock in and the wait for plans.
+For a build action "Build" ends when the local player locks in, unless its entry says "also after Lock in": `build.toggle_grid`, `build.next_pack` and `build.previous_pack` stay active until the battle starts, and the build actions that edit do not (Q130, A192).
 
 Fixed keys and buttons, shown in the list but not rebindable, because they are how the interface itself is operated (W1).
 Space and the arrow keys also hold default bindings, and W, A, S and D also move through menus:
