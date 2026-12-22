@@ -143,7 +143,7 @@ impl PlannedPack {
 pub struct PlannedTech {
     /// The number of the kind it is bought for, 0 to 14 when valid.
     pub kind: u8,
-    /// The tech's number from section 12.3, 1 to 40 when valid.
+    /// The tech's number from section 12.3, 1 to 47 when valid.
     pub tech: u8,
 }
 

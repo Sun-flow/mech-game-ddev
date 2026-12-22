@@ -941,9 +941,9 @@ fn r20_10_step_0a_the_choices_hold_what_the_cards_row_asks_for_and_none_otherwis
     assert!(!check(3, striker, 255, 0));
     assert!(!check(3, 255, range, 0));
     assert!(!check(3, striker, 0, 0));
-    // Chaff Bay is tech 40, the last (section 12.3).
-    assert!(check(3, striker, 40, 0));
-    assert!(!check(3, striker, 41, 0));
+    // Tech 47 is the last (section 12.3).
+    assert!(check(3, striker, 47, 0));
+    assert!(!check(3, striker, 48, 0));
     // A pack: one the player placed in an earlier round.
     assert!(check(4, 255, 255, 1));
     assert!(check(4, 255, 255, 4));

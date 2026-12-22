@@ -13,7 +13,7 @@
   - `settings`, `ui`, `gamelog`, `harness`: the remembered setting, the events as JSON, and the harness's own replay of the offers.
 - Player-facing: [patch notes](../../patch-notes/2026-12-22-0950-package-65-card-base.md): the reinforcement cards, one row that the later packages add to.
 - Compatibility: `protocol`, `match-file`, `settings` (the lobby table gains a key; the file's version stays), `events`. The golden digests match, so not `sim`.
-- Verified: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` on the merged code: 3,507 passed, 0 failed, 2 ignored. `python3 context/golden_digests.py`: the digests match the base's. `python3 context/check.py` passed. The tests that compare live and replayed offers were each seen to fail with the rule broken by hand. Not run: Windows; a match on a screen, as no screen changed.
+- Verified: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` on the code merged with package 73: 3,551 passed, 0 failed, 2 ignored. `python3 context/golden_digests.py`: the digests match the base's. `python3 context/check.py` passed. The tests that compare live and replayed offers were each seen to fail with the rule broken by hand. Not run: Windows; a match on a screen, as no screen changed.
 - Open:
   - No card has an effect yet, and no screen shows the offer: a player can only skip, which gives 50 gold a round from round 2, as every AI does.
     Packages 66 to 69 add the effects, 70 the AI's choice, 71 the screens, so no build goes to players before them, and the game version must be raised first.

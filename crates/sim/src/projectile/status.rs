@@ -12,7 +12,8 @@ use crate::state::{BattleState, Projectile};
 /// the unit's burn starts again. The projectile's attacker is credited with
 /// what the poison or the burn does from then on (R8.11).
 ///
-/// A unit the hit killed gets no roll, so no value of the generator is
+/// A unit the hit killed, felled (R21.6) or made intangible (R21.4) gets no
+/// roll, so no value of the generator is
 /// used; neither is one for a projectile that does neither. Splash and
 /// bursts do not come here.
 pub(super) fn roll_statuses(state: &mut BattleState, projectile: &Projectile, victim: UnitId) {
@@ -22,18 +23,14 @@ pub(super) fn roll_statuses(state: &mut BattleState, projectile: &Projectile, vi
     let Some(index) = state.unit_index(victim) else {
         return;
     };
-    if !state.units[index].alive {
+    // R21.1: no status reaches a unit the hit has felled or made
+    // intangible, and no roll is made for it.
+    if !state.units[index].can_be_reached() {
         return;
     }
     let constants = rule_constants();
     if projectile.poisons && state.rng.chance(constants.toxin_chance) {
-        let unit = &mut state.units[index];
-        unit.poison_stacks = unit
-            .poison_stacks
-            .saturating_add(1)
-            .min(constants.poison_max_stacks);
-        unit.poison_ticks = constants.poison_ticks;
-        unit.poison_by = projectile.attacker;
+        state.units[index].gain_poison_stack(projectile.attacker);
     }
     if projectile.burns && state.rng.chance(constants.incendiary_chance) {
         let unit = &mut state.units[index];

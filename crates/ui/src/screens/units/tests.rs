@@ -243,7 +243,7 @@ fn section_10_15_the_details_of_the_seeder() {
     );
     assert!(!has_stat_line(&harness, "Barrier HP"), "only where not 0");
     let techs = techs_for(UnitKind::Seeder);
-    assert_eq!(techs.len(), 8);
+    assert_eq!(techs.len(), 9);
     for tech in techs {
         assert!(shows(&harness, tech_name(*tech)), "{tech:?}");
     }

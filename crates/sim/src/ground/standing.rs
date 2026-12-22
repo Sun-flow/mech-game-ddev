@@ -1,9 +1,9 @@
 //! Standing on ground: slow, fire and frost in step 4, and ground damage to
 //! one's own side (SPECS.md rules R17.19 to R17.21).
 
-use crate::attack::{Blow, deal_damage, report_hit};
+use crate::attack::{Blow, deal_damage};
 use crate::data::rule_constants;
-use crate::num::{Fx, TeamId, UnitId};
+use crate::num::{TeamId, UnitId};
 use crate::state::{BattleState, TickFrame};
 
 /// What the grounds that lie and hold one unit do to it this tick: G of
@@ -64,7 +64,7 @@ pub(crate) fn mark_units_on_grounds(state: &BattleState, frame: &mut TickFrame) 
 /// it is still alive: the grounds it stands on slow it, burn it and freeze
 /// it, and its freeze counts down.
 pub(crate) fn stand_on_grounds(state: &mut BattleState, frame: &mut TickFrame, index: usize) {
-    let on_ground = frame
+    let mut on_ground = frame
         .on_ground
         .get(index)
         .copied()
@@ -73,6 +73,10 @@ pub(crate) fn stand_on_grounds(state: &mut BattleState, frame: &mut TickFrame, i
     let unit = &mut state.units[index];
     if !unit.alive {
         return;
+    }
+    // R21.1: no ground holds an intangible unit, so G is empty for it.
+    if unit.is_intangible() {
+        on_ground = OnGround::NONE;
     }
     if !on_ground.held && unit.fire_ticks == 0 && unit.frost_ticks == 0 && unit.frozen_ticks == 0 {
         // Nothing to do, and nothing to count: every unit off the grounds.
@@ -94,14 +98,15 @@ pub(crate) fn stand_on_grounds(state: &mut BattleState, frame: &mut TickFrame, i
         None => unit.fire_ticks = 0,
     }
 
-    // 3. Frost.
+    // 3. Frost. A unit that the fire has made intangible, or felled, is no
+    // longer held (R21.1).
     let unit = &mut state.units[index];
     if !unit.alive {
         return;
     }
     if unit.frozen_ticks > 0 {
         unit.frozen_ticks -= 1;
-    } else if on_ground.freezes {
+    } else if on_ground.freezes && !unit.is_intangible() {
         if stands_a_tick(&mut unit.frost_ticks, constants.ground_frost_ticks) {
             unit.frozen_ticks = constants.ground_frozen_ticks;
         }
@@ -135,23 +140,16 @@ fn burn(
     team: TeamId,
 ) {
     let amount = rule_constants().ground_fire_damage;
-    let unit = &mut state.units[index];
-    let blow = Blow::new(unit.id, attacker, amount, true);
-    if unit.team != team {
-        deal_damage(state, frame, blow);
-        return;
-    }
-
-    // R17.21: nothing for the Seeder's `damage_dealt` and `kills`, no entry
-    // in the victim's `damagers`, and no experience for anyone.
-    let removed = amount.min(unit.hp).max(Fx::ZERO);
-    unit.hp -= removed;
-    unit.damage_soaked = unit.damage_soaked.saturating_add(i64::from(removed.raw()));
-    let died = unit.hp <= Fx::ZERO;
-    unit.alive = !died;
-    // A death still joins the list, for the victim's own Death Throes and
-    // Expendable (R8.10); Scavenge needs an enemy's kill.
-    report_hit(frame, blow, removed, unit.pos, died);
+    let unit = &state.units[index];
+    // R17.21: to the Seeder's own side, nothing for its `damage_dealt` and
+    // `kills`, no entry in the victim's `damagers`, and no experience for
+    // anyone. A death still joins the list, for the victim's own Death
+    // Throes and Expendable (R8.10); Scavenge needs an enemy's kill.
+    let blow = Blow {
+        credited: unit.team != team,
+        ..Blow::new(unit.id, attacker, amount, true)
+    };
+    deal_damage(state, frame, blow);
 }
 
 #[cfg(test)]
@@ -162,7 +160,7 @@ mod tests {
     use crate::field::build_fields;
     use crate::ground::count_down_grounds;
     use crate::movement::move_units;
-    use crate::num::Vec2;
+    use crate::num::{Fx, Vec2};
     use crate::state::{BattleEvent, BattleStatus, Death, Ground, Unit, step};
     use crate::testing::{SLOT_1, battle, frame_of, give_techs, of, point, raw_of, unit, whole};
 
@@ -554,6 +552,7 @@ mod tests {
                 victim: UnitId(FOE),
                 killer: UnitId(SEEDER),
                 by_death_throes: false,
+                fall: false,
             }]
         );
     }
@@ -633,6 +632,7 @@ mod tests {
                 victim: UnitId(ALLY),
                 killer: UnitId(SEEDER),
                 by_death_throes: false,
+                fall: false,
             }]
         );
     }
@@ -957,6 +957,8 @@ mod tests {
             amount: whole(210),
             ignores_armour: false,
             death_throes: false,
+            strikes: false,
+            credited: true,
         };
         assert_eq!(deal_damage(&mut state, &mut frame, blow), whole(150));
     }

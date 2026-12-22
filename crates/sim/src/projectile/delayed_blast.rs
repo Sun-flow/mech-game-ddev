@@ -1,7 +1,7 @@
 //! Aftershock's delayed blasts (SPECS.md rule R8.8, "Delayed blasts").
 
 use super::flight::strike;
-use crate::attack::{Area, Blow, hit_enemies_around};
+use crate::attack::{Area, Blow, hit_enemies_around, roll_toxic_skin};
 use crate::data::{ProjectileKind, Tech, UnitKind, rule_constants};
 use crate::num::Vec2;
 use crate::state::{BattleState, DelayedBlast, Projectile, TickFrame};
@@ -92,8 +92,10 @@ fn go_off(
         None,
         in_splash,
         |state, frame, victim| {
-            let blow = Blow::new(victim, blast.attacker, blast.damage, false);
-            strike(state, frame, blow, blast.slows);
+            let blow = Blow::strike(victim, blast.attacker, blast.damage, false);
+            if strike(state, frame, blow, blast.slows) {
+                roll_toxic_skin(state, victim, blast.attacker);
+            }
         },
     );
 }
@@ -576,6 +578,7 @@ mod tests {
                 victim: UnitId(FOE),
                 killer: UnitId(GUN),
                 by_death_throes: false,
+                fall: false,
             }]
         );
     }
