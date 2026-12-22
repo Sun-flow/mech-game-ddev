@@ -55,6 +55,11 @@ pub struct State {
     /// "Dealt" each time the screen opens, and the choice is not kept." In
     /// a round robin the one choice holds for every board's chart (P59.3).
     measure: MeasureSwitch,
+    /// The round and attempt whose result the switch's choice belongs to:
+    /// the screen has opened anew when it shows another, or when the router
+    /// says so ([`State::opens`]). A menu closing over the screen is not an
+    /// opening, so `ScreenContext::opened` is not what resets the switch.
+    measure_for: Option<(u32, u8)>,
     /// The round and attempt Continue was pressed for: it is not sent twice.
     continued: Option<(u32, u8)>,
     /// Whether Continue could be pressed in the last frame: focus goes to it
@@ -64,6 +69,17 @@ pub struct State {
     /// A round robin's board tabs, which stay in the top bar (section
     /// 16.8).
     tabs: BoardTabs,
+}
+
+impl State {
+    /// The router shows the Result screen after another of the session's
+    /// screens: the next result shown is a new opening, also when it has
+    /// the round and attempt of the last one shown (another match's, or
+    /// the same replay watched again), so the measure switch starts on
+    /// "Dealt" (R18.14).
+    pub(crate) fn opens(&mut self) {
+        self.measure_for = None;
+    }
 }
 
 /// Where the keys are in the damage chart (UI10).
@@ -199,6 +215,14 @@ texts! {
 
     /// Section 10.7: after the chart's heading, in small muted text (P59.1).
     pub(crate) const THIS_ROUND: TextEntry = entry("round_result.this_round", "this round");
+
+    /// Section 10.7: the chart's name as a stop, its heading with "this
+    /// round", in the switch's order.
+    pub(crate) const CHART_NAMES: [TextEntry; 3] = [
+        entry("round_result.chart.dealt", "Damage dealt this round"),
+        entry("round_result.chart.soaked", "Damage soaked this round"),
+        entry("round_result.chart.kills", "Kills this round"),
+    ];
 
     /// Section 10.7, UI10: a hovered or focused segment.
     pub(crate) const PACK_DAMAGE: TextEntry = entry("round_result.pack_damage", "Pack K: N");
@@ -543,9 +567,10 @@ pub(crate) fn chart_heading(measure: Measure) -> &'static str {
     text(&MEASURE_HEADINGS[measure.index()])
 }
 
-/// The chart's name as a stop: its heading with "this round" after it.
-pub(crate) fn chart_name(measure: Measure) -> String {
-    format!("{} {}", chart_heading(measure), text(&THIS_ROUND))
+/// The chart's name as a stop: "Damage dealt this round", "Damage soaked
+/// this round" or "Kills this round".
+pub(crate) fn chart_name(measure: Measure) -> &'static str {
+    text(&CHART_NAMES[measure.index()])
 }
 
 /// Section 10.7, UI10: the words of one segment, "Pack k: N", k counted from
@@ -690,11 +715,13 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let list = standings(context, arena, false);
 
     // Section 10.7 (R18.14): the switch "starts on "Dealt" each time the
-    // screen opens".
-    if context.opened {
-        state.measure = MeasureSwitch::default();
-    }
+    // screen opens": for each round's and each attempt's result, not when
+    // a menu closes over the screen.
     let key = (result.round, result.attempt);
+    if state.measure_for != Some(key) {
+        state.measure = MeasureSwitch::default();
+        state.measure_for = Some(key);
+    }
     let can_continue =
         matches!(result.clock, ResultClock::Running { .. }) && state.continued != Some(key);
     let focus_continue = can_continue

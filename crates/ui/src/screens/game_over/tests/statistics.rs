@@ -470,6 +470,106 @@ fn r18_12_the_chart_by_keyboard() {
     assert!(shows(&harness, k1));
 }
 
+/// Section 10.8: "the focused or hovered bar shows its values as text":
+/// the pointer over a bar of the second player's row, with no stop
+/// focused by the keys.
+#[test]
+fn r18_12_a_hovered_bar_shows_its_values() {
+    let sample = sample();
+    let (all_rounds, all) = (rounds(), statistics());
+    let view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all, true),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    let h2 = "Round 2 · Halcyon: units 100 (25%), techs 200 (50%), levels 100 (25%)";
+    let k3 = "Round 3 · Kestrel: units 300 (33%), techs 600 (67%), levels 0 (0%)";
+    assert!(!shows_part(&harness, "Round 2 ·") && !shows_part(&harness, "Round 3 ·"));
+    let chart = stop_rect(&harness, "Spending");
+    let parts = bar_parts(&harness, chart);
+    // Only Halcyon, in the second row, bought levels: the outlined parts,
+    // of which the leftmost is round 2's.
+    let levels = parts
+        .iter()
+        .filter(|(_, fill)| *fill == Fill::Outline)
+        .map(|(part, _)| *part)
+        .min_by(|a, b| a.left().total_cmp(&b.left()))
+        .expect("a part of levels");
+    assert!(levels.center().y > chart.center().y, "in the second row");
+    harness.hover_at(levels.center());
+    harness.run_ok();
+    assert!(shows(&harness, h2));
+    // And a bar of the first row: Kestrel's tallest hatched part is round
+    // 3's (round 4's is as tall, and further right).
+    let techs = parts
+        .iter()
+        .filter(|(part, fill)| *fill == Fill::Hatched && part.center().y < chart.center().y)
+        .map(|(part, _)| *part)
+        .max_by(|a, b| {
+            a.height()
+                .total_cmp(&b.height())
+                .then(b.left().total_cmp(&a.left()))
+        })
+        .expect("a part of techs");
+    harness.hover_at(techs.center());
+    harness.run_ok();
+    assert!(shows(&harness, k3));
+    assert!(!shows(&harness, h2));
+}
+
+/// Section 10.8: techs are "crossed by diagonal lines 2 points wide and 4
+/// apart": the lines of one part as painted, the room between two
+/// neighbours measured across them.
+#[test]
+fn r18_12_the_hatching_is_2_points_wide_and_4_apart() {
+    let sample = sample();
+    let (all_rounds, all) = (rounds(), statistics());
+    let view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all, true),
+        OnlineView::default(),
+    );
+    let harness = driven_harness(&view, Fixture::default(), show);
+    let chart = stop_rect(&harness, "Spending");
+    // The tallest part of techs: 600 of gold.
+    let part = bar_parts(&harness, chart)
+        .into_iter()
+        .filter(|(_, fill)| *fill == Fill::Hatched)
+        .map(|(part, _)| part)
+        .max_by(|a, b| a.height().total_cmp(&b.height()))
+        .expect("a part of techs");
+    let ink = colour(COLOURS.text);
+    // Each line of the part: the sum of x and y, the same all along a
+    // line that runs up to the right, and its width. The lines are clipped
+    // to their part.
+    let mut lines: Vec<(f32, f32)> = painted_shapes(&harness)
+        .into_iter()
+        .filter_map(|(clip, shape)| match shape {
+            Shape::LineSegment { points, stroke }
+                if stroke.color == ink
+                    && (clip.min - part.min).length() < 0.6
+                    && (clip.max - part.max).length() < 0.6 =>
+            {
+                let [from, to] = points;
+                // Diagonal, up to the right.
+                assert!(((to.x - from.x) + (to.y - from.y)).abs() < 0.01);
+                Some((from.x + from.y, stroke.width))
+            }
+            _ => None,
+        })
+        .collect();
+    lines.sort_by(|a, b| a.0.total_cmp(&b.0));
+    lines.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01);
+    assert!(lines.len() >= 4, "{lines:?}");
+    for pair in lines.windows(2) {
+        let (width, next_width) = (pair[0].1, pair[1].1);
+        assert!((width - 2.0).abs() < 0.01 && (next_width - 2.0).abs() < 0.01);
+        // Two lines whose sums of x and y differ by d are d / √2 apart,
+        // centre to centre; the room between them is that less a width.
+        let apart = (pair[1].0 - pair[0].0) / std::f32::consts::SQRT_2 - width;
+        assert!((apart - 4.0).abs() < 0.05, "{apart} apart: {lines:?}");
+    }
+}
+
 /// Section 10.8: a bar of nothing reads "nothing spent", and paints
 /// nothing.
 #[test]
@@ -639,8 +739,20 @@ fn r18_14_the_switch_starts_on_dealt_each_time_the_screen_opens() {
         ..State::default()
     };
     assert_eq!(left_on_kills.measure.chosen(), Measure::Kills);
+    // The frame in which the screen comes back on top, as after Settings,
+    // is not an opening (the harness's first frame has `opened` set, as
+    // that frame does): the choice is kept.
     let harness = driven_harness_from(&view, Fixture::default(), left_on_kills, show);
-    assert_eq!(harness.state().state.state.measure.chosen(), Measure::Dealt);
+    assert_eq!(harness.state().state.state.measure.chosen(), Measure::Kills);
+    assert!(shows(&harness, "Kills by unit kind"));
+    // The router says when the screen opens: for a match that has ended.
+    let mut opening = State {
+        measure: MeasureSwitch::on(Measure::Kills),
+        ..State::default()
+    };
+    opening.opens();
+    assert_eq!(opening.measure.chosen(), Measure::Dealt);
+    let harness = driven_harness_from(&view, Fixture::default(), opening, show);
     assert!(shows(&harness, "Damage dealt by unit kind"));
 }
 
@@ -656,17 +768,12 @@ fn r11_8_the_statistics_pass_the_checks() {
     );
     check_screen(&view, State::default, show);
     for measure in [Measure::Soaked, Measure::Kills] {
-        // The screen as it stands with the measure chosen: opening it
-        // would put the switch back on "Dealt".
+        // The screen as it stands with the measure chosen.
         let chosen = || State {
             measure: MeasureSwitch::on(measure),
             ..State::default()
         };
-        let show_on = |context: &mut ScreenContext<'_, '_>, state: &mut State| {
-            context.opened = false;
-            show(context, state);
-        };
-        check_screen(&view, chosen, show_on);
+        check_screen(&view, chosen, show);
     }
 
     let (larger, placings) = super::round_robin_over();

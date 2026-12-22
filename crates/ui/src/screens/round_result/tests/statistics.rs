@@ -20,6 +20,7 @@ use crate::base::access::harness::{
     LargerMatch, SampleMatch, check_screen, click, commands, driven_harness, driven_harness_from,
     focused_label, painted_texts, press, shows, stops,
 };
+use crate::base::theme::{COLOURS, ITEM_SPACING_POINTS, colour};
 use crate::screens::battle::tests::{fixture, sample_battle};
 
 type Shown = crate::base::access::harness::Shown<crate::base::access::harness::Driven<State>>;
@@ -488,6 +489,113 @@ fn r18_14_the_rows_rank_and_scale_by_the_chosen_measure() {
     }
 }
 
+/// The segments of the chart's bars as painted, by rows top to bottom:
+/// each segment's left edge and length. A segment is outlined in the text
+/// colour (UI10); one of no length is not painted.
+fn bars_painted(harness: &Harness<'_>, name: &str) -> Vec<Vec<(f32, f32)>> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<egui::Rect>) {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, out)),
+            egui::Shape::Rect(rect)
+                if rect.fill == egui::Color32::TRANSPARENT
+                    && rect.stroke.color == colour(COLOURS.text) =>
+            {
+                out.push(rect.rect);
+            }
+            _ => {}
+        }
+    }
+    let chart = harness.get_by_label(name).rect();
+    let bars_left =
+        chart.left() + 2.0 * crate::base::pieces::SWATCH_POINTS + 16.0 + CHART_NAME_POINTS;
+    let mut outlines = Vec::new();
+    for clipped in &harness.output().shapes {
+        walk(&clipped.shape, &mut outlines);
+    }
+    let mut rows = vec![Vec::new(); (chart.height() / CHART_ROW_POINTS).round() as usize];
+    for outline in outlines {
+        if chart.contains_rect(outline) && outline.left() > bars_left - 0.6 {
+            let row = ((outline.center().y - chart.top()) / CHART_ROW_POINTS) as usize;
+            rows[row].push((outline.left(), outline.width()));
+        }
+    }
+    for row in &mut rows {
+        row.sort_by(|a, b| a.0.total_cmp(&b.0));
+    }
+    rows
+}
+
+/// Section 10.7 (R18.14): "The chart then ranks its rows by the chosen
+/// measure and scales by it": the bars as painted. The longest bar fills
+/// the room and belongs to the highest row by the measure, the others are
+/// in proportion, and a bar's segments are its packs' shares of the
+/// measure with 2 points between them (UI10).
+#[test]
+fn r18_14_the_painted_bars_scale_by_the_chosen_measure() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let result = halcyon_wins();
+    let all = rows();
+    let view = sample.view(
+        phase(&battle, &result, Confirmation::Verified, Some(&all), &[]),
+        OnlineView::default(),
+    );
+    let near = |painted: f32, expected: f32| (painted - expected).abs() < 0.6;
+    // Each row's bar by its packs' values of the measure, top to bottom.
+    let check = |measure: Measure, name: &str, expected: &[&[f32]]| {
+        let state = State {
+            measure: MeasureSwitch::on(measure),
+            measure_for: Some((3, 0)),
+            ..State::default()
+        };
+        let harness = driven_harness_from(&view, fixture(), state, show);
+        let chart = harness.get_by_label(name).rect();
+        let bars = bars_painted(&harness, name);
+        let left =
+            chart.left() + 2.0 * crate::base::pieces::SWATCH_POINTS + 16.0 + CHART_NAME_POINTS;
+        let room = chart.right() - CHART_NUMBER_POINTS - ITEM_SPACING_POINTS - left;
+        assert!(room > 100.0, "{room}");
+        let highest: f32 = expected[0].iter().sum();
+        assert_eq!(bars.len(), expected.len(), "{measure:?}: {bars:?}");
+        for (row, (painted, packs)) in bars.iter().zip(expected).enumerate() {
+            let at = format!("{measure:?}, row {row}: {painted:?}");
+            let total: f32 = packs.iter().sum();
+            if total == 0.0 {
+                assert!(painted.is_empty(), "{at}");
+                continue;
+            }
+            assert_eq!(painted.len(), packs.len(), "{at}");
+            let length = room * total / highest;
+            let shared = length - 2.0 * (packs.len() - 1) as f32;
+            let mut start = left;
+            for ((painted_left, painted_length), pack) in painted.iter().zip(*packs) {
+                assert!(near(*painted_left, start), "{at}: starts at {start}");
+                let expected_length = shared * pack / total;
+                assert!(near(*painted_length, expected_length), "{at}");
+                start += expected_length + 2.0;
+            }
+        }
+    };
+    // The table of `rows`. Soaked: Chaff 4,400; Strikers 2,000 + 500;
+    // Artillery 0, a row without a bar.
+    check(
+        Measure::Soaked,
+        "Damage soaked this round",
+        &[&[4_400.0], &[2_000.0, 500.0], &[0.0]],
+    );
+    // Kills: Artillery 9; Strikers 3 + 1; Chaff 0.
+    check(
+        Measure::Kills,
+        "Kills this round",
+        &[&[9.0], &[3.0, 1.0], &[0.0]],
+    );
+    check(
+        Measure::Dealt,
+        "Damage dealt this round",
+        &[&[5_850.0], &[1_200.0, 1_920.0], &[2_460.0]],
+    );
+}
+
 /// Section 10.7: the switch is "a row of three choices, "Dealt", "Soaked"
 /// and "Kills", one stop in the Tab order, before the chart's, whose Left
 /// and Right keys choose"; it "starts on "Dealt""; the chart's heading
@@ -634,6 +742,29 @@ fn r18_14_the_switch_starts_on_dealt_each_time_the_screen_opens() {
         ])
     );
 
+    // The choice belongs to one round's result, attempt by attempt: left
+    // on "Kills" for round 2, or for round 3's first attempt when this is
+    // its replay, the screen opens on "Dealt"; for this very result it is
+    // kept, also in the frame the screen comes back on top (the harness's
+    // first frame has `opened` set, as that frame does).
+    let kills_for = |key| State {
+        measure: MeasureSwitch::on(Measure::Kills),
+        measure_for: Some(key),
+        ..State::default()
+    };
+    let harness = driven_harness_from(&view, fixture(), kills_for((2, 0)), show);
+    assert_eq!(harness.state().state.state.measure.chosen(), Measure::Dealt);
+    let harness = driven_harness_from(&view, fixture(), kills_for((3, 1)), show);
+    assert_eq!(harness.state().state.state.measure.chosen(), Measure::Dealt);
+    let harness = driven_harness_from(&view, fixture(), kills_for((3, 0)), show);
+    assert_eq!(harness.state().state.state.measure.chosen(), Measure::Kills);
+    assert!(shows(&harness, "Kills this round"));
+    // The router's word that the screen opens anew forgets whose it was.
+    let mut state = kills_for((3, 0));
+    state.opens();
+    let harness = driven_harness_from(&view, fixture(), state, show);
+    assert_eq!(harness.state().state.state.measure.chosen(), Measure::Dealt);
+
     let view = sample.view(
         phase(&battle, &result, Confirmation::NotVerified, None, &[]),
         OnlineView::default(),
@@ -699,17 +830,15 @@ fn r11_8_the_statistics_pass_the_checks() {
     );
     check_screen(&view, State::default, show);
     for measure in [Measure::Soaked, Measure::Kills] {
-        // The screen as it stands with the measure chosen: opening it
-        // would put the switch back on "Dealt".
+        // The screen as it stands with the measure chosen for this
+        // round's result: a new opening would put the switch back on
+        // "Dealt".
         let chosen = || State {
             measure: MeasureSwitch::on(measure),
+            measure_for: Some((3, 0)),
             ..State::default()
         };
-        let show_on = |context: &mut ScreenContext<'_, '_>, state: &mut State| {
-            context.opened = false;
-            show(context, state);
-        };
-        check_screen(&view, chosen, show_on);
+        check_screen(&view, chosen, show);
     }
 
     let (sample, lp) = round_robin_over();
@@ -726,15 +855,19 @@ fn r11_8_the_statistics_pass_the_checks() {
     );
     check_screen(&view, State::default, show);
     // A block is wide enough for the line with large numbers: of the
-    // lines in view, none is cut short.
+    // lines in view, none is cut short. A text drawn with an ellipsis
+    // still gives its whole words, so the galley is asked.
     let harness = driven_harness(&view, fixture(), show);
-    let lines: Vec<String> = painted_texts(&harness)
+    let lines: Vec<_> = painted_texts(&harness)
         .into_iter()
         .filter(|text| text.words.starts_with("Spent:"))
-        .map(|text| text.words)
         .collect();
     assert!(lines.len() >= 2, "{lines:?}");
     for line in &lines {
-        assert_eq!(line, "Spent: units 12,300 · techs 1,800 · levels 2,400");
+        assert_eq!(
+            line.words,
+            "Spent: units 12,300 · techs 1,800 · levels 2,400"
+        );
+        assert!(!line.elided, "cut short: {line:?}");
     }
 }

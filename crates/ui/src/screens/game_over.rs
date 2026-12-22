@@ -60,7 +60,9 @@ pub struct State {
     /// chart's order.
     spending_row: usize,
     /// The measure switch above "Damage by unit kind" (R18.14), which
-    /// "starts on "Dealt" each time the screen opens".
+    /// "starts on "Dealt" each time the screen opens": the router says when
+    /// ([`State::opens`]). Settings or the Feedback screen closing over the
+    /// screen is not an opening.
     measure: MeasureSwitch,
     /// The chooser of "Damage by unit kind"; `None` until it is put on the
     /// local player, where it starts (UI11).
@@ -68,6 +70,14 @@ pub struct State {
     /// The button that opened Settings or the Feedback screen from here:
     /// focus goes back to it when the screen comes back on top (W6).
     back_from: Option<Button>,
+}
+
+impl State {
+    /// The router shows Game over after another of the session's screens:
+    /// a match has ended, so the measure switch starts on "Dealt" (R18.14).
+    pub(crate) fn opens(&mut self) {
+        self.measure = MeasureSwitch::default();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -810,11 +820,6 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let PhaseView::GameOver(over) = &in_match.phase else {
         return;
     };
-    // Section 10.8 (R18.14): the measure switch "starts on "Dealt" each
-    // time the screen opens".
-    if context.opened {
-        state.measure = MeasureSwitch::default();
-    }
     let replay = in_match.mode == PlayMode::Replay;
     let wants = local_wants(in_match);
     let can_rematch = over.rematch_available && !replay;

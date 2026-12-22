@@ -49,9 +49,11 @@ pub struct ResultView<'a> {
     /// "Spent this round" (R18.13, section 10.7): what the plan of the
     /// round cost each player who planned in it, in slot order. A player
     /// who was out when the battle started made no plan and has no entry.
-    /// It is the same in every state of the status line and on every
-    /// attempt, "since the plan was bought whether or not the round
-    /// counts".
+    /// A player's entry is the same in every state of the status line and
+    /// on every attempt, "since the plan was bought whether or not the
+    /// round counts"; a player who leaves between an attempt that was not
+    /// verified and its replay is out when the second battle starts, and
+    /// has no entry on that attempt.
     pub spent: &'a [RoundSpending],
     /// The screen's clock (R7.22).
     pub clock: ResultClock,

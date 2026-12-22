@@ -380,6 +380,9 @@ pub(crate) struct PaintedText {
     pub colour: egui::Color32,
     /// Where it is, in points.
     pub rect: egui::Rect,
+    /// Whether it was cut short to fit its room: `words` is the whole text
+    /// also then.
+    pub elided: bool,
 }
 
 /// Every shape the last frame painted, nested ones included.
@@ -419,6 +422,7 @@ pub(crate) fn painted_texts<S>(harness: &Harness<'_, S>) -> Vec<PaintedText> {
                 words: text.galley.text().to_string(),
                 colour,
                 rect: shape.visual_bounding_rect(),
+                elided: text.galley.elided,
             })
         })
         .collect()

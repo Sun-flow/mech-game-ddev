@@ -107,8 +107,10 @@ pub fn at_battle_start(state: &MatchState, round: u32) -> RoundStatistics {
 /// made no plan and has no such line."
 ///
 /// A round's plans are applied once, before its first battle, and a round
-/// that is replayed keeps its one entry (section 10.8), so the answer is
-/// the same on every attempt.
+/// that is replayed keeps its one entry (section 10.8), so a player's
+/// numbers are the same on every attempt. Who has a line can differ: a
+/// player who leaves between an attempt that was not verified and its
+/// replay is out when the second battle starts, and has no line there.
 pub fn round_spending(state: &MatchState, statistics: &[RoundStatistics]) -> Vec<RoundSpending> {
     let Some((now, earlier)) = statistics.split_last() else {
         return Vec::new();
