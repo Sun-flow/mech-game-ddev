@@ -1,0 +1,368 @@
+//! Package 54's tests of the Build screen after Lock in (SPECS.md section
+//! 10.5, "Locked in"; UI21, AC106). The module is a child of `tests.rs` and
+//! uses its driver and helpers.
+
+use super::*;
+
+/// A harness whose plan holds one Chaff pack and is locked in.
+fn locked() -> Harness<'static, Driver> {
+    locked_with(|_| {})
+}
+
+/// The same, after `setup`.
+fn locked_with(setup: impl FnOnce(&mut Driver)) -> Harness<'static, Driver> {
+    started(|driver| {
+        driver.place(UnitKind::Chaff, 100, 300, false);
+        driver.stage = BuildStage::LockedIn;
+        setup(driver);
+    })
+}
+
+/// Whether the shop's stat block is showing.
+fn stat_block_shown(harness: &Harness<'_, Driver>) -> bool {
+    let block = egui::Id::unique("build_shop_stat_block");
+    harness.ctx.memory(|memory| {
+        memory
+            .areas()
+            .visible_last_frame(&egui::LayerId::new(egui::Order::Tooltip, block))
+    })
+}
+
+/// The opacity the last frame painted `words` at, wherever it painted
+/// them.
+fn opacities(harness: &Harness<'_, Driver>, words: &str) -> Vec<f32> {
+    painted_texts(harness)
+        .into_iter()
+        .filter(|text| text.words == words)
+        .map(|text| text.opacity)
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// After Lock in (section 10.5, "Locked in"; UI21).
+// ---------------------------------------------------------------------------
+
+/// AC106, its first half: after Lock in the Build screen still shows the
+/// shop's stat block for a hovered item, the info box of a selected pack
+/// with its tiles' cards and the gains of a level, and the range circles
+/// of a hovered pack. The same holds in the wait for plans.
+#[test]
+fn ac106_after_lock_in_the_screen_still_shows_what_it_showed() {
+    for stage in [BuildStage::LockedIn, BuildStage::WaitingForPlans] {
+        let mut harness = locked_with(|driver| {
+            strikers_xp(driver, 1_560);
+            driver.stage = stage;
+        });
+        // The shop, with every item, and its stat block.
+        for name in ["Shop", "Chaff", "Strikers", "Artillery"] {
+            assert!(shows(&harness, name), "{name}");
+        }
+        assert!(!stat_block_shown(&harness));
+        let item = harness.get_by_label("Strikers").rect().center();
+        hover(&mut harness, item);
+        assert!(stat_block_shown(&harness), "{stage:?}");
+
+        // A pack is selected by a click, and its info box read.
+        let strikers = harness.state().match_state.players[0].packs[0].centre;
+        let at = on_screen(
+            &harness,
+            crate::base::pieces::world_units(strikers.x),
+            crate::base::pieces::world_units(strikers.y),
+        );
+        click_at(&mut harness, at, PointerButton::Primary, false);
+        assert_eq!(selection(&harness), vec![STRIKERS], "{stage:?}");
+        for words in ["Lv 1", "XP 1,560 / 1,440", "Techs", "Last round"] {
+            assert!(shows(&harness, words), "{words}");
+        }
+        // A tile's card, with its cost and effect and no second reason.
+        assert!(!card_shown(&harness));
+        let range = tile(&harness, "Range II").rect().center();
+        hover(&mut harness, range);
+        assert!(card_shown(&harness), "{stage:?}");
+        assert!(shows(&harness, "400 gold"));
+        assert!(shows(&harness, "Attack range +20."));
+        assert_eq!(harness.state().screen.notice, None);
+        // The gains of a level while Level up is hovered.
+        assert!(!shows(&harness, "+600"));
+        let level_up = tile(&harness, "Level up · 200").rect().center();
+        hover(&mut harness, level_up);
+        for gain in ["+600", "+210", "+262.5"] {
+            assert!(shows(&harness, gain), "{gain}, {stage:?}");
+        }
+        // The range circles of the selected and of the hovered pack.
+        let artillery = on_screen(&harness, 700.0, 500.0);
+        hover(&mut harness, artillery);
+        assert_eq!(
+            harness.state().out.world.ranges,
+            vec![
+                (STRIKERS, Fx::from_int(200), Fx::ZERO),
+                (id(1, 1), Fx::from_int(450), Fx::from_int(150)),
+            ],
+            "{stage:?}"
+        );
+        // Nothing of it was an edit.
+        assert!(harness.state().commands.is_empty(), "{stage:?}");
+    }
+}
+
+/// AC106, its second half: after Lock in a click on a shop item, a tile,
+/// Level up, Undo, Rotate or Sell changes neither the plan nor the gold and
+/// shows "Locked in" in place of the hint line, with the warning sign.
+#[test]
+fn ac106_a_click_on_a_control_that_edits_changes_nothing_and_says_locked_in() {
+    for control in [
+        "Chaff",
+        "Strikers",
+        "Range II",
+        "Armour Pierce",
+        "Level up · 200",
+        "Undo",
+        "Rotate",
+        "Sell",
+    ] {
+        let mut harness = locked_with(|driver| {
+            strikers_xp(driver, 1_560);
+            driver.screen.selection = vec![STRIKERS];
+        });
+        let plan = harness.state().draft.plan().clone();
+        let gold = |harness: &Harness<'_, Driver>| {
+            let driver = harness.state();
+            session::draft::gold_left(&driver.match_state, Slot(0), driver.draft.plan())
+        };
+        let before = gold(&harness);
+        assert!(!shows_warning(&harness, "Locked in"), "{control}");
+        assert!(harness.query_by_label_contains("Wheel: zoom").is_some());
+        let at = harness
+            .get_by_role_and_label(egui::accesskit::Role::Button, control)
+            .rect()
+            .center();
+        click_at(&mut harness, at, PointerButton::Primary, false);
+        assert!(harness.state().commands.is_empty(), "{control}");
+        assert_eq!(harness.state().draft.plan(), &plan, "{control}");
+        assert_eq!(gold(&harness), before, "{control}");
+        assert!(shows_warning(&harness, "Locked in"), "{control}");
+        assert!(
+            harness.query_by_label_contains("Wheel: zoom").is_none(),
+            "{control}"
+        );
+        // For 5 seconds; then the hint line is back.
+        harness.state_mut().fixture.now_ms += NOTICE_MS - 1;
+        harness.run_ok();
+        assert!(shows_warning(&harness, "Locked in"), "{control}");
+        harness.state_mut().fixture.now_ms += 1;
+        harness.run_ok();
+        assert!(!shows_warning(&harness, "Locked in"), "{control}");
+        assert!(harness.query_by_label_contains("Wheel: zoom").is_some());
+    }
+}
+
+/// Section 10.5, "Locked in", "Controls that edit": each keeps its stop in
+/// the Tab order and can be focused, Undo with nothing to undo and Rotate
+/// and Sell with no pack of this round selected too (P54.5); Lock in is
+/// disabled, so it is no stop. Enter on one changes nothing and says
+/// "Locked in".
+#[test]
+fn section_10_5_locked_in_the_controls_keep_their_stops() {
+    // Nothing bought, nothing selected: while planning Undo, Rotate and
+    // Sell are disabled and no stops.
+    let mut harness = started(|driver| driver.stage = BuildStage::LockedIn);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
+    let stops = tab_cycle(&mut harness).expect("a full cycle");
+    let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        ["Field", "Undo", "Grid", "Rotate", "Sell", "Units", "Chaff"]
+    );
+    for name in ["Undo", "Rotate", "Sell"] {
+        while focused_label(&harness).as_deref() != Some(name) {
+            key(&mut harness, Modifiers::NONE, Key::Tab);
+        }
+        key(&mut harness, Modifiers::NONE, Key::Enter);
+        assert!(harness.state().commands.is_empty(), "{name}");
+        assert!(shows_warning(&harness, "Locked in"), "{name}");
+        assert_eq!(focused_label(&harness).as_deref(), Some(name));
+        harness.state_mut().fixture.now_ms += NOTICE_MS;
+        harness.run_ok();
+        assert!(!shows_warning(&harness, "Locked in"), "{name}");
+    }
+    // The shop is still one stop whose items the arrow keys reach, and
+    // Enter on one buys nothing.
+    while focused_label(&harness).as_deref() != Some("Chaff") {
+        key(&mut harness, Modifiers::NONE, Key::Tab);
+    }
+    press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Skirmishers"));
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(harness.state().commands.is_empty());
+    assert!(harness.state().draft.plan().packs.is_empty());
+    assert!(shows_warning(&harness, "Locked in"));
+    // The focused item shows its stat block, as while planning.
+    assert!(stat_block_shown(&harness));
+
+    // With a pack selected the info box is a stop after the field, at
+    // Level up, and its tiles are reached by the arrow keys.
+    let mut harness = locked_with(|driver| driver.screen.selection = vec![STRIKERS]);
+    key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Level up · 200"));
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(shows_warning(&harness, "Locked in"));
+    key(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Range II"));
+    assert!(card_shown(&harness));
+    harness.state_mut().fixture.now_ms += NOTICE_MS;
+    harness.run_ok();
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(shows_warning(&harness, "Locked in"));
+    assert!(harness.state().commands.is_empty());
+    key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Undo"));
+}
+
+/// Section 10.5, "Locked in": a control that edits is drawn as a control
+/// that cannot be used (section 10.1: whole, at 50% opacity) and keeps its
+/// place and its tooltip; Grid, which edits nothing, is drawn as before.
+#[test]
+fn section_10_5_locked_in_the_controls_are_faded_in_their_places() {
+    let names = ["Undo", "Grid", "Rotate", "Sell", "Chaff", "Strikers"];
+    let places = |harness: &Harness<'_, Driver>| {
+        names.map(|name| {
+            harness
+                .get_by_role_and_label(egui::accesskit::Role::Button, name)
+                .rect()
+        })
+    };
+    let planning = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
+    let mut harness = locked();
+    assert_eq!(places(&harness), places(&planning));
+    for name in ["Undo", "Rotate", "Sell", "Chaff", "Strikers", "Artillery"] {
+        assert_eq!(opacities(&harness, name), [0.5], "{name}");
+    }
+    assert_eq!(opacities(&harness, "Grid"), [1.0]);
+    assert_eq!(opacities(&planning, "Chaff"), [1.0]);
+    // A tile that could buy a level and Level up are faded too; the box's
+    // own texts are not.
+    let mut harness_box = locked_with(|driver| driver.screen.selection = vec![STRIKERS]);
+    assert_eq!(opacities(&harness_box, "Level up · 200"), [0.5]);
+    assert_eq!(opacities(&harness_box, "Techs"), [1.0]);
+    // The cost in the corner of the Armour tile: 400 gold for a second
+    // tech, faded with its tile.
+    let armour = tile(&harness_box, "Armour I").rect();
+    let in_tile: Vec<f32> = painted_texts(&harness_box)
+        .into_iter()
+        .filter(|text| armour.expand(1.0).contains_rect(text.rect))
+        .map(|text| text.opacity)
+        .collect();
+    assert!(!in_tile.is_empty());
+    assert!(in_tile.iter().all(|&opacity| opacity == 0.5), "{in_tile:?}");
+    harness_box.run_ok();
+
+    // The tooltip names the key, as while planning.
+    let rotate = harness.get_by_label("Rotate").rect().center();
+    hover(&mut harness, rotate);
+    harness.run_ok();
+    assert!(
+        harness.query_by_label_contains("Rotate (R)").is_some(),
+        "the tooltip"
+    );
+}
+
+/// Section 10.5, "Locked in": Lock in reads "Locked in" and is disabled;
+/// the button is as wide as the longer of its two texts needs, so it and
+/// the hint line keep their places.
+#[test]
+fn section_10_5_lock_in_reads_locked_in_and_keeps_its_place() {
+    let mut harness = started(|_| {});
+    let lock = |harness: &Harness<'_, Driver>, name: &str| {
+        let node = harness.get_by_role_and_label(egui::accesskit::Role::Button, name);
+        (node.rect(), node.accesskit_node().is_disabled())
+    };
+    let (before, disabled) = lock(&harness, "Lock in");
+    assert!(!disabled);
+    let sell = harness.get_by_label("Sell").rect();
+    act(&mut harness, &[Action::BuildLockIn]);
+    harness.run_ok();
+    assert!(harness.query_by_label("Lock in").is_none());
+    let (after, disabled) = lock(&harness, "Locked in");
+    assert!(disabled);
+    assert_eq!(after, before);
+    assert_eq!(harness.get_by_label("Sell").rect(), sell);
+    // A click on it does nothing and says nothing.
+    click_at(&mut harness, after.center(), PointerButton::Primary, false);
+    assert_eq!(harness.state().commands, vec![Command::LockIn]);
+    assert_eq!(harness.state().screen.notice, None);
+}
+
+/// Section 10.5, "Locked in" (P54.1): a tile that buys nothing while
+/// planning either, one of a tech with no further level or of another
+/// player's pack, is drawn as while planning, and a click on it shows
+/// nothing; its card still opens.
+#[test]
+fn p54_1_a_tile_that_buys_nothing_is_as_while_planning() {
+    // Range at its third level: nothing more to buy.
+    let mut harness = locked_with(|driver| {
+        range_levels(driver, 3);
+        driver.screen.selection = vec![STRIKERS];
+    });
+    let range = tile(&harness, "Range III").rect();
+    let level: Vec<_> = painted_texts(&harness)
+        .into_iter()
+        .filter(|text| range.expand(1.0).contains_rect(text.rect))
+        .collect();
+    assert!(level.iter().any(|text| text.words == "III"), "{level:?}");
+    assert!(level.iter().all(|text| text.opacity == 1.0), "{level:?}");
+    click_at(&mut harness, range.center(), PointerButton::Primary, false);
+    assert_eq!(harness.state().screen.notice, None);
+    assert!(card_shown(&harness));
+    assert!(shows(&harness, "Owned"));
+
+    // Halcyon's Artillery, with the Armour they own.
+    let mut harness = locked_with(|driver| driver.screen.selection = vec![id(1, 1)]);
+    let armour = tile(&harness, "Armour I").rect();
+    let painted: Vec<_> = painted_texts(&harness)
+        .into_iter()
+        .filter(|text| armour.expand(1.0).contains_rect(text.rect))
+        .collect();
+    assert!(!painted.is_empty());
+    assert!(
+        painted.iter().all(|text| text.opacity == 1.0),
+        "{painted:?}"
+    );
+    click_at(&mut harness, armour.center(), PointerButton::Primary, false);
+    assert_eq!(harness.state().screen.notice, None);
+    assert!(harness.state().commands.is_empty());
+}
+
+/// Section 10.5, the info box's first line and its list for several packs
+/// (A196): the round a pack was bought is written nowhere in the box, for
+/// an own pack, another player's, a pack of this round and several packs.
+#[test]
+fn a196_the_info_box_writes_no_round() {
+    for chosen in [
+        vec![STRIKERS],
+        vec![id(1, 1)],
+        vec![FIRST_NEW],
+        vec![STRIKERS, RANGERS, FIRST_NEW],
+    ] {
+        let harness = started(|driver| {
+            driver.edit(buy(UnitKind::Chaff));
+            driver.screen.selection = chosen.clone();
+        });
+        let cover = harness.state().out.arena_covers[0];
+        let box_rect = egui::Rect::from_min_size(
+            egui::pos2(cover.x, cover.y),
+            egui::vec2(cover.width, cover.height),
+        );
+        let words = painted_in(&harness, box_rect);
+        assert!(!words.is_empty());
+        assert!(
+            words.iter().all(|text| !text.contains("· R")),
+            "{chosen:?}: {words:?}"
+        );
+    }
+    // The text table holds no round mark for the box.
+    assert!(
+        texts::ALL
+            .iter()
+            .all(|text| text.key != "build.box.bought_in")
+    );
+}

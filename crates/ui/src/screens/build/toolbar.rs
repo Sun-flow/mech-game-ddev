@@ -1,7 +1,7 @@
 //! The top bar's items and the toolbar (SPECS.md section 10.5, "Contents",
 //! and section 10.1, "Bars").
 
-use egui::{Button, Label, Layout, Response, RichText, TextStyle, Ui};
+use egui::{Button, Label, Layout, Response, RichText, Role, TextStyle, Ui, WidgetInfo};
 use session::DraftEdit;
 use session::view::own_pair;
 use settings::{Action, Bindings};
@@ -121,7 +121,11 @@ pub(super) fn tooltip_text(name: &TextEntry, bindings: &Bindings, action: Action
 }
 
 /// Shows the toolbar in `ui`, its region: Undo, Grid, Rotate and Sell, the
-/// hint line, and Lock in. Returns the button pressed, if one was.
+/// hint line, and Lock in. Returns the button pressed, if one was. After
+/// Lock in, Undo, Rotate and Sell are faded as disabled controls are, keep
+/// their stops and still report a press, so the screen can say "Locked
+/// in"; Grid works as before, and Lock in reads "Locked in" and is disabled
+/// (section 10.5, "Locked in"; A192).
 pub(super) fn show(
     ui: &mut Ui,
     state: &State,
@@ -163,7 +167,11 @@ pub(super) fn show(
         if let Some(selected) = selected {
             widget = widget.selected(selected);
         }
-        let response = ui.add_enabled(enabled, widget);
+        let response = if planning || press == Press::Grid {
+            ui.add_enabled(enabled, widget)
+        } else {
+            locked_button(ui, widget, text(name))
+        };
         if selected == Some(true) {
             // The grid is shown: the tick of section 10.1 (Q294) in the
             // button's left padding, its ink 8 points wide.
@@ -190,7 +198,7 @@ pub(super) fn show(
         ui,
         &texts::GRID,
         Action::BuildToggleGrid,
-        planning,
+        true,
         Some(state.grid),
         Press::Grid,
     );
@@ -211,9 +219,19 @@ pub(super) fn show(
         Press::Sell,
     );
 
-    let lock_words = text(&texts::LOCK_IN);
-    let lock_width =
-        text_width(ui, lock_words, font(&TextStyle::Button)) + ui.spacing().button_padding.x * 4.0;
+    // Lock in reads "Locked in" once the plan is locked in; it is as wide
+    // as the longer of its two texts needs, so nothing in the toolbar moves
+    // when it changes.
+    let lock_words = text(if planning {
+        &texts::LOCK_IN
+    } else {
+        &texts::LOCKED_IN
+    });
+    let lock_width = [&texts::LOCK_IN, &texts::LOCKED_IN]
+        .into_iter()
+        .map(|words| text_width(ui, text(words), font(&TextStyle::Button)))
+        .fold(0.0, f32::max)
+        + ui.spacing().button_padding.x * 4.0;
     let hint_width = (ui.available_width() - lock_width - ITEM_SPACING_POINTS).max(0.0);
     let notice = state
         .notice
@@ -249,12 +267,36 @@ pub(super) fn show(
             .fill(colour(COLOURS.accent))
             .min_size(egui::vec2(lock_width, 0.0)),
     );
-    let lock = focus::tooltip(
-        lock,
-        &tooltip_text(&texts::LOCK_IN, bindings, Action::BuildLockIn),
-    );
+    // Locked in, the button's key does nothing, so its tooltip names none.
+    let lock = if planning {
+        focus::tooltip(
+            lock,
+            &tooltip_text(&texts::LOCK_IN, bindings, Action::BuildLockIn),
+        )
+    } else {
+        lock
+    };
     if lock.clicked() {
         pressed = Some(Press::LockIn);
     }
     pressed
+}
+
+/// A toolbar button that edits, once the plan is locked in: drawn whole at
+/// the opacity of a disabled control, with no hover or press look of its
+/// own (section 10.1, "Disabled controls"), and named as one that cannot be
+/// used; it keeps its place and its stop and still senses a click, which
+/// egui's own disabled state would not.
+fn locked_button(ui: &mut Ui, widget: Button<'_>, name: &str) -> Response {
+    let response = ui
+        .scope(|ui| {
+            ui.multiply_opacity(ui.visuals().disabled_alpha());
+            let widgets = &mut ui.visuals_mut().widgets;
+            widgets.hovered = widgets.inactive;
+            widgets.active = widgets.inactive;
+            ui.add(widget)
+        })
+        .inner;
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, false, name));
+    response
 }
