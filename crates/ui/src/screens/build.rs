@@ -718,6 +718,9 @@ impl State {
             (None, false) => count - 1,
         };
         let id = build.packs[next].id;
+        // The box will show another pack: `build.sell` asked for in this
+        // frame is not the old box's tile's.
+        self.sale_focus = None;
         if extend {
             self.selection.retain(|&selected| selected != id);
             self.selection.push(id);

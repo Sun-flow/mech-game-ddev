@@ -602,7 +602,10 @@ fn one_pack(
         if build.planning() && tile.bought && response.secondary_clicked() {
             asked = Some(sale);
         }
-        if build.planning() && one.own && response.has_focus() {
+        // The key is the tile's only while the focus ring shows on it: a
+        // click that buys from a tile leaves the key with the selected
+        // packs (P56.4).
+        if build.planning() && one.own && response.has_focus() && focus::ring_shown(ui.ctx()) {
             state.sale_focus = Some((response.id, sale));
         }
         if response.contains_pointer() {
@@ -705,7 +708,7 @@ fn level_up(
     } else {
         None
     };
-    if build.planning() && response.has_focus() {
+    if build.planning() && focused {
         state.sale_focus = Some((response.id, Asked::TakeBack(one.pack.id)));
     }
     let taken_back = given_back.is_some() && response.secondary_clicked();
@@ -715,11 +718,14 @@ fn level_up(
         let gold = thousands(gold.into());
         let line = fill(&texts::TAKE_BACK_LEVEL, &[(NUMBER, &gold)]);
         // The line shows to the pointer, and to the keyboard focus as a
-        // tooltip does (R11.7).
-        let response = response.on_hover_text(&line);
-        if focused && !response.hovered() {
-            response.show_tooltip_text(&line);
-        }
+        // tooltip does (R11.7), above the button: under it stand the stats
+        // with the gains of a level, which the same hover shows (A171).
+        let mut tooltip = egui::Tooltip::for_widget(&response);
+        let open = focused || egui::Tooltip::should_show_tooltip(&response, true);
+        tooltip.popup = tooltip.popup.open(open).align(egui::RectAlign::TOP);
+        tooltip.show(|ui| {
+            ui.label(&line);
+        });
     }
     LevelUp {
         pressed,

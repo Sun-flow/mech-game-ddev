@@ -462,8 +462,8 @@ fn p56_1_locked_in_the_dot_stays_and_nothing_is_sold() {
     assert_eq!(harness.state().draft.plan().levels.len(), 1);
 }
 
-/// Planning and then locking in with the focus on a tile: `build.sell`
-/// sold from the tile before, and changes nothing after (P56.1).
+/// Locked in with the focus on a tile that has a level bought this build
+/// phase: `build.sell` changes nothing (P56.1).
 #[test]
 fn p56_1_build_sell_on_a_tile_changes_nothing_once_locked_in() {
     let mut harness = started(|driver| {
@@ -477,4 +477,53 @@ fn p56_1_build_sell_on_a_tile_changes_nothing_once_locked_in() {
     act(&mut harness, &[Action::BuildSell]);
     assert!(edits(&harness).is_empty());
     assert_eq!(plan_techs(&harness).len(), 1);
+}
+
+/// P56.4: a click on a tile buys and leaves the focus there without its
+/// ring, so `build.sell` right after is still the selected packs'.
+#[test]
+fn p56_4_build_sell_after_a_click_on_a_tile_sells_the_selected_packs() {
+    let mut harness = started(|driver| {
+        driver.match_state.players[0].gold = 2_000;
+        driver.place(UnitKind::Striker, 100, 300, false);
+    });
+    select(&mut harness, FIRST_NEW);
+    harness.get_by_label("High-Caliber I").click();
+    harness.run_ok();
+    assert_eq!(plan_techs(&harness).len(), 1);
+    act(&mut harness, &[Action::BuildSell]);
+    assert_eq!(
+        edits(&harness).last(),
+        Some(&DraftEdit::Sell {
+            packs: vec![FIRST_NEW]
+        })
+    );
+    assert_eq!(plan_techs(&harness).len(), 1);
+}
+
+/// `build.next_pack` and `build.sell` in one frame, with a tile focused:
+/// the sale is not the old box's tile's.
+#[test]
+fn a195_build_sell_after_a_step_to_another_pack_in_one_frame_sells_no_tech() {
+    let mut harness = started(|driver| {
+        driver.match_state.players[0].gold = 2_000;
+        driver.edit(buy_tech(UnitKind::Striker, Tech::HighCaliber));
+    });
+    select(&mut harness, STRIKERS);
+    focus_in_box(&mut harness, "High-Caliber II");
+    act(&mut harness, &[Action::BuildNextPack, Action::BuildSell]);
+    assert_eq!(plan_techs(&harness).len(), 1);
+}
+
+/// P56.2: `build.sell` with the focus on a faded tile sells from it.
+#[test]
+fn p56_2_build_sell_on_a_focused_faded_tile_sells_from_it() {
+    let mut harness = started(|driver| {
+        driver.match_state.players[0].gold = 400;
+        driver.edit(buy_tech(UnitKind::Striker, Tech::HighCaliber));
+    });
+    select(&mut harness, STRIKERS);
+    focus_in_box(&mut harness, "High-Caliber II");
+    act(&mut harness, &[Action::BuildSell]);
+    assert!(plan_techs(&harness).is_empty());
 }

@@ -403,7 +403,7 @@ fn gold_back_is_none_for_undo_and_nothing_for_an_edit_that_returns_no_gold() {
     assert_eq!(back(&state, &draft, &DraftEdit::Undo), None);
     // A buy takes gold; it gives none back.
     assert_eq!(back(&state, &draft, &buy(UnitKind::Sniper)), Some(0));
-    // The preview of a sale agrees with applying it.
+    // A sale with nothing to sell is refused in the preview too.
     let sale = sell_tech(UnitKind::Striker, Tech::HighCaliber);
     assert_eq!(
         check_edit(&state, PLAYER_0, draft.plan(), &sale),
