@@ -101,7 +101,7 @@ Made by `make_mockups_16.py`, which reuses `mocklib.py` and the pieces of `make_
 ## The reinforcement cards' screens (package 71)
 
 `SPECS.md` 20.10 adds the cards to the Build, Battle, Round result and Game over screens, the lobby and the Units guide.
-Made 2026-12-22; not yet reviewed by treemom, and no screen of the cards is built before she has.
+Made and redrawn on 2026-12-22.
 
 Unlike the images above, these are drawn over pictures of the game as built (`20-base/`, taken from version 0.6.1 with packages 54 to 60 merged), so only what the cards add is a drawing.
 The pictures are of a duel of Kestrel against the AI Anvil and of a free-for-all against three AIs; no other name is in them.
@@ -109,44 +109,37 @@ Card names, costs, first rounds and texts are read from the tables of section 20
 
 | Image | Spec section | State shown |
 | --- | --- | --- |
-| [20-build-offer.png](20-build-offer.png) | 20.10, The offer | Round 3 opens, the panel at the top of the field as 20.10 says; it covers the other player's packs |
-| [20-build-offer-b.png](20-build-offer-b.png) | 20.10, The offer | The other look: the panel at the foot of the field, where the camera's start leaves room under the deploy zone |
-| [20-build-offer-kind.png](20-build-offer-kind.png) | 20.10, The offer | Line Drop clicked: the line that asks for a tier 2 kind; the plan is still a skip |
-| [20-build-offer-kind-b.png](20-build-offer-kind-b.png) | 20.10, The offer | The same with the panel at the foot of the field |
+| [20-build-offer.png](20-build-offer.png) | 20.10, The offer | Round 3 opens, nothing chosen yet |
+| [20-build-offer-kind.png](20-build-offer-kind.png) | 20.10, The offer | Line Drop clicked: the line that asks for a tier 2 kind |
 | [20-build-offer-tech.png](20-build-offer-tech.png) | 20.10, The offer | Heavy Drop clicked: a kind chosen, a second line for its tech |
 | [20-build-offer-pack.png](20-build-offer-pack.png) | 20.10, The offer | Battlefield Promotion clicked: the packs that can be chosen, ringed on the field |
 | [20-build-drop.png](20-build-drop.png) | 20.10, Drops; Refund and Sell | The offer folded to its tab, a drop with its mark, Refund and Sell in the info box of a pack of this round |
 | [20-build-sell-move.png](20-build-sell-move.png) | 20.10, Refund and Sell; Moves; Held cards | A pack of an earlier round selected: Sell, stats after cards, the variant's tile; another pack moved, its old place dashed |
-| [20-build-beacon.png](20-build-beacon.png) | 20.10, Moves and beacons | A beacon being drawn: circle and bend set, the end under the pointer |
-| [20-battle-held.png](20-battle-held.png) | 20.10, Held cards | Tiles with two letters beside each name, one hovered |
-| [20-battle-held-b.png](20-battle-held-b.png) | 20.10, Held cards | The other look: tiles with an icon of the card's category |
+| [20-build-sell-mode.png](20-build-sell-mode.png) | 20.10, Refund and Sell | The Sell button over the field pressed: the gold each pack returns, the pointer on one |
+| [20-build-beacon.png](20-build-beacon.png) | 20.10, Moves and beacons | A beacon being drawn: circle and bend set, the end under the pointer, the band as wide as the circle |
+| [20-build-ffa.png](20-build-ffa.png) | 20.10, Held cards; 16.8 | Four players: the Reinforcements icon beside each name, one hovered, and the offer's tab beside the folded standings |
+| [20-battle-held.png](20-battle-held.png) | 20.10, Held cards | A duel: the tiles beside each name, one hovered |
 | [20-battle-ffa.png](20-battle-ffa.png) | 20.10, Held cards; 16.8 | Four players: the tiles in the standings list |
-| [20-result.png](20-result.png) | 20.10, Statistics | "cards N" in the Spent line, and the gold from cards beside it |
-| [20-game-over.png](20-game-over.png) | 20.10, Statistics | Cards as the fourth part of the Spending chart, dotted; the gold from cards and skips beside each name |
+| [20-result.png](20-result.png) | 20.10, Statistics | "reinforcements N" in the Spent line, and the gold from them beside it |
+| [20-game-over.png](20-game-over.png) | 20.10, Statistics | Reinforcements as the fourth part of the Spending chart, dotted; the gold from them beside each name |
 | [20-lobby.png](20-lobby.png) | 20.10, Lobby | The setting, last under "More settings" |
+| [20-lobby-list.png](20-lobby-list.png) | 10.3 | Terrain walls clicked: the list of its values |
 | [20-guide-cards.png](20-guide-cards.png) | 20.10, Units guide | The Cards page: the categories at the left, the cards of one at the right |
-| [20-look-sheet.png](20-look-sheet.png) | 20.10, 20.9 | Reference sheet, not a screen: a card of each category, a card's states, both looks of the tiles, the battle marks and the unit card |
+| [20-look-sheet.png](20-look-sheet.png) | 20.10, 20.9 | Reference sheet, not a screen: a card of each category, a card's states, the held tiles, the battle marks and the unit card |
 | [20-state-sheet.png](20-state-sheet.png) | 20.10 | Reference sheet, not a screen: the folded tab, the panel after Lock in, a card that cannot be paid, Refund and Sell in each case, a player with many cards |
 
-Drawn here and not in the spec, each for treemom to confirm:
+Details that only the images show, approved with them:
 
-- Skip carries the tick while no card is taken, and also while a card that asks for a choice waits for it; Gold then counts its 50.
 - The panel's own texts: "Take one card, or skip.", "Line Drop is taken once you choose a kind.", "Choose below" and "Taken" on a card, "Locked in", and what a tech does at the right of the line that asks for one.
 - A card about one kind whose name does not say so names the kind beside its category ("Variants · Rangers").
-- A choice of a pack names its effect at the pointer ("Strikers: level 1 to 2"), and a beacon counts the units in its circle ("4 units follow").
-- While a beacon is drawn, the hint line says what the next click does.
-- A top bar without room shows a player's newest eight cards behind a tile that counts the rest ("+4") and opens the whole list.
-- The variant's tile stands under the tech row with its name and the word "Card".
-- Two letters for every card's tile: the initials of a name of two words, or the first two letters, with nine given by hand so that no two cards share a pair; a card about one kind has the kind's shape before them.
 - A drop's label starts with an arrow onto a line, the icon of the category Unit drops.
-- The top bar shows "Move 0 / 1" beside "Sell 1 / 1" while the player has a move; a moved pack has the outline of a pack of this round, and its old place stays dashed, joined to it by a dotted line, until Lock in.
-- The packs a card can be given to have a dashed outline in the accent colour.
-- A held card opened from its tile says the round it was taken in.
-- In a match of more than two players the tiles are in the standings list, as the top bar has no room for them.
-- The guide's header becomes two buttons, "Units" and "Cards", and the list of categories counts the cards of each.
-- "From cards and skips: +N", for the round on the Round result (left out at 0) and for the match on Game over.
+- A moved pack has the outline of a pack of this round, and a dotted line joins it to its old place.
+- While a beacon is drawn, the hint line says what the next click does.
+- The variant's tile stands under the tech row with the category's icon, its name and the word "Card".
+- The guide's list of categories counts the cards of each.
 
-treemom reviewed them on 2026-12-22 ([decision note](../../decisions/2026-12-22-card-screens-review.md)).
+New since her review and not yet seen by treemom: `20-build-sell-mode.png`, `20-build-ffa.png`, `20-lobby-list.png`, and the band of `20-build-beacon.png`.
+She reviewed the rest on 2026-12-22 ([decision note](../../decisions/2026-12-22-card-screens-review.md)); the images are redrawn to her answers.
 
 Made by `make_mockups_20.py`, which reuses `mocklib.py`; its contrast check, of what is drawn over the pictures, is written to [contrast-20.md](contrast-20.md), and every pair passes.
 Run `python3 context/design/mockups/make_mockups_20.py`, then `node context/design/mockups/render_png.js 20-`.

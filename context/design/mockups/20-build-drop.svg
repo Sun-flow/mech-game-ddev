@@ -26,19 +26,22 @@
 <rect x="1289.92" y="12.5" width="15" height="15" fill="none" stroke="#E8ECF1" stroke-width="1"/>
 <rect x="1780.5" y="7.5" width="45" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <g transform="translate(1793 20) rotate(0)"><path d="M 0 -8 L 6.93 4 L -6.93 4 Z" fill="#56B4E9" fill-rule="evenodd"/><g clip-path="url(#m2)"><line x1="-12" y1="-10.62" x2="12" y2="-34.62" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="-4.97" x2="12" y2="-28.97" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="0.69" x2="12" y2="-23.31" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="6.34" x2="12" y2="-17.66" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="12" x2="12" y2="-12" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="17.66" x2="12" y2="-6.34" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="23.31" x2="12" y2="-0.69" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="28.97" x2="12" y2="4.97" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="34.62" x2="12" y2="10.62" stroke="#14171C" stroke-width="1.6"/><path d="M 0 -8 L 6.93 4 L -6.93 4 Z" fill="none" stroke="#56B4E9" stroke-width="2"/></g></g>
-<text x="1812" y="24.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">Sw</text>
+<path d="M 1806.68 20 L 1812 14.68 L 1817.32 20 M 1806.68 25.88 L 1812 20.56 L 1817.32 25.88" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="1829.5" y="7.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="1842" y="24.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">Dr</text>
+<path d="M 1842 13 L 1849 20 L 1842 27 L 1835 20 Z" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1842" cy="20" r="1.82" fill="#E8ECF1"/>
 <rect x="1445.7" y="7.5" width="45" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <g transform="translate(1458.2 20) rotate(0)"><path d="M 0 -8 L 4.4 0 L 0 8 L -4.4 0 Z" fill="#E69F00" fill-rule="evenodd"/></g>
-<text x="1477.2" y="24.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">Re</text>
+<path d="M 1471.88 20 L 1477.2 14.68 L 1482.52 20 M 1471.88 25.88 L 1477.2 20.56 L 1482.52 25.88" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="1494.7" y="7.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="1507.2" y="24.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">OV</text>
+<circle cx="1507.2" cy="15.8" r="2.38" fill="#E8ECF1"/>
+<circle cx="1502.72" cy="23.92" r="2.38" fill="#E8ECF1"/>
+<circle cx="1511.68" cy="23.92" r="2.38" fill="#E8ECF1"/>
 <rect x="1523.7" y="7.5" width="45" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <g transform="translate(1536.2 20) rotate(0)"><path d="M 0 -8 L 4.4 0 L 0 8 L -4.4 0 Z" fill="#E69F00" fill-rule="evenodd"/></g>
-<text x="1555.2" y="24.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">FB</text>
+<path d="M 1555.2 13.28 L 1559.68 20 A 5.04 5.04 0 1 1 1550.72 20 Z" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="1572.7" y="7.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="1585.2" y="24.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">LD</text>
+<path d="M 1585.2 13 L 1585.2 22.52 M 1581 18.6 L 1585.2 22.8 L 1589.4 18.6 M 1579.32 27 L 1591.08 27" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="290.5" y="48.5" width="374.33" height="33" fill="#1E232B" rx="6" stroke="#6B7686" stroke-width="1"/>
 <text x="302" y="70" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Reinforcements</text>
 <path d="M 410.14 66.15 L 415.08 70.7 L 423.14 60.95" fill="none" stroke="#7BD88F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -65,10 +68,13 @@
 <rect x="1764.5" y="803.5" width="135" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <text x="1832" y="821" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">Sell · 200</text>
 <svg x="1612" y="837" width="296" height="193" viewBox="1612 835 296 193"><image href="20-base/box-striker.png" x="0" y="0" width="1920" height="1080"/></svg>
+<rect x="1035.5" y="996.5" width="129" height="35" fill="#2A313B" rx="5" stroke="#6B7686" stroke-width="1"/>
+<text x="1070.05" y="1019" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Sell</text>
+<text x="1107.39" y="1019" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">1 / 1</text>
 <rect x="212" y="1040" width="1500" height="40" fill="#1E232B"/>
 <rect x="140.5" y="1044.5" width="71" height="31" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <text x="176" y="1066" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Rotate</text>
 <rect x="220.5" y="1044.5" width="75" height="31" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <text x="258" y="1066" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Refund</text>
-<text x="310" y="1065" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Click twice or drag: move · R: rotate · Z: refund · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom</text>
+<text x="310" y="1065" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Click twice or drag: move · R: rotate · Z: refund · X: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom</text>
 </svg>

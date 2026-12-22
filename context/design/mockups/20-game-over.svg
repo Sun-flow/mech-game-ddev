@@ -56,7 +56,7 @@
 <circle cx="1609.25" cy="303.5" r="1.2" fill="#E8ECF1"/>
 </g>
 <rect x="1587.25" y="291.5" width="19" height="11" fill="none" stroke="#E8ECF1" stroke-width="1"/>
-<text x="1614.75" y="302" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Cards</text>
+<text x="1614.75" y="302" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Reinforcements</text>
 <line x1="1316" y1="403" x2="1888" y2="403" stroke="#3A424E" stroke-width="1"/>
 <text x="1310" y="407" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="end">0</text>
 <line x1="1316" y1="373" x2="1888" y2="373" stroke="#3A424E" stroke-width="1"/>
@@ -66,7 +66,7 @@
 <rect x="1316" y="324" width="16" height="16" fill="#E69F00"/>
 <rect x="1316.5" y="324.5" width="15" height="15" fill="none" stroke="#E8ECF1" stroke-width="1"/>
 <text x="1340" y="338" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Kestrel</text>
-<text x="1408.11" y="337" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">From cards and skips: +0</text>
+<text x="1408.11" y="337" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">From reinforcements: +0</text>
 <rect x="1359" y="398.5" width="28" height="4.5" fill="#E8ECF1"/>
 <rect x="1473.5" y="392.5" width="28" height="10.5" fill="#E8ECF1"/>
 <rect x="1588" y="383.5" width="28" height="19.5" fill="#E8ECF1"/>
@@ -127,7 +127,7 @@
 <g clip-path="url(#m6)"><g transform="translate(1324 420)"><line x1="-12" y1="-10.62" x2="12" y2="-34.62" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="-4.97" x2="12" y2="-28.97" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="0.69" x2="12" y2="-23.31" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="6.34" x2="12" y2="-17.66" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="12" x2="12" y2="-12" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="17.66" x2="12" y2="-6.34" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="23.31" x2="12" y2="-0.69" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="28.97" x2="12" y2="4.97" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="34.62" x2="12" y2="10.62" stroke="#14171C" stroke-width="1.6"/></g><g transform="translate(1340 420)"><line x1="-12" y1="-10.62" x2="12" y2="-34.62" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="-4.97" x2="12" y2="-28.97" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="0.69" x2="12" y2="-23.31" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="6.34" x2="12" y2="-17.66" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="12" x2="12" y2="-12" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="17.66" x2="12" y2="-6.34" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="23.31" x2="12" y2="-0.69" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="28.97" x2="12" y2="4.97" stroke="#14171C" stroke-width="1.6"/><line x1="-12" y1="34.62" x2="12" y2="10.62" stroke="#14171C" stroke-width="1.6"/></g></g>
 <rect x="1316.5" y="412.5" width="15" height="15" fill="none" stroke="#E8ECF1" stroke-width="1"/>
 <text x="1340" y="426" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Anvil</text>
-<text x="1393.02" y="425" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">From cards and skips: +100</text>
+<text x="1393.02" y="425" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">From reinforcements: +100</text>
 <rect x="1359" y="486.5" width="28" height="4.5" fill="#E8ECF1"/>
 <text x="1373" y="511" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">1</text>
 <rect x="1473.5" y="480.5" width="28" height="10.5" fill="#E8ECF1"/>
@@ -195,5 +195,5 @@
 <text x="1831" y="511" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="middle">5</text>
 <rect x="1814" y="356.5" width="34" height="49.5" fill="none" rx="3" stroke="#FFD23F" stroke-width="2"/>
 <rect x="1264.5" y="520.5" width="624" height="25" fill="#1E232B"/>
-<text x="1888" y="538" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="end">Round 5 · Kestrel: units 2,400 (83%), techs 200 (7%), levels 0 (0%), cards 300 (10%)</text>
+<text x="1888" y="538" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="end">Round 5 · Kestrel: units 2,400 (83%), techs 200 (7%), levels 0 (0%), reinforcements 300 (10%)</text>
 </svg>

@@ -88,21 +88,6 @@ def card(name, kind=None, cost=None):
     return c
 
 
-# Letters given by hand where the rule of `code` would give two cards the same pair.
-LETTERS = {"Skirmish Drop": "Sk", "Recon Drop": "Rc", "Extra Deployment": "Xd", "Redeploy": "Rd", "Recycler": "Ry",
-           "Investment": "Iv", "War College": "Co", "Concussive Blows": "Cu", "Field Research": "Fs"}
-
-
-def code(c):
-    """The two letters of a card's tile: the initials of two words, or the first two letters."""
-    if c["name"] in LETTERS:
-        return LETTERS[c["name"]]
-    words = re.split(r"[ -]", c["name"])
-    return (words[0][0] + words[1][0]) if len(words) > 1 else words[0][:2]
-
-
-assert len({code(c) for c in CARDS.values()}) == len(CARDS), "two cards share their letters"
-
 # ------------------------------------------------------------------ pieces
 
 
@@ -137,7 +122,7 @@ def paragraph(S, x, y, s, size, width, fill=TEXT, lead=None):
 
 
 def category_icon(S, x, y, category, s=14, col=TEXT):
-    """One icon per category, in the text colour (look B of the tiles)."""
+    """One icon per category, in the text colour."""
     sw = 1.7
     P = lambda d: S.path(d, stroke=col, sw=sw, extra='stroke-linecap="round" stroke-linejoin="round"')  # noqa: E731
     a = lambda u, v: f"{f(x + u * s)} {f(y + v * s)}"  # noqa: E731
@@ -169,8 +154,8 @@ def tile_width(c):
     return 46 if c["kind"] else 26
 
 
-def held_tile(S, x, y, c, team=ME, hover=False, look="letters", h=26):
-    """A held card's tile: two letters, as a behaviour tech's tile has, and the kind's shape for a card about one kind."""
+def held_tile(S, x, y, c, team=ME, hover=False, h=26):
+    """A held card's tile: the icon of its category, after the kind's shape for a card about one kind."""
     w = tile_width(c)
     was = S.bg
     S.rect(x + .5, y + .5, w - 1, h - 1, RAISED, stroke=TEXT if hover else LINE, sw=1, rx=4)
@@ -178,17 +163,14 @@ def held_tile(S, x, y, c, team=ME, hover=False, look="letters", h=26):
     if c["kind"]:
         unit(S, x + 13, y + h / 2, c["kind"], team, 8)
         lx = x + 32
-    if look == "letters":
-        S.text(lx, y + h / 2 + 4.5, code(c), 13, TEXT, anchor="middle", bg=RAISED)
-    else:
-        category_icon(S, lx - 7, y + h / 2 - 7, c["category"])
+    category_icon(S, lx - 7, y + h / 2 - 7, c["category"])
     S.bg = was
     return w
 
 
-def held_row(S, x, y, cards, team=ME, look="letters", hover=None):
+def held_row(S, x, y, cards, team=ME, hover=None):
     for i, c in enumerate(cards):
-        x += held_tile(S, x, y, c, team, hover == i, look) + 3
+        x += held_tile(S, x, y, c, team, hover == i) + 3
     return x
 
 
@@ -240,7 +222,7 @@ def skip_card(S, x, y, w, h, chosen=False, focus=False):
 CARD_H = 128
 
 
-def offer_panel(S, cards, taken=None, faded=(), focus=None, ask=None, x=290, y=48, w=1620, note=None, skip=True, locked=False):
+def offer_panel(S, cards, taken=None, faded=(), focus=None, ask=None, x=290, y=48, w=1620, note=None, locked=False, skipped=False):
     """The offer: heading, four cards in a row, Skip; `ask` draws the line for a choice and gives its height."""
     ask_h = ask(S, None, None, None) if ask else 0
     h = 40 + CARD_H + 12 + ask_h
@@ -248,16 +230,16 @@ def offer_panel(S, cards, taken=None, faded=(), focus=None, ask=None, x=290, y=4
     S.bg = PANEL
     S.text(x + 12, y + 27, "Reinforcements", 22)
     S.text(x + 12 + text_width("Reinforcements", 22) + 14, y + 26, note or "Take one card, or skip.", 13, MUTED)
-    d = -7 if y < H / 2 else 7  # it folds towards the edge it stands at
+    d = -7
     S.path(f"M{f(x + w - 28)} {f(y + 20 - d / 2)} L{f(x + w - 21)} {f(y + 20 + d / 2)} L{f(x + w - 14)} {f(y + 20 - d / 2)}", stroke=TEXT, sw=2, extra='stroke-linecap="round" stroke-linejoin="round"')
-    sw = 130 if skip else 0
+    sw = 130
     cw = (w - 24 - sw - 4 * 10) / 4
     for i, c in enumerate(cards):
         cx = x + 12 + i * (cw + 10)
         card_face(S, cx, y + 40, cw, CARD_H, c, ("asking" if ask else "taken") if taken == i else "faded" if i in faded else "plain", focus == i)
     if locked:
         S.add('<g opacity="0.5">')
-    skip_card(S, x + w - 12 - sw, y + 40, sw, CARD_H, chosen=taken is None or ask is not None, focus=focus == "skip")
+    skip_card(S, x + w - 12 - sw, y + 40, sw, CARD_H, chosen=skipped, focus=focus == "skip")
     if locked:
         S.add("</g>")
     if ask:
@@ -281,7 +263,7 @@ def folded_tab(S, c, kind=None, x=290, y=48):
     S.bg = BG
 
 
-def top_bar(S, round_n, gold, packs, army, lp, held, sells=None, moves=None, beacon=None, look="letters", held_look="bar"):
+def top_bar(S, round_n, gold, packs, army, lp, held, sells=None, moves=None, beacon=None):
     """The Build screen's top bar with what the cards add: the sells and moves left, the Beacon button and the held cards."""
     S.rect(0, 0, W, 40, PANEL)
     S.bg = PANEL
@@ -306,11 +288,10 @@ def top_bar(S, round_n, gold, packs, army, lp, held, sells=None, moves=None, bea
     x = 1858
     spots = []
     for team, name, pts, cards in reversed(players):
-        if held_look == "bar":
-            x -= held_width(cards) + (4 if cards else 0)
-            spots.append((x, cards, team))
+        x -= held_width(cards) + (4 if cards else 0)
+        spots.append((x, cards, team))
         t = f"{name}  {pts} LP"
-        x -= text_width(name, 16) + 8 + text_width(f"{pts} LP", 16) + (8 if held_look == "bar" else 0)
+        x -= text_width(name, 16) + 8 + text_width(f"{pts} LP", 16) + 8
         S.text(x, 26, name, 16)
         S.text(x + text_width(name, 16) + 8, 26, f"{pts} LP", 16)
         x -= 24
@@ -320,13 +301,24 @@ def top_bar(S, round_n, gold, packs, army, lp, held, sells=None, moves=None, bea
     out = {}
     for sx, cards, team in spots:
         out[team] = sx
-        held_row(S, sx + 4, 7, cards, team, look)
+        held_row(S, sx + 4, 7, cards, team)
     S.bg = BG
     return out
 
 
-def hint(S, s, warn=False, live=False):
-    """The toolbar's hint line, and the Sell button renamed Refund."""
+def hud_sell(S, pressed=False, left="1 / 1"):
+    """The Sell button over the field, at the middle of its foot."""
+    x, y, w, h = 1035, 996, 130, 36
+    fill = BG if pressed else RAISED
+    S.rect(x + .5, y + .5, w - 1, h - 1, fill, stroke=TEXT if pressed else LINE, sw=2 if pressed else 1, rx=5)
+    tw = text_width("Sell", 16) + 10 + text_width(left, 13)
+    S.text(x + (w - tw) / 2, y + 23, "Sell", 16, bg=fill)
+    S.text(x + (w - tw) / 2 + text_width("Sell", 16) + 10, y + 23, left, 13, MUTED, bg=fill)
+
+
+def hint(S, s, warn=False, live=False, selling=False):
+    """The toolbar's hint line, the toolbar's Sell renamed Refund, and the Sell button over the field."""
+    hud_sell(S, selling)
     S.rect(212, 1040, 1500, 40, PANEL)
     S.bg = PANEL
     x = 220
@@ -343,7 +335,7 @@ def hint(S, s, warn=False, live=False):
     S.bg = BG
 
 
-HINT = "Click twice or drag: move \u00b7 R: rotate \u00b7 Z: refund \u00b7 G: grid \u00b7 Ctrl+Z: undo \u00b7 Right drag: pan \u00b7 Wheel: zoom"
+HINT = "Click twice or drag: move \u00b7 R: rotate \u00b7 Z: refund \u00b7 X: sell \u00b7 G: grid \u00b7 Ctrl+Z: undo \u00b7 Right drag: pan \u00b7 Wheel: zoom"
 
 # The picture's scale: the duel's 2,520 across fill 1,476 pixels.
 PX = 1476 / 2520
@@ -379,18 +371,13 @@ def range_circle(S, x, y, r):
 OFFER = [card("Improved", "Ranger"), card("Line Drop"), card("Supply Line"), card("Opening Volley")]
 
 
-def offer(at="top"):
-    b = at == "bottom"
-    S = Svg("20.10", "The offer on the Build screen" + (", at the bottom of the field" if b else ""),
-            "Round 3 opens: four cards, nothing taken, so the plan is a skip and Gold counts its 50")
+def offer():
+    S = Svg("20.10", "The offer on the Build screen", "Round 3 opens: four cards, nothing chosen yet; Gold gains the 50 of a skip once Skip is clicked")
     base(S, "build-r3")
-    top_bar(S, 3, "650", "0 / 3", "700", ("2,490", "3,000"), (HELD5[0][:1], HELD5[1][:1]), sells="1 / 1")
+    top_bar(S, 3, "600", "0 / 3", "700", ("2,490", "3,000"), (HELD5[0][:1], HELD5[1][:1]), sells="1 / 1")
     hint(S, HINT)
-    if b:
-        offer_panel(S, OFFER, y=1040 - 188, x=290, w=1310)
-    else:
-        offer_panel(S, OFFER)
-    return "20-build-offer" + ("-b" if b else ""), S
+    offer_panel(S, OFFER)
+    return "20-build-offer", S
 
 
 def kinds_line(kinds, chosen=None, label="Choose a tier 2 kind", focus=None):
@@ -411,14 +398,13 @@ def kinds_line(kinds, chosen=None, label="Choose a tier 2 kind", focus=None):
     return draw
 
 
-def offer_kind(b=False):
-    S = Svg("20.10", "A card that asks for a kind" + (", at the foot of the field" if b else ""), "Line Drop clicked: the line under the row asks for a tier 2 kind; until one is chosen the plan is still a skip")
+def offer_kind():
+    S = Svg("20.10", "A card that asks for a kind", "Line Drop clicked: the line under the row asks for a tier 2 kind; until one is chosen nothing is taken")
     base(S, "build-r3")
-    top_bar(S, 3, "650", "0 / 3", "700", ("2,490", "3,000"), (HELD5[0][:1], HELD5[1][:1]), sells="1 / 1")
+    top_bar(S, 3, "600", "0 / 3", "700", ("2,490", "3,000"), (HELD5[0][:1], HELD5[1][:1]), sells="1 / 1")
     hint(S, HINT)
-    place = {"x": 290, "y": 1040 - 238, "w": 1310} if b else {}
-    offer_panel(S, OFFER, taken=1, ask=kinds_line(TIER2, focus=4), note="Line Drop is taken once you choose a kind.", **place)
-    return "20-build-offer-kind" + ("-b" if b else ""), S
+    offer_panel(S, OFFER, taken=1, ask=kinds_line(TIER2, focus=4), note="Line Drop is taken once you choose a kind.")
+    return "20-build-offer-kind", S
 
 
 TECHS_ARTILLERY = [("Armour", "Armour"), ("Splash", "Splash radius"), ("Hardened Frame", "HP"), ("Overdrive", "Move speed"), ("Blast Radius", "Br"), ("Slow Shells", "Ss")]
@@ -444,7 +430,7 @@ def tech_line(S, x, y, w):
 
 # The duel's story, so that gold and offers add up. Kestrel: Reinforced Rangers (round 2, free), Opening Volley (3, free),
 # Frost Bolts (4, 100), and in round 5 whichever card the image shows. Anvil: Swift Strikers (2, free), a skip, Drill (4, free), a skip.
-# While no card is taken the plan is a skip, so Gold counts its 50 (R20.10).
+# Gold counts the 50 of a skip only once Skip is clicked (R20.8).
 HELD5 = ([card("Reinforced", "Ranger"), card("Opening Volley"), card("Frost Bolts")], [card("Swift", "Striker"), card("Drill")])
 LP5 = ("1,158", "3,000")
 OFFER5 = [card("Heavy Drop"), card("Mobile Command"), card("Command Beacon"), card("Line Drop")]
@@ -453,7 +439,7 @@ OFFER5 = [card("Heavy Drop"), card("Mobile Command"), card("Command Beacon"), ca
 def offer_tech():
     S = Svg("20.10", "A card that asks for a kind and a tech", "Heavy Drop clicked, Artillery chosen: a second line asks for its tech, each named, the focused one with its text")
     base(S, "build-r5")
-    top_bar(S, 5, "1,150", "0 / 3", "1,900", LP5, HELD5, sells="1 / 1")
+    top_bar(S, 5, "1,100", "0 / 3", "1,900", LP5, HELD5, sells="1 / 1")
     hint(S, HINT)
     offer_panel(S, OFFER5, taken=0, ask=tech_line, note="Heavy Drop is taken once you choose a kind and a tech.")
     return "20-build-offer-tech", S
@@ -467,7 +453,7 @@ def offer_pack():
     S = Svg("20.10", "A card that asks for a pack", "Battlefield Promotion clicked: the packs that can be chosen are ringed on the field, the pointer on one of them")
     base(S, "build-r4")
     cards = [card("Drill"), card("Battlefield Promotion"), card("Frost Bolts"), card("Salvage Rights")]
-    top_bar(S, 4, "850", "0 / 3", "1,300", ("1,970", "3,000"), (HELD5[0][:2], HELD5[1][:1]), sells="1 / 1")
+    top_bar(S, 4, "800", "0 / 3", "1,300", ("1,970", "3,000"), (HELD5[0][:2], HELD5[1][:1]), sells="1 / 1")
 
     def ask(S, x, y, w):
         if x is None:
@@ -564,7 +550,7 @@ def sell_and_move():
     S.rect(BX + 50, ty - 40, 245, 36, PANEL, opacity=0.5)
     S.rect(8, 894, 264, 104, PANEL, opacity=0.5)
     S.rect(BX + 10.5, ty + .5, 33, 33, RAISED, stroke=GOOD, rx=4)
-    S.text(BX + 27, ty + 22, "FB", 13, anchor="middle", bg=RAISED)
+    category_icon(S, BX + 19, ty + 9, "Variants", 16)
     S.text(BX + 52, ty + 14, "Frost Bolts", 13, bg=PANEL)
     S.text(BX + 52, ty + 29, "Card", 13, MUTED, bg=PANEL)
     stat_over(S, BX + 28, y + 106 + 6 + 36, "935", "850")
@@ -581,8 +567,40 @@ def sell_and_move():
     return "20-build-sell-move", S
 
 
+PAID_R5 = [("Rangers", 1000, 620, 200), ("Rangers", 880, 650, 200), ("Bruisers", 960, 440, 200), ("Strikers", 1220, 610, 200), ("Sentinels", 1060, 385, 200),
+           ("Chaff", 1100, 420, 100), ("Berserkers", 1290, 430, 200), ("Dragoons", 800, 440, 200), ("Chaff", 1200, 400, 100), ("Artillery", 1120, 710, 300)]
+
+
+def sell_mode():
+    S = Svg("20.10", "Sell pressed over the field", "Every pack of the player's shows the gold a sell returns; a click on one sells it; the pointer on the Bruisers")
+    base(S, "build-r5")
+    top_bar(S, 5, "1,100", "0 / 3", "1,900", LP5, HELD5, sells="1 / 1")
+    S.rect(290.5, 48.5, 258, 33, PANEL, stroke=LINE, rx=6)
+    S.bg = PANEL
+    S.text(302, 70, "Reinforcements", 13, MUTED)
+    S.text(406, 71, "Choose a card", 16)
+    S.path("M522 62 L 529 69 L 536 62", stroke=TEXT, sw=2)
+    S.bg = BG
+    for name, x, y, paid in PAID_R5:
+        hot = name == "Bruisers"
+        if hot:
+            S.rect(x - 34, y - 32, 68, 50, ACCENT, opacity=0.25, rx=4)
+            S.rect(x - 34, y - 32, 68, 50, "none", stroke=ACCENT, sw=3, rx=4)
+        cx, cy = x, y - 44
+        if (name, x) == ("Sentinels", 1060):  # two packs close together: the values stand beside their names
+            cx, cy = x - 50, y - 22
+        elif (name, x) == ("Chaff", 1100):
+            cx, cy = x + 42, y - 20
+        tw = text_width(str(paid), 16) + 12
+        S.rect(cx - tw / 2, cy - 11, tw, 22, PANEL, stroke=TEXT if hot else LINE, rx=4)
+        S.text(cx, cy + 6, str(paid), 16, anchor="middle", bg=PANEL)
+    pointer(S, 968, 448)
+    hint(S, "Sell: click a pack to sell it for the gold above it \u00b7 Esc or X: stop", selling=True)
+    return "20-build-sell-mode", S
+
+
 def beacon():
-    S = Svg("20.10", "Drawing a beacon", "Command Beacon held: Beacon pressed, the circle and the bend set, the end following the pointer; units that start inside the circle are ringed")
+    S = Svg("20.10", "Drawing a beacon", "Command Beacon held: Beacon pressed, the circle and the bend set, the end following the pointer; the band shows how wide the units walk; units that start inside the circle are ringed")
     base(S, "build-r5")
     held = (HELD5[0] + [card("Command Beacon")], HELD5[1])
     top_bar(S, 5, "900", "0 / 3", "1,900", LP5, held, sells="1 / 1", beacon="pressed")
@@ -592,6 +610,8 @@ def beacon():
     c, b, e = (800, 440), (520, 262), (770, 130)
     r = 80 * PX
     col = TEAMS[ME][1]
+    band = f"M{f(c[0])} {f(c[1])} L{f(b[0])} {f(b[1])} L{f(e[0])} {f(e[1])}"
+    S.path(band, stroke=col, sw=2 * r, extra='opacity="0.16" stroke-linecap="round" stroke-linejoin="round"')
     S.circle(*c, r, col + "26", None)
     S.circle(*c, r, "none", TEXT, 4)
     S.circle(*c, r, "none", col, 2.5)
@@ -628,7 +648,7 @@ def big_card(S, x, y, c, w=300, note=None, team=ME):
     return h
 
 
-def play_bar(S, round_n, clock, lp, held, look="letters", hover=None):
+def play_bar(S, round_n, clock, lp, held, hover=None):
     """The Battle and Result top bar with the held cards."""
     S.rect(0, 0, W, 40, PANEL)
     S.bg = PANEL
@@ -640,7 +660,7 @@ def play_bar(S, round_n, clock, lp, held, look="letters", hover=None):
     for team, name, pts, cards in reversed([(ME, ME_NAME, lp[0], held[0]), (FOE, FOE_NAME, lp[1], held[1])]):
         x -= held_width(cards)
         at[team] = x
-        held_row(S, x, 7, cards, team, look, hover[1] if hover and hover[0] == team else None)
+        held_row(S, x, 7, cards, team, hover[1] if hover and hover[0] == team else None)
         x -= 12 + text_width(f"{pts} LP", 16)
         S.text(x, 26, f"{pts} LP", 16)
         x -= 8 + text_width(name, 16)
@@ -655,15 +675,15 @@ def play_bar(S, round_n, clock, lp, held, look="letters", hover=None):
 BATTLE_HELD = (HELD5[0] + [card("Command Beacon")], HELD5[1])
 
 
-def battle(b=False):
-    S = Svg("20.10", "Held cards on the Battle screen" + (", with category icons" if b else ""),
+def battle():
+    S = Svg("20.10", "Held cards on the Battle screen",
             "A tile hovered: its card opens under it")
     base(S, "battle-r5")
-    at = play_bar(S, 5, BATTLE_CLOCK, LP5, BATTLE_HELD, "icons" if b else "letters", hover=(ME, 2))
+    at = play_bar(S, 5, BATTLE_CLOCK, LP5, BATTLE_HELD, hover=(ME, 2))
     x = at[ME] + 46 + 3 + 29
     pointer(S, x + 22, 24)
     big_card(S, x - 20, 48, BATTLE_HELD[0][2], note="Taken in round 4")
-    return "20-battle-held" + ("-b" if b else ""), S
+    return "20-battle-held", S
 
 
 BATTLE_CLOCK = "1:26"
@@ -674,9 +694,9 @@ def result():
     base(S, "result-r5")
     play_bar(S, 5, "1:18", ("-284", "3,000"), BATTLE_HELD)
     S.bg = PANEL
-    for y, spent, income in ((459, "Spent: units 500 \u00b7 techs 200 \u00b7 levels 0 \u00b7 cards 200", ""),
-                             (531, "Spent: units 600 \u00b7 techs 0 \u00b7 levels 400 \u00b7 cards 0", "From cards and skips: +50")):
-        S.rect(650, y - 10, 500, 22, PANEL)
+    for y, spent, income in ((459, "Spent: units 500 \u00b7 techs 200 \u00b7 levels 0 \u00b7 reinforcements 200", ""),
+                             (531, "Spent: units 600 \u00b7 techs 0 \u00b7 levels 400 \u00b7 reinforcements 0", "From reinforcements: +50")):
+        S.rect(650, y - 10, 600, 22, PANEL)
         S.text(656, y + 4, spent, 13, MUTED)
         S.text(656 + text_width(spent, 13) + 22, y + 4, income, 13, MUTED)
     S.bg = BG
@@ -722,7 +742,7 @@ SPEND = {  # sums up to each round: units, techs, levels, cards
     ME: [(300, 0, 0, 0), (700, 0, 0, 0), (1300, 0, 0, 0), (1900, 0, 0, 100), (2400, 200, 0, 300)],
     FOE: [(300, 0, 0, 0), (700, 0, 0, 0), (1200, 0, 0, 0), (1700, 400, 0, 0), (2300, 400, 400, 0)],
 }
-INCOME = {ME: "From cards and skips: +0", FOE: "From cards and skips: +100"}
+INCOME = {ME: "From reinforcements: +0", FOE: "From reinforcements: +100"}
 
 
 def game_over():
@@ -733,7 +753,7 @@ def game_over():
     S.bg = PANEL
     S.text(x0, 303, "Spending", 16)
     lx = 1347
-    for i, n in enumerate(["Units", "Techs", "Levels", "Cards"]):
+    for i, n in enumerate(["Units", "Techs", "Levels", "Reinforcements"]):
         parts = [0, 0, 0, 0]
         parts[i] = 12
         stacked(S, lx, 303, 20, parts, 1)
@@ -754,7 +774,7 @@ def game_over():
                 S.text(1373 + i * 114.5, base_y + 20, str(i + 1), 13, MUTED, anchor="middle")
     top = 403 - sum(SPEND[ME][4]) * scale  # the hovered bar and its text
     S.rect(1359 + 4 * 114.5 - 3, top - 3, 34, 403 - top + 6, "none", stroke=FOCUS, sw=2, rx=3)
-    s = "Round 5 \u00b7 Kestrel: units 2,400 (83%), techs 200 (7%), levels 0 (0%), cards 300 (10%)"
+    s = "Round 5 \u00b7 Kestrel: units 2,400 (83%), techs 200 (7%), levels 0 (0%), reinforcements 300 (10%)"
     S.rect(x0 + .5, 520.5, w, 25, PANEL)
     S.text(x0 + w, 538, s, 13, anchor="end")
     S.bg = BG
@@ -779,6 +799,26 @@ def lobby():
     focus_ring(S, 625, 830, 360, 32)
     S.bg = BG
     return "20-lobby", S
+
+
+WALLS = ["Off", "Random", "Centre block", "Two pillars", "Three blocks", "Offset pair", "Two bars"]
+
+
+def lobby_list():
+    S = Svg("10.3", "A setting's list of values", "Terrain walls clicked: every value in a list under the bar, the current one marked, the pointer on another")
+    base(S, "lobby")
+    x, y, w = 607, 290, 360
+    S.rect(x + .5, y + .5, w - 1, 8 + 34 * len(WALLS), PANEL, stroke=LINE, rx=5)
+    for i, name in enumerate(WALLS):
+        yy = y + 4 + i * 34
+        if i == 4:
+            S.rect(x + 4, yy, w - 8, 34, RAISED, rx=4)
+        if name == "Two pillars":
+            icon_check(S, x + 16, yy + 10, 14, GOOD)
+        S.text(x + 42, yy + 22, name, 16, bg=RAISED if i == 4 else PANEL)
+    pointer(S, x + 200, y + 4 + 4 * 34 + 16)
+    focus_ring(S, 607, 254, 360, 32)
+    return "20-lobby-list", S
 
 
 GX, GY, GW = 920, -2, 984
@@ -857,7 +897,7 @@ def standings_ffa():
     S.bg = PANEL
     S.path(f"M{f(x + 14)} {f(y + 18)} L{f(x + 20)} {f(y + 24)} L{f(x + 26)} {f(y + 18)}", stroke=TEXT, sw=2)
     S.text(x + 36, y + 27, "Standings", 16)
-    S.text(x + 330, y + 26, "Cards", 13, MUTED)
+    S.text(x + 330, y + 26, "Reinforcements", 13, MUTED)
     for i, (team, name, cards) in enumerate(FFA_PLAYERS):
         yy = y + 44 + i * 36
         swatch(S, x + 14, yy + 6, team, 16)
@@ -884,7 +924,9 @@ def ffa_bar(S):
     x = 1905 - text_width("of 3,000", 13)
     S.text(x, 25, "of 3,000", 13, MUTED)
     for team, name in ((4, "Cinder"), (3, "Bastion"), (2, "Anvil"), (1, "Kestrel")):
-        x -= 26 + text_width(FFA_POINTS[team], 16)
+        x -= 24 + 46
+        reinforcements_icon(S, x, 7, next(len(c) for t, _n, c in FFA_PLAYERS if t == team))
+        x -= 10 + text_width(FFA_POINTS[team], 16)
         S.text(x, 26, FFA_POINTS[team], 16)
         x -= 8 + text_width(name, 16)
         S.text(x, 26, name, 16)
@@ -893,11 +935,85 @@ def ffa_bar(S):
     S.bg = BG
 
 
+def reinforcements_icon(S, x, y, n, hot=False):
+    """The icon beside a player's name: two cards, and how many the player holds."""
+    S.rect(x + .5, y + .5, 45, 25, RAISED, stroke=TEXT if hot else LINE, rx=4)
+    S.rect(x + 12.5, y + 5.5, 10, 13, RAISED, stroke=TEXT, sw=1.4, rx=1.5)
+    S.rect(x + 7.5, y + 8.5, 10, 13, RAISED, stroke=TEXT, sw=1.4, rx=1.5)
+    S.text(x + 34, y + 18, str(n), 13, anchor="middle", bg=RAISED)
+
+
+def card_list(S, x, y, team, name, cards, first=2, w=440):
+    """What the icon and the "+N" tile open: every card a player holds, with its text."""
+    rows = [(c, wrap(c["text"], 13, w - 88)) for c in cards]
+    h = 44 + sum(34 + 17 * len(lines) for _c, lines in rows) + 6
+    S.rect(x + .5, y + .5, w, h, PANEL, stroke=LINE, rx=5)
+    S.bg = PANEL
+    swatch(S, x + 14, y + 14, team, 16)
+    S.text(x + 38, y + 28, name, 16)
+    S.text(x + 38 + text_width(name, 16) + 10, y + 27, "Reinforcements", 13, MUTED)
+    yy = y + 44
+    for i, (c, lines) in enumerate(rows):
+        held_tile(S, x + 60 - tile_width(c), yy + 2, c, team)
+        S.bg = PANEL
+        S.text(x + 72, yy + 16, c["title"], 16)
+        S.text(x + 72 + text_width(c["title"], 16) + 12, yy + 15, f"round {first + i}", 13, MUTED)
+        S.text(x + w - 14, yy + 16, c["cost"], 16, anchor="end")
+        for k, ln in enumerate(lines):
+            S.text(x + 72, yy + 34 + k * 17, ln, 13)
+        yy += 34 + 17 * len(lines)
+    S.bg = BG
+
+
+def build_ffa():
+    S = Svg("20.10", "Every player's reinforcements on the Build screen", "Free-for-all, round 5: an icon beside each player in the top bar; the one of Anvil hovered, which lists the cards with their texts")
+    base(S, "build-ffa")
+    S.rect(0, 0, 1864, 40, PANEL)
+    S.bg = PANEL
+    S.text(16, 26, "Round 5", 16)
+    x = 99
+    for label, value in (("Gold", "1,100"), ("Packs", "0 / 3"), ("Army value", "1,900"), ("Sell", "1 / 1")):
+        S.text(x, 25, label, 13, MUTED)
+        x += text_width(label, 13) + 8
+        S.text(x, 26, value, 16)
+        x += text_width(value, 16) + 24
+    held = {team: cards[:3] for team, _n, cards in FFA_PLAYERS}
+    held[3] = held[3][:2]
+    x = 1857 - text_width("of 3,000", 13)
+    S.text(x, 25, "of 3,000", 13, MUTED)
+    spot = 0
+    for team, name, pts in ((4, "Cinder", "640"), (3, "Bastion", "410"), (2, "Anvil", "980"), (1, "Kestrel", "720")):
+        x -= 24 + 46
+        reinforcements_icon(S, x, 7, len(held[team]), team == 2)
+        spot = x if team == 2 else spot
+        x -= 10 + text_width(pts, 16)
+        S.text(x, 26, pts, 16)
+        x -= 8 + text_width(name, 16)
+        S.text(x, 26, name, 16)
+        x -= 24
+        swatch(S, x, 12, team, 16)
+    global PX
+    was, PX = PX, 1476 / 2880
+    for name, kind, n, px, py in (("Artillery", "Artillery", 2, 1100, 940), ("Dragoons", "Dragoon", 4, 860, 740), ("Shields", "Shield", 2, 1100, 800),
+                                  ("Sentinels", "Sentinel", 2, 1200, 720), ("Strikers", "Striker", 3, 940, 860)):
+        field_pack(S, name, kind, n, px, py, name)
+    PX = was
+    S.rect(640.5, 56.5, 258, 33, PANEL, stroke=LINE, rx=6)
+    S.bg = PANEL
+    S.text(652, 78, "Reinforcements", 13, MUTED)
+    S.text(756, 79, "Choose a card", 16)
+    S.path("M872 70 L 879 77 L 886 70", stroke=TEXT, sw=2)
+    hint(S, HINT)
+    card_list(S, spot - 200, 48, 2, "Anvil", held[2])
+    pointer(S, spot + 24, 22)
+    return "20-build-ffa", S
+
+
 # ------------------------------------------------------------------ look sheet
 
 
 def look_sheet():
-    S = Svg("20.10", "Look sheet: cards, tiles and marks", "Reference sheet, not a screen: a card of each category, the two looks of the held tiles, and the marks of section 20.9")
+    S = Svg("20.10", "Look sheet: cards, tiles and marks", "Reference sheet, not a screen: a card of each category, the held tiles, and the marks of section 20.9")
     S.rect(0, 0, W, H, PANEL)
     S.bg = PANEL
     S.text(40, 48, "One card of each category", 22)
@@ -910,15 +1026,13 @@ def look_sheet():
         card_face(S, 40 + i * 375, y + 18, 360, CARD_H, card("Supply Line"), st)
         S.text(40 + i * 375, y + 18 + CARD_H + 20, label, 13, MUTED)
     skip_card(S, 40 + 3 * 375, y + 18, 130, CARD_H, chosen=True)
-    S.text(40 + 3 * 375, y + 18 + CARD_H + 20, "Skip is what stands until a card is taken", 13, MUTED)
+    S.text(40 + 3 * 375, y + 18 + CARD_H + 20, "Skip, once clicked", 13, MUTED)
     y = 620
     S.text(40, y, "Held tiles", 22)
     row = [card("Reinforced", "Ranger"), card("Supply Line"), card("Interest"), card("Frost Bolts"), card("Munitions"), card("Redeploy"), card("Wild Drop"), card("War College")]
-    for j, (look, label) in enumerate((("letters", "A: two letters of the card's name"), ("icons", "B: an icon of the card's category"))):
-        yy = y + 22 + j * 46
-        held_row(S, 40, yy, row, ME, look)
-        S.text(330, yy + 18, label + "; a card about one kind shows the kind's shape before it", 16)
-    S.text(980, y, "Category icons (look B, and the guide's list)", 22)
+    held_row(S, 40, y + 22, row, ME)
+    S.text(330, y + 40, "The icon of the card's category, after the kind's shape for a card about one kind", 16)
+    S.text(980, y, "Category icons", 22)
     for i, c in enumerate(CATEGORIES):
         category_icon(S, 980 + (i % 4) * 220, y + 26 + (i // 4) * 40, c, 18)
         S.text(1008 + (i % 4) * 220, y + 41 + (i // 4) * 40, c, 16)
@@ -978,7 +1092,14 @@ def states():
     S.text(696, 85, "Skip \u00b7 +50", 16)
     S.path("M796 76 L 803 83 L 810 76", stroke=TEXT, sw=2)
     S.bg = GROUND
-    S.text(840, 85, "nothing is taken", 13, MUTED)
+    S.text(840, 85, "Skip was clicked", 13, MUTED)
+    S.rect(1000.5, 62.5, 258, 33, PANEL, stroke=LINE, rx=6)
+    S.bg = PANEL
+    S.text(1012, 84, "Reinforcements", 13, MUTED)
+    S.text(1116, 85, "Choose a card", 16)
+    S.path("M1232 76 L 1239 83 L 1246 76", stroke=TEXT, sw=2)
+    S.bg = GROUND
+    S.text(1276, 85, "nothing is chosen", 13, MUTED)
 
     head(40, 144, "The panel after Lock in", "What was chosen stays marked; nothing can be changed, and a click says \"Locked in\" in the hint line.")
     offer_panel(S, OFFER5, taken=1, faded=(0, 2, 3), x=40, y=182, w=1620, note="Locked in", locked=True)
@@ -1013,7 +1134,7 @@ def states():
     S.rect(1400.5, 546.5, 330, 30, PANEL, stroke=LINE, rx=5)
     S.text(1412, 566, "Right click to refund the level: +200 gold", 13)
 
-    head(40, 640, "Many held cards", "The duel's top bar shows a player's newest eight; the tile before them counts the rest and opens the whole list.")
+    head(40, 640, "Many held cards", "The duel's top bar shows a player's newest eight; the tile before them counts the rest and opens the list of all of them, with their texts.")
     many = [card("Frost Bolts"), card("Mobile Command"), card("Munitions"), card("Interest"), card("Rapid", "Striker"), card("War College"), card("Line Drop"), card("Combined Arms")]
     S.rect(40, 678, 900, 40, PANEL)
     S.bg = PANEL
@@ -1022,19 +1143,12 @@ def states():
     S.rect(214.5, 685.5, 33, 25, RAISED, stroke=TEXT, rx=4)
     S.text(231, 703, "+4", 13, anchor="middle", bg=RAISED)
     held_row(S, 251, 685, many)
-    S.rect(214.5, 726.5, 420, 158, PANEL, stroke=LINE, rx=5)
-    for i, (n, c) in enumerate([(2, card("Reinforced", "Ranger")), (3, card("Opening Volley")), (4, card("Extra Deployment")), (5, card("Supply Line"))]):
-        yy = 734 + i * 36
-        held_tile(S, 226, yy + 3, c)
-        S.bg = PANEL
-        S.text(284, yy + 21, c["title"], 16)
-        S.text(622, yy + 20, f"round {n}", 13, MUTED, anchor="end")
     S.bg = BG
     return "20-state-sheet", S
 
 
-SCREENS = [offer, lambda: offer("bottom"), offer_kind, lambda: offer_kind(True), offer_tech, offer_pack, drop, sell_and_move, beacon,
-           battle, lambda: battle(True), standings_ffa, result, game_over, lobby, guide, look_sheet, states]
+SCREENS = [offer, offer_kind, offer_tech, offer_pack, drop, sell_and_move, sell_mode, beacon, build_ffa,
+           battle, standings_ffa, result, game_over, lobby, lobby_list, guide, look_sheet, states]
 
 
 def main():

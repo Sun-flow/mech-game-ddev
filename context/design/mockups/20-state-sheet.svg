@@ -16,7 +16,12 @@
 <path d="M 676 80.15 L 680.94 84.7 L 689 74.95" fill="none" stroke="#7BD88F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="696" y="85" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Skip · +50</text>
 <path d="M 796 76 L 803 83 L 810 76" fill="none" stroke="#E8ECF1" stroke-width="2" />
-<text x="840" y="85" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">nothing is taken</text>
+<text x="840" y="85" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Skip was clicked</text>
+<rect x="1000.5" y="62.5" width="258" height="33" fill="#1E232B" rx="6" stroke="#6B7686" stroke-width="1"/>
+<text x="1012" y="84" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">Reinforcements</text>
+<text x="1116" y="85" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Choose a card</text>
+<path d="M 1232 76 L 1239 83 L 1246 76" fill="none" stroke="#E8ECF1" stroke-width="2" />
+<text x="1276" y="85" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">nothing is chosen</text>
 <text x="40" y="144" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="22" fill="#E8ECF1">The panel after Lock in</text>
 <text x="40" y="166" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">What was chosen stays marked; nothing can be changed, and a click says "Locked in" in the hint line.</text>
 <rect x="40.5" y="182.5" width="1619" height="179" fill="#1E232B" rx="6" stroke="#6B7686" stroke-width="1"/>
@@ -99,7 +104,7 @@
 <rect x="1400.5" y="546.5" width="330" height="30" fill="#1E232B" rx="5" stroke="#6B7686" stroke-width="1"/>
 <text x="1412" y="566" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1">Right click to refund the level: +200 gold</text>
 <text x="40" y="640" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="22" fill="#E8ECF1">Many held cards</text>
-<text x="40" y="662" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">The duel's top bar shows a player's newest eight; the tile before them counts the rest and opens the whole list.</text>
+<text x="40" y="662" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">The duel's top bar shows a player's newest eight; the tile before them counts the rest and opens the list of all of them, with their texts.</text>
 <rect x="40" y="678" width="900" height="40" fill="#1E232B"/>
 <rect x="52" y="690" width="16" height="16" fill="#E69F00"/>
 <rect x="52.5" y="690.5" width="15" height="15" fill="none" stroke="#E8ECF1" stroke-width="1"/>
@@ -108,38 +113,26 @@
 <text x="231" y="703" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">+4</text>
 <rect x="251.5" y="685.5" width="45" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <g transform="translate(264 698) rotate(0)"><path d="M 0 -8 L 4.4 0 L 0 8 L -4.4 0 Z" fill="#E69F00" fill-rule="evenodd"/></g>
-<text x="283" y="702.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">FB</text>
+<path d="M 283 691.28 L 287.48 698 A 5.04 5.04 0 1 1 278.52 698 Z" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="300.5" y="685.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="313" y="702.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">MC</text>
+<path d="M 308.8 705 L 308.8 691.56 L 318.6 694.92 L 308.8 698.7" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="329.5" y="685.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="342" y="702.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">Mu</text>
+<circle cx="342" cy="693.8" r="2.38" fill="#E8ECF1"/>
+<circle cx="337.52" cy="701.92" r="2.38" fill="#E8ECF1"/>
+<circle cx="346.48" cy="701.92" r="2.38" fill="#E8ECF1"/>
 <rect x="358.5" y="685.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="371" y="702.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">In</text>
+<circle cx="371" cy="698" r="6.44" fill="none" stroke="#E8ECF1" stroke-width="1.7"/>
+<path d="M 371 694.92 L 371 701.08" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="387.5" y="685.5" width="45" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <g transform="translate(400 698) rotate(0)"><path d="M 0 -8 L 6.93 4 L -6.93 4 Z" fill="#E69F00" fill-rule="evenodd"/></g>
-<text x="419" y="702.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">Ra</text>
+<path d="M 413.68 698 L 419 692.68 L 424.32 698 M 413.68 703.88 L 419 698.56 L 424.32 703.88" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="436.5" y="685.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="449" y="702.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">Co</text>
+<path d="M 449 691 L 456 698 L 449 705 L 442 698 Z" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="449" cy="698" r="1.82" fill="#E8ECF1"/>
 <rect x="465.5" y="685.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="478" y="702.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">LD</text>
+<path d="M 478 691 L 478 700.52 M 473.8 696.6 L 478 700.8 L 482.2 696.6 M 472.12 705 L 483.88 705" fill="none" stroke="#E8ECF1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="494.5" y="685.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="507" y="702.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">CA</text>
-<rect x="214.5" y="726.5" width="420" height="158" fill="#1E232B" rx="5" stroke="#6B7686" stroke-width="1"/>
-<rect x="226.5" y="737.5" width="45" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<g transform="translate(239 750) rotate(0)"><path d="M 0 -8 L 4.4 0 L 0 8 L -4.4 0 Z" fill="#E69F00" fill-rule="evenodd"/></g>
-<text x="258" y="754.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">Re</text>
-<text x="284" y="755" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Reinforced Rangers</text>
-<text x="622" y="754" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="end">round 2</text>
-<rect x="226.5" y="773.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="239" y="790.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">OV</text>
-<text x="284" y="791" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Opening Volley</text>
-<text x="622" y="790" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="end">round 3</text>
-<rect x="226.5" y="809.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="239" y="826.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">Xd</text>
-<text x="284" y="827" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Extra Deployment</text>
-<text x="622" y="826" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="end">round 4</text>
-<rect x="226.5" y="845.5" width="25" height="25" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
-<text x="239" y="862.5" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1" text-anchor="middle">SL</text>
-<text x="284" y="863" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Supply Line</text>
-<text x="622" y="862" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2" text-anchor="end">round 5</text>
+<circle cx="507" cy="693.8" r="2.38" fill="#E8ECF1"/>
+<circle cx="502.52" cy="701.92" r="2.38" fill="#E8ECF1"/>
+<circle cx="511.48" cy="701.92" r="2.38" fill="#E8ECF1"/>
 </svg>
