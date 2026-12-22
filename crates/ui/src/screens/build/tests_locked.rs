@@ -110,7 +110,7 @@ fn ac106_after_lock_in_the_screen_still_shows_what_it_showed() {
             harness.state().out.world.ranges,
             vec![
                 (STRIKERS, Fx::from_int(200), Fx::ZERO),
-                (id(1, 1), Fx::from_int(450), Fx::from_int(150)),
+                (id(1, 1), Fx::from_int(400), Fx::from_int(150)),
             ],
             "{stage:?}"
         );

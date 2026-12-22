@@ -4,8 +4,12 @@
 //! Every test plays a duel without walls in which the AI is player 1: its
 //! zone runs from x 720 to 1,440 and across from y 0 to 2,520, its front
 //! edge is x = 720, and depth d is x = 720 + d. A wide pack is rotated
-//! there, unless its box is square. The row depths are Screen 40, Front
-//! 110, Support 180, Line 260 and Back 400 (section 12.15); with nothing to
+//! there, unless its box is square. A melee kind's row depth is its role's,
+//! Screen 40, Front 110 or Support 180, and a kind that is not melee has
+//! 110 + (r - 100) x 5/4, r being its range with the first level of Range
+//! counted where it can buy it (R19.10, section 12.15). A pack placed in
+//! its row draws its depth, the row depth and `value % 31` more (R19.14),
+//! so every such pack takes one value of the generator; with nothing to
 //! read and no pack of its own, the anchor is the middle of the zone, y =
 //! 1,260.
 
@@ -44,20 +48,35 @@ fn planned_deep(kind: UnitKind, counter: u32, x: i32, y: i32) -> sim::PlannedPac
 fn r19_18_hard_buys_the_first_kind_of_the_order_into_its_row() {
     // Round 1, 300 gold, nothing to read: every kind scores 6 (its need),
     // so the dearest kinds come first, Artillery before Shields (section
-    // 12.1). Artillery is Back: depth 400, x = 1,120, at the anchor 1,260.
+    // 12.1). Artillery cannot buy Range: its row depth is 110 + 300 x 5/4
+    // = 485. Match 1: d0 % 31 = 0, depth 485, x = 1,205, at the anchor
+    // 1,260.
+    assert_eq!(draws(1, 1, AI, 1)[0] % 31, 0);
     let plan = hard(&duel(1, 300), 1);
     assert_eq!(
         plan,
         RoundPlan {
-            packs: vec![planned_wide(UnitKind::Artillery, 1, 1_120, 1_260)],
+            packs: vec![planned_wide(UnitKind::Artillery, 1, 1_205, 1_260)],
             techs: vec![],
             levels: vec![],
             ..RoundPlan::default()
         }
     );
-    // No value of the generator decides anything: every match buys it.
+    // The generator decides the depth alone: every match buys the
+    // Artillery, d0 % 31 deeper than 485. Match 2: 5; match 3: 30.
+    let d = |id| i32::try_from(draws(id, 1, AI, 1)[0] % 31).unwrap();
+    assert_eq!((d(2), d(3)), (5, 30));
     for id in 2..=9 {
-        assert_eq!(hard(&duel(1, 300), id), plan, "match {id}");
+        assert_eq!(
+            hard(&duel(1, 300), id),
+            RoundPlan {
+                packs: vec![planned_wide(UnitKind::Artillery, 1, 1_205 + d(id), 1_260)],
+                techs: vec![],
+                levels: vec![],
+                ..RoundPlan::default()
+            },
+            "match {id}"
+        );
     }
 }
 
@@ -67,24 +86,29 @@ fn r19_17_hard_fills_the_categories_below_their_share() {
     // Pack 1: Artillery (score 6, the dearest), units 1 and 2.
     // Pack 2: ranged holds 300 of 300: Artillery scores 0 - 4, the other
     //   ranged kinds 0; frontline, support and swarm kinds 6. The dearest
-    //   of those is the Shields (300): Support, depth 180, x = 900. Units
-    //   3 and 4.
+    //   of those is the Shields (300): Support, depth 180. Units 3 and 4.
     // Pack 3: support 100 x 300 = 30,000 < 15 x (600 + c) is false, ranged
     //   30,000 < 35 x 800 is false; frontline and swarm kinds score 6. Of
     //   the packs of 200 among them, Sentinels come first in section 12.1
-    //   (before Bruisers, Dragoons and Berserkers): Front, depth 110, x =
-    //   830. Units 5 and 6.
+    //   (before Bruisers, Dragoons and Berserkers): Front, depth 110.
+    //   Units 5 and 6.
+    // The depths drawn, match 1: d0 % 31 = 0, the Artillery at 485, x =
+    //   1,205; d1 % 31 = 19, the Shields at 199, x = 919; d2 % 31 = 11, the
+    //   Sentinels at 121, x = 841. No two boxes meet, so each stands at the
+    //   anchor.
     // R19.21, with 4,200 left: the kinds by cost are Artillery 300, Shield
     //   300, Sentinel 200. No pack is from an earlier round, so none
     //   levels. Each kind gets its first two techs of section 12.3, at 200
     //   and 400: 1,800 in all.
+    let d = draws(1, 1, AI, 3);
+    assert_eq!((d[0] % 31, d[1] % 31, d[2] % 31), (0, 19, 11));
     let plan = hard(&duel(1, 5_000), 1);
     assert_eq!(
         plan.packs,
         vec![
-            planned_wide(UnitKind::Artillery, 1, 1_120, 1_260),
-            planned_wide(UnitKind::Shield, 3, 900, 1_260),
-            planned_wide(UnitKind::Sentinel, 5, 830, 1_260),
+            planned_wide(UnitKind::Artillery, 1, 1_205, 1_260),
+            planned_wide(UnitKind::Shield, 3, 919, 1_260),
+            planned_wide(UnitKind::Sentinel, 5, 841, 1_260),
         ]
     );
     assert_eq!(
@@ -105,29 +129,36 @@ fn r19_17_hard_fills_the_categories_below_their_share() {
 fn r19_18_medium_picks_one_of_the_first_three_at_random() {
     // Round 1, 300 gold, nothing to read: the order starts Artillery,
     // Shield, Striker (score 6 each; 300, 300, then the first pack of 200).
-    // Match 2: d0 % 3 = 0, Artillery. Match 1: d0 % 3 = 1, Shields.
-    assert_eq!(draws(2, 1, AI, 1)[0] % 3, 0);
+    // The value after a pick is the pack's depth.
+    // Match 2: d0 % 3 = 0, Artillery; d1 % 31 = 14, depth 485 + 14, x =
+    // 1,219. Match 1: d0 % 3 = 1, Shields; d1 % 31 = 19, depth 199, x =
+    // 919.
+    let d = draws(2, 1, AI, 2);
+    assert_eq!((d[0] % 3, d[1] % 31), (0, 14));
     assert_eq!(
         medium(&duel(1, 300), 2).packs,
-        vec![planned_wide(UnitKind::Artillery, 1, 1_120, 1_260)]
+        vec![planned_wide(UnitKind::Artillery, 1, 1_219, 1_260)]
     );
-    assert_eq!(draws(1, 1, AI, 1)[0] % 3, 1);
+    let d = draws(1, 1, AI, 2);
+    assert_eq!((d[0] % 3, d[1] % 31), (1, 19));
     assert_eq!(
         medium(&duel(1, 300), 1).packs,
-        vec![planned_wide(UnitKind::Shield, 1, 900, 1_260)]
+        vec![planned_wide(UnitKind::Shield, 1, 919, 1_260)]
     );
-    // Match 3: d0 % 3 = 2, Strikers: Line, depth 260, x = 980. 100 left:
-    // [Scout, Chaff, Sniper, Skirmisher]. Ranged holds 200 of 200, so the
-    // Sniper's need is 0 (20,000 < 35 x 300 is false) and the three swarm
-    // kinds score 6: the order is Scout, Chaff, Skirmisher, Sniper.
-    // d1 % 3 = 1, Chaff: Screen, depth 40, x = 760.
-    let d = draws(3, 1, AI, 2);
-    assert_eq!((d[0] % 3, d[1] % 3), (2, 1));
+    // Match 3: d0 % 3 = 2, Strikers: with Range's first level counted
+    // their range reads 200, the row depth is 110 + 100 x 5/4 = 235; d1 %
+    // 31 = 1, depth 236, x = 956. 100 left: [Scout, Chaff, Sniper,
+    // Skirmisher]. Ranged holds 200 of 200, so the Sniper's need is 0
+    // (20,000 < 35 x 300 is false) and the three swarm kinds score 6: the
+    // order is Scout, Chaff, Skirmisher, Sniper. d2 % 3 = 1, Chaff:
+    // Screen, depth 40; d3 % 31 = 17, depth 57, x = 777.
+    let d = draws(3, 1, AI, 4);
+    assert_eq!((d[0] % 3, d[1] % 31, d[2] % 3, d[3] % 31), (2, 1, 1, 17));
     assert_eq!(
         medium(&duel(1, 300), 3).packs,
         vec![
-            planned_wide(UnitKind::Striker, 1, 980, 1_260),
-            planned_wide(UnitKind::Chaff, 4, 760, 1_260),
+            planned_wide(UnitKind::Striker, 1, 956, 1_260),
+            planned_wide(UnitKind::Chaff, 4, 777, 1_260),
         ]
     );
 }
@@ -136,19 +167,23 @@ fn r19_18_medium_picks_one_of_the_first_three_at_random() {
 fn r19_18_medium_picks_among_all_when_fewer_than_three_are_affordable() {
     // Only Snipers and Chaff allowed, 100 gold: the order is Chaff (swarm,
     // 12.1 before the Sniper; both score 6 and cost 100), Sniper. A value
-    // is drawn for the two: match 1, d0 % 2 = 1, the Sniper (Back, x =
-    // 1,120, not rotated); match 4, d0 % 2 = 0, Chaff.
-    assert_eq!(draws(1, 1, AI, 1)[0] % 2, 1);
-    assert_eq!(draws(4, 1, AI, 1)[0] % 2, 0);
+    // is drawn for the two, and one for the depth: match 1, d0 % 2 = 1, the
+    // Sniper (row depth 110 + 400 x 5/4 = 610; d1 % 31 = 19, depth 629, x
+    // = 1,349, not rotated); match 4, d0 % 2 = 0, Chaff (d1 % 31 = 13,
+    // depth 53, x = 773).
+    let d = draws(1, 1, AI, 2);
+    assert_eq!((d[0] % 2, d[1] % 31), (1, 19));
+    let d = draws(4, 1, AI, 2);
+    assert_eq!((d[0] % 2, d[1] % 31), (0, 13));
     let mut state = duel(1, 100);
     ban_all_but(&mut state, &[UnitKind::Sniper, UnitKind::Chaff]);
     assert_eq!(
         medium(&state, 1).packs,
-        vec![planned_wide(UnitKind::Sniper, 1, 1_120, 1_260)]
+        vec![planned_wide(UnitKind::Sniper, 1, 1_349, 1_260)]
     );
     assert_eq!(
         medium(&state, 4).packs,
-        vec![planned_wide(UnitKind::Chaff, 1, 760, 1_260)]
+        vec![planned_wide(UnitKind::Chaff, 1, 773, 1_260)]
     );
 }
 
@@ -181,13 +216,18 @@ fn r19_6_hard_reads_pack_levels_and_techs_and_medium_does_not() {
         ban_all_but(&mut state, &[UnitKind::Chaff, UnitKind::Bruiser]);
         state
     };
-    let bruisers = vec![planned_wide(UnitKind::Bruiser, 1, 830, 1_200)];
-    // Chaff twice: the second pack (72.5 across, and 10 clear) fits 82.5
-    // from the first; in the order 1,220, 1,180, 1,240, 1,160, 1,260,
-    // 1,140, 1,280, 1,120, 1,300 the first such place is 1,300.
+    // Round 2, match 1: d0 % 31 = 24, d1 % 31 = 15. The Bruisers stand at
+    // depth 110 + 24, x = 854.
+    let d = draws(1, 2, AI, 2);
+    assert_eq!((d[0] % 31, d[1] % 31), (24, 15));
+    let bruisers = vec![planned_wide(UnitKind::Bruiser, 1, 854, 1_200)];
+    // Chaff twice, at depths 64 and 55, x = 784 and 775: 9 apart, their
+    // boxes meet in depth, so the second pack (72.5 across, and 10 clear)
+    // fits 82.5 from the first; in the order 1,220, 1,180, 1,240, 1,160,
+    // 1,260, 1,140, 1,280, 1,120, 1,300 the first such place is 1,300.
     let chaff_twice = vec![
-        planned_wide(UnitKind::Chaff, 1, 760, 1_200),
-        planned_wide(UnitKind::Chaff, 19, 760, 1_300),
+        planned_wide(UnitKind::Chaff, 1, 784, 1_200),
+        planned_wide(UnitKind::Chaff, 19, 775, 1_300),
     ];
     // Equal weights: both counters are 0, both needs 6: the dearer kind,
     // Bruisers, is first.
@@ -213,13 +253,14 @@ fn r19_6_hard_reads_pack_levels_and_techs_and_medium_does_not() {
 fn r19_13_the_army_starts_opposite_the_opponents_mass() {
     // The other player's only pack, Sentinels, stands at y 1,900: the
     // target and, with no pack of the AI's, the anchor. Sentinels are not
-    // long-range, so nothing is exposed.
+    // long-range, so nothing is exposed. Round 2, match 1: d0 % 31 = 24,
+    // depth 134, x = 854.
     let mut state = duel(2, 200);
     give_other_packs(&mut state, &[theirs(UnitKind::Sentinel, 1, 300, 1_900)]);
     ban_all_but(&mut state, &[UnitKind::Sentinel]);
     assert_eq!(
         hard(&state, 1).packs,
-        vec![planned_wide(UnitKind::Sentinel, 1, 830, 1_900)]
+        vec![planned_wide(UnitKind::Sentinel, 1, 854, 1_900)]
     );
     // A mass near the end of the zone is kept 300 inside it.
     let mut state = duel(2, 200);
@@ -227,7 +268,7 @@ fn r19_13_the_army_starts_opposite_the_opponents_mass() {
     ban_all_but(&mut state, &[UnitKind::Sentinel]);
     assert_eq!(
         hard(&state, 1).packs,
-        vec![planned_wide(UnitKind::Sentinel, 1, 830, 2_220)]
+        vec![planned_wide(UnitKind::Sentinel, 1, 854, 2_220)]
     );
 }
 
@@ -235,7 +276,7 @@ fn r19_13_the_army_starts_opposite_the_opponents_mass() {
 fn r19_13_the_army_drifts_towards_the_opponent_by_at_most_150() {
     // The AI's Chaff from round 1 stands at y 1,260, its mass. The other
     // player's Sentinels at y 2,000 are the target: the anchor is 1,260 +
-    // 150 = 1,410.
+    // 150 = 1,410. The depth drawn is 110 + 24, x = 854.
     let mut state = duel(2, 200);
     give_packs(
         &mut state,
@@ -248,7 +289,7 @@ fn r19_13_the_army_drifts_towards_the_opponent_by_at_most_150() {
     ban_all_but(&mut state, &[UnitKind::Sentinel]);
     assert_eq!(
         hard(&state, 1).packs,
-        vec![planned_wide(UnitKind::Sentinel, 19, 830, 1_410)]
+        vec![planned_wide(UnitKind::Sentinel, 19, 854, 1_410)]
     );
     // A target 100 away is reached.
     let mut state = duel(2, 200);
@@ -263,7 +304,7 @@ fn r19_13_the_army_drifts_towards_the_opponent_by_at_most_150() {
     ban_all_but(&mut state, &[UnitKind::Sentinel]);
     assert_eq!(
         hard(&state, 1).packs,
-        vec![planned_wide(UnitKind::Sentinel, 19, 830, 1_160)]
+        vec![planned_wide(UnitKind::Sentinel, 19, 854, 1_160)]
     );
 }
 
@@ -286,14 +327,16 @@ fn r19_15_hard_sends_one_fast_pack_to_the_flank_of_an_exposed_pack() {
     // Scouts are 56 x 36: deep they are not rotated, ha = 18, hd = 28:
     // depth 48 is x = 768, and the first place is 60 + 18 inside the end:
     // y = 2,520 - 78 = 2,442. Units 1 to 6.
-    // The second Scouts are not sent to a flank again: Front, depth 110,
-    // wide, at the anchor, which is the Rangers' mass, 400.
+    // The second Scouts are not sent to a flank again: wide, in their row
+    // (range 100 and Range's 40: 110 + 40 x 5/4 = 160; the flank drew
+    // nothing, so d0 % 31 = 24: depth 184, x = 904), at the anchor, which
+    // is the Rangers' mass, 400.
     let state = scouts_against(200, &[theirs(UnitKind::Ranger, 1, 300, 400)]);
     assert_eq!(
         hard(&state, 1).packs,
         vec![
             planned_deep(UnitKind::Scout, 1, 768, 2_442),
-            planned_wide(UnitKind::Scout, 7, 830, 400),
+            planned_wide(UnitKind::Scout, 7, 904, 400),
         ]
     );
     // Rangers opposite the upper half: the flank is the lower end, y = 78.
@@ -308,23 +351,34 @@ fn r19_15_hard_sends_one_fast_pack_to_the_flank_of_an_exposed_pack() {
 fn r19_15_a_covered_pack_is_not_exposed_and_nobody_flanks() {
     // Chaff of theirs at y 600 stand within 250 of the Rangers at y 400.
     // The anchor is their mass: (400 x 200 + 600 x 100) / 300 = 466. Both
-    // Scouts stand in the Front row; the second (56 across, and 10 clear)
-    // fits 66 away: in the order 486, 446, 506, 426, 526, 406, 546 the
-    // first such place is 546.
+    // Scouts stand in their row, from depth 160: round 2, match 1, at 184
+    // and 175, x = 904 and 895. Two depths of the window are at most 30
+    // apart and a Scouts' box is 36 deep, so the boxes always meet in
+    // depth: the second (56 across, and 10 clear) fits 66 away: in the
+    // order 486, 446, 506, 426, 526, 406, 546 the first such place is 546.
     let covered = [
         theirs(UnitKind::Ranger, 1, 300, 400),
         theirs(UnitKind::Chaff, 4, 600, 600),
     ];
     let state = scouts_against(200, &covered);
     let in_the_row = vec![
-        planned_wide(UnitKind::Scout, 1, 830, 466),
-        planned_wide(UnitKind::Scout, 7, 830, 546),
+        planned_wide(UnitKind::Scout, 1, 904, 466),
+        planned_wide(UnitKind::Scout, 7, 895, 546),
     ];
     assert_eq!(hard(&state, 1).packs, in_the_row);
-    // Medium draws nothing for a flank then: every match gives this plan,
-    // its picks of the one kind aside.
+    // Medium draws nothing for a flank then: each pack takes two values,
+    // its pick of the one kind and its depth, d1 and d3.
     for id in 1..=9 {
-        assert_eq!(medium(&state, id).packs, in_the_row, "match {id}");
+        let d = draws(id, 2, AI, 4);
+        let x = |value: u64| 880 + i32::try_from(value % 31).unwrap();
+        assert_eq!(
+            medium(&state, id).packs,
+            vec![
+                planned_wide(UnitKind::Scout, 1, x(d[1]), 466),
+                planned_wide(UnitKind::Scout, 7, x(d[3]), 546),
+            ],
+            "match {id}"
+        );
     }
 }
 
@@ -332,9 +386,11 @@ fn r19_15_a_covered_pack_is_not_exposed_and_nobody_flanks() {
 fn r19_15_medium_flanks_on_the_first_of_three() {
     // 100 gold, Scouts only, Rangers exposed at y 400. d0 picks the one
     // kind; d1 is the pick of three. Round 2, match 2: d1 % 3 = 0, the
-    // flank. Match 4: d1 % 3 = 2, the row.
+    // flank, which draws no depth. Match 4: d1 % 3 = 2, the row: d2 % 31 =
+    // 26, depth 160 + 26, x = 906.
     assert_eq!(draws(2, 2, AI, 2)[1] % 3, 0);
-    assert_eq!(draws(4, 2, AI, 2)[1] % 3, 2);
+    let d = draws(4, 2, AI, 3);
+    assert_eq!((d[1] % 3, d[2] % 31), (2, 26));
     let state = scouts_against(100, &[theirs(UnitKind::Ranger, 1, 300, 400)]);
     assert_eq!(
         medium(&state, 2).packs,
@@ -342,42 +398,51 @@ fn r19_15_medium_flanks_on_the_first_of_three() {
     );
     assert_eq!(
         medium(&state, 4).packs,
-        vec![planned_wide(UnitKind::Scout, 1, 830, 400)]
+        vec![planned_wide(UnitKind::Scout, 1, 906, 400)]
     );
 }
 
 #[test]
 fn r19_15_the_pick_of_three_is_drawn_only_against_an_exposed_pack() {
-    // Round 1, match 6: d0 % 3 = 0, d1 % 3 = 2, d2 % 3 = 0. The AI may buy
-    // Scouts, Chaff and Skirmishers with 200 gold; every score is equal at
-    // first, so the order is Scout, Chaff, Skirmisher and d0 picks Scouts.
-    // After them swarm holds 100 of 100: the Scouts score 4 less, and the
-    // order is Chaff, Skirmisher, Scout.
-    let d = draws(6, 1, AI, 3);
-    assert_eq!((d[0] % 3, d[1] % 3, d[2] % 3), (0, 2, 0));
+    // Round 1, match 6. The AI may buy Scouts, Chaff and Skirmishers with
+    // 200 gold; every score is equal at first, so the order is Scout,
+    // Chaff, Skirmisher and d0 % 3 = 0 picks Scouts. After them swarm holds
+    // 100 of 100: the Scouts score 4 less, and the order is Chaff,
+    // Skirmisher, Scout.
+    let d = draws(6, 1, AI, 5);
+    assert_eq!(d[0] % 3, 0);
     let allowed = [UnitKind::Scout, UnitKind::Chaff, UnitKind::Skirmisher];
-    // Nothing to read: no value is drawn for a flank, d1 picks the second
-    // pack: Scouts again, 66 from the first at the anchor 1,260: 1,340.
+    // Nothing to read: no value is drawn for a flank. d1 is the Scouts'
+    // depth, 160 + 12, x = 892; d2 % 3 = 0 picks the second pack, Chaff;
+    // d3 is their depth, 40 + 9, x = 769.
+    assert_eq!((d[1] % 31, d[2] % 3, d[3] % 31), (12, 0, 9));
     let mut state = duel(1, 200);
     ban_all_but(&mut state, &allowed);
     assert_eq!(
         medium(&state, 6).packs,
         vec![
-            planned_wide(UnitKind::Scout, 1, 830, 1_260),
-            planned_wide(UnitKind::Scout, 7, 830, 1_340),
+            planned_wide(UnitKind::Scout, 1, 892, 1_260),
+            planned_wide(UnitKind::Chaff, 7, 769, 1_260),
         ]
     );
     // Rangers exposed at y 1,260 (the three kinds are each +2 against
     // them, so the order is as before): d1 is the pick of three, 2: no
-    // flank. d2 picks the second pack: Chaff, in the Screen row.
+    // flank, and d2 is the Scouts' depth, 160 + 6, x = 886. d3 % 3 = 2
+    // picks the second pack, Scouts again; they try for a flank again
+    // (P62.8): d4 is the pick of three, not 0, and d5 is their depth, 160
+    // + 1, x = 881, 66 from the first at the anchor 1,260: 1,340.
+    let d = draws(6, 1, AI, 6);
+    assert_eq!((d[1] % 3, d[2] % 31, d[3] % 3), (2, 6, 2));
+    assert_ne!(d[4] % 3, 0);
+    assert_eq!(d[5] % 31, 1);
     let mut state = duel(1, 200);
     give_other_packs(&mut state, &[theirs(UnitKind::Ranger, 1, 300, 1_260)]);
     ban_all_but(&mut state, &allowed);
     assert_eq!(
         medium(&state, 6).packs,
         vec![
-            planned_wide(UnitKind::Scout, 1, 830, 1_260),
-            planned_wide(UnitKind::Chaff, 7, 760, 1_260),
+            planned_wide(UnitKind::Scout, 1, 886, 1_260),
+            planned_wide(UnitKind::Scout, 7, 881, 1_340),
         ]
     );
 }
@@ -388,7 +453,8 @@ fn r19_15_a_flank_with_no_clear_place_falls_back_to_the_row() {
     // eleven places: at x 768 and y 2,370 and 2,220 they span y 2,148.75
     // to 2,441.25, and the Scouts' places run from 2,442 down to 2,242.
     // R19.14 places the Scouts: the anchor is the AI's mass, 2,295, moved
-    // 150 towards the Rangers' 400: 2,145. Front row, x = 830.
+    // 150 towards the Rangers' 400: 2,145. Their row is from depth 160:
+    // round 2, match 1, d0 % 31 = 24 and d1 % 31 = 15, x = 904 and 895.
     let mut state = scouts_against(200, &[theirs(UnitKind::Ranger, 1, 300, 400)]);
     give_packs(
         &mut state,
@@ -408,8 +474,8 @@ fn r19_15_a_flank_with_no_clear_place_falls_back_to_the_row() {
     assert_eq!(
         hard(&state, 1).packs,
         vec![
-            planned_wide(UnitKind::Scout, 9, 830, 2_145),
-            planned_wide(UnitKind::Scout, 15, 830, 2_225),
+            planned_wide(UnitKind::Scout, 9, 904, 2_145),
+            planned_wide(UnitKind::Scout, 15, 895, 2_225),
         ]
     );
 }
@@ -443,8 +509,9 @@ fn zone_with_one_hole() -> Vec<PlacedPack> {
 #[test]
 fn r19_14_when_no_row_has_a_clear_place_r19_12_places_the_pack() {
     // The hole touches its neighbours, so no position in it is clear, and
-    // no row from depth 400 on has one. R19.12 then places the Sniper as
-    // R8.34 does: twenty tries fail, and the scan finds (730, 10).
+    // no row from the Sniper's depth of 610 on has one. R19.12 then
+    // places the Sniper as R8.34 does: twenty tries fail, and the scan
+    // finds (730, 10).
     for level in [AiLevel::Medium, AiLevel::Hard] {
         let mut state = duel(2, 100);
         give_packs(&mut state, &zone_with_one_hole());
@@ -530,14 +597,16 @@ fn r19_19_hard_does_not_save_without_a_pack_bought_in_the_round_before() {
     // The same board, but the Echoes are from round 1: Hard buys the best
     // it can afford, Seeders (-14 against the Echoes' -20). The anchor is
     // the AI's mass, 1,260, moved 150 towards the Artillery at 1,000:
-    // 1,110. Seeders are Line: depth 260, x = 980. 50 gold is left: no
-    // tech.
+    // 1,110. Seeders read 260 with Range's first level: row depth 110 +
+    // 160 x 5/4 = 310; round 3, match 1, d0 % 31 = 22: depth 332, x =
+    // 1,052. 50 gold is left: no tech.
+    assert_eq!(draws(1, 3, AI, 1)[0] % 31, 22);
     let artillery = [theirs(UnitKind::Artillery, 1, 300, 1_000)];
     let plan = hard(&saving_board(250, 1, &artillery), 1);
     assert_eq!(
         plan,
         RoundPlan {
-            packs: vec![planned_wide(UnitKind::Seeder, 2, 980, 1_110)],
+            packs: vec![planned_wide(UnitKind::Seeder, 2, 1_052, 1_110)],
             techs: vec![],
             levels: vec![],
             ..RoundPlan::default()
@@ -547,12 +616,12 @@ fn r19_19_hard_does_not_save_without_a_pack_bought_in_the_round_before() {
 
 #[test]
 fn r19_19_hard_does_not_save_when_it_can_afford_the_best_kind() {
-    // With 300 gold the Shields are affordable: Support, depth 180, x =
-    // 900, at the anchor 1,110.
+    // With 300 gold the Shields are affordable: Support, depth 180 + 22, x
+    // = 922, at the anchor 1,110.
     let artillery = [theirs(UnitKind::Artillery, 1, 300, 1_000)];
     assert_eq!(
         hard(&saving_board(300, 2, &artillery), 1).packs,
-        vec![planned_wide(UnitKind::Shield, 2, 900, 1_110)]
+        vec![planned_wide(UnitKind::Shield, 2, 922, 1_110)]
     );
 }
 
@@ -561,13 +630,12 @@ fn r19_19_hard_does_not_save_for_less_than_8() {
     // Nothing to read: Shields 6 and Seeders 6 by their need, Echoes 0.
     // The best within reach is the dearer, Shields, which 250 gold does
     // not buy; the best it can afford, Seeders, scores the same. It buys
-    // them: Line, x = 980, at the anchor 1,260, where the Echo stands
-    // (24 across, y 1,248 to 1,272): Seeders (54 across, and 10 clear) fit
-    // 49 away, first at 1,320.
+    // them: depth 310 + 22, x = 1,052, at the anchor 1,260: the Echo at x
+    // 980 is clear of their box, which is 24 deep.
     let plan = hard(&saving_board(250, 2, &[]), 1);
     assert_eq!(
         plan.packs,
-        vec![planned_wide(UnitKind::Seeder, 2, 980, 1_320)]
+        vec![planned_wide(UnitKind::Seeder, 2, 1_052, 1_260)]
     );
 }
 
@@ -799,8 +867,9 @@ fn r19_5_what_medium_and_hard_read_comes_from_the_opponent_given() {
     // the board's packs change nothing.
     let state = scouts_against(100, &[theirs(UnitKind::Ranger, 1, 300, 400)]);
     let blind = common::ai_plan(&state, 1, AiLevel::Hard, &Opponent::nothing());
+    // Scouts in their row, from depth 160: round 2, match 1, 160 + 24.
     assert_eq!(
         blind.packs,
-        vec![planned_wide(UnitKind::Scout, 1, 830, 1_260)]
+        vec![planned_wide(UnitKind::Scout, 1, 904, 1_260)]
     );
 }

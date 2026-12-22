@@ -192,6 +192,42 @@ Later the same day, after reviewing the design proposal:
 
 [Led to SPECS.md section 20 and Q439 to Q451. Her changes to the proposal are in the decision note of 2026-12-21 on the reinforcement cards.]
 
+B0.22 (2026-12-22 UTC, project thread):
+
+> give techs:
+>
+> * berserker:
+>    * final stand -- upon reaching 30%hp for the first time, become intangible (untargetable and does not block bullets) for 2 seconds
+>    * undying -- after dying for the first time, become intangible and frozen (unable to move, take damage, attack, or be targetted) for 2 seconds while you rapidly regenerate to 30% hp, then return to life at 30% hp with a 2x movement speed buff for 6 seconds.
+>    * retribution -- when struck in melee range (not attacked by melee, but within range of attacking the attacker), has a 30% chance to instantly counterattack the attacker (does not consume attack cooldown or change current targeting)
+> * scout:
+>    * elusive -- each attack gain a stack of *elusive*. *elusive* stacks grant 2% increased dodge chance. at 7 stacks, become *shrouded*. When shrouded, gain 100% chance to dodge the next hit recieved. cannot gain elusive while shrouded.
+> * bruiser
+>    * toxic skin -- when struck, apply a stack of poison to the attacker
+>    * bulk up -- upon reaching 50% hp for the first time, gain 30% dmg resistance, 20hp/s, and 30 damage for 10 seconds.
+> * regeneration -- regenerate (4%?) max hp/s
+>    * bruiser, sentinel, dragoon, seeder
+>
+> new unit:
+>
+> * summoner (T3) -- creates some sort of spawned unit, with various playstyles deriving from techs. summoned unit should be a melee unit to start, with around 300 hp. summoned every 7 seconds (provisional number)
+>    * necromancy -- whenever a unit (allied or enemy) dies within summoner's range, gain a stack of "soul essence". At 15 stacks, spawn a copy of the next unit to die in range.
+>    * ranged spawns -- turn spawned units into ranged units, with range 140
+>    * acidic retribution -- when spawns die, they explode dealing (100?) damage in range (60?), and leaving the effect *acid* on the ground, which shreds the armor of any unit by 50% and amplifies damage against units by 20%
+>    * healing spawns -- when spawns die, they heal for their max hp in a radius of 60
+>    * stat techs like damage, armor, and health apply to the spawns and the summoner (which does not have an attack projectile of its own)
+>    * soul link -- for each spawned unit (spawned by any summoner), give other spawns +5% hp, armor, and damage
+
+Asked whether these go into 0.7.0 with the cards or the release after:
+
+> techs can probably go in now. summoner is likely to have to wait until next release, but we can start building it now.
+
+After her answers were written into the spec:
+
+> non-thrall copies still get the other summon effects like acidic retort and healing thralls. most effects should apply to all of summoners summons, whether they are specifically thralls or not.
+
+[Led to SPECS.md section 21 and Q456 to Q471, recorded as A216 and A225; her answers of the same day as A227, and her word on copies as A228.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.

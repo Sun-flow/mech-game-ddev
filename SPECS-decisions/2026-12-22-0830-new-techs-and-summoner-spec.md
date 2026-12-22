@@ -1,0 +1,8 @@
+# The spec of the new techs and the Summoner (SPECS.md section 21)
+
+| # | Decision | Source | Specified in |
+| --- | --- | --- | --- |
+| A225 | Seven new techs for today's kinds, for version 0.7.0: the Berserker's Final Stand, Undying and Retribution, the Scout's Elusive, the Bruiser's Toxic Skin and Bulk Up, and Regeneration for the Bruiser, Sentinel, Dragoon and Seeder. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | 21.1 to 21.6 |
+| A216 | A new tier 3 kind, the Summoner, which does not attack and summons a melee unit of about 300 HP every 7 seconds, with the techs Necromancy, Ranged Spawns, Acidic Retribution, Healing Spawns and Soul Link; its stat techs apply to its spawns too; it ships in the release after 0.7.0 and may be built before. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | 21.7 to 21.12 |
+| A227 | treemom's answers on the new techs and the Summoner (Q456 to Q471): an intangible unit cannot be harmed and keeps fighting; Undying's first fall fires every kill and death effect and gives experience only at the final kill; Toxic Skin poisons any attacker on a 50% roll; Regeneration is 4% a second at all times; the Summoner and the Thrall as proposed; a copy takes its new owner's techs; acid lies 6 seconds on both sides; Necromancy's copies count for Soul Link. | decision 2026-12-22-new-techs-and-summoner.md | R21.1, R21.6, R21.9, R21.11 to R21.19 |
+| A228 | The Summoner's summon effects act for all of its summons, Thralls and Necromancy's copies of any kind alike: Acidic Retribution and Healing Spawns as well as Soul Link. | decision 2026-12-22-new-techs-and-summoner.md | R21.17 to R21.19 |

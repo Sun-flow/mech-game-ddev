@@ -11,7 +11,9 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.svg') && n.startsWith(prefix)).sort()) {
-    const svg = fs.readFileSync(path.join(dir, name), 'utf8');
+    // a picture an SVG is drawn over (20-base/) is inlined, as the page has no folder of its own
+    const svg = fs.readFileSync(path.join(dir, name), 'utf8')
+      .replace(/href="([\w-]+\/[\w-]+\.png)"/g, (_, file) => `href="data:image/png;base64,${fs.readFileSync(path.join(dir, file)).toString('base64')}"`);
     await page.setContent(`<html><body style="margin:0;background:#14171C">${svg}</body></html>`);
     await page.screenshot({ path: path.join(dir, name.replace(/\.svg$/, '.png')), clip: { x: 0, y: 0, width: 1920, height: 1080 } });
     console.log('rendered', name);

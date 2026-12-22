@@ -8,7 +8,9 @@ use sim::{UnitId, UnitKind};
 
 use crate::category::{PerCategory, category_index, chosen_category, pick_in_category};
 use crate::draws::Draws;
-use crate::field::{Board, Field, Lie, Place, anchor, flank_place, row_place};
+use crate::field::{
+    Board, Field, Lie, Place, ROW_WINDOW, anchor, flank_place, row_place, row_start,
+};
 use crate::opponent::Opponent;
 use crate::placement::find_position_turned;
 use crate::score::Scoring;
@@ -236,7 +238,13 @@ pub(crate) fn buy_packs_by_score(
             }
         }
         let place = place
-            .or_else(|| row_place(&field, board, kind, anchor))
+            .or_else(|| {
+                // R19.14 (A226): "it picks one of the 31 whole depths from
+                // its kind's row depth to 30 more at random".
+                let drawn = draws.below(ROW_WINDOW)?;
+                let start = row_start(&field, player, kind, drawn);
+                row_place(&field, board, kind, anchor, start)
+            })
             .or_else(|| easy_place(state, player, Some(&field), &bought.packs, kind, draws));
         let Some(place) = place else {
             break;

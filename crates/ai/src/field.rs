@@ -1,11 +1,12 @@
 //! The field as the AI measures it (SPECS.md rules R19.7, R19.9 and R19.11)
 //! and where Medium and Hard place a pack (R19.13 to R19.15).
 
-use sim::data::{layout, pack, role};
+use sim::data::{Tech, layout, pack, row_depth, techs_for};
 use sim::rules::{
     MatchState, PlannedPack, check_placement, own_pack_boxes, pack_box, rects_overlap,
 };
-use sim::{Fx, Rect, Slot, UnitKind, Vec2};
+use sim::state::{stats_with_techs, techs_of_kind};
+use sim::{Fx, PlayerState, Rect, Slot, UnitKind, Vec2};
 
 use crate::placement::{half_rounded_up, whole_part, whole_point};
 
@@ -244,19 +245,52 @@ pub(crate) fn row_places(field: &Field, anchor: i64, ha: i64) -> Vec<i64> {
 /// A pack's place: its centre and whether it is rotated.
 pub(crate) type Place = (Vec2, bool);
 
-/// R19.14: the place of a pack of `kind` in its row: wide, at its role's
-/// row depth, at the first clear place of [`row_places`]; if the row has
-/// none, 70 deeper, and again, while the box stays inside the zone. `None`
-/// when no row has a clear place.
+/// R19.10 (A226): the range the AI `player` reads for `kind`: the range the
+/// kind has for it with the levels of Range it owns (R8.1), the first level
+/// counted as if owned where the kind can buy Range and the player owns
+/// none.
+pub(crate) fn range_read(player: &PlayerState, kind: UnitKind) -> Fx {
+    let mut techs = techs_of_kind(&player.techs, kind);
+    if !techs.contains(&Tech::RangeBoost) && techs_for(kind).contains(&Tech::RangeBoost) {
+        techs.push(Tech::RangeBoost);
+    }
+    stats_with_techs(kind, &techs).range
+}
+
+/// R19.14 (A226): how many whole depths a pack's depth is drawn from: its
+/// kind's row depth and the 30 after it.
+pub(crate) const ROW_WINDOW: u64 = 31;
+
+/// R19.14 (A226): the depth a pack of `kind` is first tried at: `drawn`
+/// deeper than its kind's row depth (R19.10), `drawn` being one of the 31
+/// values from 0 to 30. A depth at which the box would leave the zone is
+/// replaced by the deepest at which it stays inside, when the box stays
+/// inside at the row depth itself.
+pub(crate) fn row_start(field: &Field, player: &PlayerState, kind: UnitKind, drawn: u64) -> i64 {
+    let row = i64::from(row_depth(kind, range_read(player, kind)));
+    let deepest = field.depth() - field.turned(kind, Lie::Wide).hd;
+    let start = row + i64::try_from(drawn).unwrap_or(0);
+    if row <= deepest {
+        start.min(deepest)
+    } else {
+        start
+    }
+}
+
+/// R19.14: the place of a pack of `kind` in its row: wide, at the depth
+/// `start` ([`row_start`]), at the first clear place of [`row_places`]; if
+/// the row has none, 70 deeper, and again, while the box stays inside the
+/// zone. `None` when no row has a clear place.
 pub(crate) fn row_place(
     field: &Field,
     board: Board<'_>,
     kind: UnitKind,
     anchor: i64,
+    start: i64,
 ) -> Option<Place> {
     let turned = field.turned(kind, Lie::Wide);
     let places = row_places(field, anchor, turned.ha);
-    let mut depth = i64::from(role(kind).row_depth());
+    let mut depth = start;
     while depth + turned.hd <= field.depth() {
         let found = places
             .iter()
@@ -305,7 +339,10 @@ pub(crate) fn flank_place(
 
 #[cfg(test)]
 mod tests {
-    use super::{Board, Field, FlankSide, Lie, anchor, flank_place, mass, row_place, row_places};
+    use super::{
+        Board, Field, FlankSide, Lie, anchor, flank_place, mass, range_read, row_place, row_places,
+        row_start,
+    };
     use crate::testing::{give, match_on, pack_at, point};
     use sim::rules::PlannedPack;
     use sim::{LayoutId, Slot, UnitId, UnitKind};
@@ -593,25 +630,121 @@ mod tests {
         assert!(board.is_clear(UnitKind::Sniper, point(900, 530), false));
     }
 
-    /// R19.14: "The pack is wide. Its depth is its role's row depth ...; the
-    /// first clear position is used."
+    /// R19.14: "The pack is wide. ... the first clear position is used.", at
+    /// the least depth of each kind's window, its row depth (R19.10).
     #[test]
-    fn r19_14_a_pack_stands_wide_in_its_roles_row_at_the_anchor() {
+    fn r19_14_a_pack_stands_wide_at_its_kinds_row_depth_at_the_anchor() {
         let state = match_on(LayoutId::Duel);
         let ai = field(LayoutId::Duel, 1);
-        let place = |kind| row_place(&ai, board(&state, &[]), kind, 1_260);
-        // Screen 40, Front 110, Support 180, Line 260, Back 400, from the
-        // front edge x = 720.
+        let player = state.player(Slot(1)).expect("the AI's seat");
+        let place = |kind| {
+            let start = row_start(&ai, player, kind, 0);
+            row_place(&ai, board(&state, &[]), kind, 1_260, start)
+        };
+        // Melee kinds by their role, Screen 40, Front 110, Support 180,
+        // from the front edge x = 720.
         assert_eq!(place(UnitKind::Chaff), Some((point(760, 1_260), true)));
         assert_eq!(place(UnitKind::Sentinel), Some((point(830, 1_260), true)));
         assert_eq!(place(UnitKind::Shield), Some((point(900, 1_260), true)));
-        assert_eq!(place(UnitKind::Striker), Some((point(980, 1_260), true)));
+        // A kind that is not melee at 110 + (r - 100) x 5/4 (R19.10, A226),
+        // r counting the first level of Range where the kind can buy it:
+        // the Dragoon 160 gives 185, the Striker 200 gives 235, the Seeder
+        // 260 gives 310, the Artillery, which cannot, 400 gives 485.
+        assert_eq!(place(UnitKind::Dragoon), Some((point(905, 1_260), true)));
+        assert_eq!(place(UnitKind::Striker), Some((point(955, 1_260), true)));
+        assert_eq!(place(UnitKind::Seeder), Some((point(1_030, 1_260), true)));
         assert_eq!(
             place(UnitKind::Artillery),
-            Some((point(1_120, 1_260), true))
+            Some((point(1_205, 1_260), true))
         );
-        // A square box is not rotated.
-        assert_eq!(place(UnitKind::Sniper), Some((point(1_120, 1_260), false)));
+        // A square box is not rotated: the Echo, 240, at 285; the Sniper,
+        // 500, at 610.
+        assert_eq!(place(UnitKind::Echo), Some((point(1_005, 1_260), false)));
+        assert_eq!(place(UnitKind::Sniper), Some((point(1_330, 1_260), false)));
+    }
+
+    /// R19.10 (A226): "the range the kind has for the AI with the levels of
+    /// Range it owns; where the kind can buy Range and the AI owns no level
+    /// of it, the first level is counted as if owned".
+    #[test]
+    fn r19_10_the_range_read_counts_range_owned_and_its_first_level_before() {
+        use sim::Fx;
+        use sim::data::Tech;
+        use sim::rules::OwnedTech;
+
+        let mut state = match_on(LayoutId::Duel);
+        let read = |state: &sim::MatchState, kind| {
+            range_read(state.player(Slot(1)).expect("the AI's seat"), kind)
+        };
+        // None owned: 40 more for a kind that can buy Range, the range of
+        // section 12.1 for one that cannot.
+        assert_eq!(read(&state, UnitKind::Striker), Fx::from_int(200));
+        assert_eq!(read(&state, UnitKind::Echo), Fx::from_int(240));
+        assert_eq!(read(&state, UnitKind::Scout), Fx::from_int(140));
+        assert_eq!(read(&state, UnitKind::Artillery), Fx::from_int(400));
+        assert_eq!(read(&state, UnitKind::Sniper), Fx::from_int(500));
+        assert_eq!(read(&state, UnitKind::Sentinel), Fx::from_int(80));
+        // One level owned is the same range; another tech changes nothing.
+        let own = |state: &mut sim::MatchState, kind, tech| {
+            state
+                .player_mut(Slot(1))
+                .expect("the AI's seat")
+                .techs
+                .push(OwnedTech { kind, tech });
+        };
+        own(&mut state, UnitKind::Striker, Tech::ArmourBoost);
+        assert_eq!(read(&state, UnitKind::Striker), Fx::from_int(200));
+        own(&mut state, UnitKind::Striker, Tech::RangeBoost);
+        assert_eq!(read(&state, UnitKind::Striker), Fx::from_int(200));
+        // A second level is counted as owned: what R8.1 gives.
+        own(&mut state, UnitKind::Striker, Tech::RangeBoost);
+        let two =
+            sim::state::stats_with_techs(UnitKind::Striker, &[Tech::RangeBoost, Tech::RangeBoost])
+                .range;
+        assert!(two > Fx::from_int(200));
+        assert_eq!(read(&state, UnitKind::Striker), two);
+        // Only that kind's techs count.
+        assert_eq!(read(&state, UnitKind::Ranger), Fx::from_int(340));
+    }
+
+    /// R19.14 (A226): "it picks one of the 31 whole depths from its kind's
+    /// row depth to 30 more"; "A drawn depth at which the box would leave
+    /// the zone is replaced by the deepest at which it stays inside, when
+    /// the box stays inside at the row depth itself."
+    #[test]
+    fn r19_14_the_depth_is_the_row_depth_and_what_was_drawn() {
+        let state = match_on(LayoutId::Duel);
+        let ai = field(LayoutId::Duel, 1);
+        let player = state.player(Slot(1)).expect("the AI's seat");
+        for drawn in [0, 1, 17, 30] {
+            let more = i64::try_from(drawn).unwrap();
+            assert_eq!(row_start(&ai, player, UnitKind::Chaff, drawn), 40 + more);
+            assert_eq!(row_start(&ai, player, UnitKind::Shield, drawn), 180 + more);
+            assert_eq!(row_start(&ai, player, UnitKind::Striker, drawn), 235 + more);
+            // The duel's zone is 720 deep: a Sniper (half 10) fits to 710.
+            assert_eq!(row_start(&ai, player, UnitKind::Sniper, drawn), 610 + more);
+        }
+        // The free-for-all's zone is 630 deep: a Sniper fits to 620, so a
+        // depth drawn past it is 620.
+        let state = match_on(LayoutId::Ffa4);
+        let ai = field(LayoutId::Ffa4, 0);
+        let player = state.player(Slot(0)).expect("the AI's seat");
+        assert_eq!(ai.depth(), 630);
+        assert_eq!(row_start(&ai, player, UnitKind::Sniper, 0), 610);
+        assert_eq!(row_start(&ai, player, UnitKind::Sniper, 10), 620);
+        assert_eq!(row_start(&ai, player, UnitKind::Sniper, 30), 620);
+        // `test-8`'s zone is 420 deep: the Artillery's row depth of 485 is
+        // outside it, so nothing is brought forward and no row has a place.
+        let state = match_on(LayoutId::Test8);
+        let ai = field(LayoutId::Test8, 0);
+        let player = state.player(Slot(0)).expect("the AI's seat");
+        assert_eq!(row_start(&ai, player, UnitKind::Artillery, 5), 490);
+        let board = Board {
+            state: &state,
+            slot: Slot(0),
+            earlier: &[],
+        };
+        assert_eq!(row_place(&ai, board, UnitKind::Artillery, 240, 490), None);
     }
 
     #[test]
@@ -628,7 +761,7 @@ mod tests {
             &[pack_at(UnitKind::Chaff, point(760, 1_260), true)],
         );
         assert_eq!(
-            row_place(&ai, board(&state, &[]), UnitKind::Chaff, 1_260),
+            row_place(&ai, board(&state, &[]), UnitKind::Chaff, 1_260, 40),
             Some((point(760, 1_360), true))
         );
         // With that place taken too, the next in order is 1,160.
@@ -638,7 +771,7 @@ mod tests {
             &[pack_at(UnitKind::Chaff, point(760, 1_360), true)],
         );
         assert_eq!(
-            row_place(&ai, board(&state, &[]), UnitKind::Chaff, 1_260),
+            row_place(&ai, board(&state, &[]), UnitKind::Chaff, 1_260, 40),
             Some((point(760, 1_160), true))
         );
     }
@@ -664,7 +797,7 @@ mod tests {
             earlier: &[],
         };
         assert_eq!(
-            row_place(&first, board, UnitKind::Chaff, 240),
+            row_place(&first, board, UnitKind::Chaff, 240, 40),
             Some((point(310, 240), true))
         );
         // With rows at depth 110, 180, 250, 320 and 390 full as well, the
@@ -682,7 +815,7 @@ mod tests {
             slot: Slot(0),
             earlier: &[],
         };
-        assert_eq!(row_place(&first, board, UnitKind::Chaff, 240), None);
+        assert_eq!(row_place(&first, board, UnitKind::Chaff, 240, 40), None);
     }
 
     /// R19.15: "The pack is deep, at depth hd + 20, and its across
