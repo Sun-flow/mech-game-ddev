@@ -5847,9 +5847,10 @@ The deploy zones of a duel are the two halves of the arena (section 12.5), so no
 - **R20.25 Beacons (A209).** treemom: "draw a line with one angle allowed that governs the movement path of units contained within some area, either as a single-use card or a reusable power each round".
   With Mobile Beacon taken this round, or Command Beacon held, a plan may hold one beacon: a circle of radius 80 whose centre lies in the player's deploy zone, and a path of two straight legs, from the centre to the bend and from the bend to the end, both points inside the arena.
   Neither leg may cross a wall's blocked rectangle (R8.2).
-  Each unit of the player that starts the battle within 80 of the centre gains `route_left` (`u8`: 2, then 1, then 0; 0 for every other unit); the two points are read from the beacon in the header.
-  In step 3 a unit whose wish by R8.4 is to hold or to step away does so; any other wish, while `route_left` is above 0, is replaced: the unit moves at its speed straight towards the route's next point, or, when its walking line to the point is not clear (R8.4), follows the distance field for that tick.
-  Within 20 of the point `route_left` falls by 1.
+  Each unit of the player that starts the battle within 80 of the centre gains `route_left` (`u8`: 2, then 1, then 0; 0 for every other unit) and `route_offset` (two `Fx`, x and y: where it starts less the circle's centre; 0 for every other unit); the two points are read from the beacon in the header.
+  The followers keep their places as they walk (P71.7, our default until treemom says otherwise): a unit's own bend and end are the beacon's plus its `route_offset`, each clamped so that the unit lies inside the arena; where that place is inside a wall's blocked rectangle (R8.2), the beacon's own point is used.
+  In step 3 a unit whose wish by R8.4 is to hold or to step away does so; any other wish, while `route_left` is above 0, is replaced: the unit moves at its speed straight towards its own next point, or, when its walking line to the point is not clear (R8.4), follows the distance field for that tick.
+  Within 20 of that point `route_left` falls by 1.
   A route ends only when the unit reaches its end (treemom, Q446: "route ends when units reach its end").
   A beacon is shown to every player from the reveal on, in its owner's colour.
 

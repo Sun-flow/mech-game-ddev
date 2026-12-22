@@ -43,6 +43,7 @@ treemom reviewed the package 71 mockups of the screens of `SPECS.md` 20.10 (A215
 ## What it changes
 
 - `SPECS.md` 10.3 (the lists of Mode and Terrain walls), R20.8 and 20.10.
+- R20.25: the units that follow a beacon keep their places in the circle, so that the band shows where they walk. This follows from her note on the beacon but is our default, not her choice: P71.7 stays open.
 - P71.1 to P71.6 are answered in [questions-answered/](../questions-answered/README.md).
 - The images in `design/mockups/` are redrawn to her answers, and the ones of the looks she did not choose are removed.
 - Readings, marked for her:
