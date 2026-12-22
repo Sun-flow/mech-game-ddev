@@ -7,6 +7,10 @@
 //! feedback file never holds the display name, chat text, the relay
 //! address, the log folder or any full path (HR7, LG6).
 //!
+//! The game writes format 2, of the three forms (A200). A file of format 1,
+//! from a build before 0.7.0, is still read: it has no `form`, `enjoyed`,
+//! `frustrated`, `too_strong` or `too_weak`.
+//!
 //! The `code()` and `ALL` of each enum of codes come from `word_enum!`
 //! (`words.rs`).
 
@@ -15,19 +19,40 @@ use std::fmt;
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use sim::UnitKind;
 
 use crate::event::Os;
 use crate::hash::{MatchId, from_hex};
 use crate::words::word_enum;
 
-/// `format`: the version of the feedback file's layout.
-pub const FORMAT: u32 = 1;
+/// `format`: the version of the feedback file's layout that the game
+/// writes, of the three forms (A200).
+pub const FORMAT: u32 = 2;
+
+/// `format` of a file written by a build before 0.7.0, which is still read.
+pub const FORMAT_BEFORE_FORMS: u32 = 1;
 
 word_enum! {
     serde
-    /// The About choice of the form, written as `kind` (section 10.14), in
-    /// the order of the form. The first four are the problems; the rest are
-    /// feedback.
+    /// The form a feedback file was saved from, written as `form`, in the
+    /// order of the screen (section 10.14).
+    #[derive(PartialOrd, Ord)]
+    FeedbackForm: code {
+        /// "Your experience".
+        Experience = "experience",
+        /// "Balance and units".
+        Balance = "balance",
+        /// "Report a problem".
+        Problem = "problem",
+    }
+}
+
+word_enum! {
+    serde
+    /// `kind` (sections 10.14 and 13.10). The first four are the About
+    /// choices of the problem form, in its order; then the experience
+    /// form's and the balance form's; the last four are written only by
+    /// builds before 0.7.0 (format 1), as `BAL` also was.
     #[derive(PartialOrd, Ord)]
     FeedbackKind: code {
         /// "Bug".
@@ -38,7 +63,9 @@ word_enum! {
         Net = "NET",
         /// "Slow or stuttering".
         Perf = "PERF",
-        /// "Balance".
+        /// The form "Your experience".
+        Experience = "EXP",
+        /// The form "Balance and units"; "Balance" in format 1.
         Balance = "BAL",
         /// "Feel": controls, camera, pace.
         Feel = "FEEL",
@@ -244,10 +271,14 @@ pub struct SettingsTable(pub Vec<(String, SettingValue)>);
 /// Section 13.10: the feedback file. Its fields are written in this order.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct FeedbackFile {
-    /// `format`: 1.
+    /// `format`: 2, or 1 for a file of a build before 0.7.0.
     pub format: u32,
     /// `game_version`.
     pub game_version: String,
+    /// `form`: the form it was saved from; `None`, and not written, in
+    /// format 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<FeedbackForm>,
     /// `created`: the UTC time of the save, RFC 3339 with milliseconds.
     pub created: String,
     /// `os`.
@@ -256,7 +287,7 @@ pub struct FeedbackFile {
     pub graphics_backend: GraphicsBackend,
     /// `instance`: the instance name.
     pub instance: String,
-    /// `kind`: the About choice.
+    /// `kind`: `EXP`, `BAL`, or the About choice of a problem.
     pub kind: FeedbackKind,
     /// `severity`: `None` unless `kind` is a problem.
     pub severity: Option<Severity>,
@@ -274,10 +305,27 @@ pub struct FeedbackFile {
     pub round: Option<u32>,
     /// `after_crash`: saved from the crash offer.
     pub after_crash: bool,
-    /// `details`: the first text.
+    /// `details`: the text section 10.14 writes under this name for the
+    /// form.
     pub details: String,
-    /// `wanted`: the second text.
+    /// `wanted`: likewise.
     pub wanted: String,
+    /// `enjoyed`: the experience form's first text; `""` on the other
+    /// forms and in format 1.
+    #[serde(default)]
+    pub enjoyed: String,
+    /// `frustrated`: the experience form's second text; `""` on the other
+    /// forms and in format 1.
+    #[serde(default)]
+    pub frustrated: String,
+    /// `too_strong`: the balance form's ticked kinds, as kind identifiers
+    /// in the order of section 12.1; empty on the other forms and in
+    /// format 1.
+    #[serde(default, with = "kind_list")]
+    pub too_strong: Vec<UnitKind>,
+    /// `too_weak`: likewise.
+    #[serde(default, with = "kind_list")]
+    pub too_weak: Vec<UnitKind>,
     /// `settings`: the settings in effect, by group and key, without
     /// `display_name`, `relay` and `log_dir`; `None` when not ticked.
     pub settings: Option<SettingsTable>,
@@ -307,10 +355,10 @@ impl SettingsTable {
 }
 
 impl FeedbackFile {
-    /// Whether the file breaks a rule of section 13.10 that its type does
-    /// not hold by itself: `format` 1, ratings 1 to 5, `severity` and
-    /// `repeats` `null` for what is not a problem, and an attached match
-    /// file in hexadecimal. A file read back that breaks one is unreadable.
+    /// Whether the file keeps the rules of section 13.10 that its type does
+    /// not hold by itself: ratings 1 to 5, an attached match file in
+    /// hexadecimal, and the rules of its format ([`FeedbackFile::fits_its_form`]).
+    /// A file read back that breaks one is unreadable.
     pub fn is_sound(&self) -> bool {
         let ratings_in_range = self
             .ratings
@@ -318,14 +366,51 @@ impl FeedbackFile {
             .into_iter()
             .flatten()
             .all(|rating| (1..=5).contains(&rating));
-        let problem_fields_null =
-            self.kind.is_problem() || (self.severity.is_none() && self.repeats.is_none());
         let encodings_fit = self.files.iter().all(|file| {
             let hex = file.encoding == Encoding::Hex;
             hex == (file.kind == AttachmentType::Match)
                 && (!hex || from_hex(&file.content).is_some())
         });
-        self.format == FORMAT && ratings_in_range && problem_fields_null && encodings_fit
+        ratings_in_range && encodings_fit && self.fits_its_form()
+    }
+
+    /// The rules of the file's format. Format 2: `form` is there and
+    /// `kind` is its kind; `severity` and `repeats` are `null` unless the
+    /// form is `problem`; the ratings are all `null`, and `enjoyed` and
+    /// `frustrated` empty, unless it is `experience`; `too_strong` and
+    /// `too_weak` are empty unless it is `balance`, and hold each kind once
+    /// in the order of section 12.1. Format 1: no `form`, none of the four
+    /// new fields, a `kind` of that format, and `severity` and `repeats`
+    /// `null` for what is not a problem.
+    fn fits_its_form(&self) -> bool {
+        let problem_fields_null = self.severity.is_none() && self.repeats.is_none();
+        let no_ratings = self.ratings == Ratings::default();
+        let no_experience_texts = self.enjoyed.is_empty() && self.frustrated.is_empty();
+        let no_kinds = self.too_strong.is_empty() && self.too_weak.is_empty();
+        let in_order = |kinds: &[UnitKind]| kinds.windows(2).all(|pair| pair[0] < pair[1]);
+        match (self.format, self.form) {
+            (FORMAT, Some(FeedbackForm::Experience)) => {
+                self.kind == FeedbackKind::Experience && problem_fields_null && no_kinds
+            }
+            (FORMAT, Some(FeedbackForm::Balance)) => {
+                self.kind == FeedbackKind::Balance
+                    && problem_fields_null
+                    && no_ratings
+                    && no_experience_texts
+                    && in_order(&self.too_strong)
+                    && in_order(&self.too_weak)
+            }
+            (FORMAT, Some(FeedbackForm::Problem)) => {
+                self.kind.is_problem() && no_ratings && no_experience_texts && no_kinds
+            }
+            (FORMAT_BEFORE_FORMS, None) => {
+                self.kind != FeedbackKind::Experience
+                    && (self.kind.is_problem() || problem_fields_null)
+                    && no_experience_texts
+                    && no_kinds
+            }
+            _ => false,
+        }
     }
 }
 
@@ -456,6 +541,39 @@ mod optional_match_id {
             .and_then(|bytes| <[u8; 16]>::try_from(bytes).ok())
             .map(|bytes| Some(MatchId(bytes)))
             .ok_or_else(|| de::Error::custom("a match ID is 32 hexadecimal digits"))
+    }
+}
+
+/// A list of kinds as their identifiers of section 12.1 (`echo`). A name
+/// that is no kind makes the file unreadable.
+mod kind_list {
+    use serde::ser::SerializeSeq;
+    use serde::{Deserialize, Deserializer, Serializer, de};
+    use sim::UnitKind;
+
+    pub(crate) fn serialize<S: Serializer>(
+        kinds: &[UnitKind],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let mut sequence = serializer.serialize_seq(Some(kinds.len()))?;
+        for kind in kinds {
+            sequence.serialize_element(kind.name())?;
+        }
+        sequence.end()
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<UnitKind>, D::Error> {
+        Vec::<String>::deserialize(deserializer)?
+            .iter()
+            .map(|name| {
+                UnitKind::ALL
+                    .into_iter()
+                    .find(|kind| kind.name() == name)
+                    .ok_or_else(|| de::Error::custom("a kind identifier of section 12.1"))
+            })
+            .collect()
     }
 }
 

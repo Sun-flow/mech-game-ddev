@@ -1,0 +1,159 @@
+//! The feedback upload (SPECS.md section 13.10, R18.15 and R18.16): one
+//! HTTPS `POST` of a saved feedback file to the game's own service, made on
+//! the worker thread (section 5.3) for a press of Send or "Try again" and
+//! never otherwise (R18.19).
+//!
+//! The client is given its address by its caller, so a test hands it a
+//! server on the test's own machine; the game's own address is
+//! [`SERVICE_ADDRESS`], which no setting changes.
+
+use std::time::Duration;
+
+use reqwest::blocking::Client;
+use reqwest::header::CONTENT_TYPE;
+use reqwest::redirect::Policy;
+
+#[cfg(test)]
+pub mod test_support;
+#[cfg(test)]
+mod tests;
+
+/// R18.16: the address of the game's feedback service, of the form
+/// `https://HOST` with no path and no slash at its end.
+///
+/// It is EMPTY until the service exists: a build whose address is empty
+/// offers no Send, and its Feedback screen saves a file as before (section
+/// 10.14, "No service"). Set it here, once, in package 60's pull request
+/// when treemom has made the service (`server/README.md`). The address is
+/// public and may be committed. Nothing else reads an address for the
+/// upload: no setting, no option and no environment variable.
+pub const SERVICE_ADDRESS: &str = "";
+
+/// R18.15: the path the feedback file is posted to.
+pub const FEEDBACK_PATH: &str = "/v1/feedback";
+
+/// R18.15: the upload limit, 8 MiB, the size of the file as saved. A larger
+/// file is not sent.
+pub const UPLOAD_LIMIT_BYTES: u64 = 8 * 1024 * 1024;
+
+/// R18.15: the limit for the whole exchange, from the start of connecting
+/// to the end of the answer.
+pub const TIME_LIMIT: Duration = Duration::from_secs(30);
+
+/// R18.15: the header that holds the game version.
+pub const VERSION_HEADER: &str = "X-Game-Version";
+
+/// The status that means the service stored the file.
+const STORED: u16 = 201;
+
+/// Where an upload goes and how long it may take.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Service {
+    /// `https://HOST`; empty when the build has no service.
+    pub address: String,
+    /// The limit for the whole exchange.
+    pub time_limit: Duration,
+}
+
+impl Service {
+    /// The game's own service: [`SERVICE_ADDRESS`] within [`TIME_LIMIT`].
+    pub fn of_the_game() -> Service {
+        Service {
+            address: SERVICE_ADDRESS.to_string(),
+            time_limit: TIME_LIMIT,
+        }
+    }
+
+    /// Whether there is a service to send to: a build whose address is
+    /// empty offers no Send (R18.16).
+    pub fn exists(&self) -> bool {
+        !self.address.is_empty()
+    }
+}
+
+/// Why a feedback file was not sent. [`Failure::code`] is all of it that
+/// the diagnostics file gets: the status or the kind of failure, never an
+/// address (R18.15).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Failure {
+    /// The file is over [`UPLOAD_LIMIT_BYTES`]: nothing was sent.
+    TooLarge,
+    /// The service answered with this status, which is not 201. A redirect
+    /// is not followed, so its status is here too.
+    Status(u16),
+    /// No answer within the time limit.
+    TimedOut,
+    /// No connection: the name was not found, the connection was refused,
+    /// or the server's certificate did not pass.
+    Connect,
+    /// The request or its answer broke off on the way.
+    Broken,
+    /// The client could not be made.
+    Client,
+}
+
+impl Failure {
+    /// The words of the diagnostics line for this failure.
+    pub fn code(self) -> String {
+        match self {
+            Failure::TooLarge => "too_large".to_string(),
+            Failure::Status(status) => format!("status {status}"),
+            Failure::TimedOut => "timed_out".to_string(),
+            Failure::Connect => "connect_failed".to_string(),
+            Failure::Broken => "request_failed".to_string(),
+            Failure::Client => "no_client".to_string(),
+        }
+    }
+}
+
+/// R18.15: posts `body`, a saved feedback file's bytes, to the service's
+/// `/v1/feedback` with `Content-Type: application/json` and the game
+/// version in `X-Game-Version`. One request: no redirect is followed and
+/// nothing is tried again. Status 201 is success. A body over the upload
+/// limit is not sent.
+///
+/// The server's certificate is checked by the client's own verifier
+/// against the system's roots (section 2.2); the client reads no proxy.
+/// It blocks for at most the service's time limit: call it on the worker
+/// thread.
+pub fn post_feedback(service: &Service, body: Vec<u8>, game_version: &str) -> Result<(), Failure> {
+    if u64::try_from(body.len()).unwrap_or(u64::MAX) > UPLOAD_LIMIT_BYTES {
+        return Err(Failure::TooLarge);
+    }
+    install_crypto_provider();
+    let client = Client::builder()
+        .timeout(service.time_limit)
+        .redirect(Policy::none())
+        .no_proxy()
+        .build()
+        .map_err(|_| Failure::Client)?;
+    let answer = client
+        .post(format!("{}{FEEDBACK_PATH}", service.address))
+        .header(CONTENT_TYPE, "application/json")
+        .header(VERSION_HEADER, game_version)
+        .body(body)
+        .send();
+    match answer {
+        Ok(response) if response.status().as_u16() == STORED => Ok(()),
+        Ok(response) => Err(Failure::Status(response.status().as_u16())),
+        Err(error) if error.is_timeout() => Err(Failure::TimedOut),
+        Err(error) if error.is_connect() => Err(Failure::Connect),
+        Err(error) if error.is_builder() => Err(Failure::Client),
+        Err(_) => Err(Failure::Broken),
+    }
+}
+
+/// Section 2.2 (P60.3): the TLS feature in use leaves the crypto provider to
+/// `game`, which gives the client the `ring` provider, the one the network
+/// library uses. Another part of the process may have installed one
+/// already; that is as good, so the answer is not looked at.
+fn install_crypto_provider() {
+    #[expect(
+        deprecated,
+        reason = "rustls 0.23.48 marks its ring provider deprecated for having no \
+                  post-quantum key exchange; section 2.2 names this provider, and the \
+                  other one would add a C library to the build (P60.3)"
+    )]
+    let provider = rustls::crypto::ring::default_provider();
+    let _ = provider.install_default();
+}

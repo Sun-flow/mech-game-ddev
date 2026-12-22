@@ -226,6 +226,9 @@ fn event_fields(kind: &EventKind) -> Value {
             "screen": screen.code(),
             "attachments": attachments,
         }),
+        EventKind::FeedbackSent { file, bytes, ok } => {
+            json!({"file": file, "bytes": bytes, "ok": ok})
+        }
         EventKind::UncleanExit { started } => json!({"started": started}),
         EventKind::UnitDied { unit, kind, killer } => json!({
             "unit": unit.0,

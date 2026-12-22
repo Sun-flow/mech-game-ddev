@@ -23,6 +23,7 @@ mod shell;
 mod startup;
 mod tools;
 mod transport;
+mod upload;
 mod worker;
 
 use std::process::ExitCode;

@@ -42,7 +42,8 @@ use crate::scene;
 use crate::startup::{app_event, save_settings, this_os};
 use crate::tools::{Phase, PhaseWatch, ToolEvent, Tools, current_view};
 use crate::transport::{Online, TransportFactory, has_network_session};
-use crate::worker::Worker;
+use crate::upload::Service;
+use crate::worker::{Sending, Worker};
 
 #[cfg(test)]
 mod tests;
@@ -239,6 +240,10 @@ pub struct Core {
     graphics_backend: GraphicsBackend,
     /// The Feedback screen's part that only `game` holds.
     feedback: Form,
+    /// Where Send uploads a feedback file (R18.15, R18.16): the game's own
+    /// service, which no setting changes. A build whose address is empty
+    /// offers no Send.
+    feedback_service: Service,
     /// The file being replayed, for the files the Feedback screen offers.
     replay_path: Option<PathBuf>,
     /// The Replays screen's part that only `game` holds (section 10.16).
@@ -324,6 +329,7 @@ impl Core {
             running_marker: config.running_marker,
             graphics_backend: GraphicsBackend::None,
             feedback: Form::default(),
+            feedback_service: Service::of_the_game(),
             replay_path: None,
             replays: replays::Page::default(),
             times: FrameTimes::default(),
@@ -841,7 +847,7 @@ impl Core {
                 frame_us: self.times.frame_us(),
             },
             crash_offer: self.crash_offer,
-            feedback: self.feedback.status(),
+            feedback: self.feedback.status(self.feedback_service.exists()),
             replays: self.replays.status(self.tools.replay_from_list()),
         };
         let input = UiInput {
@@ -925,7 +931,9 @@ impl Core {
                 None => tracing::warn!("there is no data folder to open"),
             },
             AppRequest::OpenFeedback { after_crash } => self.open_feedback(after_crash),
-            AppRequest::SaveFeedback(answers) => self.save_feedback(*answers),
+            AppRequest::SaveFeedback(answers) => self.save_feedback(*answers, false),
+            AppRequest::SendFeedback(answers) => self.save_feedback(*answers, true),
+            AppRequest::SendFeedbackAgain => self.send_feedback_again(),
             AppRequest::SendFeedbackOnGitHub => {
                 if let Some(saved) = self.feedback.saved() {
                     let address = feedback::issue_address(&saved.file, &saved.name);
@@ -1047,10 +1055,12 @@ impl Core {
         }
     }
 
-    /// Save: the answers, with what only `game` knows, go to the worker,
-    /// which gathers the ticked files and writes the file.
-    fn save_feedback(&mut self, answers: FeedbackAnswers) {
-        if matches!(self.feedback.save, Save::Saving) {
+    /// Send and "Save only": the answers, with what only `game` knows, go
+    /// to the worker, which gathers the ticked files and writes the file,
+    /// and with `send` then uploads it (R18.15). A build with no service
+    /// address only saves (R18.16).
+    fn save_feedback(&mut self, answers: FeedbackAnswers, send: bool) {
+        if self.feedback.is_working() {
             return;
         }
         let request = FeedbackRequest {
@@ -1058,6 +1068,7 @@ impl Core {
             os: this_os(),
             graphics_backend: self.graphics_backend,
             instance: self.log.instance(),
+            form: answers.form,
             kind: answers.kind,
             severity: answers.severity,
             screen: answers.screen,
@@ -1071,25 +1082,55 @@ impl Core {
             after_crash: self.feedback.after_crash,
             details: answers.details,
             wanted: answers.wanted,
+            enjoyed: answers.enjoyed,
+            frustrated: answers.frustrated,
+            too_strong: answers.too_strong,
+            too_weak: answers.too_weak,
             settings: answers
                 .settings
                 .then(|| feedback::settings_table(&self.settings)),
             files: self.feedback.chosen(&answers.attach),
         };
-        self.feedback.save = Save::Saving;
+        let sending = self.sending().filter(|_| send);
+        self.feedback.save = if sending.is_some() {
+            Save::Sending
+        } else {
+            Save::Saving
+        };
         self.feedback.browser_failed = false;
-        self.worker.save_feedback(request);
+        self.worker.save_feedback(request, sending);
     }
 
-    /// The worker's answer to a save, when it has one.
-    fn take_feedback_outcome(&mut self) {
-        let Some(outcome) = self.worker.take_feedback() else {
+    /// "Try again": the file that was not sent goes to the worker again.
+    fn send_feedback_again(&mut self) {
+        let Some(sending) = self.sending() else {
             return;
         };
-        // An answer for a form that has since closed is not this form's.
-        if matches!(self.feedback.save, Save::Saving) {
-            self.feedback.save =
-                outcome.map_or(Save::NotSaved, |saved| Save::Saved(Box::new(saved)));
+        if let Save::NotSent(saved) = &self.feedback.save {
+            self.worker.send_feedback((**saved).clone(), sending);
+            self.feedback.save = Save::Sending;
+            self.feedback.browser_failed = false;
+        }
+    }
+
+    /// Where an upload goes, when the build has a service address.
+    fn sending(&self) -> Option<Sending> {
+        self.feedback_service.exists().then(|| Sending {
+            service: self.feedback_service.clone(),
+            game_version: self.game_version.clone(),
+        })
+    }
+
+    /// Points Send at another service: a test's own server (R18.15).
+    #[cfg(test)]
+    pub fn set_feedback_service(&mut self, service: Service) {
+        self.feedback_service = service;
+    }
+
+    /// The worker's answer to a save or an upload, when it has one.
+    fn take_feedback_outcome(&mut self) {
+        if let Some(done) = self.worker.take_feedback() {
+            self.feedback.take(done);
         }
     }
 

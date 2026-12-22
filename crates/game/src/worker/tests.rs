@@ -1,14 +1,21 @@
 //! SPECS.md section 5.3: one worker thread for the re-run that a mismatch
-//! report needs; it hands the finished report to the log.
+//! report needs; it hands the finished report to the log. It also gathers
+//! and writes a feedback file and, on Send, uploads it (R18.15).
 
 use std::sync::Arc;
 
-use protocol::MismatchReport;
+use std::time::Duration;
+
+use gamelog::feedback::SavedFeedback;
+use protocol::{EventKind, MismatchReport};
 use session::ReportRequest;
 use sim::Slot;
 
-use super::Worker;
-use crate::logsink::test_support::{Entry, Recording, match_file};
+use super::{FeedbackDone, Sending, Upload, Worker};
+use crate::logsink::test_support::{Entry, Recording, match_file, temp_folder};
+use crate::logsink::{FileLog, LogSink};
+use crate::upload::Service;
+use crate::upload::test_support::{Answer, TestServer, refused_address};
 
 fn request(round: u32) -> ReportRequest {
     ReportRequest {
@@ -101,13 +108,16 @@ fn the_re_run_happens_on_a_thread_of_its_own() {
 
 /// A feedback request with nothing to gather.
 fn feedback_request() -> gamelog::feedback::FeedbackRequest {
-    use protocol::feedback::{FeedbackKind, FeedbackScreen, GraphicsBackend, Ratings};
+    use protocol::feedback::{
+        FeedbackForm, FeedbackKind, FeedbackScreen, GraphicsBackend, Ratings,
+    };
     gamelog::feedback::FeedbackRequest {
-        game_version: "0.2.0".to_string(),
+        game_version: "0.7.0".to_string(),
         os: protocol::event::Os::Linux,
         graphics_backend: GraphicsBackend::Vulkan,
         instance: "main".to_string(),
-        kind: FeedbackKind::Idea,
+        form: FeedbackForm::Experience,
+        kind: FeedbackKind::Experience,
         severity: None,
         screen: FeedbackScreen::MainMenu,
         repeats: None,
@@ -117,14 +127,18 @@ fn feedback_request() -> gamelog::feedback::FeedbackRequest {
         after_crash: false,
         details: "More maps".to_string(),
         wanted: String::new(),
+        enjoyed: String::new(),
+        frustrated: String::new(),
+        too_strong: Vec::new(),
+        too_weak: Vec::new(),
         settings: None,
         files: Vec::new(),
     }
 }
 
-/// Waits for the worker's answer to a feedback save.
-fn feedback_outcome(worker: &Worker) -> Option<gamelog::feedback::SavedFeedback> {
-    for _ in 0..500 {
+/// Waits for the worker's answer to a feedback save or upload.
+fn feedback_outcome(worker: &Worker) -> FeedbackDone {
+    for _ in 0..3_000 {
         if let Some(outcome) = worker.take_feedback() {
             return outcome;
         }
@@ -133,15 +147,37 @@ fn feedback_outcome(worker: &Worker) -> Option<gamelog::feedback::SavedFeedback>
     panic!("the worker gave no answer");
 }
 
-/// Section 10.14, Saving: the files are gathered and written on the worker
-/// thread, and the outcome comes back once.
+/// Where a test's upload goes: `server`, as game version 0.7.0.
+fn sending_to(server: &TestServer) -> Sending {
+    Sending {
+        service: server.service(Duration::from_secs(20)),
+        game_version: "0.7.0".to_string(),
+    }
+}
+
+/// The `feedback_sent` events a recording log was handed, as (file, bytes,
+/// ok).
+fn sent_events(log: &Recording) -> Vec<(String, u64, bool)> {
+    log.events()
+        .into_iter()
+        .filter_map(|event| match event.kind {
+            EventKind::FeedbackSent { file, bytes, ok } => Some((file, bytes, ok)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Section 10.14, Saving: "Save only" gathers and writes the files on the
+/// worker thread and sends nothing; the outcome comes back once.
 #[test]
 fn section_10_14_a_feedback_file_is_saved_on_the_worker() {
     let log = Arc::new(Recording::default());
     let worker = Worker::start(log.clone(), report_of);
     assert_eq!(worker.take_feedback(), None);
-    worker.save_feedback(feedback_request());
-    let saved = feedback_outcome(&worker).expect("written");
+    worker.save_feedback(feedback_request(), None);
+    let done = feedback_outcome(&worker);
+    assert_eq!(done.upload, None, "nothing was to be sent");
+    let saved = done.saved.expect("written");
     assert_eq!(saved.name, "feedback-20261211-101500.json");
     assert_eq!(saved.file.details, "More maps");
     assert_eq!(worker.take_feedback(), None, "once");
@@ -153,15 +189,197 @@ fn section_10_14_a_feedback_file_is_saved_on_the_worker() {
 }
 
 /// Section 10.14, Not saved: a file that cannot be written comes back as
-/// `None`.
+/// `None`, and nothing is uploaded, with Send as with "Save only".
 #[test]
 fn section_10_14_a_feedback_file_that_cannot_be_written() {
     let log = Arc::new(Recording {
         feedback_fails: true,
         ..Recording::default()
     });
+    let server = TestServer::start(vec![Answer::Status(201)]);
     let worker = Worker::start(log.clone(), report_of);
-    worker.save_feedback(feedback_request());
-    assert_eq!(feedback_outcome(&worker), None);
+    worker.save_feedback(feedback_request(), None);
+    let done = feedback_outcome(&worker);
+    assert_eq!((done.saved, done.upload), (None, None));
+    worker.save_feedback(feedback_request(), Some(sending_to(&server)));
+    let done = feedback_outcome(&worker);
+    assert_eq!((done.saved, done.upload), (None, None));
     worker.finish();
+    assert!(server.requests().is_empty());
+    assert!(sent_events(&log).is_empty());
+}
+
+/// A real log in a fresh data folder: its feedback files are on disk.
+fn log_on_disk(name: &str) -> (Arc<FileLog>, std::path::PathBuf) {
+    let data = temp_folder(name);
+    let log = Arc::new(FileLog::start_in(&data, "main").expect("a log in the test folder"));
+    (log, data)
+}
+
+/// The lines of the data folder's event log that are of event `name`.
+fn event_lines(data: &std::path::Path, name: &str) -> Vec<String> {
+    let logs = data.join("logs");
+    let events = std::fs::read_dir(&logs)
+        .expect("the logs folder")
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|path| {
+            path.file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with("events-"))
+        })
+        .expect("the event log");
+    std::fs::read_to_string(events)
+        .expect("the event log's text")
+        .lines()
+        .filter(|line| line.contains(&format!("\"ev\":\"{name}\"")))
+        .map(str::to_string)
+        .collect()
+}
+
+/// R18.15 and AC114: Send saves the file and posts exactly its bytes to
+/// `/v1/feedback`, on the worker thread, with the game version; 201 is
+/// "Sent", and the attempt ends with `feedback_sent`.
+#[test]
+fn r18_15_send_posts_exactly_the_saved_file() {
+    let (log, data) = log_on_disk("worker-send");
+    let server = TestServer::start(vec![Answer::Status(201)]);
+    let worker = Worker::start(log.clone(), report_of);
+    worker.save_feedback(feedback_request(), Some(sending_to(&server)));
+    let done = feedback_outcome(&worker);
+    assert_eq!(done.upload, Some(Upload::Sent));
+    let saved = done.saved.expect("written");
+    let on_disk = std::fs::read(&saved.path).expect("the saved file");
+    assert_eq!(u64::try_from(on_disk.len()).unwrap(), saved.bytes);
+
+    let requests = server.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].method, "POST");
+    assert_eq!(requests[0].path, "/v1/feedback");
+    assert_eq!(requests[0].body, on_disk, "the saved file's bytes");
+    assert_eq!(requests[0].header("content-type"), Some("application/json"));
+    assert_eq!(requests[0].header("x-game-version"), Some("0.7.0"));
+    // What was posted is what the service takes: a format 2 object.
+    let posted = gamelog::feedback::feedback_from_json(&String::from_utf8_lossy(&on_disk))
+        .expect("a sound feedback file");
+    assert_eq!(posted.format, 2);
+
+    worker.finish();
+    log.flush();
+    let sent = event_lines(&data, "feedback_sent");
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(
+        sent[0].contains(&format!("\"file\":\"{}\"", saved.name)),
+        "{}",
+        sent[0]
+    );
+    assert!(
+        sent[0].contains(&format!("\"bytes\":{}", saved.bytes)),
+        "{}",
+        sent[0]
+    );
+    assert!(sent[0].contains("\"ok\":true"), "{}", sent[0]);
+    assert_eq!(event_lines(&data, "feedback_saved").len(), 1);
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+/// R18.15 and AC114: a 500, a 429 and no connection are "Not sent", the
+/// file being saved in each case; "Try again" posts the same file again,
+/// and each attempt ends with its own `feedback_sent`.
+#[test]
+fn r18_15_not_sent_keeps_the_file_and_try_again_sends_it_again() {
+    let (log, data) = log_on_disk("worker-not-sent");
+    let server = TestServer::start(vec![
+        Answer::Status(500),
+        Answer::Status(429),
+        Answer::Status(201),
+    ]);
+    let worker = Worker::start(log.clone(), report_of);
+    worker.save_feedback(feedback_request(), Some(sending_to(&server)));
+    let done = feedback_outcome(&worker);
+    assert_eq!(done.upload, Some(Upload::NotSent));
+    let saved = done.saved.expect("the file is saved all the same");
+    let on_disk = std::fs::read(&saved.path).expect("the saved file");
+
+    // "Try again": the limit of the service's address, then success.
+    worker.send_feedback(saved.clone(), sending_to(&server));
+    let done = feedback_outcome(&worker);
+    assert_eq!(done.upload, Some(Upload::NotSent));
+    assert_eq!(done.saved.as_ref(), Some(&saved), "the same file");
+    worker.send_feedback(saved.clone(), sending_to(&server));
+    let done = feedback_outcome(&worker);
+    assert_eq!(done.upload, Some(Upload::Sent));
+    let requests = server.requests();
+    assert_eq!(requests.len(), 3);
+    assert!(requests.iter().all(|request| request.body == on_disk));
+
+    // No connection at all.
+    let nowhere = Sending {
+        service: Service {
+            address: refused_address(),
+            time_limit: Duration::from_secs(20),
+        },
+        game_version: "0.7.0".to_string(),
+    };
+    worker.send_feedback(saved.clone(), nowhere);
+    assert_eq!(feedback_outcome(&worker).upload, Some(Upload::NotSent));
+
+    worker.finish();
+    log.flush();
+    let oks: Vec<bool> = event_lines(&data, "feedback_sent")
+        .iter()
+        .map(|line| line.contains("\"ok\":true"))
+        .collect();
+    assert_eq!(oks, [false, false, true, false], "one event an attempt");
+    // One file was written, whatever the uploads did.
+    assert_eq!(event_lines(&data, "feedback_saved").len(), 1);
+    let files = std::fs::read_dir(data.join("feedback")).unwrap().count();
+    assert_eq!(files, 1);
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+/// R18.15 and AC114: a saved file over 8 MiB is not posted, and no event is
+/// written for it.
+#[test]
+fn r18_15_a_saved_file_over_the_limit_is_not_posted() {
+    let log = Arc::new(Recording::default());
+    let server = TestServer::start(vec![Answer::Status(201)]);
+    let worker = Worker::start(log.clone(), report_of);
+    let folder = temp_folder("worker-too-large");
+    let path = folder.join("feedback-20261211-101500.json");
+    let limit = usize::try_from(crate::upload::UPLOAD_LIMIT_BYTES).unwrap();
+    std::fs::write(&path, vec![b' '; limit + 1]).unwrap();
+    let saved = SavedFeedback {
+        name: "feedback-20261211-101500.json".to_string(),
+        path,
+        bytes: u64::try_from(limit + 1).unwrap(),
+        file: gamelog::feedback::build_feedback(
+            &feedback_request(),
+            std::time::SystemTime::UNIX_EPOCH,
+        ),
+    };
+    worker.send_feedback(saved.clone(), sending_to(&server));
+    let done = feedback_outcome(&worker);
+    assert_eq!(done.upload, Some(Upload::TooLarge));
+    assert_eq!(done.saved, Some(saved));
+    worker.finish();
+    assert!(server.requests().is_empty(), "nothing was posted");
+    assert!(sent_events(&log).is_empty(), "no event for a file not sent");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// R18.15: a saved file that is gone when it is to be sent is "Not sent",
+/// with its event; nothing is posted.
+#[test]
+fn r18_15_a_file_that_cannot_be_read_is_not_sent() {
+    let log = Arc::new(Recording::default());
+    let server = TestServer::start(vec![Answer::Status(201)]);
+    let worker = Worker::start(log.clone(), report_of);
+    // The recording log names a file it does not write.
+    worker.save_feedback(feedback_request(), Some(sending_to(&server)));
+    let done = feedback_outcome(&worker);
+    assert_eq!(done.upload, Some(Upload::NotSent));
+    let saved = done.saved.expect("named");
+    worker.finish();
+    assert!(server.requests().is_empty());
+    assert_eq!(sent_events(&log), [(saved.name, saved.bytes, false)]);
 }

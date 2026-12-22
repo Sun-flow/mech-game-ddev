@@ -10,12 +10,12 @@
 
 use camera::{Camera, CameraInput, ViewRect};
 use protocol::feedback::{
-    AttachmentType, FeedbackKind, FeedbackScreen, Ratings, Repeats, Severity,
+    AttachmentType, FeedbackForm, FeedbackKind, FeedbackScreen, Ratings, Repeats, Severity,
 };
 use session::view::View;
 use session::{Command, PresentationEvent};
 use settings::{Action, KeyChord, Settings};
-use sim::{Fx, PackId, UnitId, Vec2};
+use sim::{Fx, PackId, UnitId, UnitKind, Vec2};
 
 use crate::debug::{DebugRequest, DebugViewChoices};
 
@@ -225,17 +225,21 @@ pub enum ReplayResult {
 }
 
 /// What `game` tells the Feedback screen (section 10.14): the files it
-/// offers, how the save went and whether the browser could be started.
+/// offers, how the save and the upload went, whether the browser could be
+/// started and whether the build can send.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeedbackStatus<'a> {
     /// The files offered, in the order the form lists them: gathered when
     /// the screen opened ([`AppRequest::OpenFeedback`]).
     pub offered: &'a [OfferedFile],
-    /// The save, once Save was pressed.
+    /// The save and the upload, once Send or "Save only" was pressed.
     pub save: FeedbackSave<'a>,
     /// "Send on GitHub" could not start the browser: "Could not open the
     /// browser."
     pub browser_failed: bool,
+    /// Whether the build has a service address (R18.16). Without one the
+    /// screen shows no Send, and its other button reads Save.
+    pub can_send: bool,
 }
 
 /// One file the Feedback screen offers: a check box labelled with its
@@ -256,13 +260,36 @@ pub struct OfferedFile {
 /// How the save of a feedback file stands (section 10.14, "States").
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum FeedbackSave<'a> {
-    /// Save was not pressed since the screen opened.
+    /// Neither Send nor "Save only" was pressed since the screen opened.
     #[default]
     Idle,
-    /// The files are gathered and written on the worker thread.
+    /// "Save only": the files are gathered and written on the worker
+    /// thread.
     Saving,
-    /// Written.
+    /// Send, or "Try again": the file is written and uploaded on the worker
+    /// thread (R18.15).
+    Sending,
+    /// Written by "Save only".
     Saved {
+        /// The file name only.
+        file: &'a str,
+        /// Its size on disk.
+        bytes: u64,
+    },
+    /// Written and uploaded: "Sent. Thank you."
+    Sent {
+        /// The file name only.
+        file: &'a str,
+    },
+    /// Written, but the upload failed: "Could not send it."
+    NotSent {
+        /// The file name only.
+        file: &'a str,
+        /// Its size on disk.
+        bytes: u64,
+    },
+    /// Written, but larger than the upload limit, so not uploaded.
+    TooLarge {
         /// The file name only.
         file: &'a str,
         /// Its size on disk.
@@ -272,12 +299,15 @@ pub enum FeedbackSave<'a> {
     NotSaved,
 }
 
-/// The answers of the Feedback screen, as Save hands them to `game`
-/// (section 10.14). `game` adds what only it knows and has `gamelog` build
-/// and write the file (section 13.10).
+/// The answers of the form shown on the Feedback screen, as Send and "Save
+/// only" hand them to `game` (section 10.14). `game` adds what only it
+/// knows and has `gamelog` build and write the file (section 13.10), which
+/// holds of them what its form writes.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FeedbackAnswers {
-    /// About.
+    /// The form shown.
+    pub form: FeedbackForm,
+    /// `kind`: About on the problem form, `EXP` and `BAL` on the others.
     pub kind: FeedbackKind,
     /// How bad, as chosen: `None` is "Not sure". The file holds it only for
     /// a problem.
@@ -288,10 +318,20 @@ pub struct FeedbackAnswers {
     pub repeats: Option<Repeats>,
     /// The six ratings.
     pub ratings: Ratings,
-    /// The first text, as typed.
+    /// The text the form writes as `details`, as typed.
     pub details: String,
-    /// The second text, as typed.
+    /// The text the form writes as `wanted`, as typed.
     pub wanted: String,
+    /// The experience form's "What did you enjoy?"; empty on the others.
+    pub enjoyed: String,
+    /// The experience form's "What frustrated or confused you?"; empty on
+    /// the others.
+    pub frustrated: String,
+    /// The balance form's kinds ticked as too strong, in the order of
+    /// section 12.1; empty on the others.
+    pub too_strong: Vec<UnitKind>,
+    /// The balance form's kinds ticked as too weak; likewise.
+    pub too_weak: Vec<UnitKind>,
     /// One box per offered file, in the order of
     /// [`FeedbackStatus::offered`]: whether it is ticked.
     pub attach: Vec<bool>,
@@ -513,9 +553,15 @@ pub enum AppRequest {
         /// Opened from the crash offer.
         after_crash: bool,
     },
-    /// Section 10.14, Save: gather the ticked files and write the feedback
-    /// file, on the worker thread.
+    /// Section 10.14, "Save only" (Save in a build with no service
+    /// address): gather the ticked files and write the feedback file, on
+    /// the worker thread. Nothing is sent.
     SaveFeedback(Box<FeedbackAnswers>),
+    /// Section 10.14, Send: write the feedback file the same way, then
+    /// upload it to the game's service (R18.15).
+    SendFeedback(Box<FeedbackAnswers>),
+    /// Section 10.14, "Try again": upload the file that was not sent again.
+    SendFeedbackAgain,
     /// Section 10.14, "Send on GitHub": open the system's browser on a new
     /// issue filled in from the saved file (section 13.10).
     SendFeedbackOnGitHub,
