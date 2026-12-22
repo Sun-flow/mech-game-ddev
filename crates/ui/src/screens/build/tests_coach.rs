@@ -857,7 +857,7 @@ fn section_10_5_a_refused_turn_says_why() {
     hold_drag(&mut harness, (5.0, 20.0), (200.0, 1490.0));
     release(&mut harness, (200.0, 1490.0));
     assert_eq!(selection(&harness).len(), 2);
-    let refusal = "No room to turn: try open ground, or fewer packs";
+    let refusal = "No room to turn where they stand: try open ground, or fewer packs";
     assert!(!shows(&harness, refusal));
     act_on(&mut harness, &[Action::BuildRotate]);
     assert_eq!(turned(&harness), [false, false]);

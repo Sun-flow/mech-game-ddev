@@ -78,6 +78,10 @@ pub struct State {
     /// The left button went down on the field while packs were grabbed: its
     /// release places them (section 10.5, "Grabbing").
     placing: bool,
+    /// Whether the first grabbed pack was turned when the grab last centred
+    /// the packs on the cursor: a turn at the zone's edge moves them in the
+    /// plan, so they are centred again.
+    grab_turned: Option<bool>,
     /// This frame's time, on `game`'s clock.
     now_ms: u64,
     /// A refusal said in words, and when it was said.

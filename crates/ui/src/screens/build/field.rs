@@ -437,10 +437,14 @@ fn mouse(
         // left click on the field, or the release that ends a left drag
         // on it, places them (section 10.5, "Grabbing"; A123). They stay
         // centred on it also when a turn at the zone's edge moved them.
-        if let Some(Drag::Packs { packs, origin, .. }) = &mut state.drag
-            && let Some(centre) = centre_of(build, packs)
-        {
-            *origin = centre;
+        if let Some(Drag::Packs { packs, origin, .. }) = &mut state.drag {
+            let turned = first_turned(build, packs);
+            if turned != state.grab_turned
+                && let Some(centre) = centre_of(build, packs)
+            {
+                *origin = centre;
+                state.grab_turned = turned;
+            }
         }
         if let Some(pointer) = ctx.input(|input| input.pointer.latest_pos()) {
             follow_drag(state, projection, pointer);
@@ -692,6 +696,7 @@ fn grab(state: &mut State, build: &Build<'_>, cursor: WorldPoint) -> bool {
         state.grid,
     );
     state.placing = false;
+    state.grab_turned = first_turned(build, &packs);
     state.drag = Some(Drag::Packs {
         packs,
         origin,
@@ -699,6 +704,11 @@ fn grab(state: &mut State, build: &Build<'_>, cursor: WorldPoint) -> bool {
         grabbed: true,
     });
     true
+}
+
+/// Whether the first of `packs` is turned; `None` when it is gone.
+fn first_turned(build: &Build<'_>, packs: &[PackId]) -> Option<bool> {
+    Some(build.pack(*packs.first()?)?.rotated)
 }
 
 /// The centre of the box around the boxes of `packs`, in world units;
