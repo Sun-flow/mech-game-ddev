@@ -131,7 +131,7 @@ The decision note maps every row to its item.
 | UN36 | The AI takes cards, and its plans with them pass validation. | brief B0.21; decision 2026-12-21-reinforcement-cards.md | `SPECS.md` 20.11; AC127 |
 | UN37 | Seven new techs: the Berserker's Final Stand, Undying and Retribution, the Scout's Elusive, the Bruiser's Toxic Skin and Bulk Up, and Regeneration for four kinds, each doing what its rule says on every platform alike. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.1 to 21.6; AC129 to AC137 |
 | UN38 | The Summoner, a sixteenth kind of tier 3 that does not attack and summons a Thrall every 7 seconds; its stat techs and its level apply to its Thralls. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.7, 21.8, 21.12; AC139, AC140, AC144 |
-| UN39 | The Summoner's techs Necromancy, Acidic Retribution, Healing Spawns and Soul Link do what their rules say. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.9 to 21.11; AC141 to AC144 |
+| UN39 | The Summoner's techs Necromancy, Acidic Retort, Healing Spawns and Soul Link do what their rules say. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.9 to 21.11; AC141 to AC144 |
 | UN40 | The AI buys, places and counters the Summoner, and the harness measures it and the new techs. | brief B0.22; decision 2026-12-22-new-techs-and-summoner.md | `SPECS.md` 21.6, 21.12; AC138, AC145, AC146 |
 
 ## UI. Screens and interface
