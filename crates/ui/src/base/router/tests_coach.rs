@@ -54,7 +54,11 @@ fn tutored<'a>(
     phase: PhaseView<'a>,
     step: usize,
 ) -> Harness<'a, Driver<'a>> {
-    let mut driver = Driver::new(against_ai(sample, phase));
+    tutored_view(against_ai(sample, phase), step)
+}
+
+fn tutored_view(view: View<'_>, step: usize) -> Harness<'_, Driver<'_>> {
+    let mut driver = Driver::new(view);
     driver.fixture.app.tutorial = true;
     driver.ui.coach = Coach::at_step(MATCH, step - 1);
     let mut harness = harness(driver);
@@ -66,6 +70,16 @@ fn against_ai<'a>(sample: &'a SampleMatch, phase: PhaseView<'a>) -> View<'a> {
     let mut view = sample.view(phase, OnlineView::default());
     set_mode(&mut view, PlayMode::AgainstAi);
     view
+}
+
+/// Every player of `view`'s match but the local one asks for a rematch.
+fn ask_for_a_rematch(view: &mut View<'_>) {
+    if let Place::Match(in_match) = &mut view.place {
+        let local = in_match.local_slot;
+        for player in &mut in_match.players {
+            player.wants_rematch = player.slot != local;
+        }
+    }
 }
 
 /// The number of the step whose panel shows, from 1.
@@ -601,8 +615,16 @@ fn section_10_17_a_stat_card_of_the_guide_does_not_end_step_4() {
 fn section_10_8_game_over_of_the_tutorial() {
     let sample = SampleMatch::new();
     for (step, complete) in [(5, false), (12, true), (13, true)] {
-        let mut harness = tutored(&sample, game_over_phase(), step);
+        let mut view = against_ai(&sample, game_over_phase());
+        // The AI asks for a rematch at once, as after any match; the
+        // tutorial's match has none to offer, so nothing says so.
+        ask_for_a_rematch(&mut view);
+        let mut harness = tutored_view(view, step);
         assert_eq!(top(&harness), Some(Screen::GameOver));
+        assert!(
+            harness.query_by_label_contains("wants a rematch").is_none(),
+            "{step}"
+        );
         assert_eq!(step_shown(&harness), None, "no coach");
         assert!(!shows(&harness, "Leave tutorial"));
         assert_eq!(shows(&harness, "Tutorial complete"), complete, "{step}");

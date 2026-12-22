@@ -884,13 +884,19 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let kept = context.input.app.kept_match_file.filter(|_| !replay);
     let ui = &mut *context.ui;
     // Section 10.8 (Q194): no match top bar; the banner and "NAME wants a
-    // rematch" at the top centre, where the banner goes.
+    // rematch" at the top centre, where the banner goes; not that line in
+    // the tutorial's match, where no rematch can be had.
+    let asking = if tutorial {
+        Vec::new()
+    } else {
+        rematch_banners(in_match)
+    };
     top_centre_lines(
         ui,
         in_match,
         view.online.banner.as_ref(),
         &view.online.waiting_for,
-        &rematch_banners(in_match),
+        &asking,
     );
     let whole = ui.available_rect_before_wrap();
     let line_height = ui.text_style_height(&TextStyle::Body);
