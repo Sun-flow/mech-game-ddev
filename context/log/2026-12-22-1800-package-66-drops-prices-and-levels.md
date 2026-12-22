@@ -12,9 +12,13 @@
   - `harness`: its own replay gives the same gold.
 - Player-facing: [patch notes](../../patch-notes/2026-12-22-1800-package-66-drops-prices-and-levels.md): what the drop, economy and veterancy cards do.
 - Compatibility: `sim`, `protocol`, `match-file`
-- Verified: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test`, run crate by crate: 3,609 passed, 0 failed, 2 ignored. `python3 context/golden_digests.py`: the digests differ, as `salvage` is in every one; each of the 79 result lines of the scenarios is the base's. `python3 context/check.py` passed. Not run: Windows; a match on a screen, as no screen changed.
+- Merged in, so that they reach `main` in order without conflicts: the branch of package 71 (pull request 194), which holds those of 61, 74, 67, 68 and 69 (184, 190, 193, 196, 195).
+  What meeting them took: a drop is sold with the edit `Sell` for its kind's cost times its level and counts against the round's sells, whichever drop is clicked; `salvage` stands after the cards and the beacon in the battle state's header; the gold spent (R18.12) adds up the prices really paid; every edit of the draft settles its drops and is checked in one place (`outcome` in `draft/plan/edits.rs`); a refund with no room for Bulk Order's copy says so.
+- Verified: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test`, run in parts, with the other branches merged in: 3,906 passed, 0 failed, 2 ignored.
+  `python3 context/golden_digests.py` before the merge: the digests differ, as `salvage` is in every one; each of the 79 result lines of the scenarios is the base's.
+  `python3 context/check.py` passed. Not run: Windows; a match on a screen.
 - Open:
   - The readings P66.1 to P66.4 wait for treemom.
-  - "Spent this round" and "Spending" (sections 10.7 and 10.8) are worked out from the match state at the usual prices, so with cards they show gold nobody paid; package 69 replaces that with a running total of what each plan paid.
-  - Selling a drop needs the sells of package 69: until then a plan without one of its drops is rejected.
+  - A drop has no picture on the Build screen yet: it is in the plan and fights, but the player cannot see, move or sell it there. That is package 71's next part (20.10, "Drops").
+  - A pack levelled this round can take Battlefield Promotion only with the experience for the level after it too, as the card acts before the levels of the plan (R20.10, R20.18).
   - A player who goes out during a battle gets that round's card gold in a replay and not in the live match. No rule and no digest reads the gold of a player who is out; found by reading.

@@ -13,9 +13,9 @@ use crate::data::{
 use crate::num::{Fx, Rng, Slot, UnitId, Vec2};
 use crate::rules::match_state::test_support::{placed_pack, plan, planned_pack};
 use crate::rules::{
-    MatchRules, MatchState, OwnedTech, PlanError, PlanFault, PlannedBeacon, PlannedDrop,
-    PlannedMove, RoundPlan, apply_plan, begin_round, check_placement_for, drops_given, new_match,
-    new_match_with, player_for_plan, validate_plan,
+    BeaconFault, LevelFault, MatchRules, MatchState, MoveFault, OwnedTech, PlanError, PlanFault,
+    PlannedBeacon, PlannedDrop, PlannedMove, RoundPlan, SellFault, apply_plan, begin_round,
+    check_placement_for, drops_given, new_match, new_match_with, player_for_plan, validate_plan,
 };
 use crate::testing::point;
 
@@ -1179,100 +1179,56 @@ fn r20_3_gold_aside_every_card_of_an_offer_can_be_taken_until_a_player_holds_it(
 }
 
 // ---------------------------------------------------------------------
-// R8.22: the lists of R20.8 until their packages build them
+// R8.22: the lists of R20.8
 // ---------------------------------------------------------------------
 
+/// The deployment lists are tested in `deployment/tests.rs` and the drops in
+/// `tests/drops.rs`; here is the order in which they are checked: "the first
+/// failure of R8.22": the card, the sells, the moves, the pack
+/// count, the drops, the levels, the beacon, the gold.
 #[test]
-fn r8_22_a_plan_that_fills_moves_sells_or_beacon_is_rejected_with_its_reason() {
-    // A drop no card gives, for its place in the order of the checks; the
-    // drops themselves are tested in `tests/drops.rs`.
-    let dropped = PlannedDrop {
-        pack: planned_pack(UnitKind::Sniper, 0, 22, point(300, 300)),
-        level: 1,
+fn r8_22_the_lists_of_the_cards_are_checked_in_the_rules_order() {
+    let state = with_offer(duel_with_packs(3, 100), &[offered(Card::Redeploy)]);
+    let pack = planned_pack(UnitKind::Striker, 0, 22, point(300, 300));
+    let mut all = RoundPlan {
+        card: 2,
+        packs: vec![pack; 4],
+        levels: vec![UnitId(99)],
+        drops: vec![PlannedDrop { pack, level: 1 }],
+        moves: vec![PlannedMove {
+            first_unit_id: UnitId(99),
+            centre: point(400, 500),
+            rotated: false,
+        }],
+        sells: vec![UnitId(99)],
+        beacon: vec![PlannedBeacon {
+            centre: point(400, 480),
+            bend: point(600, 480),
+            end: point(800, 300),
+        }],
+        ..RoundPlan::default()
     };
-    let moved = PlannedMove {
-        first_unit_id: UnitId(1),
-        centre: point(400, 500),
-        rotated: false,
+    let fault = |plan: &RoundPlan| {
+        validate_plan(&state, Slot(0), plan)
+            .expect_err("a plan at fault")
+            .fault
     };
-    let beacon = PlannedBeacon {
-        centre: point(400, 480),
-        bend: point(600, 480),
-        end: point(800, 300),
-    };
-    type Entries = (PlannedMove, PlannedBeacon);
-    type Fill = fn(&mut RoundPlan, &Entries);
-    let fill: [(Fill, PlanFault); 3] = [
-        (|plan, entries| plan.moves.push(entries.0), PlanFault::Move),
-        (|plan, _| plan.sells.push(UnitId(1)), PlanFault::Sell),
-        (
-            |plan, entries| plan.beacon.push(entries.1),
-            PlanFault::Beacon,
-        ),
-    ];
-    let entries = (moved, beacon);
-    // With an offer, with none, and with a card that will give such a
-    // thing once its package is built.
-    let with_card = with_offer(
-        duel_with_packs(3, 1_000),
-        &[offered(Card::Redeploy), offered(Card::MobileBeacon)],
-    );
-    for state in [duel_with_packs(1, 1_000), with_card.clone()] {
-        for (change, fault) in fill {
-            let mut plan = RoundPlan::default();
-            change(&mut plan, &entries);
-            assert_eq!(validate_plan(&state, Slot(0), &plan), rejected(fault));
-        }
-    }
-    for (position, change, fault) in [(1, fill[0].0, fill[0].1), (2, fill[2].0, fill[2].1)] {
-        let mut plan = taking(position);
-        change(&mut plan, &entries);
-        assert_eq!(validate_plan(&with_card, Slot(0), &plan), rejected(fault));
-    }
-    // The order of R20.10: the card, the sells, the moves, the pack count,
-    // the drops, ..., the beacon, the gold.
-    let mut all = RoundPlan::default();
-    for (change, _) in fill {
-        change(&mut all, &entries);
-    }
-    all.drops.push(dropped);
-    assert_eq!(
-        validate_plan(&with_card, Slot(0), &all),
-        rejected(PlanFault::Sell)
-    );
+    assert_eq!(fault(&all), PlanFault::Card);
+    all.card = 0;
+    assert_eq!(fault(&all), PlanFault::Sell(SellFault::NoSuchPack));
     all.sells.clear();
-    assert_eq!(
-        validate_plan(&with_card, Slot(0), &all),
-        rejected(PlanFault::Move)
-    );
+    assert_eq!(fault(&all), PlanFault::Move(MoveFault::NoneLeft));
     all.moves.clear();
-    all.packs = vec![dropped.pack; 4];
-    assert_eq!(
-        validate_plan(&with_card, Slot(0), &all),
-        rejected(PlanFault::PackCount)
-    );
-    all.packs.clear();
-    assert_eq!(
-        validate_plan(&with_card, Slot(0), &all),
-        Err(PlanError {
-            fault: PlanFault::Drop,
-            index: Some(0)
-        })
-    );
+    assert_eq!(fault(&all), PlanFault::PackCount);
+    all.packs = vec![pack];
+    assert_eq!(fault(&all), PlanFault::Drop);
     all.drops.clear();
-    all.levels = vec![UnitId(99)];
-    assert!(matches!(
-        validate_plan(&with_card, Slot(0), &all),
-        Err(PlanError {
-            fault: PlanFault::Level(_),
-            ..
-        })
-    ));
+    assert_eq!(fault(&all), PlanFault::Level(LevelFault::NoSuchPack));
     all.levels.clear();
-    assert_eq!(
-        validate_plan(&with_card, Slot(0), &all),
-        rejected(PlanFault::Beacon)
-    );
+    assert_eq!(fault(&all), PlanFault::Beacon(BeaconFault::NoCard));
+    all.beacon.clear();
+    // 100 and the skip's 50 do not pay for Strikers at 200.
+    assert_eq!(fault(&all), PlanFault::Gold);
 }
 
 // ---------------------------------------------------------------------

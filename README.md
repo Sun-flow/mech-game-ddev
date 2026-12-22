@@ -82,12 +82,14 @@ Every key below can be changed in **Settings > Controls**. Every screen also wor
 
 | Action | Keys | Mouse |
 | --- | --- | --- |
-| Move the camera | W A S D or the arrow keys | Drag with the middle button |
+| Move the camera | W A S D or the arrow keys | Drag with the right or the middle button |
 | Rotate the camera | Q, E | |
 | Zoom | = and - | Wheel |
 | Centre the camera | Space | |
 | Buy, select, move packs | | Left button; drag on empty ground to select several |
-| Rotate the selected packs | R | |
+| Grab the selected packs | | Click one of them; click again to put them down, or right click to put them back |
+| Deselect | Escape | Right click on the field |
+| Rotate the selected packs | R | Middle click while grabbing or dragging them |
 | Sell the selected packs | Z | |
 | Undo | Ctrl+Z | |
 | Show or hide the grid | G | |

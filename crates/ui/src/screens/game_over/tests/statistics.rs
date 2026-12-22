@@ -32,6 +32,7 @@ fn bar(slot: u8, units: u32, techs: u32, levels: u32) -> PlayerRoundStatistics {
     PlayerRoundStatistics {
         slot: Slot(slot),
         army_value: units,
+        unit_gold: units,
         tech_gold: techs,
         level_gold: levels,
     }

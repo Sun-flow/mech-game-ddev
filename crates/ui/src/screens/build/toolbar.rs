@@ -2,8 +2,8 @@
 //! and section 10.1, "Bars").
 
 use egui::{Button, Label, Layout, Response, RichText, Role, TextStyle, Ui, WidgetInfo};
-use session::DraftEdit;
 use session::view::own_pair;
+use session::{DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 
 use super::{Build, Press, State, hint_line, key_or_unbound, paint_warning, texts};
@@ -54,7 +54,10 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
             phase_timer(ui, ms, |time| time);
         }
         labelled(ui, &texts::GOLD, gold);
-        labelled(ui, &texts::PACKS, packs);
+        let packs_at = labelled(ui, &texts::PACKS, packs);
+        // Section 10.17: the tutorial's third step points here, and at
+        // the shop's Chaff.
+        crate::base::pieces::coach::mark(ui, crate::base::pieces::coach::Target::Chaff, packs_at);
         labelled(ui, &texts::ARMY_VALUE, army);
         if let Some(board) = board {
             ui.add_space(ITEM_SPACING_POINTS * 4.0);
@@ -107,10 +110,11 @@ fn board_line(build: &Build<'_>) -> Option<BoardLine> {
 }
 
 /// A value of the top bar with its name in small muted text before it.
-fn labelled(ui: &mut Ui, name: &TextEntry, value: String) {
+/// Returns where the two stand.
+fn labelled(ui: &mut Ui, name: &TextEntry, value: String) -> egui::Rect {
     ui.add_space(ITEM_SPACING_POINTS * 2.0);
-    ui.label(small_muted(text(name)));
-    ui.label(value);
+    let name = ui.label(small_muted(text(name)));
+    name.rect.union(ui.label(value).rect)
 }
 
 /// A button's tooltip: its name and the key bound to its action, or
@@ -152,9 +156,13 @@ pub(super) fn show(
                 packs: movable.clone(),
             })
             .is_ok();
-    // A sale of own packs of this round is refused only when a free copy it
-    // brings has no room (R8.25, R20.17).
-    let sellable = !movable.is_empty() && build.check(&DraftEdit::Sell { packs: movable }).is_ok();
+    // A refund of own packs of this round is refused only when a free copy it
+    // brings has no room (R8.25, R20.17): the press then says so.
+    let sellable = !movable.is_empty()
+        && matches!(
+            build.check(&DraftEdit::Refund { packs: movable }),
+            Ok(()) | Err(EditRefusal::NoRoom)
+        );
 
     let mut pressed = None;
     let mut button = |ui: &mut Ui,
@@ -275,6 +283,8 @@ pub(super) fn show(
             .fill(colour(COLOURS.accent))
             .min_size(egui::vec2(lock_width, 0.0)),
     );
+    // Section 10.17: the tutorial's sixth step points here.
+    crate::base::pieces::coach::mark(ui, crate::base::pieces::coach::Target::LockIn, lock.rect);
     // Locked in, the button's key does nothing, so its tooltip names none.
     let lock = if planning {
         focus::tooltip(

@@ -109,6 +109,8 @@ mod tests {
             next_unit_counter: 1,
             cards: Vec::new(),
             bulk_count: 0,
+            beacon: None,
+            spent: crate::rules::GoldSpent::default(),
         }
     }
 

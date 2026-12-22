@@ -197,6 +197,7 @@ const INTERFACE: &[Key<Settings>] = keys! {
     "damage_numbers" => interface.damage_numbers;
     "pack_names" => interface.pack_names, "# the Build screen writes each pack's name above it";
     "timer_alert" => interface.timer_alert, "# the large countdown for a timer's last 15 seconds";
+    "tutorial_seen" => interface.tutorial_seen, "# the main menu no longer offers the tutorial";
 };
 
 const NETWORK: &[Key<Settings>] = keys! {

@@ -38,6 +38,9 @@ pub(super) mod prices;
 pub(super) mod variants;
 pub(super) mod veterancy;
 
+pub use deployment::has_beacon;
+pub use deployment::may_place_beacon;
+pub use deployment::moves_per_round;
 pub use deployment::packs_per_round;
 pub use deployment::sells_per_round;
 pub use drops::GivenDrop;

@@ -134,6 +134,7 @@ fn bar(slot: u8, units: u32, techs: u32, levels: u32) -> PlayerRoundStatistics {
     PlayerRoundStatistics {
         slot: Slot(slot),
         army_value: units,
+        unit_gold: units,
         tech_gold: techs,
         level_gold: levels,
     }
@@ -224,7 +225,7 @@ fn ac113_the_spending_of_a_scripted_match_equals_the_plans_costs_summed_by_hand(
         },
     );
     let sold = last_draft_pack(&table, KESTREL);
-    edit(&mut table, KESTREL, DraftEdit::Sell { packs: vec![sold] });
+    edit(&mut table, KESTREL, DraftEdit::Refund { packs: vec![sold] });
     buy_tech(&mut table, HALCYON, UnitKind::Chaff, Tech::Frenzy);
     edit(&mut table, HALCYON, DraftEdit::Undo);
     let round_4 = fight(&mut table);

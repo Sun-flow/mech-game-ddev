@@ -14,7 +14,7 @@ use protocol::hash::plan_commitment;
 use protocol::match_file::{AttemptStatus, FileRound};
 use protocol::message::{self as wire, PhaseKind};
 use protocol::{MatchFile, Message, Nonce};
-use sim::data::{Asks, CardCost, card_row, techs_for};
+use sim::data::{Asks, CardCategory, CardCost, card_row, techs_for};
 use sim::rules::{MatchState, Offer, validate_plan};
 use sim::{LayoutId, PackId, Slot, UnitKind};
 
@@ -321,7 +321,8 @@ pub struct Take {
 /// works out for the round decides whether the plan of `client` is valid:
 /// one of [`takes_for_whole_hundreds`] in the offer the clients hold, where the
 /// offer the file `tamper` makes of what client 0 has written so far holds
-/// a card that costs more or asks for something else; `None` when the two
+/// a card that costs more, and brings no drop to sell, or that asks for
+/// something else; `None` when the two
 /// offers have no such position. `out_at_build` is who was out when the
 /// build phase started, and `tampered_out` who the tampered file says was.
 ///
@@ -356,8 +357,11 @@ pub fn card_only_the_right_offer_allows(
                 return false;
             };
             let (ours, theirs) = (card_row(ours.card), card_row(theirs.card));
+            // A drop the plan does not hold was sold (R8.22), and its gold
+            // would pay for a dearer drop card.
+            let sells_a_drop = theirs.category == CardCategory::UnitDrop;
             let dearer = match (ours.cost, theirs.cost) {
-                (CardCost::Gold(ours), CardCost::Gold(theirs)) => theirs > ours,
+                (CardCost::Gold(ours), CardCost::Gold(theirs)) => theirs > ours && !sells_a_drop,
                 _ => false,
             };
             dearer || theirs.asks != ours.asks
@@ -498,7 +502,10 @@ pub fn free_for_all_with_a_leaver_and(at_build: AtBuild<'_>) -> Table {
         corrupt_tick: Some(CORRUPT_TICK),
     };
     let configs = vec![config(), config(), config(), corrupting];
-    let mut table = started(0xA134, fixed_delay(0), LayoutId::Ffa4, configs);
+    // As in [`free_for_all_whose_only_owner_leaves`], a source for the host
+    // that deals a card only its own offer allows.
+    let (source, layout) = (Some(Seeded(0)), LayoutId::Ffa4);
+    let mut table = started_drawing_from(source, 0xA134, fixed_delay(0), layout, configs);
 
     table.buy(0, UnitKind::Sniper, 100, 40);
     table.buy(1, UnitKind::Sniper, 100, 40);

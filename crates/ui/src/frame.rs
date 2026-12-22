@@ -96,6 +96,15 @@ pub struct AppStatus<'a> {
     /// time." and its "Send feedback" while this is set; `game` clears it
     /// when the player leaves the main menu.
     pub crash_offer: bool,
+    /// Section 10.17: the match on screen is the one `game` started as the
+    /// tutorial, so the coach shows and Game over has its tutorial line and
+    /// button. Never set for a replay, whatever its match ID.
+    pub tutorial: bool,
+    /// What `game` gave the camera in this frame (section 10.12): the
+    /// held actions, the wheel and the drag, none of it while a menu, a
+    /// dialog or a text field has the input. The tutorial's coach ticks
+    /// the rows of its camera checklist by it (section 10.17).
+    pub camera_input: CameraInput,
     /// What the Feedback screen shows of `game`'s work (section 10.14).
     pub feedback: FeedbackStatus<'a>,
     /// What the Replays screen shows of `game`'s work (section 10.16).
@@ -523,6 +532,20 @@ pub enum AppRequest {
     /// gave an AI seat this level: write it to the settings file as
     /// `ai_level`, at once.
     RememberAiLevel(settings::AiLevel),
+    /// Sections 10.2 and 10.17, Tutorial and "Play the tutorial": start the
+    /// tutorial, a match against the AI at Easy with the fixed match ID,
+    /// from the main menu and with no lobby. `game` starts it, because the
+    /// level, the settings and the match ID are its own to give.
+    StartTutorial {
+        /// The display name, shown in the local player's seat, as for
+        /// `Command::PlayAgainstAi`.
+        name: String,
+    },
+    /// Sections 10.2 and 10.17: "Not now" on the main menu's offer line, or
+    /// step 12 of the tutorial reached: set `tutorial_seen` in the settings
+    /// file, at once. `game` sets it itself when the tutorial's match is
+    /// left for the main menu.
+    TutorialSeen,
     /// Section 10.2: the next key press or click clears the main menu's
     /// message line. `game` forgets its own notice; the session's is
     /// cleared with `Command::DismissNotice`.

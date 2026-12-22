@@ -8,11 +8,13 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use session::DraftEdit;
 use session::view::BuildStage;
 use settings::Action;
+use sim::data::Card;
+use sim::rules::HeldCard;
 use sim::{OwnedTech, PackId, Tech, UnitId, UnitKind};
 
 use super::{
-    Driver, FIRST_NEW, RANGERS, STRIKERS, act, card_shown, click_at, edits, hover, key, selection,
-    started, strikers_xp, tile,
+    Driver, FIRST_NEW, RANGERS, STRIKERS, act, card_shown, click_at, edits, hover, key, placed,
+    point, selection, started, strikers_xp, tile,
 };
 use crate::base::access::harness::{focused_label, painted_dots, press, shows};
 use crate::base::focus;
@@ -38,7 +40,7 @@ fn buy_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
 }
 
 fn sell_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
-    DraftEdit::SellTech { kind, tech }
+    DraftEdit::RefundTech { kind, tech }
 }
 
 /// Selects the pack `pack` alone, as a click on it does.
@@ -338,7 +340,7 @@ fn a195_build_sell_on_a_focused_tile_sells_the_tech_and_not_the_selected_packs()
     act(&mut harness, &[Action::BuildSell]);
     assert_eq!(
         edits(&harness).last(),
-        Some(&DraftEdit::Sell {
+        Some(&DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         })
     );
@@ -360,12 +362,64 @@ fn a195_the_toolbars_sell_button_sells_the_selected_packs() {
     harness.run_ok();
     assert_eq!(
         edits(&harness),
-        vec![DraftEdit::Sell {
+        vec![DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         }]
     );
     // The tech stays (Q151).
     assert_eq!(plan_techs(&harness).len(), 1);
+}
+
+/// R20.17 with section 10.5: a refund that would bring a copy there is no
+/// room for changes nothing, and the button and the key both say why. The
+/// zone is full of Strikers but for one place for a Chaff pack; the Sniper
+/// is Bulk Order's third, and without it the Chaff is.
+#[test]
+fn r20_17_a_refund_with_no_room_for_a_copy_says_so() {
+    let mut harness = started(|driver| {
+        let player = &mut driver.match_state.players[0];
+        // Strikers (70 by 20) with gaps of 34 between them: a Sniper (20 by
+        // 20) fits there and a Chaff pack (35 by 72.5) does not, but for the
+        // 68 beside the one moved aside.
+        let grid = (0..47).flat_map(|row| (0..7).map(move |column| (row, column)));
+        player.packs = (0u32..)
+            .zip(grid)
+            .map(|(n, (row, column))| {
+                let aside = if (row, column) == (23, 3) { 34 } else { 0 };
+                let centre = point(35 + 104 * column + aside, 10 + 54 * row);
+                placed(UnitKind::Striker, 0, 1 + 3 * n, centre, 1)
+            })
+            .collect();
+        player.next_unit_counter = 1_000;
+        player.cards = vec![HeldCard {
+            card: Card::BulkOrder,
+            kind: None,
+            tech: None,
+            round: 1,
+            used: false,
+        }];
+        player.bulk_count = 2;
+        driver.place(UnitKind::Sniper, 87, 10, false);
+        let copy = driver.draft.plan().drops[0].pack;
+        driver.edit(DraftEdit::Move {
+            packs: vec![PackId(copy.first_unit_id.0)],
+            delta: point(191, 10) - copy.centre,
+        });
+        driver.edit(DraftEdit::Buy {
+            kind: UnitKind::Chaff,
+        });
+    });
+    let sniper = PackId(harness.state().draft.plan().packs[0].first_unit_id.0);
+    select(&mut harness, sniper);
+    let words = "No room in the deploy zone";
+    assert!(!shows(&harness, words));
+    harness.get_by_label("Sell").click();
+    harness.run_ok();
+    assert!(shows(&harness, words));
+    act(&mut harness, &[Action::BuildSell]);
+    assert!(shows(&harness, words));
+    assert!(edits(&harness).is_empty());
+    assert_eq!(harness.state().draft.plan().packs.len(), 2);
 }
 
 /// Q428: for a pack levelled this build phase Level up has the tooltip
@@ -498,7 +552,7 @@ fn p56_4_build_sell_after_a_click_on_a_tile_sells_the_selected_packs() {
     act(&mut harness, &[Action::BuildSell]);
     assert_eq!(
         edits(&harness).last(),
-        Some(&DraftEdit::Sell {
+        Some(&DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         })
     );

@@ -9,6 +9,7 @@
 //! logs and files (section 13.2).
 
 pub(crate) mod card_economy;
+mod card_effects;
 mod cards;
 mod categories;
 mod chaff_bay;
@@ -22,6 +23,8 @@ mod tech_levels;
 mod techs;
 mod units;
 
+pub(crate) use card_effects::CardEffect;
+pub(crate) use card_effects::card_effect;
 pub use cards::Asks;
 pub use cards::Card;
 pub use cards::CardCategory;

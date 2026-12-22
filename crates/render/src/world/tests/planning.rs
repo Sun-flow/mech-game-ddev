@@ -39,6 +39,8 @@ fn player_with(slot: u8, packs: Vec<PlacedPack>) -> PlayerState {
         next_unit_counter: 10,
         cards: Vec::new(),
         bulk_count: 0,
+        beacon: None,
+        spent: sim::GoldSpent::default(),
     }
 }
 

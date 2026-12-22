@@ -33,6 +33,12 @@ use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
 use crate::frame::{DragPreview, UiInput, UiOutput};
 
+// Package 61's tests, of the tutorial's coach on this screen (section
+// 10.17), are in a file of their own beside this one, a child of this
+// module as package 54's are.
+#[path = "tests_coach.rs"]
+mod coach;
+
 /// Package 57's tests: the pack's label (section 10.5; A196).
 mod label;
 mod sell_tests;
@@ -42,6 +48,14 @@ mod sell_tests;
 // are.
 #[path = "tests_locked.rs"]
 mod locked;
+// Package 71's tests of the offer of reinforcement cards (section 20.10).
+#[path = "tests_offer.rs"]
+mod offer;
+// The tests of the right click and the middle click on the field (section
+// 10.5, "Controls" and "Grabbing"), in a file of their own beside this
+// one, a child of this module.
+#[path = "tests_buttons.rs"]
+mod buttons;
 
 // ---------------------------------------------------------------------------
 // The match the tests play: the mockups' match at round 3 (section 15.4,
@@ -100,6 +114,8 @@ fn match_state() -> MatchState {
         next_unit_counter: 7,
         cards: Vec::new(),
         bulk_count: 0,
+        beacon: None,
+        spent: sim::GoldSpent::default(),
     };
     let halcyon = PlayerState {
         slot: Slot(1),
@@ -118,6 +134,8 @@ fn match_state() -> MatchState {
         next_unit_counter: 9,
         cards: Vec::new(),
         bulk_count: 0,
+        beacon: None,
+        spent: sim::GoldSpent::default(),
     };
     MatchState {
         layout: LayoutId::Duel,
@@ -175,7 +193,10 @@ fn match_view<'a>(
                 timer_left_ms: Some(41_000),
                 stage,
                 plan,
+                skip_clicked: false,
                 can_undo,
+                sells_left: 1,
+                moves_left: 0,
             }),
             escape: EscapeOptions {
                 surrender: Ok(()),
@@ -338,6 +359,11 @@ impl Driver {
         let plan = self.draft.plan().clone();
         let mut view = match_view(&self.match_state, &plan, self.stage, self.draft.can_undo());
         set_timer(&mut view, self.timer_left_ms);
+        if let Place::Match(in_match) = &mut view.place
+            && let PhaseView::Build(phase) = &mut in_match.phase
+        {
+            phase.skip_clicked = self.draft.shown().skip_clicked;
+        }
         let actions = std::mem::take(&mut self.actions);
         let input = UiInput {
             view: &view,
@@ -731,12 +757,12 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 84 texts that stand alone, what each of the twelve stats means and
+    // 85 texts that stand alone, what each of the twelve stats means and
     // "Attacks per second" (R18.9), the level of a pack from level 6 whose
     // name does not show new and the label with its round gone (A196), the
     // two lines that offer a sale (A195), three numerals, a name and an
     // effect per tech, 13 effects of a later level and 32 pairs of letters.
-    assert_eq!(TEXT.len(), 84 + 3 + 2 * 47 + 13 + 32);
+    assert_eq!(TEXT.len(), 85 + 20 + 3 + 2 * 47 + 13 + 32);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -1672,7 +1698,7 @@ fn q133_every_edit_asked_in_one_frame_is_sent_in_order() {
             rotate.clone(),
             rotate.clone(),
             rotate,
-            DraftEdit::Sell {
+            DraftEdit::Refund {
                 packs: vec![FIRST_NEW]
             }
         ]
@@ -1702,7 +1728,7 @@ fn section_10_5_rotate_sell_and_undo_by_key() {
     act(&mut harness, &[Action::BuildSell]);
     assert_eq!(
         edits(&harness).last(),
-        Some(&DraftEdit::Sell {
+        Some(&DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         })
     );
@@ -1761,7 +1787,7 @@ fn q151_selling_the_last_pack_of_a_kind_keeps_its_tech() {
     act(&mut harness, &[Action::BuildSell]);
     assert_eq!(
         edits(&harness),
-        vec![DraftEdit::Sell {
+        vec![DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         }]
     );
@@ -2141,7 +2167,7 @@ fn un15_the_info_box_of_an_own_pack() {
 }
 
 /// Section 10.5, "Contents" 5: seven tiles fill a row of the box, and the
-/// row wraps after seven. No kind has more than seven techs today, so the
+/// row wraps after seven, as it does for the kinds with nine techs. The
 /// geometry is checked on the numbers.
 #[test]
 fn section_10_5_seven_tiles_fill_a_row() {
@@ -3276,7 +3302,10 @@ fn larger_build(plan: &sim::RoundPlan) -> PhaseView<'_> {
         timer_left_ms: Some(41_000),
         stage: BuildStage::Planning,
         plan,
+        skip_clicked: false,
         can_undo: false,
+        sells_left: 1,
+        moves_left: 0,
     })
 }
 

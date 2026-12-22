@@ -60,6 +60,8 @@ actions! {
     BuildNextPack = "build.next_pack", "Period", BuildAndWait;
     BuildPreviousPack = "build.previous_pack", "Comma", BuildAndWait;
     BuildLockIn = "build.lock_in", "Ctrl+Enter", Build;
+    /// Folds and opens the offer of reinforcement cards (section 20.10).
+    BuildCards = "build.cards", "KeyC", BuildAndWait;
     BattleSpeedUp = "battle.speed_up", "BracketRight", Battle;
     BattleSpeedDown = "battle.speed_down", "BracketLeft", Battle;
     BattleInspectNext = "battle.inspect_next", "Period", Battle;

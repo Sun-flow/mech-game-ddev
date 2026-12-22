@@ -18,9 +18,10 @@ use sim::rules::pack_box;
 use sim::{Direction, Fx, PackId, Tech, Vec2};
 
 use super::icons::{self, diamond_row_width, paint_diamond_row, paint_level_arrow};
-use super::{Build, FieldPack, LevelMark, State, field_label, info_box, texts};
+use super::{Build, FieldPack, LevelMark, State, coach, field_label, info_box, texts};
 use crate::base::context::text;
 use crate::base::focus;
+use crate::base::pieces::coach::Deed;
 use crate::base::pieces::world_units;
 use crate::base::scale;
 use crate::base::theme::{COLOURS, CONTROL_OUTLINE, colour, font};
@@ -222,12 +223,26 @@ fn world_box(pack: &FieldPack, delta: Vec2) -> [WorldPoint; 2] {
     ]
 }
 
+/// Whether the pack's box holds a ground point.
+fn holds(pack: &FieldPack, point: WorldPoint) -> bool {
+    let [min, max] = world_box(pack, Vec2::ZERO);
+    (min.x..=max.x).contains(&point.x) && (min.y..=max.y).contains(&point.y)
+}
+
 /// The pack whose box holds a ground point: the first in the field's order.
 fn pack_at<'b>(build: &'b Build<'_>, point: WorldPoint) -> Option<&'b FieldPack> {
-    build.packs.iter().find(|pack| {
-        let [min, max] = world_box(pack, Vec2::ZERO);
-        (min.x..=max.x).contains(&point.x) && (min.y..=max.y).contains(&point.y)
-    })
+    build.packs.iter().find(|pack| holds(pack, point))
+}
+
+/// The corners of a pack's box on the screen, moved by `delta`.
+fn screen_corners(pack: &FieldPack, delta: Vec2, projection: Projection) -> [Pos2; 4] {
+    let [min, max] = world_box(pack, delta);
+    [
+        projection.to_screen(min),
+        projection.to_screen(max),
+        projection.to_screen(WorldPoint { x: min.x, y: max.y }),
+        projection.to_screen(WorldPoint { x: max.x, y: min.y }),
+    ]
 }
 
 /// One press of an arrow key: its direction on the screen and whether Shift
@@ -338,6 +353,9 @@ pub(super) fn show(
     };
 
     if let Some(projection) = projection {
+        if state.offer.waits_for_pack(build) {
+            pack_choice(ui, rect, state, build, projection, &response, out);
+        }
         shown.hovered = response
             .hover_pos()
             .and_then(|pos| projection.to_world(pos))
@@ -426,31 +444,112 @@ fn mouse(
     out: &mut UiOutput,
 ) {
     let shift = ctx.input(|input| input.modifiers.shift);
-    if matches!(state.drag, Some(Drag::Packs { grabbed: true, .. })) {
-        // Grabbed packs follow the cursor wherever it is, and the next
-        // left click on the field, or the release that ends a left drag
-        // on it, places them (section 10.5, "Grabbing"; A123).
-        if let Some(pointer) = ctx.input(|input| input.pointer.latest_pos()) {
-            follow_drag(state, projection, pointer);
-        }
+    if state.offer.waits_for_pack(build) {
+        // Section 20.10: "a click on the field chooses a pack and selects
+        // nothing", and nothing is dragged.
         if response.clicked_by(PointerButton::Primary)
-            || response.drag_stopped_by(PointerButton::Primary)
+            && let Some(pack) = response
+                .interact_pointer_pos()
+                .and_then(|pos| choosable_at(state, build, projection, pos))
         {
-            place_grabbed(state, build, out);
+            state.choose_pack(build, out, pack);
         }
         return;
     }
-    if response.drag_started_by(PointerButton::Primary) {
+    // A right or a middle click on the field: the button pressed and
+    // released without a drag, which goes on panning the camera (section
+    // 10.12).
+    let right_click = response.clicked_by(PointerButton::Secondary);
+    let middle_click = response.clicked_by(PointerButton::Middle);
+    if matches!(state.drag, Some(Drag::Packs { grabbed: true, .. })) {
+        // Grabbed packs follow the cursor wherever it is, and the next
+        // left click on the field, or the release that ends a left drag
+        // on it, places them (section 10.5, "Grabbing"; A123). They stay
+        // centred on it also when a turn at the zone's edge moved them.
+        if let Some(Drag::Packs { packs, origin, .. }) = &mut state.drag {
+            let turned = first_turned(build, packs);
+            if turned != state.grab_turned
+                && let Some(centre) = centre_of(build, packs)
+            {
+                *origin = centre;
+                state.grab_turned = turned;
+            }
+        }
+        if let Some(pointer) = ctx.input(|input| input.pointer.latest_pos()) {
+            follow_drag(state, projection, pointer);
+        }
+        // The release is read from the pointer: the interface library ends
+        // its own drag when any button is released, as after a middle
+        // click made while the left button is held.
+        let (pressed, released) = ctx.input(|input| {
+            (
+                input.pointer.button_pressed(PointerButton::Primary),
+                input.pointer.button_released(PointerButton::Primary),
+            )
+        });
+        state.placing |= pressed && response.is_pointer_button_down_on();
+        if response.clicked_by(PointerButton::Primary)
+            || response.drag_stopped_by(PointerButton::Primary)
+            || (released && state.placing)
+        {
+            place_grabbed(ctx, state, build, out);
+        } else if right_click {
+            // A right click puts them back, as Escape does, and keeps the
+            // selection.
+            state.put_back(ctx);
+        } else if middle_click {
+            // A middle click turns them, as `build.rotate` does.
+            state.rotate(ctx, build, out);
+        }
+        return;
+    }
+    // A drag with the left button held lasts until that button is let go:
+    // the interface library ends its own drag when any button is released,
+    // as after a middle click or a right drag made meanwhile.
+    // When the window loses the focus its release may never be seen, so
+    // the drag is dropped.
+    let left = ctx.input(|input| input.events.contains(&egui::Event::WindowFocused(false)));
+    if left && state.drag.take().is_some() {
+        return;
+    }
+    let held = state.drag.is_some();
+    let (left_down, left_released, middle_clicked) = ctx.input(|input| {
+        (
+            input.pointer.button_down(PointerButton::Primary),
+            input.pointer.button_released(PointerButton::Primary),
+            input.pointer.button_clicked(PointerButton::Middle),
+        )
+    });
+    if !held && response.drag_started_by(PointerButton::Primary) {
         let origin = ctx
             .input(|input| input.pointer.press_origin())
             .or_else(|| response.interact_pointer_pos());
         start_drag(state, build, projection, origin, shift);
     }
-    if let Some(pointer) = response.interact_pointer_pos() {
-        follow_drag(state, projection, pointer);
+    if state.drag.is_some() {
+        let pointer = response
+            .interact_pointer_pos()
+            .or_else(|| ctx.input(|input| input.pointer.latest_pos()));
+        if let Some(pointer) = pointer {
+            follow_drag(state, projection, pointer);
+        }
+        // A middle click while packs are dragged turns them, as
+        // `build.rotate` does, wherever the cursor is.
+        if held && middle_clicked && matches!(state.drag, Some(Drag::Packs { .. })) {
+            state.rotate(ctx, build, out);
+        }
+        if left_released || !left_down {
+            end_drag(ctx, state, build, projection, out);
+        }
+        return;
     }
-    if response.drag_stopped_by(PointerButton::Primary) {
-        end_drag(state, build, projection, out);
+    if right_click {
+        // A right click with nothing grabbed clears the selection, on a
+        // pack as on the ground, also after Lock in.
+        if !state.selection.is_empty() {
+            state.selection.clear();
+            coach::note(ctx, Deed::Deselect);
+        }
     } else if response.clicked_by(PointerButton::Primary) {
         let ground = response
             .interact_pointer_pos()
@@ -464,19 +563,80 @@ fn mouse(
             // selects, as before (section 10.5, "Grabbing"; A123).
             (Some(id), false)
                 if state.selection.contains(&id)
-                    && ground.is_some_and(|origin| grab(state, build, origin)) => {}
-            (Some(id), false) => state.selection = vec![id],
+                    && ground.is_some_and(|origin| grab(state, build, origin)) =>
+            {
+                coach::note(ctx, Deed::Grab);
+            }
+            (Some(id), false) => {
+                if !state.selection.contains(&id) {
+                    coach::note(ctx, Deed::Select);
+                }
+                state.selection = vec![id];
+            }
             (Some(id), true) => {
                 if state.selection.contains(&id) {
                     state.selection.retain(|&selected| selected != id);
                 } else {
                     state.selection.push(id);
+                    coach::note(ctx, Deed::Select);
                 }
             }
             (None, false) => state.selection.clear(),
             (None, true) => {}
         }
     }
+}
+
+/// Of the packs a waiting card can be given, the one at `pos`.
+fn choosable_at(
+    state: &State,
+    build: &Build<'_>,
+    projection: Projection,
+    pos: Pos2,
+) -> Option<PackId> {
+    let point = projection.to_world(pos)?;
+    let packs = state.offer.packs(build);
+    let hit = packs.iter().find(|pack| holds(pack, point));
+    hit.map(|pack| pack.id)
+}
+
+/// The field while a card waits for a pack (section 20.10): Enter on the
+/// field chooses the pack stepped to, the packs that can be chosen have a
+/// dashed outline, and the one under the pointer, or else the one stepped
+/// to, says what the card would do to it.
+fn pack_choice(
+    ui: &Ui,
+    rect: Rect,
+    state: &mut State,
+    build: &Build<'_>,
+    projection: Projection,
+    response: &Response,
+    out: &mut UiOutput,
+) {
+    let enter = response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+    if enter && let Some(pack) = state.offer.stepped() {
+        state.choose_pack(build, out, pack);
+        return;
+    }
+    let boxes: Vec<(PackId, Rect)> = state
+        .offer
+        .packs(build)
+        .into_iter()
+        .map(|pack| {
+            let corners = screen_corners(pack, Vec2::ZERO, projection);
+            (pack.id, Rect::from_points(&corners))
+        })
+        .collect();
+    let pointed = response
+        .hover_pos()
+        .and_then(|pos| Some((choosable_at(state, build, projection, pos)?, pos)));
+    let on = pointed.or_else(|| {
+        let id = state.offer.stepped()?;
+        let (_, area) = boxes.iter().find(|(listed, _)| *listed == id)?;
+        Some((id, area.right_bottom()))
+    });
+    let on = on.and_then(|(id, at)| Some((id, at, state.offer.effect(build, build.pack(id)?)?)));
+    super::offer::paint_pack_choice(&ui.painter_at(rect), &boxes, on);
 }
 
 /// A drag starts at `origin`: on a pack that can be moved it moves the
@@ -543,13 +703,22 @@ fn follow_drag(state: &mut State, projection: Projection, pointer: Pos2) {
 /// The button is released: a move is sent as one edit if the plan accepts
 /// it, and a box selects every own pack of this round whose centre is inside
 /// it (UN16).
-fn end_drag(state: &mut State, build: &Build<'_>, projection: Projection, out: &mut UiOutput) {
+fn end_drag(
+    ctx: &egui::Context,
+    state: &mut State,
+    build: &Build<'_>,
+    projection: Projection,
+    out: &mut UiOutput,
+) {
     match state.drag.take() {
         Some(Drag::Packs { packs, delta, .. }) => {
-            if delta != Vec2::ZERO && !packs.is_empty() {
-                state
+            if delta != Vec2::ZERO
+                && !packs.is_empty()
+                && state
                     .edit(out, build, DraftEdit::Move { packs, delta })
-                    .ok();
+                    .is_ok()
+            {
+                coach::note(ctx, Deed::DragDrop);
             }
         }
         Some(Drag::Box {
@@ -580,8 +749,10 @@ fn end_drag(state: &mut State, build: &Build<'_>, projection: Projection, out: &
             }
             // The box grabs the movable packs of the selection it leaves,
             // Shift held or not (section 10.5, "Grabbing"; A123).
-            if let Some(origin) = projection.to_world(corner) {
-                grab(state, build, origin);
+            if let Some(origin) = projection.to_world(corner)
+                && grab(state, build, origin)
+            {
+                coach::note(ctx, Deed::BoxGrab);
             }
         }
         None => {}
@@ -605,6 +776,8 @@ fn grab(state: &mut State, build: &Build<'_>, cursor: WorldPoint) -> bool {
         },
         state.grid,
     );
+    state.placing = false;
+    state.grab_turned = first_turned(build, &packs);
     state.drag = Some(Drag::Packs {
         packs,
         origin,
@@ -612,6 +785,11 @@ fn grab(state: &mut State, build: &Build<'_>, cursor: WorldPoint) -> bool {
         grabbed: true,
     });
     true
+}
+
+/// Whether the first of `packs` is turned; `None` when it is gone.
+fn first_turned(build: &Build<'_>, packs: &[PackId]) -> Option<bool> {
+    Some(build.pack(*packs.first()?)?.rotated)
 }
 
 /// The centre of the box around the boxes of `packs`, in world units;
@@ -641,13 +819,14 @@ fn centre_of(build: &Build<'_>, packs: &[PackId]) -> Option<WorldPoint> {
 /// where it would be refused nothing is sent and the packs stay where they
 /// were before they were grabbed, as after a refused drag (section 10.5,
 /// "Grabbing"; A123).
-fn place_grabbed(state: &mut State, build: &Build<'_>, out: &mut UiOutput) {
+fn place_grabbed(ctx: &egui::Context, state: &mut State, build: &Build<'_>, out: &mut UiOutput) {
     if let Some(Drag::Packs { packs, delta, .. }) = state.drag.take()
-        && delta != Vec2::ZERO
+        && (delta == Vec2::ZERO
+            || state
+                .edit(out, build, DraftEdit::Move { packs, delta })
+                .is_ok())
     {
-        state
-            .edit(out, build, DraftEdit::Move { packs, delta })
-            .ok();
+        coach::note(ctx, Deed::Place);
     }
 }
 
@@ -795,13 +974,7 @@ fn paint_labels(
             Some(Drag::Packs { packs, delta, .. }) if packs.contains(&pack.id) => *delta,
             _ => Vec2::ZERO,
         };
-        let [min, max] = world_box(pack, delta);
-        let corners = [
-            projection.to_screen(min),
-            projection.to_screen(max),
-            projection.to_screen(WorldPoint { x: min.x, y: max.y }),
-            projection.to_screen(WorldPoint { x: max.x, y: min.y }),
-        ];
+        let corners = screen_corners(pack, delta, projection);
         let top = corners
             .iter()
             .map(|corner| corner.y)

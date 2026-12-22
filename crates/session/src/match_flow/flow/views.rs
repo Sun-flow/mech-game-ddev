@@ -121,7 +121,10 @@ impl Match {
             timer_left_ms: exchange.timer_left_ms.filter(|_| !exchange.revealing),
             stage,
             plan: build.draft.plan(),
+            skip_clicked: build.draft.shown().skip_clicked,
             can_undo: stage == BuildStage::Planning && build.draft.can_undo(),
+            sells_left: build.draft.sells_left(&self.state),
+            moves_left: build.draft.moves_left(&self.state),
         }
     }
 

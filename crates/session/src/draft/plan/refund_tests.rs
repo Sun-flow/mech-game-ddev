@@ -7,7 +7,7 @@ use sim::{MatchState, RoundPlan, Tech, UnitKind, WallLayoutId};
 
 use super::test_support::{
     PLAYER_0, PLAYER_1, accept, buy, buy_level, buy_tech, open_round_one, planned, planned_tech,
-    point, refuse, round_two_after, round_two_with_packs, sell_tech, take_back_level, unit_id,
+    point, refund_tech, refuse, round_two_after, round_two_with_packs, take_back_level, unit_id,
 };
 use crate::draft::{DraftEdit, DraftPlan, EditRefusal, check_edit, gold_back, gold_left};
 
@@ -56,9 +56,9 @@ fn ac109_selling_the_first_of_two_techs_returns_400_and_leaves_the_second_at_200
         buy_tech(UnitKind::Striker, Tech::RangeBoost),
     );
     assert_eq!(gold(&state, &draft), 400);
-    let sale = sell_tech(UnitKind::Striker, Tech::HighCaliber);
-    assert_eq!(back(&state, &draft, &sale), Some(400));
-    accept(&mut draft, &state, sale);
+    let refund = refund_tech(UnitKind::Striker, Tech::HighCaliber);
+    assert_eq!(back(&state, &draft, &refund), Some(400));
+    accept(&mut draft, &state, refund);
     // Range is the first purchase now: 200.
     assert_eq!(
         draft.plan().techs,
@@ -93,9 +93,9 @@ fn r8_25_selling_the_last_tech_bought_returns_what_it_cost() {
         buy_tech(UnitKind::Striker, Tech::RangeBoost),
     );
     // Range was the second purchase, 400; High-Caliber stays at 200.
-    let sale = sell_tech(UnitKind::Striker, Tech::RangeBoost);
-    assert_eq!(back(&state, &draft, &sale), Some(400));
-    accept(&mut draft, &state, sale);
+    let refund = refund_tech(UnitKind::Striker, Tech::RangeBoost);
+    assert_eq!(back(&state, &draft, &refund), Some(400));
+    accept(&mut draft, &state, refund);
     assert_eq!(
         draft.plan().techs,
         vec![planned_tech(UnitKind::Striker, Tech::HighCaliber)]
@@ -128,7 +128,7 @@ fn r8_25_a_sale_leaves_the_techs_of_other_kinds_at_their_costs() {
     accept(
         &mut draft,
         &state,
-        sell_tech(UnitKind::Striker, Tech::HighCaliber),
+        refund_tech(UnitKind::Striker, Tech::HighCaliber),
     );
     assert_eq!(
         draft.plan().techs,
@@ -149,9 +149,9 @@ fn ac109_selling_a_level_2_bought_this_phase_leaves_level_1() {
     accept(&mut draft, &state, high_caliber());
     accept(&mut draft, &state, high_caliber());
     assert_eq!(gold(&state, &draft), 400);
-    let sale = sell_tech(UnitKind::Striker, Tech::HighCaliber);
-    assert_eq!(back(&state, &draft, &sale), Some(400));
-    accept(&mut draft, &state, sale.clone());
+    let refund = refund_tech(UnitKind::Striker, Tech::HighCaliber);
+    assert_eq!(back(&state, &draft, &refund), Some(400));
+    accept(&mut draft, &state, refund.clone());
     assert_eq!(
         draft.plan().techs,
         vec![planned_tech(UnitKind::Striker, Tech::HighCaliber)]
@@ -162,12 +162,12 @@ fn ac109_selling_a_level_2_bought_this_phase_leaves_level_1() {
     assert_eq!(draft.plan().techs.len(), 2);
     assert_eq!(gold(&state, &draft), 400);
     // Sold twice, both levels of this phase are gone, the later first.
-    accept(&mut draft, &state, sale.clone());
-    assert_eq!(back(&state, &draft, &sale), Some(200));
-    accept(&mut draft, &state, sale.clone());
+    accept(&mut draft, &state, refund.clone());
+    assert_eq!(back(&state, &draft, &refund), Some(200));
+    accept(&mut draft, &state, refund.clone());
     assert!(draft.plan().techs.is_empty());
     assert_eq!(gold(&state, &draft), 1_000);
-    refuse(&mut draft, &state, sale, EditRefusal::NothingToSell);
+    refuse(&mut draft, &state, refund, EditRefusal::NothingToRefund);
 }
 
 #[test]
@@ -187,14 +187,14 @@ fn ac109_a_level_2_bought_over_a_level_1_of_an_earlier_round_is_sold_and_level_1
         buy_tech(UnitKind::Striker, Tech::HighCaliber),
     );
     assert_eq!(gold(&state, &draft), 600);
-    let sale = sell_tech(UnitKind::Striker, Tech::HighCaliber);
-    accept(&mut draft, &state, sale.clone());
+    let refund = refund_tech(UnitKind::Striker, Tech::HighCaliber);
+    accept(&mut draft, &state, refund.clone());
     assert!(draft.plan().techs.is_empty());
     assert_eq!(gold(&state, &draft), 1_000);
     // Level 1 is the match state's, and is never sold.
     assert_eq!(state.players[0].techs.len(), 1);
-    assert_eq!(back(&state, &draft, &sale), None);
-    refuse(&mut draft, &state, sale, EditRefusal::NothingToSell);
+    assert_eq!(back(&state, &draft, &refund), None);
+    refuse(&mut draft, &state, refund, EditRefusal::NothingToRefund);
 }
 
 #[test]
@@ -207,9 +207,9 @@ fn ac109_a_tech_owned_before_the_phase_cannot_be_sold() {
     };
     let state = round_two_after(&earlier, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
-    let sale = sell_tech(UnitKind::Striker, Tech::ArmourPierce);
-    assert_eq!(back(&state, &draft, &sale), None);
-    refuse(&mut draft, &state, sale, EditRefusal::NothingToSell);
+    let refund = refund_tech(UnitKind::Striker, Tech::ArmourPierce);
+    assert_eq!(back(&state, &draft, &refund), None);
+    refuse(&mut draft, &state, refund, EditRefusal::NothingToRefund);
     assert_eq!(gold(&state, &draft), 1_000);
 }
 
@@ -224,12 +224,12 @@ fn r8_25_with_no_such_purchase_there_is_nothing_to_sell() {
     );
     // Another tech of the kind, the tech for another kind, and a tech that
     // is not the kind's at all.
-    for sale in [
-        sell_tech(UnitKind::Striker, Tech::RangeBoost),
-        sell_tech(UnitKind::Sniper, Tech::HighCaliber),
-        sell_tech(UnitKind::Sniper, Tech::Frenzy),
+    for refund in [
+        refund_tech(UnitKind::Striker, Tech::RangeBoost),
+        refund_tech(UnitKind::Sniper, Tech::HighCaliber),
+        refund_tech(UnitKind::Sniper, Tech::Frenzy),
     ] {
-        refuse(&mut draft, &state, sale, EditRefusal::NothingToSell);
+        refuse(&mut draft, &state, refund, EditRefusal::NothingToRefund);
     }
     assert_eq!(draft.plan().techs.len(), 1);
     // Another player's draft holds no purchase of this one's.
@@ -237,8 +237,8 @@ fn r8_25_with_no_such_purchase_there_is_nothing_to_sell() {
     refuse(
         &mut other,
         &state,
-        sell_tech(UnitKind::Striker, Tech::HighCaliber),
-        EditRefusal::NothingToSell,
+        refund_tech(UnitKind::Striker, Tech::HighCaliber),
+        EditRefusal::NothingToRefund,
     );
 }
 
@@ -257,7 +257,7 @@ fn r8_25_selling_a_tech_keeps_the_packs_and_the_levels_of_the_plan() {
     accept(
         &mut draft,
         &state,
-        sell_tech(UnitKind::Striker, Tech::HighCaliber),
+        refund_tech(UnitKind::Striker, Tech::HighCaliber),
     );
     assert_eq!(draft.plan().packs, before.packs);
     assert_eq!(draft.plan().levels, before.levels);
@@ -306,7 +306,7 @@ fn r8_25_of_two_levels_bought_for_a_pack_the_last_is_taken_back() {
         &mut draft,
         &state,
         take_back_level(1),
-        EditRefusal::NothingToSell,
+        EditRefusal::NothingToRefund,
     );
 }
 
@@ -326,7 +326,7 @@ fn r8_25_a_level_is_taken_back_only_from_the_pack_it_was_bought_for() {
         &mut draft,
         &state,
         take_back_level(1),
-        EditRefusal::NothingToSell,
+        EditRefusal::NothingToRefund,
     );
 }
 
@@ -340,14 +340,14 @@ fn r8_25_a_level_of_an_earlier_round_is_never_taken_back() {
         &mut draft,
         &state,
         take_back_level(1),
-        EditRefusal::NothingToSell,
+        EditRefusal::NothingToRefund,
     );
     // A pack nobody has.
     refuse(
         &mut draft,
         &state,
         take_back_level(90),
-        EditRefusal::NothingToSell,
+        EditRefusal::NothingToRefund,
     );
 }
 
@@ -360,8 +360,8 @@ fn r8_25_a_refused_sale_is_no_step_for_undo() {
     refuse(
         &mut draft,
         &state,
-        sell_tech(UnitKind::Striker, Tech::HighCaliber),
-        EditRefusal::NothingToSell,
+        refund_tech(UnitKind::Striker, Tech::HighCaliber),
+        EditRefusal::NothingToRefund,
     );
     assert!(!draft.can_undo());
     refuse(
@@ -386,7 +386,7 @@ fn r8_25_a_sale_of_a_tech_and_a_level_taken_back_are_each_one_step_for_undo() {
     accept(
         &mut draft,
         &state,
-        sell_tech(UnitKind::Striker, Tech::HighCaliber),
+        refund_tech(UnitKind::Striker, Tech::HighCaliber),
     );
     let tech_sold = draft.plan().clone();
     accept(&mut draft, &state, take_back_level(1));
@@ -405,10 +405,10 @@ fn gold_back_is_none_for_undo_and_nothing_for_an_edit_that_returns_no_gold() {
     assert_eq!(back(&state, &draft, &DraftEdit::Undo), None);
     // A buy takes gold; it gives none back.
     assert_eq!(back(&state, &draft, &buy(UnitKind::Sniper)), Some(0));
-    // A sale with nothing to sell is refused in the preview too.
-    let sale = sell_tech(UnitKind::Striker, Tech::HighCaliber);
+    // A refund of nothing is refused in the preview too.
+    let refund = refund_tech(UnitKind::Striker, Tech::HighCaliber);
     assert_eq!(
-        check_edit(&state, PLAYER_0, draft.plan(), &sale),
-        Err(EditRefusal::NothingToSell)
+        check_edit(&state, PLAYER_0, draft.plan(), &refund),
+        Err(EditRefusal::NothingToRefund)
     );
 }

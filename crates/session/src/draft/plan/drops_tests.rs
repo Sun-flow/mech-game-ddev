@@ -11,9 +11,9 @@ use sim::{
 };
 
 use super::test_support::{
-    PLAYER_0, accept, buy, move_by, pack_id, point, refuse, rotate, round_two_with_packs, sell,
+    PLAYER_0, accept, buy, move_by, pack_id, point, refund, refuse, rotate, round_two_with_packs,
 };
-use crate::draft::{DraftEdit, DraftPlan, EditRefusal, gold_left};
+use crate::draft::{DraftEdit, DraftPlan, EditRefusal, gold_back, gold_left};
 
 /// The edit that takes the card at `position`, for `kind` when it asks for
 /// one.
@@ -161,13 +161,111 @@ fn r20_14_a_drop_cannot_be_refunded() {
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, take(1, None));
     let chaff = id_of(&draft.plan().drops[0]);
-    refuse(&mut draft, &state, sell(&[chaff]), EditRefusal::NoOwnPack);
+    refuse(&mut draft, &state, refund(&[chaff]), EditRefusal::NoOwnPack);
     // Named with a bought pack, it is left alone.
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     let sniper = bought_ids(&draft)[0];
-    accept(&mut draft, &state, sell(&[chaff, sniper]));
+    accept(&mut draft, &state, refund(&[chaff, sniper]));
     assert_eq!(drops(&draft), [(UnitKind::Chaff, 1)]);
     assert!(draft.plan().packs.is_empty());
+}
+
+fn sell(pack: PackId) -> DraftEdit {
+    DraftEdit::Sell { pack }
+}
+
+#[test]
+fn ac122_a_drop_is_sold_for_its_kinds_cost_times_its_level_and_undo_gives_it_back() {
+    // Recon Drop (50): Scouts (100) at level 2.
+    let state = offering(&[Card::ReconDrop, Card::SupplyLine]);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    accept(&mut draft, &state, take(1, None));
+    let gold = |draft: &DraftPlan| gold_left(&state, PLAYER_0, draft.shown());
+    assert_eq!(gold(&draft), 1_950);
+    let before = draft.plan().clone();
+    let scouts = id_of(&before.drops[0]);
+    assert_eq!(
+        gold_back(&state, PLAYER_0, draft.shown(), &sell(scouts)),
+        Some(200)
+    );
+    accept(&mut draft, &state, sell(scouts));
+    assert_eq!(drops(&draft), []);
+    assert_eq!(gold(&draft), 2_150);
+    // It spent the round's one sell, and stays sold when other edits follow.
+    assert_eq!(draft.sells_left(&state), 0);
+    let strikers = pack_id(PLAYER_0, 1);
+    refuse(&mut draft, &state, sell(strikers), EditRefusal::NoSellLeft);
+    accept(&mut draft, &state, buy(UnitKind::Sniper));
+    assert_eq!(drops(&draft), []);
+    accept(&mut draft, &state, DraftEdit::Undo);
+    accept(&mut draft, &state, DraftEdit::Undo);
+    assert_eq!(draft.plan(), &before);
+    assert_eq!(draft.sells_left(&state), 1);
+    // Another card takes the sale with it: the sell is back, its gold gone.
+    accept(&mut draft, &state, sell(scouts));
+    accept(&mut draft, &state, take(2, None));
+    assert_eq!(draft.sells_left(&state), 1);
+    let supply_line = sim::data::card_row(Card::SupplyLine).cost;
+    assert_eq!(sim::data::CardCost::Gold(2_000 - gold(&draft)), supply_line);
+}
+
+#[test]
+fn r20_24_of_two_equal_drops_the_one_clicked_is_sold() {
+    // Twin Drop's two Strikers: "I should sell the one I want by clicking
+    // on it" (treemom, P65.6). The sells are the round's, whatever is sold.
+    let state = offering(&[Card::TwinDrop]);
+    for sold in 0..2 {
+        let mut draft = DraftPlan::new(PLAYER_0);
+        accept(&mut draft, &state, take(1, Some(UnitKind::Striker)));
+        let both = draft.plan().drops.clone();
+        accept(&mut draft, &state, sell(id_of(&both[sold])));
+        assert_eq!(draft.plan().drops, [both[1 - sold]]);
+        refuse(
+            &mut draft,
+            &state,
+            sell(id_of(&both[1 - sold])),
+            EditRefusal::NoSellLeft,
+        );
+        assert_eq!(draft.sells_left(&state), 0);
+    }
+}
+
+#[test]
+fn r20_24_a_sold_drop_and_a_sold_bought_pack_count_against_the_same_sells() {
+    let mut state = with_bulk_order(2);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    accept(&mut draft, &state, buy(UnitKind::Sniper));
+    accept(&mut draft, &state, buy(UnitKind::Striker));
+    let strikers = bought_ids(&draft)[1];
+    // The Strikers sold leave a trace in the draft only; the copy then has
+    // no sell left.
+    let copy = id_of(&draft.plan().drops[0]);
+    accept(&mut draft, &state, sell(strikers));
+    let sold_one = draft.plan().clone();
+    assert_eq!(
+        draft.apply(&state, &sell(copy)),
+        Err(EditRefusal::NoSellLeft)
+    );
+    assert_eq!(draft.plan(), &sold_one);
+    // Sold itself, the Sniper takes its copy along: one sell, not two.
+    let sniper = bought_ids(&draft)[0];
+    accept(&mut draft, &state, DraftEdit::Undo);
+    accept(&mut draft, &state, sell(sniper));
+    assert_eq!(drops(&draft), []);
+    assert_eq!(draft.sells_left(&state), 0);
+    // With Recycler the copy and the Strikers go, and one sell is left.
+    state.players[0].cards.push(HeldCard {
+        card: Card::Recycler,
+        kind: None,
+        tech: None,
+        round: 1,
+        used: false,
+    });
+    accept(&mut draft, &state, DraftEdit::Undo);
+    accept(&mut draft, &state, sell(copy));
+    accept(&mut draft, &state, sell(strikers));
+    assert_eq!(draft.sells_left(&state), 1);
+    assert_eq!(draft.plan().packs.len(), 1);
 }
 
 #[test]
@@ -180,22 +278,22 @@ fn r20_17_the_third_tier_1_pack_brings_its_copy_and_takes_it_away_again() {
     // The count was 1 and the Sniper made it 2: the Scouts are the third.
     accept(&mut draft, &state, buy(UnitKind::Scout));
     assert_eq!(drops(&draft), [(UnitKind::Scout, 1)]);
-    // 100 + 200 + 100 (and the offer's skip, 50): the copy is free.
-    assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 2_050 - 400);
+    // 100 + 200 + 100: the copy is free.
+    assert_eq!(gold_left(&state, PLAYER_0, draft.shown()), 2_000 - 400);
     accept(&mut draft, &state, buy(UnitKind::Chaff));
     assert_eq!(drops(&draft), [(UnitKind::Scout, 1)], "the fourth");
     // Without the Sniper the Chaff is the third: its copy for the Scouts'.
     let sniper = bought_ids(&draft)[0];
-    accept(&mut draft, &state, sell(&[sniper]));
+    accept(&mut draft, &state, refund(&[sniper]));
     assert_eq!(drops(&draft), [(UnitKind::Chaff, 1)]);
     // Without the Strikers nothing changes: tier 2 is not counted.
     let strikers = bought_ids(&draft)[0];
     let kept = draft.plan().drops.clone();
-    accept(&mut draft, &state, sell(&[strikers]));
+    accept(&mut draft, &state, refund(&[strikers]));
     assert_eq!(draft.plan().drops, kept);
     // Without the Chaff there is no third.
     let chaff = bought_ids(&draft)[1];
-    accept(&mut draft, &state, sell(&[chaff]));
+    accept(&mut draft, &state, refund(&[chaff]));
     assert_eq!(drops(&draft), []);
     accept(&mut draft, &state, DraftEdit::Undo);
     assert_eq!(draft.plan().drops, kept, "back where it stood");
@@ -212,7 +310,7 @@ fn r20_17_bulk_order_taken_after_the_packs_places_their_copy_and_leaves_with_it(
     accept(&mut draft, &state, take(1, None));
     assert_eq!(drops(&draft), [(UnitKind::Sniper, 1)]);
     // 2,000 less 300 for the card and 300 for the packs.
-    assert_eq!(gold_left(&state, PLAYER_0, draft.plan()), 1_400);
+    assert_eq!(gold_left(&state, PLAYER_0, draft.shown()), 1_400);
     accept(&mut draft, &state, DraftEdit::SkipCard);
     assert_eq!(drops(&draft), []);
 }
@@ -251,7 +349,7 @@ fn r20_17_of_two_equal_drops_the_one_whose_giver_leaves_goes() {
         assert_eq!(draft.plan().drops, [entry(copy)]);
         accept(&mut draft, &state, DraftEdit::Undo);
         let bought = bought_ids(&draft);
-        accept(&mut draft, &state, sell(&bought));
+        accept(&mut draft, &state, refund(&bought));
         assert_eq!(draft.plan().drops, [entry(of_card)]);
         // Undo brings the copy back, and it is still known as the copy.
         accept(&mut draft, &state, DraftEdit::Undo);
@@ -367,7 +465,7 @@ fn r20_17_a_refund_or_a_card_that_leaves_no_room_for_a_copy_is_refused() {
     accept(&mut draft, &state, buy(UnitKind::Chaff));
     assert_eq!(drops(&draft), [(UnitKind::Sniper, 1)]);
     let sniper = PackId(sniper.first_unit_id.0);
-    refuse(&mut draft, &state, sell(&[sniper]), EditRefusal::NoRoom);
+    refuse(&mut draft, &state, refund(&[sniper]), EditRefusal::NoRoom);
 }
 
 #[test]
@@ -378,13 +476,13 @@ fn r20_16_the_draft_prices_again_when_the_card_changes() {
     for _ in 0..3 {
         accept(&mut draft, &state, buy(UnitKind::Sniper));
     }
-    let gold = |draft: &DraftPlan| gold_left(&state, PLAYER_0, draft.plan());
-    assert_eq!(gold(&draft), 2_050 - 300);
+    let gold = |draft: &DraftPlan| gold_left(&state, PLAYER_0, draft.shown());
+    assert_eq!(gold(&draft), 2_000 - 300);
     accept(&mut draft, &state, take(1, None));
     assert_eq!(gold(&draft), 2_000 - 100 - 225);
     // A refund returns the 75 that was paid (R20.9).
     let one = bought_ids(&draft)[0];
-    accept(&mut draft, &state, sell(&[one]));
+    accept(&mut draft, &state, refund(&[one]));
     assert_eq!(gold(&draft), 2_000 - 100 - 150);
     accept(&mut draft, &state, DraftEdit::SkipCard);
     assert_eq!(gold(&draft), 2_050 - 200);
@@ -392,7 +490,7 @@ fn r20_16_the_draft_prices_again_when_the_card_changes() {
     refuse(
         &mut draft,
         &state,
-        sell(&[pack_id(PLAYER_0, 1)]),
+        refund(&[pack_id(PLAYER_0, 1)]),
         EditRefusal::NoOwnPack,
     );
 }

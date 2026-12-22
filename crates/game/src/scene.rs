@@ -554,6 +554,8 @@ mod round_robin_tests {
                     next_unit_counter: 1,
                     cards: Vec::new(),
                     bulk_count: 0,
+                    beacon: None,
+                    spent: sim::GoldSpent::default(),
                 })
                 .collect(),
             pack_totals: Vec::new(),

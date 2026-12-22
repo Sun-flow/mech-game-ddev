@@ -29,7 +29,13 @@ pub(crate) fn confine_position(state: &BattleState, pos: Vec2, radius: Fx) -> Ve
         .fold(out_of_blocked_cells, |centre, wall| {
             keep_clear_of_wall(wall, centre, radius)
         });
-    let inside_arena = Rect {
+    inside_arena(state, clear_of_walls, radius)
+}
+
+/// R8.4 step 6, bounds: `pos` clamped so that a circle of `radius` around it
+/// lies in the arena.
+pub(crate) fn inside_arena(state: &BattleState, pos: Vec2, radius: Fx) -> Vec2 {
+    let room = Rect {
         min: Vec2 {
             x: radius,
             y: radius,
@@ -39,7 +45,7 @@ pub(crate) fn confine_position(state: &BattleState, pos: Vec2, radius: Fx) -> Ve
             y: state.arena_height - radius,
         },
     };
-    nearest_point_in(&inside_arena, clear_of_walls)
+    nearest_point_in(&room, pos)
 }
 
 /// R8.4 step 4: a point in a blocked cell is moved straight out of that

@@ -19,4 +19,5 @@ pub use distance::is_blocked;
 pub use distance::rebuild_field;
 pub(crate) use sight::grown_wall;
 pub(crate) use sight::has_line_of_sight;
+pub(crate) use sight::point_in_rect;
 pub(crate) use sight::segment_touches_rect;

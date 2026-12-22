@@ -13,11 +13,13 @@
 //! | [`scale`] | Points, the interface scale and the layout rules of section 10.13; the fixed measures of the match screens |
 //! | [`focus`] | Focus and the keyboard rules of section 10.1 |
 //! | [`pieces`] | The pieces several screens share, and their texts |
+//! | `card_texts` | The names and texts of the reinforcement cards |
 //! | `controls` | The stepper, the primary button, the alert and success lines, the invite code |
 //! | `access` | The accessibility checks, as a harness every screen plugs into; compiled for tests only |
 
 #[cfg(test)]
 pub(crate) mod access;
+pub(crate) mod card_texts;
 pub mod context;
 pub(crate) mod controls;
 pub(crate) mod focus;

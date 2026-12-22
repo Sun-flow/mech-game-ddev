@@ -13,6 +13,7 @@ mod grid;
 mod stats;
 mod tick;
 
+pub use battle::BattleCard;
 pub use battle::BattlePlayer;
 pub use battle::BattleState;
 pub use battle::DelayedBlast;
@@ -27,6 +28,7 @@ pub use battle::TechLevels;
 pub use battle::Unit;
 pub(crate) use battle::teams_left;
 pub(crate) use confine::confine_position;
+pub(crate) use confine::inside_arena;
 pub use create::create_battle;
 pub use create::pack_unit_positions;
 pub use digest::write_delayed_blast_bytes;
@@ -38,6 +40,8 @@ pub use events::BattleEvent;
 pub(crate) use grid::UniformGrid;
 pub use stats::effective_stats;
 pub use stats::effective_stats_at_level;
+pub use stats::player_effective_stats;
+pub use stats::player_stats;
 pub use stats::stats_at_level;
 pub use stats::stats_with_techs;
 pub use stats::tech_levels;
@@ -49,3 +53,6 @@ pub use tick::TickPart;
 pub(crate) use tick::fields_step;
 pub use tick::step;
 pub use tick::step_with;
+
+#[cfg(test)]
+mod card_stats_tests;

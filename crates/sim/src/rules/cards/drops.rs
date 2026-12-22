@@ -7,7 +7,7 @@ use super::{CardChoice, HeldCard, OfferedCard};
 use crate::data::card_economy::BULK_ORDER_EVERY;
 use crate::data::{Card, Tech, UnitKind, card_row, pack};
 use crate::num::UnitId;
-use crate::rules::plan::{PlanError, PlanFault, PlannedDrop, PlannedPack, RoundPlan};
+use crate::rules::plan::{PlanError, PlanFault, PlannedDrop, PlannedPack, RoundPlan, SellFault};
 use crate::rules::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned};
 
 /// R20.14: a drop a player's cards give them this round: a pack of `kind`
@@ -224,7 +224,9 @@ pub(in crate::rules) fn check_drops(
         });
     }
     if u32::try_from(left.len()).map_or(true, |sold| sold > sells_left) {
-        return Err(PlanError::of_whole_plan(PlanFault::Sell));
+        return Err(PlanError::of_whole_plan(PlanFault::Sell(
+            SellFault::NoneLeft,
+        )));
     }
     for sold in &left {
         let paid = drop_paid(sold.kind, u32::from(sold.level));

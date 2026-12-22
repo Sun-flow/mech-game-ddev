@@ -4,11 +4,12 @@
 use super::delayed_blast::{count_down_delayed_blasts, leave_delayed_blast};
 use super::status::roll_statuses;
 use crate::attack::{
-    Area, Blow, deal_blow, deal_damage, evades, hit_enemies_around, make_counters, nearest_passing,
-    roll_toxic_skin,
+    Aimed, Area, Blow, Reached, deal_blow, deal_damage, dodges, give_variant_status,
+    hit_enemies_around, make_counters, nearest_passing, roll_toxic_skin,
 };
 use crate::data::{Tech, rule_constants};
 use crate::field::has_line_of_sight;
+use crate::ground::leave_splash_ground;
 use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, raw_delta, step_towards, within};
 use crate::state::{BattleEvent, BattleState, Projectile, TickFrame, UniformGrid, Unit};
 
@@ -355,7 +356,7 @@ fn collect_touched(
     touched.sort_unstable_by_key(|unit| (unit.key, unit.index));
 }
 
-/// R8.8 step 3 for one unit the segment touches: the Evasion roll, or the
+/// R8.8 step 3 for one unit the segment touches: the Scout's dodge, or the
 /// hit with its splash, after which the projectile is used up unless it
 /// pierces.
 fn meet_unit(
@@ -376,12 +377,8 @@ fn meet_unit(
         return Fate::FliesOn;
     }
 
-    if evades(state, &unit) {
+    if dodges(state, frame, unit.id, Aimed::Projectile(projectile.id)) {
         projectile.tested.push(unit.id);
-        frame.events.push(BattleEvent::Dodged {
-            unit: unit.id,
-            projectile: Some(projectile.id),
-        });
         return Fate::FliesOn;
     }
 
@@ -392,6 +389,7 @@ fn meet_unit(
     if struck {
         roll_toxic_skin(state, unit.id, projectile.attacker);
     }
+    give_variant_status(state, projectile.attacker, unit.id, Reached::ByHit);
     if projectile.splash_radius > Fx::ZERO {
         // The unit that was hit is damaged once, not again by the splash.
         splash(
@@ -454,7 +452,8 @@ pub(super) fn strike(
 /// The splash of a hit or of a burst: every living enemy within the
 /// projectile's splash radius of `centre`, except `spared` (the unit the hit
 /// has already damaged), takes its damage, in ID order. A pulse whose owner
-/// has Aftershock leaves a delayed blast at `centre` (R8.8).
+/// has Aftershock leaves a delayed blast at `centre` (R8.8), and a pulse or
+/// a shell whose owner holds its variant card a ground (R20.29, R20.30).
 fn splash(
     state: &mut BattleState,
     frame: &mut TickFrame,
@@ -478,10 +477,13 @@ fn splash(
             if strike(state, frame, blow_of(projectile, victim), projectile.slows) {
                 roll_toxic_skin(state, victim, projectile.attacker);
             }
+            give_variant_status(state, projectile.attacker, victim, Reached::BySplash);
         },
     );
     // Aftershock: a pulse that lands its splash leaves a delayed blast there.
     leave_delayed_blast(state, projectile, centre);
+    // Toxic Pulse and Incendiary Shells leave a ground there.
+    leave_splash_ground(state, projectile, centre);
 }
 
 /// Builders only the tests of this folder need; the rest are in
@@ -2243,6 +2245,54 @@ mod tests {
         run(&mut burst);
         assert!(!of(&burst, FOE).alive);
         assert_eq!(burst.rng, rng);
+    }
+
+    #[test]
+    fn r21_8_a_shrouded_scout_dodges_one_shot_without_a_roll() {
+        let mut state = scout_under_fire(2);
+        give_techs(&mut state, 1, UnitKind::Scout, &[Tech::Elusive]);
+        let scout = state.unit_mut(UnitId(FOE)).unwrap();
+        scout.shrouded = true;
+
+        let frame = run(&mut state);
+
+        // Shot 1 meets the shroud and flies on as it was; shot 2 meets a
+        // Scout with no stack.
+        assert_eq!(
+            frame.events,
+            vec![
+                BattleEvent::Dodged {
+                    unit: UnitId(FOE),
+                    projectile: Some(ProjectileId(1)),
+                },
+                hit(FOE, GUN, 25, point(600, 500)),
+            ]
+        );
+        assert_eq!(ids(&state), vec![1]);
+        assert_eq!(state.projectiles[0].tested, vec![UnitId(FOE)]);
+        assert_eq!(state.projectiles[0].damage, whole(25));
+        assert!(!of(&state, FOE).shrouded);
+        assert_eq!(state.rng, Rng::from_seed(1));
+    }
+
+    #[test]
+    fn r21_8_a_shroud_dodges_no_splash_and_no_burst_and_is_kept() {
+        // A shell that hits a Chaff beside the Scout, and one that bursts
+        // beside it at the end of its flight.
+        for (beside, left) in [(true, 1_000), (false, 10)] {
+            let mut foes = vec![unit(FOE, UnitKind::Scout, point(600, 530))];
+            foes[0].shrouded = true;
+            foes[0].hp = whole(3_000);
+            if beside {
+                foes.push(unit(FOE + 1, UnitKind::Chaff, point(605, 500)));
+            }
+            let mut state = scene_with(UnitKind::Artillery, foes);
+            give_techs(&mut state, 1, UnitKind::Scout, &[Tech::Elusive]);
+            state.projectiles.push(shell(1, 590, 500, 20, left));
+            run(&mut state);
+            assert!(of(&state, FOE).hp < whole(3_000), "damaged");
+            assert!(of(&state, FOE).shrouded, "still shrouded");
+        }
     }
 
     // ---- The disc test ----

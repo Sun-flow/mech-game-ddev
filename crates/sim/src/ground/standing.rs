@@ -1,5 +1,5 @@
-//! Standing on ground: slow, fire and frost in step 4, and ground damage to
-//! one's own side (SPECS.md rules R17.19 to R17.21).
+//! Standing on ground: slow, fire, frost and poison in step 4, and ground
+//! damage to one's own side (SPECS.md rules R17.19 to R17.21 and R20.29).
 
 use crate::attack::{Blow, deal_damage};
 use crate::data::rule_constants;
@@ -10,21 +10,24 @@ use crate::state::{BattleState, TickFrame};
 /// R17.19, read once for the whole of step 4.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct OnGround {
-    /// Whether G is not empty.
-    held: bool,
+    /// Whether a ground of G slows.
+    slows: bool,
     /// The `attacker` and `team` of the first ground of G that burns, in
     /// list order.
     fire: Option<(UnitId, TeamId)>,
     /// Whether a ground of G freezes.
     freezes: bool,
+    /// The `attacker` of the first toxic ground of G, in list order.
+    toxic: Option<UnitId>,
 }
 
 impl OnGround {
     /// No ground holds the unit.
     const NONE: OnGround = OnGround {
-        held: false,
+        slows: false,
         fire: None,
         freezes: false,
+        toxic: None,
     };
 }
 
@@ -45,24 +48,28 @@ pub(crate) fn mark_units_on_grounds(state: &BattleState, frame: &mut TickFrame) 
         grid, on_ground, ..
     } = frame;
     // In list order, so the first burning ground that holds a unit is the
-    // one whose Seeder its fire is credited to.
+    // one whose unit its fire is credited to, and the first toxic one that
+    // whose unit its poison is.
     for ground in state.grounds.iter().filter(|ground| ground.lies()) {
         grid.for_each_within(state, ground.pos, ground.radius, |place| {
             let Some(mark) = on_ground.get_mut(place) else {
                 return;
             };
-            mark.held = true;
+            mark.slows |= ground.slows;
             if ground.burns && mark.fire.is_none() {
                 mark.fire = Some((ground.attacker, ground.team));
             }
             mark.freezes |= ground.freezes;
+            if ground.toxic && mark.toxic.is_none() {
+                mark.toxic = Some(ground.attacker);
+            }
         });
     }
 }
 
 /// R17.19, for the unit at `index`, after its damage over time and only if
-/// it is still alive: the grounds it stands on slow it, burn it and freeze
-/// it, and its freeze counts down.
+/// it is still alive: the grounds it stands on slow it, burn it, freeze it
+/// and poison it (R20.29), and its freeze counts down.
 pub(crate) fn stand_on_grounds(state: &mut BattleState, frame: &mut TickFrame, index: usize) {
     let mut on_ground = frame
         .on_ground
@@ -78,13 +85,18 @@ pub(crate) fn stand_on_grounds(state: &mut BattleState, frame: &mut TickFrame, i
     if unit.is_intangible() {
         on_ground = OnGround::NONE;
     }
-    if !on_ground.held && unit.fire_ticks == 0 && unit.frost_ticks == 0 && unit.frozen_ticks == 0 {
+    if on_ground == OnGround::NONE
+        && unit.fire_ticks == 0
+        && unit.frost_ticks == 0
+        && unit.frozen_ticks == 0
+        && unit.toxic_stand == 0
+    {
         // Nothing to do, and nothing to count: every unit off the grounds.
         return;
     }
 
     // 1. Slow.
-    if on_ground.held {
+    if on_ground.slows {
         unit.slow_ticks = unit.slow_ticks.max(constants.ground_slow_ticks);
     }
 
@@ -98,26 +110,42 @@ pub(crate) fn stand_on_grounds(state: &mut BattleState, frame: &mut TickFrame, i
         None => unit.fire_ticks = 0,
     }
 
-    // 3. Frost. A unit that the fire has made intangible, or felled, is no
-    // longer held (R21.1).
+    // A unit that the fire has made intangible, or felled, is no longer
+    // held (R21.1).
     let unit = &mut state.units[index];
     if !unit.alive {
         return;
     }
+    if unit.is_intangible() {
+        on_ground = OnGround::NONE;
+    }
+
+    // 3. Frost.
     if unit.frozen_ticks > 0 {
         unit.frozen_ticks -= 1;
-    } else if on_ground.freezes && !unit.is_intangible() {
+    } else if on_ground.freezes {
         if stands_a_tick(&mut unit.frost_ticks, constants.ground_frost_ticks) {
             unit.frozen_ticks = constants.ground_frozen_ticks;
         }
     } else {
         unit.frost_ticks = 0;
     }
+
+    // 4. Poison: a stack as Toxin gives one, credited to the unit whose
+    // ground it is, also on that unit's own side.
+    match on_ground.toxic {
+        Some(attacker) => {
+            if stands_a_tick(&mut unit.toxic_stand, constants.toxic_ground_ticks) {
+                unit.gain_poison_stack(attacker);
+            }
+        }
+        None => unit.toxic_stand = 0,
+    }
 }
 
-/// R17.19: one more tick on a ground that burns or freezes: `ticks` goes up
-/// by 1, and when it reaches `full` it starts again at 0 and the ground acts
-/// now: the answer is true.
+/// R17.19: one more tick on a ground that burns, freezes or poisons: `ticks`
+/// goes up by 1, and when it reaches `full` it starts again at 0 and the
+/// ground acts now: the answer is true.
 fn stands_a_tick(ticks: &mut u16, full: u16) -> bool {
     *ticks = ticks.saturating_add(1);
     if *ticks < full {
@@ -184,6 +212,8 @@ mod tests {
             ticks_left,
             burns,
             freezes,
+            toxic: false,
+            slows: true,
         }
     }
 
@@ -259,11 +289,15 @@ mod tests {
         let mut flying = ground(60, true, true);
         flying.delay = 1;
         let mut state = scene(vec![sentinel(FOE, point(500, 500))], vec![flying]);
-        let before = state.clone();
+        let mut expected = state.clone();
         for _ in 0..50 {
             step_4(&mut state);
         }
-        assert_eq!(state, before);
+        for unit in &mut expected.units {
+            // R20.21: the ticks without damage are counted for every unit.
+            unit.unhit_ticks = 50;
+        }
+        assert_eq!(state, expected);
     }
 
     // ---- Slow ----
@@ -466,6 +500,25 @@ mod tests {
         assert_eq!(of(&state, FOE).hp, whole(2_200));
         step_4(&mut state);
         assert_eq!(of(&state, FOE).hp, whole(2_180));
+    }
+
+    #[test]
+    fn r21_11_the_grounds_act_before_regeneration_and_a_unit_they_kill_stays_dead() {
+        for (hp, after) in [(20, 0), (21, 1 + 44)] {
+            let mut state = scene(
+                vec![sentinel(FOE, point(520, 500))],
+                vec![ground(1_000, true, false)],
+            );
+            give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::Regeneration]);
+            let foe = state.unit_mut(UnitId(FOE)).unwrap();
+            foe.hp = whole(hp);
+            // The fire's 20 are due in this tick, and so is the healing.
+            foe.fire_ticks = 14;
+            state.tick = 15;
+            step_4(&mut state);
+            assert_eq!(of(&state, FOE).hp, whole(after));
+            assert_eq!(of(&state, FOE).alive, after > 0);
+        }
     }
 
     #[test]

@@ -167,16 +167,26 @@ fn r8_22_a_drop_is_placed_and_numbered_like_a_bought_pack() {
 
 #[test]
 fn ac122_a_drop_that_is_not_in_the_plan_was_sold_for_its_kinds_cost_times_its_level() {
-    // No player has a sell until package 69 builds them, so a whole plan
-    // that leaves a drop out is rejected with the reason `sell`.
+    // The Echo at level 3 brings 3 x 200, twice the 300 its card cost, and
+    // spends the round's one sell.
     let mut state = offering(Card::EliteDrop);
     let sold = taking_for(UnitKind::Echo);
+    assert_eq!(validate_plan(&state, Slot(0), &sold), Ok(1_300));
+    let none_left = PlanFault::Sell(SellFault::NoneLeft);
+    let with_another = RoundPlan {
+        sells: vec![UnitId(1)],
+        ..sold.clone()
+    };
     assert_eq!(
-        validate_plan(&state, Slot(0), &sold),
-        rejected(PlanFault::Sell)
+        validate_plan(&state, Slot(0), &with_another),
+        rejected(none_left)
     );
-    // The step itself, with a sell left: the Echo at level 3 brings 3 x
-    // 200, twice what its card cost.
+    let mut applied = state.clone();
+    assert_eq!(apply_plan(&mut applied, Slot(0), &sold), Ok(1_300));
+    assert_eq!(applied.players[0].packs, state.players[0].packs);
+    // R18.12: "the gold a sell returns is no spending and takes none away".
+    assert_eq!(applied.players[0].spent.total(), Some(300));
+    // The step itself.
     let player = player_for_plan(&state, Slot(0), &sold).expect("step 0 accepts it");
     let check = |player: &mut PlayerState, plan: &RoundPlan, sells_left: u32| {
         check_drops(&state, player, plan, sells_left)
@@ -213,10 +223,30 @@ fn ac122_a_drop_that_is_not_in_the_plan_was_sold_for_its_kinds_cost_times_its_le
         let checked = check_drops(&state, &mut credited, &neither, sells_left);
         assert_eq!(checked.is_ok(), expected);
         if let Err(error) = checked {
-            assert_eq!(Err(error), rejected(PlanFault::Sell).map(|_| ()));
+            assert_eq!(Err(error), rejected(none_left).map(|_| ()));
             assert_eq!(credited.gold, 1_000, "nothing is credited");
         }
     }
+    // So too for whole plans, Recycler giving two sells more (R20.24).
+    assert_eq!(
+        validate_plan(&state, Slot(0), &neither),
+        rejected(none_left)
+    );
+    state.players[0].cards = vec![held(Card::Recycler, None, 5)];
+    assert!(validate_plan(&state, Slot(0), &neither).is_ok());
+    let and_one_more = RoundPlan {
+        sells: vec![UnitId(1)],
+        ..neither.clone()
+    };
+    assert!(validate_plan(&state, Slot(0), &and_one_more).is_ok());
+    let and_two_more = RoundPlan {
+        sells: vec![UnitId(1), UnitId(4)],
+        ..neither
+    };
+    assert_eq!(
+        validate_plan(&state, Slot(0), &and_two_more),
+        rejected(none_left)
+    );
 }
 
 #[test]
@@ -404,8 +434,8 @@ fn ac123_bulk_order_gives_a_copy_of_every_third_tier_1_pack() {
     };
     assert_eq!(
         validate_plan(&state, Slot(0), &buying),
-        rejected(PlanFault::Sell),
-        "the copy is given, so a plan without it sold it"
+        Ok(600),
+        "the copy is given, so a plan without it sold it for 100"
     );
     let plan = with_drops(&state, 0, buying);
     assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(500));
