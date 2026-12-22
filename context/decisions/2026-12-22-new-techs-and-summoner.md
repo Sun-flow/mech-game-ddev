@@ -1,10 +1,11 @@
 ---
-title: treemom's new techs and the Summoner (A216, A225)
+title: treemom's new techs and the Summoner (A216, A225, A227)
 topic: decision
 sources:
   - treemom, project thread, 2026-12-22 07:50 and 07:54 UTC (brief B0.22)
+  - treemom's answers on the page "New techs and the Summoner: sixteen open points", 2026-12-22 08:23 to 08:31 UTC
 updated: 2026-12-22
-status: draft
+status: stable
 ---
 
 # New techs and the Summoner
@@ -25,9 +26,21 @@ What is hers, quoted in the rules of section 21:
 
 What she marked as not settled: Regeneration's 4%, Acidic Retribution's 100 damage and radius of 60 (each with a question mark), and the 7 seconds between summons ("provisional").
 
-What is ours, and waits for her as Q456 to Q471 (`context/open-questions/new-techs-and-summoner.md`): what intangible stops, what counts as being struck, what Elusive dodges, every number of the Summoner's and the Thrall's rows, the name "Thrall", whose techs a copy of Necromancy takes, how long acid lies and whom it touches, and what counts as a spawn for Soul Link.
+What was ours went to her as Q456 to Q471, and she answered all sixteen the same day.
+
+As proposed: Q457 (Retribution answers hits and splash with a whole blow, never a counter), Q458 (Elusive dodges shots and melee blows, adds to Evasion, stacks start again), Q460 (Bulk Up after armour, flat), Q461 (Regeneration 4% a second at all times), Q462 and Q463 (the Summoner's and the Thrall's rows, the name Thrall), Q464 (summoning from the start, no limit), Q465 (a copy takes its new owner's techs; one copy a death for each player), Q466, Q468, Q470 and Q471.
+
+Changed, or with a note:
+
+- Q471: as proposed, with "undying was about saying we are mixing the frozen and intangible statuses (intangible = unable to be targetted or harmed, frozen = unable to act, attack, or move)".
+- Q456: she chose "A death for kill effects", with "experience should only be awarded on the final kill, but all other kill/death effects should occur".
+- Q459: she chose "A 50% chance per hit": every attacker at any distance, on Toxin's roll.
+- Q467: as proposed, with "leave the acid for 6 seconds".
+- Q469: she chose "Copies count too" for Soul Link.
+- Q470: keep both names, with "could change to "Acidic Retort"".
+
+Still ours after her answers, and said so in section 21: the killer's kill count rises at a fall as well as at the death; a copy of a kind other than the Thrall does not explode or heal under Acidic Retribution and Healing Spawns.
 
 ## Decision
 
-A216 and A225, as the rows of `SPECS-decisions/` give them.
-Her answers to Q456 to Q471 are added here when she gives them.
+A216 and A225 for her list, and A227 for her answers, as the rows of `SPECS-decisions/` give them.

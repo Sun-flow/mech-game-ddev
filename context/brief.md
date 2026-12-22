@@ -222,7 +222,7 @@ Asked whether these go into 0.7.0 with the cards or the release after:
 
 > techs can probably go in now. summoner is likely to have to wait until next release, but we can start building it now.
 
-[Led to SPECS.md section 21 and Q456 to Q471, recorded as A216 and A225.]
+[Led to SPECS.md section 21 and Q456 to Q471, recorded as A216 and A225; her answers of the same day as A227.]
 
 ## B1. The project
 
