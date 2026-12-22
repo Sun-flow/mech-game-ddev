@@ -2202,6 +2202,7 @@ A round that did not count has no statistics and shows as a gap in the army valu
 In a replay, Game over has one button: "Back to replays" for a replay started from the Replays screen, which returns there with that match chosen, and otherwise Main menu (section 13.3).
 
 In the tutorial's match (section 10.17) "Play against the AI" stands where Rematch stands, whether or not the tutorial is complete (P61.5): Enter on it leaves the match and opens the lobby against the AI, as the main menu's button does (section 10.2).
+No line "NAME wants a rematch" shows there, though the AI asks for one as after any match.
 The key of `gameover.rematch` does nothing there, and no rematch line shows.
 
 ### 10.9 Settings and display modes
