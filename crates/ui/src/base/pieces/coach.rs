@@ -27,7 +27,7 @@ use egui::{
 use protocol::MatchId;
 use session::Command;
 use session::draft::gold_left;
-use session::view::{BuildStage, MatchView, PhaseView, Place};
+use session::view::{BuildStage, MatchView, PhaseView, Place, PlayMode};
 use settings::Action;
 use sim::{PackId, UnitId, Vec2};
 
@@ -196,6 +196,8 @@ pub(crate) struct Coach {
     bought: Vec<(UnitId, Vec2, bool)>,
     /// "Leave the tutorial?" is asked.
     asking: bool,
+    /// The match was paused for the question, and not yet resumed.
+    paused: bool,
     /// `game` has been told that step 12 was reached.
     told_seen: bool,
     /// The panel's two buttons, one stop in the Tab order.
@@ -346,7 +348,8 @@ impl Coach {
     /// "Leave the tutorial?" (section 10.17), with focus on "Keep
     /// playing", which Escape answers. The router shows it before the
     /// screen, so its Escape is the dialog's. Leave sends the command the
-    /// escape menu's "Leave match" sends.
+    /// escape menu's "Leave match" sends, to a match that is then no
+    /// more; any other answer lets [`Coach::finish`] resume the match.
     pub(crate) fn ask(&mut self, context: &mut ScreenContext<'_, '_>) {
         let id = Id::unique("coach::leave");
         let buttons = [text(&COACH_LEAVE_CONFIRM), text(&COACH_LEAVE_STAY)];
@@ -358,6 +361,7 @@ impl Coach {
             None => {}
             Some(0) => {
                 self.asking = false;
+                self.paused = false;
                 context.out.commands.push(Command::Leave);
             }
             Some(_) => self.asking = false,
@@ -380,6 +384,7 @@ impl Coach {
         // Step 12 can be reached while another screen shows, as when step
         // 11 ends with its build phase: `game` is told now.
         self.tell_seen(out);
+        self.pause_while_asking(input, out);
         let Some((step, covered)) = read(&ctx, |shared| {
             shared.step.map(|step| (step, shared.covered))
         })
@@ -427,6 +432,22 @@ impl Coach {
             None => {}
         }
         self.tell_seen(out);
+        self.pause_while_asking(input, out);
+    }
+
+    /// Section 10.17: "While the question is asked the match is paused, as
+    /// it is under the escape menu against the AI", with the command the
+    /// escape menu sends; the match is resumed when the question goes
+    /// without Leave (P61.14).
+    fn pause_while_asking(&mut self, input: &UiInput<'_>, out: &mut UiOutput) {
+        let against_ai = matches!(
+            &input.view.place,
+            Place::Match(in_match) if in_match.mode == PlayMode::AgainstAi
+        );
+        if against_ai && self.paused != self.asking {
+            self.paused = self.asking;
+            out.commands.push(Command::SetPaused(self.asking));
+        }
     }
 
     /// Section 10.17, "The setting": once step 12 is reached, whatever

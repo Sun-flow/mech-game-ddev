@@ -203,6 +203,51 @@ fn section_10_17_leave_tutorial_asks_first() {
     assert!(!shows(&harness, "Leave the tutorial?"));
 }
 
+/// "While the question is asked the match is paused, as it is under the
+/// escape menu against the AI; "Keep playing" resumes it" (P61.14): the
+/// command the escape menu sends, one time as the question opens and one
+/// time as it goes, by the button or by Escape; Leave leaves and resumes
+/// nothing.
+#[test]
+fn section_10_17_leave_tutorial_pauses_while_it_asks() {
+    let sample = SampleMatch::new();
+    let battle = sim::state::create_battle(&sample.state, 7);
+    let pauses = |harness: &Harness<'_, Driver<'_>>| -> Vec<bool> {
+        commands(harness)
+            .iter()
+            .filter_map(|command| match command {
+                Command::SetPaused(paused) => Some(*paused),
+                _ => None,
+            })
+            .collect()
+    };
+    let mut harness = tutored(&sample, battle_phase(&battle), 7);
+    assert_eq!(pauses(&harness), []);
+    click(&mut harness, "Leave tutorial");
+    assert!(shows(&harness, "Leave the tutorial?"));
+    harness.run_ok();
+    assert_eq!(pauses(&harness), [true]);
+    // The step's ten seconds do not run under the question.
+    pass_ms(&mut harness, 0);
+    pass_ms(&mut harness, 20_000);
+    assert_eq!(step_shown(&harness), Some(7));
+
+    click(&mut harness, "Keep playing");
+    harness.run_ok();
+    assert_eq!(pauses(&harness), [true, false]);
+
+    click(&mut harness, "Leave tutorial");
+    key(&mut harness, Key::Escape);
+    harness.run_ok();
+    assert_eq!(pauses(&harness), [true, false, true, false]);
+
+    click(&mut harness, "Leave tutorial");
+    click(&mut harness, "Leave");
+    harness.run_ok();
+    assert_eq!(pauses(&harness), [true, false, true, false, true]);
+    assert_eq!(leaves(&harness), 1);
+}
+
 /// Under the escape menu the panel is drawn but is no stop, and no
 /// highlight is drawn (P61.8).
 #[test]
