@@ -1,8 +1,9 @@
-//! What the AI reads of each kind: its role, whether it is fast or
-//! long-range, and the counter table (SPECS.md sections 12.15 and 12.16,
+//! What the AI reads of each kind: its role, its row depth, whether it is
+//! fast or long-range, and the counter table (SPECS.md sections 12.15 and 12.16,
 //! rules R19.10 and R19.16). No battle reads any of it.
 
-use super::UnitKind;
+use super::{UnitKind, unit_stats};
+use crate::Fx;
 
 /// R19.10: the role of a kind, which gives the row the AI places it in.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -20,17 +21,37 @@ pub enum Role {
 }
 
 impl Role {
-    /// Section 12.15: the role's row depth, the distance from the front
-    /// edge of the AI's deploy zone (R19.7) at which a pack of it is first
-    /// tried (R19.14).
-    pub fn row_depth(self) -> i32 {
+    /// Section 12.15: the role's row depth, which a melee kind of the role
+    /// has ([`row_depth`]); `None` for a role whose kinds are all ranged and
+    /// stand by their range.
+    pub fn row_depth(self) -> Option<i32> {
         match self {
-            Role::Screen => 40,
-            Role::Front => 110,
-            Role::Support => 180,
-            Role::Line => 260,
-            Role::Back => 400,
+            Role::Screen => Some(40),
+            Role::Front => Some(FRONT_DEPTH),
+            Role::Support => Some(180),
+            Role::Line | Role::Back => None,
         }
+    }
+}
+
+/// Section 12.15: the Front row's depth.
+const FRONT_DEPTH: i32 = 110;
+
+/// R19.10: the range that puts a kind that is not melee in the Front row.
+const FRONT_RANGE: i32 = 100;
+
+/// R19.10: the least range of a long-range kind.
+const LONG_RANGE: i32 = 250;
+
+/// R19.10 (A215, A226): the row depth of `kind`, the least distance from
+/// the front edge of the AI's deploy zone (R19.7) at which a pack of it is
+/// tried (R19.14). A melee kind has its role's; a kind that is not melee has
+/// 110 + (r - 100) x 5/4, rounded down, whatever its role, where r is
+/// `range`, the range the AI reads for the kind.
+pub fn row_depth(kind: UnitKind, range: Fx) -> i32 {
+    match (unit_stats(kind).projectile, role(kind).row_depth()) {
+        (None, Some(depth)) => depth,
+        _ => FRONT_DEPTH + ((range.floor() - FRONT_RANGE) * 5).div_euclid(4),
     }
 }
 
@@ -63,18 +84,11 @@ pub fn is_fast(kind: UnitKind) -> bool {
     )
 }
 
-/// Section 12.15: whether `kind` is one of the long-range kinds, a pack of
-/// which can stand exposed (R19.15): Ranger, Artillery, Sniper, Interceptor
-/// and Echo.
+/// R19.10 (A215): whether `kind` is long-range, a pack of which can stand
+/// exposed (R19.15): its range of section 12.1 is 250 or more. They are the
+/// Ranger, the Artillery, the Sniper and the Interceptor (section 12.15).
 pub fn is_long_range(kind: UnitKind) -> bool {
-    matches!(
-        kind,
-        UnitKind::Ranger
-            | UnitKind::Artillery
-            | UnitKind::Sniper
-            | UnitKind::Interceptor
-            | UnitKind::Echo
-    )
+    unit_stats(kind).range >= super::whole(LONG_RANGE)
 }
 
 /// Section 12.16: the counter table's number for `kind` against `against`,
@@ -88,19 +102,19 @@ pub fn counter(kind: UnitKind, against: UnitKind) -> i8 {
 /// matrix --seeds 2`, and a balance change runs the matrix again (R19.16).
 static COUNTERS: [[i8; UnitKind::COUNT]; UnitKind::COUNT] = [
     // Str Sen Ran Sco Bru Art Cha Sni Ski Dra Ber Shi Int Ech See
-    [0, 2, 0, -2, 2, -2, -2, -2, -2, -2, -2, 2, 2, 2, 2],
-    [-2, 0, -2, -2, -2, 2, 2, 0, 2, -2, -2, 2, 2, -2, 2],
+    [0, 2, 0, -2, 2, -2, -2, -2, -2, 0, -2, 2, 2, 2, 2],
+    [-2, 0, -2, -2, -2, 2, 2, 0, 2, -2, -2, 2, 2, 0, 2],
     [0, 2, 0, -2, 2, -2, -2, 2, -2, -2, -2, 2, 2, 2, 2],
     [2, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2],
     [-2, 2, -2, -2, 0, 2, 2, 2, 2, -2, -2, 2, 2, 2, 2],
     [2, -2, 2, -2, -2, 0, -2, -2, 0, -2, -2, -2, -2, 2, 2],
     [2, -2, 2, -2, -2, 2, 0, 2, 2, -2, -2, 2, 2, -2, 2],
     [2, 0, -2, -2, -2, 2, -2, 0, -2, -2, -2, 2, 2, 2, 2],
-    [2, -2, 2, 0, -2, 0, -2, 2, 0, -2, -2, 2, 2, 0, 2],
-    [2, 2, 2, -2, 2, 2, 2, 2, 2, 0, -2, 2, 2, 2, 2],
+    [2, -2, 2, 0, -2, 0, -2, 2, 0, -2, -2, 2, 2, -2, 2],
+    [0, 2, 2, -2, 2, 2, 2, 2, 2, 0, -2, 2, 2, 2, 2],
     [2, 2, 2, -2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2],
     [-2, -2, -2, -2, -2, 2, -2, -2, -2, -2, -2, 0, -2, -2, 2],
     [-2, -2, -2, -2, -2, 2, -2, -2, -2, -2, -2, 2, 0, 2, 2],
-    [-2, 2, -2, -2, -2, -2, 2, -2, 0, -2, -2, 2, -2, 0, 2],
+    [-2, 0, -2, -2, -2, -2, 2, -2, 2, -2, -2, 2, -2, 0, 2],
     [-2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, 0],
 ];

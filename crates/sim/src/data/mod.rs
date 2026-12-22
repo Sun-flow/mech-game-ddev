@@ -40,6 +40,7 @@ pub use roles::counter;
 pub use roles::is_fast;
 pub use roles::is_long_range;
 pub use roles::role;
+pub use roles::row_depth;
 pub(crate) use scavenge::scavenge_offsets;
 pub(crate) use tech_levels::changes_at_level;
 pub(crate) use techs::Stat;

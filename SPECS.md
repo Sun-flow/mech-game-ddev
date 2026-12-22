@@ -1486,7 +1486,13 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   For a round robin it is 2,520 less that coordinate, because one of the two fights turned a half turn (R16.6).
   A coordinate that is not a whole number is rounded down first (our reading, P62.2).
 - **R19.9 Mass.** The mass of a set of packs is the sum of (across x cost) over the packs divided by the sum of their costs, in whole-number division.
-- **R19.10 Roles.** A data table in `sim`, beside the categories: each kind's role and each role's row depth, the fast kinds and the long-range kinds, in section 12.15.
+- **R19.10 Roles.** A data table in `sim`, beside the categories: each kind's role and each role's row depth, and the fast kinds, in section 12.15.
+  A kind's **row depth** is its role's when the kind is melee.
+  A kind that is not melee (its projectile in section 12.1 is not "none") has the row depth 110 + (r - 100) x 5/4, rounded down, whatever its role: it stands behind the Front row by its range past 100 and a quarter more, which leaves more room between the layers (A215, A226).
+  There r is the **range the AI reads** for the kind: the range the kind has for the AI with the levels of Range it owns (R8.1); where the kind can buy Range (section 12.3) and the AI owns no level of it, the first level is counted as if owned, so the kind already stands where it will after the AI buys its first level (R19.21; A226).
+  It was the range of section 12.1 plus 10 from A215 until A226.
+  A kind is **long-range** when its range of section 12.1 is 250 or more; this reads the row of section 12.1 alone, not a Range tech the opponent owns.
+  The 5/4 and the 250 are readings (Q455, Q472).
 - **R19.11 Clear.** A position is clear when it is valid (R8.24) and the pack's box, grown by 10 on every side, overlaps no box of the AI's other packs, placed or bought earlier this round.
 
 **Placement.**
@@ -1498,8 +1504,11 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   If the AI has packs from earlier rounds, the anchor is their mass moved towards the target by at most 150; otherwise it is the target.
   So the army starts opposite the opponent's mass, stays together, and drifts towards it over the rounds.
 - **R19.14 A pack's place in its row (Q419, Q420).** The pack is wide.
-  Its depth is its role's row depth, and its across positions are tried in the order anchor, anchor + 20, anchor - 20, anchor + 40, anchor - 40 and so on, leaving out those where the box would leave the zone, until both sides are used up; the first clear position is used.
-  If the row has none, the same is tried 70 deeper, and again, while the box stays inside the zone.
+  Its depth is drawn: it picks one of the 31 whole depths from its kind's row depth (R19.10) to 30 more at random (R8.31), so the packs of a layer stand in a band 30 deep and not on a line (A226).
+  A drawn depth at which the box would leave the zone is replaced by the deepest at which it stays inside, when the box stays inside at the row depth itself.
+  Its across positions are tried in the order anchor, anchor + 20, anchor - 20, anchor + 40, anchor - 40 and so on, leaving out those where the box would leave the zone, until both sides are used up; the first clear position is used.
+  If the row has none, the same is tried 70 deeper than that depth, and again, while the box stays inside the zone.
+  The value is drawn once for each pack this rule is to place, also when the box stays inside at no depth, and not again for a deeper try; a pack R19.15 has placed on a flank draws none.
   If that finds none, R19.12 places it; if that finds none either, the pack is not bought and no more packs are bought this round.
 - **R19.15 Flanks (Q421).** Before R19.14, for a pack of a fast kind, when no pack was sent to a flank earlier this round.
   An opponent's pack is **exposed** when its kind is long-range and no pack of theirs with the role Screen or Front stands within 250 of it across; only packs whose positions are read count (R19.5).
@@ -2621,6 +2630,7 @@ The numbers changed for the third milestone (A145 to A147, A160 to A166) are rec
 The Echo's attacks per second were 0.4 until treemom's answer to Q399 (A184), and 0.6 from then until the fourth milestone.
 The Echo's HP, damage, attacks per second and splash radius of the fourth milestone, for a pack of one unit (A193), are recorded in section 18.2: they were 700, 160, 0.6 and 15.
 Its HP, damage and splash radius were 1,600, 240 and 20 by A193 until treemom chose 1,800, 280 and 25 after package 55's measurement (A212).
+The ranges of the Dragoon, the Echo and the Artillery were 150, 280 and 450 until treemom set them to 120, 200 and 400, in her words to "normalize ranges a bit" (A214).
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2629,15 +2639,15 @@ Its HP, damage and splash radius were 1,600, 240 and 20 by A193 until treemom ch
 | Ranger | 850 | 185 | 300 | 0 | 0.75 | laser | 500 | 80 | 10 | 0 | 0 | 0 | 0 |
 | Scout | 340 | 80 | 100 | 0 | 1.5 | bullet | 300 | 190 | 8 | 0 | 0 | 0 | 0 |
 | Bruiser | 1,500 | 160 | 100 | 0 | 1.0 | none | 0 | 90 | 15 | 25 | 15 | 0 | 0 |
-| Artillery | 850 | 450 | 450 | 150 | 0.4 | rocket | 300 | 50 | 15 | 0 | 45 | 0 | 0 |
+| Artillery | 850 | 450 | 400 | 150 | 0.4 | rocket | 300 | 50 | 15 | 0 | 45 | 0 | 0 |
 | Chaff | 110 | 30 | 30 | 0 | 1.5 | none | 0 | 150 | 5 | 0 | 0 | 0 | 0 |
 | Sniper | 650 | 800 | 500 | 150 | 0.3 | instant | 0 | 45 | 10 | 0 | 0 | 0 | 0 |
 | Skirmisher | 90 | 30 | 160 | 0 | 2.0 | bullet | 350 | 150 | 5 | 0 | 0 | 0 | 0 |
-| Dragoon | 900 | 180 | 150 | 0 | 0.55 | bullet | 350 | 85 | 15 | 35 | 0 | 0 | 0 |
+| Dragoon | 900 | 180 | 120 | 0 | 0.55 | bullet | 350 | 85 | 15 | 35 | 0 | 0 | 0 |
 | Berserker | 1,000 | 135 | 60 | 0 | 1.5 | none | 0 | 130 | 15 | 15 | 0 | 0 | 0 |
 | Shield | 1,300 | 60 | 100 | 0 | 0.5 | none | 0 | 55 | 15 | 40 | 0 | 80 | 3,500 |
 | Interceptor | 600 | 120 | 250 | 0 | 1.2 | bullet | 450 | 100 | 10 | 0 | 0 | 0 | 0 |
-| Echo | 1,800 | 280 | 280 | 0 | 1.0 | pulse | 250 | 75 | 12 | 0 | 25 | 0 | 0 |
+| Echo | 1,800 | 280 | 200 | 0 | 1.0 | pulse | 250 | 75 | 12 | 0 | 25 | 0 | 0 |
 | Seeder | 900 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
 
 ### 12.2 Packs
@@ -3278,7 +3288,7 @@ The numbers were recomputed by hand for this check (S7).
 | 7. A tech lists its kinds; owned at most once per kind, or up to three times for a tech with levels | 12.3 "Applies to" and its list of the techs with levels; R8.22 step 4 |
 | 8. Tech cost = 200 + 200 x owned for that kind, each level counted | R8.22 step 4; example 14 of 8.13 |
 | 9. Stats = base stats with the owner's techs in purchase order | R8.1 |
-| 10. Melee means projectile "none", with projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0, and the only other kind with speed 0 is the Sniper, whose projectile is "instant" (ranged, R8.11); the Seeder's "canister" is ranged too, with speed 250 (R17.17); Artillery 150 < 450, Sniper 150 < 500 (75 with Stabilizer) |
+| 10. Melee means projectile "none", with projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0, and the only other kind with speed 0 is the Sniper, whose projectile is "instant" (ranged, R8.11); the Seeder's "canister" is ranged too, with speed 250 (R17.17); Artillery 150 < 400, Sniper 150 < 500 (75 with Stabilizer) |
 | 11. HP between 0 and maximum; dead units never act | R8.12 (HP never below 0), R8.11 (Lifesteal capped), section 6.6 |
 | 12. Gold never negative; the match's gold per round x n, 200 x n to start, plus unspent | R8.20, R8.22 step 5; the ledger of 12.8 |
 | 13. LP starts at the match's starting life points, 3,000 to start, and only falls; out at 0 or below; all out in the same round is a draw | R8.20, R8.16 (LP is only ever subtracted), R8.30; example 17 of 8.13 |
@@ -3291,18 +3301,23 @@ The numbers were recomputed by hand for this check (S7).
 ### 12.15 The AI's roles
 
 What the AI's placement reads of each kind (R19.10, section 8.12); no battle reads it.
-Every kind has one role, and a role's row depth is the depth of R19.7 at which Medium and Hard first try a pack of it (R19.14).
+Every kind has one role, and a kind's row depth is the least depth of R19.7 at which Medium and Hard try a pack of it (R19.14).
+A melee kind's row depth is its role's; a kind that is not melee has 110 + (r - 100) x 5/4, rounded down, whatever its role, where r is the range the AI reads for it (R19.10; A215, A226).
+For an AI that owns no level of Range, which counts the first level's 40 for the eight kinds that can buy it, the row depths are: the Scout 160, the Dragoon 185, the Striker and the Skirmisher 235, the Echo 285, the Seeder 310, the Interceptor 347, the Ranger 410, the Artillery 485 and the Sniper 610.
+A pack stands at a depth drawn from its row depth to 30 more (R19.14).
+Until A215 the roles Line and Back had the depths 260 and 400, and the Dragoon and the Scout the Front row's 110; from A215 until A226 a kind that is not melee had its range of section 12.1 plus 10.
 
 | Role | Kinds | Row depth |
 | --- | --- | --- |
 | Screen | Chaff | 40 |
 | Front | Sentinel, Bruiser, Dragoon, Berserker, Scout | 110 |
 | Support | Shield | 180 |
-| Line | Striker, Ranger, Skirmisher, Interceptor, Echo, Seeder | 260 |
-| Back | Artillery, Sniper | 400 |
+| Line | Striker, Ranger, Skirmisher, Interceptor, Echo, Seeder | by range |
+| Back | Artillery, Sniper | by range |
 
 The **fast** kinds are Scout, Skirmisher and Berserker.
-The **long-range** kinds are Ranger, Artillery, Sniper, Interceptor and Echo.
+The **long-range** kinds are Ranger, Artillery, Sniper and Interceptor.
+They are the kinds whose range is 250 or more (R19.10); the Echo was one of them until its range became 200 (A214, A215).
 
 ### 12.16 The AI's counter table
 
@@ -3312,27 +3327,29 @@ The number is the row kind's against the column kind, in the order of section 12
 It is filled from `mech-harness balance matrix --seeds 2`, by the row kind's win share W against the column kind: 75 or more gives +2, 60 to 74 gives +1, 41 to 59 gives 0, 26 to 40 gives -1, 25 or less gives -2.
 Package 55 ran it on commit `9aee76cf`, with the Echo as one unit with the numbers of A212 and Chaff Bay (sections 12.1 to 12.3); the matrix it printed is kept with the project's files as `balance/ai-counter-table-2026-12-22/matrix-echo-1800.md`.
 Six numbers changed with it from the table of the package's earlier run: the Echo's against the Sentinel and against the Chaff, from -2 to +2, and theirs against the Echo, from +2 to -2; the Echo's against the Skirmisher, from -2 to 0, and the Skirmisher's against the Echo, from +2 to 0.
-The Interceptor wins 75% (3 of 4 battles) against the Echo where it won every one, which is still +2 and -2.
+The Interceptor won 75% (3 of 4 battles) against the Echo in that run where it had won every one, which was still +2 and -2.
 Package 55's earlier run, on commit `2be67beb` with the Echo's numbers of A193, is `matrix.md` in the same folder; it changed two numbers, the Echo's against the Shield, from -2 to +2, and the Shield's against the Echo, from +2 to -2.
 Package 62 first ran it on commit `927f5260`, whose simulation is that of version 0.6.1; that matrix is `balance/ai-counter-table-2026-12-21/matrix.md`.
+The ranges of A214 (the Dragoon's 120, the Echo's 200, the Artillery's 400) were run on package 55's code with those three numbers changed; that matrix is `balance/ranges-2026-12-22/after/matrix.md`.
+Six numbers changed with it: the Striker's against the Dragoon, from -2 to 0, and the Dragoon's against the Striker, from +2 to 0; the Sentinel's against the Echo, from -2 to 0, and the Echo's against the Sentinel, from +2 to 0; the Skirmisher's against the Echo, from 0 to -2, and the Echo's against the Skirmisher, from 0 to +2.
 A balance change runs the matrix again and changes the table with it (`context/balance/README.md`).
 
 | | Str | Sen | Ran | Sco | Bru | Art | Cha | Sni | Ski | Dra | Ber | Shi | Int | Ech | See |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 0 | +2 | 0 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 |
-| Sentinel | -2 | 0 | -2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 | -2 | +2 | +2 | -2 | +2 |
+| Striker | 0 | +2 | 0 | -2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | +2 | +2 | +2 |
+| Sentinel | -2 | 0 | -2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 | -2 | +2 | +2 | 0 | +2 |
 | Ranger | 0 | +2 | 0 | -2 | +2 | -2 | -2 | +2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 |
 | Scout | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 | +2 |
 | Bruiser | -2 | +2 | -2 | -2 | 0 | +2 | +2 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 |
 | Artillery | +2 | -2 | +2 | -2 | -2 | 0 | -2 | -2 | 0 | -2 | -2 | -2 | -2 | +2 | +2 |
 | Chaff | +2 | -2 | +2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 | -2 | +2 | +2 | -2 | +2 |
 | Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 |
-| Skirmisher | +2 | -2 | +2 | 0 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | 0 | +2 |
-| Dragoon | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 |
+| Skirmisher | +2 | -2 | +2 | 0 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | -2 | +2 |
+| Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 |
 | Berserker | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 |
 | Shield | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 |
 | Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 |
-| Echo | -2 | +2 | -2 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | +2 | -2 | 0 | +2 |
+| Echo | -2 | 0 | -2 | -2 | -2 | -2 | +2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 |
 | Seeder | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | 0 |
 
 ## 13. Dev tools, logging and test environment
@@ -4736,6 +4753,7 @@ treemom: "the goal was to create ground "domain" effects (Such as burning ground
 The Artillery keeps Slow Shells and gains no ground tech.
 
 It stands in the middle of an army, not at its back (treemom: "i think this should be a mid-line unit, not a long long backliner. it should die before things like ranged carries."): its range of 220 lies between the Striker's 160 and the Echo's 280 and the Ranger's 300, so it must stand in front of them to reach.
+Since A214 the Echo's range is 200, under the Seeder's; the Ranger's 300 is still over it.
 
 Its row of section 12.1 (the damage, speeds, radius and ground radius are first numbers):
 
@@ -4991,6 +5009,7 @@ Its row of section 12.2:
 
 - **R18.2** The pack is one Echo, and its name is "Echo", as the Sniper's pack is "Sniper".
   Its attacks per second of 1.0 is the old 0.6 raised by 66%, to the nearest tenth; its range, speeds, radius, armour, projectile and techs are unchanged.
+  Its range of 280 became 200 later, by A214 (section 12.1).
   Its unit value of 200 follows from domain rule 6, so a surviving Echo takes 200 life points; as a pack of one it gives its pack's whole experience when it dies (R17.8).
 - **The breakpoints of section 17.1.** The Echo's rows of the first table read 240 and, with High-Caliber, 276, and the second table's row "Bruiser, Echo | 160" splits, the Echo's reading 240; it still kills a Chaff of 110 and of 132 HP in one shot, aimed at or in its burst, and the table changes with this number.
   With A212's damage of 280 they read 280 and 280 x 23/20 = 322, and it still kills both in one shot.
@@ -5002,6 +5021,7 @@ Its row of section 12.2:
   The Echo stays below the band of -2.0 to 2.0; package 55 measures her set again with 1,000 seeds and puts a miss to treemom, as package 52 did.
 - **Changed by treemom (A212).** Package 55 measured the set of A193 with `mixes` at 1,000 seeds at 2,000 gold and 500 at 4,000: -3.0 and -2.1 per 100 gold, below the band (`main`'s pair: -4.1 and -2.5).
   On the package's question about the numbers she picked "1,800 HP, 280 damage, radius 25"; attacks per second stay 1.0 and the range 280.
+  The range became 200 after that choice, by A214; the measurements of this paragraph are at 280.
   That set measures -1.4 and -1.3, inside the band.
   The counter suite, 20 seeds, holds 20 of 21 bands with it, `melee-v-shield` missing as before, and the Echo's five checks pass: `echo-v-chaff` wins 100% losing 7%, `echo-v-skirmisher` 100% and 13%, `striker-v-echo` 94% with the Strikers losing 78%, `dragoon-v-echo` 100% and 39%, `berserker-v-echo` 100% and 42%.
 

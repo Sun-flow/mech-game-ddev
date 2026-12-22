@@ -45,7 +45,7 @@ fn example_2_a_sentinel_and_a_dragoon_attack_on_the_ticks_of_their_interval() {
         [0, 38, 75, 113, 150, 188]
     );
 
-    // Dragoon range 150; the Sentinel 100 away walks up to it, never out
+    // Dragoon range 120; the Sentinel 100 away walks up to it, never out
     // of its range.
     let dragoon = duel(
         &[],
