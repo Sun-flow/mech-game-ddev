@@ -56,6 +56,7 @@ fn interface_settings() -> InterfaceSettings {
         health_bars: HealthBars::Impaired,
         damage_numbers: false,
         pack_names: true,
+        timer_alert: true,
     }
 }
 

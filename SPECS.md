@@ -131,7 +131,7 @@ A state is left only by the exits listed for it.
 | **Lobby** | A host opens a lobby; a joiner is welcomed; all players asked for a rematch | Pick a free colour; toggle ready; chat; leave. The host also edits the match settings and, once every seat is filled and ready, starts the match | none | Start (host) -> Ban if draft/ban is on, else Build 1. Leave or lost connection -> main menu |
 | **Ban** | The match starts with draft/ban on | Pick up to the match's bans per player (section 4.4), 2 to start; confirm; chat; camera does not apply | 30 s; none when the build timer is No limit (section 4.4) | All picks revealed and checked (a player whose list breaks the rules forfeits, R7.11), shown until the host's `Phase` arrives, 2 s later (R7.9) -> Build 1. Timer end confirms the current picks |
 | **Build n** | Ban is done, or the match starts without it (n = 1); a counted round n - 1 ended and the match goes on | Buy, place, move, rotate and sell this round's packs; undo; buy techs; inspect any pack; lock in; move the camera; chat | the build timer of section 4.4: 60 s to start online, none to start against the AI; shortened by the last player timer (section 4.4) | The local player has locked in (the timer end locks in automatically) and every player's commitment has arrived -> Reveal n |
-| **Reveal n** | Every commitment for round n is in | Move the camera; select and inspect packs; chat. Nothing that changes a plan; the Build screen stays up with every control that changes the plan disabled (Q130), and a banner says "Waiting for the other player" until the plans arrive | none (the waiting allowance, R7.14) | Every plan revealed, checked and applied -> Battle n. A plan that breaks the rules (R7.11): its player forfeits; if two or more teams are left the battle is fought without them (A176), otherwise it is not run -> Game over |
+| **Reveal n** | Every commitment for round n is in | Move the camera; select and inspect packs; chat. Nothing that changes a plan; the Build screen stays up as section 10.5's "Locked in" has it, with no control changing the plan (Q130, A192), and a banner says "Waiting for the other player" until the plans arrive | none (the waiting allowance, R7.14) | Every plan revealed, checked and applied -> Battle n. A plan that breaks the rules (R7.11): its player forfeits; if two or more teams are left the battle is fought without them (A176), otherwise it is not run -> Game over |
 | **Battle n** (attempt 0 or 1) | Reveal n is done; or a round that was not verified is replayed | Watch; move the camera; inspect units; choose a battle speed; chat. No action changes the fight | at most the match's longest battle (section 4.4), 2,700 ticks to start | The battle is over on this client (R8.15) -> Result n |
 | **Result n** | Battle n is over on this client | Read the result; move the camera over the final field; continue; chat | 10 s, counted from the moment the status is final (R7.22; Q325) | When the screen is done (R7.22): verified and the match goes on -> Build n + 1, on the host's `Phase`; verified and the match is decided (R8.30) -> Game over; not verified on attempt 0 -> Battle n attempt 1, on the host's `Phase`; not verified on attempt 1 -> Game over with no winner; not confirmed, which only a duel's round can be (R7.13; no LP changes; the absent player forfeits) -> Game over |
 | **Game over** | See above; or a surrender or a forfeit that ends the match, from any state after the lobby (R7.21) | See the outcome; ask for a rematch; save the match file; chat; go to the main menu | none | All players asked for a rematch -> Lobby (same seats, colours and settings). Main menu -> leaves the session |
@@ -1680,7 +1680,7 @@ Replays: from the Main menu; a replay started there returns to it, a replay star
 Units: the Units icon on the Main menu, the Escape menu and the Build top bar; the same icon, or Escape, closes it.
 ```
 
-Not drawn: a round that was not verified goes from Result back to Battle once (section 4.1); a surrender or a forfeit leads to Game over from any match screen; the wait for the other player's plan between Build and Battle (the Reveal state) keeps the Build screen up with the controls that change the plan disabled (Q130); with debug tools on, the main menu also offers the Sandbox (section 13.7).
+Not drawn: a round that was not verified goes from Result back to Battle once (section 4.1); a surrender or a forfeit leads to Game over from any match screen; the wait for the other player's plan between Build and Battle (the Reveal state) keeps the Build screen up, whole, with no edit possible (section 10.5, "Locked in"; Q130, A192); with debug tools on, the main menu also offers the Sandbox (section 13.7).
 
 Square brackets mark a screen that appears only when the host turned it on.
 One lobby, one escape menu and one end screen serve every way of playing; a larger match later adds seats to the same screens.
@@ -1701,9 +1701,24 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 - **Labels (W7).** Every control has a visible text label, or a tooltip that also appears when the control has keyboard focus.
 - **Disabled controls.** A disabled control stays where it is and is drawn whole at 50% opacity, with no colour of its own; the contrast rules of section 11 do not apply to it (Q107).
 - **Times.** A time left is shown as minutes and seconds, a part second counting as a whole one, so 42.2 s shows as 0:43 (Q110).
-  A timer that ends a phase by itself, the ban timer (section 10.4) and the build timer (section 10.5), warns for its last 10 seconds: from the moment it shows 0:10 until it shows 0:00 it is drawn in the warning colour with the warning sign beside it, the sign being there so the warning does not rest on colour (W4).
-  Nothing else changes: no sound, no flashing, no words.
+  A timer that ends a phase by itself, the ban timer (section 10.4) and the build timer (section 10.5), warns for its last 15 seconds: from the moment it shows 0:15 until it shows 0:00 it is drawn in the warning colour with the warning sign beside it, the sign being there so the warning does not rest on colour (W4).
+  It warned from 0:10 before the fourth milestone (A198).
+  Nothing else changes where the timer stands: no sound, no flashing, no words; the words are the timer alert's.
   A phase with no time limit shows no warning (Q300).
+- **The timer alert (UI24; Q431, A198).** With the setting "Timer alert" on (Interface, section 12.11; it starts on), the Build screen and the Draft/ban screen also show the alert for those 15 seconds.
+  It is the warning sign and the words "Time is running out" at heading size, and under them the time left at 64 points, both in the warning colour on a backing in the panel colour at 85% opacity that reaches 12 points beyond them, a pair the contrast rule of section 11 already covers.
+  It is centred across the arena view (on Draft/ban, across the cards), with the top of the sign and the words a quarter of the view's height below the view's top edge.
+  That is its place and size for its first 3 seconds, while the timer shows 0:15 to 0:13.
+  Then, over half a second, it moves and shrinks to the upper right corner of the same view and stays there until the timer ends: one line, the sign, the words at normal size and after them the time at 28 points, on the same backing, whose top and right edges are 10 points from the view's (P54.3).
+  The move is eased, slow at both ends; during it the sign, the words and the time each go from their first place and size to their last, text sizes in whole points (P54.3).
+  With reduced motion on it is drawn in the corner at once, from 0:15, without the move.
+  Its place goes by the time left alone: in the middle while more than 12 seconds are left, in the corner from 11.5 seconds, so an alert that first shows later, as under a menu that closes or for a timer shorter than 15 seconds, is where the timer puts it and does not start again (P54.4).
+  It is drawn over the field and its marks and under every panel, the info box and a shop stat block included, and is cut at the view's edges.
+  It takes no pointer and no focus: clicks, drags and the wheel reach what is under it.
+  Apart from that one move it does not flash, grow or move; the sign and the words carry the meaning, not the colour.
+  It is not shown to a player who has locked in, or has confirmed their bans, and not in a phase without a time limit.
+  It runs for whichever timer runs for this player, the last player timer included.
+  No sound; sound is Later.
 - **Numbers.** Attacks per second is written with at least one decimal and at most two on every screen that shows it, as "1.0", "0.8" and "1.25": the Draft/ban detail line, the Build screen's info box and shop stat block, and the Units guide (Q294).
   Every other number keeps its form, so a whole number shows no decimals.
 - **Not colour alone (W4).** A team is a colour and a pattern swatch plus the player's name.
@@ -1815,11 +1830,11 @@ Escape does nothing on the main menu when no panel is open.
 ### 10.4 Draft/ban
 
 **Contents.** No match top bar (section 10.1; Q194).
-The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 10 seconds (Q300); 15 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; a kind whose damage is 0, the Seeder, shows a dash there, as "Damage -", as the info box does (section 10.5; A159); the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name ("instant" for the Sniper, "canister" for the Seeder), then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
+The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 15 seconds (Q300, A198), and over the cards the timer alert of section 10.1 for the same seconds; 15 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; a kind whose damage is 0, the Seeder, shows a dash there, as "Damage -", as the info box does (section 10.5; A159); the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name ("instant" for the Sniper, "canister" for the Seeder), then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
 
 **States.**
 - Choosing: a card toggles between normal and banned (a cross and the word BANNED); a third pick is refused with "You can ban 2".
-- Confirmed: the cards lock and are drawn as disabled controls (section 10.1), with their crosses; the banner reads "Waiting for the other player".
+- Confirmed: the cards lock and are drawn as disabled controls (section 10.1), with their crosses; the banner reads "Waiting for the other player"; the timer alert is not shown.
 - Timer ended: the current picks are confirmed.
 - Revealed: every player's bans are shown on the cards for 2 s, each with the banning player's swatch, then Build 1 opens.
   The cards are still drawn as disabled controls, with the crosses and swatches on them (Q218).
@@ -1829,7 +1844,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 ### 10.5 Build
 
 **Contents.**
-- Top bar: "Round n", the build timer (not with No limit, section 4.4, unless the last player timer runs for this player), with the warning of section 10.1 for its last 10 seconds (Q300), the player's gold, "Packs k / m", m being the packs per round (section 4.4), the army value (this round's packs included, R8.26; Q140), every player's LP with their swatch and name (the local player first), and at its right end the Units icon (section 10.15; Q233), the first stop of the Tab order.
+- Top bar: "Round n", the build timer (not with No limit, section 4.4, unless the last player timer runs for this player), with the warning of section 10.1 for its last 15 seconds (Q300, A198), the player's gold, "Packs k / m", m being the packs per round (section 4.4), the army value (this round's packs included, R8.26; Q140), every player's LP with their swatch and name (the local player first), and at its right end the Units icon (section 10.15; Q233), the first stop of the Tab order.
 - The shop, at the left: the packs that are not banned, grouped by tier, each with its shape, name, unit count and cost, and a stripe 4 points wide down its left edge in its tier's colour (section 12.12).
   The tier is named by the group's heading, so the stripe is not its only sign (A99); the heading carries no price, since each item shows its own (Q152).
   An item that cannot be bought is drawn faded, as a disabled control is (section 10.1), and shows no reason until the player tries to buy it (Q129).
@@ -1837,7 +1852,8 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   While the pointer rests on a shop item, faded or not, a small panel shows beside the pointer, below and to the right of it, moved inside the window where it would not fit; while a shop item has keyboard focus and the pointer is not on an item, it shows beside that item, at its right.
   It holds the kind's shape, the pack's name, its unit count and cost; the kind's one-line summary (section 10.15); and the pack's effective stats with the info box's icons, in its grid of three columns and in its order, DPS and projectile speed included (UI16; A171, A172), counting the local player's techs for that kind, those bought this round included, at level 1, as a pack is bought, with a changed stat's base value beside it in small muted text (Q138, Q139).
   It never shows the gains of a level.
-  It holds no control and takes no click; it goes as soon as the pointer leaves the item or focus leaves the shop, and it is not shown while locked in.
+  It holds no control and takes no click; it goes as soon as the pointer leaves the item or focus leaves the shop.
+  It shows after Lock in as it does while planning (A192).
   It serves as the item's tooltip for R11.7.
 - The arena: the ground, walls, the centre line and the local player's deploy zone outlined; every player's packs from earlier rounds (other players' packs of this round are not known and not shown); this round's own packs, which the player can still move, each marked by an outline in the success colour around its box and a tint of that colour on the ground inside it (locked packs carry no mark at all, so the mark's presence, not its colour, tells them apart); the selection, as corner brackets around the pack's box, in the focus ring colour (section 12.12; Q212); a range circle around each unit of every selected pack and of the pack under the pointer: a dashed circle about the unit's centre whose radius is its attack range, with the techs the selected-pack panel counts for that pack, in the light marks colour (section 12.12), drawn over the units and following packs while they are dragged; where the circles of one pack overlap, only the parts of each circle outside the others are drawn, so the pack shows one outline; for a kind whose minimum range is above 0, the area within that distance of the pack's units, where they cannot fire, is filled with the minimum range colour at a quarter of full opacity and outlined in that colour by a solid line, again one outline per pack (section 12.12; A128); above each pack's box a label of up to two lines (below; A196): the level line, with the pack's name in small muted text where the name shows, as "Strikers" (A99), and over it the tech line; the label follows the pack while it is dragged (Q135); labels never overlap: they are placed one by one, those of the dragged, the selected and the hovered packs first, then the rest in the order the packs were bought, each just above its box or, where that would cover a label already placed, raised to stand 1 point above the label it covers, at most twice, and a label that still covers one is not drawn (A157; P57.1); the optional grid (lines every 10).
 - Focus lines (UI17, A153): for each selected pack, any player's, one line from the centre of its box to the centre of the box of each enemy pack that at least one of its units targets, by the first targets of R17.16.
@@ -1852,7 +1868,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   A pack of level 2 to 5 shows one small filled diamond for each level, in the text colour, as "Chaff" followed by three diamonds at level 3; these repeat the info box's diamonds (A171).
   From level 6 the line reads "Chaff · Lv 6", or "Lv 6" where the name does not show, and carries no diamonds, as the info box draws none; at level 1 it carries nothing.
   An own pack shows the level it has with the levels bought this round, as the info box does (Q139); another player's pack the level it had in the last battle.
-  The label of an own pack of an earlier round that can level (R17.10), counting the levels bought this round, ends in the level-up arrow while the player plans, and no longer once the plan is locked in.
+  The label of an own pack of an earlier round that can level (R17.10), counting the levels bought this round, ends in the level-up arrow, while the player plans and after Lock in alike (A192).
   The level-up arrow points up and is 9 points wide and 10 high, in the success colour: its head is a triangle over its whole width and its upper half, and its shaft, below, is a third of its width.
   The arrow does not wait for the gold: it says that the experience is there, and Level up in the info box says whether the level can be paid.
   Another player's packs show no arrow.
@@ -1873,6 +1889,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 - The two lines are one label for the rule that labels never overlap (A157): its width is that of its wider line and its height both lines' with the 3 points between them.
   A pack with neither line has no label.
   The label shows while planning and after Lock in, for every player's packs; the Battle screen draws none of it.
+- The timer alert of section 10.1 (UI24), over the arena view and under the info box, while the build timer shows 0:15 or less, the setting "Timer alert" is on and the plan is not locked in.
 - A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in, at the right end.
   While the grid is shown, Grid looks pressed in and carries the tick of section 10.1 (Q128, Q294).
   The hint line is one line of small muted text between Sell and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
@@ -1882,9 +1899,10 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   It floats over the arena and never changes the arena view (section 10.12): nothing on the field moves when it opens or closes, also during a drag, and what lies under it is reached by panning the camera (Q146).
   - **Place and size.** In the lower right corner of the arena view, 10 points from its right edge and from the toolbar, 300 points wide, as high as its contents.
   - **Contents, top to bottom.**
-    1. The kind's shape and name, the unit count as "x3", the round it was bought as "· R2" in small muted text; at the right "Lv N", the pack's level (R17.6), and after it a row of small diamonds, one filled diamond for each level, in the text colour (A171; Q378).
+    1. The kind's shape and name and the unit count as "x3"; at the right "Lv N", the pack's level (R17.6), and after it a row of small diamonds, one filled diamond for each level, in the text colour (A171; Q378).
        A pack of level 6 or more shows no diamonds, only "Lv N": levels have no highest number, and a longer row cannot be counted at a glance.
        The diamonds repeat the number and carry no label of their own.
+       The round the pack was bought is not written, here or in the list for several packs (A196).
     2. A bar showing `xp` against the threshold (R17.10), full when the pack can level, and under it "XP a / b"; for the local player's own packs, at the right, the button "Level up · COST", COST being the pack's cost, faded while the pack cannot level or the player lacks the gold, with the reason shown on a try as "Cannot buy" below says: "Not enough XP" or "Not enough gold".
        A pack of this round is at level 1 with no experience, and its Level up is faded.
     3. The stats in a grid of three columns, each an icon and the value: damage, attacks per second and DPS in the first row, so that DPS stands next to both (A171); then HP, armour, move speed and range; then projectile speed for a kind that is not melee (A172), and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138); attacks per second and its base value written with at least one decimal, as "1.0" (section 10.1; Q294), here and in the shop's stat block.
@@ -1900,7 +1918,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
          The plus sign carries the meaning, so the colour is not its only sign (R11.4).
          DPS's gain is the difference of the two totals as written, so the new total is the old one and the gain added.
          The gain stands where the base value stands, which is not shown meanwhile.
-         The gains show whether or not the level can be bought now, so a player can see what a level will give; they show only while planning.
+         The gains show whether or not the level can be bought now, so a player can see what a level will give; they show while planning and after Lock in (A192).
          When a level is bought, the box shows the new totals without gains, until the pointer has left Level up and come back, or the focus has.
     4. A table of two rows, Damage and Kills, and two columns, "Last round" and "Match": the pack's damage dealt and kills (UN15).
        Damage soaked is not in the box; it stays in the statistics and the match file.
@@ -1932,8 +1950,20 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   A click on it, or Enter, buys nothing and shows the reason in place of the hint line for 5 seconds or until the next edit: "Not enough gold", "3 packs already bought this round", "No room in the deploy zone" or, for a level, "Not enough XP" (Q129).
   A pack that cannot level says "Not enough XP" whatever the player's gold.
 - Grabbed: the movable packs of the selection follow the cursor with no button held, as in a drag, and are placed by the next click (A123); see "Grabbing" below.
-- Locked in: every control that changes the plan is disabled, and nothing is grabbed; selecting packs (by click, drag box or `build.next_pack` and `build.previous_pack`) and reading the info box still work, and so do the camera and chat (Q130).
-  In an online match the banner reads "Waiting for the other player"; against the AI no waiting line is shown (Q144).
+- Locked in (UI21, A192): from Lock in until the battle starts, the wait for plans included, nothing leaves the screen.
+  It shows everything it shows while planning: the top bar, the shop with every item, the arena with every mark, circle and line, the toolbar, the info box and the chat panel.
+  One mark goes: the outline and tint of this round's own packs, which say a pack can still be moved, since none can (P54.6).
+  What changes is only that no edit can be made: no purchase, sale, move, rotation, undo, tech, level or lock; nothing is grabbed.
+  - **What only shows** works as while planning: the shop's stat block for the item under the pointer or with focus; selecting any pack, by click, drag box or `build.next_pack` and `build.previous_pack`, and reading its info box; a tech tile's card; the gains of a level while Level up is hovered or focused; the range circles of the selected and the hovered pack; focus lines; the marks above a pack, the level-up arrow among them; the Units guide; the grid, by its button and by `build.toggle_grid`; the camera and chat (Q130).
+  - **Controls that edit.** Each shop item, each tech tile that could buy a level, Level up, and Undo, Rotate and Sell, is drawn as a control that cannot be used (section 10.1), keeps its place, its tooltip and its stop in the Tab order, and can be focused.
+    That holds whatever the control would be while planning, so Undo with nothing to undo, and Rotate and Sell with no pack of this round selected, are stops too and say "Locked in" (P54.5).
+    A click or Enter on one changes nothing and shows "Locked in" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
+    A tech tile's card shows its cost and effect as while planning, without a second reason.
+    A tile that buys nothing while planning either, one of a tech with no further level or of another player's pack, is drawn as while planning, and a click on it shows nothing (P54.1).
+    The keys of `build.rotate`, `build.sell`, `build.undo` and `build.lock_in` do nothing and show nothing (section 12.10; P54.2).
+  - **Lock in** itself reads "Locked in" and is disabled, so it is no stop; the button is as wide as the longer of its two texts needs, so nothing in the toolbar moves when it changes.
+  - **The banner.** In an online match the banner reads "Waiting for the other player" (section 10.1); against the AI no waiting line is shown (Q144).
+  - A plan locked in cannot be reopened.
 - Timer ended: locks in automatically.
 
 **Controls.**
@@ -1987,7 +2017,7 @@ Space activates nothing on this screen, outside a menu or dialog open over it, w
 
 **The info box for other selections.** For another player's pack it is the same box with that player's level, experience and statistics, the stats with their techs and level as they were in the last battle, no Level up, and tiles only for the techs they own, with their levels; nothing can be bought, and a tile's card reads "Owned".
 Techs and levels that player bought this round are not known and not shown.
-With several packs selected the box, in the same corner, reads "N packs selected" and "Total cost N gold", then one line per pack with its round and cost, with no tiles (Q152).
+With several packs selected the box, in the same corner, reads "N packs selected" and "Total cost N gold", then one line per pack with its name and cost, with no tiles (Q152; no round since A196).
 
 ### 10.6 Battle
 
@@ -2090,6 +2120,7 @@ Numbers read "N%", "N° per second", "N ms" and "N fps", and Settings opens on t
 - **Display:** Mode; Monitor ("Primary monitor", then each monitor by name); Resolution and refresh rate ("Current mode", then the chosen monitor's modes, each as "1920 x 1080, 59.94 Hz", or "1920 x 1080" where the monitor reports no rate; shown for exclusive mode only); Vertical sync; Frame-rate cap; Interface scale.
 - **Controls:** the key-binding list (every action of section 12.10, the debug actions included also while the debug tools are off (Q120), with its two key slots, each with Change and Clear; then the fixed keys, read-only; in a narrow window an action's key slots stack under its name, Q121); pan speed, zoom speed, rotation speed, edge scrolling, camera easing; "Arrow keys move packs", with the line "Accessibility: on the Build screen the arrow keys move the selected packs, not the camera" under its name (Q148).
 - **Interface:** reduced motion; team patterns; health bars, with the choices "Never", "Impaired" and "Always" in that order (A169); damage numbers; "Pack names", with the line "On the Build screen, write each pack's name above it" under its name (A196).
+  Then "Timer alert", with the line "A large countdown for the last 15 seconds of a timer" under its name (section 10.1; A198).
 - **Network:** display name; under "Advanced", the relay address, a field of up to 255 characters that the screen does not check (Q121).
 - **Logging:** game event level; diagnostics level; network diagnostics, named "Network diagnostics" with the line "Records network addresses in the diagnostics log" under its name (Q121); "Open data folder" (it opens the folder that holds `logs`, `matches`, `reports` and `feedback`); and a read-only line, "Log folder: default" or "Log folder: custom".
   The folder itself is set with `--log-dir` or the `log_dir` key of the settings file and is never shown, because its path contains the user name.
@@ -2801,8 +2832,8 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `build.rotate` | R; none | Build |
 | `build.sell` | Z; none (Q159) | Build |
 | `build.undo` | Ctrl+Z; none | Build |
-| `build.toggle_grid` | G; none | Build |
-| `build.next_pack`, `build.previous_pack` | . and ,; none | Build |
+| `build.toggle_grid` | G; none | Build, also after Lock in |
+| `build.next_pack`, `build.previous_pack` | . and ,; none | Build, also after Lock in |
 | `build.lock_in` | Ctrl+Enter; none | Build |
 | `battle.speed_up`, `battle.speed_down` | ] and [; none | Battle |
 | `battle.inspect_next`, `battle.inspect_previous` | . and ,; none | Battle |
@@ -2814,7 +2845,8 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `debug.overlay` | F3; none | everywhere, when debug tools are on |
 | `debug.panel` | F4; none | everywhere but in an online match, when debug tools are on |
 
-"Build" includes the wait for plans; the camera actions and `build.next_pack` and `build.previous_pack` stay active there, the other build actions do not (Q130).
+For the camera actions "Build" includes the time after Lock in and the wait for plans.
+For a build action "Build" ends when the local player locks in, unless its entry says "also after Lock in": `build.toggle_grid`, `build.next_pack` and `build.previous_pack` stay active until the battle starts, and the build actions that edit do not (Q130, A192).
 
 Fixed keys and buttons, shown in the list but not rebindable, because they are how the interface itself is operated (W1).
 Space and the arrow keys also hold default bindings, and W, A, S and D also move through menus:
@@ -2888,6 +2920,7 @@ team_patterns = "normal"     # "normal", "bold"
 health_bars = "damaged"      # "always", "damaged", "never"
 damage_numbers = false
 pack_names = true            # the Build screen writes each pack's name above it
+timer_alert = true           # the large countdown for a timer's last 15 seconds
 
 [network]
 display_name = ""            # the first start fills in "Player" and four digits
@@ -2960,6 +2993,7 @@ A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they
 | Interface | Health bars | never, impaired (a unit that has lost HP, or is poisoned, burning or frozen; section 12.9), always (A169) | impaired | yes |
 | Interface | Damage numbers (section 10.6) | on, off | off | yes |
 | Interface | Pack names (section 10.5; A196) | on, off: off, a pack's label carries its name only while the pack is hovered, selected, dragged or grabbed | on | yes, with the line "On the Build screen, write each pack's name above it" |
+| Interface | Timer alert (section 10.1) | on, off | on | yes, with the line "A large countdown for the last 15 seconds of a timer" |
 | Network | Display name | up to 24 characters; a longer one found in the settings file is replaced by the default (Q74) | "Player" and four digits, made at the first start | yes |
 | Network | Relay address (under Advanced) | empty, or a relay URL | empty | yes |
 | Logging | Game event level | normal, detail | normal | yes |
@@ -4672,6 +4706,11 @@ Until a package has done so, this section is the law for what it changes, and th
 **What is not here.** Two items of her list, the level-up arrow and the level diamonds that did not show in 0.6.0, were repaired ahead of this milestone and released as 0.6.1 (A188, A189).
 Section 18.5 builds on that label.
 
+**Moved by package 54.** R18.1 (section 18.1) now lives in section 10.5, in the state "Locked in" and in the sentences of its contents that section 18.1 names, and in section 12.10; R18.10 and R18.11 (section 18.7) in section 10.1 under "Times" and "The timer alert", with their places in sections 10.4 and 10.5; the info box's part of R18.6, no round in its first line or in its list for several packs, in section 10.5; the key `timer_alert` and its rows of section 18.11 in sections 10.9 and 12.11; with the readings package 54 made while building them (P54.1 to P54.6).
+Where this section and those differ, they hold.
+The pack's label, with its round mark, and the key `pack_names` are moved by package 57 (section 18.5); the key `tutorial_seen` is not moved: it is package 61's.
+AC106 and AC112 stay in section 18.12.
+
 ### 18.1 The Build screen after Lock in
 
 Decision A192.
@@ -4794,7 +4833,7 @@ Decision A196, from her answers to Q429 ("looks great") and Q430.
 The label above a pack's box on the Build screen (section 10.5; A99, A157, A188) becomes two lines.
 
 **Moved by package 57.** The label of R18.6 to R18.8, its placing and when it shows now live in section 10.5 ("The level line", "The tech line", "Pack names"), with the readings package 57 made while building it: how a label is raised over one it would cover, now that labels differ in height (P57.1), a tile's outline, icon and letters (P57.2), where the bars stand (P57.3), the level line's height and what stands at its start, and the label of a pack with one line or none; the setting is in sections 10.9 and 12.11 with its key `pack_names`; where this section and those differ, they hold.
-Still here until package 54 moves it: the round's removal from the info box's first line and from its list of several packs (R18.6).
+The round's removal from the info box's first line and from its list of several packs (R18.6) was moved by package 54 (section 18.1's note).
 
 - **R18.6 The level line,** the lower one: the pack's name, when it shows (R18.8); then the level diamonds, or "Lv N" from level 6, of A188; then the level-up arrow of A188.
   The round a pack was bought is no longer written: no "· R2" in the label, in the info box's first line, or in the list the info box shows for several selected packs, which keeps each pack's name and cost.

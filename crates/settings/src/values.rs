@@ -166,6 +166,9 @@ pub struct InterfaceSettings {
     /// `pack_names`: the Build screen writes each pack's name above it
     /// (section 10.5; A196); default on.
     pub pack_names: bool,
+    /// `timer_alert`; default on: the large countdown for a timer's last
+    /// 15 seconds (SPECS.md section 10.1, "The timer alert").
+    pub timer_alert: bool,
 }
 
 /// `interface.team_patterns`.
@@ -326,6 +329,7 @@ impl Default for Settings {
                 health_bars: HealthBars::Impaired,
                 damage_numbers: false,
                 pack_names: true,
+                timer_alert: true,
             },
             network: NetworkSettings {
                 display_name: String::new(),

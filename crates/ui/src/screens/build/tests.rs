@@ -35,6 +35,12 @@ use crate::frame::{DragPreview, UiInput, UiOutput};
 
 /// Package 57's tests: the pack's label (section 10.5; A196).
 mod label;
+// Package 54's tests, of the screen after Lock in and of the timer alert,
+// are in a file of their own beside this one (section 18.13). The module is
+// a child of this one, so it uses the driver and the helpers below as they
+// are.
+#[path = "tests_locked.rs"]
+mod locked;
 
 // ---------------------------------------------------------------------------
 // The match the tests play: the mockups' match at round 3 (section 15.4,
@@ -718,10 +724,11 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 70 texts that stand alone, the level of a pack from level 6 whose
-    // name does not show the newest (A196), three numerals, a name and an
-    // effect per tech, 13 effects of a later level and 24 pairs of letters.
-    assert_eq!(TEXT.len(), 70 + 3 + 2 * 39 + 13 + 24);
+    // 69 texts that stand alone, the level of a pack from level 6 whose
+    // name does not show the newest and the label with its round gone
+    // (A196), three numerals, a name and an effect per tech, 13 effects of
+    // a later level and 24 pairs of letters.
+    assert_eq!(TEXT.len(), 69 + 3 + 2 * 39 + 13 + 24);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -730,12 +737,15 @@ fn section_10_5_the_screens_texts() {
     }
 }
 
-/// A99: the label above a pack's box, "Strikers · R2"; the words of
-/// numbers in the panel.
+/// A99, A196: the label above a pack's box, "Strikers", with no round; the
+/// words of numbers in the panel.
 #[test]
 fn a99_the_label_of_a_pack_and_the_words_of_numbers() {
-    assert_eq!(pack_label(UnitKind::Striker, 2), "Strikers · R2");
-    assert_eq!(pack_label(UnitKind::Artillery, 12), "Artillery · R12");
+    assert_eq!(field_label(UnitKind::Striker, 2, true), "Strikers");
+    assert_eq!(
+        field_label(UnitKind::Artillery, 12, true),
+        "Artillery · Lv 12"
+    );
     assert_eq!(put("NAME · RN", &[("N", "NN"), ("NAME", "N")]), "N · RNN");
     assert_eq!(unit_count(UnitKind::Sniper), "1 unit");
     assert_eq!(unit_count(UnitKind::Chaff), "18 units");
@@ -944,8 +954,8 @@ fn section_10_5_the_info_box_is_one_stop_after_the_field() {
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     let stops = tab_cycle(&mut harness).expect("a full cycle");
     let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
-    // Level up is faded here (no experience), so the harness does not
-    // count it a stop; Tab still lands on it.
+    // Level up is faded here (no experience) and names itself disabled;
+    // Tab still lands on it.
     assert_eq!(labels[0], "Field");
     assert_eq!(
         &labels[labels.len() - 4..],
@@ -1755,30 +1765,35 @@ fn q151_selling_the_last_pack_of_a_kind_keeps_its_tech() {
     assert_eq!(harness.state().draft.plan(), &before);
 }
 
-/// R8.28 and section 10.5, "Locked in" (Q130): `build.lock_in` locks in;
-/// then every control that changes the plan is disabled (the toolbar, the
-/// shop's items, and the info box's tiles and Level up) and no edit is
-/// sent, while selecting packs, by click and by `build.next_pack`, and
-/// reading the info box still work.
+/// R8.28 and section 10.5, "Locked in" (Q130, A192): `build.lock_in` locks
+/// in; then no control edits the plan: the toolbar's Undo, Rotate and
+/// Sell, the shop's items and the info box's tiles and Level up name
+/// themselves as controls that cannot be used, Lock in reads "Locked in"
+/// and is disabled, and no edit is sent. Selecting packs, by click and by
+/// `build.next_pack`, reading the info box and the grid still work, and
+/// the keys of the actions that edit do nothing and show nothing. What a
+/// try at one of the controls shows is in `tests_locked.rs`.
 #[test]
-fn section_10_5_locked_in_disables_every_control() {
+fn section_10_5_locked_in_no_control_edits() {
     let mut harness = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
     act(&mut harness, &[Action::BuildLockIn]);
     assert_eq!(harness.state().commands, vec![Command::LockIn]);
     harness.run_ok();
-    for name in ["Undo", "Grid", "Rotate", "Sell", "Lock in", "Chaff"] {
+    assert!(harness.query_by_label("Lock in").is_none());
+    for name in ["Undo", "Rotate", "Sell", "Locked in", "Chaff"] {
         assert!(
             harness.get_by_label(name).accesskit_node().is_disabled(),
             "{name}"
         );
     }
+    assert!(!harness.get_by_label("Grid").accesskit_node().is_disabled());
     let item = harness.get_by_label("Strikers").rect().center();
     click_at(&mut harness, item, PointerButton::Primary, false);
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     assert!(harness.query_by_label("Techs").is_some());
-    // Range, owned once, still has a level to buy (R8.1), and its tile is
-    // disabled as every tile is.
+    // Range, owned once, still has a level to buy (R8.1), and its tile
+    // cannot be used, as every tile that could buy a level.
     for tile in ["Range II", "Armour I", "Armour Pierce", "Level up · 200"] {
         assert!(
             harness.get_by_label(tile).accesskit_node().is_disabled(),
@@ -1789,22 +1804,24 @@ fn section_10_5_locked_in_disables_every_control() {
     click_at(&mut harness, artillery, PointerButton::Primary, false);
     assert_eq!(selection(&harness), vec![id(1, 1)]);
     act(&mut harness, &[Action::BuildPreviousPack]);
+    // The click on the shop's item said "Locked in"; the keys say nothing.
+    harness.state_mut().fixture.now_ms += NOTICE_MS;
+    harness.run_ok();
     act(
         &mut harness,
         &[
             Action::BuildRotate,
             Action::BuildSell,
             Action::BuildUndo,
-            Action::BuildToggleGrid,
             Action::BuildLockIn,
         ],
     );
     assert_eq!(harness.state().commands, vec![Command::LockIn]);
+    assert_eq!(harness.state().screen.notice, None);
+    // Section 12.10 (A192): `build.toggle_grid` stays active.
     assert!(!harness.state().out.world.grid);
-    let stops = tab_cycle(&mut harness).expect("a full cycle");
-    let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
-    // The Units icon changes no plan, so it stays (section 10.15).
-    assert_eq!(labels, ["Field", "Units"]);
+    act(&mut harness, &[Action::BuildToggleGrid]);
+    assert!(harness.state().out.world.grid);
 }
 
 /// Section 10.5, "Waiting for plans (the Reveal state)": as "Locked in".
@@ -1815,6 +1832,7 @@ fn section_10_5_waiting_for_plans_is_as_locked_in() {
     let item = harness.get_by_label("Chaff").rect().center();
     click_at(&mut harness, item, PointerButton::Primary, false);
     assert!(edits(&harness).is_empty());
+    assert!(shows_warning(&harness, "Locked in"));
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     act(
@@ -1822,9 +1840,11 @@ fn section_10_5_waiting_for_plans_is_as_locked_in() {
         &[Action::BuildLockIn, Action::BuildToggleGrid],
     );
     assert!(harness.state().commands.is_empty());
+    assert!(harness.state().out.world.grid);
+    assert!(harness.query_by_label("Lock in").is_none());
     assert!(
         harness
-            .get_by_label("Lock in")
+            .get_by_role_and_label(egui::accesskit::Role::Button, "Locked in")
             .accesskit_node()
             .is_disabled()
     );
@@ -2021,7 +2041,6 @@ fn un15_the_info_box_of_an_own_pack() {
     for words in [
         "Striker",
         "x3",
-        "· R1",
         "Lv 1",
         "XP 0 / 1,440",
         "Level up · 200",
@@ -2342,7 +2361,8 @@ fn section_10_5_level_up_says_why_it_cannot_be_bought() {
     });
     assert!(shows(&harness, "XP 0 / 720"));
     assert!(shows(&harness, "Level up · 100"));
-    assert!(shows(&harness, "· R3"));
+    // The round a pack was bought is not written (A196).
+    assert!(!shows(&harness, "· R3"));
     assert!(harness.query_by_label_contains("Not enough XP").is_some());
 }
 
@@ -2370,7 +2390,6 @@ fn section_10_5_the_info_box_of_another_players_pack() {
     harness.run_ok();
     for words in [
         "x2",
-        "· R2",
         "Lv 2",
         // Tier 3 at level 2: 2,160 x 2 x 2.
         "XP 300 / 8,640",
@@ -2437,24 +2456,36 @@ fn section_10_5_the_info_box_of_several_packs() {
     for words in [
         "3 packs selected",
         "Total cost 700 gold",
-        "Strikers · R1",
-        "Rangers · R2",
-        "Artillery · R2",
+        "200 gold",
+        "300 gold",
     ] {
         assert!(shows(&harness, words), "{words}");
     }
+    // One line per pack with its name and cost, and no round (A196): each
+    // name stands in the shop and in the box.
+    for name in ["Strikers", "Rangers", "Artillery"] {
+        assert_eq!(harness.query_all_by_label(name).count(), 2, "{name}");
+    }
+    assert!(harness.query_by_label_contains("· R1").is_none());
+    assert!(harness.query_by_label_contains("· R2").is_none());
     assert!(!shows(&harness, "Techs"));
     assert!(harness.query_by_label_contains("Level up").is_none());
     let view = harness.state().out.arena_view;
     let placed = harness.state().out.arena_covers[0];
     assert_eq!(placed.x + placed.width, view.x + view.width - 10.0);
     assert_eq!(placed.y + placed.height, view.y + view.height - 10.0);
-    let line = harness.get_by_label("Artillery · R2").rect();
+    let line = harness
+        .query_all_by_label("Artillery")
+        .map(|node| node.rect())
+        .max_by(|a, b| a.bottom().total_cmp(&b.bottom()))
+        .expect("the box's last line");
     assert!(line.bottom() <= placed.y + placed.height);
 }
 
-/// Section 10.5, "Locked in": the box can still be read, and nothing in it
-/// buys: Level up and the tiles are disabled, and no stop.
+/// Section 10.5, "Locked in" (A192): the box can still be read, and nothing
+/// in it buys: Level up and the tiles that could buy a level name
+/// themselves as controls that cannot be used, a try at one sends no edit
+/// and says "Locked in", and a tile still opens its card.
 #[test]
 fn section_10_5_locked_in_the_info_box_buys_nothing() {
     let mut harness = started(|driver| {
@@ -2473,6 +2504,7 @@ fn section_10_5_locked_in_the_info_box_buys_nothing() {
     tile(&harness, "Range II").click();
     harness.run_ok();
     assert!(edits(&harness).is_empty());
+    assert!(shows_warning(&harness, "Locked in"));
     tile(&harness, "Range II").hover();
     harness.run_ok();
     assert!(card_shown(&harness));
@@ -2879,10 +2911,13 @@ fn r11_8_the_screen_passes_the_checks() {
     );
     let locked = match_view(&state, &plan, BuildStage::LockedIn, false);
     check_screen(&locked, State::default, show);
-    // The build timer's warning (section 10.1, "Times"; Q300).
-    let mut warning = match_view(&state, &plan, BuildStage::Planning, true);
-    set_timer(&mut warning, Some(5_000));
-    check_screen(&warning, State::default, show);
+    // The build timer's warning (section 10.1, "Times"; Q300), with the
+    // timer alert in the middle and in the corner.
+    for left in [14_000, 5_000] {
+        let mut warning = match_view(&state, &plan, BuildStage::Planning, true);
+        set_timer(&mut warning, Some(left));
+        check_screen(&warning, State::default, show);
+    }
 }
 
 /// The screen draws nothing outside the build phase, where the router may
@@ -3145,7 +3180,7 @@ fn a123_the_info_box_covers_the_arena_for_the_wheel() {
 /// shop item shows the block beside the pointer, with the kind's summary
 /// and the stats counting the local player's techs: Kestrel owns Range for
 /// the Striker, so range reads 200 beside its base 160. Off the item it
-/// goes; locked in it is not shown.
+/// goes. After Lock in it shows as well (`tests_locked.rs`).
 #[test]
 fn section_10_5_the_shop_stat_block() {
     let lines = info_box::box_stats(UnitKind::Striker, &[Tech::RangeBoost], 1);
@@ -3437,16 +3472,24 @@ fn a159_the_seeders_damage_is_a_dash_in_the_info_box_and_the_stat_block() {
     assert!(painted.iter().any(|text| text.words == "-"), "{painted:?}");
 }
 
-/// Section 10.5 with 10.1, "Times" (Q300): the build timer in the top bar
-/// warns for its last 10 seconds, from the moment it shows 0:10 until it
-/// shows 0:00: the time in the warning colour with the warning sign beside
-/// it. At 0:11 it is drawn as before, and a build phase with no time limit
-/// (against the AI, section 4.3) shows no timer and no warning.
+/// Section 10.5 with 10.1, "Times" (Q300, A198): the build timer in the
+/// top bar warns for its last 15 seconds, from the moment it shows 0:15
+/// until it shows 0:00: the time in the warning colour with the warning
+/// sign beside it. At 0:16 it is drawn as before, and a build phase with no
+/// time limit (against the AI, section 4.3) shows no timer and no warning.
+/// The setting "Timer alert" is off here, so the top bar's sign is the only
+/// one; the alert's own tests are in `tests_locked.rs`.
 #[test]
-fn q300_the_build_timer_warns_in_its_last_10_seconds() {
+fn q300_the_build_timer_warns_in_its_last_15_seconds() {
     let text_colour = crate::base::theme::colour(crate::base::theme::COLOURS.text);
-    for (ms, time) in [(11_000, "0:11"), (10_001, "0:11")] {
-        let harness = started(|driver| driver.timer_left_ms = Some(ms));
+    let started = |timer_left_ms: Option<u32>| {
+        started(|driver| {
+            driver.timer_left_ms = timer_left_ms;
+            driver.fixture.settings.interface.timer_alert = false;
+        })
+    };
+    for (ms, time) in [(16_000, "0:16"), (15_001, "0:16")] {
+        let harness = started(Some(ms));
         assert!(harness.query_by_label(time).is_some(), "{ms} ms");
         assert!(!shows_warning(&harness, time), "{ms} ms");
         assert!(warning_signs(&harness).is_empty(), "{ms} ms");
@@ -3454,14 +3497,14 @@ fn q300_the_build_timer_warns_in_its_last_10_seconds() {
         let timer = painted.iter().find(|text| text.words == time);
         assert_eq!(timer.map(|text| text.colour), Some(text_colour), "{ms} ms");
     }
-    for (ms, time) in [(10_000, "0:10"), (9_001, "0:10"), (0, "0:00")] {
-        let harness = started(|driver| driver.timer_left_ms = Some(ms));
+    for (ms, time) in [(15_000, "0:15"), (9_001, "0:10"), (0, "0:00")] {
+        let harness = started(Some(ms));
         assert!(harness.query_by_label("Build time").is_some(), "{ms} ms");
         assert!(harness.query_by_label(time).is_some(), "{ms} ms");
         assert!(shows_warning(&harness, time), "{ms} ms");
         assert_eq!(warning_signs(&harness).len(), 1, "{ms} ms");
     }
-    let harness = started(|driver| driver.timer_left_ms = None);
+    let harness = started(None);
     assert!(harness.query_by_label("Build time").is_none());
     assert!(warning_signs(&harness).is_empty());
 }
@@ -3521,8 +3564,8 @@ fn a188_a_packs_label_carries_its_level() {
 
 /// Section 10.5, "The level line" (A188): the label of an own pack that can
 /// level (R17.10: 1,440 for Strikers at level 1) ends in the level-up
-/// arrow while the player plans, whatever their gold; not once the plan is
-/// locked in, and never on another player's pack.
+/// arrow while the player plans and after Lock in alike (A192), whatever
+/// their gold, and never on another player's pack.
 #[test]
 fn a188_the_label_of_an_own_pack_that_can_level_carries_the_arrow() {
     let mut state = match_state();
@@ -3532,7 +3575,8 @@ fn a188_the_label_of_an_own_pack_that_can_level_carries_the_arrow() {
     state.players[0].packs[0].xp = 1_440;
     state.players[0].gold = 0;
     assert!(mark(&state, BuildStage::Planning, UnitKind::Striker).can_level);
-    assert!(!mark(&state, BuildStage::LockedIn, UnitKind::Striker).can_level);
+    assert!(mark(&state, BuildStage::LockedIn, UnitKind::Striker).can_level);
+    assert!(mark(&state, BuildStage::WaitingForPlans, UnitKind::Striker).can_level);
     // The Rangers have no experience; the opponent's Artillery has plenty.
     assert!(!mark(&state, BuildStage::Planning, UnitKind::Ranger).can_level);
     state.players[1].packs[0].xp = u32::MAX;
