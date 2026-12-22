@@ -130,6 +130,12 @@ texts! {
     pub(crate) const XP: TextEntry = entry("build.box.xp", "XP A / B");
     /// The button that buys a level; N is the level's cost.
     pub(crate) const LEVEL_UP: TextEntry = entry("build.box.level_up", "Level up · N");
+    /// Level up's tooltip line for a pack levelled this build phase, while
+    /// planning (Q428); N is the gold the level gives back.
+    pub(crate) const TAKE_BACK_LEVEL: TextEntry = entry(
+        "build.box.take_back_level",
+        "Right click to take the level back: +N gold",
+    );
     /// Section 10.5, "Cannot buy": a level for a pack that cannot level.
     pub(crate) const NOT_ENOUGH_XP: TextEntry = entry("build.not_enough_xp", "Not enough XP");
     /// A tech's card: its name and a level, "High-Caliber II".
@@ -256,6 +262,12 @@ texts! {
     pub(crate) const TECHS: TextEntry = entry("build.techs", "Techs");
     /// On a tech's card: no further level of it can be bought.
     pub(crate) const OWNED: TextEntry = entry("build.owned", "Owned");
+    /// The last line of the card of a tile with a level bought this build
+    /// phase, while planning (A195); N is the gold the sale gives back.
+    pub(crate) const SELL_TECH: TextEntry = entry(
+        "build.box.sell_tech",
+        "Bought this round. Right click to sell: +N gold",
+    );
 
     /// The panel with several packs selected: their number.
     pub(crate) const SELECTED_COUNT: TextEntry = entry("build.selected_count", "N packs selected");

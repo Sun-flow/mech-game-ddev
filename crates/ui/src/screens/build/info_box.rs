@@ -83,6 +83,25 @@ pub(super) enum Asked {
     Tech(UnitKind, Tech),
     /// A level for a pack: Level up.
     Level(PackId),
+    /// The sale of a tech's last level bought this build phase for a kind:
+    /// a right click on its tile, or `build.sell` with the tile focused
+    /// (R8.25; A195).
+    SellTech(UnitKind, Tech),
+    /// A pack's last level bought this build phase is taken back: a right
+    /// click on Level up, or `build.sell` with it focused (R8.25; Q428).
+    TakeBack(PackId),
+}
+
+impl Asked {
+    /// The edit that sells what was bought: for [`Asked::SellTech`] and
+    /// [`Asked::TakeBack`]; a purchase has none.
+    pub(super) fn sale(self) -> Option<DraftEdit> {
+        match self {
+            Asked::SellTech(kind, tech) => Some(DraftEdit::SellTech { kind, tech }),
+            Asked::TakeBack(pack) => Some(DraftEdit::TakeBackLevel { pack }),
+            Asked::Tech(..) | Asked::Level(_) => None,
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -132,6 +151,9 @@ struct Tile {
     /// Whether a further level can be bought: by the local player, for an
     /// own pack, while the tech has a level left.
     more: bool,
+    /// Whether a level of it was bought this build phase, for an own pack:
+    /// the tile carries the dot, and that level can be sold (A195).
+    bought: bool,
 }
 
 impl Tile {
@@ -191,6 +213,7 @@ impl<'a> OnePack<'a> {
                 tech,
                 owned: owned(tech),
                 more: own && owned(tech) < tech.levels(),
+                bought: own && bought_this_phase(build, pack.kind, tech),
             })
             // Another player's pack shows only the techs they own.
             .filter(|tile| own || tile.owned > 0)
@@ -234,6 +257,22 @@ impl<'a> OnePack<'a> {
         }
         height
     }
+}
+
+/// Whether this build phase's plan holds a purchase of `tech` for `kind`:
+/// a level of it that can be sold (R8.25; A195).
+fn bought_this_phase(build: &Build<'_>, kind: UnitKind, tech: Tech) -> bool {
+    build
+        .plan()
+        .techs
+        .iter()
+        .any(|planned| planned.kind == kind as u8 && planned.tech == tech as u8)
+}
+
+/// Whether this build phase's plan holds a level for the pack `pack`: one
+/// that can be taken back (R8.25; Q428).
+fn levelled_this_phase(build: &Build<'_>, pack: PackId) -> bool {
+    build.plan().levels.iter().any(|named| named.0 == pack.0)
 }
 
 /// The space between two tiles: seven fill the box's width.
@@ -447,6 +486,9 @@ fn one_pack(
             asked = Some(Asked::Level(selected.id));
             state.gains_hidden |= button.buys;
         }
+        if button.taken_back {
+            asked = Some(Asked::TakeBack(selected.id));
+        }
         if !button.pointed {
             state.gains_hidden = false;
         }
@@ -559,6 +601,19 @@ fn one_pack(
         if response.clicked() && tile.more {
             asked = Some(Asked::Tech(kind, tile.tech));
         }
+        // A right click sells the level bought this build phase, from a
+        // faded tile too; `build.sell` does while the tile has the focus
+        // (A195). Another player's tile offers neither.
+        let sale = Asked::SellTech(kind, tile.tech);
+        if build.planning() && tile.bought && response.secondary_clicked() {
+            asked = Some(sale);
+        }
+        // The key is the tile's only while the focus ring shows on it: a
+        // click that buys from a tile leaves the key with the selected
+        // packs (P56.4).
+        if build.planning() && one.own && response.has_focus() && focus::ring_shown(ui.ctx()) {
+            state.sale_focus = Some((response.id, sale));
+        }
         if response.contains_pointer() {
             carded = Some((tile, faded));
         } else if response.has_focus() {
@@ -568,7 +623,17 @@ fn one_pack(
     // Hovering or focusing a tile opens its card to the left of the box.
     if let Some((tile, _)) = carded.or(focused) {
         let box_rect = inner.expand(MARGIN);
-        tech_card(ui.ctx(), box_rect, tile, cost);
+        // While planning, the card of a tile with a level bought this
+        // build phase ends with what its sale gives back (A195).
+        let sale = if build.planning() && tile.bought {
+            build.gold_back(&DraftEdit::SellTech {
+                kind,
+                tech: tile.tech,
+            })
+        } else {
+            None
+        };
+        tech_card(ui.ctx(), box_rect, tile, cost, sale);
     }
     asked
 }
@@ -583,7 +648,9 @@ fn tiles_builder(inner: Rect) -> UiBuilder {
 /// Level up, at the right of the line under the bar: "Level up · COST". It
 /// is faded while the pack cannot level or the player lacks the gold, and
 /// once the plan is locked in, and still takes a click, so the screen can
-/// say why (Q129, A192).
+/// say why (Q129, A192). For a pack levelled this build phase it has,
+/// while planning, a tooltip line that offers the level back, and a right
+/// click takes it back, faded or not (R8.25; Q428).
 fn level_up(
     ui: &mut Ui,
     xp_row: Rect,
@@ -634,10 +701,36 @@ fn level_up(
         .info_box
         .item(&mut controls, 0, stops, GroupAxis::Horizontal, shown);
     let focused = response.has_focus() && focus::ring_shown(ui.ctx());
+    let take_back = DraftEdit::TakeBackLevel { pack: one.pack.id };
+    let given_back = if build.planning() && levelled_this_phase(build, one.pack.id) {
+        build.gold_back(&take_back)
+    } else {
+        None
+    };
+    if build.planning() && focused {
+        state.sale_focus = Some((response.id, Asked::TakeBack(one.pack.id)));
+    }
+    let taken_back = given_back.is_some() && response.secondary_clicked();
+    let pointed = response.contains_pointer() || focused;
+    let pressed = response.clicked();
+    if let Some(gold) = given_back {
+        let gold = thousands(gold.into());
+        let line = fill(&texts::TAKE_BACK_LEVEL, &[(NUMBER, &gold)]);
+        // The line shows to the pointer, and to the keyboard focus as a
+        // tooltip does (R11.7), above the button: under it stand the stats
+        // with the gains of a level, which the same hover shows (A171).
+        let mut tooltip = egui::Tooltip::for_widget(&response);
+        let open = focused || egui::Tooltip::should_show_tooltip(&response, true);
+        tooltip.popup = tooltip.popup.open(open).align(egui::RectAlign::TOP_END);
+        tooltip.show(|ui| {
+            ui.label(&line);
+        });
+    }
     LevelUp {
-        pressed: response.clicked(),
+        pressed,
         buys,
-        pointed: response.contains_pointer() || focused,
+        pointed,
+        taken_back,
     }
 }
 
@@ -651,7 +744,15 @@ struct LevelUp {
     /// The pointer is on it or it has the keyboard focus, while planning
     /// and after Lock in (A192).
     pointed: bool,
+    /// It was right clicked while the pack has a level bought this build
+    /// phase to take back.
+    taken_back: bool,
 }
+
+/// The radius of the dot of a tile with a level bought this build phase,
+/// and its centre's distance from the tile's upper and right edges.
+const DOT_RADIUS: f32 = 2.5;
+const DOT_INSET: f32 = 6.0;
 
 /// The most levels the box draws as diamonds (section 10.5, "Contents" 1).
 pub(super) const MOST_DIAMONDS: u32 = 5;
@@ -799,8 +900,9 @@ fn stat_card(ctx: &egui::Context, pivot: Align2, at: egui::Pos2, stat: Stat) {
 /// Paints one tile: the tech's icon or its two letters; in its lower right
 /// corner the cost of its next level, or the level it is owned at once no
 /// further level can be bought; in its lower left corner the level reached
-/// while another can be bought; and its outline in the success colour once
-/// the tech is owned.
+/// while another can be bought; its outline in the success colour once
+/// the tech is owned; and in its upper right corner a small dot in the
+/// success colour while a level of it was bought this build phase (A195).
 fn paint_tile(ui: &Ui, at: Rect, tile: Tile, cost: u32, faded: bool) {
     if !ui.is_rect_visible(at) {
         return;
@@ -832,6 +934,13 @@ fn paint_tile(ui: &Ui, at: Rect, tile: Tile, cost: u32, faded: bool) {
             );
         }
     }
+    if tile.bought {
+        // The dot speaks of selling, the fading of buying only, so a tile
+        // faded for want of gold shows it whole.
+        let centre = egui::pos2(at.right() - DOT_INSET, at.top() + DOT_INSET);
+        ui.painter_at(at.expand(1.0))
+            .circle_filled(centre, DOT_RADIUS, colour(COLOURS.success));
+    }
     let tiny = FontId::proportional(TILE_TEXT_POINTS);
     let right = egui::pos2(at.right() - 3.0, at.bottom() - 2.0);
     let left = egui::pos2(at.left() + 3.0, at.bottom() - 2.0);
@@ -850,8 +959,10 @@ fn paint_tile(ui: &Ui, at: Rect, tile: Tile, cost: u32, faded: bool) {
 
 /// A tile's card, to the left of the box: the tech's name and the level it
 /// names, that level's effect, and its cost, or "Owned" with the tick once
-/// no further level can be bought.
-fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32) {
+/// no further level can be bought. With `sale`, the gold the sale of the
+/// level bought this build phase gives back, it ends with the line that
+/// offers the sale (A195).
+fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32, sale: Option<u32>) {
     let at = egui::pos2(box_rect.left() - ITEM_SPACING_POINTS, box_rect.bottom());
     egui::Area::new(Id::unique("build_info_box_tech_card"))
         .order(Order::Tooltip)
@@ -882,6 +993,11 @@ fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32) {
                             paint_tick(ui.painter(), mark, success);
                             ui.label(RichText::new(text(&texts::OWNED)).color(success));
                         });
+                    }
+                    if let Some(gold) = sale {
+                        let gold = thousands(gold.into());
+                        let line = fill(&texts::SELL_TECH, &[(NUMBER, &gold)]);
+                        ui.add(egui::Label::new(small_muted(line)).wrap());
                     }
                 });
         });

@@ -30,7 +30,7 @@ mod tests;
 mod tests_stat_cards;
 
 use egui::{Rect, UiBuilder};
-use session::draft::{can_buy, check_edit, gold_left};
+use session::draft::{can_buy, check_edit, gold_back, gold_left};
 use session::match_flow::half_turned;
 use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, own_pair};
 use session::{Command, DraftEdit, EditRefusal};
@@ -84,6 +84,10 @@ pub struct State {
     /// the box shows the new totals without a level's gains until it has
     /// left Level up and come back (A171).
     gains_hidden: bool,
+    /// The tile or Level up of the info box that had the keyboard focus
+    /// when the box was last shown, and the sale `build.sell` makes there
+    /// in place of the selected packs' (section 10.5; A195).
+    sale_focus: Option<(egui::Id, info_box::Asked)>,
     /// How many edits of the plan were sent this frame. Every edit asked
     /// for is sent, in order (section 10.5; Q133); only the first of a
     /// frame meets the plan this frame's view shows, so only it is held
@@ -131,10 +135,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let now_ms = context.input.now_ms;
     state.begin_frame(&build, now_ms);
 
+    // `build.sell` is the info box's while a tile or Level up of it still
+    // has the keyboard focus (section 10.5; A195).
+    let focused = focus::focused(&ctx);
+    state.sale_focus = state.sale_focus.filter(|&(id, _)| focused == Some(id));
     let shift = ctx.input(|input| input.modifiers.shift);
     for &action in context.input.actions {
         state.act(action, &build, context.out, shift);
     }
+    // The box says anew which of its controls has the focus, if it shows.
+    state.sale_focus = None;
     state.take_escape(&ctx);
 
     let full = context.ui.max_rect();
@@ -191,6 +201,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 state.buy_tech(&build, out, kind, tech, now_ms);
             }
             Some(info_box::Asked::Level(pack)) => state.buy_level(&build, out, pack, now_ms),
+            Some(sale) => state.sell_bought(&build, out, sale),
             None => {}
         }
     }
@@ -421,6 +432,12 @@ impl<'v> Build<'v> {
         can_buy(self.state(), self.slot(), self.plan(), kind)
     }
 
+    /// The gold `edit` would give back now, if it would be accepted: what
+    /// the sale of a tech or a level taken back returns (R8.25).
+    fn gold_back(&self, edit: &DraftEdit) -> Option<u32> {
+        gold_back(self.state(), self.slot(), self.plan(), edit)
+    }
+
     /// The player's gold after the plan (R8.22, step 5).
     fn gold(&self) -> u32 {
         gold_left(self.state(), self.slot(), self.plan())
@@ -645,7 +662,10 @@ impl State {
             Action::BuildToggleGrid => self.grid = !self.grid,
             _ if !build.planning() => {}
             Action::BuildRotate => self.rotate(build, out),
-            Action::BuildSell => self.sell(build, out),
+            Action::BuildSell => match self.sale_focus {
+                Some((_, sale)) => self.sell_bought(build, out, sale),
+                None => self.sell(build, out),
+            },
             Action::BuildUndo => self.undo(build, out),
             Action::BuildLockIn => self.lock_in(out),
             _ => {}
@@ -690,6 +710,20 @@ impl State {
         }
     }
 
+    /// A right click on a tile or on Level up of the info box, or
+    /// `build.sell` with one of them focused: the tech's last level bought
+    /// this build phase is sold, or the pack's last level bought in it
+    /// taken back (R8.25; A195, Q428). With nothing there to sell, and once
+    /// locked in, nothing happens, and nothing is said.
+    fn sell_bought(&mut self, build: &Build<'_>, out: &mut UiOutput, sale: info_box::Asked) {
+        if !build.planning() {
+            return;
+        }
+        if let Some(edit) = sale.sale() {
+            self.edit(out, build, edit).ok();
+        }
+    }
+
     /// `build.undo`.
     fn undo(&mut self, build: &Build<'_>, out: &mut UiOutput) {
         if build.phase.can_undo {
@@ -721,6 +755,9 @@ impl State {
             (None, false) => count - 1,
         };
         let id = build.packs[next].id;
+        // The box will show another pack: `build.sell` asked for in this
+        // frame is not the old box's tile's.
+        self.sale_focus = None;
         if extend {
             self.selection.retain(|&selected| selected != id);
             self.selection.push(id);

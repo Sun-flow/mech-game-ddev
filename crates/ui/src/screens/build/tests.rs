@@ -35,6 +35,7 @@ use crate::frame::{DragPreview, UiInput, UiOutput};
 
 /// Package 57's tests: the pack's label (section 10.5; A196).
 mod label;
+mod sell_tests;
 // Package 54's tests, of the screen after Lock in and of the timer alert,
 // are in a file of their own beside this one (section 18.13). The module is
 // a child of this one, so it uses the driver and the helpers below as they
@@ -724,12 +725,12 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 82 texts that stand alone, what each of the twelve stats means and
+    // 84 texts that stand alone, what each of the twelve stats means and
     // "Attacks per second" (R18.9), the level of a pack from level 6 whose
-    // name does not show new and the label with its round gone (A196),
-    // three numerals, a name and an effect per tech, 13 effects of a later
-    // level and 24 pairs of letters.
-    assert_eq!(TEXT.len(), 82 + 3 + 2 * 39 + 13 + 24);
+    // name does not show new and the label with its round gone (A196), the
+    // two lines that offer a sale (A195), three numerals, a name and an
+    // effect per tech, 13 effects of a later level and 24 pairs of letters.
+    assert_eq!(TEXT.len(), 84 + 3 + 2 * 39 + 13 + 24);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)

@@ -1352,9 +1352,16 @@ Geometry follows section 6.2 exactly.
   The spot keeps a margin from the player's other packs so that the packs' labels stay apart (Q322): the search first takes only the centres at which the box, grown by 20 world units on every side, overlaps none of the boxes of the player's packs from earlier rounds and of this plan (the zone and the walls are judged as R8.24 says, without the margin); only when there is no such centre does it take the nearest validly placed one as above. A pack the player moves may go nearer than the margin.
   A buy is checked for the pack limit, then a banned kind, then gold, then room: a pack with no such spot cannot be bought; a buy for which the unit counters are used up is refused as the pack limit is.
   Selling removes a pack bought this round and refunds its full cost; the counter values it used are not given out again; the player keeps every tech they own, those bought this round included, also when the pack sold was their last of its kind (Q151).
-  Undo reverts the most recent edit of this build phase that has not been undone, whatever it was: a buy, a move (of one pack or of a group moved together), a rotation, a sale or a tech purchase.
+  Selling a tech for a kind removes the last entry of the draft plan's `techs` that names that kind and that tech, so for a tech with levels the highest level bought this build phase; a level owned from an earlier round is never sold (A195).
+  The costs of the plan's remaining entries are worked out again as R8.22 step 4 does, each purchase for a kind costing 200 + 200 x (those before it), so the player's gold rises by the cost of the plan before the sale less its cost after it.
+  Example: a player with no techs for Strikers buys High-Caliber (200) and then Range (400); selling High-Caliber leaves Range as the first purchase at 200, and 400 gold comes back.
+  Taking back a pack's level removes the last entry of the draft plan's `levels` that names that pack and gives back the pack's cost (Q428).
+  Neither can fail while the plan holds such an entry, and the plan it leaves is valid: a tech's later level is always removed before an earlier one.
+  With no such entry there is nothing to sell, and the plan is unchanged.
+  Undo reverts the most recent edit of this build phase that has not been undone, whatever it was: a buy, a move (of one pack or of a group moved together), a rotation, a sale of a pack, a tech purchase, a level, the sale of a tech or a level taken back.
   It retraces the player's own edits backwards, so each step returns the plan to a state it was in and an Undo is never refused; it reaches back to the first edit of the build phase and never into an earlier one (Q143).
   An undone sale puts the pack back where it stood, with its ID and its place in the purchase order, and takes its cost again.
+  An undone sale of a tech, or an undone taking back of a level, puts the entry back at its place in the order, with the costs as they were.
   Rotating keeps the centre, moved the least distance needed to keep the box inside the deploy zone, and is not applied if the result would overlap.
 - **R8.26 Army value.** A player's army value is the summed cost of all their placed packs, this round's packs in the draft plan included (Q140).
   It is shown, not used by any rule.
@@ -1905,6 +1912,8 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
        The round the pack was bought is not written, here or in the list for several packs (A196).
     2. A bar showing `xp` against the threshold (R17.10), full when the pack can level, and under it "XP a / b"; for the local player's own packs, at the right, the button "Level up · COST", COST being the pack's cost, faded while the pack cannot level or the player lacks the gold, with the reason shown on a try as "Cannot buy" below says: "Not enough XP" or "Not enough gold".
        A pack of this round is at level 1 with no experience, and its Level up is faded.
+       For a pack levelled this build phase, Level up has, while planning, the tooltip line "Right click to take the level back: +N gold", N being the pack's cost, and a right click on it takes the last such level back (R8.25; Q428); with no level to take back a right click does nothing.
+       The line stands above the button, so that it does not cover the gains of a level, and a faded Level up takes the right click all the same (P56.2).
     3. The stats in a grid of three columns, each an icon and the value: damage, attacks per second and DPS in the first row, so that DPS stands next to both (A171); then HP, armour, move speed and range; then projectile speed for a kind that is not melee (A172), and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138); attacks per second and its base value written with at least one decimal, as "1.0" (section 10.1; Q294), here and in the shop's stat block.
        A kind whose damage is 0, the Seeder, shows a dash, "-", where its damage would stand and where its DPS would, here and in the shop's stat block (A159).
        A stat changed by techs or a level shows its base value, the kind's own at level 1, beside it in small muted text.
@@ -1935,6 +1944,12 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
        Hovering or focusing a tile opens a card to the left of the box with the tech's name and next level, as "High-Caliber II" (a tech with one level shows its name alone), that level's effect text and its cost, or, once no further level can be bought, the level reached, its effect text and "Owned" with the tick of section 10.1 (Q294).
        The effect text of a level 1 is the tech's text of section 12.3; that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1, in the same words, as "Attack range +20.".
        A click, or Enter, buys the next level; a tile the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
+       - **Bought this round (A195).** A tile of an own pack with a level bought this build phase carries a small dot in the success colour in its upper right corner, and while planning its card ends with the line "Bought this round. Right click to sell: +N gold", N being what the sale gives back (R8.25).
+         A right click on the tile sells that level; with nothing to sell it does nothing.
+         A tile faded for want of gold sells all the same, and shows the dot unfaded and the line: fading speaks of buying only (P56.2).
+         The tile of every own pack of the kind carries the dot and sells, since a tech belongs to the kind; another player's pack shows neither (P56.3).
+         After Lock in the dot stays and the line and the sale are gone (P56.1).
+         The dot is a mark of its own shape on the tile, and while planning the card's line says it in words, so the colour is not its only sign (R11.4).
   - **Icons.** One per stat, drawn by `ui` in the text colour: HP a heart, damage a blade, range a dashed circle with a dot, attacks per second three bars of rising length, move speed an arrow, armour a shield, projectile speed a dot with two short lines trailing it, minimum range a dashed circle crossed out, splash radius a burst, barrier radius a ring, barrier HP a ring with a bar.
     DPS has letters in place of an icon, as item 3 says.
     A stat tech's tile shows the icon of the stat it changes, the first of them where it changes two (Fortify: HP; Barrier: barrier radius; Fortress Mode: barrier HP); a behaviour tech's tile shows two letters from the text table, as "Pi" for Pierce.
@@ -1987,6 +2002,8 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 | Grid | toolbar | `build.toggle_grid`; while the grid is shown, dragging snaps to multiples of 10 |
 | Buy a tech, or its next level | click its tile in the info box | Tab into the info box, arrow keys to the tile, Enter |
 | Buy a level for a pack | click Level up in the info box | Tab into the info box, Enter on Level up |
+| Sell a tech level bought this build phase | right click its tile in the info box | `build.sell`, with the tile focused |
+| Take back a pack's level bought this build phase | right click Level up | `build.sell`, with Level up focused |
 | Lock in | button | `build.lock_in` |
 | Camera | section 10.12 | section 10.12 |
 | Put grabbed packs back | | Escape |
@@ -1997,6 +2014,11 @@ A move or rotation that would make the plan invalid (R8.25) is not applied; whil
 With several packs selected, a move, a rotation or a sale applies to all of them or to none, and the whole action is one step for Undo (Q78).
 Move, rotate and sell act only on the selected packs that are the local player's own packs of this round and leave any other selected pack alone.
 Selling the last pack of a kind keeps the kind's techs, those bought this round included (R8.25; Q151).
+While a tile or Level up of the info box has the keyboard focus, `build.sell` acts on it and not on the selected packs: it sells the tile's last level bought this build phase, or takes back the pack's last level bought in it, and with nothing there to sell it does nothing (A195).
+The key is the tile's or Level up's only while the focus ring shows there (section 10.1): a mouse click that buys from a tile leaves `build.sell` with the selected packs, until a key moves or shows the focus (P56.4).
+The toolbar's Sell button always sells the selected packs.
+A sale of a tech and a level taken back are each one step for Undo.
+The right button over the info box never pans the camera (section 10.12).
 Undo retraces the edits of this build phase and is never refused; it is disabled only while no edit of the phase is left to undo (R8.25; Q143).
 Every edit asked for in one frame is carried out, in the order asked (Q133).
 The grid toggle lasts until the game closes and is not saved.
@@ -2451,7 +2473,7 @@ These apply to every screen of section 10.
 The first milestone has no screen-reader support (Q16) and no sound.
 [Later: screen-reader support.]
 
-- **R11.1 Keyboard (W1).** Every menu and control can be reached and used by keyboard alone, in the visual order: the main menu, hosting and joining, the lobby, settings and rebinding, bans, the shop (buying drops the pack into the deploy zone), selecting, moving (with the arrow keys, once the setting "Arrow keys move packs" of section 12.11 is on; Q148), rotating and selling packs, techs and pack levels (the info box), locking in, the battle's speed and inspection controls, chat and mute, the escape menu, and the result screens.
+- **R11.1 Keyboard (W1).** Every menu and control can be reached and used by keyboard alone, in the visual order: the main menu, hosting and joining, the lobby, settings and rebinding, bans, the shop (buying drops the pack into the deploy zone), selecting, moving (with the arrow keys, once the setting "Arrow keys move packs" of section 12.11 is on; Q148), rotating and selling packs, techs and pack levels and selling them again (the info box), locking in, the battle's speed and inspection controls, chat and mute, the escape menu, and the result screens.
   The keys are those of sections 10.1 and 12.10.
 - **R11.2 Focus indicator (W2).** While the keyboard is in use (section 10.1; A155), the focused control shows a ring in the focus colour, at least 2 pixels wide at 100% scale, with at least 3 : 1 contrast against the surface the control sits on (the ring is drawn around the control, one pixel away from it; section 12.12).
 - **R11.3 Text contrast (W3).** Text has a contrast of at least 4.5 : 1 against its background (3 : 1 for text of 24 pixels or more), on every screen; the text of a disabled control is exempt (section 10.1; Q107).
@@ -2859,7 +2881,7 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `camera.recentre` | Space; none (Q156) | Build, Battle, Result |
 | `camera.reset_rotation` | End; none | Build, Battle, Result |
 | `build.rotate` | R; none | Build |
-| `build.sell` | Z; none (Q159) | Build |
+| `build.sell` | Z; none (Q159) | Build; on a focused tile or Level up of the info box it sells that purchase (section 10.5) |
 | `build.undo` | Ctrl+Z; none | Build |
 | `build.toggle_grid` | G; none | Build, also after Lock in |
 | `build.next_pack`, `build.previous_pack` | . and ,; none | Build, also after Lock in |
@@ -2897,7 +2919,7 @@ Space and the arrow keys also hold default bindings, and W, A, S and D also move
   They are not fixed keys: they can be bound to actions like any key, and a binding of them fires where no focused control uses them.
 - Shift is a modifier with fixed meanings and is never part of a binding: with the arrow keys moving packs it makes the step 1; with `build.next_pack` and `build.previous_pack` it adds to the selection; with a click or a drag box it adds to the selection.
   A binding fires whether or not Shift is held.
-- Mouse: the left button buys from the shop, selects, drags and grabs; a left drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click places what is grabbed (section 10.5; A123); in battle the left button selects a unit and keeps its card shown (section 10.6; A124); the middle button and the right button drag the camera (A123, in place of Q172's "the right button has no use"); the wheel scrolls the panel, list or chart under the cursor and zooms the camera over open arena (section 10.12; A123).
+- Mouse: the left button buys from the shop, selects, drags and grabs; a left drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click places what is grabbed (section 10.5; A123); in battle the left button selects a unit and keeps its card shown (section 10.6; A124); the middle button and the right button drag the camera (A123, in place of Q172's "the right button has no use"), and a right click on a tile or on Level up of the Build screen's info box sells what was bought there this build phase (section 10.5; A195); the wheel scrolls the panel, list or chart under the cursor and zooms the camera over open arena (section 10.12; A123).
 
 How a key press is matched: a binding fires when its key goes down with exactly the Ctrl and Alt state the binding names.
 Bindings with Ctrl or Alt whose action is active in the current state are matched before the interface sees the key (section 5.4), so Ctrl+Enter locks in and does not activate the focused control.
@@ -4831,6 +4853,8 @@ Section 12.3 then has 40 techs, the Sentinel 6, and a `tech` field allows 1 to 4
 
 treemom: "right click a tech bought during this build phase to sell it (and undo any tech cost increase associated)".
 Decision A195; that a pack's level can be taken back the same way is her answer to Q428.
+
+**Moved by package 56.** R18.4 and R18.5 now live in R8.25, the controls, the dot, the card's line and Level up's tooltip line in section 10.5, and the right click and `build.sell` in sections 11 and 12.10, with the readings package 56 made while building them (P56.1 to P56.5); where this section and those differ, they hold.
 
 - **R18.4 Selling a tech (R8.25, a new edit).** The draft plan's `techs` holds this build phase's tech purchases in order.
   Selling a tech for a kind removes the last entry of the draft plan that names that kind and that tech, so for a tech with levels the highest level bought this build phase; a level owned from an earlier round is never sold.
