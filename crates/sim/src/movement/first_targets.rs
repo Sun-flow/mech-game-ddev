@@ -93,6 +93,7 @@ mod tests {
             round: 1,
             level: 1,
             xp: 0,
+            paid: crate::data::pack(kind).cost,
         }
     }
 
@@ -106,6 +107,7 @@ mod tests {
             packs,
             techs: Vec::new(),
             next_unit_counter: 1,
+            cards: Vec::new(),
         }
     }
 
@@ -118,6 +120,7 @@ mod tests {
             players,
             pack_totals: Vec::new(),
             rules: MatchRules::standard(),
+            offer: None,
         }
     }
 

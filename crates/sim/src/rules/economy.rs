@@ -13,8 +13,11 @@ pub(crate) fn round_gold(round: u32) -> u32 {
 
 /// R8.20: starts the build phase of the next round: the round number goes up
 /// by 1 and every player receives that round's gold, added to what they kept
-/// (domain rule 12).
+/// (domain rule 12). The offer of the round before is gone; the new round's
+/// is dealt by [`deal_offer`](super::deal_offer), which needs the seeds
+/// `protocol` makes (R20.4).
 pub fn begin_round(state: &mut MatchState) {
+    state.offer = None;
     state.round = state.round.saturating_add(1);
     let granted = state.rules.gold_per_round.saturating_mul(state.round);
     for player in &mut state.players {

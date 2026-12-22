@@ -195,7 +195,8 @@ fn ac140_a_thrall_has_its_summoners_pack_and_level_and_zero_elsewhere() {
     }
 }
 
-/// R21.13: the level is the Summoner's as it is at that moment.
+/// R21.13: a new Thrall's HP and armour are those of its row with its
+/// owner's techs for the Summoner.
 #[test]
 fn r21_13_a_thrall_has_full_hp_with_its_owners_techs_for_the_summoner() {
     let mut state = lone_summoner();

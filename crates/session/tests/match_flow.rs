@@ -21,7 +21,9 @@ use std::ops::{Deref, DerefMut};
 
 use ai::Opponent;
 use protocol::event::{EventKind, EventSeat, LpChange, PhaseName, PlayerCount};
-use protocol::hash::{plan_commitment, random_wall_layout, round_seed};
+use protocol::hash::{
+    card_offer_seed, plan_commitment, random_wall_layout, round_seed, wild_drop_seed,
+};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, FileSeat, MatchOutcome, NOBODY,
     OutReason, decode_match_file, encode_match_file,
@@ -31,6 +33,7 @@ use protocol::plan::{decode_round_plan, encode_ban_list, encode_round_plan};
 use protocol::{Commitment, EventContext, EventLevel, GameEvent, MatchFile, MatchId, StateDigest};
 use session::draft::{DraftEdit, EditRefusal};
 use session::match_flow::BattlePacer;
+use session::replay::{Stepper, stop_tick};
 use session::view::{
     BanStage, BanView, BuildStage, BuildView, Confirmation, EscapeOptions, GameOverView,
     MatchCheck, MatchEnd, MatchView, OnlineView, PhaseView, Place, PlayMode, PlayerView,
@@ -40,14 +43,15 @@ use session::{
     Command, FLOW_CONSTANTS, Output, PresentationEvent, Refusal, Session, SessionConfig,
     StartBlocked, SurrenderBlocked,
 };
+use sim::data::{Asks, SKIP_GOLD, card_row};
 use sim::rules::{
-    MatchDecision, apply_plan, apply_round_result, begin_round, match_decision, new_match,
-    new_match_with, record_statistics, round_result,
+    MatchDecision, apply_plan, apply_round_result, begin_round, card_cost, deal_offer,
+    match_decision, new_match, new_match_with, record_statistics, round_result, validate_plan,
 };
 use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{
-    BattleState, Fx, LayoutId, MatchState, RoundPlan, Slot, TeamId, UnitId, UnitKind, Vec2,
-    WallLayoutId,
+    BattleState, Fx, HeldCard, LayoutId, MatchState, RoundPlan, Slot, TeamId, UnitId, UnitKind,
+    Vec2, WallLayoutId,
 };
 use support::{
     CountingSource, Solo, VERSION, ai_seat, buy, digest_of, drawn, nonce_at, person_seat,
@@ -1134,6 +1138,7 @@ fn r7_8_r7_9_the_commitments_the_plans_and_the_round_seed_of_both_seats() {
                 status: AttemptStatus::NotFinished,
                 out: Vec::new(),
             }],
+            out_at_build: Vec::new(),
         }]
     );
 }
@@ -1830,17 +1835,20 @@ fn section_4_2_the_result_screen_ends_after_4_s_or_on_continue() {
 
 /// Plays the rounds of a match file again with `sim` alone, from the file's
 /// inputs (DV4), and checks every attempt's final tick and digest. Returns
-/// the match state after the last round.
-fn replay(file: &MatchFile) -> MatchState {
+/// the match state after the last round, and the round seed the next
+/// round's offer reads (R20.4).
+fn replay(file: &MatchFile) -> (MatchState, u64) {
     let layout = LayoutId::from_number(file.layout).expect("a known layout");
     let mut state = new_match_with(
         layout,
         WallLayoutId(file.walls_in_use),
         file.settings.rules(),
     );
+    let mut seed_of_round_before = 0;
     for round in &file.rounds {
         begin_round(&mut state);
         assert_eq!(state.round, round.round);
+        deal_offer_of_round(&mut state, &file.match_id, seed_of_round_before);
         let mut nonces = Vec::new();
         for plan in &round.plans {
             let decoded = decode_round_plan(&plan.plan).expect("a plan that decodes");
@@ -1849,6 +1857,7 @@ fn replay(file: &MatchFile) -> MatchState {
         }
         for attempt in &round.attempts {
             let seed = round_seed(&file.match_id, round.round, attempt.attempt, &nonces);
+            seed_of_round_before = seed;
             let mut battle = create_battle(&state, seed);
             let mut frame = TickFrame::default();
             if attempt.status == AttemptStatus::NotFinished {
@@ -1863,7 +1872,18 @@ fn replay(file: &MatchFile) -> MatchState {
             }
         }
     }
-    state
+    (state, seed_of_round_before)
+}
+
+/// R20.4: the offer of the round `state` is in, from `sim` and the seeds of
+/// `protocol` alone: "the first 8 bytes ... of BLAKE3(`mgd/cards/1`,
+/// `match_id`, `round` ..., the round seed of the round before".
+fn deal_offer_of_round(state: &mut MatchState, match_id: &MatchId, seed_of_round_before: u64) {
+    let round = state.round;
+    let seed = card_offer_seed(match_id, round, seed_of_round_before);
+    deal_offer(state, seed, |slot| {
+        wild_drop_seed(match_id, round, seed_of_round_before, slot.0)
+    });
 }
 
 /// Section 13.3: the file's contents, field by field; the whole file "is
@@ -1969,9 +1989,16 @@ fn section_13_3_the_match_file_after_every_result_screen_and_at_game_over() {
 
     // DV4: the file reproduces every battle and the match state. The view
     // is in Build 4: one `begin_round` further than the replayed rounds.
-    let mut expected = replay(last);
+    // Neither player named a card, so each skipped the offers of rounds 2
+    // and 3 for 50 gold (R20.6), and Build 4 has its own offer (R20.4).
+    let (mut expected, seed_of_round_before) = replay(last);
     begin_round(&mut expected);
+    deal_offer_of_round(&mut expected, &last.match_id, seed_of_round_before);
     assert_eq!(expected.round, 4);
+    assert_eq!(
+        expected.offer.as_ref().map(|offer| offer.cards.len()),
+        Some(4)
+    );
     assert_eq!(run.state(), expected);
 
     // At Game over the file is written again, with the outcome (field 9).
@@ -3187,7 +3214,217 @@ fn r4_3_a_match_file_with_other_numbers_replays_the_same() {
     run.quick_round();
     let file = run.quick_round();
     assert_eq!(file.settings, settings);
-    let replayed = replay(&file);
+    let (replayed, _) = replay(&file);
     assert_eq!(replayed.rules, settings.rules());
     assert_eq!(replayed.round, 2);
+}
+
+// ---------------------------------------------------------------------------
+// Section 8.9, the reinforcement cards' base (R20.1 to R20.9).
+// ---------------------------------------------------------------------------
+
+/// Rebuilds the duel of `file` with `session`'s stepper, as the Replays
+/// screen and `mech-harness run` do: every attempt must end at the tick and
+/// with the digest the file records. The match state after the last round.
+fn stepped(file: &MatchFile) -> MatchState {
+    let mut stepper = Stepper::start(file, None).expect("a known layout");
+    let mut bytes = Vec::new();
+    for file_round in &file.rounds {
+        let begun = stepper.begin_round(file_round).expect("rounds in order");
+        for held in &file_round.attempts {
+            let mut run = stepper.battle(&begun, held).expect("valid plans");
+            run.run_to(stop_tick(held), |_| {});
+            assert!(run.is_over());
+            assert_eq!(run.battle().tick, held.final_tick);
+            assert_eq!(run.digest(&mut bytes), held.digest);
+            stepper.count(held.status, run.battle());
+        }
+    }
+    stepper.finish(file);
+    stepper.state().clone()
+}
+
+/// The events of `round` with the given name, in order.
+fn of_round<'a>(events: &'a [GameEvent], round: u32, name: &str) -> Vec<&'a EventKind> {
+    events
+        .iter()
+        .filter(|event| event.context.round == Some(round) && event.kind.name() == name)
+        .map(|event| &event.kind)
+        .collect()
+}
+
+/// R20.2, R20.4, R20.6, R20.7 and section 13.2, in a match against the AI:
+/// round 1 has no offer; round 2 has one of four cards, which is logged as
+/// `card_offered` before the plans; the local player takes a card and holds
+/// it; the AI names none, which is a skip for 50 gold; each plan's
+/// `card_taken` follows its `plan_revealed`; and the match file reproduces
+/// all of it, with `sim` alone and with the stepper (DV4).
+#[test]
+fn r20_4_a_round_from_the_second_has_an_offer_and_a_card_taken_is_held_and_replayed() {
+    let mut run = Run::started();
+    assert_eq!(run.state().offer, None);
+    run.quick_round();
+    assert!(of_round(&run.events, 1, "card_offered").is_empty());
+    assert!(of_round(&run.events, 1, "card_taken").is_empty());
+
+    // Build 2: the offer, the same in the view's match state.
+    let before = run.state();
+    assert_eq!(before.round, 2);
+    let offer = before.offer.clone().expect("round 2 has an offer");
+    assert_eq!(offer.cards.len(), 4);
+    // The first card of the offer that asks for no choice.
+    let (index, offered) = offer
+        .cards
+        .iter()
+        .enumerate()
+        .find(|(_, offered)| card_row(offered.card).asks == Asks::NONE)
+        .expect("a card of the offer that asks for nothing");
+    let position = u8::try_from(index + 1).unwrap();
+    let cost = card_cost(&before.players[0], offered);
+    run.ok(Command::Draft(DraftEdit::TakeCard {
+        position,
+        kind: None,
+        tech: None,
+        pack: None,
+    }));
+    let file = run.quick_round();
+
+    // Section 13.2: one `card_offered`, before the first `plan_revealed`.
+    let round_2: Vec<&'static str> = run
+        .events
+        .iter()
+        .filter(|event| event.context.round == Some(2))
+        .map(|event| event.kind.name())
+        .filter(|name| ["card_offered", "plan_revealed", "card_taken"].contains(name))
+        .collect();
+    assert_eq!(
+        round_2,
+        [
+            "card_offered",
+            "plan_revealed",
+            "card_taken",
+            "plan_revealed",
+            "card_taken"
+        ]
+    );
+    assert_eq!(
+        of_round(&run.events, 2, "card_offered"),
+        [&EventKind::CardOffered {
+            cards: offer.cards.clone()
+        }]
+    );
+    assert_eq!(
+        of_round(&run.events, 2, "card_taken"),
+        [
+            &EventKind::CardTaken {
+                player: Slot(0),
+                card: Some(offered.card),
+                kind: offered.kind,
+            },
+            &EventKind::CardTaken {
+                player: Slot(1),
+                card: None,
+                kind: None,
+            },
+        ]
+    );
+
+    // What each plan left: the player paid the card and got no skip gold;
+    // the AI's plan names no card and ends 50 above what the same plan
+    // leaves without an offer.
+    let revealed = of_round(&run.events, 2, "plan_revealed");
+    let mut without_offer = before.clone();
+    without_offer.offer = None;
+    for kind in revealed {
+        let EventKind::PlanRevealed {
+            player,
+            plan,
+            gold_after,
+        } = kind
+        else {
+            unreachable!("filtered by name");
+        };
+        if *player == Slot(0) {
+            assert_eq!(plan.card, position);
+            assert_eq!(*gold_after, before.players[0].gold - cost);
+        } else {
+            assert_eq!(plan.card, RoundPlan::NO_CARD);
+            let plain = RoundPlan {
+                card: RoundPlan::NO_CARD,
+                ..plan.clone()
+            };
+            let gold = validate_plan(&without_offer, *player, &plain).expect("a valid plan");
+            assert_eq!(*gold_after, gold + SKIP_GOLD);
+        }
+    }
+
+    // R20.7: the card is held from round 2 on, by the player who took it.
+    let now = run.state();
+    assert_eq!(now.round, 3);
+    assert_eq!(
+        now.players[0].cards,
+        [HeldCard {
+            card: offered.card,
+            kind: offered.kind,
+            tech: None,
+            round: 2,
+            used: false,
+        }]
+    );
+    assert!(now.players[1].cards.is_empty());
+    // Round 3 has its own offer, worked out again.
+    assert!(now.offer.is_some());
+
+    // DV4: the file gives the same match state to `sim` alone and to the
+    // stepper, and both are the live match one `begin_round` earlier.
+    let (replayed, seed_of_round_before) = replay(&file);
+    assert_eq!(stepped(&file), replayed);
+    let mut expected = replayed;
+    begin_round(&mut expected);
+    deal_offer_of_round(&mut expected, &file.match_id, seed_of_round_before);
+    assert_eq!(now, expected);
+}
+
+/// R20.1: with the setting off no round has an offer, nothing is logged
+/// about cards, nobody gains a skip's gold, and a plan that names a card is
+/// refused; the match file records the setting.
+#[test]
+fn r20_1_with_the_cards_off_a_match_plays_as_before() {
+    let settings = MatchSettings {
+        cards: false,
+        ..PLAIN
+    };
+    let mut on = Run::started();
+    let mut off = Run::started_with(settings);
+    on.quick_round();
+    off.quick_round();
+    assert!(on.state().offer.is_some());
+    assert_eq!(off.state().offer, None);
+    assert_eq!(
+        off.refused(Command::Draft(DraftEdit::TakeCard {
+            position: 1,
+            kind: None,
+            tech: None,
+            pack: None,
+        })),
+        Refusal::Draft(EditRefusal::Card)
+    );
+    on.quick_round();
+    let file = off.quick_round();
+    assert_eq!(file.settings, settings);
+    assert!(
+        !names(&off.events)
+            .iter()
+            .any(|name| name.starts_with("card_"))
+    );
+    // Both matches are in Build 3 with the same plans but for the skips:
+    // one skip each, of round 2, apart.
+    for slot in 0..2 {
+        assert_eq!(
+            on.state().players[slot].gold,
+            off.state().players[slot].gold + SKIP_GOLD
+        );
+    }
+    let (replayed, _) = replay(&file);
+    assert_eq!(stepped(&file), replayed);
 }

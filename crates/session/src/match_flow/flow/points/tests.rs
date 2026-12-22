@@ -66,6 +66,7 @@ fn plan_of(slot: u8, kinds: &[UnitKind]) -> RoundPlan {
         packs,
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 

@@ -4,7 +4,10 @@
 //! valid plan are `sim`'s: every candidate plan goes through its validator.
 
 use sim::data::{layout, pack};
-use sim::rules::{check_placement, is_banned, pack_box, validate_plan};
+use sim::rules::{
+    check_placement, is_banned, pack_box, pack_price, packs_per_round, player_for_plan,
+    validate_plan,
+};
 use sim::{
     MatchState, PackId, PlacementFault, PlanFault, PlannedPack, PlannedTech, Rect, RoundPlan,
     SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
@@ -48,6 +51,13 @@ pub(super) fn outcome(
         DraftEdit::BuyLevel { pack } => level_bought(state, slot, plan, *pack),
         DraftEdit::SellTech { kind, tech } => tech_sold(state, slot, plan, *kind, *tech),
         DraftEdit::TakeBackLevel { pack } => level_taken_back(state, slot, plan, *pack),
+        DraftEdit::TakeCard {
+            position,
+            kind,
+            tech,
+            pack,
+        } => card_taken(state, slot, plan, *position, (*kind, *tech, *pack)),
+        DraftEdit::SkipCard => card_dropped(state, slot, plan),
         DraftEdit::Undo => undone(history),
     }
 }
@@ -122,8 +132,17 @@ fn bought(
     // In the order of R8.22: the number of packs (step 1), with it the
     // counters of bought packs (step 2, R6.19), the kind (step 1), the gold
     // (step 5).
-    let packs_per_round = state.rules.packs_per_round;
-    if u32::try_from(plan.packs.len()).map_or(true, |bought| bought >= packs_per_round) {
+    // R20.10: the limit and the price are those of the player as the
+    // plan's card leaves them, whom the plan's check reads too. A draft is
+    // valid after every edit (R8.25), so only a slot with no player has
+    // none: it gets the match's limit and the cost of section 12.2.
+    let player = player_for_plan(state, slot, plan).ok();
+    let most_packs = player
+        .as_ref()
+        .map_or(state.rules.packs_per_round, |player| {
+            packs_per_round(state, player)
+        });
+    if u32::try_from(plan.packs.len()).map_or(true, |bought| bought >= most_packs) {
         return Err(EditRefusal::PackLimit);
     }
     // A spawned kind has no pack to read below: it is refused as R8.22
@@ -144,7 +163,11 @@ fn bought(
     if is_banned(state, kind) {
         return Err(EditRefusal::KindBanned);
     }
-    if gold_left(state, slot, plan) < pack(kind).cost {
+    // R20.16: the price the plan's check will take for it.
+    let price = player
+        .as_ref()
+        .map_or(pack(kind).cost, |player| pack_price(player, kind));
+    if gold_left(state, slot, plan) < price {
         return Err(EditRefusal::NotEnoughGold);
     }
     let rotated = seat(state, slot).is_some_and(|seat| drops_rotated(seat.camera_up));
@@ -316,6 +339,56 @@ fn level_taken_back(
     })
 }
 
+/// R20.8: "Taking a card, changing it and going back to a skip are edits
+/// of R8.25: each is refused when it would leave the plan invalid". The
+/// card at `position` with `choice` (a kind, a tech, a pack) takes the
+/// place of the draft's card or skip; `sim` says whether the round offers
+/// it, the player may take it and can pay for it.
+fn card_taken(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    position: u8,
+    choice: (Option<UnitKind>, Option<Tech>, Option<PackId>),
+) -> Result<Outcome, EditRefusal> {
+    let (kind, tech, pack) = choice;
+    // A skip is its own edit, and a pack is never named by 0, the "none"
+    // of `card_pack` (R6.19: a counter is at least 1).
+    if position == RoundPlan::NO_CARD || pack == Some(PackId(RoundPlan::NO_PACK.0)) {
+        return Err(EditRefusal::Card);
+    }
+    let mut candidate = plan.clone();
+    candidate.card = position;
+    candidate.card_kind = kind.map_or(RoundPlan::NO_KIND, |kind| kind as u8);
+    candidate.card_tech = tech.map_or(RoundPlan::NO_TECH, |tech| tech as u8);
+    candidate.card_pack = pack.map_or(RoundPlan::NO_PACK, |pack| UnitId(pack.0));
+    validated(state, slot, &candidate)?;
+    Ok(Outcome {
+        plan: candidate,
+        record: Record::Edit,
+    })
+}
+
+/// R20.8: going back to a skip: the draft's card and its choice go; with
+/// no card there is nothing to drop. It is refused when the plan without
+/// the card is not valid, as when the rest of the plan needs something the
+/// card gave.
+fn card_dropped(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Outcome, EditRefusal> {
+    if plan.card == RoundPlan::NO_CARD {
+        return Err(EditRefusal::NoCardTaken);
+    }
+    let mut candidate = plan.clone();
+    candidate.card = RoundPlan::NO_CARD;
+    candidate.card_kind = RoundPlan::NO_KIND;
+    candidate.card_tech = RoundPlan::NO_TECH;
+    candidate.card_pack = RoundPlan::NO_PACK;
+    validated(state, slot, &candidate)?;
+    Ok(Outcome {
+        plan: candidate,
+        record: Record::Edit,
+    })
+}
+
 /// Undo (R8.25, Q143): the plan is again what it was before the most
 /// recent edit that has not been undone. That plan was valid in this build
 /// phase, so nothing is checked and an Undo with a step left is never
@@ -422,5 +495,13 @@ fn refusal_for(fault: PlanFault) -> EditRefusal {
         PlanFault::Tech(fault) => EditRefusal::Tech(fault),
         PlanFault::Level(fault) => EditRefusal::Level(fault),
         PlanFault::Gold => EditRefusal::NotEnoughGold,
+        // Step 0a of R20.10. The lists of R20.8 fail only in a plan no
+        // edit of this file makes: packages 66 and 69 give them refusals
+        // of their own with the edits that fill them.
+        PlanFault::Card
+        | PlanFault::Sell
+        | PlanFault::Move
+        | PlanFault::Drop
+        | PlanFault::Beacon => EditRefusal::Card,
     }
 }

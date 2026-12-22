@@ -37,6 +37,7 @@ fn player_with(slot: u8, packs: Vec<PlacedPack>) -> PlayerState {
         packs,
         techs: Vec::new(),
         next_unit_counter: 10,
+        cards: Vec::new(),
     }
 }
 
@@ -49,6 +50,7 @@ fn placed(kind: UnitKind, centre: [f32; 2], first_unit_id: UnitId) -> PlacedPack
         round: 1,
         level: 1,
         xp: 0,
+        paid: sim::data::pack(kind).cost,
     }
 }
 
@@ -89,6 +91,7 @@ impl Build {
                 ],
                 pack_totals: Vec::new(),
                 rules: sim::MatchRules::standard(),
+                offer: None,
             },
             draft: RoundPlan {
                 packs: vec![PlannedPack {
@@ -99,6 +102,7 @@ impl Build {
                 }],
                 techs: Vec::new(),
                 levels: Vec::new(),
+                ..RoundPlan::default()
             },
         }
     }

@@ -16,6 +16,7 @@ fn empty_match() -> MatchState {
         players: Vec::new(),
         pack_totals: Vec::new(),
         rules: sim::MatchRules::standard(),
+        offer: None,
     }
 }
 

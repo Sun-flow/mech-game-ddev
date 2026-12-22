@@ -184,6 +184,7 @@ pub fn round_1_plan(slot: u8) -> RoundPlan {
         ],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 
@@ -194,6 +195,7 @@ pub fn round_2_plan(slot: u8) -> RoundPlan {
         packs: vec![pack(slot, UnitKind::Sniper, 20, in_zone(slot, dx, 700))],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 

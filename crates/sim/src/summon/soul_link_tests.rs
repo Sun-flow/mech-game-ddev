@@ -7,9 +7,14 @@
 use super::spawns::{NewSpawn, create_spawn};
 use crate::attack::{Blow, count_down_timers, deal_damage, make_attacks};
 use crate::data::{Tech, UnitKind};
-use crate::num::{Fx, UnitId};
+use crate::field::build_fields;
+use crate::movement::move_units;
+use crate::num::{Fx, TeamId, UnitId};
 use crate::projectile::process_kill_effects;
-use crate::state::{BattleState, Unit, effective_stats};
+use crate::rules::{RoundOutcome, round_result};
+use crate::state::{
+    BattleState, BattleStatus, LevelledStats, Unit, effective_stats, effective_stats_at_level, step,
+};
 use crate::testing::{
     SLOT_1, at, battle, battle_of, count_spawns, frame_of, give_techs, of, point, unit,
     unit_on_team, whole,
@@ -524,6 +529,16 @@ fn r21_19_a_copy_that_falls_under_undying_is_still_a_living_spawn() {
     assert_eq!(state.spawns[0], 5);
     assert_eq!(of(&state, THRALL).hp, linked_hp);
 
+    // P76.7: while it revives, a new spawn raises the others' HP and not
+    // its own.
+    assert_eq!(of(&state, berserker).hp, whole(0));
+    summon(&mut state);
+    assert_eq!(state.spawns[0], 6);
+    assert!(of(&state, THRALL).hp > linked_hp);
+    assert_eq!(of(&state, berserker).hp, whole(0));
+    kill(&mut state, THRALL + 5);
+    assert_eq!(of(&state, THRALL).hp, linked_hp);
+
     for _ in 0..60 {
         let mut frame = frame_of(&state);
         count_down_timers(&mut state, &mut frame);
@@ -552,4 +567,192 @@ fn r21_19_a_death_without_credit_lowers_the_count() {
     assert!(!of(&state, THRALL).alive);
     assert_eq!(state.spawns[0], 3);
     assert_eq!(of(&state, SUMMONER).kills, 0);
+}
+
+// ---- Every reader of the maximum HP reads the linked one ----
+
+/// [`linked`] with the copy a full-strength `kind` whose owner has `techs`
+/// for it: with three other spawns its stats are x 23/20.
+fn linked_copy(kind: UnitKind, techs: &[Tech]) -> BattleState {
+    let mut state = linked();
+    give_techs(&mut state, 0, kind, techs);
+    let index = at(&state, COPY);
+    let mut copy = Unit {
+        copied: true,
+        ..unit(COPY, kind, point(300, 400))
+    };
+    copy.hp = state.stats_of(&copy).max_hp;
+    state.units[index] = copy;
+    state
+}
+
+/// A blow of `amount` on the copy that ignores armour.
+fn wound(state: &mut BattleState, amount: i32) {
+    let mut frame = frame_of(state);
+    let blow = Blow::new(UnitId(COPY), UnitId(FOE), whole(amount), true);
+    deal_damage(state, &mut frame, blow);
+}
+
+/// R21.3 and R21.19: a linked Berserker copy has 1,150 HP and makes its
+/// Final Stand at 345, not at the 300 of its row.
+#[test]
+fn r21_19_final_stand_is_at_a_share_of_the_linked_maximum_hp() {
+    let mut state = linked_copy(UnitKind::Berserker, &[Tech::FinalStand]);
+    wound(&mut state, 804);
+    assert_eq!(of(&state, COPY).hp, whole(346));
+    assert!(!of(&state, COPY).is_intangible());
+    wound(&mut state, 1);
+    assert!(of(&state, COPY).is_intangible());
+}
+
+/// R21.3 and R21.19: a linked Bruiser copy has 1,725 HP and bulks up at
+/// 862.5, not at the 750 of its row.
+#[test]
+fn r21_19_bulk_up_is_at_a_share_of_the_linked_maximum_hp() {
+    let mut state = linked_copy(UnitKind::Bruiser, &[Tech::BulkUp]);
+    wound(&mut state, 862);
+    assert_eq!(of(&state, COPY).hp, whole(863));
+    assert!(!of(&state, COPY).is_bulked_up());
+    wound(&mut state, 1);
+    assert!(of(&state, COPY).is_bulked_up());
+}
+
+/// R8.11 and R21.19: a stack of poison takes 1/100 of the linked maximum
+/// HP: 25.3 from a copied Sentinel of 2,530 HP, not 22.
+#[test]
+fn r21_19_poison_takes_a_share_of_the_linked_maximum_hp() {
+    let mut state = linked_copy(UnitKind::Sentinel, &[]);
+    let index = at(&state, COPY);
+    assert_eq!(state.units[index].hp, whole(2_530));
+    state.units[index].poison_stacks = 1;
+    state.units[index].poison_ticks = 16;
+    state.units[index].poison_by = UnitId(FOE);
+    let mut frame = frame_of(&state);
+    count_down_timers(&mut state, &mut frame);
+    let taken = whole(2_530) - of(&state, COPY).hp;
+    // 25.3 x 65,536 = 1,658,060.8.
+    assert!((1_658_060..=1_658_061).contains(&taken.raw()), "{taken:?}");
+}
+
+/// R8.11 and R21.19: rage and Lifesteal read the linked maximum HP. A
+/// linked Berserker copy at 500 of 1,150 HP strikes for 155.25 and heals
+/// 155.25 x 3/10 x 650/1,150 = 26.3; with the 1,000 HP of its row it would
+/// be 23.3. Its next blow comes after 30 / (3/2 x 4,250/2,300) = 10.8
+/// ticks, not 11.4.
+#[test]
+fn r21_19_rage_and_lifesteal_read_the_linked_maximum_hp() {
+    let mut state = linked_copy(UnitKind::Berserker, &[Tech::Lifesteal]);
+    let index = at(&state, COPY);
+    state.units[index].hp = whole(500);
+    state.units[index].target = UnitId(FOE);
+    state.units[index].pos = point(500, 500);
+    let foe = at(&state, FOE);
+    state.units[foe].pos = point(540, 500);
+    let mut frame = frame_of(&state);
+    make_attacks(&mut state, &mut frame);
+
+    assert_eq!(
+        of(&state, FOE).hp,
+        whole(600) - whole(135).ratio(23, 20),
+        "the blow"
+    );
+    let healed = of(&state, COPY).hp - whole(500);
+    assert!(healed > whole(26) && healed < whole(27), "{healed:?}");
+    let wait = of(&state, COPY).cooldown;
+    assert!(wait > whole(10) && wait < whole(11), "{wait:?}");
+}
+
+/// R8.4 and R21.19: Unstoppable's half is that of the linked maximum HP: a
+/// linked Berserker copy at 574 of 1,150 HP is under it and one at 575 is
+/// not, though both are above the half of its row.
+#[test]
+fn r21_19_unstoppable_is_below_half_of_the_linked_maximum_hp() {
+    let moved = |hp: i32| {
+        let mut state = linked_copy(UnitKind::Berserker, &[Tech::Unstoppable]);
+        let index = at(&state, COPY);
+        state.units[index].hp = whole(hp);
+        state.units[index].target = UnitId(FOE);
+        state.units[index].pos = point(500, 900);
+        let foe = at(&state, FOE);
+        state.units[foe].pos = point(700, 900);
+        build_fields(&mut state);
+        let mut frame = frame_of(&state);
+        move_units(&mut state, &mut frame);
+        of(&state, COPY).pos.x - whole(500)
+    };
+    assert!(moved(574) > moved(575), "{:?} {:?}", moved(574), moved(575));
+}
+
+// ---- Levels, several deaths, and the end of a battle ----
+
+/// R21.19: the link comes after level and techs: a level 2 Thrall with
+/// Armour and Hardened Frame has 300 x 2 x 6/5 = 720 HP and armour 30, and
+/// with three others 828 and 34.5.
+#[test]
+fn r21_19_the_link_comes_after_a_level_2_thralls_level_and_techs() {
+    let techs = [Tech::SoulLink, Tech::ArmourBoost, Tech::HardenedFrame];
+    let mut state = linked();
+    give_techs(&mut state, 0, UnitKind::Summoner, &techs);
+    state.players[0].levelled = vec![LevelledStats {
+        kind: UnitKind::Thrall,
+        level: 2,
+        stats: effective_stats_at_level(UnitKind::Thrall, &techs, 2),
+    }];
+    let index = at(&state, THRALL);
+    state.units[index].level = 2;
+    let stats = state.stats_of(&of(&state, THRALL));
+    assert_eq!(stats.max_hp, whole(828));
+    assert_eq!(stats.armour, Fx::from_raw(34 * 65_536 + 32_768));
+}
+
+/// R21.19 in step 8: the Death Throes of an enemy Berserker kill two linked
+/// Thralls in one tick; the count falls by two and the two spawns left are
+/// brought down to 21/20.
+#[test]
+fn r21_19_two_spawns_that_die_in_step_8_of_one_tick_both_leave_the_count() {
+    let mut state = linked();
+    for id in [THRALL, THRALL + 1, THRALL + 2, COPY] {
+        let index = at(&state, id);
+        state.units[index].hp = state.stats_of(&state.units[index]).max_hp;
+    }
+    let foe = at(&state, FOE);
+    state.units[foe] = unit(FOE, UnitKind::Berserker, point(500, 900));
+    give_techs(&mut state, 1, UnitKind::Berserker, &[Tech::DeathThroes]);
+    for (id, x) in [(THRALL, 480), (THRALL + 1, 520)] {
+        let index = at(&state, id);
+        state.units[index].pos = point(x, 900);
+        state.units[index].hp = whole(100);
+    }
+    let mut frame = frame_of(&state);
+    let blow = Blow::new(UnitId(FOE), UnitId(SUMMONER), whole(100_000), true);
+    deal_damage(&mut state, &mut frame, blow);
+    assert_eq!(state.spawns[0], 4);
+    process_kill_effects(&mut state, &mut frame);
+
+    assert!(!of(&state, THRALL).alive && !of(&state, THRALL + 1).alive);
+    assert_eq!(state.spawns[0], 2);
+    assert_eq!(of(&state, THRALL + 2).hp, whole(315));
+    assert_eq!(of(&state, COPY).hp, whole(2_310));
+}
+
+/// R8.15, R8.16 and R21.12: a side whose only survivor is a Summoner, which
+/// cannot attack, still wins when the last enemy dies, and takes 300.
+#[test]
+fn r21_12_a_lone_summoner_wins_when_the_last_enemy_dies() {
+    let foe = Unit {
+        hp: whole(1),
+        poison_stacks: 1,
+        poison_ticks: 16,
+        poison_by: UnitId(SUMMONER),
+        ..unit(FOE, UnitKind::Striker, point(800, 1_500))
+    };
+    let summoner = unit(SUMMONER, UnitKind::Summoner, point(200, 200));
+    let mut state = battle(Vec::new(), vec![summoner, foe]);
+    build_fields(&mut state);
+    let mut frame = frame_of(&state);
+    assert_eq!(step(&mut state, &mut frame), BattleStatus::Over);
+    let result = round_result(&state);
+    assert_eq!(result.outcome, RoundOutcome::Win);
+    assert_eq!(result.winner_team, Some(TeamId(0)));
+    assert_eq!(result.lp_losses[1].loss, 300);
 }

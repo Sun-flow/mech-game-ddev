@@ -202,6 +202,7 @@ fn section_13_7_a_pack_with_no_place_is_left_out_and_the_rest_are_tried() {
                     round: 1,
                     level: 1,
                     xp: 0,
+                    paid: sim::data::pack(UnitKind::Sniper).cost,
                 });
                 counter += pack(UnitKind::Sniper).size;
             }
@@ -382,6 +383,7 @@ fn chessboard_state() -> sim::MatchState {
                     round: 1,
                     level: 1,
                     xp: 0,
+                    paid: sim::data::pack(UnitKind::Sniper).cost,
                 });
                 counter += pack(UnitKind::Sniper).size;
             }

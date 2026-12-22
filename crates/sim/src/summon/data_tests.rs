@@ -37,7 +37,7 @@ fn plan(packs: &[PlannedPack], techs: &[PlannedTech]) -> RoundPlan {
     RoundPlan {
         packs: packs.to_vec(),
         techs: techs.to_vec(),
-        levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 

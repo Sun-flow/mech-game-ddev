@@ -87,6 +87,7 @@ pub fn placed_by(slot: Slot, kind: UnitKind, counter: u32, x: i32, y: i32) -> Pl
         round: 1,
         level: 1,
         xp: 0,
+        paid: sim::data::pack(kind).cost,
     }
 }
 

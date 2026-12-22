@@ -124,6 +124,7 @@ fn r21_13_a_battle_holds_the_thralls_stats_from_the_summoners_techs_and_levels()
         round: 1,
         level,
         xp: 0,
+        paid: 300,
     };
     state.players[0].packs = vec![pack(0, 2, 480)];
     state.players[0].techs = STAT_TECHS
@@ -428,6 +429,7 @@ fn ac140_a_thralls_kills_and_experience_count_for_its_summoners_pack() {
         round: 1,
         level: 1,
         xp: 0,
+        paid: crate::data::pack(kind).cost,
     };
     state.players[0].packs = vec![pack(UnitKind::Summoner, 0, 480)];
     state.players[1].packs = vec![pack(UnitKind::Sniper, 1, 2_000)];

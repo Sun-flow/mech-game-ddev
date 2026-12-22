@@ -634,7 +634,7 @@ mod tests {
     /// Section 13.5: `matrix` is each kind against each kind, and the
     /// random armies of `mixes` draw from every kind.
     #[test]
-    fn section_13_5_matrix_and_mixes_field_all_fifteen_kinds() {
+    fn section_13_5_matrix_and_mixes_field_all_sixteen_kinds() {
         let n = UnitKind::ALL.len();
         assert_eq!(matrix(1_200, 1, vec![0]).matchups.len(), n * (n + 1) / 2);
         let mut seen = [false; UnitKind::COUNT];

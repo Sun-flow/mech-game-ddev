@@ -68,6 +68,7 @@ fn placed(kind: UnitKind, slot: u8, counter: u32, centre: Vec2, round: u32) -> P
         round,
         level: 1,
         xp: 0,
+        paid: sim::data::pack(kind).cost,
     }
 }
 
@@ -97,6 +98,7 @@ fn match_state() -> MatchState {
             tech: Tech::RangeBoost,
         }],
         next_unit_counter: 7,
+        cards: Vec::new(),
     };
     let halcyon = PlayerState {
         slot: Slot(1),
@@ -113,6 +115,7 @@ fn match_state() -> MatchState {
             tech: Tech::ArmourBoost,
         }],
         next_unit_counter: 9,
+        cards: Vec::new(),
     };
     MatchState {
         layout: LayoutId::Duel,
@@ -135,6 +138,7 @@ fn match_state() -> MatchState {
             },
         }],
         rules: sim::MatchRules::standard(),
+        offer: None,
     }
 }
 
@@ -898,6 +902,7 @@ fn section_10_5_the_info_box_is_as_high_as_its_contents() {
         packs: Vec::new(),
         techs: Vec::new(),
         levels: Vec::new(),
+        ..sim::RoundPlan::default()
     };
     let view = match_view(&state, &plan, BuildStage::Planning, false);
     let Place::Match(in_match) = &view.place else {
@@ -3264,6 +3269,7 @@ fn empty_plan() -> &'static sim::RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
         levels: Vec::new(),
+        ..sim::RoundPlan::default()
     }))
 }
 
@@ -3530,6 +3536,7 @@ fn level_mark_of(
         packs: Vec::new(),
         techs: Vec::new(),
         levels,
+        ..sim::RoundPlan::default()
     };
     let view = match_view(state, &plan, stage, false);
     let Place::Match(in_match) = &view.place else {

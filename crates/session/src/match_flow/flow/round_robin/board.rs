@@ -79,6 +79,7 @@ pub fn create_board(
         // R16.6: a board is fought under the match's settings, its longest
         // battle included (A174).
         rules: state.rules,
+        offer: None,
     };
 
     let nonce_of = |slot: Slot| {

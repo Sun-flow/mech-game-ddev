@@ -566,6 +566,7 @@ fn buy(state: &mut MatchState, slot: u8, kind: UnitKind, x: i32, y: i32) {
         }],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     apply_plan(state, Slot(slot), &plan).expect("a valid plan");
 }

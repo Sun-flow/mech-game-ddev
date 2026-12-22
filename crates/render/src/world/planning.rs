@@ -205,6 +205,7 @@ pub(super) fn with_draft(scene: &PlanningScene<'_>) -> MatchState {
                 round,
                 level: 1,
                 xp: 0,
+                paid: sim::data::pack(UnitKind::from_number(pack.kind)?).cost,
             })
         }));
     for planned in &scene.draft.techs {

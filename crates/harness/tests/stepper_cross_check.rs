@@ -298,6 +298,7 @@ fn section_13_3_the_harness_and_the_stepper_agree_on_attempts_that_did_not_count
             first.attempt(0, AttemptStatus::NotVerified),
             second.attempt(1, AttemptStatus::Verified),
         ],
+        out_at_build: Vec::new(),
     };
     let round_2 = FileRound {
         round: 2,
@@ -315,6 +316,7 @@ fn section_13_3_the_harness_and_the_stepper_agree_on_attempts_that_did_not_count
             status: AttemptStatus::NotFinished,
             out: Vec::new(),
         }],
+        out_at_build: Vec::new(),
     };
     let file = duel_file(vec![round_1, round_2]);
     let path = write_match_file("stepper-attempts", &file);
@@ -338,6 +340,7 @@ fn section_13_3_the_harness_and_the_stepper_agree_on_attempts_that_did_not_count
         ],
         pairs: Vec::new(),
         attempts: Vec::new(),
+        out_at_build: Vec::new(),
     }]);
     let path = write_match_file("stepper-forfeit", &forfeited);
     let from_the_stepper = lines_of_the_stepper(&forfeited);

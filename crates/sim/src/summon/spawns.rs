@@ -106,7 +106,8 @@ pub(crate) fn spawn_died(state: &mut BattleState, victim: UnitId) {
 }
 
 /// The places and the maximum HP, as they are now, of the living spawns of
-/// the owner of `parent`, in ID order; none when the owner has no Soul
+/// the owner of `parent` whose HP the count moves, in ID order: all but a
+/// reviving one, whose HP follows R21.6 alone (P76.7); none when the owner has no Soul
 /// Link, since no maximum HP then moves with the count.
 fn linked_max_hp(state: &BattleState, parent: &Unit) -> Vec<(usize, Fx)> {
     if !state.has_tech(parent.owner, UnitKind::Summoner, Tech::SoulLink) {
@@ -117,6 +118,7 @@ fn linked_max_hp(state: &BattleState, parent: &Unit) -> Vec<(usize, Fx)> {
         .iter()
         .enumerate()
         .filter(|(_, unit)| unit.alive && unit.owner == parent.owner && unit.is_spawn())
+        .filter(|(_, unit)| !unit.is_reviving())
         .map(|(index, unit)| (index, state.stats_of(unit).max_hp))
         .collect()
 }
