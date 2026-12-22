@@ -395,6 +395,21 @@ pub fn player_for_plan(
     Ok(player)
 }
 
+/// R8.22: the player in `slot` as [`apply_plan`] would leave them, or why
+/// the plan is rejected: the card held, the packs sold gone, the packs
+/// moved, bought and dropped where the plan has them, the techs owned, the
+/// levels bought and the gold spent. The state is not changed.
+///
+/// Whoever shows a plan in the making (section 20.10, "The board as the
+/// draft leaves it") reads the player's packs, techs and cards here.
+pub fn player_after_plan(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+) -> Result<PlayerState, PlanError> {
+    check_plan(state, slot, plan).map(|accepted| accepted.player)
+}
+
 /// R8.22: the checks in the rule's order: the card, the sells and the
 /// moves (step 0), the five numbered ones, and the levels between 4 and 5.
 ///

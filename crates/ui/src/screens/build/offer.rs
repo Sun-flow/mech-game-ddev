@@ -191,7 +191,7 @@ fn choices<'b>(
         let own = build
             .packs
             .iter()
-            .filter(|pack| pack.owner == build.slot() && !pack.this_round);
+            .filter(|pack| pack.owner == build.slot() && !pack.this_round());
         return Box::new(own.map(|pack| (None, None, Some(pack.id))));
     }
     if !row.asks.kind {
@@ -337,12 +337,12 @@ impl Panel {
         Some(if card == Card::Drill {
             // R20.18: half of the next threshold, rounded down, "before the
             // plan's levels", so of the level in the match state.
-            let gained = level_threshold(pack.kind, pack.level) / 2;
+            let gained = level_threshold(pack.kind, build.level_before(pack)) / 2;
             let gained = thousands(i64::try_from(gained).unwrap_or(i64::MAX));
             fill(&texts::OFFER_GAINS_XP, &[(NAME, name), (NUMBER, &gained)])
         } else {
             // The level the pack's label shows, with this round's (Q139).
-            let (level, _) = build.level_and_xp(pack);
+            let level = pack.level;
             fill(
                 &texts::OFFER_GAINS_LEVEL,
                 &[
@@ -435,7 +435,7 @@ impl State {
         if refusal == EditRefusal::Card {
             self.say_words(text(&texts::OFFER_NO_CHOICE).to_string(), now_ms);
         } else {
-            self.say(refusal, build.state().rules.packs_per_round, now_ms);
+            self.say(refusal, build.packs_most(), now_ms);
         }
     }
 

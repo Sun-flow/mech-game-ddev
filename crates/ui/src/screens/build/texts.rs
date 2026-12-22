@@ -146,6 +146,12 @@ texts! {
     pub(crate) const OFFER_NO_CHOICE: TextEntry =
         entry("build.offer.no_choice", "Nothing you can choose for it");
 
+    /// Section 20.10: why a pack cannot be sold.
+    pub(crate) const NO_SELL_LEFT: TextEntry =
+        entry("build.no_sell_left", "No sell left this round");
+    /// Section 20.10: why packs of earlier rounds cannot be moved.
+    pub(crate) const NO_MOVE_LEFT: TextEntry =
+        entry("build.no_move_left", "Not enough moves left this round");
     /// Section 10.5: what a refused rotation shows in place of the hint
     /// line.
     pub(crate) const NO_ROOM_TO_TURN: TextEntry = entry(

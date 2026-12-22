@@ -902,7 +902,9 @@ fn selects_own_pack_with_a_line(input: &UiInput<'_>, selection: &[PackId]) -> bo
     let local = in_match.local_slot;
     let own = selection.iter().any(|pack| {
         let id = UnitId(pack.0);
-        build.plan.packs.iter().any(|own| own.first_unit_id == id)
+        let dropped = build.plan.drops.iter().map(|drop| &drop.pack);
+        let mut new = build.plan.packs.iter().chain(dropped);
+        new.any(|own| own.first_unit_id == id)
             || in_match
                 .state
                 .player(local)

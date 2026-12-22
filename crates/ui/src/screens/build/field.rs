@@ -655,7 +655,7 @@ fn start_drag(
     let ground = projection.to_world(origin);
     let picked = ground.and_then(|point| pack_at(build, point));
     match (picked, ground) {
-        (Some(pack), Some(ground)) if pack.this_round && build.planning() => {
+        (Some(pack), Some(ground)) if build.can_move(pack) => {
             if !state.selection.contains(&pack.id) {
                 if adding {
                     state.selection.push(pack.id);
@@ -730,7 +730,7 @@ fn end_drag(
             let inside: Vec<PackId> = build
                 .packs
                 .iter()
-                .filter(|pack| pack.this_round)
+                .filter(|pack| pack.this_round())
                 .filter(|pack| {
                     area.contains(projection.to_screen(WorldPoint {
                         x: world_units(pack.centre.x),

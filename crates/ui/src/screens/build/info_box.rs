@@ -15,9 +15,11 @@ use egui::{
 use session::DraftEdit;
 use session::EditRefusal;
 use sim::data::{pack, techs_for, unit_stats};
-use sim::rules::{level_threshold, tech_cost};
-use sim::state::stats_at_level;
-use sim::{Fx, PackId, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
+use sim::rules::level_threshold;
+use sim::state::{player_stats, stats_at_level};
+use sim::{
+    Fx, PackId, PlayerState, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats,
+};
 
 use super::icons::{self, ICON_POINTS, Stat};
 use super::{Build, FieldPack, State, put, texts};
@@ -117,29 +119,13 @@ fn techs_of(build: &Build<'_>, pack: &FieldPack) -> Vec<Tech> {
 /// the match state holds, and for the local player the techs of the draft
 /// plan too (Q139). The shop's stat block counts them as the panel does.
 pub(super) fn player_techs(build: &Build<'_>, owner: Slot, kind: UnitKind) -> Vec<Tech> {
-    let mut techs: Vec<Tech> = build
-        .state()
+    build
         .player(owner)
-        .map(|player| {
-            player
-                .techs
-                .iter()
-                .filter(|owned| owned.kind == kind)
-                .map(|owned| owned.tech)
-                .collect()
-        })
-        .unwrap_or_default();
-    if owner == build.slot() {
-        techs.extend(
-            build
-                .plan()
-                .techs
-                .iter()
-                .filter(|planned| planned.kind == kind as u8)
-                .filter_map(|planned| Tech::from_number(planned.tech)),
-        );
-    }
-    techs
+        .into_iter()
+        .flat_map(|player| &player.techs)
+        .filter(|owned| owned.kind == kind)
+        .map(|owned| owned.tech)
+        .collect()
 }
 
 /// One tile of the box: a tech of the pack's kind.
@@ -192,8 +178,6 @@ struct OnePack<'a> {
     xp: u64,
     /// What the next level needs (R17.10).
     threshold: u64,
-    /// Its owner's techs for its kind, in purchase order.
-    techs: Vec<Tech>,
     stats: Vec<StatLine>,
     tiles: Vec<Tile>,
 }
@@ -201,7 +185,7 @@ struct OnePack<'a> {
 impl<'a> OnePack<'a> {
     fn new(build: &Build<'_>, pack: &'a FieldPack) -> OnePack<'a> {
         let own = pack.owner == build.slot();
-        let (level, xp) = build.level_and_xp(pack);
+        let (level, xp) = (pack.level, u64::from(pack.xp));
         let techs = techs_of(build, pack);
         let owned = |tech: Tech| {
             let count = techs.iter().filter(|&&has| has == tech).count();
@@ -224,8 +208,10 @@ impl<'a> OnePack<'a> {
             level,
             xp,
             threshold: level_threshold(pack.kind, level),
-            stats: box_stats(pack.kind, &techs, level),
-            techs,
+            stats: build
+                .player(pack.owner)
+                .map(|player| player_box_stats(player, pack.kind, level))
+                .unwrap_or_default(),
             tiles,
         }
     }
@@ -282,7 +268,7 @@ fn tile_gap() -> f32 {
 }
 
 /// The level of `pack` as a unit's `level`.
-fn unit_level(level: u32) -> u8 {
+pub(super) fn unit_level(level: u32) -> u8 {
     u8::try_from(level).unwrap_or(u8::MAX)
 }
 
@@ -562,7 +548,7 @@ fn one_pack(
     let heading = row(inner, &mut y, TABLE_ROW);
     part(ui, "techs", heading, Layout::left_to_right(Align::Center))
         .label(small_muted(text(&texts::TECHS)));
-    let cost = tech_cost(u32::try_from(one.techs.len()).unwrap_or(u32::MAX));
+    let cost = build.tech_price(kind);
     let mut carded: Option<(Tile, bool)> = None;
     let mut focused: Option<(Tile, bool)> = None;
     // Locked in, a tile that could buy a level is faded and buys nothing
@@ -677,7 +663,7 @@ fn level_up(
     one: &OnePack<'_>,
     stops: usize,
 ) -> LevelUp {
-    let cost = thousands(pack(one.pack.kind).cost.into());
+    let cost = thousands(build.level_price(one.pack.kind).into());
     let words = fill(&texts::LEVEL_UP, &[(NUMBER, &cost)]);
     let small = font(&TextStyle::Small);
     let galley = ui
@@ -1098,9 +1084,16 @@ fn tenths(value: i64) -> String {
 /// and the other stats keep [`number`]'s form (section 10.1, "Numbers";
 /// Q294).
 pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatLine> {
-    let base = unit_stats(kind);
-    let now = stats_at_level(kind, techs, unit_level(level));
-    let next = stats_at_level(kind, techs, unit_level(level.saturating_add(1)));
+    lines_of(
+        unit_stats(kind),
+        &stats_at_level(kind, techs, unit_level(level)),
+        &stats_at_level(kind, techs, unit_level(level.saturating_add(1))),
+    )
+}
+
+/// [`stat_lines`] of the stats `now`, beside `base`, the kind's own at level
+/// 1, with the gains up to `next`, those of the next level.
+fn lines_of(base: &UnitStats, now: &UnitStats, next: &UnitStats) -> Vec<StatLine> {
     let rows: [StatRow; 12] = [
         (
             Stat::Hp,
@@ -1184,7 +1177,7 @@ pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<Stat
     let instant = now.projectile == Some(ProjectileKind::InstantShot);
     rows.into_iter()
         .filter_map(|(stat, name, value_of, write, shown)| {
-            let (before, after, later) = (value_of(base), value_of(&now), value_of(&next));
+            let (before, after, later) = (value_of(base), value_of(now), value_of(next));
             let hidden = match shown {
                 Shown::Always => false,
                 Shown::NotZero => before == 0 && after == 0,
@@ -1232,7 +1225,24 @@ pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<Stat
 /// HP, armour, move speed and range; then projectile speed, minimum range,
 /// splash radius, barrier radius and barrier HP, each only where the kind
 /// has it.
+#[cfg(test)]
 pub(crate) fn box_stats(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatLine> {
+    in_box_order(stat_lines(kind, techs, level))
+}
+
+/// The stats of the info box and the shop's stat block for a pack of `kind`
+/// at `level` that `player` has: with their techs and after their cards
+/// (R20.19; section 20.10), in the box's order.
+pub(super) fn player_box_stats(player: &PlayerState, kind: UnitKind, level: u32) -> Vec<StatLine> {
+    in_box_order(lines_of(
+        unit_stats(kind),
+        &player_stats(player, kind, unit_level(level)),
+        &player_stats(player, kind, unit_level(level.saturating_add(1))),
+    ))
+}
+
+/// `lines` in the order [`box_stats`] names.
+fn in_box_order(mut lines: Vec<StatLine>) -> Vec<StatLine> {
     const ORDER: [Stat; 12] = [
         Stat::Damage,
         Stat::Attacks,
@@ -1247,7 +1257,6 @@ pub(crate) fn box_stats(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatL
         Stat::BarrierRadius,
         Stat::BarrierHp,
     ];
-    let mut lines = stat_lines(kind, techs, level);
     lines.sort_by_key(|line| ORDER.iter().position(|&stat| stat == line.stat));
     lines
 }

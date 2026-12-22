@@ -40,11 +40,14 @@ use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, own_pair
 use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack};
-use sim::rules::{after_levels, army_value, level_threshold};
-use sim::state::stats_with_techs;
+use sim::rules::{
+    army_value, level_price, level_threshold, next_tech_price, pack_price, packs_per_round,
+    player_after_plan, player_for_plan,
+};
+use sim::state::player_stats;
 use sim::{
-    Direction, Fx, MatchState, Offer, PackId, RoundPlan, SeatRow, Slot, Tech, UnitId, UnitKind,
-    Vec2,
+    Direction, Fx, MatchState, Offer, OwnedTech, PackId, PlacedPack, PlayerState, RoundPlan,
+    SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
 };
 
 use crate::base::context::{ScreenContext, text};
@@ -362,7 +365,20 @@ impl Regions {
 // What a frame of the Build screen knows.
 // ---------------------------------------------------------------------------
 
-/// A pack on the field, from the match state or from the draft plan.
+/// Where a pack on the field comes from, which says what can be done to it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Origin {
+    /// Placed in an earlier round, by any player.
+    Earlier,
+    /// Bought this round by the local player: it can be refunded.
+    Bought,
+    /// Dropped this round for the local player (R20.14): it can be sold,
+    /// not refunded.
+    Dropped,
+}
+
+/// A pack on the field: the local player's as the draft plan leaves them,
+/// the other players' as the match state has them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct FieldPack {
     /// Its ID: its first unit's ID (R6.20).
@@ -375,15 +391,22 @@ struct FieldPack {
     centre: Vec2,
     /// Whether it is turned a quarter.
     rotated: bool,
-    /// The round it was bought in.
-    round: u32,
-    /// Whether it is a pack of the local player's draft plan: an own pack of
-    /// this round.
-    this_round: bool,
-    /// Its level in the match state (R17.6); 1 for a pack of this round.
+    /// Where it comes from.
+    origin: Origin,
+    /// Its level (R17.6), for an own pack with what this round's plan makes
+    /// of it: the levels bought (Q139) and those the card taken gives.
     level: u32,
-    /// Its experience in the match state; 0 for a pack of this round.
+    /// Its experience, after the levels bought.
     xp: u32,
+    /// The gold paid for it (R20.9), which selling it returns.
+    paid: u32,
+}
+
+impl FieldPack {
+    /// Whether it is a pack of this round.
+    fn this_round(&self) -> bool {
+        self.origin != Origin::Earlier
+    }
 }
 
 /// The facts of one frame of the screen, from the view.
@@ -395,6 +418,13 @@ struct Build<'v> {
     phase: &'v BuildView<'v>,
     /// The local player's seat, if the layout has one.
     seat: Option<&'static SeatRow>,
+    /// The local player as step 0 of R8.22 leaves them for the draft: with
+    /// the card taken, and the gold and packs of its sells and moves. Prices
+    /// and limits are asked of it. `None` when they have no seat.
+    buyer: Option<PlayerState>,
+    /// The local player as the whole draft leaves them (section 20.10, "The
+    /// board as the draft leaves it"): what the screen shows and counts.
+    after: Option<PlayerState>,
     /// Every pack on the field, in the order `build.next_pack` steps
     /// through them: the local player's in purchase order, then the other
     /// players' by slot and purchase order (section 10.5).
@@ -404,12 +434,71 @@ struct Build<'v> {
 impl<'v> Build<'v> {
     fn new(view: &'v MatchView<'v>, phase: &'v BuildView<'v>) -> Build<'v> {
         let seat = layout(view.state.layout).seat(view.local_slot);
+        // The draft is valid after every edit (R8.25); a plan that is not
+        // changes nothing here.
+        let as_it_was = || view.state.player(view.local_slot).cloned();
+        let buyer = player_for_plan(view.state, view.local_slot, phase.plan)
+            .ok()
+            .or_else(as_it_was);
+        let after = player_after_plan(view.state, view.local_slot, phase.plan)
+            .ok()
+            .or_else(as_it_was);
+        let packs = field_packs(view, phase, after.as_ref());
         Build {
             view,
             phase,
             seat,
-            packs: field_packs(view, phase),
+            buyer,
+            after,
+            packs,
         }
+    }
+
+    /// The player in `slot` as the screen shows them: the local player as
+    /// the draft leaves them, another as the match state has them.
+    fn player(&self, slot: Slot) -> Option<&PlayerState> {
+        if slot == self.slot() {
+            self.after.as_ref()
+        } else {
+            self.view.state.player(slot)
+        }
+    }
+
+    /// What a pack of `kind` costs the local player now (R20.16).
+    fn pack_price(&self, kind: UnitKind) -> u32 {
+        let buyer = self.buyer.as_ref();
+        buyer.map_or_else(|| pack(kind).cost, |player| pack_price(player, kind))
+    }
+
+    /// What the next level of a pack of `kind` costs them (R20.16).
+    fn level_price(&self, kind: UnitKind) -> u32 {
+        let buyer = self.buyer.as_ref();
+        buyer.map_or_else(|| pack(kind).cost, |player| level_price(player, kind))
+    }
+
+    /// What the next tech for `kind` costs them after those the draft buys
+    /// (R20.16).
+    fn tech_price(&self, kind: UnitKind) -> u32 {
+        let bought: Vec<OwnedTech> = self
+            .plan()
+            .techs
+            .iter()
+            .filter_map(|planned| {
+                Some(OwnedTech {
+                    kind: UnitKind::from_number(planned.kind)?,
+                    tech: Tech::from_number(planned.tech)?,
+                })
+            })
+            .collect();
+        let buyer = self.buyer.as_ref();
+        buyer.map_or(0, |player| next_tech_price(player, &bought, kind))
+    }
+
+    /// The packs the local player can buy this round (R20.20).
+    fn packs_most(&self) -> u32 {
+        self.buyer
+            .as_ref()
+            .map_or(0, |player| packs_per_round(self.state(), player))
     }
 
     fn state(&self) -> &'v MatchState {
@@ -438,28 +527,23 @@ impl<'v> Build<'v> {
         self.phase.stage == BuildStage::Planning
     }
 
-    /// A pack's level and experience as the screen shows them: the match
-    /// state's, and for an own pack after the levels this round's plan
-    /// buys for it, each taking its threshold (R8.22; Q139).
-    fn level_and_xp(&self, pack: &FieldPack) -> (u32, u64) {
-        let bought: &[UnitId] = if pack.owner == self.slot() {
-            &self.plan().levels
-        } else {
-            &[]
-        };
-        after_levels(pack.kind, pack.level, pack.xp, UnitId(pack.id.0), bought)
+    /// The level `pack` has in the match state, before this round's plan.
+    fn level_before(&self, pack: &FieldPack) -> u32 {
+        self.state()
+            .player(pack.owner)
+            .and_then(|player| player.placed_pack(UnitId(pack.id.0)))
+            .map_or(pack.level, |placed| placed.level)
     }
 
     /// Section 10.5 (A188): what the level line of the label of `pack` on
     /// the field carries after its name. The arrow shows while planning
     /// and after Lock in alike (A192).
     fn level_mark(&self, pack: &FieldPack) -> LevelMark {
-        let (level, xp) = self.level_and_xp(pack);
         LevelMark {
-            level,
+            level: pack.level,
             can_level: pack.owner == self.slot()
-                && !pack.this_round
-                && xp >= level_threshold(pack.kind, level),
+                && !pack.this_round()
+                && u64::from(pack.xp) >= level_threshold(pack.kind, pack.level),
         }
     }
 
@@ -473,9 +557,10 @@ impl<'v> Build<'v> {
             if ranges.iter().any(|&(listed, _, _)| listed == id) {
                 continue;
             }
-            if let Some(pack) = self.pack(id) {
-                let techs = info_box::player_techs(self, pack.owner, pack.kind);
-                let stats = stats_with_techs(pack.kind, &techs);
+            if let Some(pack) = self.pack(id)
+                && let Some(player) = self.player(pack.owner)
+            {
+                let stats = player_stats(player, pack.kind, info_box::unit_level(pack.level));
                 ranges.push((id, stats.range, stats.min_range));
             }
         }
@@ -486,16 +571,40 @@ impl<'v> Build<'v> {
         self.packs.iter().find(|pack| pack.id == id)
     }
 
-    /// Of `selection`, the packs that can be moved, rotated or sold: the
-    /// local player's own packs of this round, while planning (section
-    /// 10.5; R8.27: packs from earlier rounds are locked).
+    /// Whether `pack` can be moved and rotated now: one of the local
+    /// player's of this round; one of an earlier round that the draft moves
+    /// already, or while a move is left (R20.23).
+    fn can_move(&self, pack: &FieldPack) -> bool {
+        self.planning()
+            && pack.owner == self.slot()
+            && (pack.this_round() || self.is_moved(pack.id) || self.phase.moves_left > 0)
+    }
+
+    /// Whether the draft moves the pack `id` of an earlier round.
+    fn is_moved(&self, id: PackId) -> bool {
+        let mut moves = self.plan().moves.iter();
+        moves.any(|moved| moved.first_unit_id.0 == id.0)
+    }
+
+    /// Of `selection`, the packs that can be moved and rotated, in the
+    /// field's order (section 10.5).
     fn movable(&self, selection: &[PackId]) -> Vec<PackId> {
+        self.packs
+            .iter()
+            .filter(|pack| self.can_move(pack) && selection.contains(&pack.id))
+            .map(|pack| pack.id)
+            .collect()
+    }
+
+    /// Of `selection`, the packs a refund gives back: those bought this
+    /// round, while planning (R20.24).
+    fn refundable(&self, selection: &[PackId]) -> Vec<PackId> {
         if !self.planning() {
             return Vec::new();
         }
         self.packs
             .iter()
-            .filter(|pack| pack.this_round && selection.contains(&pack.id))
+            .filter(|pack| pack.origin == Origin::Bought && selection.contains(&pack.id))
             .map(|pack| pack.id)
             .collect()
     }
@@ -531,16 +640,9 @@ impl<'v> Build<'v> {
         gold_left(self.state(), self.slot(), self.draft())
     }
 
-    /// The army value (R8.26): the packs placed in earlier rounds and this
-    /// round's.
+    /// The army value (R8.26) of the packs as the draft leaves them.
     fn army_value(&self) -> u32 {
-        let earlier = self.state().player(self.slot()).map_or(0, army_value);
-        self.plan()
-            .packs
-            .iter()
-            .filter_map(|planned| UnitKind::from_number(planned.kind))
-            .map(|kind| pack(kind).cost)
-            .fold(earlier, u32::saturating_add)
+        self.after.as_ref().map_or(0, army_value)
     }
 
     /// The world direction that points up the local player's screen at the
@@ -600,48 +702,56 @@ pub fn planning_state(view: &MatchView<'_>) -> Option<MatchState> {
     Some(state)
 }
 
-/// Every pack on the field in the order of [`Build::packs`]. Another
+/// Every pack on the field in the order of [`Build::packs`]: the local
+/// player's as `after`, the player the draft leaves, has them. Another
 /// player's packs of this round are not in the match state, so they are not
 /// shown. In a round robin the field is the player's own board
 /// ([`planning_state`]).
-fn field_packs(view: &MatchView<'_>, phase: &BuildView<'_>) -> Vec<FieldPack> {
+fn field_packs(
+    view: &MatchView<'_>,
+    phase: &BuildView<'_>,
+    after: Option<&PlayerState>,
+) -> Vec<FieldPack> {
     let planning = planning_state(view);
     let state = planning.as_ref().unwrap_or(view.state);
-    let mut slots: Vec<Slot> = state.players.iter().map(|player| player.slot).collect();
-    slots.sort_by_key(|&slot| (slot != view.local_slot, slot));
-    let mut packs = Vec::new();
-    for slot in slots {
-        let Some(player) = state.player(slot) else {
-            continue;
-        };
-        packs.extend(player.packs.iter().map(|placed| FieldPack {
-            id: PackId(placed.first_unit_id.0),
-            owner: slot,
-            kind: placed.kind,
-            centre: placed.centre,
-            rotated: placed.rotated,
-            round: placed.round,
-            this_round: false,
-            level: placed.level,
-            xp: placed.xp,
-        }));
-        if slot == view.local_slot {
-            packs.extend(phase.plan.packs.iter().filter_map(|planned| {
-                Some(FieldPack {
-                    id: PackId(planned.first_unit_id.0),
-                    owner: slot,
-                    kind: UnitKind::from_number(planned.kind)?,
-                    centre: planned.centre,
-                    rotated: planned.rotated,
-                    round: phase.round,
-                    this_round: true,
-                    level: 1,
-                    xp: 0,
-                })
-            }));
+    let mut players: Vec<&PlayerState> = state
+        .players
+        .iter()
+        .filter(|player| player.slot != view.local_slot)
+        .collect();
+    players.sort_by_key(|player| player.slot);
+    let plan = phase.plan;
+    let own = |placed: &PlacedPack| {
+        let id = placed.first_unit_id;
+        if plan.packs.iter().any(|bought| bought.first_unit_id == id) {
+            Origin::Bought
+        } else if plan.drops.iter().any(|drop| drop.pack.first_unit_id == id) {
+            Origin::Dropped
+        } else {
+            Origin::Earlier
         }
-    }
-    packs
+    };
+    after
+        .into_iter()
+        .chain(players)
+        .flat_map(|player| {
+            player.packs.iter().map(|placed| FieldPack {
+                id: PackId(placed.first_unit_id.0),
+                owner: player.slot,
+                kind: placed.kind,
+                centre: placed.centre,
+                rotated: placed.rotated,
+                origin: if player.slot == view.local_slot {
+                    own(placed)
+                } else {
+                    Origin::Earlier
+                },
+                level: placed.level,
+                xp: placed.xp,
+                paid: placed.paid,
+            })
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -691,7 +801,7 @@ impl State {
         // drag or a grab, which ends when no pack is left in it (section
         // 10.5, "Grabbing"; A123).
         if let Some(field::Drag::Packs { packs, .. }) = &mut self.drag {
-            packs.retain(|&id| build.pack(id).is_some_and(|pack| pack.this_round));
+            packs.retain(|&id| build.pack(id).is_some_and(|pack| build.can_move(pack)));
             if packs.is_empty() {
                 self.drag = None;
             }
@@ -827,11 +937,13 @@ impl State {
         if packs.is_empty() {
             return;
         }
-        if self.edit(out, build, DraftEdit::Rotate { packs }).is_err() {
-            self.notice = Some(Notice {
-                words: text(&texts::NO_ROOM_TO_TURN).to_string(),
-                since_ms: self.now_ms,
-            });
+        let turned = self.edit(out, build, DraftEdit::Rotate { packs });
+        if let Err(refusal) = turned {
+            if refusal == EditRefusal::NoMoveLeft {
+                self.say(refusal, build.packs_most(), self.now_ms);
+            } else {
+                self.say_words(text(&texts::NO_ROOM_TO_TURN).to_string(), self.now_ms);
+            }
         } else if matches!(self.drag, Some(field::Drag::Packs { .. })) {
             coach::note(ctx, coach::Deed::TurnPack);
         }
@@ -852,12 +964,12 @@ impl State {
     /// want of room for Bulk Order's copy of another pack (R20.17), it says
     /// so.
     fn sell(&mut self, build: &Build<'_>, out: &mut UiOutput) {
-        let packs = build.movable(&self.selection);
+        let packs = build.refundable(&self.selection);
         if packs.is_empty() {
             return;
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::Refund { packs }) {
-            self.say(refusal, build.state().rules.packs_per_round, self.now_ms);
+            self.say(refusal, build.packs_most(), self.now_ms);
         }
     }
 
@@ -951,13 +1063,13 @@ impl State {
             return;
         }
         if let Err(refusal) = build.can_buy(kind) {
-            self.say(refusal, build.state().rules.packs_per_round, now_ms);
+            self.say(refusal, build.packs_most(), now_ms);
             return;
         }
         let before: Vec<PackId> = build
             .packs
             .iter()
-            .filter(|pack| pack.this_round)
+            .filter(|pack| pack.this_round())
             .map(|pack| pack.id)
             .collect();
         match self.edit(out, build, DraftEdit::Buy { kind }) {
@@ -965,7 +1077,7 @@ impl State {
                 self.drag = None;
                 self.awaiting_new_pack = Some(before);
             }
-            Err(refusal) => self.say(refusal, build.state().rules.packs_per_round, now_ms),
+            Err(refusal) => self.say(refusal, build.packs_most(), now_ms),
         }
     }
 
@@ -979,7 +1091,7 @@ impl State {
             return;
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::BuyLevel { pack }) {
-            self.say(refusal, build.state().rules.packs_per_round, now_ms);
+            self.say(refusal, build.packs_most(), now_ms);
         }
     }
 
@@ -1001,7 +1113,7 @@ impl State {
             return;
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::BuyTech { kind, tech }) {
-            self.say(refusal, build.state().rules.packs_per_round, now_ms);
+            self.say(refusal, build.packs_most(), now_ms);
         }
     }
 }
@@ -1097,6 +1209,8 @@ fn refusal_words(refusal: EditRefusal, packs_most: u32) -> Option<String> {
         EditRefusal::NotEnoughGold => text(&texts::NOT_ENOUGH_GOLD).to_string(),
         EditRefusal::PackLimit => fill(&texts::PACK_LIMIT, &[(NUMBER, &packs_most.to_string())]),
         EditRefusal::NoRoom => text(&texts::NO_ROOM).to_string(),
+        EditRefusal::NoSellLeft => text(&texts::NO_SELL_LEFT).to_string(),
+        EditRefusal::NoMoveLeft => text(&texts::NO_MOVE_LEFT).to_string(),
         EditRefusal::Level(_) => text(&texts::NOT_ENOUGH_XP).to_string(),
         _ => return None,
     };

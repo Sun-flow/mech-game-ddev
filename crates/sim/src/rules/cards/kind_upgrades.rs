@@ -10,7 +10,7 @@ use crate::rules::{MatchState, PlayerState};
 
 /// R17.6, R20.18: the level at which a pack of `kind` that `player` buys is
 /// placed: 1, or 2 with Elite held for the kind.
-pub(in crate::rules) fn bought_level(player: &PlayerState, kind: UnitKind) -> u32 {
+pub fn bought_level(player: &PlayerState, kind: UnitKind) -> u32 {
     if player.holds_for(Card::Elite, kind) {
         ELITE_LEVEL
     } else {

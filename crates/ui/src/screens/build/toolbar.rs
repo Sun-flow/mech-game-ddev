@@ -31,7 +31,7 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
     let round = fill(&texts::ROUND, &[(NUMBER, &build.phase.round.to_string())]);
     let timer = build.phase.timer_left_ms.map(u64::from);
     let gold = thousands(build.gold().into());
-    let packs_most = build.state().rules.packs_per_round.to_string();
+    let packs_most = build.packs_most().to_string();
     let packs = fill(
         &texts::PACK_COUNT,
         &[
@@ -150,17 +150,14 @@ pub(super) fn show(
 
     let planning = build.planning();
     let movable = build.movable(&state.selection);
-    let rotatable = !movable.is_empty()
-        && build
-            .check(&DraftEdit::Rotate {
-                packs: movable.clone(),
-            })
-            .is_ok();
+    let rotatable =
+        !movable.is_empty() && build.check(&DraftEdit::Rotate { packs: movable }).is_ok();
     // A refund of own packs of this round is refused only when a free copy it
     // brings has no room (R8.25, R20.17): the press then says so.
-    let sellable = !movable.is_empty()
+    let refundable = build.refundable(&state.selection);
+    let sellable = !refundable.is_empty()
         && matches!(
-            build.check(&DraftEdit::Refund { packs: movable }),
+            build.check(&DraftEdit::Refund { packs: refundable }),
             Ok(()) | Err(EditRefusal::NoRoom)
         );
 

@@ -46,6 +46,7 @@ pub use deployment::sells_per_round;
 pub use drops::GivenDrop;
 pub use drops::drops_given;
 pub use economy::grant_card_gold;
+pub use kind_upgrades::bought_level;
 pub use offer::deal_offer;
 pub use offer::draw_offer;
 pub use offer::has_offer;
