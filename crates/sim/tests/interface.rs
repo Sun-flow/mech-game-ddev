@@ -74,8 +74,15 @@ fn techs_are_numbered_as_in_section_12_3() {
         (Tech::WideCanisters, 38),
         (Tech::LingeringGround, 39),
         (Tech::ChaffBay, 40),
+        (Tech::FinalStand, 41),
+        (Tech::Undying, 42),
+        (Tech::Retribution, 43),
+        (Tech::Elusive, 44),
+        (Tech::ToxicSkin, 45),
+        (Tech::BulkUp, 46),
+        (Tech::Regeneration, 47),
     ];
-    assert_eq!(Tech::COUNT, 40);
+    assert_eq!(Tech::COUNT, 47);
     assert_eq!(table.len(), Tech::COUNT);
     for (index, (tech, number)) in table.into_iter().enumerate() {
         assert_eq!(tech as u8, number, "{tech:?}");
@@ -154,6 +161,13 @@ fn techs_have_the_identifiers_of_section_12_3() {
         "wide_canisters",
         "lingering_ground",
         "chaff_bay",
+        "final_stand",
+        "undying",
+        "retribution",
+        "elusive",
+        "toxic_skin",
+        "bulk_up",
+        "regeneration",
     ];
     assert_eq!(Tech::IDENTIFIERS, identifiers);
     assert_eq!(
