@@ -45,8 +45,8 @@ fn planned_deep(kind: UnitKind, counter: u32, x: i32, y: i32) -> sim::PlannedPac
 fn r19_18_hard_buys_the_first_kind_of_the_order_into_its_row() {
     // Round 1, 300 gold, nothing to read: every kind scores 6 (its need),
     // so the dearest kinds come first, Artillery before Shields (section
-    // 12.1). Artillery stands at its range plus 10: depth 410, x = 1,130, at the anchor
-    // 1,260.
+    // 12.1). Artillery stands at its range plus 10: depth 410, x = 1,130,
+    // at the anchor 1,260.
     let plan = hard(&duel(1, 300), 1);
     assert_eq!(
         plan,
@@ -444,7 +444,7 @@ fn zone_with_one_hole() -> Vec<PlacedPack> {
 #[test]
 fn r19_14_when_no_row_has_a_clear_place_r19_12_places_the_pack() {
     // The hole touches its neighbours, so no position in it is clear, and
-    // no row from depth 400 on has one. R19.12 then places the Sniper as
+    // no row from the Sniper's depth of 510 on has one. R19.12 then places the Sniper as
     // R8.34 does: twenty tries fail, and the scan finds (730, 10).
     for level in [AiLevel::Medium, AiLevel::Hard] {
         let mut state = duel(2, 100);
@@ -531,8 +531,8 @@ fn r19_19_hard_does_not_save_without_a_pack_bought_in_the_round_before() {
     // The same board, but the Echoes are from round 1: Hard buys the best
     // it can afford, Seeders (-14 against the Echoes' -20). The anchor is
     // the AI's mass, 1,260, moved 150 towards the Artillery at 1,000:
-    // 1,110. Seeders stand at their range plus 10: depth 230, x = 950. 50 gold is left: no
-    // tech.
+    // 1,110. Seeders stand at their range plus 10: depth 230, x = 950. 50
+    // gold is left: no tech.
     let artillery = [theirs(UnitKind::Artillery, 1, 300, 1_000)];
     let plan = hard(&saving_board(250, 1, &artillery), 1);
     assert_eq!(

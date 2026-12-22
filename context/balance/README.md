@@ -26,7 +26,7 @@ The numbers themselves live in `SPECS.md` section 12; the reasoning behind the o
    The golden digests are not committed (`SPECS.md` 13.8, A144): CI compares the pull request's with `main`'s, and passes the difference because of that line.
    Every player carries every kind's stats in the battle state, so a change to one unit's number moves nearly every scenario, not only those that field it.
    `python3 context/golden_digests.py` compares with the merge base locally, in a few minutes.
-5a. Run `mech-harness balance matrix --seeds 2` again and change the AI's counter table with it, in `SPECS.md` section 12.16 by the bands written there and in `crates/sim/src/data/roles.rs` (R19.16); a new kind also needs its role in section 12.15.
+5a. Run `mech-harness balance matrix --seeds 2` again and change the AI's counter table with it, in `SPECS.md` section 12.16 by the bands written there and in `crates/sim/src/data/roles.rs` (R19.16); a new kind also needs its role in section 12.15, and a changed range changes the row depths section 12.15 writes out (R19.10).
 6. Run the test gate (`SPECS.md` 13.8; the command is in [setup.md](../setup.md), "Commands").
    `mech-harness play` runs (13.5) with fixed seeds may be added as evidence.
 7. Add a row of Type Changed, Area Balance, to the branch's file in `patch-notes/` at the repository root.

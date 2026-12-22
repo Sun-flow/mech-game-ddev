@@ -244,8 +244,8 @@ pub(crate) fn row_places(field: &Field, anchor: i64, ha: i64) -> Vec<i64> {
 /// A pack's place: its centre and whether it is rotated.
 pub(crate) type Place = (Vec2, bool);
 
-/// R19.14: the place of a pack of `kind` in its row: wide, at its role's
-/// row depth, at the first clear place of [`row_places`]; if the row has
+/// R19.14: the place of a pack of `kind` in its row: wide, at its kind's
+/// row depth (R19.10), at the first clear place of [`row_places`]; if the row has
 /// none, 70 deeper, and again, while the box stays inside the zone. `None`
 /// when no row has a clear place.
 pub(crate) fn row_place(

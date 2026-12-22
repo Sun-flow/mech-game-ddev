@@ -48,6 +48,7 @@ She has not seen these numbers; they go to her with the pull request.
 - **A214.** In section 12.1 of `SPECS.md` the Dragoon's range is 120, the Echo's 200 and the Artillery's 400.
   The Artillery's minimum range stays 150, and the Range tech still adds 40 to the kinds that can buy it.
 - She gave numbers only: which line of an army the Echo stands in for the balance suites, and whether the AI still counts it as long-range (section 12.15), are not decided here and stay as they were.
+  The AI's part was decided the same day, by [A215](2026-12-22-ai-reads-ranges.md).
 
 ## Open questions
 
