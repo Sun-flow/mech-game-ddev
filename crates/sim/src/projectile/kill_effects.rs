@@ -9,9 +9,9 @@ use crate::state::{
     BattleEvent, BattleState, Death, EffectiveStats, TickFrame, Unit, confine_position,
 };
 
-/// The neighbour lookups of step 8. Scavenge adds units, which the grid does
-/// not hold until it is rebuilt, so the grid is rebuilt before the first
-/// lookup that follows a spawn.
+/// The neighbour lookups of step 8. Scavenge and Chaff Bay add units, which
+/// the grid does not hold until it is rebuilt, so the grid is rebuilt before
+/// the first lookup that follows a spawn.
 #[derive(Default)]
 struct Lookup {
     /// Whether units were added since the grid was last rebuilt.

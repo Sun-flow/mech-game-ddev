@@ -49,7 +49,7 @@ pub struct KindTally {
     pub gold: u32,
     /// Units at the start.
     pub units: u32,
-    /// Units spawned during the battle (Scavenge).
+    /// Units spawned during the battle (Scavenge, Chaff Bay).
     pub spawned: u32,
     /// HP removed from enemies, in whole HP (rounded down at the end).
     pub damage: i64,
