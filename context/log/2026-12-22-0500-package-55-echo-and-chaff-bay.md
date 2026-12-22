@@ -1,7 +1,7 @@
 # Package 55: the Echo as one unit, and Chaff Bay, the Sentinel's sixth tech
 
 - Date and who: 2026-12-22, an agent session for treemom; written by an agent at medium effort and read by a second, lower-tier model
-- PR and branch: the pull request of `claude/project-thread-w4t6ms`
+- PR and branch: [pull request 182](https://github.com/Sun-flow/mech-game-ddev/pull/182), `claude/project-thread-w4t6ms`
 - Input: `SPECS.md` 18.2, 18.3 and row 55 of 18.13, from treemom's answers to Q426 and Q427 ([decision note](../decisions/2026-12-21-playtest-3.md)), and her word in the project thread on 2026-12-22 to build packages 54 to 61.
 - Changed:
   - `SPECS.md`, in commits before the code: R18.2 and R18.3 moved into 6.5, 7.2, 8.7 (R8.10, a fourth kill effect), 8.8, 9.3, 10.15, 12.1 to 12.4, 12.7, 12.13, 13.5, 13.8 and 17.1; 12.16's counter table from the matrix run again.
