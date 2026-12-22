@@ -238,6 +238,20 @@ pub struct Unit {
     /// Rockets it has shot down in this battle (R8.7, A186); 0 for a kind
     /// that is not an Interceptor.
     pub intercepts: u16,
+    /// Remaining ticks of being intangible (R21.1).
+    pub intangible_ticks: u16,
+    /// Whether Final Stand has fired for it (R21.4).
+    pub final_stand_used: bool,
+    /// Whether it has fallen under Undying (R21.6).
+    pub undying_used: bool,
+    /// Remaining ticks of reviving (R21.6).
+    pub revive_ticks: u16,
+    /// Remaining ticks of doubled move speed (R21.6).
+    pub haste_ticks: u16,
+    /// Whether Bulk Up has fired for it (R21.10).
+    pub bulk_used: bool,
+    /// Remaining ticks of being bulked up (R21.10).
+    pub bulk_ticks: u16,
     /// Ticks until a Summoner summons its next Thrall (R21.14); 0 for a
     /// kind that is not a Summoner.
     pub summon_ticks: u16,
@@ -255,11 +269,51 @@ impl Unit {
         self.alive && self.barrier_hp > Fx::ZERO
     }
 
-    /// R17.20: whether the unit is frozen: its `frozen_ticks` is above 0. A
-    /// frozen unit neither moves by itself, attacks, launches nor
-    /// intercepts.
+    /// R17.20: whether the unit is frozen: its `frozen_ticks` is above 0, or
+    /// it is reviving, whatever its `frozen_ticks` (R21.6). A frozen unit
+    /// neither moves by itself, attacks, launches nor intercepts.
     pub fn is_frozen(&self) -> bool {
-        self.frozen_ticks > 0
+        self.frozen_ticks > 0 || self.is_reviving()
+    }
+
+    /// R21.6: whether the unit is reviving: it has fallen under Undying and
+    /// its `revive_ticks` is above 0. It is alive, frozen and intangible,
+    /// and its HP rises from 0.
+    pub fn is_reviving(&self) -> bool {
+        self.revive_ticks > 0
+    }
+
+    /// R21.1: whether the unit is intangible: its `intangible_ticks` is
+    /// above 0, or it is reviving. It cannot be targeted, shots and areas
+    /// pass it by, nothing damages it and no status reaches it. The rules
+    /// and the code that draws it both ask here.
+    pub fn is_intangible(&self) -> bool {
+        self.intangible_ticks > 0 || self.is_reviving()
+    }
+
+    /// R21.1: whether a rule that looks for "a living enemy" finds the unit:
+    /// it is alive and not intangible. Targeting, the list of attackers, a
+    /// projectile's collection and every area ask here.
+    pub fn can_be_reached(&self) -> bool {
+        self.alive && !self.is_intangible()
+    }
+
+    /// R21.10: whether the unit is bulked up: its `bulk_ticks` is above 0.
+    pub fn is_bulked_up(&self) -> bool {
+        self.bulk_ticks > 0
+    }
+
+    /// R8.8, as Toxin gives one: a stack of poison, at most 5, whose time
+    /// starts again, credited to the unit `by`. Toxin and Toxic Skin
+    /// (R21.9) both come here.
+    pub(crate) fn gain_poison_stack(&mut self, by: UnitId) {
+        let constants = rule_constants();
+        self.poison_stacks = self
+            .poison_stacks
+            .saturating_add(1)
+            .min(constants.poison_max_stacks);
+        self.poison_ticks = constants.poison_ticks;
+        self.poison_by = by;
     }
 
     /// R21.19: whether the unit is a spawn: a Thrall, or a copy of any
@@ -327,6 +381,13 @@ impl Unit {
             frost_ticks: 0,
             frozen_ticks: 0,
             intercepts: 0,
+            intangible_ticks: 0,
+            final_stand_used: false,
+            undying_used: false,
+            revive_ticks: 0,
+            haste_ticks: 0,
+            bulk_used: false,
+            bulk_ticks: 0,
             summon_ticks: if kind.summons() {
                 rule_constants().summon_ticks
             } else {

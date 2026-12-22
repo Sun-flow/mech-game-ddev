@@ -78,8 +78,8 @@ pub(crate) fn create_spawn(
 /// living spawns whose HP is above its new maximum HP is brought down to
 /// it. Every place that ends a unit's life calls this once.
 ///
-/// Meeting point with package 73: a unit that falls under Undying does not
-/// die, so that fall must not come here (R21.19, "still a living spawn").
+/// A unit that falls under Undying (R21.6) does not die and does not come
+/// here (R21.19, "still a living spawn").
 pub(crate) fn spawn_died(state: &mut BattleState, victim: UnitId) {
     let Some(dead) = state.unit(victim) else {
         return;

@@ -55,6 +55,7 @@ Any data, example or fixture must satisfy all of these.
     So has the Summoner's "summon", which is ranged and attacks nothing (R21.12).
     A kind with a minimum range has minimum range < attack range.
 11. **HP is between 0 and max HP.** A unit with 0 HP is not alive.
+    The exception is a reviving unit (`SPECS.md` R21.6): a Berserker that has fallen under Undying is alive with 0 HP while its HP rises again.
     A dead unit never acts.
 12. **Gold never goes negative.** Gold at the start of round n = unspent gold + the match's gold per round x n (200 x n to start; `SPECS.md` 4.4).
 13. **LP starts at the match's starting life points (3,000 to start) and only falls.** A player with LP at or below 0 is out; the match ends when one team remains.

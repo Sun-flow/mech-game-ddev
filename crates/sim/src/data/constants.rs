@@ -160,6 +160,37 @@ pub struct RuleConstants {
     pub ground_frost_ticks: u16,
     /// Freezing ground: how long a unit stays frozen: 22 ticks (R17.20).
     pub ground_frozen_ticks: u16,
+    /// Final Stand fires at or below this fraction of maximum HP: 3/10
+    /// (R21.4).
+    pub final_stand_below: Ratio,
+    /// Final Stand: how long the unit is intangible: 60 ticks.
+    pub final_stand_ticks: u16,
+    /// Undying: how long the unit revives: 60 ticks (R21.6).
+    pub undying_revive_ticks: u16,
+    /// Undying: the fraction of maximum HP it returns with: 3/10.
+    pub undying_hp: Ratio,
+    /// Undying: how long its haste lasts after it has returned: 180 ticks.
+    pub undying_haste_ticks: u16,
+    /// Undying: the move speed multiplier of its haste: 2/1.
+    pub undying_haste_speed: Ratio,
+    /// Retribution: the chance out of 16,777,216 of a counterattack:
+    /// 5,033,165, which is 30% (R21.5, R6.25).
+    pub retribution_chance: u32,
+    /// Toxic Skin: the chance out of 16,777,216 that a unit that strikes
+    /// the Bruiser gains a stack of poison: 8,388,608, which is 50%
+    /// (R21.9).
+    pub toxic_skin_chance: u32,
+    /// Bulk Up fires at or below this fraction of maximum HP: 1/2 (R21.10).
+    pub bulk_up_below: Ratio,
+    /// Bulk Up: how long it lasts: 300 ticks.
+    pub bulk_up_ticks: u16,
+    /// Bulk Up: the fraction of each amount the unit takes: 7/10.
+    pub bulk_up_taken: Ratio,
+    /// Bulk Up: the damage added to each attack: 30.
+    pub bulk_up_damage: Fx,
+    /// Bulk Up: the HP gained each time, when its time left is a multiple
+    /// of `status_damage_ticks`: 10.
+    pub bulk_up_heal: Fx,
     /// Death Throes: the damage: 250 (R8.10).
     pub death_throes_damage: Fx,
     /// Death Throes: the radius: 60.
@@ -273,6 +304,19 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     ground_fire_damage: Fx::from_int(20),
     ground_frost_ticks: 45,
     ground_frozen_ticks: 22,
+    final_stand_below: ratio(3, 10),
+    final_stand_ticks: 60,
+    undying_revive_ticks: 60,
+    undying_hp: ratio(3, 10),
+    undying_haste_ticks: 180,
+    undying_haste_speed: ratio(2, 1),
+    retribution_chance: 5_033_165,
+    toxic_skin_chance: 8_388_608,
+    bulk_up_below: ratio(1, 2),
+    bulk_up_ticks: 300,
+    bulk_up_taken: ratio(7, 10),
+    bulk_up_damage: Fx::from_int(30),
+    bulk_up_heal: Fx::from_int(10),
     death_throes_damage: Fx::from_int(250),
     death_throes_radius: Fx::from_int(60),
     expendable_radius: Fx::from_int(40),
@@ -399,6 +443,20 @@ mod tests {
         assert_eq!(constants.ground_fire_damage, Fx::from_int(20));
         assert_eq!(constants.ground_frost_ticks, 45);
         assert_eq!(constants.ground_frozen_ticks, 22);
+        // Section 21: Final Stand, Undying, Retribution, Toxic Skin, Bulk Up.
+        assert_eq!(constants.final_stand_below, ratio(3, 10));
+        assert_eq!(constants.final_stand_ticks, 60);
+        assert_eq!(constants.undying_revive_ticks, 60);
+        assert_eq!(constants.undying_hp, ratio(3, 10));
+        assert_eq!(constants.undying_haste_ticks, 180);
+        assert_eq!(constants.undying_haste_speed, ratio(2, 1));
+        assert_eq!(constants.retribution_chance, 5_033_165);
+        assert_eq!(constants.toxic_skin_chance, 8_388_608);
+        assert_eq!(constants.bulk_up_below, ratio(1, 2));
+        assert_eq!(constants.bulk_up_ticks, 300);
+        assert_eq!(constants.bulk_up_taken, ratio(7, 10));
+        assert_eq!(constants.bulk_up_damage, Fx::from_int(30));
+        assert_eq!(constants.bulk_up_heal, Fx::from_int(10));
         assert_eq!(constants.death_throes_damage, Fx::from_int(250));
         assert_eq!(constants.death_throes_radius, Fx::from_int(60));
         assert_eq!(constants.expendable_radius, Fx::from_int(40));

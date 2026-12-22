@@ -5,7 +5,7 @@
 //! with n.
 
 use super::spawns::{NewSpawn, create_spawn};
-use crate::attack::{Blow, deal_damage, make_attacks};
+use crate::attack::{Blow, count_down_timers, deal_damage, make_attacks};
 use crate::data::{Tech, UnitKind};
 use crate::num::{Fx, UnitId};
 use crate::projectile::process_kill_effects;
@@ -488,4 +488,68 @@ fn r21_19_chaff_bay_counts_a_linked_copys_maximum_hp() {
         assert_eq!(state.spawn_count[0], 12 + u32::try_from(chaff).unwrap());
         assert!(state.units.is_sorted_by_key(|unit| unit.id));
     }
+}
+
+// ---- Where the link meets the techs of package 73 ----
+
+/// R21.19: "A Berserker copy that falls under Undying is still a living
+/// spawn": the fall leaves the count and the others' HP as they are, its HP
+/// rises to 3/10 of its linked maximum, and its death lowers the count.
+#[test]
+fn r21_19_a_copy_that_falls_under_undying_is_still_a_living_spawn() {
+    let mut state = linked();
+    give_techs(&mut state, 0, UnitKind::Berserker, &[Tech::Undying]);
+    let berserker = THRALL + 4;
+    state.units.insert(
+        5,
+        Unit {
+            copied: true,
+            ..unit(berserker, UnitKind::Berserker, point(600, 400))
+        },
+    );
+    count_spawns(&mut state);
+    state.spawn_count[0] = 5;
+    assert_eq!(state.spawns[0], 5);
+    let linked_hp = state.stats_of(&of(&state, THRALL)).max_hp;
+    state.unit_mut(UnitId(THRALL)).unwrap().hp = linked_hp;
+    let max_hp = state.stats_of(&of(&state, berserker)).max_hp;
+    let base = effective_stats(UnitKind::Berserker, &[Tech::Undying]).max_hp;
+    assert_eq!(max_hp, base.ratio(24, 20));
+
+    let blow = Blow::new(UnitId(berserker), UnitId(FOE), whole(100_000), true);
+    let mut frame = frame_of(&state);
+    deal_damage(&mut state, &mut frame, blow);
+    assert!(of(&state, berserker).alive);
+    assert!(of(&state, berserker).is_reviving());
+    assert_eq!(state.spawns[0], 5);
+    assert_eq!(of(&state, THRALL).hp, linked_hp);
+
+    for _ in 0..60 {
+        let mut frame = frame_of(&state);
+        count_down_timers(&mut state, &mut frame);
+    }
+    assert!(!of(&state, berserker).is_reviving());
+    assert_eq!(of(&state, berserker).hp, max_hp.ratio(3, 10));
+
+    kill(&mut state, berserker);
+    assert_eq!(state.spawns[0], 4);
+    let now = state.stats_of(&of(&state, THRALL)).max_hp;
+    assert!(now < linked_hp);
+    assert_eq!(of(&state, THRALL).hp, now);
+}
+
+/// R21.19 and R17.21: a Thrall that dies by a blow without credit, as the
+/// fire of its own side's ground deals it, lowers the count too.
+#[test]
+fn r21_19_a_death_without_credit_lowers_the_count() {
+    let mut state = linked();
+    let mut frame = frame_of(&state);
+    let fire = Blow {
+        credited: false,
+        ..Blow::new(UnitId(THRALL), UnitId(SUMMONER), whole(100_000), true)
+    };
+    deal_damage(&mut state, &mut frame, fire);
+    assert!(!of(&state, THRALL).alive);
+    assert_eq!(state.spawns[0], 3);
+    assert_eq!(of(&state, SUMMONER).kills, 0);
 }

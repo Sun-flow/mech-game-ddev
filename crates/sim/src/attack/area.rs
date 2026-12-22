@@ -19,7 +19,7 @@ pub(crate) struct Area {
 /// inside), then `hit` is called with the ID of every unit of another team
 /// that the grid holds within the radius and that is alive when the effect
 /// starts, in ID order, except `spared` (the unit a hit has already
-/// damaged). `found` is working memory, kept by the caller so that it is
+/// damaged) and any unit that is intangible when its turn comes (R21.1). `found` is working memory, kept by the caller so that it is
 /// reused.
 ///
 /// The splash of a melee blow and of a projectile, Flak Burst, a delayed
@@ -42,7 +42,7 @@ pub(crate) fn hit_enemies_around(
         .units_within(state, area.centre, area.radius, found);
     for &index in found.iter() {
         let unit = &state.units[index];
-        if unit.team == area.team || Some(unit.id) == spared {
+        if unit.team == area.team || Some(unit.id) == spared || unit.is_intangible() {
             continue;
         }
         let victim = unit.id;

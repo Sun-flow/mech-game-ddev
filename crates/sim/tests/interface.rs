@@ -83,13 +83,20 @@ fn techs_are_numbered_as_in_section_12_3() {
         (Tech::WideCanisters, 38),
         (Tech::LingeringGround, 39),
         (Tech::ChaffBay, 40),
+        (Tech::FinalStand, 41),
+        (Tech::Undying, 42),
+        (Tech::Retribution, 43),
+        (Tech::Elusive, 44),
+        (Tech::ToxicSkin, 45),
+        (Tech::BulkUp, 46),
+        (Tech::Regeneration, 47),
         (Tech::RangedSpawns, 48),
         (Tech::SoulLink, 52),
     ];
-    // 42 techs; the numbers run to 52, and 41 to 47 and 49 to 51 are kept
+    // 49 techs; the numbers run to 52, and 49 to 51 are kept
     // for techs that are not built yet (section 12.3).
     assert_eq!(Tech::COUNT, 52);
-    assert_eq!(table.len(), 42);
+    assert_eq!(table.len(), 49);
     for (tech, number) in table {
         assert_eq!(tech as u8, number, "{tech:?}");
         assert_eq!(
@@ -103,7 +110,7 @@ fn techs_are_numbered_as_in_section_12_3() {
     let kept = Tech::ALL.iter().filter(|tech| tech.is_reserved());
     assert_eq!(
         kept.map(|tech| *tech as u8).collect::<Vec<_>>(),
-        [41, 42, 43, 44, 45, 46, 47, 49, 50, 51]
+        [49, 50, 51]
     );
 }
 
@@ -180,13 +187,13 @@ fn techs_have_the_identifiers_of_section_12_3() {
         "wide_canisters",
         "lingering_ground",
         "chaff_bay",
-        "reserved_41",
-        "reserved_42",
-        "reserved_43",
-        "reserved_44",
-        "reserved_45",
-        "reserved_46",
-        "reserved_47",
+        "final_stand",
+        "undying",
+        "retribution",
+        "elusive",
+        "toxic_skin",
+        "bulk_up",
+        "regeneration",
         "ranged_spawns",
         "reserved_49",
         "reserved_50",

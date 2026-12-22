@@ -8,8 +8,8 @@ use crate::num::{Fx, Ratio};
 /// the state. It is
 /// the enum's value: `tech as u8`.
 ///
-/// Section 12.3 keeps the numbers 41 to 47 and 49 to 51 for techs of section
-/// 21 that their packages have not added: each is a `Reserved` item here,
+/// Section 12.3 keeps the numbers 49 to 51 for techs of section 21 that
+/// package 77 adds: each is a `Reserved` item here,
 /// which no kind can buy ([`Tech::is_reserved`]), so that the numbers after
 /// them are the table's and the tech levels of the state have their 52
 /// places.
@@ -96,20 +96,20 @@ pub enum Tech {
     LingeringGround = 39,
     /// Tech 40, `chaff_bay` (A194).
     ChaffBay = 40,
-    /// Number 41, kept for a tech of section 21 (section 12.3).
-    Reserved41 = 41,
-    /// Number 42, kept for a tech of section 21 (section 12.3).
-    Reserved42 = 42,
-    /// Number 43, kept for a tech of section 21 (section 12.3).
-    Reserved43 = 43,
-    /// Number 44, kept for a tech of section 21 (section 12.3).
-    Reserved44 = 44,
-    /// Number 45, kept for a tech of section 21 (section 12.3).
-    Reserved45 = 45,
-    /// Number 46, kept for a tech of section 21 (section 12.3).
-    Reserved46 = 46,
-    /// Number 47, kept for a tech of section 21 (section 12.3).
-    Reserved47 = 47,
+    /// Tech 41, `final_stand` (A216).
+    FinalStand = 41,
+    /// Tech 42, `undying` (A216).
+    Undying = 42,
+    /// Tech 43, `retribution` (A216).
+    Retribution = 43,
+    /// Tech 44, `elusive` (A216).
+    Elusive = 44,
+    /// Tech 45, `toxic_skin` (A216).
+    ToxicSkin = 45,
+    /// Tech 46, `bulk_up` (A216).
+    BulkUp = 46,
+    /// Tech 47, `regeneration` (A216).
+    Regeneration = 47,
     /// Tech 48, `ranged_spawns` (A216).
     RangedSpawns = 48,
     /// Number 49, kept for a tech of section 21 (section 12.3).
@@ -170,13 +170,13 @@ impl Tech {
         Tech::WideCanisters,
         Tech::LingeringGround,
         Tech::ChaffBay,
-        Tech::Reserved41,
-        Tech::Reserved42,
-        Tech::Reserved43,
-        Tech::Reserved44,
-        Tech::Reserved45,
-        Tech::Reserved46,
-        Tech::Reserved47,
+        Tech::FinalStand,
+        Tech::Undying,
+        Tech::Retribution,
+        Tech::Elusive,
+        Tech::ToxicSkin,
+        Tech::BulkUp,
+        Tech::Regeneration,
         Tech::RangedSpawns,
         Tech::Reserved49,
         Tech::Reserved50,
@@ -229,13 +229,13 @@ impl Tech {
         "wide_canisters",
         "lingering_ground",
         "chaff_bay",
-        "reserved_41",
-        "reserved_42",
-        "reserved_43",
-        "reserved_44",
-        "reserved_45",
-        "reserved_46",
-        "reserved_47",
+        "final_stand",
+        "undying",
+        "retribution",
+        "elusive",
+        "toxic_skin",
+        "bulk_up",
+        "regeneration",
         "ranged_spawns",
         "reserved_49",
         "reserved_50",
@@ -753,13 +753,60 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
         stat_changes: &[],
         kind_changes: &[],
     },
-    reserved(Tech::Reserved41),
-    reserved(Tech::Reserved42),
-    reserved(Tech::Reserved43),
-    reserved(Tech::Reserved44),
-    reserved(Tech::Reserved45),
-    reserved(Tech::Reserved46),
-    reserved(Tech::Reserved47),
+    TechRow {
+        tech: Tech::FinalStand,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Berserker],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Undying,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Berserker],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Retribution,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Berserker],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Elusive,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Scout],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::ToxicSkin,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Bruiser],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::BulkUp,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Bruiser],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Regeneration,
+        tech_type: TechType::Behaviour,
+        applies_to: &[
+            UnitKind::Sentinel,
+            UnitKind::Bruiser,
+            UnitKind::Dragoon,
+            UnitKind::Seeder,
+        ],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
     // R21.15: bought for the Summoner, it changes the Thrall's row and
     // nothing of the Summoner's.
     TechRow {
@@ -1060,6 +1107,18 @@ mod tests {
             ),
             expected_row(Tech::LingeringGround, Behaviour, &[Seeder], vec![]),
             expected_row(Tech::ChaffBay, Behaviour, &[Sentinel], vec![]),
+            expected_row(Tech::FinalStand, Behaviour, &[Berserker], vec![]),
+            expected_row(Tech::Undying, Behaviour, &[Berserker], vec![]),
+            expected_row(Tech::Retribution, Behaviour, &[Berserker], vec![]),
+            expected_row(Tech::Elusive, Behaviour, &[Scout], vec![]),
+            expected_row(Tech::ToxicSkin, Behaviour, &[Bruiser], vec![]),
+            expected_row(Tech::BulkUp, Behaviour, &[Bruiser], vec![]),
+            expected_row(
+                Tech::Regeneration,
+                Behaviour,
+                &[Bruiser, Sentinel, Dragoon, Seeder],
+                vec![],
+            ),
         ]
     }
 
@@ -1069,12 +1128,12 @@ mod tests {
         sorted
     }
 
-    /// The rows of techs 1 to 40. Techs 48 and 52 and the numbers section
+    /// The rows of techs 1 to 47. Techs 48 and 52 and the numbers section
     /// 12.3 keeps are in `summon/data_tests.rs`.
     #[test]
-    fn the_first_40_rows_are_numbered_one_to_forty() {
+    fn the_first_47_rows_are_numbered_one_to_forty_seven() {
         let rows = section_12_3();
-        assert_eq!(rows.len(), 40);
+        assert_eq!(rows.len(), 47);
         for (index, expected) in rows.iter().enumerate() {
             assert_eq!(usize::from(expected.tech as u8), index + 1);
             assert_eq!(tech_row(expected.tech).tech, expected.tech);
@@ -1197,6 +1256,7 @@ mod tests {
                     Tech::Barrier,
                     Tech::TauntAura,
                     Tech::ChaffBay,
+                    Tech::Regeneration,
                 ],
             ),
             (
@@ -1218,6 +1278,7 @@ mod tests {
                     Tech::ArmourBoost,
                     Tech::HardenedFrame,
                     Tech::Evasion,
+                    Tech::Elusive,
                 ],
             ),
             (
@@ -1229,6 +1290,9 @@ mod tests {
                     Tech::HighCaliber,
                     Tech::Cleave,
                     Tech::Charge,
+                    Tech::ToxicSkin,
+                    Tech::BulkUp,
+                    Tech::Regeneration,
                 ],
             ),
             (
@@ -1279,6 +1343,7 @@ mod tests {
                     Tech::Overdrive,
                     Tech::HighCaliber,
                     Tech::Fortify,
+                    Tech::Regeneration,
                 ],
             ),
             (
@@ -1290,6 +1355,9 @@ mod tests {
                     Tech::Lifesteal,
                     Tech::Unstoppable,
                     Tech::DeathThroes,
+                    Tech::FinalStand,
+                    Tech::Undying,
+                    Tech::Retribution,
                 ],
             ),
             (
@@ -1335,6 +1403,7 @@ mod tests {
                     Tech::TwinLaunch,
                     Tech::WideCanisters,
                     Tech::LingeringGround,
+                    Tech::Regeneration,
                 ],
             ),
             (
@@ -1348,7 +1417,7 @@ mod tests {
                 ],
             ),
         ];
-        let counts = [6, 6, 7, 4, 6, 6, 6, 4, 4, 5, 6, 5, 6, 6, 8, 5];
+        let counts = [6, 7, 7, 5, 9, 6, 6, 4, 4, 6, 9, 5, 6, 6, 9, 5];
         for ((kind, techs), count) in expected.into_iter().zip(counts) {
             assert_eq!(techs.len(), count, "{kind:?} literal count");
             assert_eq!(techs_for(kind), techs.as_slice(), "{kind:?}");
@@ -1381,6 +1450,13 @@ mod tests {
         assert_eq!(Tech::from_number(38), Some(Tech::WideCanisters));
         assert_eq!(Tech::from_number(39), Some(Tech::LingeringGround));
         assert_eq!(Tech::from_number(40), Some(Tech::ChaffBay));
+        assert_eq!(Tech::from_number(41), Some(Tech::FinalStand));
+        assert_eq!(Tech::from_number(42), Some(Tech::Undying));
+        assert_eq!(Tech::from_number(43), Some(Tech::Retribution));
+        assert_eq!(Tech::from_number(44), Some(Tech::Elusive));
+        assert_eq!(Tech::from_number(45), Some(Tech::ToxicSkin));
+        assert_eq!(Tech::from_number(46), Some(Tech::BulkUp));
+        assert_eq!(Tech::from_number(47), Some(Tech::Regeneration));
         assert_eq!(Tech::from_number(48), Some(Tech::RangedSpawns));
         assert_eq!(Tech::from_number(52), Some(Tech::SoulLink));
         assert_eq!(Tech::from_number(53), None);

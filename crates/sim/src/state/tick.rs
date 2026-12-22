@@ -75,6 +75,9 @@ pub struct Death {
     /// Whether Death Throes killed it: such a death starts no Death Throes
     /// of its own and no Scavenge (R8.10).
     pub by_death_throes: bool,
+    /// Whether it is a fall under Undying (R21.6): the victim is alive and
+    /// reviving, and step 8 handles the entry as a death all the same.
+    pub fall: bool,
 }
 
 /// The working memory of one tick: what its steps hand to each other and to
@@ -101,6 +104,10 @@ pub struct TickFrame {
     /// grounds it stands on do to it in step 4 of this tick; empty when no
     /// ground lies. Step 4 fills it before its first unit.
     pub(crate) on_ground: Vec<crate::ground::OnGround>,
+    /// R21.5: the pending counters, pairs (Berserker, attacker) in the
+    /// order the Berserkers were struck. Steps 5, 6 and 7 each go through
+    /// the list at their end and empty it.
+    pub(crate) counters: Vec<(UnitId, UnitId)>,
 }
 
 impl TickFrame {
@@ -111,6 +118,7 @@ impl TickFrame {
         self.deaths.clear();
         self.intercepted.clear();
         self.on_ground.clear();
+        self.counters.clear();
     }
 }
 
@@ -321,6 +329,7 @@ mod tests {
                 victim: UnitId(berserker),
                 killer: UnitId(2),
                 by_death_throes: false,
+                fall: false,
             }]
         );
     }
@@ -548,6 +557,7 @@ mod tests {
             victim: UnitId(1),
             killer: UnitId(2),
             by_death_throes: false,
+            fall: false,
         });
         frame.intercepted.push(UnitId(3));
         frame.reset();
@@ -562,6 +572,7 @@ mod tests {
             victim: UnitId(1),
             killer: UnitId(2),
             by_death_throes: true,
+            fall: false,
         });
         frame.intercepted.push(UnitId(3));
         // One side only: nothing the other steps do can add an event.

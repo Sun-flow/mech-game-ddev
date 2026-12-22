@@ -29,6 +29,7 @@ fn death(victim: u32, killer: u32) -> Death {
         victim: UnitId(victim),
         killer: UnitId(killer),
         by_death_throes: false,
+        fall: false,
     }
 }
 
@@ -327,6 +328,7 @@ fn r8_10_killed_in_step_8_by_a_berserkers_death_throes_it_leaves_5_living_chaff(
             death(FOE, SENTINEL),
             Death {
                 by_death_throes: true,
+                fall: false,
                 ..death(SENTINEL, FOE)
             },
         ]
@@ -441,6 +443,7 @@ fn r8_10_the_count_follows_the_maximum_hp_not_the_hp_left_or_the_killer() {
         death(SENTINEL, FOE),
         Death {
             by_death_throes: true,
+            fall: false,
             ..death(SENTINEL, FOE)
         },
         death(SENTINEL, 77),

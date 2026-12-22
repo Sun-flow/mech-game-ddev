@@ -1,12 +1,13 @@
 //! Tick step 6: attacks (SPECS.md rule R8.11).
 
 use super::{
-    Area, Blow, create_projectile, deal_damage, hit_enemies_around, pay_cooldown, shoot_instantly,
+    Area, Blow, create_projectile, deal_damage, hit_enemies_around, make_counters, pay_cooldown,
+    shoot_instantly,
 };
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::ground::{launch_canisters, units_to_pick_from};
-use crate::num::{Fx, closer_than, within};
+use crate::num::{Fx, UnitId, closer_than, within};
 use crate::state::{BattleEvent, BattleState, TickFrame, Unit};
 
 /// One entry of the attacker list of step 6.
@@ -24,7 +25,8 @@ struct Attacker {
 }
 
 /// Step 6, attacks: the list of attackers is fixed first, then each attacks:
-/// melee damage lands now, ranged attacks create projectiles (R8.11).
+/// melee damage lands now, ranged attacks create projectiles (R8.11). Then
+/// the pending counters are made (R21.5).
 pub(crate) fn make_attacks(state: &mut BattleState, frame: &mut TickFrame) {
     let mut nearby = Vec::new();
     let mut picks = Vec::new();
@@ -36,6 +38,7 @@ pub(crate) fn make_attacks(state: &mut BattleState, frame: &mut TickFrame) {
             attack(state, frame, attacker, &mut nearby);
         }
     }
+    make_counters(state, frame);
 }
 
 /// R8.11: the attackers of this tick, in ID order, fixed before the first
@@ -98,9 +101,13 @@ fn list_attackers(
 }
 
 /// R8.11: whether `unit` has a living target at a distance from its minimum
-/// range to its attack range, both included, and in its line of sight.
+/// range to its attack range, both included, and in its line of sight. An
+/// intangible target is no living target (R21.1).
 fn can_attack_its_target(state: &BattleState, unit: &Unit) -> bool {
-    let Some(target) = state.living_unit(unit.target) else {
+    let Some(target) = state
+        .unit(unit.target)
+        .filter(|target| target.can_be_reached())
+    else {
         return false;
     };
     let stats = state.stats_of(unit);
@@ -118,7 +125,9 @@ fn launch(state: &mut BattleState, frame: &mut TickFrame, attacker: Attacker, pi
     launch_canisters(state, frame, index, &picks[from..to]);
 }
 
-/// R8.11, sub-steps 1 to 4, for one attacker of the list, alive or not.
+/// R8.11, sub-steps 1 to 4, for one attacker of the list, alive or not; but
+/// a Berserker that has fallen since the list was made makes no attack, and
+/// its cooldown is not spent (R21.6).
 fn attack(
     state: &mut BattleState,
     frame: &mut TickFrame,
@@ -126,6 +135,9 @@ fn attack(
     nearby: &mut Vec<usize>,
 ) {
     let index = attacker.index;
+    if state.units[index].is_reviving() {
+        return;
+    }
     // 1. The cooldown, at the rate the unit has now.
     if attacker.pays_cooldown {
         pay_cooldown(state, index);
@@ -143,15 +155,15 @@ fn attack(
         return;
     };
     if state.projectile_of(&unit).is_none() {
-        // 3. If the target died earlier in this step, nothing further
-        // happens.
-        if target.alive {
-            melee_attack(state, frame, index, &target, damage, nearby);
+        // 3. If the target died earlier in this step, or became intangible
+        // (R21.1), nothing further happens.
+        if target.can_be_reached() {
+            melee_attack(state, frame, index, &target, damage, Blow::strike, nearby);
         }
     } else if unit.kind.shoots_instantly() {
-        // 4. An instant shot: if the target died earlier in this step,
-        // nothing further happens either.
-        if target.alive {
+        // 4. An instant shot: if the target died earlier in this step, or
+        // became intangible, nothing further happens either.
+        if target.can_be_reached() {
             shoot_instantly(state, frame, &unit, &target, damage);
         }
     } else {
@@ -162,7 +174,8 @@ fn attack(
 }
 
 /// R8.11, sub-step 2: the damage x of the attack of the unit at `index`: its
-/// damage stat, raised by Overwhelm or doubled by Charge, which this spends.
+/// damage stat, raised by Overwhelm and by Bulk Up (R21.10), then doubled by
+/// Charge, which this spends.
 fn attack_damage(
     state: &mut BattleState,
     frame: &TickFrame,
@@ -188,6 +201,11 @@ fn attack_damage(
         damage += constants.overwhelm_damage.ratio(others as i64, 1);
     }
 
+    // R21.10: before Charge doubles it.
+    if unit.is_bulked_up() {
+        damage += constants.bulk_up_damage;
+    }
+
     if unit.kind == UnitKind::Bruiser
         && state.unit_has_tech(&unit, Tech::Charge)
         && !unit.charge_used
@@ -199,20 +217,26 @@ fn attack_damage(
     damage
 }
 
+/// How a melee attack makes its blows: [`Blow::strike`] for an attack of
+/// step 6, [`Blow::new`] for a counterattack, which does not strike (R21.5).
+pub(super) type MakeBlow = fn(UnitId, UnitId, Fx, bool) -> Blow;
+
 /// R8.11, sub-step 3: the melee attack of the unit at `index` on its living
 /// target: the blow, the splash around the target's position, and Lifesteal.
-fn melee_attack(
+/// An attack of step 6 and a counterattack (R21.5) both come here.
+pub(super) fn melee_attack(
     state: &mut BattleState,
     frame: &mut TickFrame,
     index: usize,
     target: &Unit,
     damage: Fx,
+    make_blow: MakeBlow,
     nearby: &mut Vec<usize>,
 ) {
     let unit = state.units[index].clone();
     let stats = state.stats_of(&unit);
     // The blow on the target never ignores armour.
-    let blow = Blow::new(target.id, unit.id, damage, false);
+    let blow = make_blow(target.id, unit.id, damage, false);
     let mut removed = deal_damage(state, frame, blow);
 
     if stats.splash_radius > Fx::ZERO {
@@ -232,7 +256,7 @@ fn melee_attack(
             spared,
             nearby,
             |state, frame, victim| {
-                let blow = Blow::new(victim, unit.id, splash_damage, cleaves);
+                let blow = make_blow(victim, unit.id, splash_damage, cleaves);
                 removed += deal_damage(state, frame, blow);
             },
         );
@@ -570,11 +594,13 @@ mod tests {
                     victim: UnitId(FOE),
                     killer: UnitId(1),
                     by_death_throes: false,
+                    fall: false,
                 },
                 Death {
                     victim: UnitId(1),
                     killer: UnitId(FOE),
                     by_death_throes: false,
+                    fall: false,
                 },
             ]
         );

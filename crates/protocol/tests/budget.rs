@@ -1,5 +1,6 @@
 //! Budget 9 of SPECS.md section 9.3: "Any single message: 64 KiB (R7.2) ...
-//! the decoder's limit; a round plan is under 500 bytes".
+//! the decoder's limit; a round plan that buys no pack level is under 500
+//! bytes at 3 packs a round, and each further pack adds at most 16".
 //!
 //! The largest round plan the rules allow is built here from the data
 //! tables, accepted by the plan validation of R8.22, and encoded as section
@@ -19,8 +20,12 @@ use sim::{
     UnitKind, Vec2, WallLayoutId,
 };
 
-/// Section 9.3, budget 9: "a round plan is under 500 bytes".
+/// Section 9.3, budget 9: "a round plan that buys no pack level is under
+/// 500 bytes at 3 packs a round".
 const PLAN_LIMIT: usize = 500;
+
+/// Section 9.3, budget 9: "each further pack adds at most 16".
+const FURTHER_PACK: usize = 16;
 
 /// R6.19: the highest counter a unit of a bought pack may have.
 const LAST_COUNTER: u32 = 0x7F_FFFF;
@@ -104,10 +109,10 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
         validate_plan(&state, slot, &plan)
     );
 
-    // 90 pairs of a kind and a tech, 58 of them with three levels: the 206
+    // 100 pairs of a kind and a tech, 58 of them with three levels: the 216
     // purchases of section 9.3, the Summoner's five techs among them.
-    assert_eq!(plan.techs.len(), 90 + 2 * 58);
-    assert_eq!(plan.techs.len(), 206);
+    assert_eq!(plan.techs.len(), 100 + 2 * 58);
+    assert_eq!(plan.techs.len(), 216);
 
     // Nothing can be added to it: a fourth pack and one more level of a tech
     // are both refused, and the plan already holds every level of every tech
@@ -160,10 +165,10 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
 
     // Section 9.3: with the five packs a host can allow (section 4.4), the
     // largest plan is built, accepted and encoded as well. No plan of five
-    // packs and 206 techs is longer than 5 x 16 + 206 x 2 + 4 = 496 bytes,
+    // packs and 216 techs is longer than 5 x 16 + 216 x 2 + 4 = 516 bytes,
     // the three counts and the count of its `levels` included.
     let (state, slot, five) = largest_plan(5);
-    assert_eq!((five.packs.len(), five.techs.len()), (5, 206));
+    assert_eq!((five.packs.len(), five.techs.len()), (5, 216));
     assert!(
         validate_plan(&state, slot, &five).is_ok(),
         "the plan of five packs is legal: {:?}",
@@ -185,13 +190,13 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
         five_bytes.len()
     );
     let with_five_packs = 1 + 5 * (1 + 5 + 5 + 1 + 4) + 2 + five.techs.len() * 2 + 1;
-    assert_eq!(with_five_packs, 496);
+    assert_eq!(with_five_packs, 516);
     assert!(five_bytes.len() <= with_five_packs);
-    // This one is 491 bytes: two packs of 15 bytes more than the plan of
+    // This one is 511 bytes: two packs of 15 bytes more than the plan of
     // three above.
-    assert_eq!(five_bytes.len(), 491);
+    assert_eq!(five_bytes.len(), 511);
     assert_eq!(five_bytes.len(), bytes.len() + 2 * 15);
-    assert!(five_bytes.len() < PLAN_LIMIT);
+    assert!(five_bytes.len() < PLAN_LIMIT + 2 * FURTHER_PACK);
 
     // The message that carries it (section 7.2) is far inside the decoder's
     // limit.

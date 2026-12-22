@@ -42,7 +42,7 @@ fn plan(packs: &[PlannedPack], techs: &[PlannedTech]) -> RoundPlan {
 }
 
 /// The numbers section 12.3 keeps for techs it does not hold yet.
-const KEPT: [u8; 10] = [41, 42, 43, 44, 45, 46, 47, 49, 50, 51];
+const KEPT: [u8; 3] = [49, 50, 51];
 
 #[test]
 fn ac139_the_summoners_row_is_that_of_section_12_1() {
@@ -201,7 +201,7 @@ fn ac139_the_summoner_has_five_techs_and_the_thrall_none() {
     }
 }
 
-/// Section 12.3: the numbers 41 to 47 and 49 to 51 are kept: no kind can
+/// Section 12.3: the numbers 49 to 51 are kept: no kind can
 /// buy one, and every other number is a tech of the table.
 #[test]
 fn the_numbers_section_12_3_keeps_can_be_bought_for_no_kind() {
@@ -219,7 +219,7 @@ fn the_numbers_section_12_3_keeps_can_be_bought_for_no_kind() {
     }
     assert_eq!(
         Tech::ALL.iter().filter(|tech| !tech.is_reserved()).count(),
-        42
+        49
     );
     for (index, tech) in Tech::ALL.into_iter().enumerate() {
         assert_eq!(tech as usize, index + 1);
