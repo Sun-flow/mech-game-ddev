@@ -244,6 +244,7 @@ const LOBBY_KEYS: &[Key<LobbyTable>] = keys! {
     "packs_per_round" => packs_per_round, "# 2 to 5";
     "longest_battle_s" => longest_battle_s, "# 90, 120, 180";
     "starting_gold" => starting_gold, "# 0, 100, 200";
+    "cards" => cards, "# reinforcement cards (R20.1)";
 };
 
 /// One `[lobby.*]` table (section 12.11, A142): its name under `[lobby]`,

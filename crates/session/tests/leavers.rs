@@ -67,6 +67,15 @@ fn section_16_9_a_free_for_all_records_who_was_out_at_each_attempt() {
     // Slot 1 surrendered during attempt 0's battle of round 1.
     let nobody: &[u8] = &[];
     assert_eq!(out, [vec![nobody, &[1]], vec![&[1]]]);
+    // R20.4, section 16.9: `out_at_build` holds who was out when the
+    // round's build phase started, for whom no offer is worked out: nobody
+    // in round 1, slot 1 in round 2.
+    let at_build: Vec<&[u8]> = file
+        .rounds
+        .iter()
+        .map(|round| round.out_at_build.as_slice())
+        .collect();
+    assert_eq!(at_build, [nobody, &[1]]);
     assert!(file.rounds.iter().all(|round| round.pairs.is_empty()));
     assert_eq!(live.points, [200, 0, 0, 0]);
     assert_eq!(file.outcome, MatchOutcome::Won);
@@ -82,6 +91,7 @@ fn section_16_9_a_free_for_all_records_who_was_out_at_each_attempt() {
             let their_out: Vec<&Vec<u8>> = their_round.attempts.iter().map(|a| &a.out).collect();
             let our_out: Vec<&Vec<u8>> = round.attempts.iter().map(|a| &a.out).collect();
             assert_eq!(their_out, our_out);
+            assert_eq!(their_round.out_at_build, round.out_at_build);
         }
         assert_eq!(theirs.out_at_end, file.out_at_end);
     }

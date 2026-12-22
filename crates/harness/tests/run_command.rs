@@ -30,6 +30,7 @@ fn round_1(attempts: Vec<FileAttempt>) -> FileRound {
         ],
         pairs: Vec::new(),
         attempts,
+        out_at_build: Vec::new(),
     }
 }
 
@@ -143,6 +144,7 @@ fn section_13_5_a_later_round_is_built_from_the_earlier_rounds() {
             ],
             pairs: Vec::new(),
             attempts: vec![round_2_fight.attempt(0, AttemptStatus::Verified)],
+            out_at_build: Vec::new(),
         },
     ]);
     let path = write_match_file("run-two-rounds", &file);
@@ -175,6 +177,7 @@ fn section_13_5_an_invalid_plan_prints_a_forfeit_and_no_battle() {
         ],
         pairs: Vec::new(),
         attempts: Vec::new(),
+        out_at_build: Vec::new(),
     }]);
     // R17.13: with Starting gold at 0, round 1 has 200 gold.
     file.settings.starting_gold = 0;
@@ -199,6 +202,7 @@ fn section_13_5_an_invalid_plan_prints_a_forfeit_and_no_battle() {
         ],
         pairs: Vec::new(),
         attempts: Vec::new(),
+        out_at_build: Vec::new(),
     }]);
     file.outcome = MatchOutcome::Draw;
     file.reason = FileEndReason::BothInvalid;
@@ -393,6 +397,7 @@ fn section_13_3_rounds_out_of_order_print_what_was_replayed_then_the_sentence() 
         plans: Vec::new(),
         pairs: Vec::new(),
         attempts: Vec::new(),
+        out_at_build: Vec::new(),
     }]);
     let path = write_match_file("run-rounds-out-of-order", &file);
     for command in ["run", "verify"] {
@@ -420,6 +425,7 @@ fn section_13_3_rounds_out_of_order_print_what_was_replayed_then_the_sentence() 
             ],
             pairs: Vec::new(),
             attempts: Vec::new(),
+            out_at_build: Vec::new(),
         },
     ]);
     let path = write_match_file("run-round-3-after-round-1", &file);

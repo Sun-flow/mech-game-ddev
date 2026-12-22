@@ -294,6 +294,7 @@ fn rr8_1() -> Option<Vec<Scenario>> {
             packs,
             techs: Vec::new(),
             levels: Vec::new(),
+            ..RoundPlan::default()
         };
         apply_plan(&mut state, slot, &plan).ok()?;
         nonces.push((slot, Nonce([slot.0 + 1; 32])));

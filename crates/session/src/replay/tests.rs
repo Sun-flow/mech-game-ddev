@@ -92,6 +92,7 @@ fn plan_of(layout_id: LayoutId, slot: u8, sniper: bool) -> RoundPlan {
         packs,
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 
@@ -127,6 +128,7 @@ fn sniper_round(layout_id: LayoutId, slots: std::ops::Range<u8>) -> FileRound {
         plans,
         pairs: Vec::new(),
         attempts: vec![attempt(0, AttemptStatus::Verified)],
+        out_at_build: Vec::new(),
     }
 }
 
@@ -139,6 +141,7 @@ fn duel_round(attempts: Vec<FileAttempt>) -> FileRound {
             .collect(),
         pairs: Vec::new(),
         attempts,
+        out_at_build: Vec::new(),
     }
 }
 
@@ -155,6 +158,7 @@ fn robin_round(slots: std::ops::Range<u8>, pairs: Vec<FilePair>, out: Vec<u8>) -
             out,
             ..attempt(0, AttemptStatus::Verified)
         }],
+        out_at_build: Vec::new(),
     }
 }
 
@@ -1158,6 +1162,7 @@ fn a_battle(corrupt_tick: Option<u32>) -> BattleRun {
         ],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let round = FileRound {
         round: 1,
@@ -1167,6 +1172,7 @@ fn a_battle(corrupt_tick: Option<u32>) -> BattleRun {
         ],
         pairs: Vec::new(),
         attempts: Vec::new(),
+        out_at_build: Vec::new(),
     };
     let file = file_on(LayoutId::Duel, Vec::new(), vec![round]);
     let mut stepper = Stepper::start(&file, corrupt_tick).expect("a duel");

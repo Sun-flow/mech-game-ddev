@@ -552,10 +552,12 @@ mod round_robin_tests {
                     packs: Vec::new(),
                     techs: Vec::new(),
                     next_unit_counter: 1,
+                    cards: Vec::new(),
                 })
                 .collect(),
             pack_totals: Vec::new(),
             rules: sim::MatchRules::standard(),
+            offer: None,
         }
     }
 

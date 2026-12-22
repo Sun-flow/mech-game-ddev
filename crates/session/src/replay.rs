@@ -59,8 +59,8 @@ pub use crate::match_flow::counted;
 /// pair or, with none, by every player.
 pub use crate::match_flow::result_on;
 use crate::match_flow::{
-    boards_of_round, confirmation_of, create_round_battle, is_round_robin, match_bans,
-    match_status, points_gained, scores_points,
+    boards_of_round, confirmation_of, create_round_battle, deal_round_offer, is_round_robin,
+    match_bans, match_status, points_gained, scores_points, seed_for_next_offer,
 };
 use crate::view::Confirmation;
 
@@ -189,6 +189,10 @@ pub struct Stepper {
     /// Section 13.7, the overlay's match line over the attempts counted so
     /// far.
     match_status: AttemptStatus,
+    /// R20.4: the round seed the next round's offer reads
+    /// ([`seed_for_next_offer`]): that of the last attempt the file holds
+    /// for the round begun last; 0 before the first round.
+    seed_for_offer: u64,
 }
 
 impl Stepper {
@@ -225,6 +229,7 @@ impl Stepper {
             ban_forfeits: Vec::new(),
             points,
             match_status: AttemptStatus::Verified,
+            seed_for_offer: 0,
         };
         stepper.apply_ban_lists(&file.bans);
         Some(stepper)
@@ -281,6 +286,11 @@ impl Stepper {
         if self.state.round != file_round.round {
             return None;
         }
+        // Section 13.3: the offer was worked out without the players who
+        // were out when the build phase started, whom the file names.
+        self.put_out_all(file_round.out_at_build.iter().map(|slot| Slot(*slot)));
+        // Section 13.3: "a replay works each round's [offer] out again".
+        deal_round_offer(&mut self.state, &self.match_id, self.seed_for_offer);
         if self.players_go_out_mid_match() {
             self.put_out_the_planless(&file_round.plans);
         }
@@ -301,6 +311,15 @@ impl Stepper {
                 put_out(&mut self.state, slot);
             }
         }
+        // R20.4: the next round's offer reads the round seed of this
+        // round's last attempt, as the live match took it when that
+        // attempt's battles were created.
+        let last_attempt = file_round
+            .attempts
+            .last()
+            .map_or(0, |attempt| attempt.attempt);
+        self.seed_for_offer =
+            seed_for_next_offer(&self.match_id, file_round.round, last_attempt, &nonces);
         let pairs = if self.is_round_robin() {
             file_round
                 .pairs

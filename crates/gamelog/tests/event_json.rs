@@ -15,7 +15,8 @@ use protocol::message::{BattleSpeed, SeatKind};
 use protocol::{Commitment, EventContext, EventKind, GameEvent, MatchId, PathKind, StateDigest};
 use serde_json::{Value, json};
 use sim::{
-    Fx, PlannedPack, PlannedTech, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind, Vec2,
+    Card, Fx, OfferedCard, PlannedPack, PlannedTech, RoundOutcome, RoundPlan, Slot, TeamId, UnitId,
+    UnitKind, Vec2,
 };
 
 const MATCH_HEX: &str = "000102030405060708090a0b0c0d0e0f";
@@ -404,6 +405,7 @@ fn plan_revealed_lists_packs_and_techs_with_names_and_world_positions() {
             PlannedTech { kind: 12, tech: 31 },
         ],
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let event = EventKind::PlanRevealed {
         player: Slot(1),
@@ -449,6 +451,7 @@ fn tech_identifiers_are_those_of_section_12_3() {
                 tech: number,
             }],
             levels: Vec::new(),
+            ..RoundPlan::default()
         };
         let json = json_of(
             round_context(),
@@ -476,6 +479,11 @@ fn plan_invalid_names_every_reason_and_index_or_null() {
         (PlanInvalidReason::Level, "level"),
         (PlanInvalidReason::Gold, "gold"),
         (PlanInvalidReason::BanList, "ban_list"),
+        (PlanInvalidReason::Card, "card"),
+        (PlanInvalidReason::Sell, "sell"),
+        (PlanInvalidReason::Move, "move"),
+        (PlanInvalidReason::Drop, "drop"),
+        (PlanInvalidReason::Beacon, "beacon"),
     ] {
         assert_eq!(
             json_of(
@@ -503,6 +511,77 @@ fn plan_invalid_names_every_reason_and_index_or_null() {
         },
     );
     assert_eq!(json["index"], Value::Null);
+}
+
+/// Section 13.2: `card_offered` lists each card by "its number of section
+/// 12.17" with "the kind a template was drawn with, or `null`".
+#[test]
+fn card_offered_lists_each_card_by_its_number_with_its_kind_or_null() {
+    let event = EventKind::CardOffered {
+        cards: vec![
+            OfferedCard {
+                card: Card::SwarmDrop,
+                kind: None,
+            },
+            OfferedCard {
+                card: Card::Reinforced,
+                kind: Some(UnitKind::Striker),
+            },
+            OfferedCard {
+                card: Card::Mastery,
+                kind: None,
+            },
+        ],
+    };
+    assert_eq!(
+        json_of(round_context(), event),
+        with_round_context(json!({
+            "ev": "card_offered",
+            "cards": [
+                { "card": 1, "kind": null },
+                { "card": 11, "kind": "striker" },
+                { "card": 72, "kind": null },
+            ],
+        }))
+    );
+}
+
+/// Section 13.2: `card_taken` has the card's number, "or 0 for a skip", and
+/// the held card's kind or `null`.
+#[test]
+fn card_taken_has_the_cards_number_or_0_for_a_skip() {
+    assert_eq!(
+        json_of(
+            round_context(),
+            EventKind::CardTaken {
+                player: Slot(1),
+                card: Some(Card::Elite),
+                kind: Some(UnitKind::Chaff),
+            }
+        ),
+        with_round_context(json!({
+            "ev": "card_taken",
+            "player": 1,
+            "card": 18,
+            "kind": "chaff",
+        }))
+    );
+    assert_eq!(
+        json_of(
+            round_context(),
+            EventKind::CardTaken {
+                player: Slot(0),
+                card: None,
+                kind: None,
+            }
+        ),
+        with_round_context(json!({
+            "ev": "card_taken",
+            "player": 0,
+            "card": 0,
+            "kind": null,
+        }))
+    );
 }
 
 #[test]

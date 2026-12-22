@@ -118,6 +118,7 @@ fn plan_with_upgrades_first(
         packs,
         techs: planned_techs(&techs.techs),
         levels: levels.levels,
+        ..RoundPlan::default()
     }
 }
 
@@ -141,6 +142,7 @@ fn plan_with_packs_first(
         packs,
         techs: planned_techs(&upgrades.techs),
         levels: upgrades.levels,
+        ..RoundPlan::default()
     }
 }
 

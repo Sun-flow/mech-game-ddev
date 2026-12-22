@@ -1,12 +1,19 @@
 //! Budget 9 of SPECS.md section 9.3: "Any single message: 64 KiB (R7.2) ...
-//! the decoder's limit; a round plan is under 500 bytes".
+//! the decoder's limit; a round plan is under 700 bytes at 3 packs a round,
+//! plus 16 for each further pack or drop and 5 for each level bought".
 //!
 //! The largest round plan the rules allow is built here from the data
 //! tables, accepted by the plan validation of R8.22, and encoded as section
 //! 7.2 says. Without a pack level nothing longer is legal: a plan holds at
-//! most 3 packs (R8.20) and each tech at most its levels per kind it applies
-//! to (R8.22 step 4). A plan's `levels` (R8.21) have no highest count, each
-//! adding at most 5 bytes, so the plan measured here buys none (Q371, open).
+//! most 3 packs (R8.20), each tech at most its levels per kind it applies
+//! to (R8.22 step 4), and one card with what it asks for (R8.22 step 0). A
+//! plan's `levels` (R8.21) have no highest count, each adding at most 5
+//! bytes, so the plan measured here buys none (Q371, open).
+//!
+//! The plan's `drops`, `moves`, `sells` and `beacon` (R20.8) are rejected
+//! until the packages that build them, so a second test measures them as
+//! bytes only: three drops, three moves, three sells and a beacon at their
+//! longest.
 
 use protocol::Nonce;
 use protocol::envelope::MAX_MESSAGE_LEN;
@@ -15,12 +22,19 @@ use protocol::plan::{decode_round_plan, encode_round_plan};
 use sim::data::{layout, pack, rule_constants, techs_for};
 use sim::rules::{new_match, validate_plan};
 use sim::{
-    Fx, LayoutId, PlanFault, PlannedPack, PlannedTech, RoundPlan, Slot, Tech, TechFault, UnitId,
-    UnitKind, Vec2, WallLayoutId,
+    Card, Fx, LayoutId, Offer, OfferedCard, PlacedPack, PlanFault, PlannedBeacon, PlannedMove,
+    PlannedPack, PlannedTech, RoundPlan, Slot, Tech, TechFault, UnitId, UnitKind, Vec2,
+    WallLayoutId,
 };
 
-/// Section 9.3, budget 9: "a round plan is under 500 bytes".
-const PLAN_LIMIT: usize = 500;
+/// Section 9.3, budget 9: "a round plan is under 700 bytes at 3 packs a
+/// round".
+const PLAN_LIMIT: usize = 700;
+
+/// Section 9.3, budget 9: "the fields of R20.8 add 7 bytes for the card and
+/// its choices, 1 + 3 x 16 for three drops, 1 + 3 x 15 for three moves,
+/// 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 146 in all".
+const CARD_FIELDS: usize = 7 + (1 + 3 * 16) + (1 + 3 * 15) + (1 + 3 * 4) + (1 + 30);
 
 /// R6.19: the highest counter a unit of a bought pack may have.
 const LAST_COUNTER: u32 = 0x7F_FFFF;
@@ -49,8 +63,9 @@ fn every_level_of_every_tech_of_every_kind() -> Vec<PlannedTech> {
 /// The largest plan the rules allow, for the player of slot 1 of a duel, and
 /// the match state that accepts it: as many packs as a round allows, in the
 /// corner of the arena furthest from its origin, with the highest unit IDs
-/// there are; and every level of every tech of every kind. The player has saved the gold
-/// for it.
+/// there are; every level of every tech of every kind; and a card that
+/// asks for a pack (Drill, the only card of the offer), whose ID is as long
+/// as the others. The player has saved the gold for it.
 fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
     let slot = Slot(1);
     let kind = UnitKind::Chaff;
@@ -58,12 +73,32 @@ fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
     let packs_per_round = rule_constants().packs_per_round;
     let zone = layout(LayoutId::Duel).seats[1].deploy_zone;
     let first_counter = LAST_COUNTER + 1 - packs_per_round * row.size;
+    // The pack of an earlier round the card names, in the zone's near
+    // corner.
+    let drilled = UnitId((u32::from(slot.0) << 24) | (first_counter - row.size));
 
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
-    state.round = 1;
+    state.round = 2;
+    state.offer = Some(Offer {
+        cards: vec![OfferedCard {
+            card: Card::Drill,
+            kind: None,
+        }],
+        wild_kinds: Vec::new(),
+    });
     let player = state.player_mut(slot).expect("a duel has slot 1");
     player.gold = 1_000_000;
     player.next_unit_counter = first_counter;
+    player.packs.push(PlacedPack::new(
+        kind,
+        Vec2 {
+            x: zone.min.x + row.width.div_int(2) + Fx::from_int(1),
+            y: zone.min.y + row.height.div_int(2) + Fx::from_int(1),
+        },
+        false,
+        drilled,
+        1,
+    ));
 
     // The packs stand one above the other against the zone's far corner,
     // a whole arena unit apart.
@@ -86,12 +121,66 @@ fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
         packs,
         techs: every_level_of_every_tech_of_every_kind(),
         levels: Vec::new(),
+        card: 1,
+        card_pack: drilled,
+        ..RoundPlan::default()
     };
     (state, slot, plan)
 }
 
+/// The far corner of everything a coordinate can be: 5 bytes on the wire.
+const FAR: Vec2 = Vec2 {
+    x: Fx::from_raw(i32::MIN),
+    y: Fx::from_raw(i32::MAX),
+};
+
+/// The highest unit ID there is (R6.19): slot 7 and the last counter.
+const LAST_ID: UnitId = UnitId((7 << 24) | LAST_COUNTER);
+
+/// Section 9.3, budget 9 (R20.8): the fields the cards add to a plan are at
+/// most 146 bytes with three drops, three moves, three sells and a beacon,
+/// and an empty plan is 11 bytes.
 #[test]
-fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
+fn budget_9_the_card_fields_of_a_plan_add_at_most_146_bytes() {
+    assert_eq!(CARD_FIELDS, 146);
+    let empty = encode_round_plan(&RoundPlan::default());
+    assert_eq!(empty.len(), 11);
+
+    let drop = PlannedPack {
+        kind: 255,
+        centre: FAR,
+        rotated: true,
+        first_unit_id: LAST_ID,
+    };
+    let moved = PlannedMove {
+        first_unit_id: LAST_ID,
+        centre: FAR,
+        rotated: true,
+    };
+    let plan = RoundPlan {
+        card: 255,
+        card_kind: 254,
+        card_tech: 254,
+        card_pack: LAST_ID,
+        drops: vec![drop; 3],
+        moves: vec![moved; 3],
+        sells: vec![LAST_ID; 3],
+        beacon: vec![PlannedBeacon {
+            centre: FAR,
+            bend: FAR,
+            end: FAR,
+        }],
+        ..RoundPlan::default()
+    };
+    let bytes = encode_round_plan(&plan);
+    assert_eq!(decode_round_plan(&bytes), Ok(plan));
+    // The three lists of R8.21 are a count byte each; the rest is what the
+    // cards add, each entry at its longest.
+    assert_eq!(bytes.len(), 3 + CARD_FIELDS);
+}
+
+#[test]
+fn budget_9_the_largest_round_plan_the_rules_allow_is_under_700_bytes() {
     let (state, slot, plan) = largest_plan();
     assert_eq!(plan.packs.len(), 3, "R8.20: at most 3 packs per round");
     assert!(
@@ -141,9 +230,12 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
     // the techs, which are 128 or more; a pack of a kind byte, two
     // coordinates of at most 5 bytes each, a yes/no byte and an ID of at
     // most 4 bytes (R6.19: the slot, at most 7, is its top 8 bits, so an ID
-    // is below 2^27 and its varint has no fifth byte); a tech of two bytes.
+    // is below 2^27 and its varint has no fifth byte); a tech of two bytes;
+    // a count of one byte for the levels, of which there are none; and the
+    // fields of R20.8 at their longest.
     assert!(UnitId((7 << 24) | 0xFF_FFFF).0 < 1 << 28);
-    let longest = 1 + plan.packs.len() * (1 + 5 + 5 + 1 + 4) + 2 + plan.techs.len() * 2;
+    let longest =
+        1 + plan.packs.len() * (1 + 5 + 5 + 1 + 4) + 2 + plan.techs.len() * 2 + 1 + CARD_FIELDS;
     assert!(bytes.len() <= longest);
     assert!(
         longest < PLAN_LIMIT,

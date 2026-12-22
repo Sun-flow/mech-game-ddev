@@ -72,6 +72,7 @@ fn match_file(id: MatchId, rounds: &[u32]) -> Vec<u8> {
                     status: AttemptStatus::Verified,
                     out: Vec::new(),
                 }],
+                out_at_build: Vec::new(),
             })
             .collect(),
         placings: Vec::new(),

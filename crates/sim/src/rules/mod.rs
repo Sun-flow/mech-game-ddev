@@ -1,12 +1,14 @@
 //! The match rules outside a battle (SPECS.md sections 8.8 to 8.11): the
-//! match state, the economy, plan validation, bans, the round result and the
-//! end of the match.
+//! match state, the economy, the reinforcement cards' offer and taking
+//! (R20.2 to R20.10), plan validation, bans, the round result and the end
+//! of the match.
 //!
 //! `session` keeps the match state and calls these functions; every client
 //! applies the same functions to the same inputs, so every client reaches the
 //! same state.
 
 mod bans;
+mod cards;
 mod economy;
 mod experience;
 mod match_state;
@@ -17,6 +19,20 @@ pub use bans::apply_bans;
 pub use bans::is_banned;
 pub use bans::validate_ban_list;
 pub use bans::validate_ban_list_up_to;
+pub use cards::CardChoice;
+pub use cards::HeldCard;
+pub use cards::Offer;
+pub use cards::OfferedCard;
+pub use cards::can_take;
+pub use cards::card_cost;
+pub use cards::deal_offer;
+pub use cards::draw_offer;
+pub use cards::has_offer;
+pub use cards::level_price;
+pub use cards::open_kinds;
+pub use cards::pack_price;
+pub use cards::pool;
+pub use cards::techs_price;
 pub use economy::army_value;
 pub use economy::begin_round;
 pub use economy::tech_cost;
@@ -40,6 +56,8 @@ pub use plan::LevelFault;
 pub use plan::PlacementFault;
 pub(crate) use plan::PlanError;
 pub use plan::PlanFault;
+pub use plan::PlannedBeacon;
+pub use plan::PlannedMove;
 pub use plan::PlannedPack;
 pub use plan::PlannedTech;
 pub use plan::RoundPlan;

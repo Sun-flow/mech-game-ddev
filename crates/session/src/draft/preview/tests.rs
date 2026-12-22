@@ -21,6 +21,7 @@ fn sniper_and_strikers() -> RoundPlan {
         ],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 
@@ -83,6 +84,7 @@ fn r8_22_the_pack_limit_is_reported_before_the_gold() {
         ],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     assert_eq!(
         can_buy(&state, PLAYER_0, &plan, UnitKind::Sniper),
@@ -113,6 +115,7 @@ fn can_buy_never_answers_with_a_placement_fault() {
         packs: vec![planned(UnitKind::Striker, 1, point(360, 1_260), false)],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     assert_eq!(can_buy(&state, PLAYER_0, &plan, UnitKind::Sniper), Ok(()));
 }
@@ -189,6 +192,7 @@ fn r8_25_can_buy_checks_the_limit_then_the_ban_then_the_gold_then_the_room() {
         ],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     assert_eq!(
         can_buy(&state, PLAYER_0, &plan, UnitKind::Chaff),

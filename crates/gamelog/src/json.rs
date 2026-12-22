@@ -125,6 +125,18 @@ fn event_fields(kind: &EventKind) -> Value {
             "reason": reason.name(),
             "index": index,
         }),
+        EventKind::CardOffered { cards } => json!({
+            "cards": list(cards, |offered| json!({
+                "card": offered.card.number(),
+                "kind": offered.kind.map(kind_name),
+            })),
+        }),
+        EventKind::CardTaken { player, card, kind } => json!({
+            "player": player.0,
+            // Section 13.2: "its number of section 12.17, or 0 for a skip".
+            "card": card.map_or(0, |card| card.number()),
+            "kind": kind.map(kind_name),
+        }),
         EventKind::BansRevealed { banned } => json!({
             "banned": list(banned, |kind| kind_name(*kind)),
         }),

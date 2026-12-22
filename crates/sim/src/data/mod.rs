@@ -8,6 +8,7 @@
 //! text table (section 5.5). The names in this folder are the fixed ones of
 //! logs and files (section 13.2).
 
+mod cards;
 mod categories;
 mod constants;
 mod kinds;
@@ -19,6 +20,17 @@ mod tech_levels;
 mod techs;
 mod units;
 
+pub use cards::Asks;
+pub use cards::Card;
+pub use cards::CardCategory;
+pub use cards::CardCost;
+pub use cards::CardRow;
+pub use cards::FIRST_OFFER_ROUND;
+pub use cards::OFFER_SIZE;
+pub use cards::OpenTo;
+pub use cards::SKIP_GOLD;
+pub use cards::card_row;
+pub use cards::cards;
 pub use categories::Category;
 pub use categories::category;
 pub use constants::rule_constants;

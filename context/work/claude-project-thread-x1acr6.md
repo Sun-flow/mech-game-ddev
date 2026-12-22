@@ -1,13 +1,16 @@
 # Package 65: the base of the reinforcement cards
 
 - Branch: `claude/project-thread-x1acr6`. PR: not opened yet.
-- State: claimed; nothing written yet.
-  The package is row 65 of `SPECS.md` 20.14: the card table as data, the offer's draw, the plan's fields and step 0, held cards in the match state, costs and the skip, `paid` and refunds, the settings, the protocol version and the match file.
-- Next action: move the rules this package builds from section 20 into sections 4.4, 7.2, 8.9, 12 and 13.3 in a commit of their own, then the code in `sim`, `protocol` and `session`.
+- State: built and committed on the branch; not pushed, no pull request, no closing commit.
+  `SPECS.md` holds the rules of row 65 in sections 4.4, 7.2, 8.9, 9.3, 12.17, 13.2, 13.3 and 16.9; the code is in `sim` (the card table, `rules/cards/`, the plan's fields and step 0, `paid`), `protocol` (version 7, the settings, the plan's bytes, the seeds, the events, `out_at_build`), `session` (the offer in the live match and the stepper, the draft's card edits), `settings`, `gamelog`, `ui` (the remembered setting) and `harness` (its own replay).
+  The gate, `check.py` and `golden_digests.py` pass.
+  Five readings wait in `context/open-questions/P65.md`.
+- Next action: the closing commit (log entry, patch note, this file deleted, `status.md` and `notes.md`), then push and open the pull request.
+  Packages 66 to 69 fill in the files of `crates/sim/src/rules/cards/`, one per category; until package 71 no lobby row shows the setting, so every match has the cards on.
 - Sim: no
   The battle result for the same battle inputs does not change; plan checking and the match state do.
-  `python3 context/golden_digests.py` confirms it before the pull request.
+  `python3 context/golden_digests.py` shows the digests equal to the base's.
 - Numbers: none
 - Tried and ruled out: nothing yet.
-- Waiting on treemom: nothing.
+- Waiting on treemom: the five rows of `context/open-questions/P65.md`, each built as its default.
 - Last verified: `python3 context/check.py` passes on `main` at `0a86cb4`, 2026-12-22.

@@ -1,6 +1,7 @@
 //! Levels and experience outside a battle (SPECS.md rules R17.6, R17.9 and
 //! R17.10, with the numbers of section 12.4).
 
+use super::cards::prices::level_price_of;
 use super::plan::{LevelFault, PlanError, PlanFault};
 use super::{MatchState, PlacedPack, PlayerState};
 use crate::data::{UnitKind, pack, rule_constants};
@@ -115,15 +116,13 @@ pub(super) fn check_levels(
     Ok(levelled)
 }
 
-/// R17.10: the summed cost of the plan's levels: each costs its pack's cost
-/// (section 12.2), each time. `None` when the sum does not fit; an entry
-/// that names no pack, which [`check_levels`] has refused, costs nothing.
+/// R17.10: the summed cost of the plan's levels: each costs its price for
+/// the player, its pack's cost (section 12.2, R20.16), each time. `None`
+/// when the sum does not fit; an entry that names no pack, which
+/// [`check_levels`] has refused, costs nothing.
 pub(super) fn levels_cost(player: &PlayerState, levels: &[UnitId]) -> Option<u32> {
     levels.iter().try_fold(0u32, |cost, &named| {
-        let level_cost = player
-            .placed_pack(named)
-            .map_or(0, |placed| pack(placed.kind).cost);
-        cost.checked_add(level_cost)
+        cost.checked_add(level_price_of(player, named))
     })
 }
 
@@ -305,6 +304,7 @@ mod tests {
             packs: vec![planned_pack(UnitKind::Sniper, 0, 22, point(300, 300))],
             techs: Vec::new(),
             levels: vec![UnitId(22)],
+            ..RoundPlan::default()
         };
         assert_eq!(
             validate_plan(&state, Slot(0), &this_round),
@@ -354,11 +354,14 @@ mod tests {
         assert_eq!(level_threshold(strikers.kind, strikers.level), 5_760);
         assert!(!can_level(&strikers));
         assert_eq!(kill_experience(UnitKind::Striker, 2), 480);
+        // The level's 200 gold joined what was paid for the pack (R20.9).
+        assert_eq!(strikers.paid, 400);
         // Nothing else of the pack or the player changed.
         assert_eq!(
             PlacedPack {
                 level: 1,
                 xp: 0,
+                paid: 200,
                 ..strikers
             },
             placed_pack(UnitKind::Striker, 0, STRIKERS, point(400, 480), 1)
@@ -407,6 +410,7 @@ mod tests {
             packs: vec![planned_pack(UnitKind::Sniper, 0, 22, point(300, 300))],
             techs: vec![planned_tech(UnitKind::Striker, Tech::RangeBoost)],
             levels: vec![UnitId(STRIKERS)],
+            ..RoundPlan::default()
         };
         assert_eq!(
             validate_plan(&round_two(1_440, 499), Slot(0), &bought),
@@ -436,6 +440,7 @@ mod tests {
             packs: Vec::new(),
             techs: vec![planned_tech(UnitKind::Striker, Tech::Scavenge)],
             levels: vec![UnitId(STRIKERS)],
+            ..RoundPlan::default()
         };
         assert_eq!(
             validate_plan(&state, Slot(0), &bad_tech_and_level),
@@ -450,6 +455,7 @@ mod tests {
             packs: Vec::new(),
             techs: vec![planned_tech(UnitKind::Striker, Tech::RangeBoost)],
             levels: vec![UnitId(STRIKERS)],
+            ..RoundPlan::default()
         };
         assert_eq!(
             validate_plan(&state, Slot(0), &dear_tech_and_bad_level),
@@ -468,6 +474,7 @@ mod tests {
             ],
             techs: Vec::new(),
             levels: vec![UnitId(STRIKERS), UnitId(STRIKERS)],
+            ..RoundPlan::default()
         };
         assert_eq!(apply_plan(&mut state, Slot(0), &full), Ok(1_300));
         assert_eq!(state.players[0].packs.len(), 5);

@@ -16,10 +16,11 @@ use super::exchange::Exchange;
 use super::fight::Fight;
 use super::placings::{OutHow, PlacingRule, Standing, WentOut, placings};
 use super::robin::Robin;
+use super::round_boards::deal_round_offer;
 use crate::command::{Command, Refusal, SurrenderBlocked};
 use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftPlan;
-use crate::match_flow::record::MatchRecord;
+use crate::match_flow::record::{MatchRecord, out_numbers};
 use crate::output::PresentationEvent;
 use crate::view::{
     MatchEnd, PlayMode, RevealedBan, RoundCheck, RoundStatistics, RoundSummary, TickDigest,
@@ -63,6 +64,15 @@ pub(super) struct Match {
     pub(super) last_check: Option<RoundCheck>,
     /// The latest digest of the current battle (section 13.7).
     pub(super) last_digest: Option<TickDigest>,
+    /// R20.4: the round seed the next round's offer reads: that of the
+    /// last attempt begun of the round fought last
+    /// ([`seed_for_next_offer`]); 0 before the first battle, when no round
+    /// reads it.
+    pub(super) seed_for_offer: u64,
+    /// Section 13.3: the players who were out when the present round's
+    /// build phase started, whom its offer was worked out without (R20.4);
+    /// the match file records them with the round.
+    pub(super) out_at_build: Vec<u8>,
     /// What a round robin keeps besides (section 16.3): the round's pairs,
     /// and what the next round is paired by. Empty in every other mode.
     pub(super) robin: Robin,
@@ -308,6 +318,8 @@ impl Match {
             statistics: Vec::new(),
             last_check: None,
             last_digest: None,
+            seed_for_offer: 0,
+            out_at_build: Vec::new(),
             robin: Robin::default(),
             placings: Vec::new(),
         };
@@ -524,6 +536,10 @@ impl Match {
     /// with No limit (R4.1).
     pub(super) fn enter_build(&mut self, ctx: &mut Ctx<'_>) {
         begin_round(&mut self.state);
+        // R20.4: "The offer is worked out once, when the build phase
+        // starts".
+        deal_round_offer(&mut self.state, &self.match_id, self.seed_for_offer);
+        self.out_at_build = out_numbers(&self.state);
         self.phase = MatchPhase::Build(BuildPhase {
             exchange: Exchange::new(
                 PhaseKind::Build,

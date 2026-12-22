@@ -20,9 +20,9 @@ use std::borrow::Cow;
 
 use ai::Opponent;
 use protocol::event::PairingBoard;
-use protocol::hash::{round_digest, round_seed};
+use protocol::hash::{card_offer_seed, round_digest, round_seed, wild_drop_seed};
 use protocol::{MatchId, Nonce, StateDigest};
-use sim::rules::{MatchState, RoundResult, round_result};
+use sim::rules::{MatchState, RoundResult, deal_offer, round_result};
 use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot};
 
@@ -56,6 +56,42 @@ pub(super) fn paired_with(pairs: &[PairingBoard], slot: Slot) -> Option<Slot> {
 /// pairs the match file holds (section 13.3), so the two cannot differ.
 pub fn ai_opponent(state: &MatchState, slot: Slot, pairs: &[PairingBoard]) -> Opponent {
     Opponent::of_round(state, slot, paired_with(pairs, slot))
+}
+
+/// R20.4: the round seed the offer of the next round reads: "the round seed
+/// of round n - 1 ... that of its last attempt, R7.9", which in every mode
+/// is "the value R7.9's formula gives over every player whose plan was
+/// applied". `nonces` holds the nonce of every plan applied in `round`,
+/// with its player, in slot order, and `attempt` is the last attempt of the
+/// round that was begun: 0 for a round that had no battle (P65.1).
+///
+/// The live match takes it when an attempt's battles are created, and the
+/// stepper from the round's plans and attempts in the match file.
+pub fn seed_for_next_offer(
+    match_id: &MatchId,
+    round: u32,
+    attempt: u8,
+    nonces: &[(Slot, Nonce)],
+) -> u64 {
+    let in_slot_order: Vec<Nonce> = nonces.iter().map(|(_, nonce)| *nonce).collect();
+    round_seed(match_id, round, attempt, &in_slot_order)
+}
+
+/// R20.4: works the offer of the round `state` is in out, "once, when the
+/// build phase starts", straight after `sim`'s `begin_round`, and keeps it
+/// in the match state; none in round 1 or with the setting off (R20.1,
+/// R20.2). `seed_of_round_before` is [`seed_for_next_offer`] of the round
+/// before.
+///
+/// The seeds are those of R20.4 and, for Wild Drop's kind, R20.15. The one
+/// place `session` deals an offer: the live match and the stepper both
+/// call it, so a match and its replay cannot differ in an offer.
+pub fn deal_round_offer(state: &mut MatchState, match_id: &MatchId, seed_of_round_before: u64) {
+    let round = state.round;
+    let seed = card_offer_seed(match_id, round, seed_of_round_before);
+    deal_offer(state, seed, |slot| {
+        wild_drop_seed(match_id, round, seed_of_round_before, slot.0)
+    });
 }
 
 /// A board that was fought: who fought on it, and its battle. The pair is

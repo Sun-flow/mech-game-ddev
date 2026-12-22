@@ -65,6 +65,7 @@ fn plan_0_round_1() -> RoundPlan {
         ],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 
@@ -77,6 +78,7 @@ fn plan_1_round_1() -> RoundPlan {
         ],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 
@@ -87,6 +89,7 @@ fn plan_round_2(slot: u8) -> RoundPlan {
         packs: vec![pack(slot, UnitKind::Sniper, 8, in_duel_zone(slot, dx, 700))],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 
@@ -111,6 +114,7 @@ fn file_round(round: u32, plans: [&RoundPlan; 2], attempts: Vec<FileAttempt>) ->
         plans: vec![file_plan(0, round, plans[0]), file_plan(1, round, plans[1])],
         pairs: Vec::new(),
         attempts,
+        out_at_build: Vec::new(),
     }
 }
 
@@ -720,11 +724,13 @@ fn section_16_9_the_rerun_of_a_free_for_all_leaves_out_a_player_with_no_plan() {
         )],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let nothing = RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let mut state = new_match(LayoutId::Ffa4, WallLayoutId::NONE);
     begin_round(&mut state);
@@ -744,6 +750,7 @@ fn section_16_9_the_rerun_of_a_free_for_all_leaves_out_a_player_with_no_plan() {
         plans,
         pairs: Vec::new(),
         attempts: vec![attempt(0, status)],
+        out_at_build: Vec::new(),
     };
     let file = MatchFile {
         layout: LayoutId::Ffa4 as u8,

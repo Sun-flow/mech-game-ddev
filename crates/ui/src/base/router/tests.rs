@@ -1154,11 +1154,7 @@ fn section_12_10_wasd_type_in_a_text_field() {
 /// in the interface, until a menu opens over it.
 #[test]
 fn section_12_10_wasd_pan_on_build_but_move_in_its_menus() {
-    static NO_PLAN: sim::RoundPlan = sim::RoundPlan {
-        packs: Vec::new(),
-        techs: Vec::new(),
-        levels: Vec::new(),
-    };
+    static NO_PLAN: sim::RoundPlan = sim::RoundPlan::EMPTY;
     let sample = SampleMatch::new();
     let build = PhaseView::Build(session::view::BuildView {
         round: 3,
@@ -1188,11 +1184,7 @@ fn section_12_10_wasd_pan_on_build_but_move_in_its_menus() {
 
 /// A Build screen with nothing on the plan, for the tests of the keys.
 fn build_harness(sample: &SampleMatch) -> Harness<'_, Driver<'_>> {
-    static NO_PLAN: sim::RoundPlan = sim::RoundPlan {
-        packs: Vec::new(),
-        techs: Vec::new(),
-        levels: Vec::new(),
-    };
+    static NO_PLAN: sim::RoundPlan = sim::RoundPlan::EMPTY;
     let build = PhaseView::Build(session::view::BuildView {
         round: 3,
         timer_left_ms: Some(30_000),
