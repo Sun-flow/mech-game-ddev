@@ -155,6 +155,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let keys = field::Keys {
         focused: field_focused,
         arrows_move_packs: settings.controls.arrows_move_packs,
+        pack_names: settings.interface.pack_names,
     };
     let shown = field::show(&mut field_ui, state, &build, projection, keys, out);
 
@@ -343,8 +344,8 @@ impl<'v> Build<'v> {
         after_levels(pack.kind, pack.level, pack.xp, UnitId(pack.id.0), bought)
     }
 
-    /// Section 10.5 (A188): what the label of `pack` on the field carries
-    /// after its name and round.
+    /// Section 10.5 (A188): what the level line of the label of `pack` on
+    /// the field carries after its name.
     fn level_mark(&self, pack: &FieldPack) -> LevelMark {
         let (level, xp) = self.level_and_xp(pack);
         LevelMark {
@@ -778,8 +779,8 @@ impl State {
 // Words.
 // ---------------------------------------------------------------------------
 
-/// What a pack's label on the field carries after its name and round
-/// (section 10.5, A188).
+/// What the level line of a pack's label on the field carries after its
+/// name (section 10.5; A188, A196).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct LevelMark {
     /// The pack's level, an own pack's with the levels bought this round.
@@ -790,7 +791,7 @@ struct LevelMark {
 }
 
 impl LevelMark {
-    /// How many diamonds follow the name and round: one for each level
+    /// How many diamonds follow the name: one for each level
     /// from level 2 to level 5, and none at level 1 or from level 6, where
     /// the label says "Lv N" instead.
     fn diamonds(self) -> usize {
@@ -802,17 +803,22 @@ impl LevelMark {
     }
 }
 
-/// The words of a pack's label on the field: "Strikers · R2", and from
-/// level 6, where no diamonds are drawn, "Strikers · R2 · Lv 6" (A188).
-fn field_label(kind: UnitKind, round: u32, level: u32) -> String {
-    let label = pack_label(kind, round);
-    if level > info_box::MOST_DIAMONDS {
-        put(
+/// The words of the level line of a pack's label on the field (section
+/// 10.5; A188, A196): the pack's name where it shows (`named`), as
+/// "Strikers", and from level 6, where no diamonds are drawn, "Strikers ·
+/// Lv 6", or "Lv 6" without the name. The round a pack was bought is not
+/// written. Empty where the line has no words.
+fn field_label(kind: UnitKind, level: u32, named: bool) -> String {
+    let lettered = level > info_box::MOST_DIAMONDS;
+    let level = level.to_string();
+    match (named, lettered) {
+        (true, true) => put(
             text(&texts::PACK_LABEL_LEVEL),
-            &[("LABEL", &label), ("LEVEL", &level.to_string())],
-        )
-    } else {
-        label
+            &[("LABEL", pack_name(kind)), ("LEVEL", &level)],
+        ),
+        (true, false) => pack_name(kind).to_string(),
+        (false, true) => put(text(&texts::PACK_LEVEL), &[("LEVEL", &level)]),
+        (false, false) => String::new(),
     }
 }
 

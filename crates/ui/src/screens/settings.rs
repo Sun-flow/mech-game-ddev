@@ -974,6 +974,13 @@ texts! {
     pub(crate) const HEALTH_BARS: TextEntry = entry("settings.health_bars", "Health bars");
     /// Interface.
     pub(crate) const DAMAGE_NUMBERS: TextEntry = entry("settings.damage_numbers", "Damage numbers");
+    /// Interface (section 10.5; A196).
+    pub(crate) const PACK_NAMES: TextEntry = entry("settings.pack_names", "Pack names");
+    /// Interface: the line under "Pack names" (section 10.9).
+    pub(crate) const PACK_NAMES_NOTE: TextEntry = entry(
+        "settings.pack_names.note",
+        "On the Build screen, write each pack's name above it",
+    );
     /// Team patterns.
     pub(crate) const PATTERNS_NORMAL: TextEntry = entry("settings.team_patterns.normal", "Normal");
     /// Team patterns.
@@ -1206,6 +1213,7 @@ fn row_note(row: Row) -> Option<&'static TextEntry> {
     match row {
         Row::ArrowsMovePacks => Some(&ARROWS_MOVE_PACKS_NOTE),
         Row::NetworkDiagnostics => Some(&NETWORK_DIAGNOSTICS_NOTE),
+        Row::PackNames => Some(&PACK_NAMES_NOTE),
         _ => None,
     }
 }
@@ -1230,6 +1238,7 @@ fn row_text(row: Row) -> &'static TextEntry {
         Row::TeamPatterns => &TEAM_PATTERNS,
         Row::HealthBars => &HEALTH_BARS,
         Row::DamageNumbers => &DAMAGE_NUMBERS,
+        Row::PackNames => &PACK_NAMES,
         Row::DisplayName => &DISPLAY_NAME,
         Row::Relay => &RELAY,
         Row::EventLevel => &EVENT_LEVEL,

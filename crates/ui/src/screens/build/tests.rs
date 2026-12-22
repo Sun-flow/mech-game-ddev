@@ -33,6 +33,9 @@ use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
 use crate::frame::{DragPreview, UiInput, UiOutput};
 
+/// Package 57's tests: the pack's label (section 10.5; A196).
+mod label;
+
 // ---------------------------------------------------------------------------
 // The match the tests play: the mockups' match at round 3 (section 15.4,
 // "Mockups"), with packs from earlier rounds on both sides.
@@ -715,10 +718,10 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 69 texts that stand alone, the label of a pack from level 6 the
-    // newest (A188), three numerals, a name and an effect per tech, 13
-    // effects of a later level and 24 pairs of letters.
-    assert_eq!(TEXT.len(), 69 + 3 + 2 * 39 + 13 + 24);
+    // 70 texts that stand alone, the level of a pack from level 6 whose
+    // name does not show the newest (A196), three numerals, a name and an
+    // effect per tech, 13 effects of a later level and 24 pairs of letters.
+    assert_eq!(TEXT.len(), 70 + 3 + 2 * 39 + 13 + 24);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -3507,12 +3510,12 @@ fn a188_a_packs_label_carries_its_level() {
     assert_eq!(mark(&state, UnitKind::Artillery).diamonds(), 5);
     state.players[1].packs[0].level = 6;
     assert_eq!(mark(&state, UnitKind::Artillery).diamonds(), 0);
-    assert_eq!(field_label(UnitKind::Striker, 2, 1), "Strikers · R2");
-    assert_eq!(field_label(UnitKind::Striker, 2, 5), "Strikers · R2");
-    assert_eq!(field_label(UnitKind::Striker, 2, 6), "Strikers · R2 · Lv 6");
+    assert_eq!(field_label(UnitKind::Striker, 1, true), "Strikers");
+    assert_eq!(field_label(UnitKind::Striker, 5, true), "Strikers");
+    assert_eq!(field_label(UnitKind::Striker, 6, true), "Strikers · Lv 6");
     assert_eq!(
-        field_label(UnitKind::Artillery, 12, 14),
-        "Artillery · R12 · Lv 14"
+        field_label(UnitKind::Artillery, 14, true),
+        "Artillery · Lv 14"
     );
 }
 

@@ -163,6 +163,9 @@ pub struct InterfaceSettings {
     pub health_bars: HealthBars,
     /// `damage_numbers`; default off.
     pub damage_numbers: bool,
+    /// `pack_names`: the Build screen writes each pack's name above it
+    /// (section 10.5; A196); default on.
+    pub pack_names: bool,
 }
 
 /// `interface.team_patterns`.
@@ -322,6 +325,7 @@ impl Default for Settings {
                 team_patterns: TeamPatterns::Normal,
                 health_bars: HealthBars::Impaired,
                 damage_numbers: false,
+                pack_names: true,
             },
             network: NetworkSettings {
                 display_name: String::new(),

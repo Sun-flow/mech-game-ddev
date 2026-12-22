@@ -54,6 +54,7 @@ fn the_defaults_are_those_of_the_spec() {
     assert_eq!(interface.team_patterns, TeamPatterns::Normal);
     assert_eq!(interface.health_bars, HealthBars::Impaired);
     assert!(!interface.damage_numbers);
+    assert!(interface.pack_names);
     assert_eq!(settings.network.display_name, "");
     assert_eq!(settings.network.relay, "");
     let logging = &settings.logging;

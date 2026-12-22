@@ -55,6 +55,7 @@ fn interface_settings() -> InterfaceSettings {
         team_patterns: TeamPatterns::Normal,
         health_bars: HealthBars::Impaired,
         damage_numbers: false,
+        pack_names: true,
     }
 }
 

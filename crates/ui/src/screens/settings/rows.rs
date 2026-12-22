@@ -84,6 +84,8 @@ pub(crate) enum Row {
     HealthBars,
     /// Interface, Damage numbers.
     DamageNumbers,
+    /// Interface, Pack names (section 10.5; A196).
+    PackNames,
     /// Network, Display name.
     DisplayName,
     /// Network, under "Advanced", the relay address.
@@ -207,7 +209,7 @@ pub(crate) const RELAY_LIMIT: usize = 255;
 
 impl Row {
     /// Every row, in the order the pages show them.
-    pub(crate) const ALL: [Row; 22] = [
+    pub(crate) const ALL: [Row; 23] = [
         Row::Mode,
         Row::Monitor,
         Row::Resolution,
@@ -225,6 +227,7 @@ impl Row {
         Row::TeamPatterns,
         Row::HealthBars,
         Row::DamageNumbers,
+        Row::PackNames,
         Row::DisplayName,
         Row::Relay,
         Row::EventLevel,
@@ -248,9 +251,11 @@ impl Row {
             | Row::EdgeScrolling
             | Row::CameraEasing
             | Row::ArrowsMovePacks => Page::Controls,
-            Row::ReducedMotion | Row::TeamPatterns | Row::HealthBars | Row::DamageNumbers => {
-                Page::Interface
-            }
+            Row::ReducedMotion
+            | Row::TeamPatterns
+            | Row::HealthBars
+            | Row::DamageNumbers
+            | Row::PackNames => Page::Interface,
             Row::DisplayName | Row::Relay => Page::Network,
             Row::EventLevel | Row::DiagLevel | Row::NetworkDiagnostics => Page::Logging,
         }
@@ -313,6 +318,7 @@ impl Row {
                 HealthBars::Always => HEALTH_ALWAYS,
             )),
             Row::DamageNumbers => Value::Flag(place!(interface.damage_numbers)),
+            Row::PackNames => Value::Flag(place!(interface.pack_names)),
             Row::DisplayName => Value::Text(place!(network.display_name), MAX_NAME_CHARS),
             Row::Relay => Value::Text(place!(network.relay), RELAY_LIMIT),
             Row::EventLevel => Value::Listed(listed!(

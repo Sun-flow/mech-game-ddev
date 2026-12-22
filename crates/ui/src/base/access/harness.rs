@@ -383,7 +383,7 @@ pub(crate) struct PaintedText {
 }
 
 /// Every shape the last frame painted, nested ones included.
-fn painted_shapes<S>(harness: &Harness<'_, S>) -> Vec<egui::Shape> {
+pub(crate) fn painted_shapes<S>(harness: &Harness<'_, S>) -> Vec<egui::Shape> {
     fn walk(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
         match shape {
             egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, out)),
