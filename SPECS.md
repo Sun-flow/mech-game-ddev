@@ -2059,6 +2059,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 
 A move or rotation that would make the plan invalid (R8.25) is not applied; while a drag is over such a spot the dragged packs are drawn in the warning colour with a cross (A93).
 With several packs selected, a move, a rotation or a sale applies to all of them or to none, and the whole action is one step for Undo (Q78).
+Packs turn about their own centres, where the plan has them, so packs standing close side by side can refuse to turn together, three packs of Chaff as they are bought among them; a refused rotation shows "No room to turn: move the packs apart first" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons (P61.18).
 Move, rotate and sell act only on the selected packs that are the local player's own packs of this round and leave any other selected pack alone.
 Selling the last pack of a kind keeps the kind's techs, those bought this round included (R8.25; Q151).
 While a tile or Level up of the info box has the keyboard focus, `build.sell` acts on it and not on the selected packs: it sells the tile's last level bought this build phase, or takes back the pack's last level bought in it, and with nothing there to sell it does nothing (A195).
@@ -2083,13 +2084,16 @@ While packs are grabbed, holding the middle or right button drags the camera and
 **The right and the middle click (brief B0.22).** A click of the right or the middle button is a press and a release on the field with no drag between them: the cursor moves less than 6 points and the button is held less than 0.8 seconds.
 A drag of either button moves the camera (section 10.12) and is never a click; during a click the camera follows the cursor, which hardly moves.
 - A right click while no pack is grabbed clears the selection, wherever on the field it lands, on a pack as on open ground, and also after Lock in (treemom: "right click anywhere in the battle zone to deselect a selected unit").
+  While packs are dragged with the left button held, or a selection box is drawn, it does nothing.
 - A right click while packs are grabbed puts them back, as Escape does.
 - A middle click while packs are grabbed turns them as `build.rotate` does, and they stay grabbed; so does a middle click while packs are dragged with the left button held, and the drag goes on (treemom: "a grabbed or dragged unit can be rotated 90 degrees by pressing r or middle click").
+  During a drag with the left button held it counts wherever the cursor is, as the drag itself does.
   `build.rotate` itself turns grabbed and dragged packs too, as it did before.
   With nothing grabbed or dragged a middle click does nothing.
 - A right click over the info box keeps its meaning there: it sells on a tile or on Level up, and does nothing to the selection.
   Over the shop, the toolbar and the tutorial's panel (section 10.17) neither click does anything.
-- A drag of packs with the left button held ends when the left button is let go, whatever other button was pressed or let go meanwhile.
+- A drag of packs with the left button held ends when the left button is let go, whatever other button was pressed or let go meanwhile; so does a left drag that places grabbed packs.
+  When the window loses the keyboard focus during a drag with the left button held, the drag is dropped and nothing moves, since the release may never be seen.
 
 **Focus and the field.** The arena is one stop in the Tab order, called the field, between the shop and the toolbar.
 While a pack is selected the info box is one stop too, after the field and before the toolbar: Tab enters it at Level up, or at the first tile where the box has no Level up, the arrow keys Left and Right move between Level up and the tiles in their order, and Enter buys (UI16); a box with neither is no stop.
@@ -2650,6 +2654,7 @@ treemom: "about time for a simple tutorial in the next major build, i think".
   A condition is read as a state of the build phase wherever it can be, as the table says; steps 2, 4, 5, 6, 8, 10 and 11 count only what happens while their step shows, and their seconds do not run while a menu, a dialog or the Units guide is open over the screen (P61.2).
 - **The selection.** Buying a pack selects it; when step 4 first shows, whatever is selected is deselected and a grab or drag under way is dropped, so the step starts with no pack selected (treemom: "when the next tool tip comes up, automatically de-select the unit"; brief B0.22; P61.11).
   The same happens when step 6 first shows, whose text asks the player to select a pack: a box grab in step 5 leaves packs selected, and the step would end by itself (P61.15).
+  And when step 10 first shows, which an enemy pack still selected from an earlier round would end at once.
   No other step changes the selection: a pack the player selected stays selected when step 11 comes up, and counts for it.
 - **A step waits for its screen.** While the step reached belongs to another screen, or to a later round, neither the panel nor a highlight is shown, and the step stays as it is.
   A round in the table is the first round the step shows in, so a step never lapses: a player who locks in during step 6 sees step 6 again in the next build phase (P61.1).
@@ -2721,10 +2726,10 @@ A drag does not tick the first row, and Escape or a click on empty ground does n
 
 | Row | Done when |
 | --- | --- |
-| "While grabbing or dragging, press R or middle click: turn" | grabbed or dragged packs are turned, by `build.rotate`, by the toolbar or by a middle click, and the plan accepts it |
+| "While grabbing or dragging a pack, press R or middle click: turn it" | grabbed or dragged packs are turned, by `build.rotate`, by the toolbar or by a middle click, and the plan accepts it |
 | "Drag a box around packs: grab them all" | a drag box grabs at least one pack |
 
-The key named is the one bound to `build.rotate` at that moment; with none bound the row reads "While grabbing or dragging, middle click: turn" (P61.7).
+The key named is the one bound to `build.rotate` at that moment; with none bound the row reads "While grabbing or dragging a pack, middle click: turn it" (P61.7).
 
 **The arrow (step 11).** treemom: "a selected unit will draw an aggression arrow to its intended target during build phase, indicating where its units will head at the start of the round."
 The arrow is the focus line of section 10.5 (UI17), from a selected pack to each enemy pack its units target first.
@@ -5119,10 +5124,10 @@ Where this section and those differ, they hold.
 The pack's label, with its round mark, and the key `pack_names` are moved by package 57 (section 18.5); the key `tutorial_seen` is not moved: it is package 61's.
 AC106 and AC112 stay in section 18.12.
 
-**Moved by package 61.** R18.20 to R18.24 (section 18.10) now live in section 10.2 (the button Tutorial and the offer line), in the new section 10.17 (the match, the coach and its steps, fourteen since treemom's word of 2026-12-22 in place of R18.23's twelve), in sections 10.5 (the coach's stop in the Tab order) and 10.8 (Game over), with the flow of section 10.1; the key `tutorial_seen` and its rows of section 18.11 in section 12.11, whatever the note above says of that key; with the readings package 61 made while building them (P61.1 to P61.17).
+**Moved by package 61.** R18.20 to R18.24 (section 18.10) now live in section 10.2 (the button Tutorial and the offer line), in the new section 10.17 (the match, the coach and its steps, fourteen since treemom's word of 2026-12-22 in place of R18.23's twelve), in sections 10.5 (the coach's stop in the Tab order) and 10.8 (Game over), with the flow of section 10.1; the key `tutorial_seen` and its rows of section 18.11 in section 12.11, whatever the note above says of that key; with the readings package 61 made while building them (P61.1 to P61.18).
 Where this section and those differ, they hold.
 The table of R18.23 below is the twelve steps as first specified: the player now buys Chaff, three steps are checklists of controls, a step shows a pack's arrow, and the battle's step names the speed buttons (brief B0.22).
-Step 4's second ending, "a stat card was shown", is met in the frame after the info box shows a stat's card (section 10.5).
+Step 6's second ending, "a stat card was shown", is met in the frame after the info box shows a stat's card (section 10.5).
 AC116 stays in section 18.12.
 
 ### 18.1 The Build screen after Lock in
