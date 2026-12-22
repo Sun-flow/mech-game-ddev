@@ -58,8 +58,8 @@ pub fn stats_at_level(kind: UnitKind, techs: &[Tech], level: u8) -> UnitStats {
 /// at that level, the player's techs for it in purchase order, then the
 /// cards the player holds, in the order taken. Its placed packs are those
 /// Combined Arms and Spearhead count, so for a plan in the making pass the
-/// player with the plan's packs, techs and card. This is what the interface
-/// shows for a player's own packs.
+/// player with the plan's packs, techs and card. The interface is to show
+/// these for a player's own packs (package 71).
 pub fn player_stats(player: &PlayerState, kind: UnitKind, level: u8) -> UnitStats {
     let mut stats = stats_at_level(kind, &techs_of_kind(&player.techs, kind), level);
     for held in &player.cards {

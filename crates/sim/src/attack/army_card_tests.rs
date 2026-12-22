@@ -111,9 +111,9 @@ fn r20_21_opening_volley_makes_the_first_attack_three_halves() {
 }
 
 #[test]
-fn r20_21_opening_volley_reaches_the_splash_and_comes_after_charge_and_overwhelm() {
+fn r20_21_opening_volley_reaches_the_splash_and_comes_after_overwhelm_and_bulk_up() {
     // A Bruiser's charge: 160 x 2 x 3/2 = 480, less the Sentinel's armour of
-    // 60; the Chaff beside it takes 480 x 7/10 = 336, more than its HP.
+    // 60; the Shield beside it takes 480 x 7/10 = 336.
     let mut state = attacker(UnitKind::Bruiser, &[Card::OpeningVolley]);
     give_techs(&mut state, 0, UnitKind::Bruiser, &[Tech::Charge]);
     set(&mut state, |bruiser| bruiser.start_pos = point(300, 500));
@@ -122,7 +122,7 @@ fn r20_21_opening_volley_reaches_the_splash_and_comes_after_charge_and_overwhelm
         .push(unit(FOE_2, UnitKind::Shield, point(500, 540)));
     attack_now(&mut state);
     assert_eq!(of(&state, FOE).hp, whole(2_200 - 420));
-    // The Shield beside it: 336 less its armour of 40.
+    // 336 less the Shield's armour of 40.
     assert_eq!(of(&state, FOE_2).hp, whole(1_300 - 296));
 
     // Two other Chaff beside a Chaff: (30 + 2 x 3) x 3/2 = 54, which the
@@ -142,6 +142,28 @@ fn r20_21_opening_volley_reaches_the_splash_and_comes_after_charge_and_overwhelm
     give_cards(&mut state, 0, &[Card::OpeningVolley]);
     attack_now(&mut state);
     assert_eq!(of(&state, FOE).hp, whole(1_500 - 29));
+
+    // A bulked-up Bruiser: (160 + 30) x 3/2 = 285, less 60. Bulk Up last
+    // would give 270.
+    let mut state = attacker(UnitKind::Bruiser, &[Card::OpeningVolley]);
+    set(&mut state, |bruiser| bruiser.bulk_ticks = 100);
+    attack_now(&mut state);
+    assert_eq!(of(&state, FOE).hp, whole(2_200 - 225));
+}
+
+#[test]
+fn p67_3_the_first_attack_is_spent_on_a_barrier_that_absorbs_it() {
+    let mut state = attacker(UnitKind::Sniper, &[Card::OpeningVolley]);
+    let foe = at(&state, FOE);
+    state.units[foe].pos = point(500, 800);
+    let mut shield = unit(FOE_2, UnitKind::Shield, point(500, 700));
+    shield.barrier_hp = whole(3_500);
+    state.units.push(shield);
+    attack_now(&mut state);
+    // 800 x 3/2 = 1,200 from the barrier, and nothing for the Sentinel.
+    assert_eq!(of(&state, FOE_2).barrier_hp, whole(2_300));
+    assert_eq!(of(&state, FOE).hp, whole(2_200));
+    assert!(of(&state, OURS).attacked);
 }
 
 #[test]
@@ -229,6 +251,74 @@ fn r20_21_a_counterattack_gains_from_neither_card_and_is_not_a_first_attack() {
     // 135 less the Sentinel's 60.
     assert_eq!(of(&state, FOE).hp, whole(2_200 - 75));
     assert!(!of(&state, OURS).attacked);
+}
+
+#[test]
+fn r20_21_damage_that_is_no_attack_of_step_6_gains_from_neither_card() {
+    // Both players hold both cards, at tick 900. Poison takes 2,200 x 1/100,
+    // a burn 10 and a burning ground 20, all in one step 4.
+    let cards = [Card::OpeningVolley, Card::AttritionDoctrine];
+    let mut state = attacker(UnitKind::Striker, &cards);
+    give_cards(&mut state, 1, &cards);
+    state.tick = 900;
+    let foe = at(&state, FOE);
+    state.units[foe] = Unit {
+        poison_stacks: 1,
+        poison_ticks: 16,
+        poison_by: UnitId(OURS),
+        burn_ticks: 16,
+        burn_by: UnitId(OURS),
+        fire_ticks: 14,
+        ..of(&state, FOE)
+    };
+    state.grounds.push(Ground {
+        team: TeamId(0),
+        attacker: UnitId(OURS),
+        pos: point(500, 530),
+        radius: whole(20),
+        delay: 0,
+        ticks_left: 60,
+        burns: true,
+        freezes: false,
+    });
+    timers(&mut state, 1);
+    assert_eq!(of(&state, FOE).hp, whole(2_200 - 22 - 10 - 20));
+
+    // Death Throes: 250 less the Sentinel's 60.
+    let mut state = attacker(UnitKind::Berserker, &cards);
+    give_techs(&mut state, 0, UnitKind::Berserker, &[Tech::DeathThroes]);
+    state.tick = 900;
+    set(&mut state, |berserker| {
+        berserker.alive = false;
+        berserker.hp = Fx::ZERO;
+    });
+    let mut frame = frame_of(&state);
+    frame.deaths.push(Death {
+        victim: UnitId(OURS),
+        killer: UnitId(FOE),
+        by_death_throes: false,
+        fall: false,
+    });
+    process_kill_effects(&mut state, &mut frame);
+    assert_eq!(of(&state, FOE).hp, whole(2_200 - 190));
+}
+
+#[test]
+fn p67_6_flak_burst_deals_the_damage_the_rocket_was_fired_with() {
+    // The Interceptor's owner holds both cards; the shell carries 562.5, as
+    // Attrition Doctrine makes 450 for the Artillery that fired it.
+    let cards = [Card::OpeningVolley, Card::AttritionDoctrine];
+    let mut state = holder(UnitKind::Interceptor, &cards);
+    give_techs(&mut state, 0, UnitKind::Interceptor, &[Tech::FlakBurst]);
+    state.tick = 900;
+    let foe = at(&state, FOE);
+    state.units[foe].pos = point(500, 610);
+    let mut shell = damage::testing::rocket(1, FOE, point(500, 600));
+    shell.damage = part(1_125, 2);
+    state.projectiles.push(shell);
+    let mut frame = frame_of(&state);
+    intercept_rockets(&mut state, &mut frame);
+    assert_eq!(of(&state, FOE).hp, part(75, 2));
 }
 
 // ---------------------------------------------------------------------
@@ -403,6 +493,27 @@ fn r21_3_a_blow_the_shield_takes_whole_fires_no_share_of_hp_and_heals_no_lifeste
     attack_now(&mut state);
     assert_eq!(of(&state, FOE).shield_hp, whole(145));
     assert_eq!(of(&state, OURS).hp, whole(200));
+}
+
+#[test]
+fn r8_12_undying_and_retribution_with_a_shield() {
+    let techs = [Tech::Undying, Tech::Retribution];
+    let mut state = holder(UnitKind::Berserker, &[Card::DeploymentShields]);
+    give_techs(&mut state, 0, UnitKind::Berserker, &techs);
+    set(&mut state, |berserker| berserker.shield_hp = whole(100));
+    let mut frame = frame_of(&state);
+    let hit = |amount| Blow::strike(UnitId(OURS), UnitId(FOE), whole(amount), true);
+
+    // The shield takes the hit whole, and the hit strikes.
+    deal_damage(&mut state, &mut frame, hit(60));
+    assert_eq!(frame.counters, [(UnitId(OURS), UnitId(FOE))]);
+    assert_eq!(of(&state, OURS).hp, whole(1_000));
+
+    // 40 to the shield, 1,000 to the HP: it falls, and is alive.
+    deal_damage(&mut state, &mut frame, hit(5_000));
+    let berserker = of(&state, OURS);
+    assert!(berserker.alive && berserker.is_reviving());
+    assert_eq!((berserker.shield_hp, berserker.hp), (Fx::ZERO, Fx::ZERO));
 }
 
 // ---------------------------------------------------------------------

@@ -271,7 +271,9 @@ fn rr8_4000_boards_run_the_same_twice() {
 fn section_16_9_ffa4_1_is_a_free_for_all_with_a_plan_per_seat() {
     let names = scenario::names();
     assert_eq!(names.last(), Some(&"ffa4-1"));
-    assert_eq!(names[names.len() - 2], "walls-5");
+    // Section 13.8: `cards-1` stands between them.
+    assert_eq!(names[names.len() - 2], "cards-1");
+    assert_eq!(names[names.len() - 3], "walls-5");
     assert!(scenario::build_boards("ffa4-1").is_none());
 
     let Scenario { name, ticks, state } = scenario::build("ffa4-1").expect("ffa4-1");

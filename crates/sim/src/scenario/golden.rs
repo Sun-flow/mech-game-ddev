@@ -165,8 +165,8 @@ pub(super) fn names() -> Vec<&'static str> {
     names.extend(KIND_DUELS.iter().map(|duel| duel.name));
     names.extend(TECH_TRIALS);
     names.extend(WALL_TRIALS);
-    names.push(FFA4_1);
     names.push(CARDS_1);
+    names.push(FFA4_1);
     names
 }
 
