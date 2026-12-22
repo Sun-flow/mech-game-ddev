@@ -9,7 +9,8 @@ use sim::{MatchState, RoundPlan, Slot, UnitKind};
 /// Undo retraces the player's edits backwards, each step returning the plan
 /// to a state it was in (R8.25, Q143). The history therefore keeps the plan
 /// as it stood before each edit, whatever the edit was: a buy, a move, a
-/// rotation, a sale or a tech purchase. A plan holds at most 3 packs and a
+/// rotation, a sale of a pack, a tech purchase, a level, the sale of a tech
+/// or a level taken back. A plan holds at most 3 packs and a
 /// few techs, so a copy per edit is small.
 #[derive(Clone, Debug, Default)]
 pub(super) struct History {

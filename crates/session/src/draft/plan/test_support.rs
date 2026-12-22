@@ -251,6 +251,20 @@ pub(crate) fn buy_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
     DraftEdit::BuyTech { kind, tech }
 }
 
+/// The edit that sells `tech` for `kind`: its last level bought this build
+/// phase (R8.25).
+pub(crate) fn sell_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
+    DraftEdit::SellTech { kind, tech }
+}
+
+/// The edit that takes back the last level bought this build phase for the
+/// pack whose first unit has `counter` and belongs to player 0 (R8.25).
+pub(crate) fn take_back_level(counter: u32) -> DraftEdit {
+    DraftEdit::TakeBackLevel {
+        pack: pack_id(PLAYER_0, counter),
+    }
+}
+
 /// Applies `edit`, which the test expects to be accepted. Before, the preview
 /// must give the same answer (Undo excepted); after, `sim`'s validator must
 /// accept the draft's plan (R8.25).

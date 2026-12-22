@@ -8,7 +8,7 @@ use sim::rules::validate_plan;
 use sim::{MatchState, RoundPlan, Slot, UnitKind};
 
 use super::edit::{DraftEdit, EditRefusal};
-use super::plan::edits::check_on_plan;
+use super::plan::edits::{check_on_plan, plan_after};
 
 #[cfg(test)]
 mod tests;
@@ -47,6 +47,26 @@ pub fn can_buy(
     kind: UnitKind,
 ) -> Result<(), EditRefusal> {
     check_on_plan(state, slot, plan, &DraftEdit::Buy { kind })
+}
+
+/// The gold `edit` would give back now: the gold left after it less the
+/// gold left before it. It is the N of "Right click to sell: +N gold" for
+/// the sale of a tech, the cost of the plan before the sale less its cost
+/// after it, and of "Right click to take the level back: +N gold" for a
+/// level, the pack's cost (R8.25; section 10.5). `None` for an edit that
+/// would be refused, as one with nothing to sell is, and for Undo, which
+/// depends on the history; 0 for an accepted edit that gives nothing back.
+pub fn gold_back(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    edit: &DraftEdit,
+) -> Option<u32> {
+    if matches!(edit, DraftEdit::Undo) {
+        return None;
+    }
+    let after = plan_after(state, slot, plan, edit).ok()?;
+    Some(gold_left(state, slot, &after).saturating_sub(gold_left(state, slot, plan)))
 }
 
 /// The player's gold after everything in the plan is paid for: the gold the

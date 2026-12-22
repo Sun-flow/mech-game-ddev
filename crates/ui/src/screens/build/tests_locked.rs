@@ -40,6 +40,18 @@ fn opacities(harness: &Harness<'_, Driver>, words: &str) -> Vec<f32> {
         .collect()
 }
 
+/// The opacity the last frame painted the shop item named `words` at: the
+/// texts left of the arena view, since a pack's label on the field is its
+/// name alone (A196) and is never faded.
+fn shop_opacities(harness: &Harness<'_, Driver>, words: &str) -> Vec<f32> {
+    let field_left = harness.state().out.arena_view.x;
+    painted_texts(harness)
+        .into_iter()
+        .filter(|text| text.words == words && text.rect.center().x < field_left)
+        .map(|text| text.opacity)
+        .collect()
+}
+
 // ---------------------------------------------------------------------------
 // After Lock in (section 10.5, "Locked in"; UI21).
 // ---------------------------------------------------------------------------
@@ -267,11 +279,14 @@ fn section_10_5_locked_in_the_controls_are_faded_in_their_places() {
     let planning = started(|driver| driver.place(UnitKind::Chaff, 100, 300, false));
     let mut harness = locked();
     assert_eq!(places(&harness), places(&planning));
-    for name in ["Undo", "Rotate", "Sell", "Chaff", "Strikers", "Artillery"] {
+    for name in ["Undo", "Rotate", "Sell"] {
         assert_eq!(opacities(&harness, name), [0.5], "{name}");
     }
+    for name in ["Chaff", "Strikers", "Artillery"] {
+        assert_eq!(shop_opacities(&harness, name), [0.5], "{name}");
+    }
     assert_eq!(opacities(&harness, "Grid"), [1.0]);
-    assert_eq!(opacities(&planning, "Chaff"), [1.0]);
+    assert_eq!(shop_opacities(&planning, "Chaff"), [1.0]);
     // A tile that could buy a level and Level up are faded too; the box's
     // own texts are not.
     let mut harness_box = locked_with(|driver| driver.screen.selection = vec![STRIKERS]);
