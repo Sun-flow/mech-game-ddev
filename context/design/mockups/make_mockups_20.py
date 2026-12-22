@@ -665,7 +665,7 @@ def beacon():
         S.line(*p, *q, INK, 6)
         S.line(*p, *q, col, 3, dash=dash, cap="round")
     S.rect(b[0] - 6, b[1] - 6, 12, 12, col, stroke=TEXT, sw=1.5)
-    S.circle(*e, 6.5, col, TEXT, 1.5)
+    S.add(f'<g transform="translate({e[0]} {e[1]}) rotate(62)"><path d="M0 -18 L 11 14 L 0 6 L -11 14 Z" fill="{col}" stroke="{TEXT}" stroke-width="1.5"/></g>')
     pointer(S, e[0] + 10, e[1] + 10)
     tip(S, c[0] - 46, c[1] + r + 10, "4 units follow")
     hint(S, "Beacon: click to set the end \u00b7 Esc: drop the last point \u00b7 a leg cannot cross a wall")
