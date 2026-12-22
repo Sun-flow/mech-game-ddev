@@ -720,7 +720,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 20 | `Speed` | relayed | `speed`: `u8` (1, 2 or 4) |
 | 21 | `SetName` | client to host | `name`: text, at most 24 characters (A190) |
 
-The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`; then the fields of R20.8: `card` `u8`, `card_kind` `u8`, `card_tech` `u8`, `card_pack` `u32`, `drops` as a list of packs like `packs`, `moves` as a list of `first_unit_id` `u32`, `x` `i32`, `y` `i32`, `rotated` yes/no, `sells` as a list of `u32`, and `beacon` as a list of six `i32`, the x and y of the circle's centre, of the bend and of the end) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
+The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`; then the fields of R20.8: `card` `u8`, `card_kind` `u8`, `card_tech` `u8`, `card_pack` `u32`, `drops` as a list of packs like `packs`, each followed by its `level` `u8`, `moves` as a list of `first_unit_id` `u32`, `x` `i32`, `y` `i32`, `rotated` yes/no, `sells` as a list of `u32`, and `beacon` as a list of six `i32`, the x and y of the circle's centre, of the bend and of the end) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre, and so is every coordinate of a move and of a beacon.
 An empty plan is 11 bytes: three empty lists, `card` 0, `card_kind` 255, `card_tech` 255, `card_pack` 0 and four empty lists.
 Kind numbers are 0 to 14 in the order of section 12.1, and tech numbers 1 to 47 (section 12.3).
@@ -1840,7 +1840,7 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds | first |
 
 Budget 9's round plan: the largest legal one names 205 tech purchases, every level of every tech of every kind (section 12.3), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 205 x 2 + 4 = 494 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
-The fields of R20.8 add at most the 149 bytes of the table's row, which makes it at most 643.
+The fields of R20.8 add at most the 149 bytes of the table's row, which makes it at most 643; a player who holds Cross-Training (R20.18) can name one more tech for one kind, at most three purchases and 6 bytes more, 649.
 
 Scenarios.
 They are built directly as battle states by a module of `sim`, so the benchmark, the harness and the game's bench scene all use the same ones.
