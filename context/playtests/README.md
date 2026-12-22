@@ -40,6 +40,7 @@ The game writes codes a finding can quote:
 | `UX` | Hard to understand, read or reach, though it works as specified |
 | `FEEL` | Controls, camera or pace feel wrong, though they work as specified |
 | `GEN` | General feedback on the game as a whole |
+| `EXP` | An answer on the experience form: its ratings and what was enjoyed, frustrating or wished for |
 | `IDEA` | A wish for something the game does not do |
 
 | Severity | Meaning |

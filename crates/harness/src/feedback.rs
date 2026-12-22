@@ -1,7 +1,9 @@
 //! `mech-harness feedback FILE DIR` (SPECS.md section 13.10, "Reading one
-//! back"): prints a feedback file's codes and ratings and the list of its
-//! files, and writes each file back into DIR with the two texts and the
-//! settings beside them. It never runs or replays what it writes out.
+//! back"): prints a feedback file's codes, ratings and kinds and the list
+//! of its files, and writes each file back into DIR with the texts and the
+//! settings beside them. It reads a file of format 2 and one of format 1,
+//! from a build before 0.7.0 (P60.6). It never runs or replays what it
+//! writes out.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -9,7 +11,7 @@ use std::path::Path;
 
 use gamelog::feedback::{feedback_from_json, is_attachable_name};
 use protocol::FeedbackFile;
-use protocol::feedback::Encoding;
+use protocol::feedback::{Encoding, FORMAT};
 use protocol::hash::{from_hex, to_hex};
 
 use crate::{fail, print_all, usage};
@@ -17,6 +19,8 @@ use crate::{fail, print_all, usage};
 /// The names written beside the files.
 const DETAILS: &str = "details.txt";
 const WANTED: &str = "wanted.txt";
+const ENJOYED: &str = "enjoyed.txt";
+const FRUSTRATED: &str = "frustrated.txt";
 const SETTINGS: &str = "settings.json";
 
 /// `mech-harness feedback FILE DIR`: status 0 when everything was printed
@@ -66,8 +70,8 @@ pub fn feedback_command(args: &[String]) -> u8 {
 }
 
 /// The files to write, by name, in order: each attached file (a match file
-/// decoded from hexadecimal), the two texts and the settings when present.
-/// `Err` names the first attached file whose name is not a file name of
+/// decoded from hexadecimal), the texts (`enjoyed.txt` and `frustrated.txt`
+/// only for a file of format 2) and the settings when present. `Err` names the first attached file whose name is not a file name of
 /// section 13.1 or that two files share.
 fn outputs_of(file: &FeedbackFile) -> Result<Vec<(String, Vec<u8>)>, String> {
     let mut outputs: Vec<(String, Vec<u8>)> = Vec::new();
@@ -88,6 +92,10 @@ fn outputs_of(file: &FeedbackFile) -> Result<Vec<(String, Vec<u8>)>, String> {
     }
     outputs.push((DETAILS.to_string(), file.details.clone().into_bytes()));
     outputs.push((WANTED.to_string(), file.wanted.clone().into_bytes()));
+    if file.format == FORMAT {
+        outputs.push((ENJOYED.to_string(), file.enjoyed.clone().into_bytes()));
+        outputs.push((FRUSTRATED.to_string(), file.frustrated.clone().into_bytes()));
+    }
     if let Some(settings) = &file.settings {
         let text = serde_json::to_string_pretty(settings).unwrap_or_default();
         outputs.push((SETTINGS.to_string(), (text + "\n").into_bytes()));
@@ -96,14 +104,20 @@ fn outputs_of(file: &FeedbackFile) -> Result<Vec<(String, Vec<u8>)>, String> {
 }
 
 /// The lines printed for a feedback file: `NAME VALUE` for each of
-/// `game_version`, `os`, `graphics_backend`, `kind`, `severity`, `screen`,
-/// `repeats`, `match`, `round` and `after_crash` (`-` for `null`), then
-/// `rating NAME VALUE` for each of the six ratings, then
+/// `game_version`, `form`, `os`, `graphics_backend`, `kind`, `severity`,
+/// `screen`, `repeats`, `match`, `round` and `after_crash` (`-` for `null`,
+/// and for the `form` of a file of format 1), then `rating NAME VALUE` for
+/// each of the six ratings, then `too_strong NAMES` and `too_weak NAMES`
+/// (the kind identifiers separated by commas, `-` for none), then
 /// `file NAME TYPE BYTES TRUNCATED` per file.
 pub fn feedback_lines(file: &FeedbackFile) -> String {
     let or_dash = |value: Option<String>| value.unwrap_or_else(|| "-".to_string());
     let fields = [
         ("game_version", file.game_version.clone()),
+        (
+            "form",
+            or_dash(file.form.map(|form| form.code().to_string())),
+        ),
         ("os", file.os.name().to_string()),
         ("graphics_backend", file.graphics_backend.code().to_string()),
         ("kind", file.kind.code().to_string()),
@@ -132,6 +146,17 @@ pub fn feedback_lines(file: &FeedbackFile) -> String {
             text,
             "rating {name} {}",
             or_dash(value.map(|value| value.to_string()))
+        );
+    }
+    for (name, kinds) in [
+        ("too_strong", &file.too_strong),
+        ("too_weak", &file.too_weak),
+    ] {
+        let names: Vec<&str> = kinds.iter().map(|kind| kind.name()).collect();
+        let _ = writeln!(
+            text,
+            "{name} {}",
+            or_dash((!names.is_empty()).then(|| names.join(",")))
         );
     }
     for attached in &file.files {

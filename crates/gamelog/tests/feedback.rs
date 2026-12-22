@@ -22,8 +22,8 @@ use gamelog::feedback::{
 use gamelog::{DataFolders, GameLog, Levels, event_to_json};
 use protocol::event::Os;
 use protocol::feedback::{
-    AttachmentType, Encoding, FeedbackKind, FeedbackScreen, GraphicsBackend, Ratings, Repeats,
-    SettingValue, SettingsTable, Severity,
+    AttachmentType, Encoding, FeedbackForm, FeedbackKind, FeedbackScreen, GraphicsBackend, Ratings,
+    Repeats, SettingValue, SettingsTable, Severity,
 };
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FileRound, FileSeat, MatchOutcome, OutReason,
@@ -32,6 +32,7 @@ use protocol::match_file::{
 use protocol::message::{AiLevel, MatchSettings, SeatKind};
 use protocol::{EventContext, EventKind, EventLevel, GameEvent, MatchFile, MatchId, StateDigest};
 use serde_json::{Value, json};
+use sim::UnitKind;
 
 const DAY: u64 = 86_400;
 
@@ -121,6 +122,7 @@ fn request(files: Vec<FeedbackSource>) -> FeedbackRequest {
         os: Os::Linux,
         graphics_backend: GraphicsBackend::Vulkan,
         instance: "main".to_string(),
+        form: FeedbackForm::Problem,
         kind: FeedbackKind::Bug,
         severity: Some(Severity::Sev2),
         screen: FeedbackScreen::Build,
@@ -135,6 +137,10 @@ fn request(files: Vec<FeedbackSource>) -> FeedbackRequest {
         after_crash: false,
         details: "It froze.\nThen it went on.".to_string(),
         wanted: "No freeze".to_string(),
+        enjoyed: "The\tbattles".to_string(),
+        frustrated: "The shop".to_string(),
+        too_strong: vec![UnitKind::Echo, UnitKind::Striker, UnitKind::Echo],
+        too_weak: vec![UnitKind::Chaff],
         settings: Some(SettingsTable(vec![(
             "display".to_string(),
             SettingValue::Table(SettingsTable(vec![
@@ -616,9 +622,14 @@ fn section_13_10_building_a_feedback_file() {
     asked.details = "It froze.\tThen\r\nit went on.".to_string();
     let created = at_seconds(seconds_of(2026, 12, 11, 10, 15, 7));
     let file = build_feedback(&asked, created);
-    assert_eq!(file.format, 1);
+    assert_eq!(file.format, 2);
+    assert_eq!(file.form, Some(FeedbackForm::Problem));
     assert_eq!(file.created, "2026-12-11T10:15:07.000Z");
     assert_eq!(file.kind, FeedbackKind::Bug);
+    // A problem: no ratings, no experience texts and no kinds.
+    assert_eq!(file.ratings, Ratings::default());
+    assert_eq!((file.enjoyed.as_str(), file.frustrated.as_str()), ("", ""));
+    assert!(file.too_strong.is_empty() && file.too_weak.is_empty());
     assert_eq!(file.severity, Some(Severity::Sev2));
     assert_eq!(file.repeats, Some(Repeats::Sometimes));
     assert_eq!(file.details, "It froze.Then\nit went on.");
@@ -649,13 +660,39 @@ fn section_13_10_building_a_feedback_file() {
     assert!(cut.content.starts_with("2026-12-11T10:15:00.000Z"));
     assert!(file.is_sound());
 
-    // Feedback rather than a problem: severity and repeats are null.
-    let mut balance = request(Vec::new());
-    balance.kind = FeedbackKind::Balance;
-    let file = build_feedback(&balance, created);
+    // The experience form: `EXP`, the ratings and the four texts; severity
+    // and repeats are null and no kind is listed.
+    let mut experience = request(Vec::new());
+    experience.form = FeedbackForm::Experience;
+    let file = build_feedback(&experience, created);
+    assert_eq!(file.form, Some(FeedbackForm::Experience));
+    assert_eq!(file.kind, FeedbackKind::Experience);
     assert_eq!(file.severity, None);
     assert_eq!(file.repeats, None);
     assert_eq!(file.ratings.balance, Some(4));
+    assert_eq!(file.ratings.fun, Some(5));
+    assert_eq!(file.enjoyed, "Thebattles");
+    assert_eq!(file.frustrated, "The shop");
+    assert_eq!(file.details, "It froze.\nThen it went on.");
+    assert_eq!(file.wanted, "No freeze");
+    assert!(file.too_strong.is_empty() && file.too_weak.is_empty());
+    assert!(file.is_sound());
+
+    // The balance form: `BAL`, the kinds ticked, each once in the order of
+    // section 12.1, and its two texts; no ratings, no experience texts.
+    let mut balance = request(Vec::new());
+    balance.form = FeedbackForm::Balance;
+    let file = build_feedback(&balance, created);
+    assert_eq!(file.form, Some(FeedbackForm::Balance));
+    assert_eq!(file.kind, FeedbackKind::Balance);
+    assert_eq!(file.severity, None);
+    assert_eq!(file.repeats, None);
+    assert_eq!(file.ratings, Ratings::default());
+    assert_eq!(file.too_strong, [UnitKind::Striker, UnitKind::Echo]);
+    assert_eq!(file.too_weak, [UnitKind::Chaff]);
+    assert_eq!((file.enjoyed.as_str(), file.frustrated.as_str()), ("", ""));
+    assert_eq!(file.wanted, "No freeze");
+    assert!(file.is_sound());
     remove_folders(&folders);
 }
 
@@ -714,7 +751,7 @@ fn a133_a_feedback_file_holds_no_display_name() {
 #[test]
 fn section_13_10_the_json_form() {
     let mut asked = request(Vec::new());
-    asked.kind = FeedbackKind::Balance;
+    asked.form = FeedbackForm::Experience;
     asked.ratings = Ratings {
         balance: Some(2),
         look: Some(5),
@@ -726,6 +763,7 @@ fn section_13_10_the_json_form() {
     let order = [
         "\"format\":",
         "\"game_version\":",
+        "\"form\":",
         "\"created\":",
         "\"os\":",
         "\"graphics_backend\":",
@@ -740,6 +778,10 @@ fn section_13_10_the_json_form() {
         "\"after_crash\":",
         "\"details\":",
         "\"wanted\":",
+        "\"enjoyed\":",
+        "\"frustrated\":",
+        "\"too_strong\":",
+        "\"too_weak\":",
         "\"settings\":",
         "\"files\":",
     ];
@@ -748,7 +790,7 @@ fn section_13_10_the_json_form() {
         .map(|key| text.find(key).unwrap_or_else(|| panic!("{key} in {text}")))
         .collect();
     assert!(positions.windows(2).all(|pair| pair[0] < pair[1]), "{text}");
-    assert!(text.starts_with("{\"format\":1,"));
+    assert!(text.starts_with("{\"format\":2,"));
     assert!(text.contains(
         "\"ratings\":{\"balance\":2,\"feel\":null,\"interface\":null,\"look\":5,\"performance\":null,\"fun\":4}"
     ));
@@ -757,7 +799,12 @@ fn section_13_10_the_json_form() {
     let value: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(value["os"], json!("linux"));
     assert_eq!(value["graphics_backend"], json!("vulkan"));
-    assert_eq!(value["kind"], json!("BAL"));
+    assert_eq!(value["form"], json!("experience"));
+    assert_eq!(value["kind"], json!("EXP"));
+    assert_eq!(value["enjoyed"], json!("Thebattles"));
+    assert_eq!(value["frustrated"], json!("The shop"));
+    assert_eq!(value["too_strong"], json!([]));
+    assert_eq!(value["too_weak"], json!([]));
     assert_eq!(value["severity"], Value::Null);
     assert_eq!(value["repeats"], Value::Null);
     assert_eq!(value["screen"], json!("build"));
@@ -778,6 +825,49 @@ fn section_13_10_the_json_form() {
     assert_eq!(value["round"], Value::Null);
     assert_eq!(value["settings"], Value::Null);
     assert_eq!(feedback_from_json(&text), Some(no_match));
+
+    // The balance form: the kinds as their identifiers of section 12.1.
+    let mut asked = request(Vec::new());
+    asked.form = FeedbackForm::Balance;
+    let file = build_feedback(&asked, at_seconds(seconds_of(2026, 12, 11, 10, 15, 7)));
+    let text = feedback_to_json(&file);
+    let value: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(value["form"], json!("balance"));
+    assert_eq!(value["kind"], json!("BAL"));
+    assert_eq!(value["too_strong"], json!(["striker", "echo"]));
+    assert_eq!(value["too_weak"], json!(["chaff"]));
+    assert_eq!(value["enjoyed"], json!(""));
+    assert_eq!(feedback_from_json(&text), Some(file));
+}
+
+/// Section 13.10: a file of format 1, written by a build before 0.7.0, is
+/// still read: it has no `form` and none of the four new fields, and its
+/// `kind` may be one of the five feedback kinds, with ratings.
+#[test]
+fn section_13_10_a_file_of_format_1_is_still_read() {
+    let text = r#"{"format":1,"game_version":"0.6.1","created":"2026-12-11T10:15:07.000Z","os":"windows","graphics_backend":"dx12","instance":"main","kind":"FEEL","severity":null,"screen":"battle","repeats":null,"ratings":{"balance":2,"feel":null,"interface":null,"look":5,"performance":null,"fun":4},"match":null,"round":null,"after_crash":false,"details":"Pace","wanted":"Faster","settings":null,"files":[]}"#;
+    let file = feedback_from_json(text).expect("a format 1 file is read");
+    assert_eq!(file.format, 1);
+    assert_eq!(file.form, None);
+    assert_eq!(file.kind, FeedbackKind::Feel);
+    assert_eq!(file.ratings.look, Some(5));
+    assert_eq!(file.details, "Pace");
+    assert_eq!((file.enjoyed.as_str(), file.frustrated.as_str()), ("", ""));
+    assert!(file.too_strong.is_empty() && file.too_weak.is_empty());
+    // A problem of format 1 keeps its severity and repeats.
+    let problem = text
+        .replace("\"FEEL\"", "\"BUG\"")
+        .replace("\"severity\":null", "\"severity\":\"sev2\"");
+    assert!(feedback_from_json(&problem).is_some());
+    // Neither format's rules hold for the other.
+    for bad in [
+        text.replace("\"format\":1", "\"format\":2"),
+        text.replace("\"FEEL\"", "\"EXP\""),
+        text.replace("\"game_version\"", "\"form\":\"problem\",\"game_version\""),
+        text.replace("\"severity\":null", "\"severity\":\"sev2\""),
+    ] {
+        assert_eq!(feedback_from_json(&bad), None, "{bad}");
+    }
 }
 
 /// Section 13.10: a feedback file that cannot be read is refused.
@@ -785,12 +875,29 @@ fn section_13_10_the_json_form() {
 fn section_13_10_reading_refuses_what_is_not_a_feedback_file() {
     let good = feedback_to_json(&build_feedback(&request(Vec::new()), SystemTime::now()));
     assert!(feedback_from_json(&good).is_some());
+    let on_form = |form: FeedbackForm| {
+        let mut asked = request(Vec::new());
+        asked.form = form;
+        feedback_to_json(&build_feedback(&asked, SystemTime::now()))
+    };
+    let experience = on_form(FeedbackForm::Experience);
+    let balance = on_form(FeedbackForm::Balance);
+    assert!(feedback_from_json(&experience).is_some());
+    assert!(feedback_from_json(&balance).is_some());
     for bad in [
         String::new(),
         "{}".to_string(),
         "not json".to_string(),
-        good.replace("\"format\":1", "\"format\":2"),
-        good.replace("\"balance\":4", "\"balance\":9"),
+        good.replace("\"format\":2", "\"format\":1"),
+        good.replace("\"format\":2", "\"format\":3"),
+        good.replace("\"form\":\"problem\"", "\"form\":\"balance\""),
+        good.replace("\"form\":\"problem\",", ""),
+        good.replace("\"balance\":null", "\"balance\":4"),
+        good.replace("\"too_weak\":[]", "\"too_weak\":[\"chaff\"]"),
+        experience.replace("\"balance\":4", "\"balance\":9"),
+        experience.replace("\"EXP\"", "\"BUG\""),
+        balance.replace("\"striker\",\"echo\"", "\"echo\",\"striker\""),
+        balance.replace("\"striker\"", "\"strikers\""),
         good.replace("\"BUG\"", "\"WHAT\""),
         good.replace(&protocol::hash::to_hex(&match_id().0), "0a"),
     ] {
@@ -862,6 +969,27 @@ fn section_13_2_feedback_saved_is_written_with_the_file() {
     assert!(diag.contains("no-such-report.json"), "{diag}");
     drop(log);
     remove_folders(&folders);
+}
+
+/// Section 13.2: `feedback_sent`, with the file's name only, its size and
+/// whether the service took it.
+#[test]
+fn section_13_2_feedback_sent_as_json() {
+    let event = GameEvent {
+        context: EventContext::default(),
+        kind: EventKind::FeedbackSent {
+            file: "feedback-20261211-101507.json".to_string(),
+            bytes: 4_096,
+            ok: false,
+        },
+    };
+    assert_eq!(event.kind.name(), "feedback_sent");
+    assert_eq!(event.kind.level(), EventLevel::Normal);
+    assert_eq!(
+        Value::Object(event_to_json(&event)),
+        json!({"ev": "feedback_sent", "file": "feedback-20261211-101507.json",
+               "bytes": 4096, "ok": false})
+    );
 }
 
 /// Section 13.2: the JSON of the two new events.

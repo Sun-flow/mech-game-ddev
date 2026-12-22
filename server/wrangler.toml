@@ -1,0 +1,36 @@
+# The game's upload service (SPECS.md section 13.10, R18.17). See README.md.
+name = "mech-game-uploads"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# The service's address is https://NAME.SUBDOMAIN.workers.dev, NAME being
+# `name` above, and it is the game's SERVICE_ADDRESS: change both together
+# (test_address.py). No preview addresses.
+workers_dev = true
+preview_urls = false
+
+# The service keeps no log of requests.
+[observability]
+enabled = false
+
+# The files, one object for each upload.
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "mech-game-uploads"
+
+# The index, one row for each upload (schema.sql).
+# database_id is the deployed service's. A new account replaces it with the
+# id that `npx wrangler d1 create mech-game-uploads` prints. It is not a
+# secret.
+[[d1_databases]]
+binding = "DB"
+database_name = "mech-game-uploads"
+database_id = "e98eb4e5-6935-4e5d-812b-4405d9d5ba19"
+
+# The host's own rate limit: 5 requests in 60 seconds for one key, which is
+# the connecting address. The binding offers periods of 10 or 60 seconds
+# only, and needs Wrangler 4.36.0 or later.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
