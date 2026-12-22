@@ -1,8 +1,8 @@
 # Package 56: selling a tech and taking back a level
 
 - Branch: `claude/project-thread-e1o7zq`. PR: not opened yet.
-- State: claimed. `SPECS.md` 18.13 row 56: the two draft edits and their Undo in `session`; in `ui` the info box's tiles' and Level up's right click, `build.sell`, the dot and the card line.
-- Next action: the spec commit that moves R18.4 and R18.5 (section 18.4) into sections 8.9, 10.5 and 12.10; then the code.
+- State: spec commit done (R8.25, sections 10.5, 11, 12.10; readings P56.1 to P56.3 in `context/open-questions/P56.md`). Code not started.
+- Next action: the code: two draft edits in `session` (`draft/`), then the info box in `ui`; tests in files of their own.
 - Sim: no
 - Numbers: none
 - Tried and ruled out: nothing yet.
