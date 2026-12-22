@@ -85,8 +85,8 @@ On 2026-12-22 treemom split what the game called selling:
 
 > sell can sell units placed this round, too, but it would consume the turn's sell (intended to allow players to sell drops, they just have to spend their sell on the drop). Recall can change into a card called "recycler", which allows a player 2 extra sells a turn. this should probably be in the 100-200 tier.
 
-So: "Take back" undoes one purchase of this build phase, without a limit; "Sell" is a power with a set number of uses a round, on any pack of the player's; Recycler replaces Recall.
-This renames the selling of section 18 (a tech, a level) and of R8.25 to taking back; package 69 builds the rule and package 71 the screens.
+So: "Refund" (first written as "Take back", which she found clunky) undoes one purchase of this build phase, without a limit; "Sell" is a power with a set number of uses a round, on any pack of the player's; Recycler replaces Recall.
+This renames the selling of section 18 (a tech, a level) and of R8.25 to refunding; package 69 builds the rule and package 71 the screens.
 
 ## Open questions
 

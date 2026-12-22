@@ -5476,7 +5476,7 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
   Each placed pack gains `paid` (`u32`), part of the match state: the price of the pack in the plan that bought it, as that plan was checked (R20.16), plus the gold paid for each level bought for it.
   A pack that arrived as a drop or a free copy has as `paid` the cost of section 12.2 for its kind, whatever the player's cards (A210; treemom: "it should come in believing it was purchased appropriately and be sellable for its normal cost"); a level a card grants adds nothing to it.
   A pack bought before a card changed its kind's price keeps the `paid` it has.
-  Taking back and selling (R20.24) both return a pack's `paid`, not the cost of section 12.2.
+  A refund and a sell (R20.24) both return a pack's `paid`, not the cost of section 12.2.
   This rule and R20.24 hold with the setting off as well, where `paid` is always the costs of sections 12.2 and R17.10.
 - **R20.10 The order of checks.** R8.22 gains steps before its step 1, and its other steps read what they set.
   A plan that fails one is rejected with the reason named and, for a list, the index of the entry.
@@ -5634,7 +5634,7 @@ No variant is repeatable and none asks for a choice.
 
 ### 20.5 Unit drops
 
-- **R20.14 A drop.** A drop is a pack the player places in the round its card is taken, as an entry of `drops`: it does not count towards the packs per round, it is placed and checked like a bought pack (R8.24), it cannot be taken back, but it can be sold (R20.24), in the round it arrives too, for the `paid` of R20.9 (treemom, 2026-12-22: "it is fine to sell the units that have been gifted"; "they just have to spend their sell on the drop"); a sold drop leaves the plan's `drops`, and the check credits its `paid` (R20.10); from the battle on it is a pack like any other.
+- **R20.14 A drop.** A drop is a pack the player places in the round its card is taken, as an entry of `drops`: it does not count towards the packs per round, it is placed and checked like a bought pack (R8.24), it cannot be refunded, but it can be sold (R20.24), in the round it arrives too, for the `paid` of R20.9 (treemom, 2026-12-22: "it is fine to sell the units that have been gifted"; "they just have to spend their sell on the drop"); a sold drop leaves the plan's `drops`, and the check credits its `paid` (R20.10); from the battle on it is a pack like any other.
   Its level is the card's (1 unless the text says more), with `xp` 0.
   A card that asks for a kind takes one of the tier it names that is not banned; Twin Drop gives two entries of the one kind.
   Heavy Drop's tech is one tech of section 12.3 for the chosen kind, added to the player's techs at its first level without payment; it counts as owned for later costs (R8.22 step 4).
@@ -5710,12 +5710,12 @@ The deploy zones of a duel are the two halves of the arena (section 12.5), so no
 - **R20.23 Moving packs of earlier rounds.** With Redeploy taken this round a plan's `moves` may hold up to 2 entries, and with Mobile Command held 1 more.
   Each names a pack the player placed in an earlier round, no pack twice, and gives it a new centre and rotation; the moves are applied before the round's packs are checked, and the board after them must be valid (R8.24).
   R8.27's lock otherwise holds.
-- **R20.24 Taking back and selling (A211).** treemom: "I wanted to rethink how sell worked, such that it was not just a mis-named targetted 'undo this specific action this turn' button"; "making the 'sell' a battlefield power that could be used 1-2 times per turn".
-  What R8.25 and section 18 call selling, for a pack, a tech or a level bought in this build phase, is named **taking back**: it undoes that one purchase, returns what was paid, has no limit and leaves no trace in the plan.
-  Taking back a card takes back what it gave, its drops with it.
+- **R20.24 Refunding and selling (A211).** treemom: "I wanted to rethink how sell worked, such that it was not just a mis-named targetted 'undo this specific action this turn' button"; "making the 'sell' a battlefield power that could be used 1-2 times per turn".
+  What R8.25 and section 18 call selling, for a pack, a tech or a level bought in this build phase, is named a **refund**: it undoes that one purchase, returns what was paid, has no limit and leaves no trace in the plan.
+  Refunding a card takes back what it gave, its drops with it.
   **Selling** is a power: a player may sell 1 pack a round (Q452), and 2 more with Recycler held.
   A sell removes a pack of the player's, placed in an earlier round (an entry of `sells`) or in this one, and returns its `paid` (R20.9).
-  A pack bought this round can be sold, which spends a sell where taking it back would not; a drop of this round can only be sold.
+  A pack bought this round can be sold, which spends a sell where a refund would not; a drop of this round can only be sold.
   The sells of a round are the entries of `sells` plus the drops sold (R20.10), and are not more than the player may make.
   A pack sold leaves the army with its level and experience, and its statistics stay in the match's totals; the player keeps the techs of its kind (R8.25).
   R8.27's lock holds for everything else.
@@ -5775,7 +5775,8 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   Arrow keys move between the cards and Skip; Space or Enter takes; Escape folds the panel.
   After Lock in the panel shows the choice and nothing in it can be changed.
 - **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved and sold like a pack of this round.
-- **Take back and Sell.** The info box of a pack, a tech or a level bought this round has "Take back · N" where it had Sell, with what was paid, and `build.sell` becomes `build.take_back`.
+- **Refund and Sell.** The info box of a pack, a tech or a level bought this round has "Refund · N" where it had Sell, with what was paid, and `build.sell` becomes `build.refund`.
+  Dragging a pack bought this round back onto the shop refunds it too.
   The info box of any pack of the player's has "Sell · N" with its `paid` while a sell is left, and the top bar shows the sells left as "Sell 1/1"; with none left the button is faded and says why when tried.
 - **Moves and beacons.** With a move left, a pack of an earlier round can be grabbed and turned as one of this round; with a beacon, the button "Beacon" in the top bar starts drawing: a click sets the circle, a second the bend, a third the end, and Escape drops the last point.
 - **Held cards.** Each player's cards show as a row of small tiles beside their name, on the Build, Battle and Round result screens, in the order taken; hovering or focusing a tile opens the card.
@@ -5820,11 +5821,11 @@ Their mark is "Cards".
 | AC119 | Cards | With the setting on, every round from 2 offers the same four cards to every player on every client, and a replay of the match file works out the same offers; with it off no offer shows, and every golden scenario ends on the same tick with the same survivors, HP and statistics as before this section was built. | UN31, UI27 |
 | AC120 | Cards | A plan that takes a card pays its cost; a plan that takes none gains 50 gold; a plan naming a card that cannot be taken is rejected with the reason `card`. | UN31 |
 | AC121 | Cards | A card of every cost step is in no offer before its first round, a card naming a banned kind is in none, and over 1,000 seeds every card of the pool is drawn. | UN31 |
-| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a sold pack returns the gold paid for it and its levels; a sold drop returns its kind's cost of section 12.2, and a granted level returns nothing; a second sell in a round without Recycler is rejected with the reason `sell`, and taking back is never counted. | UN32 |
+| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a sold pack returns the gold paid for it and its levels; a sold drop returns its kind's cost of section 12.2, and a granted level returns nothing; a second sell in a round without Recycler is rejected with the reason `sell`, and a refund is never counted. | UN32 |
 | AC123 | Cards | A test per card of sections 20.5 to 20.9 against a value worked by hand from this section. | UN33, UN34, UN35 |
 | AC124 | Cards | The data tables hold the 72 rows of section 20.4, and a test compares them. | UN33 |
 | AC125 | Cards | A battle with every status of section 20.9 in play gives the same digest on Windows and Linux. | UN35, HR2 |
-| AC126 | Cards | The offer, a choice, a drop, a move, a take-back, a sell and a beacon can each be made with the keyboard alone and with the mouse alone; every held card can be read on the Build, Battle and Round result screens. | UI27, UI28 |
+| AC126 | Cards | The offer, a choice, a drop, a move, a refund, a sell and a beacon can each be made with the keyboard alone and with the mouse alone; every held card can be read on the Build, Battle and Round result screens. | UI27, UI28 |
 | AC127 | Cards | At every level, in each layout, every plan of an AI in a 15-round match with cards passes validation. | UN36 |
 | AC128 | Cards | Budgets 1 to 4 hold with 1,000 units a side under Deployment Shields, Field Repairs and a toxic ground. | UN35 |
 
@@ -5839,9 +5840,9 @@ Packages 65 to 70 change the simulation or plan checking, so the game version is
 | 66 | Unit drops; prices, gold grants and Bulk Order; experience, levels and techs from cards | `sim`, `session` | 8.9, 12, 20.5, 20.6 | 65 | Deep |
 | 67 | Kind upgrades and army-wide cards: stat changes, the battle state's header, the six battle rules | `sim` | 6.5, 6.6, 8.1, 8.5, 20.7 | 65 | Deep |
 | 68 | Variants: armour loss, mark, chill, toxic ground and the other six, with their marks' data | `sim` | 6.5, 6.6, 8.4, 8.5, 8.6, 20.9 | 65 | Deep |
-| 69 | Deployment: packs per round, moves, taking back and selling, and beacons | `sim`, `session` | 8.4, 8.9, 20.8 | 65 | Deep |
+| 69 | Deployment: packs per round, moves, refunding and selling, and beacons | `sim`, `session` | 8.4, 8.9, 20.8 | 65 | Deep |
 | 70 | The AI's card choice; `play`, `verify`, `cards` and `balance --card` | `ai`, `harness` | 8.12, 13.5, 19, 20.11 | 66 | Standard |
-| 71 | Screens: mockups for treemom first, then the offer panel, drops, moves, Take back and Sell, the beacon, held cards, statistics, the lobby setting, the guide page, the looks and texts | `ui`, `render`, `game` | 10, 11, 12.9, 20.10 | 65 for the panel; 66 to 69 for what each adds | Standard |
+| 71 | Screens: mockups for treemom first, then the offer panel, drops, moves, Refund and Sell, the beacon, held cards, statistics, the lobby setting, the guide page, the looks and texts | `ui`, `render`, `game` | 10, 11, 12.9, 20.10 | 65 for the panel; 66 to 69 for what each adds | Standard |
 | 72 | Measuring: every card's worth with `balance`, the proposal's worth column against the results, changed numbers proposed to treemom | `harness` (suites only) | 20.3, 20.4, `context/balance/README.md` | 66 to 70 | Standard |
 
 Package 65 first; then 66 to 69 side by side, each owning its own rule files and its own rows of the card table's effect code; 71's mockups can start with 65.
