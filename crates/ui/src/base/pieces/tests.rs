@@ -1406,7 +1406,7 @@ fn section_12_1_and_12_2_kind_and_pack_names() {
             "Berserkers",
             "Shields",
             "Interceptors",
-            "Echoes",
+            "Echo",
             "Seeders",
         ]
     );

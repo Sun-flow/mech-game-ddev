@@ -1,9 +1,13 @@
 //! Tick step 8: kill effects (SPECS.md rule R8.10).
 
 use crate::attack::{Area, Blow, deal_damage, hit_enemies_around};
-use crate::data::{Tech, UnitKind, pack, rule_constants, scavenge_offsets};
+use crate::data::{
+    Tech, UnitKind, chaff_bay_offset, pack, rule_constants, scavenge_offsets, unit_stats,
+};
 use crate::num::{Fx, UnitId, Vec2};
-use crate::state::{BattleEvent, BattleState, Death, TickFrame, Unit, confine_position};
+use crate::state::{
+    BattleEvent, BattleState, Death, EffectiveStats, TickFrame, Unit, confine_position,
+};
 
 /// The neighbour lookups of step 8. Scavenge adds units, which the grid does
 /// not hold until it is rebuilt, so the grid is rebuilt before the first
@@ -44,8 +48,8 @@ impl Lookup {
 
 /// Step 8, kill effects: `frame.deaths` is processed in the order the deaths
 /// happened; effects that kill append to it, and the loop continues until the
-/// list is exhausted (R8.10: Death Throes, Expendable, Scavenge). A spawned
-/// unit is placed with [`crate::state::confine_position`].
+/// list is exhausted (R8.10: Death Throes, Expendable, Scavenge, Chaff Bay).
+/// A spawned unit is placed with [`crate::state::confine_position`].
 pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFrame) {
     let mut lookup = Lookup::default();
     let mut next = 0;
@@ -72,6 +76,8 @@ pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFram
         }
         // 3. Scavenge.
         scavenge(state, frame, &victim, &death, &mut lookup);
+        // 4. Chaff Bay.
+        chaff_bay(state, frame, &victim, &mut lookup);
     }
     // The frame's grid is left holding every living unit, the new ones too.
     lookup.refresh(state, frame);
@@ -159,33 +165,85 @@ fn scavenge(
         return;
     };
     for &offset in scavenge_offsets(pack(victim.kind).tier) {
-        let Some(spawned) = state.spawn_count.get_mut(usize::from(killer.owner.0)) else {
+        if !spawn_chaff(state, frame, lookup, &killer, victim.pos + offset, &stats) {
             return;
-        };
-        *spawned = spawned.saturating_add(1);
-        let id = UnitId::spawned(killer.owner, *spawned);
-        // Moved as steps 4 to 6 of R8.4 move a new position.
-        let pos = confine_position(state, victim.pos + offset, stats.radius);
-        // A spawned Chaff has no barrier, whatever its owner's stats say.
-        let chaff = Unit {
-            barrier_hp: Fx::ZERO,
-            ..Unit::at_full_strength(
-                id,
-                killer.owner,
-                killer.team,
-                UnitKind::Chaff,
-                killer.pack_id,
-                pos,
-                &stats,
-            )
-        };
-        // The unit list stays in ID order.
-        let place = state.units.partition_point(|unit| unit.id < id);
-        state.units.insert(place, chaff);
-        lookup.grid_is_stale = true;
-        frame.events.push(BattleEvent::Spawned { unit: id, pos });
+        }
     }
 }
+
+/// R8.10, Chaff Bay (A194): if `victim` is a Sentinel whose owner has Chaff
+/// Bay, whatever killed it, new Chaff appear around its position for its
+/// owner: 5 at the maximum HP of the Sentinel's row of section 12.1, and in
+/// proportion to the victim's own maximum HP, the remainder dropped.
+fn chaff_bay(state: &mut BattleState, frame: &mut TickFrame, victim: &Unit, lookup: &mut Lookup) {
+    if victim.kind != UnitKind::Sentinel || !state.unit_has_tech(victim, Tech::ChaffBay) {
+        return;
+    }
+    let Some(owner) = state.player(victim.owner) else {
+        return;
+    };
+    // The owner's effective Chaff stats; a spawned Chaff has level 1,
+    // whatever the Sentinel's (R17.7).
+    let stats = *owner.stats_at(UnitKind::Chaff, 1);
+    // The Sentinel's own maximum HP, with its owner's techs and its level,
+    // against the HP of its kind's row: raw values, the remainder dropped.
+    let max_hp = i64::from(owner.stats_at(victim.kind, victim.level).max_hp.raw());
+    let row_hp = i64::from(unit_stats(UnitKind::Sentinel).hp.raw());
+    let count = max_hp * i64::from(rule_constants().chaff_bay_count) / row_hp;
+    // A count beyond `u32` is far beyond any HP an `Fx` holds.
+    let count = u32::try_from(count).unwrap_or(0);
+    for i in 1..=count {
+        let pos = victim.pos + chaff_bay_offset(i);
+        if !spawn_chaff(state, frame, lookup, victim, pos, &stats) {
+            return;
+        }
+    }
+}
+
+/// Creates one new Chaff for the owner of `parent` (R8.10: the killer for
+/// Scavenge, the fallen Sentinel for Chaff Bay), with the parent's `owner`,
+/// `team` and `pack_id`, the next spawn ID of that owner (R6.19) and `stats`,
+/// the owner's effective Chaff stats; `near` is moved as steps 4 to 6 of
+/// R8.4 move a new position. Returns whether the owner has a spawn count,
+/// as every slot of a battle does.
+fn spawn_chaff(
+    state: &mut BattleState,
+    frame: &mut TickFrame,
+    lookup: &mut Lookup,
+    parent: &Unit,
+    near: Vec2,
+    stats: &EffectiveStats,
+) -> bool {
+    let Some(spawned) = state.spawn_count.get_mut(usize::from(parent.owner.0)) else {
+        return false;
+    };
+    *spawned = spawned.saturating_add(1);
+    let id = UnitId::spawned(parent.owner, *spawned);
+    // Moved as steps 4 to 6 of R8.4 move a new position.
+    let pos = confine_position(state, near, stats.radius);
+    // A spawned Chaff has no barrier, whatever its owner's stats say.
+    let chaff = Unit {
+        barrier_hp: Fx::ZERO,
+        ..Unit::at_full_strength(
+            id,
+            parent.owner,
+            parent.team,
+            UnitKind::Chaff,
+            parent.pack_id,
+            pos,
+            stats,
+        )
+    };
+    // The unit list stays in ID order.
+    let place = state.units.partition_point(|unit| unit.id < id);
+    state.units.insert(place, chaff);
+    lookup.grid_is_stale = true;
+    frame.events.push(BattleEvent::Spawned { unit: id, pos });
+    true
+}
+
+#[cfg(test)]
+mod chaff_bay_tests;
 
 #[cfg(test)]
 mod tests {

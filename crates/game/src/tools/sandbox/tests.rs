@@ -327,7 +327,10 @@ fn section_13_7_the_places_are_those_the_sandbox_own_copy_of_r8_34_gave() {
 /// Q395, the wide pin: 40 seeds on every wall layout of the duel, both
 /// sides with up to 10 packs of every kind. The count and the sum of all
 /// places were recorded from the sandbox's own copy of R8.34 before it was
-/// removed.
+/// removed. The sum was recorded again when the Echo's pack became one
+/// unit, 24 x 24 where it was 54 x 24 (A193), which moves every pack placed
+/// after an Echo; the count stayed 36,006. That sum is the placement's own,
+/// `ai::find_position`, whose tests in `ai` did not change.
 #[test]
 fn section_13_7_many_setups_place_as_the_sandbox_own_copy_of_r8_34_did() {
     let mut sum = PLACES_SUM_START;
@@ -338,7 +341,7 @@ fn section_13_7_many_setups_place_as_the_sandbox_own_copy_of_r8_34_did() {
         sum = places_sum(sum, &placed);
     }
     assert_eq!(placed_packs, 36_006);
-    assert_eq!(sum, 0x15d2_c4e2_feb3_8526);
+    assert_eq!(sum, 0x3093_1d59_6277_ff47);
 }
 
 /// Side 0's zone of the duel with every other box of a Sniper's size held

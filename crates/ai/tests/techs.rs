@@ -57,10 +57,10 @@ fn r8_32_a_value_is_drawn_for_the_kind_also_when_there_is_one_kind() {
     assert_eq!(d[6] % 15, 9);
     assert_eq!((d[7] % 101, d[8] % 2_491), (45, 1_787));
     // B is now 200: 13 packs cost no more (not Artillery, not Shields);
-    // d9 % 13 = 11 picks the twelfth of them, the Echoes (54 x 24, hh =
+    // d9 % 13 = 11 picks the twelfth of them, the Echo (24 x 24, hh =
     // 12). x = 1,080 + 26 - 50 = 1,056; y = 12 + d11 % 2,497 = 12 + 717 =
-    // 729 (y 717 to 741). Units 8 and 9. Then 0 gold is left and nothing
-    // is affordable.
+    // 729 (y 717 to 741). Unit 8. Then 0 gold is left and nothing is
+    // affordable.
     assert_eq!(d[9] % 13, 11);
     assert_eq!((d[10] % 101, d[11] % 2_497), (26, 717));
 

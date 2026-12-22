@@ -32,7 +32,7 @@ fn every_level_of_every_tech_of_every_kind() -> Vec<PlannedTech> {
     let mut all = Vec::new();
     for kind in UnitKind::ALL {
         for number in 1..=u8::try_from(Tech::COUNT).unwrap() {
-            let tech = Tech::from_number(number).expect("techs are numbered 1 to 39");
+            let tech = Tech::from_number(number).expect("techs are numbered 1 to 40");
             if techs_for(kind).contains(&tech) {
                 for _ in 0..tech.levels() {
                     all.push(PlannedTech {
@@ -100,8 +100,10 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
         validate_plan(&state, slot, &plan)
     );
 
-    // 84 pairs of a kind and a tech, 55 of them with three levels.
-    assert_eq!(plan.techs.len(), 84 + 2 * 55);
+    // 85 pairs of a kind and a tech, 55 of them with three levels: the 195
+    // purchases of section 9.3.
+    assert_eq!(plan.techs.len(), 85 + 2 * 55);
+    assert_eq!(plan.techs.len(), 195);
 
     // Nothing can be added to it: a fourth pack and one more level of a tech
     // are both refused, and the plan already holds every level of every tech
@@ -151,6 +153,11 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
         plan.packs.len(),
         plan.techs.len()
     );
+    // Section 9.3: with the five packs a host can allow (section 4.4) and
+    // the count of its `levels`, 5 x 16 + 195 x 2 + 4 = 474 bytes.
+    let with_five_packs = 1 + 5 * (1 + 5 + 5 + 1 + 4) + 2 + plan.techs.len() * 2 + 1;
+    assert_eq!(with_five_packs, 474);
+    assert!(with_five_packs < PLAN_LIMIT);
 
     // The message that carries it (section 7.2) is far inside the decoder's
     // limit.

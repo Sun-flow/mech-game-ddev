@@ -122,23 +122,23 @@ fn section_10_15_the_details_of_the_echo() {
     press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Echo);
     assert_eq!(focused_label(&harness).as_deref(), Some("Echo"));
-    assert!(shows(&harness, "Echoes pack · 2 units · 200 gold · tier 2"));
+    assert!(shows(&harness, "Echo pack · 1 unit · 200 gold · tier 2"));
     assert!(shows(&harness, "A slow shot that bursts over an area."));
     assert!(shows(
         &harness,
-        "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only three shots every five seconds, so fast units that reach it win."
+        "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires once a second, at one target's worth of ground, so fast units that reach it win."
     ));
     assert_eq!(
         summary(UnitKind::Echo),
         "A slow shot that bursts over an area."
     );
     for (name, value) in [
-        ("HP", "700"),
-        ("Damage", "160"),
+        ("HP", "1,600"),
+        ("Damage", "240"),
         ("Range", "280"),
-        ("Attacks/s", "0.6"),
+        ("Attacks/s", "1.0"),
         ("Move speed", "75"),
-        ("Splash radius", "15"),
+        ("Splash radius", "20"),
     ] {
         assert!(shows(&harness, name), "{name}");
         assert!(shows(&harness, value), "{name} {value}");
