@@ -156,7 +156,7 @@ Layout and controls are specified from the wireframes in `design/wireframes/` on
 | UI23 | Playtest 3: each stat of the info box explains itself when the pointer rests on it, armour with an example. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.6; walkthrough |
 | UI24 | Playtest 3: a timer's last 15 seconds show a large warning in the middle of the screen, which a setting turns off. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 10.1, "The timer alert" (from 18.7); a screen test |
 | UI25 | Playtest 3: the match statistics show each player's spending by round, split into units, techs and levels; the round and match charts can show damage soaked and kills. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.8; compare the charts with a hand-counted match |
-| UI26 | Playtest 3: a tutorial, a guided match against the AI, teaches buying, placing, reading a pack, locking in, techs and levels. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 18.10; a person new to the game plays it |
+| UI26 | Playtest 3: a tutorial, a guided match against the AI, teaches buying, placing, reading a pack, locking in, techs and levels. | brief B0.19; decision 2026-12-21-playtest-3.md | `SPECS.md` 10.17; a person new to the game plays it |
 
 ## CA. Camera
 
