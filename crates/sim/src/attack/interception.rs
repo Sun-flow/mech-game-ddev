@@ -1,6 +1,8 @@
 //! Tick step 5: interception (SPECS.md rule R8.7).
 
-use super::{Area, Blow, deal_damage, hit_enemies_around, nearest_passing, pay_cooldown};
+use super::{
+    Area, Blow, deal_damage, hit_enemies_around, make_counters, nearest_passing, pay_cooldown,
+};
 use crate::data::{ProjectileKind, Tech, UnitKind};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, ProjectileId, TeamId, Vec2, dist_sq, within};
@@ -26,8 +28,15 @@ pub(super) fn roll_of(points: u8) -> u32 {
 
 /// Step 5, interception: Interceptors shoot at rockets, and shoot them down
 /// or miss (R8.7, A186). Each Interceptor that shoots, hit or miss, is noted
-/// in `frame.intercepted` for step 6.
+/// in `frame.intercepted` for step 6. Then the pending counters are made
+/// (R21.5): a Flak Burst can strike a Berserker.
 pub(crate) fn intercept_rockets(state: &mut BattleState, frame: &mut TickFrame) {
+    shoot_at_rockets(state, frame);
+    make_counters(state, frame);
+}
+
+/// Step 5 without the counters: every Interceptor's shot.
+fn shoot_at_rockets(state: &mut BattleState, frame: &mut TickFrame) {
     // The rockets still in flight, in ID order. Most ticks have none.
     // A rocket that an Interceptor has missed is through: nobody shoots at
     // it again.
@@ -151,7 +160,7 @@ fn flak_burst(
         None,
         in_burst,
         |state, frame, victim| {
-            let blow = Blow::new(victim, interceptor.id, rocket.damage, false);
+            let blow = Blow::strike(victim, interceptor.id, rocket.damage, false);
             deal_damage(state, frame, blow);
         },
     );
@@ -502,6 +511,7 @@ mod tests {
                 victim: UnitId(SLOT_1 | 3),
                 killer: UnitId(GUARD),
                 by_death_throes: false,
+                fall: false,
             }]
         );
         assert_eq!(

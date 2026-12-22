@@ -83,9 +83,10 @@ fn choose_target(
     }
 }
 
-/// Whether `id` names a living unit.
+/// Whether `id` names a living unit that is not intangible: one that
+/// counts as not alive for every step of the rule (R21.1).
 fn is_living(state: &BattleState, id: UnitId) -> bool {
-    state.living_unit(id).is_some()
+    state.unit(id).is_some_and(Unit::can_be_reached)
 }
 
 /// How near a candidate is, for "the nearest": its squared distance, then its
@@ -101,7 +102,7 @@ fn is_nearer(key: Nearness, best: Option<Nearness>) -> bool {
 }
 
 /// Calls `visit` with every living enemy of `unit` that `grid` holds within
-/// `radius` of it, and how near it is, in no order of the rules. Both
+/// `radius` of it and that is not intangible (R21.1), and how near it is, in no order of the rules. Both
 /// searches of R8.3 walk their candidates with it.
 fn for_each_enemy_within(
     state: &BattleState,
@@ -114,7 +115,7 @@ fn for_each_enemy_within(
         let Some(other) = state.units.get(index) else {
             return;
         };
-        if !other.alive || other.team == unit.team {
+        if !other.can_be_reached() || other.team == unit.team {
             return;
         }
         visit(other, (dist_sq(unit.pos, other.pos), other.id));

@@ -47,7 +47,8 @@ impl Lookup {
 }
 
 /// Step 8, kill effects: `frame.deaths` is processed in the order the deaths
-/// happened; effects that kill append to it, and the loop continues until the
+/// happened, a fall under Undying as a death, though its victim is alive
+/// (R21.6); effects that kill append to it, and the loop continues until the
 /// list is exhausted (R8.10: Death Throes, Expendable, Scavenge, Chaff Bay).
 /// A spawned unit is placed with [`crate::state::confine_position`].
 pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFrame) {
@@ -103,11 +104,8 @@ fn death_throes(
     let found = &mut lookup.found;
     hit_enemies_around(state, frame, area, None, found, |state, frame, other| {
         let blow = Blow {
-            victim: other,
-            attacker: victim.id,
-            amount: constants.death_throes_damage,
-            ignores_armour: false,
             death_throes: true,
+            ..Blow::new(other, victim.id, constants.death_throes_damage, false)
         };
         deal_damage(state, frame, blow);
     });
@@ -266,12 +264,14 @@ mod tests {
             victim: UnitId(victim),
             killer: UnitId(killer),
             by_death_throes: false,
+            fall: false,
         }
     }
 
     fn by_death_throes(victim: u32, killer: u32) -> Death {
         Death {
             by_death_throes: true,
+            fall: false,
             ..death(victim, killer)
         }
     }
@@ -716,6 +716,13 @@ mod tests {
             frost_ticks: 0,
             frozen_ticks: 0,
             intercepts: 0,
+            intangible_ticks: 0,
+            final_stand_used: false,
+            undying_used: false,
+            revive_ticks: 0,
+            haste_ticks: 0,
+            bulk_used: false,
+            bulk_ticks: 0,
             elusive: 0,
             shrouded: false,
         };

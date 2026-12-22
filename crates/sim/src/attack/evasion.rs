@@ -83,7 +83,7 @@ pub(crate) fn dodges(
 
 #[cfg(test)]
 mod tests {
-    use super::super::make_attacks;
+    use super::super::{make_attacks, make_counters};
     use super::*;
     use crate::num::{Fx, Rng};
     use crate::testing::{SLOT_1, battle, frame_of, give_techs, of, point, unit, whole};
@@ -340,6 +340,37 @@ mod tests {
         assert!(of(&hit, SCOUT).hp < of(&before, SCOUT).hp);
         assert!(of(&hit, 2).hp < of(&before, 2).hp);
         assert!(of(&hit, FOE).hp > whole(300));
+    }
+
+    #[test]
+    fn r21_8_a_scout_can_dodge_a_counterattack() {
+        // The third value of seed 1 is 1,680,253, below Retribution's
+        // 5,033,165, so the counter is made.
+        for (shrouded, stacks, drawn) in [(true, 0, 3), (false, 6, 4)] {
+            let mut state = berserker_at_a_scout(shrouded);
+            state.units[0].elusive = stacks;
+            state.rng = rng_after(1, 2);
+            let mut frame = frame_of(&state);
+            frame.counters.push((UnitId(FOE), UnitId(SCOUT)));
+            make_counters(&mut state, &mut frame);
+
+            let countered = BattleEvent::Attacked {
+                attacker: UnitId(FOE),
+                target: UnitId(SCOUT),
+            };
+            assert_eq!(frame.events[0], countered);
+            // The shroud draws nothing more; six stacks roll once.
+            assert_eq!(state.rng, rng_after(1, drawn));
+            if shrouded {
+                let dodged = BattleEvent::Dodged {
+                    unit: UnitId(SCOUT),
+                    projectile: None,
+                };
+                assert_eq!(frame.events, [countered, dodged]);
+                assert_eq!(of(&state, SCOUT).hp, whole(340));
+                assert!(!of(&state, SCOUT).shrouded);
+            }
+        }
     }
 
     #[test]

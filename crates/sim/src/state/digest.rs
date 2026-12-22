@@ -102,6 +102,13 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         frost_ticks,
         frozen_ticks,
         intercepts,
+        intangible_ticks,
+        final_stand_used,
+        undying_used,
+        revive_ticks,
+        haste_ticks,
+        bulk_used,
+        bulk_ticks,
         elusive,
         shrouded,
     } = unit;
@@ -138,6 +145,13 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     put_u16(out, *frost_ticks);
     put_u16(out, *frozen_ticks);
     put_u16(out, *intercepts);
+    put_u16(out, *intangible_ticks);
+    out.push(u8::from(*final_stand_used));
+    out.push(u8::from(*undying_used));
+    put_u16(out, *revive_ticks);
+    put_u16(out, *haste_ticks);
+    out.push(u8::from(*bulk_used));
+    put_u16(out, *bulk_ticks);
     out.push(*elusive);
     out.push(u8::from(*shrouded));
 }
@@ -390,7 +404,14 @@ mod tests {
             frost_ticks: 0x2F30,
             frozen_ticks: 0x3132,
             intercepts: 0x3334,
-            elusive: 0x35,
+            intangible_ticks: 0x3536,
+            final_stand_used: true,
+            undying_used: true,
+            revive_ticks: 0x3738,
+            haste_ticks: 0x393A,
+            bulk_used: true,
+            bulk_ticks: 0x3B3C,
+            elusive: 0x3D,
             shrouded: true,
         }
     }
@@ -435,8 +456,15 @@ mod tests {
         b.extend([0x30, 0x2F]); // 31 frost_ticks, u16
         b.extend([0x32, 0x31]); // 32 frozen_ticks, u16
         b.extend([0x34, 0x33]); // 33 intercepts, u16
-        b.push(0x35); // 34 elusive, u8
-        b.push(1); // 35 shrouded, u8
+        b.extend([0x36, 0x35]); // 34 intangible_ticks, u16
+        b.push(1); // 35 final_stand_used, u8
+        b.push(1); // 36 undying_used, u8
+        b.extend([0x38, 0x37]); // 37 revive_ticks, u16
+        b.extend([0x3A, 0x39]); // 38 haste_ticks, u16
+        b.push(1); // 39 bulk_used, u8
+        b.extend([0x3C, 0x3B]); // 40 bulk_ticks, u16
+        b.push(0x3D); // 41 elusive, u8
+        b.push(1); // 42 shrouded, u8
         b
     }
 
@@ -621,8 +649,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        // 112 with no damagers, and 4 for each of the two.
-        assert_eq!(bytes.len(), 112 + 2 * 4);
+        // 123 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 123 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -887,24 +915,24 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            119 + 2 * 1_427 + 2 * 112 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
+            119 + 2 * 1_427 + 2 * 123 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
         );
         let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_427 + 4;
-        assert_eq!(bytes[units_at..units_at + 112], unit_bytes(&state.units[0]));
+        assert_eq!(bytes[units_at..units_at + 123], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 112..units_at + 224],
+            bytes[units_at + 123..units_at + 246],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 228..units_at + 228 + 56],
+            bytes[units_at + 250..units_at + 250 + 56],
             projectile_bytes(&state.projectiles[0])
         );
         assert_eq!(
-            bytes[units_at + 288..units_at + 288 + 24],
+            bytes[units_at + 310..units_at + 310 + 24],
             blast_bytes(&state.delayed_blasts[0])
         );
         assert_eq!(
-            bytes[units_at + 316..units_at + 316 + 23],
+            bytes[units_at + 338..units_at + 338 + 23],
             ground_bytes(&state.grounds[0])
         );
     }
@@ -917,7 +945,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 36] = [
+        let changes: [fn(&mut Unit); 43] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -952,6 +980,13 @@ mod tests {
             |u| u.frost_ticks += 1,
             |u| u.frozen_ticks += 1,
             |u| u.intercepts += 1,
+            |u| u.intangible_ticks += 1,
+            |u| u.final_stand_used = !u.final_stand_used,
+            |u| u.undying_used = !u.undying_used,
+            |u| u.revive_ticks += 1,
+            |u| u.haste_ticks += 1,
+            |u| u.bulk_used = !u.bulk_used,
+            |u| u.bulk_ticks += 1,
             |u| u.elusive += 1,
             |u| u.shrouded = !u.shrouded,
         ];

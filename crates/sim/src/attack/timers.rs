@@ -1,18 +1,19 @@
-//! Tick step 4: timers, the damage of poison and burn, and the grounds a
-//! unit stands on (SPECS.md rules R8.11 and R17.19).
+//! Tick step 4: timers, the damage of poison and burn, the grounds a unit
+//! stands on, and the timers of section 21 (SPECS.md rules R8.11, R17.19,
+//! R21.1, R21.6 and R21.10).
 
 use super::regeneration::regenerate;
 use super::{Blow, deal_damage};
 use crate::data::rule_constants;
 use crate::ground::{mark_units_on_grounds, stand_on_grounds};
 use crate::num::Fx;
-use crate::state::{BattleState, TickFrame};
+use crate::state::{BattleState, TickFrame, Unit};
 
 /// Step 4, timers: every living unit's cooldown and Expendable timer count
 /// down, then its poison and its burn count down and do their damage, unit
 /// after unit in ID order (R8.11); then, for the same unit if it is still
-/// alive, the grounds it stands on act on it (R17.19) and Regeneration heals
-/// it (R21.11).
+/// alive, the grounds it stands on act on it (R17.19), then its timers of
+/// section 21 count down (R8.11), and last Regeneration heals it (R21.11).
 pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) {
     mark_units_on_grounds(state, frame);
     // No unit is added in step 4, so the places stay as they are.
@@ -32,11 +33,88 @@ pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) 
                 unit.expendable_stacks = 0;
             }
         }
+        let before = Fired::of(unit);
         if unit.poison_ticks > 0 || unit.burn_ticks > 0 {
             damage_over_time(state, frame, index);
         }
         stand_on_grounds(state, frame, index);
+        count_down_tech_timers(state, index, before);
         regenerate(state, index);
+    }
+}
+
+/// Which of a unit's once-a-battle techs have fired (R21.4, R21.6, R21.10).
+/// Step 4 reads it before the unit's damage over time and its grounds: a
+/// timer that this same step then set is first lowered in the next tick
+/// (section 21, "Timers").
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Fired {
+    final_stand: bool,
+    undying: bool,
+    bulk_up: bool,
+}
+
+impl Fired {
+    fn of(unit: &Unit) -> Fired {
+        Fired {
+            final_stand: unit.final_stand_used,
+            undying: unit.undying_used,
+            bulk_up: unit.bulk_used,
+        }
+    }
+}
+
+/// R8.11, "the timers of section 21", for the unit at `index` if it is
+/// still alive, in this order: `intangible_ticks`; `revive_ticks`, with the
+/// HP that rises in a straight line to 3/10 of maximum HP, and the haste
+/// that starts when it ends (R21.6); `haste_ticks`; `bulk_ticks`, with its
+/// healing each 15 ticks (R21.10). `before` says which techs had fired
+/// before this step's damage: a timer set since is left as it is.
+fn count_down_tech_timers(state: &mut BattleState, index: usize, before: Fired) {
+    let unit = &state.units[index];
+    if !unit.alive
+        || (unit.intangible_ticks == 0
+            && unit.revive_ticks == 0
+            && unit.haste_ticks == 0
+            && unit.bulk_ticks == 0)
+    {
+        // Every unit without these techs, in two reads.
+        return;
+    }
+    let constants = rule_constants();
+    let now = Fired::of(unit);
+    let max_hp = state.stats_of(unit).max_hp;
+    let unit = &mut state.units[index];
+
+    if unit.intangible_ticks > 0 && now.final_stand == before.final_stand {
+        unit.intangible_ticks -= 1;
+    }
+
+    let mut haste_is_new = false;
+    if unit.revive_ticks > 0 && now.undying == before.undying {
+        unit.revive_ticks -= 1;
+        // Two R6.10 ratios in this order: x 3/10, then x the part of the
+        // time that has passed.
+        let whole = i64::from(constants.undying_revive_ticks);
+        let passed = whole - i64::from(unit.revive_ticks);
+        unit.hp = max_hp.scaled(constants.undying_hp).ratio(passed, whole);
+        if unit.revive_ticks == 0 {
+            unit.haste_ticks = constants.undying_haste_ticks;
+            haste_is_new = true;
+        }
+    }
+    if unit.haste_ticks > 0 && !haste_is_new {
+        unit.haste_ticks -= 1;
+    }
+
+    if unit.bulk_ticks > 0 && now.bulk_up == before.bulk_up {
+        unit.bulk_ticks -= 1;
+        if unit
+            .bulk_ticks
+            .is_multiple_of(constants.status_damage_ticks)
+        {
+            unit.hp = (unit.hp + constants.bulk_up_heal).min(max_hp);
+        }
     }
 }
 
@@ -469,6 +547,7 @@ mod tests {
                 victim: UnitId(FOE),
                 killer: UnitId(RANGER),
                 by_death_throes: false,
+                fall: false,
             }]
         );
         let pos = point(800, 800);
@@ -518,6 +597,7 @@ mod tests {
                     victim: UnitId(FOE),
                     killer: UnitId(SKIRMISHER),
                     by_death_throes: false,
+                    fall: false,
                 }]
             );
         }

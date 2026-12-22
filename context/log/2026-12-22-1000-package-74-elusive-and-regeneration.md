@@ -11,7 +11,6 @@
 - Verified: `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings` clean; every workspace test, 3,449 passed, 0 failed, 2 ignored (Linux, 2026-12-22, `main` merged in); `python3 context/golden_digests.py`: 2,121 lines changed, declared.
   AC137's second half: the end tick, event count, generator, and every unit's position, HP, damage, kills and experience of 68 golden scenarios compared between `main` and this branch; only `techs-scout`, `techs-sentinel`, `techs-bruiser`, `techs-dragoon` and `techs-seeder`, whose players own a new tech, end differently.
   Not compared that way: `duel-2000` and `ffa-5000`, and `rr8-4000`, `rr8-1` and `third-1`, which the harness builds.
+  Package 73 merged first: this branch took it, with `elusive` and `shrouded` after its fields, Regeneration after its step 4 timers, and a test that a Scout dodges a counterattack; format, clippy and every test ran again on the merged code: 3,494 passed, 0 failed, 2 ignored.
   Not run: Windows (CI runs it), the benchmark and the balance suites (package 75).
-- Open: techs 41 to 43, 45 and 46 do nothing until package 73 merges, though the shop sells them, so no build is made between the two merges.
-  Whichever of the two merges second puts `elusive` and `shrouded` after package 73's fields, calls Regeneration after its step 4 timers, and tests that a Scout dodges a counterattack.
-  The marks, the unit card lines, the golden scenario of each tech and the measurement are package 75's; an info box with nine tech tiles has not been seen on a screen.
+- Open: the marks, the unit card lines, the golden scenario of each tech and the measurement are package 75's; an info box with nine tech tiles has not been seen on a screen.
