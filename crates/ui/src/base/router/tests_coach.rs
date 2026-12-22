@@ -236,7 +236,7 @@ fn section_10_17_leave_tutorial_pauses_while_it_asks() {
             .collect()
     };
     let mut harness = tutored(&sample, battle_phase(&battle), 7);
-    assert_eq!(pauses(&harness), []);
+    assert!(pauses(&harness).is_empty());
     click(&mut harness, "Leave tutorial");
     assert!(shows(&harness, "Leave the tutorial?"));
     harness.run_ok();
