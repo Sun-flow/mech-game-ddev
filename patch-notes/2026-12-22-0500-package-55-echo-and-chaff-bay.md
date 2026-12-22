@@ -8,5 +8,4 @@
 | Changed | Balance | Echo attacks per second 0.6 to 1.0. |
 | Changed | Balance | Echo splash radius 15 to 25. |
 | New | Techs | Chaff Bay, a tech for the Sentinel: when a Sentinel dies, 5 Chaff appear where it stood and fight for its owner. A Sentinel with more maximum HP leaves more: 10 at level 2, 15 at level 3. |
-| Changed | Match | The AI at Medium and Hard now reads the Echo as good against Shields, Sentinels and Chaff and even with Skirmishers, and those three kinds as bad against the Echo. |
 | Changed | Online | Every player in a match needs this version. |

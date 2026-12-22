@@ -3237,7 +3237,7 @@ The number is the row kind's against the column kind, in the order of section 12
 It is filled from `mech-harness balance matrix --seeds 2`, by the row kind's win share W against the column kind: 75 or more gives +2, 60 to 74 gives +1, 41 to 59 gives 0, 26 to 40 gives -1, 25 or less gives -2.
 Package 55 ran it on commit `9aee76cf`, with the Echo as one unit with the numbers of A212 and Chaff Bay (sections 12.1 to 12.3); the matrix it printed is kept with the project's files as `balance/ai-counter-table-2026-12-22/matrix-echo-1800.md`.
 Six numbers changed with it from the table of the package's earlier run: the Echo's against the Sentinel and against the Chaff, from -2 to +2, and theirs against the Echo, from +2 to -2; the Echo's against the Skirmisher, from -2 to 0, and the Skirmisher's against the Echo, from +2 to 0.
-The Interceptor wins 75 of 100 against the Echo where it won 100, which is still +2 and -2.
+The Interceptor wins 75% (3 of 4 battles) against the Echo where it won every one, which is still +2 and -2.
 Package 55's earlier run, on commit `2be67beb` with the Echo's numbers of A193, is `matrix.md` in the same folder; it changed two numbers, the Echo's against the Shield, from -2 to +2, and the Shield's against the Echo, from +2 to -2.
 Package 62 first ran it on commit `927f5260`, whose simulation is that of version 0.6.1; that matrix is `balance/ai-counter-table-2026-12-21/matrix.md`.
 A balance change runs the matrix again and changes the table with it (`context/balance/README.md`).
@@ -4765,7 +4765,7 @@ Their mark is "Third", the third milestone.
 
 | # | Mark | Criterion | Covers |
 | --- | --- | --- | --- |
-| AC85 | Third | The data tables hold the rows of sections 17.1 and 17.4, the Echo's as changed by section 18.2 (AC107), and a test works the breakpoint table of 17.1 from them: each attacker kills a Chaff of 110 and of 132 HP in the stated number of hits, with splash at 70% where the attack is melee. | UN21, UN25 |
+| AC85 | Third | The data tables hold the rows of sections 17.1 and 17.4, the Echo's as in section 12.1 (section 18.2, A212; AC107), and a test works the breakpoint table of 17.1 from them: each attacker kills a Chaff of 110 and of 132 HP in the stated number of hits, with splash at 70% where the attack is melee. | UN21, UN25 |
 | AC86 | Third | A Sniper's attack removes its damage from its target in the tick it fires, with a unit of the target's team standing between them untouched; with a barrier on the line the barrier loses that much and the target nothing. | UN24 |
 | AC87 | Third | A Ranger's shot fired along a line of four enemy units deals 185 and 129.5 without Pierce and 185, 129.5, 90.65 and 63.455 with it. | UN24 |
 | AC88 | Third | An Echo's pulse that hits one of a group damages every enemy within its splash radius and no other; with Aftershock the same units still within the radius 30 ticks later take the second blast; an Interceptor in range does not shoot the pulse down. | UN21 |
@@ -4930,7 +4930,7 @@ Section 12.3 then has 40 techs, the Sentinel 6, and a `tech` field allows 1 to 4
 - **The battle state (section 6.5).** The tech levels of a kind become 40 `u8`, so the state's bytes and every golden digest change; AC12's "the 39 techs" reads 40.
 - **Golden scenarios and the benchmark (sections 13.8 and 9.3).** One small scenario gains a player who owns Chaff Bay and loses a Sentinel, so the spawn is seen to fire; package 55 names it.
   `duel-2000` and `ffa-5000`, whose players own every tech, own Chaff Bay too: each Sentinel that dies there leaves 5 Chaff, package 55 measures budgets 1 to 4 and 10 again, and a budget that no longer holds goes to treemom before the package merges.
-- The 5 is treemom's first number, not measured: five Chaff are 28 gold of units for each level 1 Sentinel that dies, and a level 3 pack leaves 30 Chaff, more than a pack and a half.
+- The 5 is treemom's first number, not measured when she chose it: five Chaff are 28 gold of units for each level 1 Sentinel that dies, and a level 3 pack leaves 30 Chaff, more than a pack and a half.
   Package 55 measures it in the `techs` suite, with a levelled pack among its armies, before the milestone is released.
   Measured, it adds 6 points of margin for its 200 gold, where 200 gold of Sentinels adds 32; a count of 8 adds 10 points and 10 adds 12.
   treemom kept 5 (A213).

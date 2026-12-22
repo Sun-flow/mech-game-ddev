@@ -28,15 +28,18 @@ Her answers, each an option she picked on the page; she wrote no notes:
 | `P55.2` | Does a Sentinel killed by Death Throes still leave its Chaff? | "Every death" (as built) |
 | `P55.6` | Is the tech's name and text right? | "Keep Chaff Bay" (as built) |
 
-What she saw with the choices, measured with `mech-harness balance`, `mixes` with 1,000 seeds at 2,000 gold and 500 at 4,000, and the counter suite with 20 seeds:
+What the page showed with the choices, and what was measured besides, with with `mech-harness balance`, `mixes` with 1,000 seeds at 2,000 gold and 500 at 4,000, and the counter suite with 20 seeds:
 
 | Echo set | Worth per 100 gold at 2,000 | At 4,000 | In the band of -2.0 to 2.0 |
 | --- | --- | --- | --- |
 | `main`: two of 700 HP, 160 damage, 0.6 a second, radius 15 | -4.1 | -2.5 | no |
 | Built: one of 1,600 HP, 240 damage, 1.0 a second, radius 20 | -3.0 | -2.1 | no |
 | Chosen: one of 1,800 HP, 280 damage, 1.0 a second, radius 25 | -1.4 | -1.3 | yes |
+| Passed over: one of 1,800 HP, 280 damage, radius 20 | -2.3 | -1.5 | in part |
+| Passed over: one of 1,600 HP, 300 damage, radius 20 | -2.2 | -1.6 | in part |
 
-With the chosen set the counter suite holds 20 of 21 bands, `melee-v-shield` missing as before, and the Echo's five checks pass:
+The page said that every set keeps the Echo's five checks, and that Strikers still beat the chosen one 94% of the time, losing 78% of their value.
+Also measured, not on the page: with the chosen set the counter suite holds 20 of 21 bands, `melee-v-shield` missing as before, and the five checks read:
 
 | Check | First side wins | First side loses |
 | --- | --- | --- |
@@ -47,7 +50,7 @@ With the chosen set the counter suite holds 20 of 21 bands, `melee-v-shield` mis
 | `berserker-v-echo` | 100% | 42% |
 
 Chaff Bay in the `techs` suite adds 6 points of margin for its 200 gold, where 200 gold of Sentinels adds 32; a count of 8 adds 10 points and 10 adds 12.
-She kept 5 knowing this.
+The page showed these numbers, and she kept 5.
 
 ## Decision
 
@@ -64,11 +67,11 @@ What changes:
 - `SPECS.md`: the Echo's row of section 12.1 and what follows from it (12.13, the breakpoint tables of 17.1, the record in 18.2); the places that called the Death Throes reading, the name and the count ours to confirm now cite her answer.
 - The data table and the tests that pin the Echo's numbers follow, and the AI's counter table is run again (section 12.16).
 - The balance entry and the patch notes of package 55, not yet merged, carry the final numbers.
-- This adds to the [playtest 3 note](2026-12-21-playtest-3.md): its Q426 answer is replaced by A212, and its readings "Crawlers" and the text "Chaff Bay" are confirmed in part by A213.
+- This adds to the [playtest 3 note](2026-12-21-playtest-3.md): its Q426 answer is replaced by A212, and its readings "The crawlers' number" and the text "Chaff Bay" are confirmed by A213; its reading "Crawlers" (Chaff, at level 1, counted for the Sentinel's pack) was not asked and stays a reading.
 
 ## Open questions
 
-The package's other five readings were not on the page and stay open with their defaults: the first, third, fourth, fifth and seventh rows of [open-questions/P55.md](../open-questions/P55.md).
+The package's other five readings were not on the page and stay open with their defaults: `P55.1`, `P55.3`, `P55.4`, `P55.5` and `P55.7` in [open-questions/P55.md](../open-questions/P55.md).
 
 ## Related
 
