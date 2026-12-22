@@ -443,6 +443,21 @@ pub(crate) fn warning_signs<S>(harness: &Harness<'_, S>) -> Vec<egui::Rect> {
         .collect()
 }
 
+/// Every filled circle the last frame painted, with its fill colour, as
+/// the dot of a Build screen tile with a level bought this build phase is
+/// (section 10.5; A195).
+pub(crate) fn painted_dots<S>(harness: &Harness<'_, S>) -> Vec<(egui::Rect, egui::Color32)> {
+    painted_shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match &shape {
+            egui::Shape::Circle(circle) if circle.fill != egui::Color32::TRANSPARENT => {
+                Some((shape.visual_bounding_rect(), circle.fill))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 /// Whether the last frame painted `words` as a warning (section 10.1,
 /// "Times"; R11.4): in the warning colour, with the warning sign just left
 /// of it on the same line.

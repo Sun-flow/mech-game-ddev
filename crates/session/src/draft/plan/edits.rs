@@ -46,6 +46,8 @@ pub(super) fn outcome(
         DraftEdit::Sell { packs } => sold(state, slot, plan, packs),
         DraftEdit::BuyTech { kind, tech } => tech_bought(state, slot, plan, *kind, *tech),
         DraftEdit::BuyLevel { pack } => level_bought(state, slot, plan, *pack),
+        DraftEdit::SellTech { kind, tech } => tech_sold(state, slot, plan, *kind, *tech),
+        DraftEdit::TakeBackLevel { pack } => level_taken_back(state, slot, plan, *pack),
         DraftEdit::Undo => undone(history),
     }
 }
@@ -62,6 +64,17 @@ pub(in crate::draft) fn check_on_plan(
     edit: &DraftEdit,
 ) -> Result<(), EditRefusal> {
     outcome(state, slot, plan, &History::default(), edit).map(|_| ())
+}
+
+/// The plan `edit` would leave of `plan`, as [`check_on_plan`] asks: what a
+/// preview compares with the plan as it stands.
+pub(in crate::draft) fn plan_after(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    edit: &DraftEdit,
+) -> Result<RoundPlan, EditRefusal> {
+    outcome(state, slot, plan, &History::default(), edit).map(|outcome| outcome.plan)
 }
 
 /// R8.25, rotating: `wanted` moved the least distance that puts the box of
@@ -237,6 +250,60 @@ fn level_bought(
 ) -> Result<Outcome, EditRefusal> {
     let mut candidate = plan.clone();
     candidate.levels.push(UnitId(pack.0));
+    validated(state, slot, &candidate)?;
+    Ok(Outcome {
+        plan: candidate,
+        record: Record::Edit,
+    })
+}
+
+/// Sell a tech (R8.25, A195): the last entry of the plan's techs that
+/// names `kind` and `tech` leaves it, so of a tech with levels the highest
+/// level bought this build phase. The validator works the costs of the
+/// entries that stay out again (R8.22 step 4), which the gold left shows.
+/// With no such entry there is nothing to sell; a level owned from an
+/// earlier round is not in the plan.
+fn tech_sold(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    kind: UnitKind,
+    tech: Tech,
+) -> Result<Outcome, EditRefusal> {
+    let sold = PlannedTech {
+        kind: kind as u8,
+        tech: tech as u8,
+    };
+    let last = plan
+        .techs
+        .iter()
+        .rposition(|planned| *planned == sold)
+        .ok_or(EditRefusal::NothingToSell)?;
+    let mut candidate = plan.clone();
+    candidate.techs.remove(last);
+    validated(state, slot, &candidate)?;
+    Ok(Outcome {
+        plan: candidate,
+        record: Record::Edit,
+    })
+}
+
+/// Take back a level (R8.25, Q428): the last entry of the plan's levels
+/// that names `pack` leaves it, and the pack's cost comes back, which the
+/// gold left shows. With no such entry there is nothing to take back.
+fn level_taken_back(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    pack: PackId,
+) -> Result<Outcome, EditRefusal> {
+    let last = plan
+        .levels
+        .iter()
+        .rposition(|levelled| levelled.0 == pack.0)
+        .ok_or(EditRefusal::NothingToSell)?;
+    let mut candidate = plan.clone();
+    candidate.levels.remove(last);
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,

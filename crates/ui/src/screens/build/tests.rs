@@ -33,6 +33,8 @@ use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
 use crate::frame::{DragPreview, UiInput, UiOutput};
 
+mod sell_tests;
+
 // ---------------------------------------------------------------------------
 // The match the tests play: the mockups' match at round 3 (section 15.4,
 // "Mockups"), with packs from earlier rounds on both sides.
@@ -715,10 +717,10 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 69 texts that stand alone, the label of a pack from level 6 the
-    // newest (A188), three numerals, a name and an effect per tech, 13
+    // 71 texts that stand alone, the two lines that offer a sale the
+    // newest (A195), three numerals, a name and an effect per tech, 13
     // effects of a later level and 24 pairs of letters.
-    assert_eq!(TEXT.len(), 69 + 3 + 2 * 39 + 13 + 24);
+    assert_eq!(TEXT.len(), 71 + 3 + 2 * 39 + 13 + 24);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
