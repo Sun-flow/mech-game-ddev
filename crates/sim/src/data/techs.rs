@@ -3,7 +3,7 @@
 use super::{UnitKind, ratio, whole};
 use crate::num::{Fx, Ratio};
 
-/// A tech. Its number, 1 to 40, is the "#" column of section 12.3; that
+/// A tech. Its number, 1 to 47, is the "#" column of section 12.3; that
 /// number is what plans and files carry, and its place in the tech levels of
 /// the state. It is
 /// the enum's value: `tech as u8`.
@@ -90,11 +90,25 @@ pub enum Tech {
     LingeringGround = 39,
     /// Tech 40, `chaff_bay` (A194).
     ChaffBay = 40,
+    /// Tech 41, `final_stand` (A216).
+    FinalStand = 41,
+    /// Tech 42, `undying` (A216).
+    Undying = 42,
+    /// Tech 43, `retribution` (A216).
+    Retribution = 43,
+    /// Tech 44, `elusive` (A216).
+    Elusive = 44,
+    /// Tech 45, `toxic_skin` (A216).
+    ToxicSkin = 45,
+    /// Tech 46, `bulk_up` (A216).
+    BulkUp = 46,
+    /// Tech 47, `regeneration` (A216).
+    Regeneration = 47,
 }
 
 impl Tech {
     /// The number of techs.
-    pub const COUNT: usize = 40;
+    pub const COUNT: usize = 47;
 
     /// Every tech in the order of section 12.3, so `ALL[n - 1]` has number
     /// `n`.
@@ -139,6 +153,13 @@ impl Tech {
         Tech::WideCanisters,
         Tech::LingeringGround,
         Tech::ChaffBay,
+        Tech::FinalStand,
+        Tech::Undying,
+        Tech::Retribution,
+        Tech::Elusive,
+        Tech::ToxicSkin,
+        Tech::BulkUp,
+        Tech::Regeneration,
     ];
 
     /// Every tech's identifier from section 12.3, as logs write it (section
@@ -186,9 +207,16 @@ impl Tech {
         "wide_canisters",
         "lingering_ground",
         "chaff_bay",
+        "final_stand",
+        "undying",
+        "retribution",
+        "elusive",
+        "toxic_skin",
+        "bulk_up",
+        "regeneration",
     ];
 
-    /// The tech with number `n`, or `None` when `n` is not 1 to 40.
+    /// The tech with number `n`, or `None` when `n` is not 1 to 47.
     pub fn from_number(n: u8) -> Option<Tech> {
         let index = usize::from(n).checked_sub(1)?;
         Tech::ALL.get(index).copied()
@@ -670,6 +698,60 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
         stat_changes: &[],
         kind_changes: &[],
     },
+    TechRow {
+        tech: Tech::FinalStand,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Berserker],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Undying,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Berserker],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Retribution,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Berserker],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Elusive,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Scout],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::ToxicSkin,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Bruiser],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::BulkUp,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Bruiser],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::Regeneration,
+        tech_type: TechType::Behaviour,
+        applies_to: &[
+            UnitKind::Sentinel,
+            UnitKind::Bruiser,
+            UnitKind::Dragoon,
+            UnitKind::Seeder,
+        ],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
 ];
 
 /// The techs available to `kind`, in the order of the table of section 12.3
@@ -929,6 +1011,18 @@ mod tests {
             ),
             expected_row(Tech::LingeringGround, Behaviour, &[Seeder], vec![]),
             expected_row(Tech::ChaffBay, Behaviour, &[Sentinel], vec![]),
+            expected_row(Tech::FinalStand, Behaviour, &[Berserker], vec![]),
+            expected_row(Tech::Undying, Behaviour, &[Berserker], vec![]),
+            expected_row(Tech::Retribution, Behaviour, &[Berserker], vec![]),
+            expected_row(Tech::Elusive, Behaviour, &[Scout], vec![]),
+            expected_row(Tech::ToxicSkin, Behaviour, &[Bruiser], vec![]),
+            expected_row(Tech::BulkUp, Behaviour, &[Bruiser], vec![]),
+            expected_row(
+                Tech::Regeneration,
+                Behaviour,
+                &[Bruiser, Sentinel, Dragoon, Seeder],
+                vec![],
+            ),
         ]
     }
 
@@ -939,9 +1033,9 @@ mod tests {
     }
 
     #[test]
-    fn there_are_40_rows_numbered_one_to_forty() {
+    fn there_are_47_rows_numbered_one_to_forty_seven() {
         let rows = section_12_3();
-        assert_eq!(rows.len(), 40);
+        assert_eq!(rows.len(), 47);
         for (index, expected) in rows.iter().enumerate() {
             assert_eq!(usize::from(expected.tech as u8), index + 1);
             assert_eq!(tech_row(expected.tech).tech, expected.tech);
@@ -1057,6 +1151,7 @@ mod tests {
                     Tech::Barrier,
                     Tech::TauntAura,
                     Tech::ChaffBay,
+                    Tech::Regeneration,
                 ],
             ),
             (
@@ -1078,6 +1173,7 @@ mod tests {
                     Tech::ArmourBoost,
                     Tech::HardenedFrame,
                     Tech::Evasion,
+                    Tech::Elusive,
                 ],
             ),
             (
@@ -1089,6 +1185,9 @@ mod tests {
                     Tech::HighCaliber,
                     Tech::Cleave,
                     Tech::Charge,
+                    Tech::ToxicSkin,
+                    Tech::BulkUp,
+                    Tech::Regeneration,
                 ],
             ),
             (
@@ -1139,6 +1238,7 @@ mod tests {
                     Tech::Overdrive,
                     Tech::HighCaliber,
                     Tech::Fortify,
+                    Tech::Regeneration,
                 ],
             ),
             (
@@ -1150,6 +1250,9 @@ mod tests {
                     Tech::Lifesteal,
                     Tech::Unstoppable,
                     Tech::DeathThroes,
+                    Tech::FinalStand,
+                    Tech::Undying,
+                    Tech::Retribution,
                 ],
             ),
             (
@@ -1195,10 +1298,11 @@ mod tests {
                     Tech::TwinLaunch,
                     Tech::WideCanisters,
                     Tech::LingeringGround,
+                    Tech::Regeneration,
                 ],
             ),
         ];
-        let counts = [6, 6, 7, 4, 6, 6, 6, 4, 4, 5, 6, 5, 6, 6, 8];
+        let counts = [6, 7, 7, 5, 9, 6, 6, 4, 4, 6, 9, 5, 6, 6, 9];
         for ((kind, techs), count) in expected.into_iter().zip(counts) {
             assert_eq!(techs.len(), count, "{kind:?} literal count");
             assert_eq!(techs_for(kind), techs.as_slice(), "{kind:?}");
@@ -1217,7 +1321,7 @@ mod tests {
     }
 
     #[test]
-    fn from_number_knows_one_to_forty_only() {
+    fn from_number_knows_one_to_forty_seven_only() {
         assert_eq!(Tech::from_number(0), None);
         assert_eq!(Tech::from_number(1), Some(Tech::RangeBoost));
         assert_eq!(Tech::from_number(14), Some(Tech::FortressMode));
@@ -1231,7 +1335,14 @@ mod tests {
         assert_eq!(Tech::from_number(38), Some(Tech::WideCanisters));
         assert_eq!(Tech::from_number(39), Some(Tech::LingeringGround));
         assert_eq!(Tech::from_number(40), Some(Tech::ChaffBay));
-        assert_eq!(Tech::from_number(41), None);
+        assert_eq!(Tech::from_number(41), Some(Tech::FinalStand));
+        assert_eq!(Tech::from_number(42), Some(Tech::Undying));
+        assert_eq!(Tech::from_number(43), Some(Tech::Retribution));
+        assert_eq!(Tech::from_number(44), Some(Tech::Elusive));
+        assert_eq!(Tech::from_number(45), Some(Tech::ToxicSkin));
+        assert_eq!(Tech::from_number(46), Some(Tech::BulkUp));
+        assert_eq!(Tech::from_number(47), Some(Tech::Regeneration));
+        assert_eq!(Tech::from_number(48), None);
         assert_eq!(Tech::from_number(255), None);
     }
 }

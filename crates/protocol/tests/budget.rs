@@ -32,7 +32,7 @@ fn every_level_of_every_tech_of_every_kind() -> Vec<PlannedTech> {
     let mut all = Vec::new();
     for kind in UnitKind::ALL {
         for number in 1..=u8::try_from(Tech::COUNT).unwrap() {
-            let tech = Tech::from_number(number).expect("techs are numbered 1 to 40");
+            let tech = Tech::from_number(number).expect("techs are numbered 1 to 47");
             if techs_for(kind).contains(&tech) {
                 for _ in 0..tech.levels() {
                     all.push(PlannedTech {
@@ -104,10 +104,10 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
         validate_plan(&state, slot, &plan)
     );
 
-    // 85 pairs of a kind and a tech, 55 of them with three levels: the 195
+    // 95 pairs of a kind and a tech, 55 of them with three levels: the 205
     // purchases of section 9.3.
-    assert_eq!(plan.techs.len(), 85 + 2 * 55);
-    assert_eq!(plan.techs.len(), 195);
+    assert_eq!(plan.techs.len(), 95 + 2 * 55);
+    assert_eq!(plan.techs.len(), 205);
 
     // Nothing can be added to it: a fourth pack and one more level of a tech
     // are both refused, and the plan already holds every level of every tech
@@ -160,10 +160,10 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
 
     // Section 9.3: with the five packs a host can allow (section 4.4), the
     // largest plan is built, accepted and encoded as well. No plan of five
-    // packs and 195 techs is longer than 5 x 16 + 195 x 2 + 4 = 474 bytes,
+    // packs and 205 techs is longer than 5 x 16 + 205 x 2 + 4 = 494 bytes,
     // the three counts and the count of its `levels` included.
     let (state, slot, five) = largest_plan(5);
-    assert_eq!((five.packs.len(), five.techs.len()), (5, 195));
+    assert_eq!((five.packs.len(), five.techs.len()), (5, 205));
     assert!(
         validate_plan(&state, slot, &five).is_ok(),
         "the plan of five packs is legal: {:?}",
@@ -185,11 +185,11 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
         five_bytes.len()
     );
     let with_five_packs = 1 + 5 * (1 + 5 + 5 + 1 + 4) + 2 + five.techs.len() * 2 + 1;
-    assert_eq!(with_five_packs, 474);
+    assert_eq!(with_five_packs, 494);
     assert!(five_bytes.len() <= with_five_packs);
-    // This one is 469 bytes: two packs of 15 bytes more than the plan of
+    // This one is 489 bytes: two packs of 15 bytes more than the plan of
     // three above.
-    assert_eq!(five_bytes.len(), 469);
+    assert_eq!(five_bytes.len(), 489);
     assert_eq!(five_bytes.len(), bytes.len() + 2 * 15);
     assert!(five_bytes.len() < PLAN_LIMIT);
 

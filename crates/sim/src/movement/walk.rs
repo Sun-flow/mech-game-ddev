@@ -48,7 +48,12 @@ fn speed_of(state: &BattleState, unit: &Unit) -> Fx {
     }
     let constants = rule_constants();
     let stats = state.stats_of(unit);
-    let speed = stats.move_speed_per_tick;
+    let mut speed = stats.move_speed_per_tick;
+    // R21.6: haste doubles it, before a slow halves it and on top of
+    // Unstoppable.
+    if unit.haste_ticks > 0 {
+        speed = speed.scaled(constants.undying_haste_speed);
+    }
     // `hp x 2 < maximum HP`, with the fraction 1/2 from the data.
     let below = constants.unstoppable_below;
     let unstoppable = unit.kind == UnitKind::Berserker
