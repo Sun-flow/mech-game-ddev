@@ -116,8 +116,8 @@ Card names, costs, first rounds and texts are read from the tables of section 20
 | [20-build-drop.png](20-build-drop.png) | 20.10, Drops; Refund and Sell | The offer folded to its tab, a drop with its mark, Refund and Sell in the info box of a pack of this round |
 | [20-build-sell-move.png](20-build-sell-move.png) | 20.10, Refund and Sell; Moves; Held cards | A pack of an earlier round selected: Sell, stats after cards, the variant's tile; another pack moved, its old place dashed |
 | [20-build-sell-mode.png](20-build-sell-mode.png) | 20.10, Refund and Sell | The Sell button over the field pressed: the gold each pack returns, the pointer on one |
-| [20-build-beacon.png](20-build-beacon.png) | 20.10, Moves and beacons | A beacon being drawn: circle and bend set, the end under the pointer, the band as wide as the circle, arrowheads along the line |
-| [20-battle-beacon.png](20-battle-beacon.png) | 20.10, Moves and beacons | The same beacon in battle: its band and arrowheads fainter, under everything else |
+| [20-build-beacon.png](20-build-beacon.png) | 20.10, Moves and beacons | A beacon being drawn: circle and bend set, the end under the pointer, the band as wide as the circle, chevrons across it pointing the way |
+| [20-battle-beacon.png](20-battle-beacon.png) | 20.10, Moves and beacons | The same beacon in battle: its band fainter, with arrowheads, under everything else |
 | [20-build-ffa.png](20-build-ffa.png) | 20.10, Held cards; 16.8 | Four players: the Reinforcements icon beside each name, one hovered, and the offer's tab beside the folded standings |
 | [20-battle-held.png](20-battle-held.png) | 20.10, Held cards | A duel: the tiles beside each name, one hovered |
 | [20-battle-ffa.png](20-battle-ffa.png) | 20.10, Held cards; 16.8 | Four players: the tiles in the standings list |
@@ -139,7 +139,7 @@ Details that only the images show, approved with them:
 - The variant's tile stands under the tech row with the category's icon, its name and the word "Card".
 - The guide's list of categories counts the cards of each.
 
-New since her review and not yet seen by treemom: `20-build-sell-mode.png`, `20-build-ffa.png`, `20-lobby-list.png`, `20-battle-beacon.png`, and the band and arrowheads of `20-build-beacon.png`.
+New since her review and not yet seen by treemom: `20-build-sell-mode.png`, `20-build-ffa.png`, `20-lobby-list.png`, `20-battle-beacon.png`, and the band and chevrons of `20-build-beacon.png`.
 She reviewed the rest on 2026-12-22 ([decision note](../../decisions/2026-12-22-card-screens-review.md)); the images are redrawn to her answers.
 
 Made by `make_mockups_20.py`, which reuses `mocklib.py`; its contrast check, of what is drawn over the pictures, is written to [contrast-20.md](contrast-20.md), and every pair passes.

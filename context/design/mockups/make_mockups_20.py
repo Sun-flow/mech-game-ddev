@@ -614,6 +614,36 @@ def arrowheads(S, points, col, size=9, step=64, edge=INK, opacity=1):
             S.add(f'<g transform="translate({f(x)} {f(y)}) rotate({f(a)})" opacity="{opacity}"><path d="M{f(-size * 1.3)} {f(-size * .9)} L {f(size * 1.5)} 0 L {f(-size * 1.3)} {f(size * .9)} L {f(-size * .5)} 0 Z" fill="{col}" stroke="{edge}" stroke-width="1.5"/></g>')
 
 
+def chevrons(S, points, r, col, step=26, sw=9, opacity=0.2):
+    """Whole chevrons across the band, pointing along each leg; the circles at the start and the bend stay plain."""
+    last = len(points) - 2
+    for i, ((x1, y1), (x2, y2)) in enumerate(zip(points, points[1:])):
+        length = math.hypot(x2 - x1, y2 - y1)
+        ux, uy = (x2 - x1) / length, (y2 - y1) / length
+        cut = ""
+        for j, (bx, by), sign in ((i - 1, (x1, y1), 1), (i + 1, (x2, y2), -1)):
+            if 0 <= j <= last:  # where two legs overlap, each keeps the side nearer its own line
+                (ox1, oy1), (ox2, oy2) = points[j], points[j + 1]
+                ol = math.hypot(ox2 - ox1, oy2 - oy1)
+                nx, ny = sign * (ux + (ox2 - ox1) / ol), sign * (uy + (oy2 - oy1) / ol)
+                n = math.hypot(nx, ny) / 400
+                nx, ny = nx / n, ny / n
+                corners = ((bx - ny, by + nx), (bx + ny, by - nx), (bx + ny - nx, by - nx - ny), (bx - ny - nx, by + nx - ny))
+                cut += '<polygon points="' + " ".join(f"{f(x)},{f(y)}" for x, y in corners) + '" fill="#000"/>'
+        a = math.degrees(math.atan2(uy, ux))
+        end = f'<circle cx="{f(length)}" cy="0" r="{f(r)}" fill="#fff"/>' if i == last else ""
+        S.add(f'<mask id="leg{i}" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><g transform="translate({f(x1)} {f(y1)}) rotate({f(a)})">'
+              f'<rect x="0" y="{f(-r)}" width="{f(length)}" height="{f(2 * r)}" fill="#fff"/>{end}</g>{cut}</mask>')
+        first = r * 1.12 + sw * .7
+        stop = length - r - sw * .7 if i < last else length + r * .8
+        # the arms run past the band's edge, so that the mask cuts them along it
+        d, t = [], first
+        while t <= stop:
+            d.append(f"M {f(t - r * .6)} {f(-r * 1.2)} L {f(t)} 0 L {f(t - r * .6)} {f(r * 1.2)}")
+            t += step
+        S.add(f'<g mask="url(#leg{i})"><g transform="translate({f(x1)} {f(y1)}) rotate({f(a)})"><path d="{" ".join(d)}" fill="none" stroke="{col}" stroke-width="{sw}" opacity="{opacity}"/></g></g>')
+
+
 def beacon():
     S = Svg("20.10", "Drawing a beacon", "Command Beacon held: Beacon pressed, the circle and the bend set, the end following the pointer; the band shows how wide the units walk; units that start inside the circle are ringed")
     base(S, "build-r5")
@@ -627,15 +657,15 @@ def beacon():
     col = TEAMS[ME][1]
     band = f"M{f(c[0])} {f(c[1])} L{f(b[0])} {f(b[1])} L{f(e[0])} {f(e[1])}"
     S.path(band, stroke=col, sw=2 * r, extra='opacity="0.16" stroke-linecap="round" stroke-linejoin="round"')
+    chevrons(S, (c, b, e), r, col)
     S.circle(*c, r, col + "26", None)
     S.circle(*c, r, "none", TEXT, 4)
     S.circle(*c, r, "none", col, 2.5)
     for p, q, dash in ((c, b, None), (b, e, "10 7")):
         S.line(*p, *q, INK, 6)
         S.line(*p, *q, col, 3, dash=dash, cap="round")
-    arrowheads(S, (c, b, e), col)
     S.rect(b[0] - 6, b[1] - 6, 12, 12, col, stroke=TEXT, sw=1.5)
-    S.add(f'<g transform="translate({e[0]} {e[1]}) rotate(62)"><path d="M0 -18 L 11 14 L 0 6 L -11 14 Z" fill="{col}" stroke="{TEXT}" stroke-width="1.5"/></g>')
+    S.circle(*e, 6.5, col, TEXT, 1.5)
     pointer(S, e[0] + 10, e[1] + 10)
     tip(S, c[0] - 46, c[1] + r + 10, "4 units follow")
     hint(S, "Beacon: click to set the end \u00b7 Esc: drop the last point \u00b7 a leg cannot cross a wall")

@@ -53,6 +53,10 @@
 <rect x="8.5" y="1044.5" width="62" height="31" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <text x="39" y="1066" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Undo</text>
 <path d="M 800 440 L 520 262 L 770 130" fill="none" stroke="#E69F00" stroke-width="93.71" opacity="0.16" stroke-linecap="round" stroke-linejoin="round"/>
+<mask id="leg0" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><g transform="translate(800 440) rotate(-147.56)"><rect x="0" y="-46.86" width="331.79" height="93.71" fill="#fff"/></g><polygon points="120.32,245.91 919.68,278.09 935.77,-121.59 136.41,-153.77" fill="#000"/></mask>
+<g mask="url(#leg0)"><g transform="translate(800 440) rotate(-147.56)"><path d="M 30.67 -56.23 L 58.78 0 L 30.67 56.23 M 56.67 -56.23 L 84.78 0 L 56.67 56.23 M 82.67 -56.23 L 110.78 0 L 82.67 56.23 M 108.67 -56.23 L 136.78 0 L 108.67 56.23 M 134.67 -56.23 L 162.78 0 L 134.67 56.23 M 160.67 -56.23 L 188.78 0 L 160.67 56.23 M 186.67 -56.23 L 214.78 0 L 186.67 56.23 M 212.67 -56.23 L 240.78 0 L 212.67 56.23 M 238.67 -56.23 L 266.78 0 L 238.67 56.23" fill="none" stroke="#E69F00" stroke-width="9" opacity="0.2"/></g></g>
+<mask id="leg1" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><g transform="translate(520 262) rotate(-27.83)"><rect x="0" y="-46.86" width="282.71" height="93.71" fill="#fff"/><circle cx="282.71" cy="0" r="46.86" fill="#fff"/></g><polygon points="919.68,278.09 120.32,245.91 104.23,645.59 903.59,677.77" fill="#000"/></mask>
+<g mask="url(#leg1)"><g transform="translate(520 262) rotate(-27.83)"><path d="M 30.67 -56.23 L 58.78 0 L 30.67 56.23 M 56.67 -56.23 L 84.78 0 L 56.67 56.23 M 82.67 -56.23 L 110.78 0 L 82.67 56.23 M 108.67 -56.23 L 136.78 0 L 108.67 56.23 M 134.67 -56.23 L 162.78 0 L 134.67 56.23 M 160.67 -56.23 L 188.78 0 L 160.67 56.23 M 186.67 -56.23 L 214.78 0 L 186.67 56.23 M 212.67 -56.23 L 240.78 0 L 212.67 56.23 M 238.67 -56.23 L 266.78 0 L 238.67 56.23 M 264.67 -56.23 L 292.78 0 L 264.67 56.23 M 290.67 -56.23 L 318.78 0 L 290.67 56.23" fill="none" stroke="#E69F00" stroke-width="9" opacity="0.2"/></g></g>
 <circle cx="800" cy="440" r="46.86" fill="#E69F0026"/>
 <circle cx="800" cy="440" r="46.86" fill="none" stroke="#E8ECF1" stroke-width="4"/>
 <circle cx="800" cy="440" r="46.86" fill="none" stroke="#E69F00" stroke-width="2.5"/>
@@ -60,15 +64,8 @@
 <line x1="800" y1="440" x2="520" y2="262" stroke="#E69F00" stroke-width="3" stroke-linecap="round"/>
 <line x1="520" y1="262" x2="770" y2="130" stroke="#14171C" stroke-width="6"/>
 <line x1="520" y1="262" x2="770" y2="130" stroke="#E69F00" stroke-width="3" stroke-dasharray="10 7" stroke-linecap="round"/>
-<g transform="translate(744 404.4) rotate(-147.56)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
-<g transform="translate(688 368.8) rotate(-147.56)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
-<g transform="translate(632 333.2) rotate(-147.56)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
-<g transform="translate(576 297.6) rotate(-147.56)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
-<g transform="translate(582.5 229) rotate(-27.83)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
-<g transform="translate(645 196) rotate(-27.83)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
-<g transform="translate(707.5 163) rotate(-27.83)" opacity="1"><path d="M -11.7 -8.1 L 13.5 0 L -11.7 8.1 L -4.5 0 Z" fill="#E69F00" stroke="#14171C" stroke-width="1.5"/></g>
 <rect x="514" y="256" width="12" height="12" fill="#E69F00" stroke="#E8ECF1" stroke-width="1.5"/>
-<g transform="translate(770 130) rotate(62)"><path d="M 0 -18 L 11 14 L 0 6 L -11 14 Z" fill="#E69F00" stroke="#E8ECF1" stroke-width="1.5"/></g>
+<circle cx="770" cy="130" r="6.5" fill="#E69F00" stroke="#E8ECF1" stroke-width="1.5"/>
 <path d="M 780 140 L 780 159 L 785 155 L 789 163 L 792 161 L 788 154 L 794 153 Z" fill="#E8ECF1" stroke="#14171C" stroke-width="1.2" />
 <rect x="754.5" y="497.36" width="97.97" height="24" fill="#1E232B" rx="4" stroke="#6B7686" stroke-width="1"/>
 <text x="762" y="513.86" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#E8ECF1">4 units follow</text>

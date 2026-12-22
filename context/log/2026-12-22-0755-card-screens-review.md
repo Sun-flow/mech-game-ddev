@@ -7,4 +7,4 @@
 - Player-facing: none
 - Compatibility: none
 - Verified: `make_mockups_20.py` passes its contrast check; every image was rendered and most were looked at after the last change; `python3 context/check.py` passes. No Rust code changed, so no tests were run. The images are drawn at 1,920 x 1,080 only, not at 1,280 x 720 or 150% scale.
-- Open: nothing waits on treemom. Package 69 builds the beacon by R20.25 as changed here. Five images are new since her review: the Sell button over the field (moved to the lower left at her word), the free-for-all's Reinforcements icon, the lobby's list, the beacon's band and arrows, the beacon in battle. The screens are the second half of package 71, on a branch of their own, as packages 65 to 69 merge.
+- Open: nothing waits on treemom. Package 69 builds the beacon by R20.25 as changed here. Five images are new since her review: the Sell button over the field (moved to the lower left at her word), the free-for-all's Reinforcements icon, the lobby's list, the beacon's band and chevrons, the beacon in battle. The screens are the second half of package 71, on a branch of their own, as packages 65 to 69 merge.
