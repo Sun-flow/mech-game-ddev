@@ -141,26 +141,65 @@ texts! {
 
     /// A stat.
     pub(crate) const HP: TextEntry = entry("build.stat.hp", "HP");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const HP_MEANS: TextEntry = entry(
+        "build.stat.hp.means",
+        "The damage a unit can take before it is destroyed.",
+    );
     /// A stat.
     pub(crate) const DAMAGE: TextEntry = entry("build.stat.damage", "Damage");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const DAMAGE_MEANS: TextEntry = entry(
+        "build.stat.damage.means",
+        "What one attack takes from its target's HP, before armour.",
+    );
 
     /// Section 10.5: what stands where the damage would, for a kind whose
     /// damage is 0, the Seeder (A159).
     pub(crate) const NO_DAMAGE: TextEntry = entry("build.stat.no_damage", "-");
     /// A stat.
     pub(crate) const RANGE: TextEntry = entry("build.stat.range", "Range");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const RANGE_MEANS: TextEntry = entry(
+        "build.stat.range.means",
+        "How far away the unit can attack.",
+    );
     /// A stat, shown only where the kind has one.
     pub(crate) const MIN_RANGE: TextEntry = entry("build.stat.min_range", "Minimum range");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const MIN_RANGE_MEANS: TextEntry = entry(
+        "build.stat.min_range.means",
+        "The unit cannot attack an enemy nearer than this.",
+    );
     /// A stat.
     pub(crate) const ATTACKS: TextEntry = entry("build.stat.attacks", "Attacks/s");
+    /// Its name in full, the heading of its card and its name in the Units
+    /// guide's group "What the stats mean" (R18.9).
+    pub(crate) const ATTACKS_LONG: TextEntry =
+        entry("build.stat.attacks_long", "Attacks per second");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const ATTACKS_MEANS: TextEntry = entry(
+        "build.stat.attacks.means",
+        "How often the unit attacks.",
+    );
     /// A stat worked from two others: damage x attacks per second (A171).
     /// The letters stand where an icon would, and in the Units guide.
     pub(crate) const DPS: TextEntry = entry("build.stat.dps", "DPS");
-    /// The tooltip and the label of the letters "DPS".
+    /// The label of the letters "DPS" for R11.8.
     pub(crate) const DPS_LONG: TextEntry = entry("build.stat.dps_long", "Damage per second");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const DPS_MEANS: TextEntry = entry(
+        "build.stat.dps.means",
+        "Damage per second: damage x attacks per second against one target, before armour.",
+    );
     /// A stat, shown for every kind that is not melee (A172).
     pub(crate) const PROJECTILE_SPEED: TextEntry =
         entry("build.stat.projectile_speed", "Projectile speed");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const PROJECTILE_SPEED_MEANS: TextEntry = entry(
+        "build.stat.projectile_speed.means",
+        "How fast its shot travels. An instant shot lands at once.",
+    );
     /// Where the projectile speed of an instant shot would stand (the
     /// Sniper's; R8.11).
     pub(crate) const INSTANT: TextEntry = entry("build.stat.instant", "instant");
@@ -169,14 +208,39 @@ texts! {
     pub(crate) const GAIN: TextEntry = entry("build.box.gain", "+N");
     /// A stat.
     pub(crate) const MOVE_SPEED: TextEntry = entry("build.stat.move_speed", "Move speed");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const MOVE_SPEED_MEANS: TextEntry = entry(
+        "build.stat.move_speed.means",
+        "How far the unit moves in a second.",
+    );
     /// A stat.
     pub(crate) const ARMOUR: TextEntry = entry("build.stat.armour", "Armour");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const ARMOUR_MEANS: TextEntry = entry(
+        "build.stat.armour.means",
+        "Taken off every hit before it lands, so a hit of 100 on 30 armour removes 70. A hit always removes at least 1. Strong against many small hits, weak against a few large ones.",
+    );
     /// A stat, shown only where the kind has one.
     pub(crate) const SPLASH: TextEntry = entry("build.stat.splash", "Splash radius");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const SPLASH_MEANS: TextEntry = entry(
+        "build.stat.splash.means",
+        "Its attack also hits enemies within this distance of where it lands. A melee attack's splash deals 70%.",
+    );
     /// A stat, shown only where the kind has one.
     pub(crate) const BARRIER_RADIUS: TextEntry = entry("build.stat.barrier_radius", "Barrier radius");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const BARRIER_RADIUS_MEANS: TextEntry = entry(
+        "build.stat.barrier_radius.means",
+        "The size of the barrier that stops enemy shots.",
+    );
     /// A stat, shown only where the kind has one.
     pub(crate) const BARRIER_HP: TextEntry = entry("build.stat.barrier_hp", "Barrier HP");
+    /// Its card's text (R18.9; section 10.5, "What a stat means").
+    pub(crate) const BARRIER_HP_MEANS: TextEntry = entry(
+        "build.stat.barrier_hp.means",
+        "The damage the barrier absorbs before it breaks.",
+    );
     /// A column of the statistics.
     pub(crate) const LAST_ROUND: TextEntry = entry("build.last_round", "Last round");
     /// A column of the statistics.
