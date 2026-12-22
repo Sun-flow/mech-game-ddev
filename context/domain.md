@@ -17,7 +17,7 @@ Numbers live in the `SPECS.md` data tables once it exists; until then the baseli
 | Phase | A state of the match flow (lobby, draft/ban, build, waiting, battle, round result, game over). | Match |
 | Unit kind | One of the 15 kinds, with its base stats and shape. | Data table |
 | Pack | The purchasable form of a unit kind: a grid of rows x columns units for a gold cost. One pack per kind. | Unit kind |
-| Placed pack | A pack a player has bought and positioned in their deploy zone, with its rotation, the round it was placed, and the IDs of its units. Locked once its round's battle starts. | Player, pack |
+| Placed pack | A pack a player has bought and positioned in their deploy zone, with its rotation, the round it was placed, and the IDs of its units. Locked once its round's battle starts, but for the moves and sells of `SPECS.md` R20.23 and R20.24. | Player, pack |
 | Unit | One simulated entity in a battle, with an ID, a kind, an owner, stats after techs, and state (position, HP, target, cooldowns, timers). | Placed pack (or spawned in battle), player |
 | Tech | An upgrade a player buys for one unit kind. Either changes stats at spawn or changes behaviour in combat. | Unit kind, player |
 | Projectile | A shot in flight, with an owner, damage, position and velocity. | Unit that fired it |

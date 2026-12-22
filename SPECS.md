@@ -431,8 +431,9 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   ID 0 means "no unit".
   - Units that come from a bought pack use counter values 1 to 8,388,607 (`0x000001` to `0x7FFFFF`).
     The owning client chooses them when it buys the pack (rule R8.25) and they travel in its plan (TC10).
-    No two packs of a match hold the same counter value at the same time, and a value is not used twice within one build phase, also after a sale or an undo.
-    A value of a pack sold in an earlier build phase can be given out again, because the next free counter follows from the locked plan alone (R8.22 step 2); no unit ever carried it into a battle (Q81).
+    No two packs of a match hold the same counter value at the same time, and a value is not used twice within one build phase, also after a refund, a sale or an undo.
+    A value of a pack that was bought and then refunded or sold in one earlier build phase can be given out again, because the next free counter follows from the locked plan alone (R8.22 step 2); no unit ever carried it into a battle (Q81).
+    A pack sold in a later round than it was bought in (R20.24) has fought, and its values are never given out again.
   - Units created during a battle (rule R8.10, Scavenge and Chaff Bay) use counter values from 8,388,609 (`0x800001`) upward: the n-th unit spawned for that owner in that battle gets `0x800000 + n`.
     These units exist only until the battle ends.
     The counter `0x800000` itself belongs to neither range, and a unit with it does not count as spawned.
@@ -1407,7 +1408,7 @@ Geometry follows section 6.2 exactly.
   They follow from the match's inputs like the rest of that state.
 - **R8.20 Match constants.** Each player starts with the match's starting life points (section 4.4), 3,000 to start, and the match's starting gold (R17.13), 100 to start.
   At the start of the build phase of round n (n = 1, 2, ...) each player receives the match's gold per round x n gold, 200 x n to start, (a player who is out also receives it, though they no longer plan: R7.9 collects plans only from the players still in the match), added to what they kept (domain rule 12).
-  A player may buy at most the match's packs per round, 3 to start.
+  A player may buy at most their packs per round (R20.20): the match's, 3 to start, and more with cards.
   Their values to start are data (section 12.4); the match's are its settings (R4.3).
 - **R20.20 Packs per round.** A player's packs per round are the match's, plus 1 for each Extra Deployment held, plus 2 for each Rapid Deployment taken this round.
   treemom made Extra Deployment repeatable without a limit.
@@ -1536,11 +1537,12 @@ Geometry follows section 6.2 exactly.
   It must lie wholly inside the owner's deploy zone (touching the edge is allowed); it must not overlap the box of any other pack of the same owner; and it must not overlap any wall's blocked rectangle (R8.2), so that no unit starts on a wall or in the blocked cells around it.
   Two rectangles overlap when their interiors intersect; touching edges do not overlap.
 - **R8.25 Editing a plan (the build screen's rules).** The draft plan must be valid after every edit; an edit that would make it invalid is not applied.
-  In play only these edits can fail: a buy without the gold, after 3 packs this round or without room in the deploy zone, and a tech purchase without the gold, which the Build screen shows faded and explains when the player tries them; and a move or rotation onto a spot that is not valid, shown by the warning colour and a cross (section 10.5; Q126).
+  In play only these edits can fail: a buy without the gold, after the player's packs per round (R20.20) or without room in the deploy zone, and a tech purchase without the gold, which the Build screen shows faded and explains when the player tries them; and a move or rotation onto a spot that is not valid, shown by the warning colour and a cross (section 10.5; Q126).
+  So can a sale with no sell left (R20.24), a move with too few moves left (R20.23), a beacon that is not allowed (R20.25), and taking or dropping a card when the draft would then not be valid (R20.8).
   Buying appends a pack, takes the next free counter value as its ID, and drops the pack into the deploy zone, turned as section 10.5 says (A90), at the free spot nearest the zone's centre: of all centres in whole world units at which its box is validly placed (R8.24), the one at the smallest straight-line distance from the centre of the deploy zone; on a tie, the one with the smaller y, then the smaller x (Q147).
   The spot keeps a margin from the player's other packs so that the packs' labels stay apart (Q322): the search first takes only the centres at which the box, grown by 20 world units on every side, overlaps none of the boxes of the player's packs from earlier rounds and of this plan (the zone and the walls are judged as R8.24 says, without the margin); only when there is no such centre does it take the nearest validly placed one as above. A pack the player moves may go nearer than the margin.
   A buy is checked for the pack limit, then a banned kind, then gold, then room: a pack with no such spot cannot be bought; a buy for which the unit counters are used up is refused as the pack limit is.
-  Refunding removes a pack bought this round and returns what the plan paid for it (R20.9), its full cost until a card changes a price (R20.16); the counter values it used are not given out again; the player keeps every tech they own, those bought this round included, also when the pack sold was their last of its kind (Q151).
+  Refunding removes a pack bought this round and returns what the plan paid for it (R20.9), its full cost until a card changes a price (R20.16); the counter values it used are not given out again; the player keeps every tech they own, those bought this round included, also when the pack refunded was their last of its kind (Q151).
   Refunding a tech for a kind removes the last entry of the draft plan's `techs` that names that kind and that tech, so for a tech with levels the highest level bought this build phase; a level owned from an earlier round is never refunded (A195).
   The costs of the plan's remaining entries are worked out again as R8.22 step 4 does, each purchase for a kind costing 200 + 200 x (those before it), so the player's gold rises by the cost of the plan before the refund less its cost after it.
   Example: a player with no techs for Strikers buys High-Caliber (200) and then Range (400); refunding High-Caliber leaves Range as the first purchase at 200, and 400 gold comes back.
@@ -1579,7 +1581,7 @@ Geometry follows section 6.2 exactly.
   A pack sold and a pack refunded look the same in the plan, so only the player's own client counts a sell spent on a pack bought this round: no other client can tell, and nothing in the match depends on it.
 - **R20.25 Beacons (A209).** treemom: "draw a line with one angle allowed that governs the movement path of units contained within some area, either as a single-use card or a reusable power each round".
   With Mobile Beacon taken this round, or Command Beacon held, a plan may hold one beacon: a circle of radius 80 whose centre lies in the player's deploy zone, and a path of two straight legs, from the centre to the bend and from the bend to the end, both points inside the arena; the edges of the zone and of the arena count as inside.
-  Neither leg may touch a wall's blocked rectangle (R8.2), by the segment test of section 8.3.
+  Neither leg may touch a wall's blocked rectangle (R8.2), by the segment test of section 8.3, with xr and yb each raw 1 larger here, so that a path that is allowed is also clear once a round robin has turned it (R16.6).
   The match state keeps the beacon for the battle of its round, and the next build phase starts without one.
   What the units inside the circle then do is in section 8.4 (R20.25, "In battle").
   A beacon is shown to every player from the reveal on, in its owner's colour.
@@ -4174,7 +4176,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC15 | First | Each worked example of section 8.13 passes as a test with the numbers printed there. | UN9, S7 |
 | AC16 | First | The ledger of section 12.8 passes as a test: gold, tech prices, the pack limit, round damage and timeout damage. | UN7 |
 | AC17 | First | A scripted match walks every transition of section 4.1, including the ban phase, a replay and each way of reaching Game over. | UN4 |
-| AC18 | First | In the build phase a player can buy (the pack drops into the deploy zone at the free spot nearest its centre), move, rotate, sell and undo, select with a drag box and by keyboard; packs from earlier rounds cannot be moved, rotated or sold, and techs for their kinds can still be bought; selling the last pack of a teched kind keeps the tech; Undo retraces every edit of the build phase, a sale included; a move or rotation onto another pack, a wall or outside the deploy zone is not applied and shows the warning colour and a cross; the timer locks in automatically. | UN8, UN16 |
+| AC18 | First | In the build phase a player can buy (the pack drops into the deploy zone at the free spot nearest its centre), move, rotate, sell and undo, select with a drag box and by keyboard; packs from earlier rounds cannot be moved or rotated without a card (R20.23) and are sold only as R20.24 says, and techs for their kinds can still be bought; selling the last pack of a teched kind keeps the tech; Undo retraces every edit of the build phase, a sale included; a move or rotation onto another pack, a wall or outside the deploy zone is not applied and shows the warning colour and a cross; the timer locks in automatically. | UN8, UN16 |
 | AC19 | First | With draft/ban on, each player bans up to 2 kinds, the bans are revealed together, and banned kinds are absent from both shops; with it off the phase is skipped. | UN10, UI2 |
 | AC20 | First | With each wall layout, units path around walls, shots stop at them, units behind them are not targeted while others are visible, no unit attacks a target it has no line of sight to, and a pack cannot be placed on one; with walls off there are none. | UN11 |
 | AC21 | First | A full match against the AI can be played from the main menu at each level, Easy, Medium and Hard (section 8.12); every AI plan passes validation; the same match file replays to the same AI plans. | UN12 |
@@ -4265,7 +4267,7 @@ Nothing here is started until treemom opens the next milestone.
 - Destructible cover.
 - Artillery that fires over cover: it needs range but not line of sight.
 - Player commands during a battle (the plan exchange extends to timed inputs).
-- Entities that are placed rather than moved, several of which Shift could place in a row; selling packs from earlier rounds, for example one sale per turn as a spell or an ability, which would let a player sell out of a kind they bought techs for (treemom's notes on Q136, Q150 and Q151).
+- Entities that are placed rather than moved, several of which Shift could place in a row (treemom's note on Q136).
 - Camera tilt; unit models and a 3D look in place of flat shapes; a team marker on units.
 - Customisation beyond team colour.
 - Sound.
@@ -4801,7 +4803,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
   - `rr8-1` is built by the harness and not by `sim`, because the pairs and the board seeds are `session`'s and `protocol`'s: its match ID is the 16 bytes of the text `mgd/golden/rr8-1`, the player in slot s has the nonce of 32 bytes s + 1, the plans are applied as round 1's (R8.24), the pairs are those of R16.4 and the boards those of R16.6 for attempt 0.
     Like every golden scenario outside section 9.3, its plans are chosen by the build.
   - The two benchmark scenarios above join the golden set for their first 300 ticks, as those of section 9.3 do (13.8).
-    `mech-harness scenario --list` names the new scenarios after those of the first milestone, in this order: `ffa4-1`, `ffa4-3000`, `rr8-4000`, `rr8-1`.
+    `mech-harness scenario --list` names the new scenarios after those of the first milestone, in this order: `ffa4-1`, `ffa4-3000`, `rr8-4000`, `rr8-1`; scenarios of later packages stand where section 13.8 puts them.
   - A scenario of several boards (`rr8-4000`, `rr8-1`) prints its boards one after another in board order, each as section 13.5 prints a scenario, with the board's number as one more word at the end of every line: `digest NAME TICK HEX BOARD` and `result NAME TICK OUTCOME WINNER_TEAM BOARD`.
 
 ### 16.10 Acceptance criteria
@@ -6147,6 +6149,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   Arrow keys move between the cards and Skip; Space or Enter takes; Escape folds the panel.
   After Lock in the panel shows the choice and nothing in it can be changed.
 - **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved and sold like a pack of this round.
+- **The board as the draft leaves it.** Wherever the Build screen shows or counts the player's packs, it counts them with the draft's `sells` and `moves` made (R20.23, R20.24): on the field, for the first targets of R17.16, in the army value (R8.26), and in the packs bought, whose limit is the player's packs per round (R20.20).
 - **Refund and Sell.** The info box of a pack, a tech or a level bought this round has "Refund · N" where it had Sell, with what was paid, and `build.sell` becomes `build.refund`.
   Dragging a pack bought this round back onto the shop refunds it too.
   The info box of any pack of the player's has "Sell · N" with its `paid` while a sell is left, and the top bar shows the sells left as "Sell 1/1"; with none left the button is faded and says why when tried.
@@ -6208,7 +6211,7 @@ Their mark is "Cards".
 | AC119 | Cards | With the setting on, every round from 2 offers the same four cards to every player on every client, and a replay of the match file works out the same offers; with it off no offer shows, and every golden scenario ends on the same tick with the same survivors, HP and statistics as before this section was built. | UN31, UI27 |
 | AC120 | Cards | A plan that takes a card pays its cost; a plan that takes none gains 50 gold; a plan naming a card that cannot be taken is rejected with the reason `card`. | UN31 |
 | AC121 | Cards | A card of every cost step is in no offer before its first round, a card naming a banned kind is in none, and over 1,000 seeds every card of the pool is drawn. | UN31 |
-| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a sold pack returns the gold paid for it and its levels; a sold drop returns its kind's cost of section 12.2, and a granted level returns nothing; a second sell in a round without Recycler is rejected with the reason `sell`, and a refund is never counted. | UN32 |
+| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a sold pack returns the gold paid for it and its levels; a sold drop returns its kind's cost of section 12.2, and a granted level returns nothing; a second entry of `sells` in a round without Recycler is rejected with the reason `sell`, and a refund is never counted. | UN32 |
 | AC123 | Cards | A test per card of sections 20.5 to 20.9 against a value worked by hand from this section. | UN33, UN34, UN35 |
 | AC124 | Cards | The data tables hold the 72 rows of section 12.17, and a test compares them. | UN33 |
 | AC125 | Cards | A battle with every status of section 20.9 in play gives the same digest on Windows and Linux. | UN35, HR2 |
