@@ -114,6 +114,7 @@ health_bars = "never"
 damage_numbers = true
 pack_names = false
 timer_alert = false
+tutorial_seen = true
 [network]
 display_name = "Player 1"
 relay = "https://relay.example/"
@@ -146,6 +147,7 @@ network_diagnostics = true
     assert!(settings.interface.damage_numbers);
     assert!(!settings.interface.pack_names);
     assert!(!settings.interface.timer_alert);
+    assert!(settings.interface.tutorial_seen);
     assert_eq!(settings.network.display_name, "Player 1");
     assert_eq!(settings.network.relay, "https://relay.example/");
     assert_eq!(settings.logging.event_level, EventLevel::Detail);
@@ -199,6 +201,8 @@ log_dir = 1
     assert_eq!(settings.interface.health_bars, HealthBars::Never);
     // A missing key takes its default (section 12.11): Timer alert is on.
     assert!(settings.interface.timer_alert);
+    // The tutorial is offered until the file says it was seen.
+    assert!(!settings.interface.tutorial_seen);
     assert_eq!(settings.network.display_name, "");
     assert_eq!(settings.network.relay, "r");
     assert_eq!(settings.logging.event_level, EventLevel::Normal);
@@ -563,6 +567,7 @@ fn busy_settings() -> Settings {
     settings.interface.damage_numbers = true;
     settings.interface.pack_names = false;
     settings.interface.timer_alert = false;
+    settings.interface.tutorial_seen = true;
     settings.network.display_name = "Player 1 \u{e9}".to_string();
     settings.network.relay = "https://relay.example/a?b=\"c\"".to_string();
     settings.logging.event_level = EventLevel::Detail;
@@ -664,6 +669,7 @@ health_bars = "always"       # "always", "damaged", "never"
 damage_numbers = true
 pack_names = false           # the Build screen writes each pack's name above it
 timer_alert = false          # the large countdown for a timer's last 15 seconds
+tutorial_seen = true         # the main menu no longer offers the tutorial
 
 [network]
 display_name = "Player 1 é"  # the first start fills in "Player" and four digits
@@ -1066,7 +1072,8 @@ fn the_groups_of_the_file_as_plain_data() {
             "health_bars",
             "damage_numbers",
             "pack_names",
-            "timer_alert"
+            "timer_alert",
+            "tutorial_seen"
         ]
     );
     assert_eq!(keys(3), ["display_name", "relay"]);

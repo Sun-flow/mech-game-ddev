@@ -1672,9 +1672,14 @@ Geometry follows section 6.2 exactly.
   It retraces the player's own edits backwards, so each step returns the plan to a state it was in and an Undo is never refused; it reaches back to the first edit of the build phase and never into an earlier one (Q143).
   An undone refund or sale puts the pack back where it stood, with its ID and its place in the purchase order, takes its gold again, and gives the sell back.
   An undone refund of a tech, or an undone taking back of a level, puts the entry back at its place in the order, with the costs as they were.
-  Rotating keeps the centre, moved the least distance needed to keep the box inside the deploy zone, and is not applied if the result would overlap.
+  Rotating one pack keeps the centre, moved the least distance needed to keep the box inside the deploy zone, and is not applied if the result would overlap.
+  Rotating several packs together turns them as one block (treemom: "turn the group as a block"; brief B0.23, A230): with (ox, oy) the centre of the box around all their boxes, a pack at (ox + dx, oy + dy) goes to (ox - dy, oy + dx), a quarter turn clockwise on the screen, and its own `rotated` is reversed; then all of them move by one offset, the least that keeps every box inside the deploy zone.
+  The rotation is not applied to any of them if the block does not fit in the zone or one of its boxes would overlap a pack outside the block or a wall.
+  Four turns bring a block back to where it stood, unless the zone's edge moved it.
+  Example: three rotated packs of Chaff (35 x 72.5) with centres (305, 1,260), (360, 1,260) and (415, 1,260) turn about (360, 1,260) into packs not rotated at (360, 1,205), (360, 1,260) and (360, 1,315).
   Moving and rotating also act on packs of earlier rounds while the player has moves (R20.23): the first move or rotation of such a pack adds its entry to `moves`, later ones change that entry, and a pack brought back to where it stood when the build phase began, turned as it was then, leaves `moves` and gives its move back.
   An edit that names more packs of earlier rounds not yet moved than the player has moves left changes nothing and is refused; with no move left, those packs are left alone and the edit acts on the others it names (our reading, P69.2).
+  Packs of this round and of earlier ones that are rotated together turn as one block; a pack left alone is no part of it.
   Selling (R20.24) names one pack, and that pack is sold: one of an earlier round becomes an entry of `sells`, and its entry in `moves` and its levels bought this build phase leave the plan with it, so the gold returned is its `paid` and what those levels cost; one bought this round leaves `packs` as by a refund, and the draft remembers that a sell was spent on it.
   Drawing a beacon puts it in `beacon`, in place of the one there; removing it empties the list.
   An edit after which the player would have made more sells than they may, such as dropping Recycler after three sells, is refused like one that makes the plan invalid.
@@ -2028,6 +2033,7 @@ Main menu
   |-- Host match -----------> Lobby --+
   |-- Join match (panel) ---> Lobby --+--> [Ban] --> Build --> Battle --> Result --+
   |-- Play against the AI --> Lobby --+                ^                           |
+  |-- Tutorial --> Build 1 of a match against the AI, with the coach (10.17)       |
   |-- Settings                                         +------- next round --------+
   |-- Replays --> Replays (10.16) --> a replay (13.3) --> back to Replays          |
   \-- Quit                                                                         |
@@ -2057,7 +2063,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 - **Focus (W2).** The focused control has a 2-pixel ring in the focus colour, scaled with the interface, while the keyboard is in use (A155).
   The keyboard is in use from a press of Tab or Shift+Tab, or of an arrow key or Enter while a control has focus on a screen other than Build, Battle and Result (or with a menu, dialog or panel open over them), until the next press of a mouse button; with the setting "Arrow keys move packs" on it is always in use.
   Focus moves and keys act as this section says whether or not the ring shows: only the ring, the brighter outline a focused control otherwise shares with a hovered one, and the marks a chart draws on its focused item wait for it.
-  A control that loses focus because it was pressed (Apply turns disabled, a line appears above Save match file) does not leave focus on nothing: focus goes to the control named for it (sections 10.8 and 10.9; A155).
+  A control that loses focus because it was pressed (Apply turns disabled, a line appears above Save match file) does not leave focus on nothing: focus goes to the control named for it (sections 10.8, 10.9 and 10.17; A155).
   When a screen opens, focus is on its first control unless stated; the Build screen opens with focus on the field (section 10.5; Q216).
 - **Labels (W7).** Every control has a visible text label, or a tooltip that also appears when the control has keyboard focus.
 - **Disabled controls.** A disabled control stays where it is and is drawn whole at 50% opacity, with no colour of its own; the contrast rules of section 11 do not apply to it (Q107).
@@ -2109,10 +2115,17 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 
 ### 10.2 Main menu and the Join panel
 
-**Contents.** The title; a message line under it, empty unless the player was just brought back here ("The host closed the lobby.", "Connection lost.", "That match file could not be read."), cleared by the next key press or click, which still does what it would otherwise do (Q118); or, at a start that found the game had not closed cleanly (section 13.1), "The game closed unexpectedly last time." followed by a "Send feedback" button, which stay until the player leaves the main menu (Q230); the buttons Host match, Join match, Play against the AI, Replays, Settings, Send feedback, Quit, and Sandbox while the debug tools are on (section 13.7; Q116); the game version in a corner, reading "Version N" (Q118); a Display name field; the Units icon in the top right corner (section 10.15; Q232).
+**Contents.** The title; a message line under it, empty unless the player was just brought back here ("The host closed the lobby.", "Connection lost.", "That match file could not be read."), cleared by the next key press or click, which still does what it would otherwise do (Q118); or, at a start that found the game had not closed cleanly (section 13.1), "The game closed unexpectedly last time." followed by a "Send feedback" button, which stay until the player leaves the main menu (Q230); under those lines, until the tutorial has been finished or the line dismissed, the tutorial offer (below; UI26); the buttons Host match, Join match, Play against the AI, Tutorial, Replays, Settings, Send feedback, Quit, and Sandbox while the debug tools are on (section 13.7; Q116); the game version in a corner, reading "Version N" (Q118); a Display name field; the Units icon in the top right corner (section 10.15; Q232).
+
+**The tutorial offer (UI26; Q438, A201).** While the setting `tutorial_seen` is off (section 12.11), as it is at the first start, the main menu shows, on a line of its own under the message line and the crash line, "New here? The tutorial takes about five minutes." with the buttons "Play the tutorial" and "Not now".
+The line is not cleared by a key press or a click, and the message line and the crash line stand above it as before.
+"Not now" sets `tutorial_seen` and the line goes; so do finishing the tutorial and leaving it (section 10.17).
+The button Tutorial stays on the menu whatever the setting.
 
 **States.**
 - Default: focus on Host match.
+- Tutorial offered: focus starts on "Play the tutorial", also when the crash line's "Send feedback" stands above it (P61.9).
+  When "Not now" has removed the line, focus goes to Host match (section 10.1, "Focus").
 - First run: the name field holds a generated name, "Player" and four digits, made once at the first start and saved; the game is fully usable without typing a name.
   A player who empties the field is shown to others as "Player" and their seat number (R7.6).
 - Join panel open: a panel with the label "Invite code", one text field, Paste, Connect, Cancel and a message line.
@@ -2136,6 +2149,8 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 | Cancel | Escape | Closes the panel; cancels a connection attempt |
 | Retry (under Host match, after hosting failed) | Enter | Tries to host again |
 | Play against the AI | Enter | The lobby with the AI in the second seat |
+| Tutorial, and "Play the tutorial" on the offer line | Enter | The tutorial: Build 1 of a match against the AI, with no lobby (section 10.17) |
+| "Not now" on the offer line | Enter | Removes the offer line and sets `tutorial_seen` (section 12.11) |
 | Replays | Enter | The Replays screen (section 10.16); Back returns here |
 | Settings | Enter | Settings; Back returns here |
 | Send feedback | Enter | The Feedback screen (section 10.14); Cancel or Done returns here |
@@ -2350,7 +2365,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 | Select one pack | left click it | `build.next_pack` and `build.previous_pack` step through the local player's packs in purchase order, then the other players' packs by slot and purchase order |
 | Select several (UN16) | drag a box over them with the left button, as on a desktop: every own pack of this round whose centre is inside the box is selected, and the selection's movable packs are grabbed at once (A123); Shift adds to the selection | hold Shift while cycling to extend the selection |
 | Move | drag a selected pack; all selected packs move together. Dragging a pack of this round that is not selected selects it first. Or grab them: click a pack that is already selected (so a double click on a pack that is not selected selects it, then grabs it), or select with the drag box; the grabbed packs follow the cursor and the next click places them (A123) | with the setting "Arrow keys move packs" on (section 12.11), arrow keys move the selection by 10 (by 1 with Shift; Q148) |
-| Rotate | toolbar | `build.rotate`: each selected pack |
+| Rotate | toolbar; a middle click while packs are grabbed, or dragged with the left button held, turns them (brief B0.23) | `build.rotate`: the selected packs, several as one block (A230) |
 | Sell | toolbar | `build.sell`: each selected pack of this round |
 | Undo | toolbar | `build.undo` |
 | Grid | toolbar | `build.toggle_grid`; while the grid is shown, dragging snaps to multiples of 10 |
@@ -2360,12 +2375,13 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 | Take back a pack's level bought this build phase | right click Level up | `build.sell`, with Level up focused |
 | Lock in | button | `build.lock_in` |
 | Camera | section 10.12 | section 10.12 |
-| Put grabbed packs back | | Escape |
-| Clear the selection | click empty ground | Escape |
+| Put grabbed packs back | right click, anywhere on the field (brief B0.23) | Escape |
+| Clear the selection | click empty ground; or, with nothing grabbed, right click anywhere on the field, on a pack too (brief B0.23) | Escape |
 | Escape menu | | Escape, when there is nothing to cancel or clear |
 
 A move or rotation that would make the plan invalid (R8.25) is not applied; while a drag is over such a spot the dragged packs are drawn in the warning colour with a cross (A93).
 With several packs selected, a move, a rotation or a sale applies to all of them or to none, and the whole action is one step for Undo (Q78).
+Several packs turn together as one block about the centre of the group (R8.25, A230); packs that are grabbed or dragged turn where the plan has them, so there must be room there and not under the cursor; a refused rotation shows "No room to turn where they stand: try open ground, or fewer packs" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
 Move, rotate and sell act only on the selected packs that are the local player's own packs of this round and leave any other selected pack alone.
 Selling the last pack of a kind keeps the kind's techs, those bought this round included (R8.25; Q151).
 While a tile or Level up of the info box has the keyboard focus, `build.sell` acts on it and not on the selected packs: it sells the tile's last level bought this build phase, or takes back the pack's last level bought in it, and with nothing there to sell it does nothing (A195).
@@ -2383,12 +2399,27 @@ If none of them can be moved, nothing is grabbed and the click or the box only s
 Grabbed packs are centred on the cursor and keep their places relative to one another (A124, Q237): the origin is the centre of the box around all the grabbed packs, and each frame they are drawn moved by the offset from it to the ground point under the cursor, so they jump to the cursor when grabbed, in whole units, snapped to the grid while it is shown, exactly as in a drag, with the warning colour and cross over a spot where the move would be refused (A93).
 They follow the cursor wherever it is, also while it is over the shop, the info box or the toolbar, and while the camera moves.
 The next left click on the field, or the release that ends a left drag on it, places them: the move is sent as one edit and the grab ends; an offset of 0 sends nothing and ends the grab; a spot where the move would be refused sends nothing, ends the grab and leaves them where they were before they were grabbed, as a refused drag does.
-Escape puts them back where they were and keeps the selection.
+Escape puts them back where they were and keeps the selection, and so does a right click on the field (treemom: "right click while \"grabbing\" a unit to return it to its most recent location"; brief B0.23).
 A click on a toolbar button or the info box acts as usual and does not place them, so the grabbed packs can be rotated while they follow the cursor; buying a pack puts them back, since the new pack becomes the selection alone; an edit that removes a grabbed pack (selling it, undoing its purchase) drops it from the grab, and the grab ends when no grabbed pack is left or the plan is locked in.
 While packs are grabbed, holding the middle or right button drags the camera and the packs stay under the cursor.
 
+**The right and the middle click (brief B0.23).** A click of the right or the middle button is a press and a release on the field with no drag between them: the cursor moves less than 6 points and the button is held less than 0.8 seconds.
+A drag of either button moves the camera (section 10.12) and is never a click; during a click the camera follows the cursor, which hardly moves.
+- A right click while no pack is grabbed clears the selection, wherever on the field it lands, on a pack as on open ground, and also after Lock in (treemom: "right click anywhere in the battle zone to deselect a selected unit").
+  While packs are dragged with the left button held, or a selection box is drawn, it does nothing.
+- A right click while packs are grabbed puts them back, as Escape does.
+- A middle click while packs are grabbed turns them as `build.rotate` does, and they stay grabbed; so does a middle click while packs are dragged with the left button held, and the drag goes on (treemom: "a grabbed or dragged unit can be rotated 90 degrees by pressing r or middle click").
+  During a drag with the left button held it counts wherever the cursor is, as the drag itself does.
+  `build.rotate` itself turns grabbed and dragged packs too, as it did before.
+  With nothing grabbed or dragged a middle click does nothing.
+- A right click over the info box keeps its meaning there: it sells on a tile or on Level up, and does nothing to the selection.
+  Over the shop, the toolbar and the tutorial's panel (section 10.17) neither click does anything.
+- A drag of packs with the left button held ends when the left button is let go, whatever other button was pressed or let go meanwhile; so does a left drag that places grabbed packs.
+  When the window loses the keyboard focus during a drag with the left button held, the drag is dropped and nothing moves, since the release may never be seen.
+
 **Focus and the field.** The arena is one stop in the Tab order, called the field, between the shop and the toolbar.
 While a pack is selected the info box is one stop too, after the field and before the toolbar: Tab enters it at Level up, or at the first tile where the box has no Level up, the arrow keys Left and Right move between Level up and the tiles in their order, and Enter buys (UI16); a box with neither is no stop.
+In the tutorial the coach panel is one stop more, after the field and the info box and before the toolbar (section 10.17).
 The screen opens with focus on the field (Q216), and a click on the arena also gives it focus.
 The field has no tooltip; its label "Field" serves the check of R11.8 (Q142).
 The field does not use the arrow keys itself: while it has focus the camera pans only through the bindings of the pan actions, whose second slots hold the arrow keys by default, so a player who rebinds or clears the arrow keys pans with the keys they chose (Q148, Q153, Q222).
@@ -2486,7 +2517,7 @@ The next state follows section 4.1.
 
 **Contents.** No match top bar (section 10.1; Q194).
 At the top centre, where the banner goes, the line "NAME wants a rematch", shown only for players still in the match (Q199).
-"Match over"; the headline, the same on every client apart from wording: "You win" or "NAME wins the match" with the swatch; or "Draw"; or "Match ended: it could not be completed" (with the debug tools on: "Match ended: results could not be verified"; Q214); the reason: "NAME reached 0 LP in round n", "NAME surrendered", "NAME disconnected", "NAME ran out of waiting time", "NAME left the match", "NAME was disconnected: protocol error", "NAME sent a plan that breaks the rules", "Both players reached 0 LP in round n", "Both players sent a plan that breaks the rules"; only when some round was not verified or not confirmed, a line with a warning icon naming those rounds, as "Did not count: rounds 2, 4", and with the debug tools on as "Did not count: rounds 2 (not verified), 4 (not confirmed)" (in a replay: as the file records them); a table of rounds with each round's winner, where a round that did not count shows a warning sign and "Did not count", with the debug tools on followed by the same words in brackets (Q214), a timeout reads "Time ran out: draw" and a round that did not finish "Not finished"; the best packs of the match by damage dealt, damage soaked and kills, a tie going to the lower pack number and a value of 0 never best (it shows "None"); the match statistics (UI11, below); Rematch, Save match file, Send feedback, Settings, Main menu.
+"Match over"; in the tutorial's match, once step 14 was reached or passed, the line "Tutorial complete" above the headline (section 10.17; UI26); the headline, the same on every client apart from wording: "You win" or "NAME wins the match" with the swatch; or "Draw"; or "Match ended: it could not be completed" (with the debug tools on: "Match ended: results could not be verified"; Q214); the reason: "NAME reached 0 LP in round n", "NAME surrendered", "NAME disconnected", "NAME ran out of waiting time", "NAME left the match", "NAME was disconnected: protocol error", "NAME sent a plan that breaks the rules", "Both players reached 0 LP in round n", "Both players sent a plan that breaks the rules"; only when some round was not verified or not confirmed, a line with a warning icon naming those rounds, as "Did not count: rounds 2, 4", and with the debug tools on as "Did not count: rounds 2 (not verified), 4 (not confirmed)" (in a replay: as the file records them); a table of rounds with each round's winner, where a round that did not count shows a warning sign and "Did not count", with the debug tools on followed by the same words in brackets (Q214), a timeout reads "Time ran out: draw" and a round that did not finish "Not finished"; the best packs of the match by damage dealt, damage soaked and kills, a tie going to the lower pack number and a value of 0 never best (it shows "None"); the match statistics (UI11, below); Rematch, Save match file, Send feedback, Settings, Main menu.
 When no round reached a battle the screen says "No round reached a battle." and shows no charts (Q200, Q201).
 Focus starts on the first control, as section 10.1 says (Q198).
 
@@ -2526,6 +2557,10 @@ A round that did not count has no statistics and shows as a gap in the army valu
 | Main menu | Escape, or Enter on the button | The main menu, at once; leaves the session |
 
 In a replay, Game over has one button: "Back to replays" for a replay started from the Replays screen, which returns there with that match chosen, and otherwise Main menu (section 13.3).
+
+In the tutorial's match (section 10.17) "Play against the AI" stands where Rematch stands, whether or not the tutorial is complete (P61.5): Enter on it leaves the match and opens the lobby against the AI, as the main menu's button does (section 10.2).
+No line "NAME wants a rematch" shows there, though the AI asks for one as after any match.
+The key of `gameover.rematch` does nothing there, and no rematch line shows.
 
 ### 10.9 Settings and display modes
 
@@ -2657,6 +2692,7 @@ In the first milestone the tilt is fixed at straight down.
   `camera.recentre` shows the whole field: focus = the centre of the arena, view height = the arena fit, rotation unchanged.
 - **Whose the mouse is (A123).** The wheel and the middle and right buttons act on the camera only while the cursor is on the arena view and nothing of the interface covers that point: a floating panel, card, chart or dialog, or a panel of a screen drawn over the arena such as the Build screen's info box.
   Over those the wheel scrolls what is under the cursor, where it scrolls, and the buttons do nothing to the camera.
+  On the Build screen a press and release of the right or the middle button without a drag is also a click, which acts on the selection or on grabbed packs (section 10.5, "The right and the middle click"; brief B0.23); the camera treats the press as the start of a drag all the same.
   A drag that started on open arena goes on when the cursor passes over the interface.
 - **Zoom (CA2).** Each wheel notch or `camera.zoom_in` / `camera.zoom_out` press multiplies the target view height by 4/5 or 5/4 (raised to the zoom speed setting).
   A zoom key steps at once when pressed and, held, repeats 8 times a second; holding both zoom keys cancels out; on a touchpad, 40 pixels of scrolling count as one notch.
@@ -2903,6 +2939,127 @@ Each row is one match file:
 
 The Tab order is the list, Watch, Save, Open data folder, Back.
 Nothing on this screen deletes a file: a player deletes one from the data folder.
+
+### 10.17 The tutorial
+
+A guided match against the AI (UI26; Q438, A201), started with Tutorial on the main menu or "Play the tutorial" on its offer line (section 10.2).
+treemom: "about time for a simple tutorial in the next major build, i think".
+
+**It is a real match.**
+- The tutorial is a match against the AI on the duel layout, with the settings a lobby against the AI starts with (section 4.4) whatever the settings file remembers: no walls, no draft, the build timer at No limit.
+  It opens on Build 1; no lobby is shown, and the remembered match settings and the remembered AI level (section 12.11) are neither used nor written.
+- The opponent is an AI at Easy (section 8.12), set by `game` and not by a lobby.
+- Its `match_id` is fixed, a constant of `game`: the 16 bytes of the text `mgd-tutorial-001`.
+  `session` draws a match ID from the random source it was handed (R5.3), and for this match `game` hands it those bytes.
+  The AI's plan of round 1 is then the same every time on one game version (R8.31); later rounds differ with the battles, whose seeds take the player's nonce (R7.10), so no step's text or condition depends on what the opponent fields.
+- Nothing in `sim`, `session` or the protocol knows the match is a tutorial: every rule holds, the escape menu pauses and leaves as in any match against the AI, the match file is written, and it replays as any match.
+  Each run of the tutorial writes a match file of its own, named by its own start time, although every run has the same match ID (section 13.3; P61.10).
+- The tutorial is not offered inside a replay, and a replay of the tutorial's match file shows no coach: the coach belongs to the match `game` started as the tutorial, not to the match ID.
+
+**The coach.** A panel 320 points wide in the upper left corner of the arena view, 10 points from its edges, over the field and its marks and under the info box.
+- **Contents.** "Tutorial · step k of 14" in small muted text; the step's text, at normal size, wrapped inside the panel, which is as high as its contents: at 100% the longest texts take four lines, not the three of R18.22 (P61.3); on a checklist step, its rows; the buttons "Skip step" and "Leave tutorial".
+  On steps 1 and 14, which only the button ends, and on a checklist step once its rows are done, "Skip step" reads "Next" and is filled in the accent colour, as the primary button is.
+- **Checklists (treemom, brief B0.23).** Steps 2, 4 and 5 list things to try, a row each, under the step's text: a box 14 points square, empty until the row is done and then holding a tick, and the row's text beside it, wrapped.
+  A row is done when the player does what it names while the step shows, with no menu, dialog or guide over the screen, and what was done took effect; once done it stays done.
+  The rows can be done in any order.
+  A row whose text ends "(optional)" need not be done.
+  To assistive technology a row is a check box, checked or not, that cannot be operated; it is no stop in the Tab order.
+  A checklist step is never passed over as already met.
+  When every row that is not optional is done the step does not end by itself: the button reads "Next", and the player presses it when ready, so the last tick is seen and the optional rows can still be tried (treemom: "allow the checklists to be done in any order, just show the player the checklist and check things off when they're completed. when all required actions are completed, propose a next step button."; brief B0.23; P61.16).
+  A checklist that is done also ends with its screen: a player who locks in without pressing "Next" is not shown it again.
+- **The highlight.** The control or area the step is about carries an outline 2 points wide in the focus ring colour (section 12.12), drawn 3 points outside it.
+  With reduced motion off it fades between full and half opacity once a second; with reduced motion on it stays at full opacity.
+  Where the bar or the view the target stands in ends less than 5 points from it, the outline is drawn at that edge, so it shows whole: an area of the field is cut at the arena view's edges.
+  A target that is not on screen, such as the info box while no pack is selected, carries no highlight; no highlight is drawn while a menu, a dialog or the Units guide is open over the screen (P61.8).
+- **How a step ends.** A step ends when its condition is met by what the player does, or by "Skip step"; nothing else is blocked, so a player may do anything the screen allows at any step.
+  A step whose condition is already met when it is reached is passed over.
+  A condition is read as a state of the build phase wherever it can be, as the table says; steps 2, 4, 5, 6, 8, 10 and 11 count only what happens while their step shows, and their seconds do not run while a menu, a dialog or the Units guide is open over the screen (P61.2).
+- **The selection.** Buying a pack selects it; when step 4 first shows, whatever is selected is deselected and a grab or drag under way is dropped, so the step starts with no pack selected (treemom: "when the next tool tip comes up, automatically de-select the unit"; brief B0.23; P61.11).
+  The same happens when step 6 first shows, whose text asks the player to select a pack: a box grab in step 5 leaves packs selected, and the step would end by itself (P61.15).
+  And when step 10 first shows, which an enemy pack still selected from an earlier round would end at once.
+  No other step changes the selection: a pack the player selected stays selected when step 11 comes up, and counts for it.
+- **A step waits for its screen.** While the step reached belongs to another screen, or to a later round, neither the panel nor a highlight is shown, and the step stays as it is.
+  A round in the table is the first round the step shows in, so a step never lapses: a player who locks in during step 6 sees step 6 again in the next build phase (P61.1).
+  Only steps 4, 5, 7, 8, 9 and 13, and a checklist that is done, end with their screen, once they have shown: the build phase is over, the battle has ended, the Round result has closed.
+  Steps 4 and 5 are among them because the packs of an earlier round cannot be moved (R8.27): shown again in a later round they could have no pack to grab, so the build phase after the one they showed in starts at the step after them (P61.12).
+- **Leave tutorial** asks "Leave the tutorial?" with Leave and "Keep playing" (section 10.1, "Dialogs": focus on "Keep playing", which Escape answers), and Leave leads to the main menu as the escape menu's "Leave match" does.
+  While the question is asked the match is paused, as it is under the escape menu against the AI (section 10.10); "Keep playing" resumes it (P61.14).
+- **Keyboard.** The panel is one stop in the Tab order: Left and Right move between its two buttons and Enter presses.
+  On the Build screen it comes after the field and the info box and before the toolbar (section 10.5); on the Battle and Round result screens it is the last stop (P61.6).
+  When the panel goes away while one of its buttons has focus, as after "Skip step" on a step after which the coach waits or "Next" on step 14, focus is not left on nothing (section 10.1, "Focus"; A155): on the Build screen it goes to the field, on the Battle screen to the speed control, on the button of the player's own choice, and on the Round result to Continue (P61.13).
+- **With the screen's own panels.** The info box is drawn over the coach where a small window makes them meet, and so is the Round result's panel (P61.6).
+- After step 14 the coach panel is gone and the match goes on as any other.
+  Game over shows no coach (section 10.8).
+
+**The steps.** The texts are in the text table; the wording is ours, for treemom to read.
+Steps 2 to 5 and 11 are as treemom asked on 2026-12-22 (brief B0.23; our readings are in the decision note of that day on the tutorial).
+
+| # | Screen | Text | Highlight | Ends when |
+| --- | --- | --- | --- | --- |
+| 1 | Build, from round 1 | "Two armies fight on their own. You choose what to field and where it stands. The first to run out of life points loses." | every player's life points in the top bar | "Next" is pressed |
+| 2 | Build | "Try the camera.", and the rows of the camera checklist | none | "Next" is pressed, which the button reads once each row that can be done is done |
+| 3 | Build | "Buy 3 packs of Chaff. You can deploy 3 packs each round, and a deployment you do not use is lost, so aim to use them all." | the shop's Chaff item and "Packs k / m" in the toolbar | the player can buy no pack: the round's packs are bought, or no kind is affordable, or none has room (R8.25) |
+| 4 | Build | "Handle your packs.", and the rows of the packs checklist | the local player's deploy zone | "Next" is pressed, which the button reads once each row that is not optional is done, or the build phase the step showed in is over |
+| 5 | Build | "Handle several, and turn them.", and the rows of the second packs checklist | the local player's deploy zone | "Next" is pressed, which the button reads once both rows are done, or the build phase the step showed in is over |
+| 6 | Build | "Select a pack. The box shows its stats; point at one to see what it means. The dashed circle is its range." | the info box | while the step shows, a pack has been selected for 3 seconds, or a stat card of the info box was shown (section 10.5) |
+| 7 | Build | "Lock in when you are ready. The battle starts when both sides have." | Lock in | the plan is locked in |
+| 8 | Battle | "The battle runs by itself. The buttons at the lower right set its speed." | none | the step has shown for 10 seconds, or the battle ends |
+| 9 | Round result | "The loser pays life points for the enemy units left standing, by their value. Units you bought stay for the whole match." | the players' life point lines | Continue is pressed, or the Round result closes |
+| 10 | Build, from round 2 | "You can now see what the enemy fielded. Click one of their packs to inspect it. The book in the corner explains every unit." | the opponent's deploy zone | while the step shows, an enemy pack is selected, or the Units guide is opened |
+| 11 | Build, from round 2 | "Select one of your packs. The arrow points at the enemy it will head for when the battle starts." | the local player's deploy zone | while the step shows, one of the player's own packs has been selected for 2 seconds while an enemy pack stands on the field |
+| 12 | Build, from round 2 | "Techs improve every unit of one kind. Select one of your packs and buy a tech from its box." | the info box's tiles | the player owns a tech, this phase's purchases included |
+| 13 | Build, from round 3 | "Units earn experience from kills. When a pack shows a green arrow, it can level up: its HP, damage and armour rise by the kind's own again." | the first of the player's packs, in purchase order, that can level, or else none | one of the player's packs is above level 1, this phase's levels included, or the plan is locked in |
+| 14 | Build | "That is everything. Play the match out, or leave when you like." | none | "Next" is pressed |
+
+The numbers of step 3 are the match's packs per round (section 4.4), 3 in the tutorial; three packs of Chaff cost the 300 gold of round 1.
+treemom: "have the player buy chaff, as it will allow them to use all their deploys turn 1. it is important the player understands that deployments are a valuable resource, and they should strive to spend them all each turn."
+The step counts packs of any kind, since nothing is blocked.
+
+**The camera checklist (step 2).**
+
+| Row | Done when |
+| --- | --- |
+| "Move: W A S D" | a pan action is held (`camera.pan_up`, `camera.pan_down`, `camera.pan_left`, `camera.pan_right`) and the camera takes it |
+| "Move: drag with the right button" | a drag of the right or the middle button on the arena has moved the cursor 6 logical pixels or more from where it was pressed |
+| "Zoom: mouse wheel" | the camera takes a wheel notch, or a press of `camera.zoom_in` or `camera.zoom_out` |
+| "Turn: Q and E" | `camera.rotate_left` or `camera.rotate_right` is held and the camera takes it |
+| "Whole field: Space" | `camera.recentre` is pressed |
+
+What ticks a row is what `game` gave the camera that frame (section 10.12), so a key pressed while a text box has the keyboard, or a wheel turned over a panel, ticks nothing.
+The keys named are the ones bound at that moment (section 12.10), the first binding of each action, in the order up, left, down, right and left, right; two keys read "Q and E".
+A row whose actions have no key at all reads "unbound" in place of the keys, and does not hold the step: "Next" comes when every other row is done (P61.7).
+The right button and the wheel cannot be rebound.
+
+**The packs checklist (step 4).**
+
+| Row | Done when |
+| --- | --- |
+| "Click a pack: select it" | a left click on a pack that was not selected selects it, Shift held or not |
+| "Right click: deselect" | a right click clears a selection (section 10.5) |
+| "Click a selected pack: grab it" | a click on a selected pack grabs packs |
+| "Click again: place it" | the click or release that ends a grab places the packs, or leaves them where they were with an offset of 0; a spot where the move is refused does not count |
+| "Right click while grabbing: put it back (optional)" | a right click or Escape puts grabbed packs back |
+| "Hold and drag a pack: drop it elsewhere (optional)" | a drag with the left button held ends with the packs moved |
+
+The rows are in the order a player can do them in: a pack is selected before it can be deselected.
+A drag does not tick the first row, and Escape or a click on empty ground does not tick the second: each row teaches its own control.
+
+**The second packs checklist (step 5).**
+
+| Row | Done when |
+| --- | --- |
+| "While grabbing or dragging a pack, press R or middle click: turn it" | grabbed or dragged packs are turned, by `build.rotate`, by the toolbar or by a middle click, and the plan accepts it |
+| "Drag a box around packs: grab them all" | a drag box grabs at least one pack |
+
+The key named is the one bound to `build.rotate` at that moment; with none bound the row reads "While grabbing or dragging a pack, middle click: turn it" (P61.7).
+
+**The arrow (step 11).** treemom: "a selected unit will draw an aggression arrow to its intended target during build phase, indicating where its units will head at the start of the round."
+The arrow is the focus line of section 10.5 (UI17), from a selected pack to each enemy pack its units target first.
+One is drawn only while an enemy pack is shown, which is from round 2 on; so the step stands after step 10, and its seconds run only while an enemy pack stands on the field.
+
+**The setting.** `tutorial_seen` (section 12.11) is set by "Not now" on the offer line, when step 14 is reached, which is the tutorial finished, and when the player leaves the tutorial's match for the main menu by any way: "Leave tutorial", the escape menu's "Leave match", or a button of Game over (P61.4).
+Step 14 can be reached while another screen shows, as when step 13 ends with its build phase and the battle starts: the setting is set at that moment, whatever screen shows, and not when the step's panel first shows.
+Closing the game during the tutorial before step 14 is reached sets nothing.
 
 ## 11. Accessibility rules
 
@@ -3409,7 +3566,7 @@ Space and the arrow keys also hold default bindings, and W, A, S and D also move
   They are not fixed keys: they can be bound to actions like any key, and a binding of them fires where no focused control uses them.
 - Shift is a modifier with fixed meanings and is never part of a binding: with the arrow keys moving packs it makes the step 1; with `build.next_pack` and `build.previous_pack` it adds to the selection; with a click or a drag box it adds to the selection.
   A binding fires whether or not Shift is held.
-- Mouse: the left button buys from the shop, selects, drags and grabs; a left drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click places what is grabbed (section 10.5; A123); in battle the left button selects a unit and keeps its card shown (section 10.6; A124); the middle button and the right button drag the camera (A123, in place of Q172's "the right button has no use"), and a right click on a tile or on Level up of the Build screen's info box sells what was bought there this build phase (section 10.5; A195); the wheel scrolls the panel, list or chart under the cursor and zooms the camera over open arena (section 10.12; A123).
+- Mouse: the left button buys from the shop, selects, drags and grabs; a left drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click places what is grabbed (section 10.5; A123); in battle the left button selects a unit and keeps its card shown (section 10.6; A124); the middle button and the right button drag the camera (A123, in place of Q172's "the right button has no use"); on the Build field a right click, with no drag, clears the selection or puts grabbed packs back, and a middle click turns the packs that are grabbed or dragged (section 10.5; brief B0.23); a right click on a tile or on Level up of the Build screen's info box sells what was bought there this build phase (section 10.5; A195); the wheel scrolls the panel, list or chart under the cursor and zooms the camera over open arena (section 10.12; A123).
 
 How a key press is matched: a binding fires when its key goes down with exactly the Ctrl and Alt state the binding names.
 Bindings with Ctrl or Alt whose action is active in the current state are matched before the interface sees the key (section 5.4), so Ctrl+Enter locks in and does not activate the focused control.
@@ -3462,6 +3619,7 @@ health_bars = "damaged"      # "always", "damaged", "never"
 damage_numbers = false
 pack_names = true            # the Build screen writes each pack's name above it
 timer_alert = true           # the large countdown for a timer's last 15 seconds
+tutorial_seen = false        # the main menu no longer offers the tutorial
 
 [network]
 display_name = ""            # the first start fills in "Player" and four digits
@@ -3476,6 +3634,9 @@ network_diagnostics = false
 [lobby]
 ai_level = "medium"          # "easy", "medium", "hard": the level a new AI seat starts at
 ```
+
+`tutorial_seen` (UI26) is written at once when it is set, as a changed display name is; nothing sets it back, and Apply on the Settings screen keeps it as it is.
+A missing key takes its default, so `version` did not rise for it.
 
 `ai_level` (R19.2) is the level the local player, as host or against the AI, last gave an AI seat; one key serves the online lobbies and those against the AI (our reading, P63.3).
 The game writes it when the player changes an AI seat's level, at once, as it writes a changed display name.
@@ -3536,6 +3697,7 @@ A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they
 | Interface | Damage numbers (section 10.6) | on, off | off | yes |
 | Interface | Pack names (section 10.5; A196) | on, off: off, a pack's label carries its name only while the pack is hovered, selected, dragged or grabbed | on | yes, with the line "On the Build screen, write each pack's name above it" |
 | Interface | Timer alert (section 10.1) | on, off | on | yes, with the line "A large countdown for the last 15 seconds of a timer" |
+| Interface | Tutorial offer (sections 10.2 and 10.17) | seen, not seen | not seen | no: the main menu and the tutorial set it |
 | Network | Display name | up to 24 characters; a longer one found in the settings file is replaced by the default (Q74) | "Player" and four digits, made at the first start | yes |
 | Network | Relay address (under Advanced) | empty, or a relay URL | empty | yes |
 | Logging | Game event level | normal, detail | normal | yes |
@@ -3980,6 +4142,7 @@ The 20 newest are kept, checked at start and after every write of a match file (
 "Newest" is by file name, which sorts by start time, and the file just written is never deleted.
 The temporary file is `NAME.tmp` beside the real one, renamed over it (mismatch reports are written the same way); one left by a crash is not cleaned up.
 A match kept and then saved again is written in `kept/`; a save for a match whose `match_started` this log never saw is named by the time of the save; keeping a match that is unknown or already kept writes no event.
+Each `match_started` event the log is handed begins a new file name, from its own time, also for a match ID the log has met: every run of the tutorial has the same match ID (section 10.17), and a later run is never written over an earlier run's file, kept or not (P61.10).
 A match file or report that cannot be written gives a warn line in the diagnostics file, with no path in it.
 
 The file is the 12 header bytes of R7.2 with type 100 (a type that is never sent; on the wire it is an unknown type), followed by a payload that may be up to 16 MiB.
@@ -5464,6 +5627,12 @@ Where this section and those differ, they hold.
 The pack's label, with its round mark, and the key `pack_names` are moved by package 57 (section 18.5); the key `tutorial_seen` is not moved: it is package 61's.
 AC106 and AC112 stay in section 18.12.
 
+**Moved by package 61.** R18.20 to R18.24 (section 18.10) now live in section 10.2 (the button Tutorial and the offer line), in the new section 10.17 (the match, the coach and its steps, fourteen since treemom's word of 2026-12-22 in place of R18.23's twelve), in sections 10.5 (the coach's stop in the Tab order) and 10.8 (Game over), with the flow of section 10.1; the key `tutorial_seen` and its rows of section 18.11 in section 12.11, whatever the note above says of that key; with the readings package 61 made while building them (P61.1 to P61.18).
+Where this section and those differ, they hold.
+The table of R18.23 below is the twelve steps as first specified: the player now buys Chaff, three steps are checklists of controls, a step shows a pack's arrow, and the battle's step names the speed buttons (brief B0.23).
+Step 6's second ending, "a stat card was shown", is met in the frame after the info box shows a stat's card (section 10.5).
+AC116 stays in section 18.12.
+
 ### 18.1 The Build screen after Lock in
 
 Decision A192.
@@ -5887,7 +6056,7 @@ AC100 to AC105 belong to the AI's levels (section 19).
 | AC113 | Fourth | For a scripted match, the Spending chart's bars equal the plans' costs summed by hand for units, techs and levels, a sold tech counting nowhere; the Round result shows each player's spending of the round; with "Soaked" and "Kills" chosen the charts rank and scale by those statistics. | UI25 |
 | AC114 | Fourth | The experience form saves a file of format 2 with `form` `experience`, `kind` `EXP` and the four texts, and the balance form one with `form` `balance`, `kind` `BAL` and the kinds ticked; Send posts exactly the saved file's bytes to `/v1/feedback` of a local test server and shows "Sent" on 201 and "Could not send it" on 500 and on no answer, the file being saved in each case; a saved file over 8 MiB is not posted; with no press nothing is posted. | LG7 |
 | AC115 | Fourth | The service's program, run locally, stores a valid body and one index row and answers 201; it answers 413 over 8 MiB, 400 for a body that is not a format 2 object, and 404 for every other method and path; nothing it stores holds a header or an address of the request. | LG7 |
-| AC116 | Playtest | A person who has never played finishes the tutorial's twelve steps without help; each step's highlight is on the control its text names; the match that follows plays to Game over. | UI26 |
+| AC116 | Playtest | A person who has never played finishes the tutorial's fourteen steps without help; each step's highlight is on the control its text names; the match that follows plays to Game over. | UI26 |
 | AC117 | Fourth | `mech-harness balance` passes the counter checks with the Echo as one unit, and its reports before and after the milestone's numbers, with the `techs` rows of Chaff Bay, are in package 55's pull request. | UN28, UN29 |
 | AC118 | Playtest | On a Windows machine, "Send on GitHub" opens the browser on a new issue filled in from the form, for a short text and for texts at their limits. | LG7 |
 

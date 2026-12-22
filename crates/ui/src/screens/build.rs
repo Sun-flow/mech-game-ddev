@@ -8,6 +8,7 @@
 //!
 //! The table of the hint line, [`HINT_LINE`], belongs to the interface.
 
+mod coach;
 mod field;
 mod icons;
 mod info_box;
@@ -74,6 +75,15 @@ pub struct State {
     /// last of the plan's packs, can be selected once the view shows it
     /// (section 10.5, "Buying": the pack "becomes the selection, alone").
     awaiting_new_pack: Option<Vec<PackId>>,
+    /// The left button went down on the field while packs were grabbed: its
+    /// release places them (section 10.5, "Grabbing").
+    placing: bool,
+    /// Whether the first grabbed pack was turned when the grab last centred
+    /// the packs on the cursor: a turn at the zone's edge moves them in the
+    /// plan, so they are centred again.
+    grab_turned: Option<bool>,
+    /// This frame's time, on `game`'s clock.
+    now_ms: u64,
     /// A refusal said in words, and when it was said.
     notice: Option<Notice>,
     /// The info box's Level up and tiles, one stop in the Tab order after
@@ -136,6 +146,13 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     }
     let now_ms = context.input.now_ms;
     state.begin_frame(&build, now_ms);
+    // After a pack just bought was selected, so that it goes too, and
+    // with it whatever is grabbed or dragged (section 10.17, "The
+    // selection").
+    if coach::deselects(&ctx) {
+        state.selection.clear();
+        state.drag = None;
+    }
 
     // `build.sell` is the info box's while a tile or Level up of it still
     // has the keyboard focus (section 10.5; A195).
@@ -143,7 +160,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     state.sale_focus = state.sale_focus.filter(|&(id, _)| focused == Some(id));
     let shift = ctx.input(|input| input.modifiers.shift);
     for &action in context.input.actions {
-        state.act(action, &build, context.out, shift);
+        state.act(&ctx, action, &build, context.out, shift);
     }
     // The box says anew which of its controls has the focus, if it shows.
     state.sale_focus = None;
@@ -188,6 +205,10 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         timer_alert(&field_ui, regions.field, left, reduced);
     }
 
+    // Section 10.17: in the tutorial the coach panel is over the field and
+    // under the info box.
+    let coach_slot = coach::after_field(&field_ui, &build, projection, regions.field);
+
     // The info box floats over the arena's lower right corner, drawn after
     // the field so that it is on top and the pointer over it is its own,
     // and before the toolbar, as it comes after the field in the Tab
@@ -208,6 +229,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         }
     }
 
+    // The coach panel is a stop after the field and the info box.
+    let coach_rect = coach::after_info_box(ui, out, coach_slot, regions.field, box_rect, zoom);
+
     let mut toolbar_ui = region(ui, "build_toolbar", regions.toolbar);
     let press = toolbar::show(
         &mut toolbar_ui,
@@ -217,14 +241,18 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         now_ms,
     );
     if let Some(press) = press {
-        state.press(press, &build, out, now_ms);
+        state.press(&ctx, press, &build, out, now_ms);
     }
 
     // The pointer over the info box is the box's, not the pack's beneath
-    // it (Q146).
+    // it (Q146), and so it is over the coach panel.
     let hovered = shown.hovered.filter(|_| {
-        !ctx.pointer_hover_pos()
-            .is_some_and(|at| box_rect.is_some_and(|rect| rect.contains(at)))
+        !ctx.pointer_hover_pos().is_some_and(|at| {
+            [box_rect, coach_rect]
+                .into_iter()
+                .flatten()
+                .any(|rect| rect.contains(at))
+        })
     });
     out.world = WorldOverlay {
         selection: state.selection.clone(),
@@ -465,6 +493,13 @@ impl<'v> Build<'v> {
     }
 }
 
+/// Section 10.17, "Keyboard": the tutorial's coach panel went away while
+/// it had focus, and on this screen focus goes to the field, where the
+/// screen opens (section 10.5; Q216).
+pub(crate) fn focus_field(ctx: &egui::Context) {
+    ctx.memory_mut(|memory| memory.request_focus(field::field_id()));
+}
+
 /// Section 16.8, the Build screen of a round robin: the field is "the
 /// player's own board in their planning frame: their half at the bottom,
 /// and the opponent's packs from earlier rounds on the other half, turned
@@ -571,6 +606,7 @@ impl State {
     /// selected, nothing is dragged once the plan is locked in, and a
     /// notice that has had its time goes.
     fn begin_frame(&mut self, build: &Build<'_>, now_ms: u64) {
+        self.now_ms = now_ms;
         self.edits_sent = 0;
         if self.round != Some(build.phase.round) {
             self.round = Some(build.phase.round);
@@ -657,13 +693,20 @@ impl State {
     /// One rebindable action of section 12.10. After Lock in the pack
     /// stepping and the grid stay active, and the actions that edit do
     /// nothing and show nothing (A192).
-    fn act(&mut self, action: Action, build: &Build<'_>, out: &mut UiOutput, shift: bool) {
+    fn act(
+        &mut self,
+        ctx: &egui::Context,
+        action: Action,
+        build: &Build<'_>,
+        out: &mut UiOutput,
+        shift: bool,
+    ) {
         match action {
             Action::BuildNextPack => self.step_selection(build, true, shift),
             Action::BuildPreviousPack => self.step_selection(build, false, shift),
             Action::BuildToggleGrid => self.grid = !self.grid,
             _ if !build.planning() => {}
-            Action::BuildRotate => self.rotate(build, out),
+            Action::BuildRotate => self.rotate(ctx, build, out),
             Action::BuildSell => match self.sale_focus {
                 Some((_, sale)) => self.sell_bought(build, out, sale),
                 None => self.sell(build, out),
@@ -677,7 +720,14 @@ impl State {
     /// A button of the toolbar. After Lock in Grid still works, and Undo,
     /// Rotate and Sell change nothing and say "Locked in" (section 10.5,
     /// "Locked in"; A192).
-    fn press(&mut self, press: Press, build: &Build<'_>, out: &mut UiOutput, now_ms: u64) {
+    fn press(
+        &mut self,
+        ctx: &egui::Context,
+        press: Press,
+        build: &Build<'_>,
+        out: &mut UiOutput,
+        now_ms: u64,
+    ) {
         if !build.planning() {
             match press {
                 Press::Grid => self.grid = !self.grid,
@@ -689,18 +739,39 @@ impl State {
         match press {
             Press::Undo => self.undo(build, out),
             Press::Grid => self.grid = !self.grid,
-            Press::Rotate => self.rotate(build, out),
+            Press::Rotate => self.rotate(ctx, build, out),
             Press::Sell => self.sell(build, out),
             Press::LockIn => self.lock_in(out),
         }
     }
 
-    /// `build.rotate`: each selected pack that can be changed.
-    fn rotate(&mut self, build: &Build<'_>, out: &mut UiOutput) {
+    /// `build.rotate`, the toolbar's Rotate, and a middle click while packs
+    /// are grabbed or dragged: each selected pack that can be changed, also
+    /// while it follows the cursor (section 10.5, "Grabbing"). A turn the
+    /// plan refuses says so.
+    fn rotate(&mut self, ctx: &egui::Context, build: &Build<'_>, out: &mut UiOutput) {
         let packs = build.movable(&self.selection);
-        if !packs.is_empty() {
-            self.edit(out, build, DraftEdit::Rotate { packs }).ok();
+        if packs.is_empty() {
+            return;
         }
+        if self.edit(out, build, DraftEdit::Rotate { packs }).is_err() {
+            self.notice = Some(Notice {
+                words: text(&texts::NO_ROOM_TO_TURN).to_string(),
+                since_ms: self.now_ms,
+            });
+        } else if matches!(self.drag, Some(field::Drag::Packs { .. })) {
+            coach::note(ctx, coach::Deed::TurnPack);
+        }
+    }
+
+    /// Escape or a right click while packs are grabbed: they go back where
+    /// they were, and the selection stays (section 10.5, "Grabbing").
+    /// Escape does the same to a drag under way.
+    fn put_back(&mut self, ctx: &egui::Context) {
+        if matches!(self.drag, Some(field::Drag::Packs { grabbed: true, .. })) {
+            coach::note(ctx, coach::Deed::PutBack);
+        }
+        self.drag = None;
     }
 
     /// `build.sell`: each selected pack of this round. The techs stay, also
@@ -777,7 +848,7 @@ impl State {
             return;
         }
         if self.drag.is_some() {
-            self.drag = None;
+            self.put_back(ctx);
         } else if !self.selection.is_empty() {
             self.selection.clear();
         } else {

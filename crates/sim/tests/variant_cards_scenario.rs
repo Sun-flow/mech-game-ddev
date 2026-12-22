@@ -117,8 +117,7 @@ fn seen_in_the_tick(before: &BattleState, after: &BattleState) -> Vec<Card> {
 /// every kind and holds the fifteen variant cards, and nothing else.
 #[test]
 fn section_13_8_variants_1_has_every_kind_and_every_variant_on_both_sides() {
-    let names = scenario::names();
-    assert_eq!(names.last(), Some(&"variants-1"));
+    assert!(scenario::names().contains(&"variants-1"));
     let Scenario { name, ticks, state } = scenario::build("variants-1").expect("variants-1");
     assert_eq!((name, ticks), ("variants-1", 2_700));
     assert_starts_as_a_battle(name, &state);

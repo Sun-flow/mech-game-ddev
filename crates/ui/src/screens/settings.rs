@@ -1188,11 +1188,17 @@ texts! {
         ),
         (
             entry("settings.fixed.middle_button", "Middle button"),
-            entry("settings.fixed.middle_button.meaning", "Drag the camera"),
+            entry(
+                "settings.fixed.middle_button.meaning",
+                "Drag the camera; a click turns the packs you are grabbing or dragging",
+            ),
         ),
         (
             entry("settings.fixed.right_button", "Right button"),
-            entry("settings.fixed.right_button.meaning", "Drag the camera"),
+            entry(
+                "settings.fixed.right_button.meaning",
+                "Drag the camera; on the Build screen a click clears the selection, or sets grabbed packs back where they were",
+            ),
         ),
         (
             entry("settings.fixed.wheel", "Wheel"),

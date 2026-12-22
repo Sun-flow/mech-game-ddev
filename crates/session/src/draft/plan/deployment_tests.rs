@@ -280,6 +280,30 @@ fn r20_23_an_earlier_pack_moves_with_a_move_and_goes_home_to_give_it_back() {
     assert_eq!(draft.plan().moves, [moved(1, point(400, 480), true)]);
 }
 
+/// By hand: the box round the Strikers (365 to 435, 470 to 490) and the
+/// Sniper (390 to 410, 510 to 530) has its centre at (400, 500), and a
+/// quarter turn takes 20 above it to 20 right of it and 20 below to 20 left.
+#[test]
+fn r8_25_an_earlier_pack_and_one_of_this_round_turn_as_one_block() {
+    let state = holding(&[Card::MobileCommand]);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    let bought = place(&mut draft, &state, UnitKind::Sniper, 400, 520);
+    let rotated = draft.plan().packs[0].rotated;
+    accept(&mut draft, &state, rotate(&[strikers(), bought]));
+    assert_eq!(draft.plan().moves, [moved(1, point(420, 500), true)]);
+    assert_eq!(draft.plan().packs[0].centre, point(380, 500));
+    assert_eq!(draft.plan().packs[0].rotated, !rotated);
+    // With its move spent on the Strikers, the Sniper of round 1 is no part
+    // of the block and stays.
+    accept(&mut draft, &state, rotate(&[strikers(), sniper(), bought]));
+    assert_eq!(draft.plan().moves, [moved(1, point(400, 520), false)]);
+    assert_eq!(draft.plan().packs[0].centre, point(400, 480));
+    accept(&mut draft, &state, DraftEdit::Undo);
+    accept(&mut draft, &state, DraftEdit::Undo);
+    assert!(draft.plan().moves.is_empty());
+    assert_eq!(draft.plan().packs[0].centre, point(400, 520));
+}
+
 #[test]
 fn r8_27_without_a_move_a_pack_of_an_earlier_round_stays_where_it_is() {
     let state = holding(&[]);

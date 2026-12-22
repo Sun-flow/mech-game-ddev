@@ -25,6 +25,11 @@ use crate::base::access::harness::{
 use crate::screens::battle::tests::{fixture, sample_battle};
 
 mod statistics;
+// Package 61's tests, of the tutorial's coach on this screen (section
+// 10.17), are in a file of their own beside this one, a child of this
+// module as the Build screen's are.
+#[path = "tests_coach.rs"]
+mod coach;
 
 // ---------------------------------------------------------------------------
 // A round to show: the mockup's round 3, Halcyon wins, Kestrel loses 730.

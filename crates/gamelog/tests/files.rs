@@ -382,6 +382,48 @@ fn a_match_file_is_named_by_its_start_and_replaced_on_each_write() {
     remove_folders(&folders);
 }
 
+/// SPECS.md section 10.17: every run of the tutorial has the same match ID,
+/// and each writes a match file of its own. A match that starts again under
+/// an ID this log has met begins a new file: it is not written into
+/// `matches/kept/` over the file the player saved of the first.
+#[test]
+fn a_match_started_again_under_the_same_id_begins_a_file_of_its_own() {
+    let folders = temp_folders("match-twice");
+    let log = GameLog::start_in(folders.clone(), config("main")).unwrap();
+    let id = match_id(0x7d);
+    log.event(match_started(id));
+    log.save_match_file(id, b"the first run".to_vec());
+    log.keep_match_file(id);
+    log.flush();
+    let kept = file_names(&folders.kept);
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert!(file_names(&folders.matches).is_empty());
+
+    log.event(match_started(id));
+    log.save_match_file(id, b"the second run".to_vec());
+    log.flush();
+    assert_eq!(file_names(&folders.kept), kept, "the saved file stays");
+    assert_eq!(
+        fs::read(folders.kept.join(&kept[0])).unwrap(),
+        b"the first run"
+    );
+    let recent = file_names(&folders.matches);
+    assert_eq!(recent.len(), 1, "{recent:?}");
+    assert_eq!(
+        fs::read(folders.matches.join(&recent[0])).unwrap(),
+        b"the second run"
+    );
+
+    // Keeping now keeps the second run's file.
+    log.keep_match_file(id);
+    log.flush();
+    assert!(file_names(&folders.matches).is_empty());
+    let both = file_names(&folders.kept);
+    assert!(both.contains(&recent[0]), "{both:?}");
+    drop(log);
+    remove_folders(&folders);
+}
+
 #[test]
 fn the_20_newest_match_files_are_kept_at_start_and_after_each_match() {
     let folders = temp_folders("match-count");

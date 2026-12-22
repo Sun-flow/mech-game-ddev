@@ -41,10 +41,10 @@ pub enum DraftEdit {
         /// The offset, in whole world units.
         delta: Vec2,
     },
-    /// Rotates each pack, of this round or, as for a move, of an earlier
-    /// one: it keeps its centre, moved the least distance
-    /// needed to keep its box inside the deploy zone, and is refused if the
-    /// result would overlap.
+    /// Rotates the packs, of this round or, as for a move, of earlier ones,
+    /// several as one block about the centre of the box around them, moved
+    /// the least distance needed to keep every box inside the deploy zone;
+    /// refused if the result would overlap.
     Rotate {
         /// The packs.
         packs: Vec<PackId>,

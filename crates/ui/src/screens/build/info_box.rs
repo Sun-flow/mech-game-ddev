@@ -540,6 +540,9 @@ fn one_pack(
         // stats, clear of a tile's card at the box's foot (P58.1).
         let at = egui::pos2(inner.left() - MARGIN - ITEM_SPACING_POINTS, y);
         stat_card(ui.ctx(), Align2::RIGHT_BOTTOM, at, stat);
+        // Section 10.17: a card of the info box ends the tutorial's step
+        // 4; the Units guide's and the shop's cards do not.
+        crate::base::pieces::coach::note_stat_card(ui.ctx());
     }
     line(ui, inner, &mut y);
 
@@ -566,6 +569,21 @@ fn one_pack(
     // (section 10.5, "Locked in"; A192); every tile keeps its stop and its
     // card.
     let mut tiles_ui = ui.new_child(tiles_builder(inner));
+    // Section 10.17: the tutorial's tenth step points at the tiles.
+    let tile_step = TILE_POINTS + tile_gap();
+    let across = one.tiles.len().min(TILES_PER_ROW) as f32;
+    let down = one.tiles.len().div_ceil(TILES_PER_ROW) as f32;
+    crate::base::pieces::coach::mark(
+        &tiles_ui,
+        crate::base::pieces::coach::Target::Tiles,
+        Rect::from_min_size(
+            egui::pos2(inner.left(), y),
+            egui::vec2(
+                tile_step * across - tile_gap(),
+                tile_step * down - tile_gap(),
+            ),
+        ),
+    );
     for (index, &tile) in one.tiles.iter().enumerate() {
         let at = Rect::from_min_size(
             egui::pos2(

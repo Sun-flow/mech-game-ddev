@@ -345,6 +345,8 @@ fn what_only_game_knows_is_handed_in() {
         match_file_unreadable: false,
         timings: DebugTimings::default(),
         crash_offer: true,
+        tutorial: false,
+        camera_input: camera::CameraInput::default(),
         feedback: FeedbackStatus {
             offered: &offered,
             save: FeedbackSave::Saved {
@@ -694,6 +696,13 @@ fn every_request_a_screen_makes_of_game() {
             "10.16 Save",
         ),
         (
+            AppRequest::StartTutorial {
+                name: "Kestrel".to_string(),
+            },
+            "10.2 Tutorial",
+        ),
+        (AppRequest::TutorialSeen, "10.2 Not now"),
+        (
             AppRequest::Debug(DebugRequest::Sandbox(SandboxRequest::Step)),
             "13.7 debug tools",
         ),
@@ -707,6 +716,8 @@ fn every_request_a_screen_makes_of_game() {
             | AppRequest::DismissNotice
             | AppRequest::RememberMatchSettings { .. }
             | AppRequest::RememberAiLevel(_)
+            | AppRequest::StartTutorial { .. }
+            | AppRequest::TutorialSeen
             | AppRequest::ApplySettings(_)
             | AppRequest::KeepMatchFile
             | AppRequest::KeepDisplay
