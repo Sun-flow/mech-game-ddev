@@ -357,6 +357,26 @@ fn section_10_17_step_4_ends_after_three_seconds_of_a_selection() {
     assert_eq!(step_shown(&harness), Some(5));
 }
 
+/// Step 4's second ending: the step ends as soon as a stat's card was
+/// shown, before the 3 seconds are over.
+#[test]
+fn section_10_17_step_4_ends_when_a_stat_card_was_shown() {
+    let mut harness = tutored(4, |_| {});
+    click_ground(&mut harness, 300.0, 600.0);
+    assert_eq!(harness.state().driver.out.world.selection, vec![STRIKERS]);
+    pass_ms(&mut harness, 500);
+    assert_eq!(step_shown(&harness), Some(4));
+    let lines = super::super::info_box::box_stats(UnitKind::Striker, &[], 1);
+    let at = harness
+        .get_by_role_and_label(egui::accesskit::Role::Image, lines[0].name)
+        .rect()
+        .center();
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run_ok();
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(5));
+}
+
 /// Step 5: the highlight is on the gold in the top bar; the step ends
 /// when less than 100 gold is left, or when the round's packs are bought.
 #[test]

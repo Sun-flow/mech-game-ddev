@@ -247,13 +247,24 @@ pub(crate) fn complete(ctx: &Context) -> bool {
     read(ctx, |shared| shared.complete).unwrap_or(false)
 }
 
-/// Step 4's second ending, "a stat card was shown" (section 10.17): the
-/// stat cards are package 58's (section 18.6), which is not built yet, so
-/// no card is ever shown and this is false. Package 58, or whoever merges
-/// second, makes this say whether the info box showed a stat's card this
-/// frame; nothing else of the coach changes.
-fn stat_card_shown(_ctx: &Context) -> bool {
-    false
+/// Where the frame of the last stat card is kept (section 10.17, step 4).
+fn stat_card_note_id() -> Id {
+    Id::unique("coach::stat_card_shown")
+}
+
+/// The info box calls this in a frame in which it shows a stat's card
+/// (section 10.5), so step 4 can end on "a stat card was shown".
+pub(crate) fn note_stat_card(ctx: &Context) {
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data_mut(|data| data.insert_temp(stat_card_note_id(), frame));
+}
+
+/// Step 4's second ending, "a stat card was shown" (section 10.17): whether
+/// the info box showed a stat's card in this frame or the one before.
+fn stat_card_shown(ctx: &Context) -> bool {
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data(|data| data.get_temp::<u64>(stat_card_note_id()))
+        .is_some_and(|shown| shown + 1 >= frame)
 }
 
 impl Coach {

@@ -892,6 +892,7 @@ pub(super) fn stat_card_id() -> Id {
 /// corner of the card that stands at `at`.
 fn stat_card(ctx: &egui::Context, pivot: Align2, at: egui::Pos2, stat: Stat) {
     let (name, means) = meaning(stat);
+    crate::base::pieces::coach::note_stat_card(ctx);
     egui::Area::new(stat_card_id())
         .order(Order::Tooltip)
         .pivot(pivot)
