@@ -1,0 +1,148 @@
+# The upload service
+
+The small web service the game sends a feedback file to when a player presses Send on the Feedback screen (`SPECS.md` section 18.9, rules R18.15 to R18.18).
+It is a Cloudflare Worker on an account treemom owns, with a bucket of object storage (R2) for the files and a database (D1) for an index of them.
+It is not part of the cargo workspace or of the game's zip: nothing here is built by `cargo`, and nothing here reaches a player's machine.
+
+| File | What it is |
+| --- | --- |
+| `src/worker.js` | The program: one plain module, no build step, nothing to install to run it |
+| `wrangler.toml` | Its name, its bucket, its database and its rate limit |
+| `schema.sql` | The index table |
+| `fetch.py` | Lists the index and downloads the files, for treemom's account only |
+| `worker.test.mjs`, `test_fetch.py` | The tests |
+
+## What it does
+
+It answers one request: `POST /v1/feedback`, with a feedback file of format 2 as the body.
+
+| Case | Answer |
+| --- | --- |
+| The file is stored and indexed | 201 |
+| The body is not UTF-8 JSON, not a JSON object, its `format` is not 2, or its `game_version` is not a version text such as `0.7.0` | 400 |
+| The body is larger than 8 MiB (8,388,608 bytes) | 413 |
+| More than 5 requests in 60 seconds came from one address | 429 |
+| The storage or the index failed | 500 |
+| Any other method or path | 404 |
+
+Every answer has an empty body.
+The path `/v1/match` is kept for a later stage (R18.18) and is answered 404 until then.
+Nothing can be read through the service: it has no request that returns a file, a list or a count.
+
+## What it keeps, and what it does not
+
+It keeps each file exactly as it was sent, as one object named `feedback/YYYY/MM/DD/ID.json`.
+The date is the UTC date it arrived, and ID is 16 random hexadecimal digits.
+It keeps one index row for each file: the time it arrived, the ID, `game_version`, `form`, `kind`, `screen`, the six ratings and the size in bytes.
+Those index values are copied from the file; one that is not a short text, or not a whole number from 1 to 5 for a rating, is left empty.
+
+It does not keep the sender's network address.
+It does not keep any header of the request.
+It writes no log: the program never logs, and `wrangler.toml` turns the host's logging of the Worker off.
+The address of the sender is used once, as the key of the host's own rate limit, which stores nothing of ours.
+
+What a feedback file itself may contain is set by `SPECS.md` section 13.10.
+
+## The rate limit
+
+The limit is 5 requests in 60 seconds for one address, enforced by the host's rate limiting binding (`[[ratelimits]]` in `wrangler.toml`).
+`SPECS.md` R18.17 says 30 requests an hour, but the binding offers periods of 10 or 60 seconds only.
+Which of the two holds is open question `P60.1` for treemom; until she answers, the binding's limit is what runs.
+The binding counts in each of the host's locations on its own and is not exact, so it slows a flood and is not a hard cap.
+
+## Deploying it from a fresh Cloudflare account
+
+You need Node.js 22 or newer.
+Wrangler, Cloudflare's command-line tool, must be 4.36.0 or later for the rate limit; `npx wrangler` fetches the current one.
+All commands are run in this folder, `server/`.
+
+1. Log in. A browser window opens and asks you to allow Wrangler.
+
+   ```
+   npx wrangler login
+   ```
+
+2. Make the bucket. Object storage (R2) must be switched on for the account first, in the Cloudflare dashboard; it asks for a payment method even on the free allowance.
+
+   ```
+   npx wrangler r2 bucket create mech-game-uploads
+   ```
+
+3. Make the database.
+
+   ```
+   npx wrangler d1 create mech-game-uploads
+   ```
+
+   It prints a `database_id`.
+   If it offers to add the database to the configuration file, answer no.
+   Open `wrangler.toml` and put the id in place of `00000000-0000-0000-0000-000000000000` under `[[d1_databases]]`.
+   The id is not a secret and may be committed.
+
+4. Make the index table.
+
+   ```
+   npx wrangler d1 execute mech-game-uploads --remote --file schema.sql
+   ```
+
+5. Deploy the program.
+
+   ```
+   npx wrangler deploy
+   ```
+
+   The first deploy may ask you to choose the account's `workers.dev` subdomain.
+   Its last lines print the service's address, `https://mech-game-uploads.SUBDOMAIN.workers.dev`.
+   That address, without a path, is what goes into the constant of `game` that R18.16 names, in a pull request; it is public.
+
+To check the configuration without deploying anything, run `npx wrangler deploy --dry-run`.
+After a change to `src/worker.js` or `wrangler.toml`, run `npx wrangler deploy` again.
+
+## Checking it
+
+Send one tiny valid file, with the address from step 5 in place of `SUBDOMAIN`:
+
+```
+curl -i -X POST -H "Content-Type: application/json" --data '{"format":2,"game_version":"0.0.0","form":"problem","kind":"BUG","screen":"test"}' https://mech-game-uploads.SUBDOMAIN.workers.dev/v1/feedback
+```
+
+The first line of the answer is `HTTP/2 201`.
+The same command with `"format":1` answers 400, and `curl -i https://mech-game-uploads.SUBDOMAIN.workers.dev/` answers 404.
+The test file is stored like any other: `fetch.py` lists it with version `0.0.0`.
+
+## Fetching the files
+
+`fetch.py` needs Python 3 and the login of step 1; it holds no token and runs Wrangler for each step.
+From the repository's root:
+
+```
+python3 server/fetch.py --since 2026-12-01 --out uploads
+```
+
+It prints one line for each file received on or after that UTC date, then writes each file to the folder as `ID.json`.
+A file that is already in the folder is not fetched again, so the same command can be run every day.
+Choose a folder outside the repository, or one that git ignores: a tester's file is never committed.
+Read a file with the harness:
+
+```
+cargo run -p harness -- feedback uploads/ID.json uploads/ID
+```
+
+If an upload was answered 500 because the index failed, its object is in the bucket without an index row and `fetch.py` does not list it.
+Such an object can be seen and downloaded in the Cloudflare dashboard, under the bucket `mech-game-uploads`.
+
+## Tests
+
+Nothing needs installing: the tests use Node's built-in test runner and Python's standard library, with stand-ins for the bucket, the database and the rate limit.
+From the repository's root:
+
+```
+node --test server/worker.test.mjs
+python3 -m unittest discover -s server -p "test_*.py"
+```
+
+CI runs both in its job `server`.
+
+## Removing it
+
+`npx wrangler delete` removes the Worker; the bucket and the database, with every file, stay until they are deleted in the dashboard.

@@ -147,3 +147,25 @@ jobs:
 
       - name: Compare Windows with Linux
         run: diff --strip-trailing-cr golden-digests-Linux/this.txt golden-digests-Windows/this.txt
+
+  # The upload service under `server/` (SPECS.md section 18.9, R18.17), which
+  # is not part of the cargo workspace: its Worker's tests with Node's
+  # built-in runner and its fetch script's with Python's. Neither installs
+  # anything.
+  server:
+    name: Upload service
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Worker tests
+        run: node --test server/worker.test.mjs
+
+      - name: Fetch script tests
+        run: python3 -m unittest discover -s server -p "test_*.py"
