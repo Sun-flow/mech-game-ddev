@@ -97,3 +97,51 @@ Free-for-all: Kestrel (slot 0, entry 1), Halcyon (2), Marlin (3) and the AI Anvi
 Readings drawn where 16.8 says nothing, now in the spec and marked for treemom in A130: the board tabs stay in the top bar on the Result screen, so the damage chart can show another board; a round robin's Rounds panel lists every board's winner; the buttons stay while Game over scrolls. Also drawn and not in the spec: the standings mark the local player with "you", and the free-for-all's headline is "Time ran out" when several armies are left at the battle clock's end.
 
 Made by `make_mockups_16.py`, which reuses `mocklib.py` and the pieces of `make_mockups.py`, so the first milestone's images are unchanged; its contrast check is written to [contrast-16.md](contrast-16.md), and every pair passes. Run `python3 context/design/mockups/make_mockups_16.py`, then `node context/design/mockups/render_png.js 16-` (the argument renders only the SVGs whose names start with it).
+
+## The reinforcement cards' screens (package 71)
+
+`SPECS.md` 20.10 adds the cards to the Build, Battle, Round result and Game over screens, the lobby and the Units guide.
+Made and redrawn on 2026-12-22.
+
+Unlike the images above, these are drawn over pictures of the game as built (`20-base/`, taken from version 0.6.1 with packages 54 to 60 merged), so only what the cards add is a drawing.
+The pictures are of a duel of Kestrel against the AI Anvil and of a free-for-all against three AIs; no other name is in them.
+Card names, costs, first rounds and texts are read from the tables of section 20.4 when the script runs.
+
+| Image | Spec section | State shown |
+| --- | --- | --- |
+| [20-build-offer.png](20-build-offer.png) | 20.10, The offer | Round 3 opens, nothing chosen yet |
+| [20-build-offer-kind.png](20-build-offer-kind.png) | 20.10, The offer | Line Drop clicked: the line that asks for a tier 2 kind |
+| [20-build-offer-tech.png](20-build-offer-tech.png) | 20.10, The offer | Heavy Drop clicked: a kind chosen, a second line for its tech |
+| [20-build-offer-pack.png](20-build-offer-pack.png) | 20.10, The offer | Battlefield Promotion clicked: the packs that can be chosen, ringed on the field |
+| [20-build-drop.png](20-build-drop.png) | 20.10, Drops; Refund and Sell | The offer folded to its tab, a drop with its mark, Refund and Sell in the info box of a pack of this round |
+| [20-build-sell-move.png](20-build-sell-move.png) | 20.10, Refund and Sell; Moves; Held cards | A pack of an earlier round selected: Sell, stats after cards, the variant's tile; another pack moved, its old place dashed |
+| [20-build-sell-mode.png](20-build-sell-mode.png) | 20.10, Refund and Sell | The Sell button over the field pressed: the gold each pack returns, the pointer on one |
+| [20-build-beacon.png](20-build-beacon.png) | 20.10, Moves and beacons | A beacon being drawn: circle and bend set, the end under the pointer, the band as wide as the circle, chevrons across it pointing the way |
+| [20-battle-beacon.png](20-battle-beacon.png) | 20.10, Moves and beacons | The same beacon in battle: its band fainter, with arrowheads, under everything else |
+| [20-build-ffa.png](20-build-ffa.png) | 20.10, Held cards; 16.8 | Four players: the Reinforcements icon beside each name, one hovered, and the offer's tab beside the folded standings |
+| [20-battle-held.png](20-battle-held.png) | 20.10, Held cards | A duel: the tiles beside each name, one hovered |
+| [20-battle-ffa.png](20-battle-ffa.png) | 20.10, Held cards; 16.8 | Four players: the tiles in the standings list |
+| [20-result.png](20-result.png) | 20.10, Statistics | "reinforcements N" in the Spent line, and the gold from them beside it |
+| [20-game-over.png](20-game-over.png) | 20.10, Statistics | Reinforcements as the fourth part of the Spending chart, dotted; the gold from them beside each name |
+| [20-lobby.png](20-lobby.png) | 20.10, Lobby | The setting, last under "More settings" |
+| [20-lobby-list.png](20-lobby-list.png) | 10.3 | Terrain walls clicked: the list of its values |
+| [20-guide-cards.png](20-guide-cards.png) | 20.10, Units guide | The Cards page: the categories at the left, the cards of one at the right |
+| [20-look-sheet.png](20-look-sheet.png) | 20.10, 20.9 | Reference sheet, not a screen: a card of each category, a card's states, the held tiles, the battle marks and the unit card |
+| [20-state-sheet.png](20-state-sheet.png) | 20.10 | Reference sheet, not a screen: the folded tab, the panel after Lock in, a card that cannot be paid, Refund and Sell in each case, a player with many cards |
+
+Details that only the images show, approved with them:
+
+- The panel's own texts: "Take one card, or skip.", "Line Drop is taken once you choose a kind.", "Choose below" and "Taken" on a card, "Locked in", and what a tech does at the right of the line that asks for one.
+- A card about one kind whose name does not say so names the kind beside its category ("Variants · Rangers").
+- A drop's label starts with an arrow onto a line, the icon of the category Unit drops.
+- A moved pack has the outline of a pack of this round, and a dotted line joins it to its old place.
+- While a beacon is drawn, the hint line says what the next click does.
+- The variant's tile stands under the tech row with the category's icon, its name and the word "Card".
+- The guide's list of categories counts the cards of each.
+
+New since her review and not yet seen by treemom: `20-build-sell-mode.png`, `20-build-ffa.png`, `20-lobby-list.png`, `20-battle-beacon.png`, and the band and chevrons of `20-build-beacon.png`.
+She reviewed the rest on 2026-12-22 ([decision note](../../decisions/2026-12-22-card-screens-review.md)); the images are redrawn to her answers.
+
+Made by `make_mockups_20.py`, which reuses `mocklib.py`; its contrast check, of what is drawn over the pictures, is written to [contrast-20.md](contrast-20.md), and every pair passes.
+Run `python3 context/design/mockups/make_mockups_20.py`, then `node context/design/mockups/render_png.js 20-`.
+The PNGs were rendered with the interface library's own fonts (Ubuntu Light, Hack), installed from the `epaint_default_fonts` crate.
