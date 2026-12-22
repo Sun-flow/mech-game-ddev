@@ -65,12 +65,20 @@ impl Purchases {
 
 /// The kinds that are not banned and cost no more than `gold`, in the order
 /// of section 12.1.
+///
+/// A stand-in of package 76: no builder buys the Summoner until package 79
+/// has run the counter table with it and placed it (sections 12.15, 12.16
+/// and 21.12); the AI's plans are those of the fifteen kinds before it.
 fn kinds_costing_at_most(state: &MatchState, gold: u32) -> Vec<UnitKind> {
     UnitKind::ALL
         .into_iter()
+        .filter(|&kind| kind != NOT_BOUGHT_YET)
         .filter(|&kind| !is_banned(state, kind) && pack(kind).cost <= gold)
         .collect()
 }
+
+/// The kind no builder buys yet (see [`kinds_costing_at_most`]).
+const NOT_BOUGHT_YET: UnitKind = UnitKind::Summoner;
 
 /// R8.33: the packs of the random builder, bought with `gold`: while it has
 /// bought fewer than the match's packs per round, one of the affordable

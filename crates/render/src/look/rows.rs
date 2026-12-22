@@ -6,8 +6,11 @@ use sim::UnitKind;
 use super::{LookRow, Proportions, Rgb, Shape, Triangle, WorldColours};
 use crate::mesh::{Corner, Outline, ROUND, at_least_px, circle, on_circle};
 
+/// The rows section 12.9 holds: the fifteen kinds before the Summoner.
+const WRITTEN_ROWS: usize = 15;
+
 /// Section 12.9, in the order of the kinds' numbers.
-static LOOK_TABLE: [LookRow; UnitKind::COUNT] = [
+static LOOK_TABLE: [LookRow; WRITTEN_ROWS] = [
     row(UnitKind::Striker, Shape::Triangle, 10.0),
     row(UnitKind::Sentinel, Shape::Square, 20.0),
     row(UnitKind::Ranger, Shape::NarrowDiamond, 10.0),
@@ -23,6 +26,16 @@ static LOOK_TABLE: [LookRow; UnitKind::COUNT] = [
     row(UnitKind::Interceptor, Shape::ThreeArms, 10.0),
     row(UnitKind::Echo, Shape::RingedDot, 12.0),
     row(UnitKind::Seeder, Shape::Semicircle, 12.0),
+];
+
+/// A stopgap of package 76, for package 78 to replace: the Summoner and the
+/// Thrall, kinds 15 and 16, are drawn with a shape another kind has, at
+/// their own radius, until package 78 writes their rows of section 12.9 (a
+/// hollow square with a filled dot, and a teardrop; section 21.12). They
+/// are not rows of [`look_table`].
+static UNWRITTEN_ROWS: [LookRow; UnitKind::TOTAL - WRITTEN_ROWS] = [
+    row(UnitKind::Summoner, Shape::Square, 15.0),
+    row(UnitKind::Thrall, Shape::Dot, 6.0),
 ];
 
 const fn row(kind: UnitKind, shape: Shape, radius: f32) -> LookRow {
@@ -93,13 +106,18 @@ static WORLD_COLOURS: WorldColours = WorldColours {
 
 /// The row of `kind`.
 pub fn look(kind: UnitKind) -> &'static LookRow {
-    // The table has one row per kind, so a kind's number is always a row.
-    &LOOK_TABLE[kind as usize]
+    // The two tables together have one row per kind, in the order of the
+    // kinds' numbers, so a kind's number is always a row.
+    let number = kind as usize;
+    LOOK_TABLE
+        .get(number)
+        .unwrap_or_else(|| &UNWRITTEN_ROWS[number - WRITTEN_ROWS])
 }
 
 /// The whole table, in the order of section 12.9, which is the order of the
-/// kinds' numbers: `look_table()[kind as usize]` is the row of `kind`.
-pub fn look_table() -> &'static [LookRow; UnitKind::COUNT] {
+/// kinds' numbers: `look_table()[kind as usize]` is the row of `kind`, for
+/// the fifteen kinds the section holds ([`look`] answers for every kind).
+pub fn look_table() -> &'static [LookRow; 15] {
     &LOOK_TABLE
 }
 

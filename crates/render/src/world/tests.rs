@@ -220,6 +220,9 @@ pub(super) fn unit(id: UnitId, kind: UnitKind, pos: [f32; 2]) -> Unit {
         frost_ticks: 0,
         frozen_ticks: 0,
         intercepts: 0,
+        summon_ticks: 0,
+        summoned: 0,
+        copied: false,
     }
 }
 
@@ -227,7 +230,7 @@ fn player(slot: u8) -> BattlePlayer {
     BattlePlayer {
         slot: Slot(slot),
         team: TeamId(slot),
-        stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
+        stats: UnitKind::EVERY.map(|kind| effective_stats(kind, &[])),
         techs: UnitKind::ALL.map(|_| tech_levels(&[])),
         levelled: Vec::new(),
     }
@@ -251,6 +254,7 @@ pub(super) fn battle(mut units: Vec<Unit>) -> BattleState {
         delayed_blasts: Vec::new(),
         grounds: Vec::new(),
         fields: Vec::new(),
+        spawns: [0; Slot::COUNT],
         longest_battle_ticks: 2_700,
     }
 }

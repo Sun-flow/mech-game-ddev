@@ -33,7 +33,9 @@ fn the_base_texts_are_sound() {
         .collect::<Vec<_>>();
     assert!(!base.is_empty());
     assert_eq!(text_table_problems(&base), Vec::<String>::new());
-    assert_eq!(TEXT.len(), 55 + 2 * sim::UnitKind::COUNT);
+    // A name for every kind, the Thrall among them, and one for every pack
+    // (R21.13: the Thrall has none).
+    assert_eq!(TEXT.len(), 55 + sim::UnitKind::TOTAL + sim::UnitKind::COUNT);
 }
 
 /// A placeholder is filled only where it is a word of its own, and a value
@@ -1388,8 +1390,10 @@ fn section_12_1_and_12_2_kind_and_pack_names() {
             "Interceptor",
             "Echo",
             "Seeder",
+            "Summoner",
         ]
     );
+    assert_eq!(kind_name(sim::UnitKind::Thrall), "Thrall");
     let packs: Vec<&str> = sim::UnitKind::ALL.into_iter().map(pack_name).collect();
     assert_eq!(
         packs,
@@ -1409,8 +1413,11 @@ fn section_12_1_and_12_2_kind_and_pack_names() {
             "Interceptors",
             "Echo",
             "Seeders",
+            "Summoner",
         ]
     );
+    // The Thrall has no pack (R21.13): its own name stands.
+    assert_eq!(pack_name(sim::UnitKind::Thrall), "Thrall");
     for entry in KIND_NAMES.iter().chain(PACK_NAMES.iter()) {
         assert!(TEXT.contains(entry), "{} is in the base's part", entry.key);
     }

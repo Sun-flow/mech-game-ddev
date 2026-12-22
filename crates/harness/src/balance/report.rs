@@ -277,6 +277,8 @@ fn short(kind: UnitKind) -> &'static str {
         UnitKind::Interceptor => "Int",
         UnitKind::Echo => "Ech",
         UnitKind::Seeder => "See",
+        UnitKind::Summoner => "Sum",
+        UnitKind::Thrall => "Thr",
     }
 }
 

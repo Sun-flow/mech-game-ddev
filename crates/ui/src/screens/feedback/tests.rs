@@ -415,7 +415,7 @@ fn section_10_14_the_balance_form_in_order() {
         "Echo",
         "Seeder",
     ];
-    assert_eq!(names.len(), UnitKind::COUNT);
+    assert_eq!(names.len(), crate::base::pieces::OFFERED_KINDS);
     for group in ["Too strong", "Too weak"] {
         let mut tops_and_lefts = Vec::new();
         for name in names {

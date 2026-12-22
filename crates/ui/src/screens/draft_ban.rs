@@ -20,7 +20,7 @@ use egui::{
 };
 use session::Command;
 use session::view::{BanStage, BanView, Banner, MatchView, PhaseView, Place, RevealedBan};
-use sim::data::{Category, ProjectileKind, UnitKind, category, pack, packs, unit_stats};
+use sim::data::{Category, ProjectileKind, UnitKind, category, pack, unit_stats};
 use sim::{Fx, Slot};
 
 use crate::base::context::{ScreenContext, text};
@@ -126,6 +126,10 @@ texts! {
         entry("draft_ban.role.canister", "canister"),
     ];
 
+    /// The role: a kind that attacks nothing and summons (R21.12). A
+    /// stand-in of package 76; package 78 owns the Summoner's texts.
+    pub(crate) const ROLE_SUMMONS: TextEntry = entry("draft_ban.role.summons", "summons");
+
     /// The role: a kind with a splash radius.
     pub(crate) const ROLE_SPLASH: TextEntry = entry("draft_ban.role.splash", "splash");
 
@@ -157,6 +161,7 @@ pub(crate) fn role(kind: UnitKind) -> String {
         Some(ProjectileKind::InstantShot) => &PROJECTILE_NAMES[3],
         Some(ProjectileKind::Pulse) => &PROJECTILE_NAMES[4],
         Some(ProjectileKind::Canister) => &PROJECTILE_NAMES[5],
+        Some(ProjectileKind::Summon) => &ROLE_SUMMONS,
     };
     let mut words = vec![text(category_name), text(attack)];
     if stats.splash_radius > Fx::ZERO {
@@ -198,9 +203,10 @@ pub(crate) fn detail(kind: UnitKind) -> String {
     .join("   ·   ")
 }
 
-/// The kinds in the order of the cards: section 12.2.
-fn card_kinds() -> [UnitKind; UnitKind::COUNT] {
-    packs().map(|row| row.kind)
+/// The kinds in the order of the cards: section 12.2. The Summoner has no
+/// card yet ([`crate::base::pieces::OFFERED_KINDS`]).
+fn card_kinds() -> [UnitKind; crate::base::pieces::OFFERED_KINDS] {
+    crate::base::pieces::offered_pack_kinds()
 }
 
 /// The size of a card, in points.

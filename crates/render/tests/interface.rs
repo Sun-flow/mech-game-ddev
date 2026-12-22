@@ -45,6 +45,7 @@ fn battle_state() -> BattleState {
         delayed_blasts: Vec::new(),
         grounds: Vec::new(),
         fields: Vec::new(),
+        spawns: [0; Slot::COUNT],
         longest_battle_ticks: 2_700,
     }
 }
@@ -106,7 +107,9 @@ fn section_12_9_there_is_one_shape_per_kind_in_table_order() {
         (UnitKind::Seeder, Shape::Semicircle),
     ];
     assert_eq!(Shape::COUNT, 15);
-    assert_eq!(Shape::COUNT, UnitKind::COUNT);
+    // A shape for each row of section 12.9, which holds the fifteen kinds
+    // before the Summoner until package 78 writes its two rows.
+    assert_eq!(Shape::COUNT, render::look::look_table().len());
     for (index, (kind, shape)) in table.into_iter().enumerate() {
         // The rows of 12.9 are in the order of the kinds' numbers.
         assert_eq!(kind as usize, index, "{kind:?}");
@@ -234,7 +237,7 @@ fn a_colour_is_read_from_its_six_hexadecimal_digits() {
 #[test]
 fn ui9_the_tables_hand_out_what_an_icon_and_a_swatch_are_painted_from() {
     let _look: fn(UnitKind) -> &'static LookRow = render::look::look;
-    let _table: fn() -> &'static [LookRow; UnitKind::COUNT] = render::look::look_table;
+    let _table: fn() -> &'static [LookRow; 15] = render::look::look_table;
     let _colours: fn() -> &'static WorldColours = render::look::world_colours;
     let _proportions: fn() -> &'static Proportions = render::look::proportions;
     let _icon: fn(UnitKind) -> Vec<Triangle> = render::look::kind_mesh;

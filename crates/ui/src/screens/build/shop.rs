@@ -27,8 +27,9 @@ use crate::base::theme::{
 };
 
 /// The packs in the order of the table of section 12.2: by tier, and in
-/// each tier as the table lists them.
-pub(super) const SHOP_ORDER: [UnitKind; UnitKind::COUNT] = [
+/// each tier as the table lists them. The Summoner is not offered yet
+/// ([`crate::base::pieces::OFFERED_KINDS`]).
+pub(super) const SHOP_ORDER: [UnitKind; crate::base::pieces::OFFERED_KINDS] = [
     UnitKind::Chaff,
     UnitKind::Skirmisher,
     UnitKind::Scout,

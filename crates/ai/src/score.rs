@@ -333,6 +333,7 @@ mod tests {
             vec![
                 Artillery,
                 Shield,
+                Summoner,
                 Striker,
                 Sentinel,
                 Ranger,

@@ -274,7 +274,7 @@ fn section_10_15_the_pressed_icon_closes() {
 #[test]
 fn section_10_15_the_range_chart_order() {
     let order = range_order();
-    assert_eq!(order.len(), UnitKind::COUNT);
+    assert_eq!(order.len(), OFFERED_KINDS);
     assert_eq!(order.first(), Some(&UnitKind::Chaff));
     assert_eq!(order.last(), Some(&UnitKind::Sniper));
     let hundred: Vec<UnitKind> = order
@@ -432,10 +432,16 @@ fn section_10_15_the_texts_are_the_specs() {
                 .map(str::trim)
                 .collect::<Vec<_>>()
         })
-        .filter(|cells| packs().iter().any(|row| kind_name(row.kind) == cells[0]))
+        .filter(|cells| {
+            offered_pack_kinds()
+                .iter()
+                .any(|kind| kind_name(*kind) == cells[0])
+        })
         .collect();
-    assert_eq!(rows.len(), UnitKind::COUNT);
-    for (index, row) in packs().iter().enumerate() {
+    // The fifteen rows the section has until package 78 writes the
+    // Summoner's (section 21.12).
+    assert_eq!(rows.len(), OFFERED_KINDS);
+    for (index, row) in offered_pack_kinds().map(pack).iter().enumerate() {
         assert_eq!(rows[index][0], kind_name(row.kind));
         assert_eq!(rows[index][1], text(&SUMMARIES[index]), "{:?}", row.kind);
         assert_eq!(rows[index][2], text(&PLAYSTYLES[index]), "{:?}", row.kind);

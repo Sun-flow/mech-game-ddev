@@ -729,8 +729,9 @@ fn section_10_5_the_screens_texts() {
     // "Attacks per second" (R18.9), the level of a pack from level 6 whose
     // name does not show new and the label with its round gone (A196), the
     // two lines that offer a sale (A195), three numerals, a name and an
-    // effect per tech, 13 effects of a later level and 25 pairs of letters.
-    assert_eq!(TEXT.len(), 84 + 3 + 2 * 40 + 13 + 25);
+    // effect per tech (42: Ranged Spawns and Soul Link with the forty), 13
+    // effects of a later level and 26 pairs of letters.
+    assert_eq!(TEXT.len(), 84 + 3 + 2 * 42 + 13 + 26);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -2522,6 +2523,10 @@ fn section_10_5_every_tech_has_a_tile_and_every_level_an_effect() {
     let mut with_letters = 0;
     for number in 1..=u8::try_from(Tech::COUNT).expect("few techs") {
         let tech = Tech::from_number(number).expect("a tech");
+        if tech.is_reserved() {
+            // A number kept for a tech not built yet (section 12.3).
+            continue;
+        }
         let letters = texts::tech_letters(tech);
         assert_ne!(
             icons::tech_stat(tech).is_some(),
@@ -3446,7 +3451,9 @@ fn a159_the_seeders_damage_is_a_dash_in_the_info_box_and_the_stat_block() {
             "{name} {value}"
         );
     }
-    for kind in UnitKind::ALL {
+    // The Summoner, whose damage is 0 too (R21.12), is not in the shop
+    // until package 78 writes its lines (section 21.12).
+    for kind in crate::base::pieces::offered_kinds() {
         if kind != UnitKind::Seeder {
             let lines = info_box::stat_lines(kind, &[], 1);
             assert_ne!(

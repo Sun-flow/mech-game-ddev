@@ -136,7 +136,7 @@ pub(super) fn paint(
     }
     for drawn in units {
         if let Some(stats) = stats_of(scene, drawn.unit) {
-            paint_barrier_ring(canvas, world, drawn, stats);
+            paint_barrier_ring(canvas, world, drawn, &stats);
         }
     }
     // Section 12.9 (A188): every level outline lies under every unit, so
@@ -189,22 +189,21 @@ pub(super) fn paint(
     }
     for drawn in units {
         if let Some(stats) = stats_of(scene, drawn.unit) {
-            paint_barrier_arc(canvas, drawn, stats);
-            if shows_health_bar(settings.health_bars, drawn.unit, stats) {
-                paint_health_bar(canvas, drawn, stats);
+            paint_barrier_arc(canvas, drawn, &stats);
+            if shows_health_bar(settings.health_bars, drawn.unit, &stats) {
+                paint_health_bar(canvas, drawn, &stats);
             }
         }
     }
 }
 
 /// The effective stats of `unit`, from its owner's at the unit's level
-/// (R17.7); `None` if its owner is not a player of the battle, which R8.14
+/// (R17.7), with a spawn's share of Soul Link (R21.19), as every rule reads
+/// them; `None` if its owner is not a player of the battle, which R8.14
 /// does not make.
-pub(super) fn stats_of<'a>(scene: &BattleScene<'a>, unit: &Unit) -> Option<&'a EffectiveStats> {
+pub(super) fn stats_of(scene: &BattleScene<'_>, unit: &Unit) -> Option<EffectiveStats> {
     let state = scene.state;
-    state
-        .player(unit.owner)
-        .map(|player| player.stats_at(unit.kind, unit.level))
+    state.player(unit.owner).map(|_| state.stats_of(unit))
 }
 
 /// Section 10.6: "a unit's fill lightens": halfway to white.
@@ -635,6 +634,8 @@ fn paint_projectile(
         // Nor is any a canister (R17.18): it is a ground with a delay, drawn
         // by `paint_canister`.
         ProjectileKind::Canister => {}
+        // "summon" is no projectile of the state (R21.12).
+        ProjectileKind::Summon => {}
         ProjectileKind::Pulse => {
             // A ring whose outer edge is at its radius; like the others it
             // has a least size, 3 pixels across.

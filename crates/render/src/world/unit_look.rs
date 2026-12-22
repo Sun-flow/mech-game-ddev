@@ -42,7 +42,11 @@ pub(super) struct UnitLooks {
 impl Default for UnitLooks {
     fn default() -> UnitLooks {
         UnitLooks {
-            fills: UnitKind::ALL.iter().map(|kind| kind_mesh(*kind)).collect(),
+            // Every kind a unit of a battle can be, the Thrall too (R21.13).
+            fills: UnitKind::EVERY
+                .iter()
+                .map(|kind| kind_mesh(*kind))
+                .collect(),
             inks: HashMap::new(),
         }
     }

@@ -18,14 +18,14 @@ use egui::{
     UiBuilder, UiKind, Vec2, WidgetInfo,
 };
 use session::view::Place;
-use sim::data::{pack, packs, techs_for, unit_stats};
+use sim::data::{pack, techs_for, unit_stats};
 use sim::{Fx, UnitKind};
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    ICON_BUTTON_POINTS, NAME, NUMBER, divider, fill, kind_icon, kind_name, number, pack_name,
-    small_muted, units_icon_button,
+    ICON_BUTTON_POINTS, NAME, NUMBER, OFFERED_KINDS, divider, fill, kind_icon, kind_name, number,
+    offered_pack_kinds, pack_name, small_muted, units_icon_button,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
@@ -54,7 +54,7 @@ pub(crate) struct State {
 impl State {
     /// The chosen kind.
     pub(crate) fn chosen(&self) -> UnitKind {
-        packs()[self.list.current().min(UnitKind::COUNT - 1)].kind
+        offered_pack_kinds().map(pack)[self.list.current().min(OFFERED_KINDS - 1)].kind
     }
 }
 
@@ -223,7 +223,7 @@ fn list(
         .auto_shrink([false, false])
         .show(&mut inner_ui, |ui| {
             let mut tier_shown = 0;
-            for (index, row) in packs().iter().enumerate() {
+            for (index, row) in offered_pack_kinds().map(pack).into_iter().enumerate() {
                 if row.tier != tier_shown {
                     tier_shown = row.tier;
                     ui.add_space(ITEM_SPACING_POINTS / 2.0);
@@ -233,7 +233,7 @@ fn list(
                 let response = state.list.item(
                     ui,
                     index,
-                    UnitKind::COUNT,
+                    OFFERED_KINDS,
                     GroupAxis::Vertical,
                     |ui, sense| list_item(ui, sense, row.kind, chosen, looks, fill_colour),
                 );
@@ -396,8 +396,9 @@ fn detail_body(
 /// The kinds in the order of the range chart: by range, then in the order
 /// of section 12.2.
 pub(crate) fn range_order() -> Vec<UnitKind> {
-    let mut kinds: Vec<(usize, UnitKind)> = packs()
-        .iter()
+    let mut kinds: Vec<(usize, UnitKind)> = offered_pack_kinds()
+        .map(pack)
+        .into_iter()
         .enumerate()
         .map(|(index, row)| (index, row.kind))
         .collect();
@@ -493,12 +494,20 @@ fn range_chart(ui: &mut Ui, chosen: UnitKind) {
 /// A kind's one-line summary (section 10.15), also shown in the shop's
 /// stat block (section 10.5).
 pub(crate) fn summary(kind: UnitKind) -> &'static str {
-    text(&SUMMARIES[packs().iter().position(|row| row.kind == kind).unwrap_or(0)])
+    let row = offered_pack_kinds()
+        .map(pack)
+        .iter()
+        .position(|row| row.kind == kind);
+    row.map_or("", |row| text(&SUMMARIES[row]))
 }
 
 /// A kind's playstyle (section 10.15).
 fn playstyle(kind: UnitKind) -> &'static str {
-    text(&PLAYSTYLES[packs().iter().position(|row| row.kind == kind).unwrap_or(0)])
+    let row = offered_pack_kinds()
+        .map(pack)
+        .iter()
+        .position(|row| row.kind == kind);
+    row.map_or("", |row| text(&PLAYSTYLES[row]))
 }
 
 // ---------------------------------------------------------------------------
@@ -537,7 +546,7 @@ texts! {
         entry("units.stat_meanings", "What the stats mean");
 
     /// Each kind's one-line summary, in the order of section 12.2.
-    pub(crate) const SUMMARIES: [TextEntry; UnitKind::COUNT] = [
+    pub(crate) const SUMMARIES: [TextEntry; OFFERED_KINDS] = [
         entry(
             "units.summary.chaff",
             "A cheap melee swarm: bodies that soak the enemy's big hits.",
@@ -598,7 +607,7 @@ texts! {
     ];
 
     /// Each kind's playstyle, in the order of section 12.2.
-    pub(crate) const PLAYSTYLES: [TextEntry; UnitKind::COUNT] = [
+    pub(crate) const PLAYSTYLES: [TextEntry; OFFERED_KINDS] = [
         entry(
             "units.play.chaff",
             "Eighteen units for 100 gold. A heavy shot that kills one Chaff is mostly wasted, so Chaff in front protect your expensive units. Armour stops their small hits, and splash melts them.",

@@ -105,7 +105,8 @@ fn a159_the_seeders_damage_is_a_dash_in_the_detail_line() {
          0.25 attacks per second   ·   Pack of 2   ·   200 gold"
     );
     assert!(TEXT.contains(&DETAIL_NO_DAMAGE));
-    for kind in UnitKind::ALL {
+    // The fifteen kinds the screen offers until package 78 (section 21.12).
+    for kind in card_kinds() {
         let dash = detail(kind).contains("Damage -");
         assert_eq!(dash, kind == UnitKind::Seeder, "{}", kind.name());
         assert!(!detail(kind).contains("Damage 0"), "{}", kind.name());
@@ -163,10 +164,10 @@ fn section_10_4_fifteen_cards_in_order_as_one_stop() {
     let view = sample.view(ban(&[], BanStage::Choosing), OnlineView::default());
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert_eq!(focused_label(&harness).as_deref(), Some("Chaff, Tier 1"));
-    assert_eq!(packs().len(), 15);
+    assert_eq!(card_kinds().len(), 15);
     assert!(shows(&harness, "Echo, Tier 2"));
     assert!(shows(&harness, "Seeder, Tier 2"));
-    for row in packs() {
+    for row in card_kinds().map(pack) {
         let label = format!("{}, Tier {}", kind_name(row.kind), row.tier);
         assert!(shows(&harness, &label), "no card `{label}`");
     }
@@ -221,7 +222,8 @@ fn r11_8_b_the_arrow_keys_reach_every_card() {
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
     let cards = arrow_walk_across(&mut harness).expect("a sound group");
-    let expected: Vec<String> = packs()
+    let expected: Vec<String> = card_kinds()
+        .map(pack)
         .iter()
         .map(|row| format!("{}, ", kind_name(row.kind)))
         .collect();

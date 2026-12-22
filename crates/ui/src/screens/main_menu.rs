@@ -15,7 +15,6 @@ use protocol::event::JoinFailure;
 use protocol::invite::parse_invite;
 use session::Command;
 use session::view::{HostingState, JoinState};
-use sim::UnitKind;
 
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
@@ -258,7 +257,7 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                 .show(ui, |ui| {
                     ui.set_width(width);
                     ui.horizontal_wrapped(|ui| {
-                        for kind in UnitKind::ALL {
+                        for kind in crate::base::pieces::offered_kinds() {
                             kind_icon(ui, &looks, kind, colour(COLOURS.muted_text));
                         }
                     });

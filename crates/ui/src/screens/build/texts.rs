@@ -278,9 +278,10 @@ texts! {
     // Names and effects.
     // ---------------------------------------------------------------------------
 
-    /// The tech names of section 12.3, in the order of the table (`tech as
-    /// usize - 1`).
-    pub(crate) const TECH_NAMES: [TextEntry; Tech::COUNT] = [
+    /// The tech names of section 12.3, in the order of the table: a row for
+    /// each tech it holds ([`tech_row`]), none for a number it keeps for a
+    /// tech that is not built.
+    pub(crate) const TECH_NAMES: [TextEntry; TECH_ROWS] = [
         entry("build.tech.range_boost", "Range"),
         entry("build.tech.armour_boost", "Armour"),
         entry("build.tech.splash_boost", "Splash"),
@@ -321,11 +322,13 @@ texts! {
         entry("build.tech.wide_canisters", "Wide Canisters"),
         entry("build.tech.lingering_ground", "Lingering Ground"),
         entry("build.tech.chaff_bay", "Chaff Bay"),
+        entry("build.tech.ranged_spawns", "Ranged Spawns"),
+        entry("build.tech.soul_link", "Soul Link"),
     ];
 
     /// The effects of section 12.3, in the order of the table, without the
     /// numbers of the rules they cite.
-    pub(crate) const TECH_EFFECTS: [TextEntry; Tech::COUNT] = [
+    pub(crate) const TECH_EFFECTS: [TextEntry; TECH_ROWS] = [
         entry("build.effect.range_boost", "Attack range +40."),
         entry("build.effect.armour_boost", "Armour +30."),
         entry(
@@ -453,6 +456,14 @@ texts! {
             "build.effect.chaff_bay",
             "When it dies, Chaff appear where it stood: 5, and more the higher its maximum HP.",
         ),
+        entry(
+            "build.effect.ranged_spawns",
+            "Its Thralls shoot: attack range 140.",
+        ),
+        entry(
+            "build.effect.soul_link",
+            "Each of your Thralls and Necromancy copies has +5% HP, armour and damage for every other one of yours alive.",
+        ),
     ];
 
     /// The effect of a level 2 or 3 of each tech that has levels: the
@@ -485,7 +496,7 @@ texts! {
 
     /// The two letters a behaviour tech's tile shows in place of an icon
     /// (section 10.5, "Icons"), each with the tech's name in the data.
-    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 25] = [
+    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 26] = [
         ("pierce", entry("build.letters.pierce", "Pi")),
         ("evasion", entry("build.letters.evasion", "Ev")),
         ("cleave", entry("build.letters.cleave", "Cl")),
@@ -511,6 +522,7 @@ texts! {
         ("twin_launch", entry("build.letters.twin_launch", "TL")),
         ("lingering_ground", entry("build.letters.lingering_ground", "LG")),
         ("chaff_bay", entry("build.letters.chaff_bay", "CB")),
+        ("soul_link", entry("build.letters.soul_link", "SL")),
     ];
 }
 
@@ -519,21 +531,41 @@ texts! {
 /// the base's, which every screen shares. An array, as `build.rs` takes it.
 pub(crate) const ALL: [TextEntry; LIST.len()] = *LIST.first_chunk().expect("the whole list");
 
+/// The techs section 12.3 holds: 42, numbered 1 to 40, 48 and 52.
+pub(crate) const TECH_ROWS: usize = 42;
+
+/// The row of `tech` in the tables of this file, which follow section 12.3:
+/// the techs it holds before `tech`. `None` for a number the section keeps
+/// for a tech that is not built, which no kind has and no screen shows.
+pub(crate) fn tech_row(tech: Tech) -> Option<usize> {
+    if tech.is_reserved() {
+        return None;
+    }
+    let earlier = Tech::ALL
+        .iter()
+        .take_while(|other| **other != tech)
+        .filter(|other| !other.is_reserved());
+    Some(earlier.count())
+}
+
 /// A tech's name.
 pub(crate) fn tech_name(tech: Tech) -> &'static str {
-    text(&TECH_NAMES[tech as usize - 1])
+    tech_row(tech)
+        .and_then(|row| TECH_NAMES.get(row))
+        .map_or("", text)
 }
 
 /// A tech's effect.
 pub(crate) fn tech_effect(tech: Tech) -> &'static str {
-    text(&TECH_EFFECTS[tech as usize - 1])
+    tech_row(tech)
+        .and_then(|row| TECH_EFFECTS.get(row))
+        .map_or("", text)
 }
 
 /// The name of `tech` in the data, the last part of its keys in the text
 /// table: "range_boost".
 fn data_name(tech: Tech) -> &'static str {
-    let key = TECH_NAMES[tech as usize - 1].key;
-    key.rsplit('.').next().unwrap_or(key)
+    tech.identifier()
 }
 
 /// The effect of level `level` of `tech` (R8.1): the tech's text of section

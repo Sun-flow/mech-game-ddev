@@ -50,8 +50,10 @@ fn the_contrast_formula_gives_the_known_extremes() {
 // Section 12.9: the look table.
 // ---------------------------------------------------------------------------
 
-/// Section 12.9: Kind, Shape and Radius of each row.
-const LOOK: [(UnitKind, Shape, f32); UnitKind::COUNT] = [
+/// Section 12.9: Kind, Shape and Radius of each row. The section holds the
+/// fifteen kinds before the Summoner; package 78 writes the Summoner's and
+/// the Thrall's.
+const LOOK: [(UnitKind, Shape, f32); 15] = [
     (UnitKind::Striker, Shape::Triangle, 10.0),
     (UnitKind::Sentinel, Shape::Square, 20.0),
     (UnitKind::Ranger, Shape::NarrowDiamond, 10.0),
@@ -81,6 +83,26 @@ fn section_12_9_every_row_of_the_look_table() {
         assert_eq!(table[index], expected, "row {index}");
         assert_eq!(*render::look::look(kind), expected, "look({kind:?})");
         assert_eq!(kind as usize, index, "the rows are in the kinds' order");
+    }
+}
+
+/// Until package 78 writes their rows, the Summoner and the Thrall are drawn
+/// with a stand-in shape at their own radius of section 12.1, so nothing
+/// that draws a unit is without a row.
+#[test]
+fn the_summoner_and_the_thrall_have_a_stand_in_look_at_their_radius() {
+    assert_eq!(render::look::look_table().len(), 15);
+    for kind in [UnitKind::Summoner, UnitKind::Thrall] {
+        let row = render::look::look(kind);
+        assert_eq!(row.kind, kind);
+        assert_eq!(
+            sim::data::unit_stats(kind).radius,
+            Fx::from_int(row.radius as i32),
+            "{kind:?}"
+        );
+    }
+    for kind in UnitKind::EVERY {
+        assert_eq!(render::look::look(kind).kind, kind);
     }
 }
 
