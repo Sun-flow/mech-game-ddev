@@ -226,11 +226,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         let reduced = settings.interface.reduced_motion;
         // "While the panel is open the timer alert shows below it"
         // (section 20.10).
-        let mut view = regions.field;
-        if let Some(offer) = offer.as_ref().filter(|offer| offer.open) {
-            view.min.y = offer.rect.bottom().min(view.max.y);
-        }
-        timer_alert(&field_ui, view, left, reduced);
+        let open = offer.as_ref().filter(|offer| offer.open);
+        timer_alert(&field_ui, below(regions.field, open), left, reduced);
     }
 
     // Section 10.17: in the tutorial the coach panel is over the field and
@@ -265,8 +262,10 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         }
     }
 
-    // The coach panel is a stop after the field and the info box.
-    let coach_rect = coach::after_info_box(ui, out, coach_slot, regions.field, box_rect, zoom);
+    // The coach panel is a stop after the field and the info box. It stands
+    // below the offer, or below its tab (section 20.10, P71.10).
+    let coach_room = below(regions.field, offer.as_ref());
+    let coach_rect = coach::after_info_box(ui, out, coach_slot, coach_room, box_rect, zoom);
 
     let mut toolbar_ui = region(ui, "build_toolbar", regions.toolbar);
     let press = toolbar::show(
@@ -298,6 +297,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         carded_units: Vec::new(),
     };
     out.arena_view = scale::view_rect(regions.field, zoom);
+}
+
+/// The part of `field` below the offer or its tab, all of it without one.
+fn below(field: Rect, offer: Option<&offer::Shown>) -> Rect {
+    let top = offer.map_or(field.top(), |offer| offer.rect.bottom());
+    Rect::from_min_max(egui::pos2(field.left(), top.min(field.bottom())), field.max)
 }
 
 /// A child region of the screen, drawn and clipped inside `rect`.

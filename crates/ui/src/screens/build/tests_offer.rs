@@ -18,7 +18,7 @@ fn card(card: Card) -> OfferedCard {
 
 /// Four cards that ask for nothing: a template, a variant, one of 100 and
 /// one of 300 gold.
-fn plain_offer() -> Offer {
+pub(super) fn plain_offer() -> Offer {
     Offer {
         cards: vec![
             OfferedCard {
