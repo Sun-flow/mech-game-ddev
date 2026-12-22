@@ -1,5 +1,5 @@
 ---
-title: treemom's review of the reinforcement cards proposal (A202 to A210)
+title: treemom's review of the reinforcement cards proposal (A202 to A211)
 topic: decision
 sources:
   - treemom, project thread, 2026-12-21 04:20 UTC (brief B0.21)
@@ -77,9 +77,20 @@ Where she changed or added:
 Our readings of these, for her to confirm in the pull request: Medium and Hard take the costliest card they can use.
 On 2026-12-22 she confirmed that a gifted pack can be sold, in the round it arrives too: "it is fine to sell the units that have been gifted".
 
+## Taking back and selling (A211)
+
+On 2026-12-22 treemom split what the game called selling:
+
+> I wanted to rethink how sell worked, such that it was not just a mis-named targetted "undo this specific action this turn" button, and then it would be easier to limit the amount of units that can be sold per round. For now, I think a good answer would be making the "sell" a battlefield power that could be used 1-2 times per turn, allowing you to sell units placed in past rounds. When a unit dropped this turn needs to be undone, we should have a different UI method for players achieving that than triggering a "sell".
+
+> sell can sell units placed this round, too, but it would consume the turn's sell (intended to allow players to sell drops, they just have to spend their sell on the drop). Recall can change into a card called "recycler", which allows a player 2 extra sells a turn. this should probably be in the 100-200 tier.
+
+So: "Take back" undoes one purchase of this build phase, without a limit; "Sell" is a power with a set number of uses a round, on any pack of the player's; Recycler replaces Recall.
+This renames the selling of section 18 (a tech, a level) and of R8.25 to taking back; package 69 builds the rule and package 71 the screens.
+
 ## Open questions
 
-Q449, in [open-questions/reinforcement-cards.md](../open-questions/reinforcement-cards.md): she asked what the card does before choosing its first round.
+Q449 and Q452, in [open-questions/reinforcement-cards.md](../open-questions/reinforcement-cards.md): the first round of Standardized Manufacturing, and whether a round has 1 or 2 sells and what Recycler costs.
 
 ## Related
 
