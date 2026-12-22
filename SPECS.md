@@ -1879,6 +1879,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
     2. A bar showing `xp` against the threshold (R17.10), full when the pack can level, and under it "XP a / b"; for the local player's own packs, at the right, the button "Level up · COST", COST being the pack's cost, faded while the pack cannot level or the player lacks the gold, with the reason shown on a try as "Cannot buy" below says: "Not enough XP" or "Not enough gold".
        A pack of this round is at level 1 with no experience, and its Level up is faded.
        For a pack levelled this build phase, Level up has, while planning, the tooltip line "Right click to take the level back: +N gold", N being the pack's cost, and a right click on it takes the last such level back (R8.25; Q428); with no level to take back a right click does nothing.
+       The line stands above the button, so that it does not cover the gains of a level, and a faded Level up takes the right click all the same (P56.2).
     3. The stats in a grid of three columns, each an icon and the value: damage, attacks per second and DPS in the first row, so that DPS stands next to both (A171); then HP, armour, move speed and range; then projectile speed for a kind that is not melee (A172), and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138); attacks per second and its base value written with at least one decimal, as "1.0" (section 10.1; Q294), here and in the shop's stat block.
        A kind whose damage is 0, the Seeder, shows a dash, "-", where its damage would stand and where its DPS would, here and in the shop's stat block (A159).
        A stat changed by techs or a level shows its base value, the kind's own at level 1, beside it in small muted text.
@@ -1904,7 +1905,10 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
        A click, or Enter, buys the next level; a tile the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
        - **Bought this round (A195).** A tile of an own pack with a level bought this build phase carries a small dot in the success colour in its upper right corner, and while planning its card ends with the line "Bought this round. Right click to sell: +N gold", N being what the sale gives back (R8.25).
          A right click on the tile sells that level; with nothing to sell it does nothing.
-         The dot is joined by the card's line, so the colour is not its only sign (R11.4).
+         A tile faded for want of gold sells all the same, and shows the dot unfaded and the line: fading speaks of buying only (P56.2).
+         The tile of every own pack of the kind carries the dot and sells, since a tech belongs to the kind; another player's pack shows neither (P56.3).
+         After Lock in the dot stays and the line and the sale are gone (P56.1).
+         The dot is a mark of its own shape on the tile, and while planning the card's line says it in words, so the colour is not its only sign (R11.4).
   - **Icons.** One per stat, drawn by `ui` in the text colour: HP a heart, damage a blade, range a dashed circle with a dot, attacks per second three bars of rising length, move speed an arrow, armour a shield, projectile speed a dot with two short lines trailing it, minimum range a dashed circle crossed out, splash radius a burst, barrier radius a ring, barrier HP a ring with a bar.
     DPS has letters in place of an icon, as item 3 says.
     A stat tech's tile shows the icon of the stat it changes, the first of them where it changes two (Fortify: HP; Barrier: barrier radius; Fortress Mode: barrier HP); a behaviour tech's tile shows two letters from the text table, as "Pi" for Pierce.
@@ -1958,6 +1962,7 @@ With several packs selected, a move, a rotation or a sale applies to all of them
 Move, rotate and sell act only on the selected packs that are the local player's own packs of this round and leave any other selected pack alone.
 Selling the last pack of a kind keeps the kind's techs, those bought this round included (R8.25; Q151).
 While a tile or Level up of the info box has the keyboard focus, `build.sell` acts on it and not on the selected packs: it sells the tile's last level bought this build phase, or takes back the pack's last level bought in it, and with nothing there to sell it does nothing (A195).
+The key is the tile's or Level up's only while the focus ring shows there (section 10.1): a mouse click that buys from a tile leaves `build.sell` with the selected packs, until a key moves or shows the focus (P56.4).
 The toolbar's Sell button always sells the selected packs.
 A sale of a tech and a level taken back are each one step for Undo.
 The right button over the info box never pans the camera (section 10.12).
@@ -4763,7 +4768,7 @@ Section 12.3 then has 40 techs, the Sentinel 6, and a `tech` field allows 1 to 4
 treemom: "right click a tech bought during this build phase to sell it (and undo any tech cost increase associated)".
 Decision A195; that a pack's level can be taken back the same way is her answer to Q428.
 
-**Moved by package 56.** R18.4 and R18.5 now live in R8.25, the controls, the dot, the card's line and Level up's tooltip line in section 10.5, and the right click and `build.sell` in sections 11 and 12.10, with the readings package 56 made while building them (P56.1 to P56.3); where this section and those differ, they hold.
+**Moved by package 56.** R18.4 and R18.5 now live in R8.25, the controls, the dot, the card's line and Level up's tooltip line in section 10.5, and the right click and `build.sell` in sections 11 and 12.10, with the readings package 56 made while building them (P56.1 to P56.5); where this section and those differ, they hold.
 
 - **R18.4 Selling a tech (R8.25, a new edit).** The draft plan's `techs` holds this build phase's tech purchases in order.
   Selling a tech for a kind removes the last entry of the draft plan that names that kind and that tech, so for a tech with levels the highest level bought this build phase; a level owned from an earlier round is never sold.
