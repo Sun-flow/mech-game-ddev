@@ -163,6 +163,9 @@ pub struct InterfaceSettings {
     pub health_bars: HealthBars,
     /// `damage_numbers`; default off.
     pub damage_numbers: bool,
+    /// `timer_alert`; default on: the large countdown for a timer's last
+    /// 15 seconds (SPECS.md section 10.1, "The timer alert").
+    pub timer_alert: bool,
 }
 
 /// `interface.team_patterns`.
@@ -322,6 +325,7 @@ impl Default for Settings {
                 team_patterns: TeamPatterns::Normal,
                 health_bars: HealthBars::Impaired,
                 damage_numbers: false,
+                timer_alert: true,
             },
             network: NetworkSettings {
                 display_name: String::new(),
