@@ -13,7 +13,7 @@ use protocol::envelope::MAX_MESSAGE_LEN;
 use protocol::message::{Message, PhaseKind, Reveal, encode_message};
 use protocol::plan::{decode_round_plan, encode_round_plan};
 use sim::data::{layout, pack, rule_constants, techs_for};
-use sim::rules::{new_match, validate_plan};
+use sim::rules::{MatchRules, new_match_with, validate_plan};
 use sim::{
     Fx, LayoutId, PlanFault, PlannedPack, PlannedTech, RoundPlan, Slot, Tech, TechFault, UnitId,
     UnitKind, Vec2, WallLayoutId,
@@ -47,19 +47,23 @@ fn every_level_of_every_tech_of_every_kind() -> Vec<PlannedTech> {
 }
 
 /// The largest plan the rules allow, for the player of slot 1 of a duel, and
-/// the match state that accepts it: as many packs as a round allows, in the
+/// the match state that accepts it: as many packs as a round allows when the
+/// host allows `packs_per_round` (section 4.4: 3 to start, 5 at most), in the
 /// corner of the arena furthest from its origin, with the highest unit IDs
 /// there are; and every level of every tech of every kind. The player has saved the gold
 /// for it.
-fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
+fn largest_plan(packs_per_round: u32) -> (sim::MatchState, Slot, RoundPlan) {
     let slot = Slot(1);
     let kind = UnitKind::Chaff;
     let row = pack(kind);
-    let packs_per_round = rule_constants().packs_per_round;
     let zone = layout(LayoutId::Duel).seats[1].deploy_zone;
     let first_counter = LAST_COUNTER + 1 - packs_per_round * row.size;
 
-    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let rules = MatchRules {
+        packs_per_round,
+        ..MatchRules::standard()
+    };
+    let mut state = new_match_with(LayoutId::Duel, WallLayoutId::NONE, rules);
     state.round = 1;
     let player = state.player_mut(slot).expect("a duel has slot 1");
     player.gold = 1_000_000;
@@ -92,7 +96,7 @@ fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
 
 #[test]
 fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
-    let (state, slot, plan) = largest_plan();
+    let (state, slot, plan) = largest_plan(rule_constants().packs_per_round);
     assert_eq!(plan.packs.len(), 3, "R8.20: at most 3 packs per round");
     assert!(
         validate_plan(&state, slot, &plan).is_ok(),
@@ -153,11 +157,41 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_500_bytes() {
         plan.packs.len(),
         plan.techs.len()
     );
-    // Section 9.3: with the five packs a host can allow (section 4.4) and
-    // the count of its `levels`, 5 x 16 + 195 x 2 + 4 = 474 bytes.
-    let with_five_packs = 1 + 5 * (1 + 5 + 5 + 1 + 4) + 2 + plan.techs.len() * 2 + 1;
+
+    // Section 9.3: with the five packs a host can allow (section 4.4), the
+    // largest plan is built, accepted and encoded as well. No plan of five
+    // packs and 195 techs is longer than 5 x 16 + 195 x 2 + 4 = 474 bytes,
+    // the three counts and the count of its `levels` included.
+    let (state, slot, five) = largest_plan(5);
+    assert_eq!((five.packs.len(), five.techs.len()), (5, 195));
+    assert!(
+        validate_plan(&state, slot, &five).is_ok(),
+        "the plan of five packs is legal: {:?}",
+        validate_plan(&state, slot, &five)
+    );
+    let mut sixth_pack = five.clone();
+    let mut sixth = five.packs[4];
+    sixth.centre.y -= Fx::from_int(200);
+    sixth.first_unit_id = UnitId(1 << 24 | 1);
+    sixth_pack.packs.insert(0, sixth);
+    assert_eq!(
+        validate_plan(&state, slot, &sixth_pack).map_err(|error| error.fault),
+        Err(PlanFault::PackCount)
+    );
+    let five_bytes = encode_round_plan(&five);
+    assert_eq!(decode_round_plan(&five_bytes), Ok(five.clone()));
+    println!(
+        "budget 9: the largest legal round plan with five packs allowed is {} bytes",
+        five_bytes.len()
+    );
+    let with_five_packs = 1 + 5 * (1 + 5 + 5 + 1 + 4) + 2 + five.techs.len() * 2 + 1;
     assert_eq!(with_five_packs, 474);
-    assert!(with_five_packs < PLAN_LIMIT);
+    assert!(five_bytes.len() <= with_five_packs);
+    // This one is 469 bytes: two packs of 15 bytes more than the plan of
+    // three above.
+    assert_eq!(five_bytes.len(), 469);
+    assert_eq!(five_bytes.len(), bytes.len() + 2 * 15);
+    assert!(five_bytes.len() < PLAN_LIMIT);
 
     // The message that carries it (section 7.2) is far inside the decoder's
     // limit.
