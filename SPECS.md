@@ -475,7 +475,7 @@ Its fields, in digest order:
 | 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 15 kinds in table order (rule R8.1), then the tech levels of each of the 15 kinds |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
-The tech levels of a kind are 40 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
+The tech levels of a kind are 47 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
 A tech without levels is at 0 or 1, and a behaviour tech applies when its level is 1.
 The header keeps each player's effective stats per kind at level 1; a unit's maximum HP, damage and armour are those of its `level` (R17.7).
 The battle also holds the match's longest battle in ticks (R8.15), which is not one of its fields above: it is in no canonical bytes and no digest, as every client takes it from the same lobby settings; a battle stopped at another limit ends on another tick, which its `last` digest shows (A142).
@@ -715,7 +715,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre.
-Kind numbers are 0 to 14 in the order of section 12.1, and tech numbers 1 to 40 (section 12.3).
+Kind numbers are 0 to 14 in the order of section 12.1, and tech numbers 1 to 47 (section 12.3).
 Bytes left over after decoding a `plan` make it an invalid plan (R7.11).
 
 The ban phase uses `round` 0 and `attempt` 0 in `Phase`, `Commit` and `Reveal`.
@@ -1693,7 +1693,7 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan that buys no pack level is under 500 bytes, and each pack level it buys adds at most 5 (Q371, A173) | first |
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds | first |
 
-Budget 9's round plan: the largest legal one names 195 tech purchases, every level of every tech of every kind (section 12.3), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 195 x 2 + 4 = 474 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
+Budget 9's round plan: the largest legal one names 205 tech purchases, every level of every tech of every kind (section 12.3), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 205 x 2 + 4 = 494 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
 
 Scenarios.
 They are built directly as battle states by a module of `sim`, so the benchmark, the harness and the game's bench scene all use the same ones.
@@ -2730,7 +2730,7 @@ The Echo's pack is one Echo, named "Echo" as the Sniper's pack is "Sniper", sinc
 
 ### 12.3 Techs
 
-40 techs.
+47 techs.
 A tech is bought for one unit kind and applies to every unit of that kind the player owns (domain rules 7 to 9).
 "Stat" techs change the kind's stats when units are created; "behaviour" techs change rules in battle.
 Multipliers are exact fractions (R6.10).
@@ -2781,28 +2781,36 @@ Every other tech has one level.
 | 38 | `wide_canisters` | Wide Canisters | stat | Seeder | Splash radius +10, so its ground is wider. |
 | 39 | `lingering_ground` | Lingering Ground | behaviour | Seeder | Its ground lasts 2 seconds longer (R17.18). |
 | 40 | `chaff_bay` | Chaff Bay | behaviour | Sentinel | When it dies, Chaff appear where it stood: 5, and more the higher its maximum HP (R8.10). |
+| 41 | `final_stand` | Final Stand | behaviour | Berserker | The first time it falls to 30% of its HP it becomes intangible for 2 seconds: it cannot be targeted or damaged, and shots pass through it (R21.4). |
+| 42 | `undying` | Undying | behaviour | Berserker | The first time it would die it instead freezes, intangible, for 2 seconds while its HP rises to 30%, then fights on at double move speed for 6 seconds (R21.6). |
+| 43 | `retribution` | Retribution | behaviour | Berserker | When an enemy within its reach strikes it, it has a 30% chance to strike back at once, without spending its cooldown (R21.5). |
+| 44 | `elusive` | Elusive | behaviour | Scout | Each attack gives a stack: +2% chance to dodge a shot or a blow aimed at it. At 7 stacks it is shrouded: it dodges the next one for certain, and the stacks start again (R21.7, R21.8). |
+| 45 | `toxic_skin` | Toxic Skin | behaviour | Bruiser | Each enemy that strikes it has a 50% chance to gain a stack of poison (R21.9). |
+| 46 | `bulk_up` | Bulk Up | behaviour | Bruiser | The first time it falls to 50% of its HP, for 10 seconds it takes 30% less damage, heals 20 HP a second and deals 30 more damage (R21.10). |
+| 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second (R21.11). |
 
 "Chaff Bay" was a working name (section 18.3) until treemom kept it, with its effect text (A213).
+Techs 41 to 47 came with section 21 (A216, A227); each package moves its techs' rules from there into section 8, under their own numbers.
 
 Techs available to each kind, in table order:
 
 | Kind | Count | Techs |
 | --- | --- | --- |
 | Striker | 6 | Range, Armour, Hardened Frame, High-Caliber, Rapid Fire, Armour Pierce |
-| Sentinel | 6 | Armour, Splash, Overdrive, Barrier, Taunt Aura, Chaff Bay |
+| Sentinel | 7 | Armour, Splash, Overdrive, Barrier, Taunt Aura, Chaff Bay, Regeneration |
 | Ranger | 7 | Range, Armour, Hardened Frame, High-Caliber, Pierce, Entrench, Toxin |
-| Scout | 4 | Range, Armour, Hardened Frame, Evasion |
-| Bruiser | 6 | Armour, Splash, Overdrive, High-Caliber, Cleave, Charge |
+| Scout | 5 | Range, Armour, Hardened Frame, Evasion, Elusive |
+| Bruiser | 9 | Armour, Splash, Overdrive, High-Caliber, Cleave, Charge, Toxic Skin, Bulk Up, Regeneration |
 | Artillery | 6 | Armour, Splash, Hardened Frame, Overdrive, Blast Radius, Slow Shells |
 | Chaff | 6 | Hardened Frame, Overdrive, Frenzy, Overwhelm, Expendable, Scavenge |
 | Sniper | 4 | Armour, Hardened Frame, Stabilizer, Armour Pierce |
 | Skirmisher | 4 | Range, Armour, Entrench, Incendiary Rounds |
-| Dragoon | 5 | Range, Armour, Overdrive, High-Caliber, Fortify |
-| Berserker | 6 | Armour, Splash, High-Caliber, Lifesteal, Unstoppable, Death Throes |
+| Dragoon | 6 | Range, Armour, Overdrive, High-Caliber, Fortify, Regeneration |
+| Berserker | 9 | Armour, Splash, High-Caliber, Lifesteal, Unstoppable, Death Throes, Final Stand, Undying, Retribution |
 | Shield | 5 | Armour, Overdrive, Expand Barrier, Fortress Mode, Reflective Barrier |
 | Interceptor | 6 | Range, Armour, Hardened Frame, High-Caliber, Dual Weapon, Flak Burst |
 | Echo | 6 | Range, Armour, Hardened Frame, High-Caliber, Slow Shells, Aftershock |
-| Seeder | 8 | Range, Armour, Hardened Frame, Incendiary Canisters, Cryo Canisters, Twin Launch, Wide Canisters, Lingering Ground |
+| Seeder | 9 | Range, Armour, Hardened Frame, Incendiary Canisters, Cryo Canisters, Twin Launch, Wide Canisters, Lingering Ground, Regeneration |
 
 ### 12.4 Match, economy and rule constants
 
@@ -3876,7 +3884,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC9 | First | A search of `sim` finds no random source other than the generator of section 6.4, and that generator's words are in the digest. | HR10 |
 | AC10 | First | Each of the 15 packs can be bought and fielded, and the data test shows every value of sections 12.1 and 12.2. | UN1, UN5 |
 | AC11 | First | For each of the 15 kinds a test written from section 8 shows it moving, choosing a target, attacking and dying, and its defining behaviour (rage, barrier, interception, retreat inside minimum range, splash). | UN2, UN9 |
-| AC12 | First | For each of the 40 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
+| AC12 | First | For each of the 47 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
 | AC13 | First | Tests show the rulings of 2026-12-09: Death Throes damages the dead Berserker's enemies; Expendable triggers when a Chaff is shot dead; a shell damages the unit it hit once; a piercing shot hits two different units; an evading Scout rolls once per shot; an entrenched unit keeps its stacks when nudged by less than 10 and loses them when it walks further. | UN17 |
 | AC14 | First | Tests show the rulings of 2026-12-10: two units that kill each other in the same tick both die; a shell that ends its flight without a hit bursts there, and one stopped by a wall does not; an Interceptor does not shoot down a rocket behind a wall; no unit is ever in a blocked cell, whether by a push, by its own step, by placement or when it appears; Scavenge spawns Chaff when the Chaff that made the kill died in the same tick. | UN20 |
 | AC15 | First | Each worked example of section 8.13 passes as a test with the numbers printed there. | UN9, S7 |
@@ -6133,6 +6141,9 @@ Package 65 first; then 66 to 69 side by side, each owning its own rule files and
 Packages 66 to 69 all add fields to the battle state or the match state: each adds its own at the end of the struct it extends, and the second and later to merge take `main` first.
 
 ## 21. New techs and the Summoner
+
+**Moved for packages 73 and 74.** The rows of techs 41 to 47 now live in section 12.3 with each kind's count, the 47 tech levels in section 6.5, the range of a `tech` field in section 7.2 and the largest round plan in section 9.3; where this section and those differ, they hold.
+The two packages share that move, as the code numbers techs without a gap; each moves its own rules after it.
 
 This section belongs to the work treemom opened on 2026-12-22 with her list of new techs and a new unit (brief B0.22; A216, A225).
 It is not built until it is merged.
