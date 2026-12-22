@@ -7,7 +7,17 @@ use egui_kittest::kittest::{NodeT, Queryable};
 
 use super::*;
 use crate::base::access::harness::{Fixture, check_screen, menu_view, press};
-use crate::base::access::harness::{driven_harness, focused_label, shows, shows_part};
+use crate::base::access::harness::{driven_harness, focused_label, has_text, shows, shows_part};
+
+/// Whether the chosen kind has a stat line of this name: a text of that
+/// name above the group "What the stats mean", which names all twelve
+/// stats whatever the kind (R18.9).
+fn has_stat_line<S>(harness: &egui_kittest::Harness<'_, S>, name: &str) -> bool {
+    let group = harness.get_by_label("What the stats mean").rect().top();
+    harness
+        .query_all_by_label(name)
+        .any(|node| node.rect().bottom() <= group)
+}
 
 /// R11.8: the guide, open over the main menu, passes the checks of every
 /// screen at every scale: named controls, large enough targets, and a Tab
@@ -64,10 +74,10 @@ fn section_10_15_the_details_of_artillery() {
         ("Attacks/s", "0.4"),
         ("Splash radius", "45"),
     ] {
-        assert!(shows(&harness, name), "{name}");
+        assert!(has_stat_line(&harness, name), "{name}");
         assert!(shows(&harness, value), "{name} {value}");
     }
-    assert!(!shows(&harness, "Barrier HP"), "only where not 0");
+    assert!(!has_stat_line(&harness, "Barrier HP"), "only where not 0");
     for tech in techs_for(UnitKind::Artillery) {
         assert!(shows(&harness, tech_name(*tech)), "{tech:?}");
     }
@@ -85,14 +95,17 @@ fn a172_the_guide_lists_dps_and_projectile_speed() {
     let view = menu_view();
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Chaff);
-    assert!(shows(&harness, "DPS"));
-    assert!(!shows(&harness, "Projectile speed"));
+    assert!(!has_stat_line(&harness, "Projectile speed"));
+    assert!(has_stat_line(&harness, "DPS"));
     for _ in 0..3 {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     }
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Sniper);
     for words in ["DPS", "240.0", "Projectile speed", "instant"] {
         assert!(shows(&harness, words), "{words}");
+    }
+    for name in ["DPS", "Projectile speed"] {
+        assert!(has_stat_line(&harness, name), "{name}");
     }
     for _ in 0..10 {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
@@ -101,6 +114,9 @@ fn a172_the_guide_lists_dps_and_projectile_speed() {
     // 450 x 0.4.
     for words in ["DPS", "180.0", "Projectile speed", "300"] {
         assert!(shows(&harness, words), "{words}");
+    }
+    for name in ["DPS", "Projectile speed"] {
+        assert!(has_stat_line(&harness, name), "{name}");
     }
     // The guide shows no level's gains.
     for gain in ["+850", "+450", "+180.0"] {
@@ -140,11 +156,14 @@ fn section_10_15_the_details_of_the_echo() {
         ("Move speed", "75"),
         ("Splash radius", "20"),
     ] {
-        assert!(shows(&harness, name), "{name}");
+        assert!(has_stat_line(&harness, name), "{name}");
         assert!(shows(&harness, value), "{name} {value}");
     }
-    assert!(!shows(&harness, "Minimum range"), "only where not 0");
-    assert!(!shows(&harness, "Barrier HP"), "only where not 0");
+    assert!(
+        !has_stat_line(&harness, "Minimum range"),
+        "only where not 0"
+    );
+    assert!(!has_stat_line(&harness, "Barrier HP"), "only where not 0");
     let techs = techs_for(UnitKind::Echo);
     assert_eq!(techs.len(), 6);
     for tech in techs {
@@ -212,11 +231,14 @@ fn section_10_15_the_details_of_the_seeder() {
         ("Armour", "0"),
         ("Splash radius", "40"),
     ] {
-        assert!(shows(&harness, name), "{name}");
+        assert!(has_stat_line(&harness, name), "{name}");
         assert!(shows(&harness, value), "{name} {value}");
     }
-    assert!(!shows(&harness, "Minimum range"), "only where not 0");
-    assert!(!shows(&harness, "Barrier HP"), "only where not 0");
+    assert!(
+        !has_stat_line(&harness, "Minimum range"),
+        "only where not 0"
+    );
+    assert!(!has_stat_line(&harness, "Barrier HP"), "only where not 0");
     let techs = techs_for(UnitKind::Seeder);
     assert_eq!(techs.len(), 8);
     for tech in techs {
@@ -261,6 +283,132 @@ fn section_10_15_the_range_chart_order() {
         hundred,
         [UnitKind::Scout, UnitKind::Bruiser, UnitKind::Shield]
     );
+}
+
+/// R18.9 (A197): the chosen kind's column ends with the group "What the
+/// stats mean": all twelve stats in the order of section 10.5's table,
+/// each its name and its text on one line, also those the kind lacks
+/// (Chaff, a melee kind, has no projectile speed and no barrier).
+#[test]
+fn r18_9_the_guide_lists_what_all_twelve_stats_mean() {
+    let view = menu_view();
+    let harness = driven_harness(&view, Fixture::default(), show);
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Chaff);
+    let heading = harness.get_by_label("What the stats mean").rect();
+    let techs = harness.get_by_label("Techs").rect();
+    assert!(heading.top() > techs.bottom());
+    let meanings = stat_meanings();
+    assert_eq!(
+        meanings.map(|(name, _)| name),
+        [
+            "HP",
+            "Damage",
+            "Attacks per second",
+            "DPS",
+            "Armour",
+            "Move speed",
+            "Range",
+            "Minimum range",
+            "Projectile speed",
+            "Splash radius",
+            "Barrier radius",
+            "Barrier HP",
+        ]
+    );
+    let mut above = heading.bottom();
+    for (name, means) in meanings {
+        // Once: no card is showing.
+        let text = harness.get_by_label(means).rect();
+        assert!(text.top() >= above - 1.0, "{name}: {text:?}");
+        above = text.top() + 1.0;
+        let named = harness
+            .query_all_by_label(name)
+            .map(|node| node.rect())
+            .any(|rect| (rect.top() - text.top()).abs() < 4.0 && rect.left() <= text.left());
+        assert!(named, "{name} stands before its text");
+    }
+    // It is the same for every kind.
+    let mut harness = harness;
+    press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Skirmisher);
+    for (_, means) in meanings {
+        assert!(has_text(&harness, means));
+    }
+}
+
+/// R18.9: the group is reached without a pointer: with focus on the right
+/// column, Down scrolls to its last line.
+#[test]
+fn r18_9_the_group_scrolls_into_view_by_keyboard() {
+    let view = menu_view();
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    let last = stat_meanings()[11].1;
+    let window = harness.ctx.content_rect();
+    assert!(harness.get_by_label(last).rect().bottom() > window.bottom());
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("About Chaff"));
+    for _ in 0..40 {
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    let shown = harness.get_by_label(last).rect();
+    assert!(shown.bottom() <= window.bottom(), "{shown:?}");
+    assert!(shown.top() >= window.top());
+}
+
+/// R18.9: a stat line of the chosen kind, its name and its value together,
+/// shows the stat's card while the pointer is on it: the name as a heading
+/// and the text, to the right of the stats with its top level with the
+/// line (P58.1). Off the stats it goes.
+#[test]
+fn r18_9_a_stat_line_of_the_guide_shows_its_card() {
+    let view = menu_view();
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    let meanings = stat_meanings();
+    let top_most = |harness: &egui_kittest::Harness<'_, _>, label: &str| {
+        harness
+            .query_all_by_label(label)
+            .map(|node| node.rect())
+            .min_by(|a, b| a.top().total_cmp(&b.top()))
+            .expect("shown")
+    };
+    // (the line's name, the line's value, the table's row)
+    for (name, value, row) in [
+        ("HP", "110", 0),
+        ("Attacks/s", "1.5", 2),
+        ("DPS", "45.0", 3),
+    ] {
+        let (heading, means) = meanings[row];
+        assert!(has_text(&harness, means), "{name}: no card yet");
+        let line = top_most(&harness, name);
+        let number = top_most(&harness, value);
+        for at in [line.center(), number.center()] {
+            harness.event(egui::Event::PointerMoved(at));
+            harness.run_ok();
+            assert_eq!(harness.query_all_by_label(means).count(), 2, "{name}");
+            let card = top_most(&harness, means);
+            assert!(card.left() > number.right(), "{name}: {card:?}");
+            let title = harness
+                .query_all_by_label(heading)
+                .map(|node| node.rect())
+                .find(|rect| rect.left() > number.right() && rect.top() < card.top())
+                .expect("the heading");
+            assert!((title.top() - line.top()).abs() < 12.0, "{name}: {title:?}");
+            assert!(title.bottom() <= card.top() + 1.0, "{name}");
+            // Only this stat's card.
+            let cards = meanings
+                .iter()
+                .filter(|(_, other)| harness.query_all_by_label(other).count() == 2)
+                .count();
+            assert_eq!(cards, 1, "{name}");
+        }
+    }
+    let heading = harness.get_by_label("Stats").rect();
+    harness.event(egui::Event::PointerMoved(heading.center()));
+    harness.run_ok();
+    harness.step();
+    for (_, means) in meanings {
+        assert!(has_text(&harness, means));
+    }
 }
 
 /// Section 10.15: the summary and playstyle of every kind are the spec's

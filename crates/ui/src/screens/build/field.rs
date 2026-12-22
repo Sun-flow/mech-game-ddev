@@ -5,22 +5,25 @@
 //! into moves of the selected packs (Q148); and it draws what the world's
 //! drawing does not: the labels above the packs and the selection box.
 
+use std::sync::Arc;
+
 use camera::{Camera, ScreenPoint, ViewRect, WorldPoint};
 use egui::{
-    Color32, EventFilter, Id, Key, PointerButton, Pos2, Rect, Response, Role, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, WidgetInfo,
+    Align2, Color32, EventFilter, FontId, Galley, Id, Key, Painter, PointerButton, Pos2, Rect,
+    Response, Role, Sense, Stroke, StrokeKind, TextStyle, Ui, WidgetInfo,
 };
 use session::DraftEdit;
+use sim::data::techs_for;
 use sim::rules::pack_box;
-use sim::{Direction, Fx, PackId, Vec2};
+use sim::{Direction, Fx, PackId, Tech, Vec2};
 
-use super::icons::{diamond_row_width, paint_diamond_row, paint_level_arrow};
-use super::{Build, FieldPack, State, field_label, texts};
+use super::icons::{self, diamond_row_width, paint_diamond_row, paint_level_arrow};
+use super::{Build, FieldPack, LevelMark, State, field_label, info_box, texts};
 use crate::base::context::text;
 use crate::base::focus;
 use crate::base::pieces::world_units;
 use crate::base::scale;
-use crate::base::theme::{COLOURS, colour, font};
+use crate::base::theme::{COLOURS, CONTROL_OUTLINE, colour, font};
 use crate::frame::{DragPreview, UiOutput};
 
 /// The step of the arrow keys moving packs, in world units, with the
@@ -86,6 +89,10 @@ pub(super) struct Keys {
     /// The accessibility setting "Arrow keys move packs" (section 12.11):
     /// on, they move the selected packs; off, the field does not use them.
     pub arrows_move_packs: bool,
+    /// The setting "Pack names" (section 12.11; A196): on, every pack's
+    /// label carries its name; off, only that of a pack that is hovered,
+    /// selected, dragged or grabbed.
+    pub pack_names: bool,
 }
 
 /// The camera's projection in the field: points of the interface to world
@@ -336,7 +343,15 @@ pub(super) fn show(
             .and_then(|pos| projection.to_world(pos))
             .and_then(|point| pack_at(build, point))
             .map(|pack| pack.id);
-        paint_labels(ui, rect, state, build, projection, shown.hovered);
+        paint_labels(
+            ui,
+            rect,
+            state,
+            build,
+            projection,
+            shown.hovered,
+            keys.pack_names,
+        );
     }
     if let Some(Drag::Box { origin, corner, .. }) = &state.drag {
         let painter = ui.painter_at(rect);
@@ -643,14 +658,107 @@ const LABEL_DIAMOND: f32 = 6.0;
 const LABEL_ARROW: [f32; 2] = [9.0, 10.0];
 const LABEL_SPACE: f32 = 4.0;
 
-/// Above each pack's box, its name and round in small muted text (A99),
-/// then its level as diamonds in the text colour and, for an own pack that
-/// can level, the level-up arrow in the success colour (A188). The
+/// The tech line of a pack's label (section 10.5, A196), in points: a
+/// tile's side and the space between two tiles; the space between the
+/// tiles and the level line, in which the level bars stand; the side of a
+/// stat's icon in a tile and the size of a behaviour tech's two letters;
+/// a level bar's width and height, which is also the space around it.
+const TECH_TILE: f32 = 14.0;
+const TECH_TILE_SPACE: f32 = 2.0;
+const TECH_LINE_SPACE: f32 = 3.0;
+const TECH_ICON: f32 = 12.0;
+const TECH_LETTERS: f32 = 7.0;
+const TECH_BAR: [f32; 2] = [3.0, 1.0];
+
+/// One tile of a pack's tech line (section 10.5, A196): a tech the pack's
+/// owner has for its kind, and the level they have it at.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct TechMark {
+    pub(super) tech: Tech,
+    pub(super) level: u8,
+}
+
+impl TechMark {
+    /// How many bars stand under the tile: two or three for a tech owned
+    /// at level 2 or 3, none at level 1.
+    pub(super) fn bars(self) -> usize {
+        if self.level >= 2 {
+            usize::from(self.level.min(3))
+        } else {
+            0
+        }
+    }
+}
+
+/// The tech line of `pack` (section 10.5, A196): the techs its owner has
+/// for its kind, in the order of section 12.3, each with its level; for
+/// the local player with the techs and levels of the draft plan, as the
+/// info box counts them (Q139), for another player those of the match
+/// state, which they had in the last battle.
+pub(super) fn tech_marks(build: &Build<'_>, pack: &FieldPack) -> Vec<TechMark> {
+    let owned = info_box::player_techs(build, pack.owner, pack.kind);
+    techs_for(pack.kind)
+        .iter()
+        .filter_map(|&tech| {
+            let level = owned.iter().filter(|&&has| has == tech).count();
+            (level > 0).then(|| TechMark {
+                tech,
+                level: u8::try_from(level).unwrap_or(u8::MAX),
+            })
+        })
+        .collect()
+}
+
+/// The width of a level line: its words, its diamonds and the arrow, each
+/// [`LABEL_SPACE`] after what is before it; 0 for a line with nothing on
+/// it, which is not drawn.
+pub(super) fn level_line_width(words: f32, diamonds: usize, arrow: bool) -> f32 {
+    let parts = [
+        words,
+        diamond_row_width(diamonds, LABEL_DIAMOND),
+        if arrow { LABEL_ARROW[0] } else { 0.0 },
+    ];
+    let shown = parts.iter().filter(|&&part| part > 0.0).count();
+    parts.iter().sum::<f32>() + LABEL_SPACE * shown.saturating_sub(1) as f32
+}
+
+/// The width of a tech line of `tiles` tiles; 0 for none.
+pub(super) fn tech_line_width(tiles: usize) -> f32 {
+    if tiles == 0 {
+        0.0
+    } else {
+        TECH_TILE * tiles as f32 + TECH_TILE_SPACE * (tiles - 1) as f32
+    }
+}
+
+/// The size of a label whose level line is `level_line` wide, 0 for none,
+/// and `row` high, with `tiles` tech tiles: the width of its wider line,
+/// and the height of both with the space under the tiles. Zero for a pack
+/// with neither line, which has no label.
+pub(super) fn label_size(level_line: f32, row: f32, tiles: usize) -> egui::Vec2 {
+    let mut height = 0.0;
+    if level_line > 0.0 {
+        height += row;
+    }
+    if tiles > 0 {
+        height += TECH_TILE + TECH_LINE_SPACE;
+    }
+    egui::vec2(level_line.max(tech_line_width(tiles)), height)
+}
+
+/// Above each pack's box, its label of up to two lines (section 10.5;
+/// A99, A188, A196). The level line, the lower one: the pack's name in
+/// small muted text, where it shows, then its level as diamonds in the
+/// text colour and, for an own pack that can level, the level-up arrow in
+/// the success colour. The tech line, above it: one tile for each tech
+/// the pack's owner has for its kind. With `pack_names` off a name shows
+/// only for a pack that is hovered, selected, dragged or grabbed. The
 /// packs being dragged carry their label along. Labels never overlap
 /// (A157): they are placed one by one, the dragged, selected and hovered
 /// packs' first, then the rest in the order the packs were bought, each
-/// just above its box or raised by one or two label heights to clear those
-/// already placed; one that still covers a placed label is not drawn.
+/// just above its box or raised to stand [`LABEL_RAISE`] above a placed
+/// label it would cover, at most twice; one that still covers a placed
+/// label is not drawn.
 fn paint_labels(
     ui: &Ui,
     rect: Rect,
@@ -658,6 +766,7 @@ fn paint_labels(
     build: &Build<'_>,
     projection: Projection,
     hovered: Option<PackId>,
+    pack_names: bool,
 ) {
     let painter = ui.painter_at(rect);
     let small = font(&TextStyle::Small);
@@ -703,43 +812,134 @@ fn paint_labels(
             continue;
         }
         let mark = build.level_mark(pack);
-        let words = field_label(pack.kind, pack.round, mark.level);
+        let named = pack_names || rank(pack) < 3;
+        let words = field_label(pack.kind, mark.level, named);
+        // The galley of no words is still one row of small text high.
         let galley = painter.layout_no_wrap(words, small.clone(), muted);
         let words_size = galley.size();
-        let diamonds = diamond_row_width(mark.diamonds(), LABEL_DIAMOND);
-        let mut size = words_size;
-        if diamonds > 0.0 {
-            size.x += LABEL_SPACE + diamonds;
+        let level_line = level_line_width(words_size.x, mark.diamonds(), mark.can_level);
+        let techs = tech_marks(build, pack);
+        let size = label_size(level_line, words_size.y, techs.len());
+        if size.y <= 0.0 {
+            continue;
         }
-        if mark.can_level {
-            size.x += LABEL_SPACE + LABEL_ARROW[0];
+        let Some(label) = place_label(&placed, anchor, size) else {
+            continue;
+        };
+        placed.push(label);
+        let mut tiles_bottom = label.bottom() - TECH_LINE_SPACE;
+        if level_line > 0.0 {
+            let row = Rect::from_min_max(
+                egui::pos2(
+                    label.center().x - level_line / 2.0,
+                    label.bottom() - words_size.y,
+                ),
+                egui::pos2(label.center().x + level_line / 2.0, label.bottom()),
+            );
+            tiles_bottom = row.top() - TECH_LINE_SPACE;
+            paint_level_line(&painter, row, galley, mark);
         }
-        let spot = (0..3)
-            .map(|raise| anchor - egui::vec2(0.0, size.y * raise as f32))
-            .find(|at| {
-                let label =
-                    Rect::from_min_size(egui::pos2(at.x - size.x / 2.0, at.y - size.y), size);
-                !placed.iter().any(|other| other.intersects(label))
-            });
-        if let Some(at) = spot {
-            let label = Rect::from_min_size(egui::pos2(at.x - size.x / 2.0, at.y - size.y), size);
-            placed.push(label);
-            painter.galley(label.min, galley, muted);
-            let mut left = egui::pos2(label.left() + words_size.x, label.center().y);
-            if diamonds > 0.0 {
-                left.x += LABEL_SPACE;
-                let ink = colour(COLOURS.text);
-                paint_diamond_row(&painter, left, mark.diamonds(), LABEL_DIAMOND, ink);
-                left.x += diamonds;
-            }
-            if mark.can_level {
-                left.x += LABEL_SPACE;
-                let arrow = Rect::from_min_size(
-                    egui::pos2(left.x, left.y - LABEL_ARROW[1] / 2.0),
-                    LABEL_ARROW.into(),
-                );
-                paint_level_arrow(&painter, arrow, colour(COLOURS.success));
-            }
+        let left = label.center().x - tech_line_width(techs.len()) / 2.0;
+        for (index, tech) in techs.into_iter().enumerate() {
+            let x = left + (TECH_TILE + TECH_TILE_SPACE) * index as f32;
+            let tile = Rect::from_min_size(
+                egui::pos2(x, tiles_bottom - TECH_TILE),
+                egui::Vec2::splat(TECH_TILE),
+            );
+            paint_tech_mark(&painter, tile, tech);
         }
+    }
+}
+
+/// How far above a placed label a label that would cover it is raised, in
+/// points (section 10.5; A157).
+const LABEL_RAISE: f32 = 1.0;
+
+/// Where a label of `size` goes among the labels `placed` (section 10.5;
+/// A157): with the middle of its lower edge at `anchor`, or, where it
+/// would cover a placed label there, raised to stand [`LABEL_RAISE`]
+/// above the label it covers, at most twice; `None` where it still covers
+/// one, and it is not drawn.
+pub(super) fn place_label(placed: &[Rect], anchor: Pos2, size: egui::Vec2) -> Option<Rect> {
+    let mut label =
+        Rect::from_min_size(egui::pos2(anchor.x - size.x / 2.0, anchor.y - size.y), size);
+    for _ in 0..2 {
+        let Some(covered) = placed.iter().find(|other| other.intersects(label)) else {
+            return Some(label);
+        };
+        label = label.translate(egui::vec2(
+            0.0,
+            covered.top() - LABEL_RAISE - label.bottom(),
+        ));
+    }
+    (!placed.iter().any(|other| other.intersects(label))).then_some(label)
+}
+
+/// Paints a label's level line in `row`: the words, then the diamonds,
+/// then the arrow, each [`LABEL_SPACE`] after what is before it and the
+/// first at the row's start.
+fn paint_level_line(painter: &Painter, row: Rect, words: Arc<Galley>, mark: LevelMark) {
+    let mut left = egui::pos2(row.left(), row.center().y);
+    let words_width = words.size().x;
+    if words_width > 0.0 {
+        painter.galley(row.min, words, colour(COLOURS.muted_text));
+        left.x += words_width + LABEL_SPACE;
+    }
+    let diamonds = diamond_row_width(mark.diamonds(), LABEL_DIAMOND);
+    if diamonds > 0.0 {
+        let ink = colour(COLOURS.text);
+        paint_diamond_row(painter, left, mark.diamonds(), LABEL_DIAMOND, ink);
+        left.x += diamonds + LABEL_SPACE;
+    }
+    if mark.can_level {
+        let arrow = Rect::from_min_size(
+            egui::pos2(left.x, left.y - LABEL_ARROW[1] / 2.0),
+            LABEL_ARROW.into(),
+        );
+        paint_level_arrow(painter, arrow, colour(COLOURS.success));
+    }
+}
+
+/// Paints one tile of a tech line in `tile` (section 10.5, A196): its
+/// outline in the control outline colour, the icon the tech's tile has in
+/// the info box, a stat's icon or a behaviour tech's two letters, in the
+/// text colour, and under it the bars of a tech owned at level 2 or 3.
+fn paint_tech_mark(painter: &Painter, tile: Rect, mark: TechMark) {
+    let ink = colour(COLOURS.text);
+    painter.rect_stroke(
+        tile,
+        0,
+        Stroke::new(1.0, colour(CONTROL_OUTLINE)),
+        StrokeKind::Inside,
+    );
+    match icons::tech_stat(mark.tech) {
+        Some(stat) => {
+            let icon = Rect::from_center_size(tile.center(), egui::Vec2::splat(TECH_ICON));
+            icons::paint(painter, icon, stat, ink);
+        }
+        None => {
+            painter.text(
+                tile.center(),
+                Align2::CENTER_CENTER,
+                texts::tech_letters(mark.tech).unwrap_or_default(),
+                FontId::proportional(TECH_LETTERS),
+                ink,
+            );
+        }
+    }
+    let bars = mark.bars();
+    if bars == 0 {
+        return;
+    }
+    let [width, height] = TECH_BAR;
+    let step = width + height;
+    let row = width * bars as f32 + height * (bars - 1) as f32;
+    let left = tile.center().x - row / 2.0;
+    for index in 0..bars {
+        let bar = Rect::from_min_size(
+            egui::pos2(left + step * index as f32, tile.bottom() + height),
+            egui::vec2(width, height),
+        );
+        painter.rect_filled(bar, 0, ink);
     }
 }

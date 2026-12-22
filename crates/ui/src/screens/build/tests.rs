@@ -33,6 +33,9 @@ use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
 use crate::frame::{DragPreview, UiInput, UiOutput};
 
+/// Package 57's tests: the pack's label (section 10.5; A196).
+mod label;
+mod sell_tests;
 // Package 54's tests, of the screen after Lock in and of the timer alert,
 // are in a file of their own beside this one (section 18.13). The module is
 // a child of this one, so it uses the driver and the helpers below as they
@@ -722,10 +725,12 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 69 texts that stand alone, the label of a pack from level 6 the
-    // newest (A188), three numerals, a name and an effect per tech, 13
-    // effects of a later level and 25 pairs of letters.
-    assert_eq!(TEXT.len(), 69 + 3 + 2 * 40 + 13 + 25);
+    // 84 texts that stand alone, what each of the twelve stats means and
+    // "Attacks per second" (R18.9), the level of a pack from level 6 whose
+    // name does not show new and the label with its round gone (A196), the
+    // two lines that offer a sale (A195), three numerals, a name and an
+    // effect per tech, 13 effects of a later level and 25 pairs of letters.
+    assert_eq!(TEXT.len(), 84 + 3 + 2 * 40 + 13 + 25);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -734,12 +739,15 @@ fn section_10_5_the_screens_texts() {
     }
 }
 
-/// A99: the label above a pack's box, "Strikers · R2"; the words of
-/// numbers in the panel.
+/// A99, A196: the label above a pack's box, "Strikers", with no round; the
+/// words of numbers in the panel.
 #[test]
 fn a99_the_label_of_a_pack_and_the_words_of_numbers() {
-    assert_eq!(pack_label(UnitKind::Striker, 2), "Strikers · R2");
-    assert_eq!(pack_label(UnitKind::Artillery, 12), "Artillery · R12");
+    assert_eq!(field_label(UnitKind::Striker, 2, true), "Strikers");
+    assert_eq!(
+        field_label(UnitKind::Artillery, 12, true),
+        "Artillery · Lv 12"
+    );
     assert_eq!(put("NAME · RN", &[("N", "NN"), ("NAME", "N")]), "N · RNN");
     assert_eq!(unit_count(UnitKind::Sniper), "1 unit");
     assert_eq!(unit_count(UnitKind::Chaff), "18 units");
@@ -3532,7 +3540,7 @@ fn level_mark_of(
     build.level_mark(pack)
 }
 
-/// Section 10.5, "Level marks" (A188): a pack's label carries one diamond
+/// Section 10.5, "The level line" (A188): a pack's label carries one diamond
 /// for each level from level 2 to 5, any player's pack; from level 6 it
 /// says "Lv N" instead, and at level 1 it carries nothing.
 #[test]
@@ -3547,16 +3555,16 @@ fn a188_a_packs_label_carries_its_level() {
     assert_eq!(mark(&state, UnitKind::Artillery).diamonds(), 5);
     state.players[1].packs[0].level = 6;
     assert_eq!(mark(&state, UnitKind::Artillery).diamonds(), 0);
-    assert_eq!(field_label(UnitKind::Striker, 2, 1), "Strikers · R2");
-    assert_eq!(field_label(UnitKind::Striker, 2, 5), "Strikers · R2");
-    assert_eq!(field_label(UnitKind::Striker, 2, 6), "Strikers · R2 · Lv 6");
+    assert_eq!(field_label(UnitKind::Striker, 1, true), "Strikers");
+    assert_eq!(field_label(UnitKind::Striker, 5, true), "Strikers");
+    assert_eq!(field_label(UnitKind::Striker, 6, true), "Strikers · Lv 6");
     assert_eq!(
-        field_label(UnitKind::Artillery, 12, 14),
-        "Artillery · R12 · Lv 14"
+        field_label(UnitKind::Artillery, 14, true),
+        "Artillery · Lv 14"
     );
 }
 
-/// Section 10.5, "Level marks" (A188): the label of an own pack that can
+/// Section 10.5, "The level line" (A188): the label of an own pack that can
 /// level (R17.10: 1,440 for Strikers at level 1) ends in the level-up
 /// arrow while the player plans and after Lock in alike (A192), whatever
 /// their gold, and never on another player's pack.
@@ -3577,7 +3585,7 @@ fn a188_the_label_of_an_own_pack_that_can_level_carries_the_arrow() {
     assert!(!mark(&state, BuildStage::Planning, UnitKind::Artillery).can_level);
 }
 
-/// Section 10.5, "Level marks" (A188; Q139): an own pack's label counts
+/// Section 10.5, "The level line" (A188; Q139): an own pack's label counts
 /// the levels bought this round: with the experience of one level, buying
 /// it leaves level 2 and no arrow; with that of two (1,440 and 5,760), the
 /// arrow stays after the first.

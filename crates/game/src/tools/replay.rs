@@ -47,12 +47,12 @@ use protocol::match_file::{
 };
 use protocol::message::BattleSpeed;
 use session::Command;
-use session::match_flow::at_battle_start;
+use session::match_flow::{at_battle_start, round_spending};
 use session::replay::Stepper;
 use session::view::{
     Confirmation, DamageRow, GameOverView, MatchCheck, MatchEnd, MatchView, OnlineView, OutHow,
     PhaseView, Place, PlayMode, PlayerView, ResultClock, ResultView, RoundBoards, RoundCheck,
-    RoundStatistics, RoundSummary, TickDigest, View, WentOut,
+    RoundSpending, RoundStatistics, RoundSummary, TickDigest, View, WentOut,
 };
 use sim::rules::RoundResult;
 use sim::{Slot, TeamId};
@@ -111,6 +111,9 @@ pub struct Replay {
     /// The match statistics (UI11, section 10.8): one entry per round that
     /// reached a battle, as a match keeps them.
     statistics: Vec<RoundStatistics>,
+    /// "Spent this round" (R18.13, section 10.7) for the round being shown,
+    /// worked out as a match works it out.
+    spent: Vec<RoundSpending>,
     last_round: Option<RoundCheck>,
     match_check: Option<MatchCheck>,
     last_digest: Option<TickDigest>,
@@ -187,6 +190,7 @@ impl Replay {
             paused: false,
             summaries: Vec::new(),
             statistics: Vec::new(),
+            spent: Vec::new(),
             last_round: None,
             match_check: None,
             last_digest: None,
@@ -272,6 +276,7 @@ impl Replay {
                 points: resulted.points.as_deref(),
                 confirmation: resulted.confirmation,
                 damage: resulted.damage.as_deref(),
+                spent: &self.spent,
                 clock: ResultClock::Running {
                     left_ms: resulted.left_ms,
                 },
@@ -434,6 +439,7 @@ impl Replay {
             // round counts.
             self.statistics
                 .push(at_battle_start(stepper.state(), begun.round));
+            self.spent = round_spending(stepper.state(), &self.statistics);
             let shown = BoardsShown::begin(begun.round, attempt, boards, stepper.state());
             self.last_digest = shown.last_digest();
             self.stage = Stage::Battle(Box::new(shown));
