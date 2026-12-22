@@ -308,3 +308,55 @@ fn section_10_5_a_drag_of_the_camera_does_not_end_a_drag_of_packs() {
         assert!(matches!(edits(&harness)[0], DraftEdit::Move { .. }));
     }
 }
+
+/// Section 10.5: the left release places grabbed packs when it ends a left
+/// drag on the field, also when a middle click turned them meanwhile.
+#[test]
+fn section_10_5_a_left_drag_places_grabbed_packs_after_a_middle_click() {
+    let (mut harness, on_pack) = with_a_pack_selected();
+    click_at(&mut harness, on_pack, PointerButton::Primary, false);
+    assert!(grabbed(&harness).is_some());
+    let to = on_screen(&harness, 130.0, 1300.0);
+    harness.event(Event::PointerMoved(to - egui::vec2(40.0, 0.0)));
+    harness.step();
+    harness.event(button(
+        to - egui::vec2(40.0, 0.0),
+        PointerButton::Primary,
+        true,
+    ));
+    harness.step();
+    harness.event(Event::PointerMoved(to));
+    harness.step();
+    for pressed in [true, false] {
+        harness.event(button(to, PointerButton::Middle, pressed));
+        harness.step();
+    }
+    assert!(grabbed(&harness).is_some(), "still held");
+    harness.event(button(to, PointerButton::Primary, false));
+    harness.run_ok();
+    assert!(grabbed(&harness).is_none(), "placed");
+}
+
+/// Section 10.5: when the window loses the focus during a held drag the
+/// drag is dropped and nothing moves: the release may never be seen.
+#[test]
+fn section_10_5_a_held_drag_is_dropped_with_the_windows_focus() {
+    let (mut harness, on_pack) = with_a_pack_selected();
+    let sent = harness.state().commands.len();
+    let to = on_screen(&harness, 130.0, 1300.0);
+    harness.event(Event::PointerMoved(on_pack));
+    harness.event(button(on_pack, PointerButton::Primary, true));
+    harness.step();
+    harness.event(Event::PointerMoved(to));
+    harness.step();
+    harness.step();
+    assert!(harness.state().out.world.drag.is_some());
+    harness.event(Event::WindowFocused(false));
+    harness.step();
+    harness.event(Event::WindowFocused(true));
+    harness.event(Event::PointerMoved(on_pack));
+    harness.step();
+    harness.step();
+    assert!(harness.state().out.world.drag.is_none());
+    assert_eq!(harness.state().commands.len(), sent, "no move is sent");
+}

@@ -451,7 +451,7 @@ struct Shared {
     /// Where the panel was drawn in the last frame, while a step still
     /// shows: where it is until this frame draws it.
     last_panel: Option<Rect>,
-    /// Step 4 or step 6 shows for the first time: the Build screen
+    /// Step 4, 6 or 10 shows for the first time: the Build screen
     /// deselects, and ends a grab.
     deselect: bool,
     /// The first button reads "Next": only it ends the step, or the rows
@@ -579,7 +579,8 @@ impl Coach {
             marks: Vec::new(),
             panel: None,
             last_panel,
-            deselect: !self.seen && matches!(showing, Some(STEP_PACKS | STEP_INFO_BOX)),
+            deselect: !self.seen
+                && matches!(showing, Some(STEP_PACKS | STEP_INFO_BOX | STEP_ENEMY)),
             next: showing.is_some_and(|step| TABLE[step].next || self.rows_done(step, input)),
             pressed: None,
             complete: self.step + 1 >= STEPS,
@@ -984,7 +985,7 @@ pub(crate) fn mark(ui: &Ui, target: Target, rect: Rect) {
     );
 }
 
-/// Section 10.17, "The selection": whether step 4 or step 6 shows for the
+/// Section 10.17, "The selection": whether step 4, 6 or 10 shows for the
 /// first time in this frame, so the Build screen deselects what the step
 /// before left selected and ends a grab.
 pub(crate) fn deselects(ctx: &Context) -> bool {

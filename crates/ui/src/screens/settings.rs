@@ -1197,7 +1197,7 @@ texts! {
             entry("settings.fixed.right_button", "Right button"),
             entry(
                 "settings.fixed.right_button.meaning",
-                "Drag the camera; a click on the field clears the selection, or sets grabbed packs back where they were",
+                "Drag the camera; on the Build screen a click clears the selection, or sets grabbed packs back where they were",
             ),
         ),
         (

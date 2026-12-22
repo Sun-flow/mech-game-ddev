@@ -247,7 +247,8 @@ fn a_middle_click_turns_a_pack_that_is_dragged() {
 
 /// Section 10.17, step 2: the rows of the camera checklist are ticked by
 /// what the camera was given, through the keys and the mouse as the
-/// player uses them, and the step ends with the fifth.
+/// player uses them, and "Next", offered with the fifth,
+/// ends the step.
 #[test]
 fn the_tutorials_camera_checklist_is_ticked_by_the_camera() {
     let log = Arc::new(Recording::default());
@@ -286,6 +287,9 @@ fn the_tutorials_camera_checklist_is_ticked_by_the_camera() {
         y: open.y - 40.0,
     };
     rig.drag(open, to, PointerButton::Secondary);
+    rig.frames(2);
+    assert!(rig.shows("Tutorial · step 2 of 14"), "{:?}", rig.texts);
+    rig.activate("Next");
     rig.frames(2);
     assert!(rig.shows("Tutorial · step 3 of 14"), "{:?}", rig.texts);
 }

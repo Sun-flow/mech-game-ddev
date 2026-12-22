@@ -87,6 +87,12 @@ texts! {
     /// in, and what a try at a control that edits shows in place of the hint
     /// line.
     pub(crate) const LOCKED_IN: TextEntry = entry("build.locked_in", "Locked in");
+    /// Section 10.5: what a refused rotation shows in place of the hint
+    /// line.
+    pub(crate) const NO_ROOM_TO_TURN: TextEntry = entry(
+        "build.no_room_to_turn",
+        "No room to turn: move the packs apart first",
+    );
     /// A toolbar button's tooltip, with the key bound to it.
     pub(crate) const WITH_KEY: TextEntry = entry("build.with_key", "ACTION (KEY)");
 

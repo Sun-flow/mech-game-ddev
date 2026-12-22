@@ -75,6 +75,11 @@ pub struct State {
     /// last of the plan's packs, can be selected once the view shows it
     /// (section 10.5, "Buying": the pack "becomes the selection, alone").
     awaiting_new_pack: Option<Vec<PackId>>,
+    /// The left button went down on the field while packs were grabbed: its
+    /// release places them (section 10.5, "Grabbing").
+    placing: bool,
+    /// This frame's time, on `game`'s clock.
+    now_ms: u64,
     /// A refusal said in words, and when it was said.
     notice: Option<Notice>,
     /// The info box's Level up and tiles, one stop in the Tab order after
@@ -597,6 +602,7 @@ impl State {
     /// selected, nothing is dragged once the plan is locked in, and a
     /// notice that has had its time goes.
     fn begin_frame(&mut self, build: &Build<'_>, now_ms: u64) {
+        self.now_ms = now_ms;
         self.edits_sent = 0;
         if self.round != Some(build.phase.round) {
             self.round = Some(build.phase.round);
@@ -737,13 +743,19 @@ impl State {
 
     /// `build.rotate`, the toolbar's Rotate, and a middle click while packs
     /// are grabbed or dragged: each selected pack that can be changed, also
-    /// while it follows the cursor (section 10.5, "Grabbing").
+    /// while it follows the cursor (section 10.5, "Grabbing"). A turn the
+    /// plan refuses says so.
     fn rotate(&mut self, ctx: &egui::Context, build: &Build<'_>, out: &mut UiOutput) {
         let packs = build.movable(&self.selection);
-        if !packs.is_empty()
-            && self.edit(out, build, DraftEdit::Rotate { packs }).is_ok()
-            && matches!(self.drag, Some(field::Drag::Packs { .. }))
-        {
+        if packs.is_empty() {
+            return;
+        }
+        if self.edit(out, build, DraftEdit::Rotate { packs }).is_err() {
+            self.notice = Some(Notice {
+                words: text(&texts::NO_ROOM_TO_TURN).to_string(),
+                since_ms: self.now_ms,
+            });
+        } else if matches!(self.drag, Some(field::Drag::Packs { .. })) {
             coach::note(ctx, coach::Deed::TurnPack);
         }
     }

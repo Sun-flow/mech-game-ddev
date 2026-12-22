@@ -223,7 +223,7 @@ const DRAG_DROP: &str = "Hold and drag a pack: drop it elsewhere (optional)";
 const PACK_ROWS: [&str; 6] = [SELECT, DESELECT, GRAB, PLACE, PUT_BACK, DRAG_DROP];
 
 /// Step 5's rows.
-const TURN: &str = "While grabbing or dragging, press R or middle click: turn";
+const TURN: &str = "While grabbing or dragging a pack, press R or middle click: turn it";
 const BOX: &str = "Drag a box around packs: grab them all";
 
 /// The tests' own Chaff pack of this round, where `Driver::place` puts it.
@@ -521,7 +521,7 @@ fn edits_of(harness: &Harness<'_, Tutored>) -> Vec<DraftEdit> {
 
 /// Step 4, "Handle your packs.": the highlight is on the player's zone;
 /// each of the four rows that hold it is ticked by its own deed, a tick
-/// stays, and the step ends with the fourth, the optional rows unticked.
+/// stays, and "Next" is offered with the fourth, the optional rows unticked.
 #[test]
 fn section_10_17_step_4_ends_when_a_pack_was_handled() {
     let mut harness = tutored(4, with_chaff);
@@ -693,7 +693,7 @@ fn section_10_17_step_4_without_a_pack_of_this_round_waits() {
 
 /// Step 5, "Handle several, and turn them.": the row of turning is ticked
 /// by `build.rotate` while a pack is grabbed, and not while it is only
-/// selected; the box that grabs ticks the other, and the step ends.
+/// selected; the box that grabs ticks the other, and "Next" ends the step.
 #[test]
 fn section_10_17_step_5_ends_after_a_turn_and_a_box() {
     let mut harness = tutored(5, |driver| {
@@ -792,6 +792,46 @@ fn section_10_17_step_5_rows_by_each_way() {
     assert_eq!(step_shown(&harness), Some(6));
 }
 
+/// Step 5 with the three packs of Chaff as the shop drops them, side by
+/// side: turned together they would overlap, so the turn is refused, says
+/// why, and ticks nothing; one of them alone turns.
+#[test]
+fn section_10_17_step_5_packs_side_by_side_do_not_turn_together() {
+    let mut harness = tutored(5, |_| {});
+    for _ in 0..3 {
+        buy_in_the_shop(&mut harness, "Chaff");
+    }
+    let packs = selection(&harness);
+    assert_eq!(packs.len(), 1);
+    // Right click first, so the box starts from nothing selected.
+    click_ground_with(&mut harness, 200.0, 1200.0, PointerButton::Secondary);
+    hold_drag(&mut harness, (5.0, 100.0), (590.0, 1490.0));
+    release(&mut harness, (590.0, 1490.0));
+    assert!(is_grabbed(&harness));
+    let refusal = "No room to turn: move the packs apart first";
+    assert!(!shows(&harness, refusal));
+    act_on(&mut harness, &[Action::BuildRotate]);
+    assert!(
+        edits_of(&harness)
+            .iter()
+            .all(|edit| !matches!(edit, DraftEdit::Rotate { .. }))
+    );
+    assert!(shows(&harness, refusal));
+    assert!(ticks(&harness, &[TURN, BOX]) == [BOX]);
+
+    // Put back; one alone turns.
+    harness.key_press(Key::Escape);
+    harness.run_ok();
+    click_ground_with(&mut harness, 200.0, 1200.0, PointerButton::Secondary);
+    let (x, y) = first_pack_at(&harness);
+    click_ground(&mut harness, x, y);
+    click_ground(&mut harness, x, y);
+    assert!(is_grabbed(&harness));
+    act_on(&mut harness, &[Action::BuildRotate]);
+    assert_eq!(ticks(&harness, &[TURN, BOX]), [TURN, BOX]);
+    assert!(!shows(&harness, refusal));
+}
+
 /// Step 5 with no key on `build.rotate`: the row names the middle click
 /// alone, which still turns, so it holds the step.
 #[test]
@@ -801,7 +841,7 @@ fn section_10_17_step_5_without_a_key_names_the_middle_click() {
         let bindings = &mut driver.fixture.settings.controls.bindings;
         bindings.slots[Action::BuildRotate as usize] = [None, None];
     });
-    let row = "While grabbing or dragging, middle click: turn";
+    let row = "While grabbing or dragging a pack, middle click: turn it";
     assert!(!ticked(&harness, row));
     hold_drag(&mut harness, (30.0, 250.0), (250.0, 400.0));
     release(&mut harness, (250.0, 400.0));
@@ -914,6 +954,20 @@ fn section_10_17_step_10_ends_when_an_enemy_pack_is_selected() {
     // Halcyon's Artillery.
     click_ground(&mut harness, 700.0, 500.0);
     assert_eq!(step_shown(&harness), Some(11));
+}
+
+/// An enemy pack still selected when step 10 first shows, as one selected
+/// in an earlier round, is deselected and does not end the step.
+#[test]
+fn section_10_17_step_10_does_not_count_an_earlier_selection() {
+    let mut harness = tutored(9, |_| {});
+    assert_eq!(step_shown(&harness), None, "step 9 is the Round result's");
+    click_ground(&mut harness, 700.0, 500.0);
+    assert_eq!(selection(&harness).len(), 1);
+    harness.state_mut().coach = Coach::at_step(MATCH, 9);
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(10));
+    assert!(selection(&harness).is_empty());
 }
 
 /// Step 11: the highlight is on the player's own zone; the step ends once

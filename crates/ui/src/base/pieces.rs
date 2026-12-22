@@ -259,7 +259,7 @@ texts! {
     pub(crate) const COACH_ROWS_SEVERAL: [TextEntry; 2] = [
         entry(
             "base.coach.row.turn_pack",
-            "While grabbing or dragging, press KEY or middle click: turn",
+            "While grabbing or dragging a pack, press KEY or middle click: turn it",
         ),
         entry(
             "base.coach.row.box_grab",
@@ -271,7 +271,7 @@ texts! {
     /// key.
     pub(crate) const COACH_ROW_TURN_NO_KEY: TextEntry = entry(
         "base.coach.row.turn_pack.no_key",
-        "While grabbing or dragging, middle click: turn",
+        "While grabbing or dragging a pack, middle click: turn it",
     );
 
     /// Section 10.17: what follows the text of a row that does not hold

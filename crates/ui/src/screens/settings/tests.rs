@@ -985,7 +985,7 @@ fn section_12_10_the_fixed_keys_name_no_ghost() {
     assert_eq!(
         meaning("Right button"),
         Some(
-            "Drag the camera; a click on the field clears the selection, or sets grabbed packs back where they were"
+            "Drag the camera; on the Build screen a click clears the selection, or sets grabbed packs back where they were"
         )
     );
     assert_eq!(

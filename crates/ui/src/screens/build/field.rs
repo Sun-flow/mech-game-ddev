@@ -439,8 +439,19 @@ fn mouse(
         if let Some(pointer) = ctx.input(|input| input.pointer.latest_pos()) {
             follow_drag(state, projection, pointer);
         }
+        // The release is read from the pointer: the interface library ends
+        // its own drag when any button is released, as after a middle
+        // click made while the left button is held.
+        let (pressed, released) = ctx.input(|input| {
+            (
+                input.pointer.button_pressed(PointerButton::Primary),
+                input.pointer.button_released(PointerButton::Primary),
+            )
+        });
+        state.placing |= pressed && response.is_pointer_button_down_on();
         if response.clicked_by(PointerButton::Primary)
             || response.drag_stopped_by(PointerButton::Primary)
+            || (released && state.placing)
         {
             place_grabbed(ctx, state, build, out);
         } else if right_click {
@@ -456,6 +467,12 @@ fn mouse(
     // A drag with the left button held lasts until that button is let go:
     // the interface library ends its own drag when any button is released,
     // as after a middle click or a right drag made meanwhile.
+    // When the window loses the focus its release may never be seen, so
+    // the drag is dropped.
+    let left = ctx.input(|input| input.events.contains(&egui::Event::WindowFocused(false)));
+    if left && state.drag.take().is_some() {
+        return;
+    }
     let held = state.drag.is_some();
     let (left_down, left_released, middle_clicked) = ctx.input(|input| {
         (
@@ -668,6 +685,7 @@ fn grab(state: &mut State, build: &Build<'_>, cursor: WorldPoint) -> bool {
         },
         state.grid,
     );
+    state.placing = false;
     state.drag = Some(Drag::Packs {
         packs,
         origin,
