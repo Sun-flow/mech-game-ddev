@@ -1389,7 +1389,7 @@ Geometry follows section 6.2 exactly.
   An undone sale puts the pack back where it stood, with its ID and its place in the purchase order, and takes its cost again.
   An undone sale of a tech, or an undone taking back of a level, puts the entry back at its place in the order, with the costs as they were.
   Rotating one pack keeps the centre, moved the least distance needed to keep the box inside the deploy zone, and is not applied if the result would overlap.
-  Rotating several packs together turns them as one block (treemom: "turn the group as a block"; brief B0.22, A230): with (ox, oy) the centre of the box around all their boxes, a pack at (ox + dx, oy + dy) goes to (ox - dy, oy + dx), a quarter turn clockwise on the screen, and its own `rotated` is reversed; then all of them move by one offset, the least that keeps every box inside the deploy zone.
+  Rotating several packs together turns them as one block (treemom: "turn the group as a block"; brief B0.23, A230): with (ox, oy) the centre of the box around all their boxes, a pack at (ox + dx, oy + dy) goes to (ox - dy, oy + dx), a quarter turn clockwise on the screen, and its own `rotated` is reversed; then all of them move by one offset, the least that keeps every box inside the deploy zone.
   The rotation is not applied to any of them if the block does not fit in the zone or one of its boxes would overlap a pack outside the block or a wall.
   Four turns bring a block back to where it stood, unless the zone's edge moved it.
   Example: three rotated packs of Chaff (35 x 72.5) with centres (305, 1,260), (360, 1,260) and (415, 1,260) turn about (360, 1,260) into packs not rotated at (360, 1,205), (360, 1,260) and (360, 1,315).
@@ -2047,7 +2047,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 | Select one pack | left click it | `build.next_pack` and `build.previous_pack` step through the local player's packs in purchase order, then the other players' packs by slot and purchase order |
 | Select several (UN16) | drag a box over them with the left button, as on a desktop: every own pack of this round whose centre is inside the box is selected, and the selection's movable packs are grabbed at once (A123); Shift adds to the selection | hold Shift while cycling to extend the selection |
 | Move | drag a selected pack; all selected packs move together. Dragging a pack of this round that is not selected selects it first. Or grab them: click a pack that is already selected (so a double click on a pack that is not selected selects it, then grabs it), or select with the drag box; the grabbed packs follow the cursor and the next click places them (A123) | with the setting "Arrow keys move packs" on (section 12.11), arrow keys move the selection by 10 (by 1 with Shift; Q148) |
-| Rotate | toolbar; a middle click while packs are grabbed, or dragged with the left button held, turns them (brief B0.22) | `build.rotate`: the selected packs, several as one block (A230) |
+| Rotate | toolbar; a middle click while packs are grabbed, or dragged with the left button held, turns them (brief B0.23) | `build.rotate`: the selected packs, several as one block (A230) |
 | Sell | toolbar | `build.sell`: each selected pack of this round |
 | Undo | toolbar | `build.undo` |
 | Grid | toolbar | `build.toggle_grid`; while the grid is shown, dragging snaps to multiples of 10 |
@@ -2057,13 +2057,13 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 | Take back a pack's level bought this build phase | right click Level up | `build.sell`, with Level up focused |
 | Lock in | button | `build.lock_in` |
 | Camera | section 10.12 | section 10.12 |
-| Put grabbed packs back | right click, anywhere on the field (brief B0.22) | Escape |
-| Clear the selection | click empty ground; or, with nothing grabbed, right click anywhere on the field, on a pack too (brief B0.22) | Escape |
+| Put grabbed packs back | right click, anywhere on the field (brief B0.23) | Escape |
+| Clear the selection | click empty ground; or, with nothing grabbed, right click anywhere on the field, on a pack too (brief B0.23) | Escape |
 | Escape menu | | Escape, when there is nothing to cancel or clear |
 
 A move or rotation that would make the plan invalid (R8.25) is not applied; while a drag is over such a spot the dragged packs are drawn in the warning colour with a cross (A93).
 With several packs selected, a move, a rotation or a sale applies to all of them or to none, and the whole action is one step for Undo (Q78).
-Several packs turn together as one block about the centre of the group (R8.25, A230), where the plan has them; a refused rotation shows "No room to turn: try open ground, or fewer packs" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
+Several packs turn together as one block about the centre of the group (R8.25, A230); packs that are grabbed or dragged turn where the plan has them, so there must be room there and not under the cursor; a refused rotation shows "No room to turn where they stand: try open ground, or fewer packs" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
 Move, rotate and sell act only on the selected packs that are the local player's own packs of this round and leave any other selected pack alone.
 Selling the last pack of a kind keeps the kind's techs, those bought this round included (R8.25; Q151).
 While a tile or Level up of the info box has the keyboard focus, `build.sell` acts on it and not on the selected packs: it sells the tile's last level bought this build phase, or takes back the pack's last level bought in it, and with nothing there to sell it does nothing (A195).
@@ -2081,11 +2081,11 @@ If none of them can be moved, nothing is grabbed and the click or the box only s
 Grabbed packs are centred on the cursor and keep their places relative to one another (A124, Q237): the origin is the centre of the box around all the grabbed packs, and each frame they are drawn moved by the offset from it to the ground point under the cursor, so they jump to the cursor when grabbed, in whole units, snapped to the grid while it is shown, exactly as in a drag, with the warning colour and cross over a spot where the move would be refused (A93).
 They follow the cursor wherever it is, also while it is over the shop, the info box or the toolbar, and while the camera moves.
 The next left click on the field, or the release that ends a left drag on it, places them: the move is sent as one edit and the grab ends; an offset of 0 sends nothing and ends the grab; a spot where the move would be refused sends nothing, ends the grab and leaves them where they were before they were grabbed, as a refused drag does.
-Escape puts them back where they were and keeps the selection, and so does a right click on the field (treemom: "right click while \"grabbing\" a unit to return it to its most recent location"; brief B0.22).
+Escape puts them back where they were and keeps the selection, and so does a right click on the field (treemom: "right click while \"grabbing\" a unit to return it to its most recent location"; brief B0.23).
 A click on a toolbar button or the info box acts as usual and does not place them, so the grabbed packs can be rotated while they follow the cursor; buying a pack puts them back, since the new pack becomes the selection alone; an edit that removes a grabbed pack (selling it, undoing its purchase) drops it from the grab, and the grab ends when no grabbed pack is left or the plan is locked in.
 While packs are grabbed, holding the middle or right button drags the camera and the packs stay under the cursor.
 
-**The right and the middle click (brief B0.22).** A click of the right or the middle button is a press and a release on the field with no drag between them: the cursor moves less than 6 points and the button is held less than 0.8 seconds.
+**The right and the middle click (brief B0.23).** A click of the right or the middle button is a press and a release on the field with no drag between them: the cursor moves less than 6 points and the button is held less than 0.8 seconds.
 A drag of either button moves the camera (section 10.12) and is never a click; during a click the camera follows the cursor, which hardly moves.
 - A right click while no pack is grabbed clears the selection, wherever on the field it lands, on a pack as on open ground, and also after Lock in (treemom: "right click anywhere in the battle zone to deselect a selected unit").
   While packs are dragged with the left button held, or a selection box is drawn, it does nothing.
@@ -2374,7 +2374,7 @@ In the first milestone the tilt is fixed at straight down.
   `camera.recentre` shows the whole field: focus = the centre of the arena, view height = the arena fit, rotation unchanged.
 - **Whose the mouse is (A123).** The wheel and the middle and right buttons act on the camera only while the cursor is on the arena view and nothing of the interface covers that point: a floating panel, card, chart or dialog, or a panel of a screen drawn over the arena such as the Build screen's info box.
   Over those the wheel scrolls what is under the cursor, where it scrolls, and the buttons do nothing to the camera.
-  On the Build screen a press and release of the right or the middle button without a drag is also a click, which acts on the selection or on grabbed packs (section 10.5, "The right and the middle click"; brief B0.22); the camera treats the press as the start of a drag all the same.
+  On the Build screen a press and release of the right or the middle button without a drag is also a click, which acts on the selection or on grabbed packs (section 10.5, "The right and the middle click"; brief B0.23); the camera treats the press as the start of a drag all the same.
   A drag that started on open arena goes on when the cursor passes over the interface.
 - **Zoom (CA2).** Each wheel notch or `camera.zoom_in` / `camera.zoom_out` press multiplies the target view height by 4/5 or 5/4 (raised to the zoom speed setting).
   A zoom key steps at once when pressed and, held, repeats 8 times a second; holding both zoom keys cancels out; on a touchpad, 40 pixels of scrolling count as one notch.
@@ -2641,13 +2641,13 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 **The coach.** A panel 320 points wide in the upper left corner of the arena view, 10 points from its edges, over the field and its marks and under the info box.
 - **Contents.** "Tutorial · step k of 14" in small muted text; the step's text, at normal size, wrapped inside the panel, which is as high as its contents: at 100% the longest texts take four lines, not the three of R18.22 (P61.3); on a checklist step, its rows; the buttons "Skip step" and "Leave tutorial".
   On steps 1 and 14, which only the button ends, and on a checklist step once its rows are done, "Skip step" reads "Next" and is filled in the accent colour, as the primary button is.
-- **Checklists (treemom, brief B0.22).** Steps 2, 4 and 5 list things to try, a row each, under the step's text: a box 14 points square, empty until the row is done and then holding a tick, and the row's text beside it, wrapped.
+- **Checklists (treemom, brief B0.23).** Steps 2, 4 and 5 list things to try, a row each, under the step's text: a box 14 points square, empty until the row is done and then holding a tick, and the row's text beside it, wrapped.
   A row is done when the player does what it names while the step shows, with no menu, dialog or guide over the screen, and what was done took effect; once done it stays done.
   The rows can be done in any order.
   A row whose text ends "(optional)" need not be done.
   To assistive technology a row is a check box, checked or not, that cannot be operated; it is no stop in the Tab order.
   A checklist step is never passed over as already met.
-  When every row that is not optional is done the step does not end by itself: the button reads "Next", and the player presses it when ready, so the last tick is seen and the optional rows can still be tried (treemom: "allow the checklists to be done in any order, just show the player the checklist and check things off when they're completed. when all required actions are completed, propose a next step button."; brief B0.22; P61.16).
+  When every row that is not optional is done the step does not end by itself: the button reads "Next", and the player presses it when ready, so the last tick is seen and the optional rows can still be tried (treemom: "allow the checklists to be done in any order, just show the player the checklist and check things off when they're completed. when all required actions are completed, propose a next step button."; brief B0.23; P61.16).
   A checklist that is done also ends with its screen: a player who locks in without pressing "Next" is not shown it again.
 - **The highlight.** The control or area the step is about carries an outline 2 points wide in the focus ring colour (section 12.12), drawn 3 points outside it.
   With reduced motion off it fades between full and half opacity once a second; with reduced motion on it stays at full opacity.
@@ -2656,7 +2656,7 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 - **How a step ends.** A step ends when its condition is met by what the player does, or by "Skip step"; nothing else is blocked, so a player may do anything the screen allows at any step.
   A step whose condition is already met when it is reached is passed over.
   A condition is read as a state of the build phase wherever it can be, as the table says; steps 2, 4, 5, 6, 8, 10 and 11 count only what happens while their step shows, and their seconds do not run while a menu, a dialog or the Units guide is open over the screen (P61.2).
-- **The selection.** Buying a pack selects it; when step 4 first shows, whatever is selected is deselected and a grab or drag under way is dropped, so the step starts with no pack selected (treemom: "when the next tool tip comes up, automatically de-select the unit"; brief B0.22; P61.11).
+- **The selection.** Buying a pack selects it; when step 4 first shows, whatever is selected is deselected and a grab or drag under way is dropped, so the step starts with no pack selected (treemom: "when the next tool tip comes up, automatically de-select the unit"; brief B0.23; P61.11).
   The same happens when step 6 first shows, whose text asks the player to select a pack: a box grab in step 5 leaves packs selected, and the step would end by itself (P61.15).
   And when step 10 first shows, which an enemy pack still selected from an earlier round would end at once.
   No other step changes the selection: a pack the player selected stays selected when step 11 comes up, and counts for it.
@@ -2674,7 +2674,7 @@ treemom: "about time for a simple tutorial in the next major build, i think".
   Game over shows no coach (section 10.8).
 
 **The steps.** The texts are in the text table; the wording is ours, for treemom to read.
-Steps 2 to 5 and 11 are as treemom asked on 2026-12-22 (brief B0.22; our readings are in the decision note of that day on the tutorial).
+Steps 2 to 5 and 11 are as treemom asked on 2026-12-22 (brief B0.23; our readings are in the decision note of that day on the tutorial).
 
 | # | Screen | Text | Highlight | Ends when |
 | --- | --- | --- | --- | --- |
@@ -3215,7 +3215,7 @@ Space and the arrow keys also hold default bindings, and W, A, S and D also move
   They are not fixed keys: they can be bound to actions like any key, and a binding of them fires where no focused control uses them.
 - Shift is a modifier with fixed meanings and is never part of a binding: with the arrow keys moving packs it makes the step 1; with `build.next_pack` and `build.previous_pack` it adds to the selection; with a click or a drag box it adds to the selection.
   A binding fires whether or not Shift is held.
-- Mouse: the left button buys from the shop, selects, drags and grabs; a left drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click places what is grabbed (section 10.5; A123); in battle the left button selects a unit and keeps its card shown (section 10.6; A124); the middle button and the right button drag the camera (A123, in place of Q172's "the right button has no use"); on the Build field a right click, with no drag, clears the selection or puts grabbed packs back, and a middle click turns the packs that are grabbed or dragged (section 10.5; brief B0.22); a right click on a tile or on Level up of the Build screen's info box sells what was bought there this build phase (section 10.5; A195); the wheel scrolls the panel, list or chart under the cursor and zooms the camera over open arena (section 10.12; A123).
+- Mouse: the left button buys from the shop, selects, drags and grabs; a left drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click places what is grabbed (section 10.5; A123); in battle the left button selects a unit and keeps its card shown (section 10.6; A124); the middle button and the right button drag the camera (A123, in place of Q172's "the right button has no use"); on the Build field a right click, with no drag, clears the selection or puts grabbed packs back, and a middle click turns the packs that are grabbed or dragged (section 10.5; brief B0.23); a right click on a tile or on Level up of the Build screen's info box sells what was bought there this build phase (section 10.5; A195); the wheel scrolls the panel, list or chart under the cursor and zooms the camera over open arena (section 10.12; A123).
 
 How a key press is matched: a binding fires when its key goes down with exactly the Ctrl and Alt state the binding names.
 Bindings with Ctrl or Alt whose action is active in the current state are matched before the interface sees the key (section 5.4), so Ctrl+Enter locks in and does not activate the focused control.
@@ -5130,7 +5130,7 @@ AC106 and AC112 stay in section 18.12.
 
 **Moved by package 61.** R18.20 to R18.24 (section 18.10) now live in section 10.2 (the button Tutorial and the offer line), in the new section 10.17 (the match, the coach and its steps, fourteen since treemom's word of 2026-12-22 in place of R18.23's twelve), in sections 10.5 (the coach's stop in the Tab order) and 10.8 (Game over), with the flow of section 10.1; the key `tutorial_seen` and its rows of section 18.11 in section 12.11, whatever the note above says of that key; with the readings package 61 made while building them (P61.1 to P61.18).
 Where this section and those differ, they hold.
-The table of R18.23 below is the twelve steps as first specified: the player now buys Chaff, three steps are checklists of controls, a step shows a pack's arrow, and the battle's step names the speed buttons (brief B0.22).
+The table of R18.23 below is the twelve steps as first specified: the player now buys Chaff, three steps are checklists of controls, a step shows a pack's arrow, and the battle's step names the speed buttons (brief B0.23).
 Step 6's second ending, "a stat card was shown", is met in the frame after the info box shows a stat's card (section 10.5).
 AC116 stays in section 18.12.
 
