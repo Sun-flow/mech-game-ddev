@@ -1,12 +1,18 @@
 //! The tech table (SPECS.md section 12.3).
 
-use super::{UnitKind, ratio, whole};
+use super::{ProjectileKind, UnitKind, ratio, whole};
 use crate::num::{Fx, Ratio};
 
-/// A tech. Its number, 1 to 40, is the "#" column of section 12.3; that
+/// A tech. Its number, 1 to 52, is the "#" column of section 12.3; that
 /// number is what plans and files carry, and its place in the tech levels of
 /// the state. It is
 /// the enum's value: `tech as u8`.
+///
+/// Section 12.3 keeps the numbers 41 to 47 and 49 to 51 for techs of section
+/// 21 that their packages have not added: each is a `Reserved` item here,
+/// which no kind can buy ([`Tech::is_reserved`]), so that the numbers after
+/// them are the table's and the tech levels of the state have their 52
+/// places.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[repr(u8)]
 pub enum Tech {
@@ -90,11 +96,36 @@ pub enum Tech {
     LingeringGround = 39,
     /// Tech 40, `chaff_bay` (A194).
     ChaffBay = 40,
+    /// Number 41, kept for a tech of section 21 (section 12.3).
+    Reserved41 = 41,
+    /// Number 42, kept for a tech of section 21 (section 12.3).
+    Reserved42 = 42,
+    /// Number 43, kept for a tech of section 21 (section 12.3).
+    Reserved43 = 43,
+    /// Number 44, kept for a tech of section 21 (section 12.3).
+    Reserved44 = 44,
+    /// Number 45, kept for a tech of section 21 (section 12.3).
+    Reserved45 = 45,
+    /// Number 46, kept for a tech of section 21 (section 12.3).
+    Reserved46 = 46,
+    /// Number 47, kept for a tech of section 21 (section 12.3).
+    Reserved47 = 47,
+    /// Tech 48, `ranged_spawns` (A216).
+    RangedSpawns = 48,
+    /// Number 49, kept for a tech of section 21 (section 12.3).
+    Reserved49 = 49,
+    /// Number 50, kept for a tech of section 21 (section 12.3).
+    Reserved50 = 50,
+    /// Number 51, kept for a tech of section 21 (section 12.3).
+    Reserved51 = 51,
+    /// Tech 52, `soul_link` (A216).
+    SoulLink = 52,
 }
 
 impl Tech {
-    /// The number of techs.
-    pub const COUNT: usize = 40;
+    /// The number of tech numbers, 1 to 52: the techs of section 12.3 and
+    /// the numbers it keeps ([`Tech::is_reserved`]).
+    pub const COUNT: usize = 52;
 
     /// Every tech in the order of section 12.3, so `ALL[n - 1]` has number
     /// `n`.
@@ -139,6 +170,18 @@ impl Tech {
         Tech::WideCanisters,
         Tech::LingeringGround,
         Tech::ChaffBay,
+        Tech::Reserved41,
+        Tech::Reserved42,
+        Tech::Reserved43,
+        Tech::Reserved44,
+        Tech::Reserved45,
+        Tech::Reserved46,
+        Tech::Reserved47,
+        Tech::RangedSpawns,
+        Tech::Reserved49,
+        Tech::Reserved50,
+        Tech::Reserved51,
+        Tech::SoulLink,
     ];
 
     /// Every tech's identifier from section 12.3, as logs write it (section
@@ -186,9 +229,21 @@ impl Tech {
         "wide_canisters",
         "lingering_ground",
         "chaff_bay",
+        "reserved_41",
+        "reserved_42",
+        "reserved_43",
+        "reserved_44",
+        "reserved_45",
+        "reserved_46",
+        "reserved_47",
+        "ranged_spawns",
+        "reserved_49",
+        "reserved_50",
+        "reserved_51",
+        "soul_link",
     ];
 
-    /// The tech with number `n`, or `None` when `n` is not 1 to 40.
+    /// The tech with number `n`, or `None` when `n` is not 1 to 52.
     pub fn from_number(n: u8) -> Option<Tech> {
         let index = usize::from(n).checked_sub(1)?;
         Tech::ALL.get(index).copied()
@@ -197,6 +252,14 @@ impl Tech {
     /// Whether the tech can be bought for `kind`: the "Applies to" column.
     pub(crate) fn applies_to(self, kind: UnitKind) -> bool {
         tech_row(self).applies_to.contains(&kind)
+    }
+
+    /// Whether the number is one section 12.3 keeps for a tech it does not
+    /// hold yet: no kind can buy it, a plan that names it is refused (R8.22
+    /// step 4) and its level is 0 in every state. A list of the techs of the
+    /// table leaves these out.
+    pub fn is_reserved(self) -> bool {
+        tech_row(self).applies_to.is_empty()
     }
 
     /// The tech's identifier from section 12.3: its row of
@@ -240,6 +303,8 @@ pub(crate) enum Stat {
     BarrierRadius,
     /// Barrier HP.
     BarrierHp,
+    /// Projectile speed.
+    ProjectileSpeed,
 }
 
 /// One change a stat tech makes to a stat, as the table of R8.1 lists them. A
@@ -253,6 +318,8 @@ pub(crate) enum StatChange {
     Scale(Stat, Ratio),
     /// The stat becomes the value ("minimum range = 75").
     Set(Stat, Fx),
+    /// The projectile becomes the kind ("projectile = bullet", R21.15).
+    Shoots(ProjectileKind),
 }
 
 /// One row of the tech table of section 12.3. The name and the effect text
@@ -297,6 +364,19 @@ pub(super) fn changes_for_kind(
         .map_or(for_every_kind, |(_, changes)| changes)
 }
 
+/// The projectile `tech` gives a unit of `kind` in place of its row's, if
+/// one of its changes for that kind is a projectile (Ranged Spawns for the
+/// Thrall, R21.15).
+pub(crate) fn shot_with(tech: Tech, kind: UnitKind) -> Option<ProjectileKind> {
+    tech_row(tech)
+        .changes_for(kind)
+        .iter()
+        .find_map(|change| match change {
+            StatChange::Shoots(projectile) => Some(*projectile),
+            _ => None,
+        })
+}
+
 /// The row of `tech` in the table of section 12.3.
 pub(crate) fn tech_row(tech: Tech) -> &'static TechRow {
     &TECH_ROWS[tech as usize - 1]
@@ -338,6 +418,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Interceptor,
             UnitKind::Echo,
             UnitKind::Seeder,
+            UnitKind::Summoner,
         ],
         stat_changes: &[StatChange::Add(Stat::Armour, whole(30))],
         kind_changes: &[],
@@ -384,6 +465,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Interceptor,
             UnitKind::Echo,
             UnitKind::Seeder,
+            UnitKind::Summoner,
         ],
         stat_changes: &[StatChange::Scale(Stat::MaxHp, ratio(6, 5))],
         kind_changes: &[],
@@ -413,6 +495,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             UnitKind::Berserker,
             UnitKind::Interceptor,
             UnitKind::Echo,
+            UnitKind::Summoner,
         ],
         stat_changes: &[StatChange::Scale(Stat::Damage, ratio(23, 20))],
         kind_changes: &[],
@@ -670,11 +753,56 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
         stat_changes: &[],
         kind_changes: &[],
     },
+    reserved(Tech::Reserved41),
+    reserved(Tech::Reserved42),
+    reserved(Tech::Reserved43),
+    reserved(Tech::Reserved44),
+    reserved(Tech::Reserved45),
+    reserved(Tech::Reserved46),
+    reserved(Tech::Reserved47),
+    // R21.15: bought for the Summoner, it changes the Thrall's row and
+    // nothing of the Summoner's.
+    TechRow {
+        tech: Tech::RangedSpawns,
+        tech_type: TechType::Stat,
+        applies_to: &[UnitKind::Summoner],
+        stat_changes: &[],
+        kind_changes: &[(
+            UnitKind::Thrall,
+            &[
+                StatChange::Set(Stat::AttackRange, whole(140)),
+                StatChange::Shoots(ProjectileKind::Bullet),
+                StatChange::Set(Stat::ProjectileSpeed, whole(350)),
+            ],
+        )],
+    },
+    reserved(Tech::Reserved49),
+    reserved(Tech::Reserved50),
+    reserved(Tech::Reserved51),
+    TechRow {
+        tech: Tech::SoulLink,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Summoner],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
 ];
+
+/// The row of a number section 12.3 keeps: no kind, no change.
+const fn reserved(tech: Tech) -> TechRow {
+    TechRow {
+        tech,
+        tech_type: TechType::Behaviour,
+        applies_to: &[],
+        stat_changes: &[],
+        kind_changes: &[],
+    }
+}
 
 /// The techs available to `kind`, in the order of the table of section 12.3
 /// (the second table of that section): every tech whose row names the kind,
-/// in number order.
+/// in number order. None for the Thrall, for which no tech is bought
+/// (R21.13).
 pub fn techs_for(kind: UnitKind) -> &'static [Tech] {
     let (techs, count) = &TECHS_FOR[kind as usize];
     &techs[..*count]
@@ -683,8 +811,8 @@ pub fn techs_for(kind: UnitKind) -> &'static [Tech] {
 /// The second table of section 12.3, made from the first: for each kind, by
 /// its number, the techs that apply to it in number order, and how many
 /// they are. The items after those are filler.
-static TECHS_FOR: [([Tech; Tech::COUNT], usize); UnitKind::COUNT] = {
-    let mut table = [([Tech::RangeBoost; Tech::COUNT], 0); UnitKind::COUNT];
+static TECHS_FOR: [([Tech; Tech::COUNT], usize); UnitKind::TOTAL] = {
+    let mut table = [([Tech::RangeBoost; Tech::COUNT], 0); UnitKind::TOTAL];
     let mut row = 0;
     while row < TECH_ROWS.len() {
         let applies_to = TECH_ROWS[row].applies_to;
@@ -705,7 +833,7 @@ mod tests {
     use super::*;
     use UnitKind::{
         Artillery, Berserker, Bruiser, Chaff, Dragoon, Echo, Interceptor, Ranger, Scout, Seeder,
-        Sentinel, Shield, Skirmisher, Sniper, Striker,
+        Sentinel, Shield, Skirmisher, Sniper, Striker, Summoner,
     };
 
     fn add(stat: Stat, amount: i32) -> StatChange {
@@ -777,6 +905,7 @@ mod tests {
             Interceptor,
             Echo,
             Seeder,
+            Summoner,
         ];
         vec![
             expected_row(
@@ -827,6 +956,7 @@ mod tests {
                     Artillery,
                     Echo,
                     Seeder,
+                    Summoner,
                 ],
                 vec![scale(MaxHp, 6, 5)],
             ),
@@ -847,6 +977,7 @@ mod tests {
                     Berserker,
                     Bruiser,
                     Echo,
+                    Summoner,
                 ],
                 vec![scale(Damage, 23, 20)],
             ),
@@ -938,8 +1069,10 @@ mod tests {
         sorted
     }
 
+    /// The rows of techs 1 to 40. Techs 48 and 52 and the numbers section
+    /// 12.3 keeps are in `summon/data_tests.rs`.
     #[test]
-    fn there_are_40_rows_numbered_one_to_forty() {
+    fn the_first_40_rows_are_numbered_one_to_forty() {
         let rows = section_12_3();
         assert_eq!(rows.len(), 40);
         for (index, expected) in rows.iter().enumerate() {
@@ -1014,6 +1147,13 @@ mod tests {
     fn only_stat_techs_have_stat_changes() {
         for tech in Tech::ALL {
             let row = tech_row(tech);
+            if tech == Tech::RangedSpawns {
+                // The one stat tech that changes another kind's row than
+                // the one it is bought for (R21.15).
+                assert!(row.changes_for(Summoner).is_empty());
+                assert!(!row.changes_for(UnitKind::Thrall).is_empty());
+                continue;
+            }
             for &kind in row.applies_to {
                 assert_eq!(
                     row.changes_for(kind).is_empty(),
@@ -1028,15 +1168,15 @@ mod tests {
     }
 
     #[test]
-    fn armour_applies_to_fourteen_kinds_and_evasion_changes_no_stat() {
-        assert_eq!(tech_row(Tech::ArmourBoost).applies_to.len(), 14);
+    fn armour_applies_to_fifteen_kinds_and_evasion_changes_no_stat() {
+        assert_eq!(tech_row(Tech::ArmourBoost).applies_to.len(), 15);
         assert!(!Tech::ArmourBoost.applies_to(Chaff));
         assert!(tech_row(Tech::Evasion).stat_changes.is_empty());
     }
 
     #[test]
     fn techs_for_matches_the_second_table_of_section_12_3() {
-        let expected: [(UnitKind, Vec<Tech>); 15] = [
+        let expected: [(UnitKind, Vec<Tech>); 16] = [
             (
                 Striker,
                 vec![
@@ -1197,8 +1337,18 @@ mod tests {
                     Tech::LingeringGround,
                 ],
             ),
+            (
+                Summoner,
+                vec![
+                    Tech::ArmourBoost,
+                    Tech::HardenedFrame,
+                    Tech::HighCaliber,
+                    Tech::RangedSpawns,
+                    Tech::SoulLink,
+                ],
+            ),
         ];
-        let counts = [6, 6, 7, 4, 6, 6, 6, 4, 4, 5, 6, 5, 6, 6, 8];
+        let counts = [6, 6, 7, 4, 6, 6, 6, 4, 4, 5, 6, 5, 6, 6, 8, 5];
         for ((kind, techs), count) in expected.into_iter().zip(counts) {
             assert_eq!(techs.len(), count, "{kind:?} literal count");
             assert_eq!(techs_for(kind), techs.as_slice(), "{kind:?}");
@@ -1207,7 +1357,7 @@ mod tests {
 
     #[test]
     fn techs_for_is_every_applicable_tech_in_number_order() {
-        for kind in UnitKind::ALL {
+        for kind in UnitKind::EVERY {
             let applicable: Vec<Tech> = Tech::ALL
                 .into_iter()
                 .filter(|tech| tech.applies_to(kind))
@@ -1217,7 +1367,7 @@ mod tests {
     }
 
     #[test]
-    fn from_number_knows_one_to_forty_only() {
+    fn from_number_knows_one_to_fifty_two_only() {
         assert_eq!(Tech::from_number(0), None);
         assert_eq!(Tech::from_number(1), Some(Tech::RangeBoost));
         assert_eq!(Tech::from_number(14), Some(Tech::FortressMode));
@@ -1231,7 +1381,9 @@ mod tests {
         assert_eq!(Tech::from_number(38), Some(Tech::WideCanisters));
         assert_eq!(Tech::from_number(39), Some(Tech::LingeringGround));
         assert_eq!(Tech::from_number(40), Some(Tech::ChaffBay));
-        assert_eq!(Tech::from_number(41), None);
+        assert_eq!(Tech::from_number(48), Some(Tech::RangedSpawns));
+        assert_eq!(Tech::from_number(52), Some(Tech::SoulLink));
+        assert_eq!(Tech::from_number(53), None);
         assert_eq!(Tech::from_number(255), None);
     }
 }

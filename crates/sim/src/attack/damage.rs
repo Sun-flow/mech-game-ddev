@@ -4,6 +4,7 @@ use super::experience::{note_damager, share_kill_experience};
 use crate::data::rule_constants;
 use crate::num::{Fx, UnitId, Vec2};
 use crate::state::{BattleEvent, BattleState, Death, TickFrame};
+use crate::summon::spawn_died;
 
 /// One application of R8.12: "unit v takes x damage from unit k".
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -84,6 +85,7 @@ pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: 
 
     if died {
         share_kill_experience(state, blow.victim, blow.attacker);
+        spawn_died(state, blow.victim);
     }
     report_hit(frame, blow, removed, victim_pos, died);
     removed

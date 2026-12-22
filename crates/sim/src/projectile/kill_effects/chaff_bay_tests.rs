@@ -503,7 +503,7 @@ fn r8_10_the_new_chaff_have_the_owners_effective_chaff_stats_and_no_barrier() {
         assert_eq!(unit.barrier_hp, Fx::ZERO);
         assert_eq!(
             state.stats_of(unit),
-            &effective_stats(UnitKind::Chaff, &[Tech::HardenedFrame])
+            effective_stats(UnitKind::Chaff, &[Tech::HardenedFrame])
         );
     }
 }

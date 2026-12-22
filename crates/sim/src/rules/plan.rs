@@ -1085,7 +1085,7 @@ mod tests {
     fn r8_24_an_earlier_entry_with_an_unknown_kind_has_no_box() {
         let state = open_duel(0);
         let mut unknown = sniper(1, point(400, 480));
-        unknown.kind = 15;
+        unknown.kind = 16;
         assert_eq!(
             check_placement(
                 &state,
@@ -1151,15 +1151,16 @@ mod tests {
     }
 
     #[test]
-    fn r8_22_step_1_a_kind_must_be_one_of_the_15() {
-        // Kind 14, the Seeders (cost 200), is the last one.
-        let last_kind = planned_pack(UnitKind::Seeder, 0, 1, point(100, 100));
-        assert_eq!(last_kind.kind, 14);
+    fn r8_22_step_1_a_kind_must_be_one_of_the_16_that_can_be_bought() {
+        // Kind 15, the Summoner (cost 300), is the last one; 16 is the
+        // Thrall, which no one buys (R21.12).
+        let last_kind = planned_pack(UnitKind::Summoner, 0, 1, point(100, 100));
+        assert_eq!(last_kind.kind, 15);
         assert_eq!(
-            validate_plan(&open_duel(200), Slot(0), &plan(&[last_kind], &[])),
+            validate_plan(&open_duel(300), Slot(0), &plan(&[last_kind], &[])),
             Ok(0)
         );
-        for number in [15, 16, 200, 255] {
+        for number in [16, 17, 200, 255] {
             let mut unknown = sniper(2, point(100, 200));
             unknown.kind = number;
             assert_eq!(
@@ -1634,7 +1635,7 @@ mod tests {
     #[test]
     fn r8_22_step_4_a_tech_for_an_unknown_kind_applies_to_nothing() {
         let state = duel_with_strikers(1_000);
-        for number in [15, 255] {
+        for number in [16, 255] {
             let tech = PlannedTech {
                 kind: number,
                 tech: Tech::ArmourBoost as u8,
@@ -1725,8 +1726,9 @@ mod tests {
                 );
             }
         }
-        // 55 pairs of a kind and a tech with levels (section 12.3).
-        assert_eq!(seen, 55);
+        // 58 pairs of a kind and a tech with levels (section 12.3): the
+        // Summoner adds three to the 55 of the first fifteen kinds.
+        assert_eq!(seen, 58);
     }
 
     #[test]
@@ -2272,7 +2274,7 @@ mod tests {
         let with_packs = |packs: &[PlannedPack]| plan(packs, &good.techs);
         let with_techs = |techs: &[PlannedTech]| plan(&good.packs, techs);
         let mut unknown_kind = good.packs[1];
-        unknown_kind.kind = 15;
+        unknown_kind.kind = 16;
         let mut wrong_owner = good.packs[1];
         wrong_owner.first_unit_id = UnitId(0x0100_001E);
         let mut on_the_strikers = good.packs[1];

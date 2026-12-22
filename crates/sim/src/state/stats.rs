@@ -23,7 +23,8 @@ pub fn techs_of_kind<'a>(
 
 /// R8.1, before the division into per-tick speeds: the row of `kind` in
 /// section 12.1 with `techs` applied in the order given, which is the order
-/// the player bought them. A tech named again is its next level: each
+/// the player bought them. For a Thrall `techs` are the player's techs for
+/// the Summoner (R21.13, [`UnitKind::tech_kind`]). A tech named again is its next level: each
 /// purchase makes the change of its level at its place in the order.
 /// Behaviour techs change nothing here. This is what the interface shows
 /// beside the base value.
@@ -64,6 +65,7 @@ fn apply_change(stats: &mut UnitStats, change: StatChange) {
             *value = value.scaled(by);
         }
         StatChange::Set(stat, to) => *stat_of(stats, stat) = to,
+        StatChange::Shoots(projectile) => stats.projectile = Some(projectile),
     }
 }
 
@@ -80,6 +82,7 @@ fn stat_of(stats: &mut UnitStats, stat: Stat) -> &mut Fx {
         Stat::SplashRadius => &mut stats.splash_radius,
         Stat::BarrierRadius => &mut stats.barrier_radius,
         Stat::BarrierHp => &mut stats.barrier_hp,
+        Stat::ProjectileSpeed => &mut stats.projectile_speed,
     }
 }
 

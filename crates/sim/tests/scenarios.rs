@@ -137,10 +137,11 @@ fn section_9_3_the_armies_add_up() {
     assert_eq!(FFA_5000_ARMY.iter().map(|(_, n)| n).sum::<u32>(), 625);
     // Section 9.3 lists the 13 kinds of the first milestone: every kind but
     // the Echo and the Seeder, which the armies of the benchmark do not field (section
-    // 17.11 keeps them as they are).
+    // 17.11 keeps them as they are), nor the Summoner (section 13.8).
+    let later = [UnitKind::Echo, UnitKind::Seeder, UnitKind::Summoner];
     let first_milestone: BTreeSet<UnitKind> = UnitKind::ALL
         .into_iter()
-        .filter(|kind| *kind != UnitKind::Echo && *kind != UnitKind::Seeder)
+        .filter(|kind| !later.contains(kind))
         .collect();
     let kinds: BTreeSet<UnitKind> = DUEL_2000_ARMY.iter().map(|(k, _)| *k).collect();
     assert_eq!(kinds, first_milestone);
@@ -172,7 +173,15 @@ fn section_9_3_duel_2000() {
     for (player, slot) in state.players.iter().zip(0u8..) {
         assert_eq!(player.slot, Slot(slot));
         assert_eq!(player.team, TeamId(slot));
-        for kind in UnitKind::ALL {
+        // The fifteen kinds the scenario was written with: it keeps them,
+        // so the Summoner's techs are not owned (section 13.8).
+        let summoner = UnitKind::Summoner as usize;
+        assert_eq!(
+            player.stats[summoner],
+            effective_stats(UnitKind::Summoner, &[])
+        );
+        assert_eq!(player.techs[summoner], tech_levels(&[]));
+        for kind in UnitKind::ALL.into_iter().take(15) {
             let techs = techs_for(kind);
             assert_eq!(
                 player.stats[kind as usize],
@@ -307,9 +316,10 @@ fn section_13_8_every_tech_is_owned_by_a_player_with_units_of_its_kind() {
             }
         }
     }
+    // A number section 12.3 keeps for a tech that is not built is no tech.
     let missing: Vec<Tech> = Tech::ALL
         .into_iter()
-        .filter(|tech| !in_use.contains(tech))
+        .filter(|tech| !tech.is_reserved() && !in_use.contains(tech))
         .collect();
     assert!(missing.is_empty(), "techs not in use: {missing:?}");
 }

@@ -35,6 +35,8 @@ pub use layouts::layout;
 pub use layouts::wall_layout;
 pub use packs::pack;
 pub use packs::packs;
+pub use packs::tier_of;
+pub use packs::unit_value_of;
 pub use roles::Role;
 pub use roles::counter;
 pub use roles::is_fast;
@@ -46,6 +48,9 @@ pub(crate) use tech_levels::changes_at_level;
 pub(crate) use techs::Stat;
 pub(crate) use techs::StatChange;
 pub use techs::Tech;
+#[cfg(test)]
+pub(crate) use techs::TechType;
+pub(crate) use techs::shot_with;
 pub(crate) use techs::tech_row;
 pub use techs::techs_for;
 pub use units::UnitStats;

@@ -170,7 +170,9 @@ fn section_16_9_rr8_4000() {
         for (player, slot) in state.players.iter().zip(lower_slot..) {
             assert_eq!(player.slot, Slot(slot), "{name}");
             assert_eq!(player.team, TeamId(slot), "{name}");
-            for kind in UnitKind::ALL {
+            // The fifteen kinds the scenario was written with (section
+            // 13.8): the Summoner's techs are not owned.
+            for kind in UnitKind::ALL.into_iter().take(15) {
                 let techs = techs_for(kind);
                 assert_eq!(player.stats[kind as usize], effective_stats(kind, techs));
                 assert_eq!(player.techs[kind as usize], tech_levels(techs));

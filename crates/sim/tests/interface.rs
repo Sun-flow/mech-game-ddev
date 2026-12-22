@@ -22,13 +22,22 @@ fn unit_kinds_are_numbered_in_the_order_of_section_12_1() {
         (UnitKind::Interceptor, 12),
         (UnitKind::Echo, 13),
         (UnitKind::Seeder, 14),
+        (UnitKind::Summoner, 15),
+        (UnitKind::Thrall, 16),
     ];
-    assert_eq!(UnitKind::COUNT, 15);
-    assert_eq!(table.len(), UnitKind::COUNT);
+    // Sixteen kinds can be bought; the Thrall is the spawned kind (R21.12).
+    assert_eq!(UnitKind::COUNT, 16);
+    assert_eq!(UnitKind::TOTAL, 17);
+    assert_eq!(table.len(), UnitKind::TOTAL);
     for (index, (kind, number)) in table.into_iter().enumerate() {
         assert_eq!(kind as u8, number, "{kind:?}");
-        assert_eq!(UnitKind::ALL[index], kind, "ALL[{index}]");
+        assert_eq!(UnitKind::EVERY[index], kind, "EVERY[{index}]");
+        if index < UnitKind::COUNT {
+            assert_eq!(UnitKind::ALL[index], kind, "ALL[{index}]");
+        }
     }
+    assert_eq!(UnitKind::from_number(15), Some(UnitKind::Summoner));
+    assert_eq!(UnitKind::from_number(16), None);
 }
 
 #[test]
@@ -74,13 +83,28 @@ fn techs_are_numbered_as_in_section_12_3() {
         (Tech::WideCanisters, 38),
         (Tech::LingeringGround, 39),
         (Tech::ChaffBay, 40),
+        (Tech::RangedSpawns, 48),
+        (Tech::SoulLink, 52),
     ];
-    assert_eq!(Tech::COUNT, 40);
-    assert_eq!(table.len(), Tech::COUNT);
-    for (index, (tech, number)) in table.into_iter().enumerate() {
+    // 42 techs; the numbers run to 52, and 41 to 47 and 49 to 51 are kept
+    // for techs that are not built yet (section 12.3).
+    assert_eq!(Tech::COUNT, 52);
+    assert_eq!(table.len(), 42);
+    for (tech, number) in table {
         assert_eq!(tech as u8, number, "{tech:?}");
-        assert_eq!(Tech::ALL[index], tech, "ALL[{index}]");
+        assert_eq!(
+            Tech::ALL[usize::from(number) - 1],
+            tech,
+            "ALL[{number} - 1]"
+        );
+        assert_eq!(Tech::from_number(number), Some(tech));
+        assert!(!tech.is_reserved(), "{tech:?}");
     }
+    let kept = Tech::ALL.iter().filter(|tech| tech.is_reserved());
+    assert_eq!(
+        kept.map(|tech| *tech as u8).collect::<Vec<_>>(),
+        [41, 42, 43, 44, 45, 46, 47, 49, 50, 51]
+    );
 }
 
 #[test]
@@ -102,10 +126,12 @@ fn unit_kinds_have_the_lower_case_names_of_section_12_1() {
         "interceptor",
         "echo",
         "seeder",
+        "summoner",
+        "thrall",
     ];
     assert_eq!(UnitKind::NAMES, names);
     assert_eq!(UnitKind::NAMES[UnitKind::Chaff as usize], "chaff");
-    for (kind, name) in UnitKind::ALL.iter().zip(names) {
+    for (kind, name) in UnitKind::EVERY.iter().zip(names) {
         assert_eq!(format!("{kind:?}").to_lowercase(), name);
     }
 }
@@ -154,6 +180,18 @@ fn techs_have_the_identifiers_of_section_12_3() {
         "wide_canisters",
         "lingering_ground",
         "chaff_bay",
+        "reserved_41",
+        "reserved_42",
+        "reserved_43",
+        "reserved_44",
+        "reserved_45",
+        "reserved_46",
+        "reserved_47",
+        "ranged_spawns",
+        "reserved_49",
+        "reserved_50",
+        "reserved_51",
+        "soul_link",
     ];
     assert_eq!(Tech::IDENTIFIERS, identifiers);
     assert_eq!(

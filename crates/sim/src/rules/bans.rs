@@ -88,7 +88,10 @@ mod tests {
 
     #[test]
     fn r8_29_an_unknown_kind_is_an_invalid_plan_at_its_entry() {
-        assert_eq!(validate_ban_list(&[15]), Err(ban_list_error(Some(0))));
+        // 15, the Summoner, is the last kind that can be banned; 16 is the
+        // Thrall, which no one buys (R21.12).
+        assert_eq!(validate_ban_list(&[15]), Ok(vec![UnitKind::Summoner]));
+        assert_eq!(validate_ban_list(&[16]), Err(ban_list_error(Some(0))));
         assert_eq!(validate_ban_list(&[0, 200]), Err(ban_list_error(Some(1))));
         assert_eq!(validate_ban_list(&[255, 255]), Err(ban_list_error(Some(0))));
     }

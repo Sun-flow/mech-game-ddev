@@ -57,6 +57,7 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
         delayed_blasts: Vec::new(),
         grounds: Vec::new(),
         fields: Vec::new(),
+        spawns: [0; Slot::COUNT],
         longest_battle_ticks: match_state.rules.longest_battle_ticks,
     };
     build_fields(&mut state);
@@ -66,28 +67,36 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
 /// The header's item for one player: the effective stats (R8.1) and the tech
 /// levels of each kind, from the techs the player owns for it; and, outside
 /// the header, the stats of each kind and level above 1 that the player's
-/// packs have (R17.7).
+/// packs have (R17.7). A Thrall's stats come from the techs for the
+/// Summoner, and it has a row for every level a Summoner of the player has
+/// (R21.13).
 fn battle_player(player: &PlayerState) -> BattlePlayer {
     let techs = UnitKind::ALL.map(|kind| techs_of_kind(&player.techs, kind));
-    let mut levels: Vec<(UnitKind, u8)> = player
-        .packs
-        .iter()
-        .map(|placed| (placed.kind, unit_level(placed)))
-        .filter(|&(_, level)| level > 1)
-        .collect();
+    // The techs whose changes make the stats of `kind`.
+    let techs_for = |kind: UnitKind| techs[kind.tech_kind() as usize].as_slice();
+    let mut levels: Vec<(UnitKind, u8)> = Vec::new();
+    for placed in &player.packs {
+        let level = unit_level(placed);
+        if level > 1 {
+            levels.push((placed.kind, level));
+            if placed.kind == UnitKind::Summoner {
+                levels.push((UnitKind::Thrall, level));
+            }
+        }
+    }
     levels.sort_by_key(|&(kind, level)| (kind as u8, level));
     levels.dedup();
     BattlePlayer {
         slot: player.slot,
         team: player.team,
-        stats: UnitKind::ALL.map(|kind| effective_stats(kind, &techs[kind as usize])),
+        stats: UnitKind::EVERY.map(|kind| effective_stats(kind, techs_for(kind))),
         techs: UnitKind::ALL.map(|kind| tech_levels(&techs[kind as usize])),
         levelled: levels
             .into_iter()
             .map(|(kind, level)| LevelledStats {
                 kind,
                 level,
-                stats: effective_stats_at_level(kind, &techs[kind as usize], level),
+                stats: effective_stats_at_level(kind, techs_for(kind), level),
             })
             .collect(),
     }
@@ -663,7 +672,7 @@ mod tests {
         for unit in &battle.units {
             assert_eq!(
                 battle.stats_of(unit),
-                &effective_stats(UnitKind::Sniper, &[Tech::HardenedFrame])
+                effective_stats(UnitKind::Sniper, &[Tech::HardenedFrame])
             );
         }
 

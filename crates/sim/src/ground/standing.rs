@@ -5,6 +5,7 @@ use crate::attack::{Blow, deal_damage, report_hit};
 use crate::data::rule_constants;
 use crate::num::{Fx, TeamId, UnitId};
 use crate::state::{BattleState, TickFrame};
+use crate::summon::spawn_died;
 
 /// What the grounds that lie and hold one unit do to it this tick: G of
 /// R17.19, read once for the whole of step 4.
@@ -149,9 +150,13 @@ fn burn(
     unit.damage_soaked = unit.damage_soaked.saturating_add(i64::from(removed.raw()));
     let died = unit.hp <= Fx::ZERO;
     unit.alive = !died;
+    let pos = unit.pos;
+    if died {
+        spawn_died(state, blow.victim);
+    }
     // A death still joins the list, for the victim's own Death Throes and
     // Expendable (R8.10); Scavenge needs an enemy's kill.
-    report_hit(frame, blow, removed, unit.pos, died);
+    report_hit(frame, blow, removed, pos, died);
 }
 
 #[cfg(test)]

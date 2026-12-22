@@ -6,7 +6,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use sim::data::{
-    Role, Tech, counter, is_fast, is_long_range, role, row_depth, techs_for, unit_stats,
+    ProjectileKind, Role, Tech, counter, is_fast, is_long_range, role, row_depth, techs_for,
+    unit_stats,
 };
 use sim::{Fx, UnitKind};
 
@@ -104,6 +105,15 @@ fn every_kind_has_the_role_and_row_depth_of_section_12_15() {
             seen.push(kind);
         }
     }
+    // Section 21.12 gives the Summoner the role Support; package 79 writes
+    // it into the table of section 12.15, and until then it stands in that
+    // role's row, having no range to stand by (P76.3).
+    assert!(!seen.contains(&UnitKind::Summoner), "package 79's row");
+    assert_eq!(role(UnitKind::Summoner), Role::Support);
+    for range in [0, 100, 500] {
+        assert_eq!(row_depth(UnitKind::Summoner, Fx::from_int(range)), 180);
+    }
+    seen.push(UnitKind::Summoner);
     seen.sort();
     assert_eq!(seen, UnitKind::ALL, "every kind has one role");
 }
@@ -163,7 +173,12 @@ fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
     // range is read.
     for kind in UnitKind::ALL {
         if !named.iter().any(|(ranged, _)| *ranged == kind) {
-            assert_eq!(unit_stats(kind).projectile, None, "{kind:?}");
+            // The Summoner's "projectile" is its summoning: it attacks
+            // nothing (R21.12).
+            let attack = unit_stats(kind).projectile;
+            let summons = attack == Some(ProjectileKind::Summon);
+            assert!(attack.is_none() || summons, "{kind:?}");
+            assert_eq!(summons, kind == UnitKind::Summoner);
             for range in [0, 100, 500] {
                 assert_eq!(
                     Some(row_depth(kind, Fx::from_int(range))),
@@ -178,14 +193,24 @@ fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
 #[test]
 fn every_number_of_the_counter_table_is_that_of_section_12_16() {
     let rows = table_rows(&section("### 12.16 The AI's counter table"));
-    assert_eq!(rows.len(), UnitKind::COUNT, "{rows:?}");
+    // The fifteen kinds the table was run with: package 79 runs it again
+    // with the Summoner (section 21.12), whose row and column are 0 until
+    // then, as the Thrall's, which has none, always are (R21.13).
+    const RUN: usize = 15;
+    assert_eq!(rows.len(), RUN, "{rows:?}");
+    for kind in UnitKind::EVERY {
+        for other in [UnitKind::Summoner, UnitKind::Thrall] {
+            assert_eq!(counter(kind, other), 0, "{kind:?} against {other:?}");
+            assert_eq!(counter(other, kind), 0, "{other:?} against {kind:?}");
+        }
+    }
     for (row, kind) in rows.iter().zip(UnitKind::ALL) {
         assert_eq!(
             kind_named(&row[0]),
             kind,
             "the rows are in the order of 12.1"
         );
-        assert_eq!(row.len(), UnitKind::COUNT + 1, "{row:?}");
+        assert_eq!(row.len(), RUN + 1, "{row:?}");
         for (cell, against) in row[1..].iter().zip(UnitKind::ALL) {
             let wanted: i8 = cell.trim_start_matches('+').parse().expect("a number");
             assert_eq!(

@@ -175,6 +175,19 @@ pub struct RuleConstants {
     /// Chaff Bay: the Chaff a Sentinel leaves at the maximum HP of its row
     /// of section 12.1: 5 (R8.10, A194).
     pub chaff_bay_count: u32,
+    /// Summoning: the ticks between two Thralls of a Summoner: 210
+    /// (R21.14).
+    pub summon_ticks: u16,
+    /// A Thrall's unit value, where a rule reads one: 15 (R21.13).
+    pub thrall_unit_value: u32,
+    /// A Thrall's tier, where a rule reads one: 1 (R21.13).
+    pub thrall_tier: u32,
+    /// The experience a Thrall's death gives, for each of its levels: 30
+    /// (R21.13, R17.8).
+    pub thrall_experience: u32,
+    /// Soul Link: the share of its maximum HP, armour and damage a spawn
+    /// gains for each other living spawn of its owner: 1/20 (R21.19).
+    pub soul_link_per_spawn: Ratio,
     /// The least damage of a hit after armour: 1 (R8.12, A127).
     pub least_damage: Fx,
     /// The experience a pack's units give in all at level 1, for each tier
@@ -267,6 +280,11 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     expendable_ticks: 90,
     expendable_rate_per_stack: ratio(3, 20),
     chaff_bay_count: 5,
+    summon_ticks: 210,
+    thrall_unit_value: 15,
+    thrall_tier: 1,
+    thrall_experience: 30,
+    soul_link_per_spawn: ratio(1, 20),
     least_damage: Fx::ONE,
     xp_given_per_tier: 360,
     xp_threshold_per_tier: 720,

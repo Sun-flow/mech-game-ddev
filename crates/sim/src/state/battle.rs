@@ -4,8 +4,8 @@
 //! of them must be added to the canonical bytes too; a test fails
 //! otherwise (HR9).
 
-use crate::data::{ProjectileKind, Tech, UnitKind, Wall, rule_constants};
-use crate::num::{Fx, PackId, ProjectileId, Rng, Slot, TeamId, UnitId, Vec2};
+use crate::data::{ProjectileKind, Tech, UnitKind, Wall, rule_constants, shot_with, unit_stats};
+use crate::num::{Fx, PackId, ProjectileId, Ratio, Rng, Slot, TeamId, UnitId, Vec2};
 
 /// Everything that determines the outcome of a battle (section 6.5). It is
 /// created by R8.14 ([`crate::state::create_battle`]) and then changed only by
@@ -44,6 +44,9 @@ pub struct BattleState {
     /// One distance field per team that has a player, in ascending team
     /// order (R8.2).
     pub fields: Vec<DistanceField>,
+    /// Per slot, the number of living spawns its player owns (R21.19). In
+    /// the digest it is the last field of the header, after `players`.
+    pub spawns: [u16; Slot::COUNT],
     /// The match's longest battle in ticks (R8.15, section 4.4). Not one of
     /// the fields of section 6.5: it is in no canonical bytes and no digest
     /// (A142).
@@ -57,9 +60,12 @@ pub struct BattlePlayer {
     pub slot: Slot,
     /// The player's team.
     pub team: TeamId,
-    /// The effective stats of each kind, in table order (R8.1).
-    pub stats: [EffectiveStats; UnitKind::COUNT],
-    /// The tech levels of each kind, in table order.
+    /// The effective stats of each of the 17 kinds, in table order (R8.1);
+    /// the Thrall's are its row with the player's techs for the Summoner
+    /// (R21.13).
+    pub stats: [EffectiveStats; UnitKind::TOTAL],
+    /// The tech levels of each of the 16 kinds that can be bought, in table
+    /// order. The Thrall has none.
     pub techs: [TechLevels; UnitKind::COUNT],
     /// The stats of the player's units above level 1 (R17.7), one row per
     /// kind and level the player fields, in ascending order of kind, then
@@ -232,6 +238,13 @@ pub struct Unit {
     /// Rockets it has shot down in this battle (R8.7, A186); 0 for a kind
     /// that is not an Interceptor.
     pub intercepts: u16,
+    /// Ticks until a Summoner summons its next Thrall (R21.14); 0 for a
+    /// kind that is not a Summoner.
+    pub summon_ticks: u16,
+    /// The Thralls a Summoner has summoned in this battle (R21.14).
+    pub summoned: u16,
+    /// Whether it is a copy made by Necromancy (R21.16, R21.19).
+    pub copied: bool,
 }
 
 impl Unit {
@@ -249,6 +262,12 @@ impl Unit {
         self.frozen_ticks > 0
     }
 
+    /// R21.19: whether the unit is a spawn: a Thrall, or a copy of any
+    /// kind. A unit spawned by Scavenge or by Chaff Bay is not one.
+    pub fn is_spawn(&self) -> bool {
+        self.kind == UnitKind::Thrall || self.copied
+    }
+
     /// R8.7 (A186): an Interceptor's chance to shoot down the next rocket
     /// it shoots at, in points of 100: 100 less 20 for each rocket it has
     /// shot down in this battle, never under 20. The rule and the unit card
@@ -263,7 +282,8 @@ impl Unit {
 
     /// R8.14: a unit at full strength, as a battle creates it: alive, at
     /// `pos` with `start_pos` and `anchor` there too, with the full HP and
-    /// the barrier HP of `stats`, at level 1, and zero in every other field.
+    /// the barrier HP of `stats`, at level 1, a Summoner's `summon_ticks` at
+    /// 210 (R21.14), and zero in every other field.
     pub fn at_full_strength(
         id: UnitId,
         owner: Slot,
@@ -307,6 +327,13 @@ impl Unit {
             frost_ticks: 0,
             frozen_ticks: 0,
             intercepts: 0,
+            summon_ticks: if kind.summons() {
+                rule_constants().summon_ticks
+            } else {
+                0
+            },
+            summoned: 0,
+            copied: false,
         }
     }
 }
@@ -445,6 +472,17 @@ pub(crate) fn teams_left(mut teams: impl Iterator<Item = TeamId>) -> TeamsLeft {
     }
 }
 
+/// R21.19: the maximum HP, the armour and the damage of `stats` with the
+/// link of a spawn that has `others` other living spawns beside it: each
+/// x (20 + others) / 20, one R6.10 ratio.
+fn link_stats(stats: &mut EffectiveStats, others: u32) {
+    let Ratio { n, d } = rule_constants().soul_link_per_spawn;
+    let with_link = |value: Fx| value.ratio(d + n * i64::from(others), d);
+    stats.max_hp = with_link(stats.max_hp);
+    stats.armour = with_link(stats.armour);
+    stats.damage = with_link(stats.damage);
+}
+
 impl BattlePlayer {
     /// R17.7: the player's effective stats of `kind` at `level`: the
     /// header's at level 1, and the row of `levelled` above it. A level
@@ -496,16 +534,52 @@ impl BattleState {
     }
 
     /// The effective stats of `unit`: those of its owner for its kind, at
-    /// the unit's level (R17.7). A level the owner has no row for reads as
-    /// level 1; a battle made by R8.14 has a row for every level it fields.
-    pub fn stats_of(&self, unit: &Unit) -> &EffectiveStats {
+    /// the unit's level (R17.7), and for a spawn whose owner has Soul Link
+    /// its maximum HP, armour and damage with the link's share (R21.19).
+    /// A level the owner has no row for reads as level 1; a battle made by
+    /// R8.14 has a row for every level it fields. Every rule reads a unit's
+    /// stats here.
+    pub fn stats_of(&self, unit: &Unit) -> EffectiveStats {
         // Every unit's owner is a player of its battle: R8.14 creates units
         // only from the players' packs, and a spawned unit has the owner of
         // the unit that spawned it (R8.10).
         let owner = self
             .player(unit.owner)
             .expect("the owner of a unit is a player of the battle");
-        owner.stats_at(unit.kind, unit.level)
+        let mut stats = *owner.stats_at(unit.kind, unit.level);
+        if let Some(others) = self.soul_link_of(unit) {
+            link_stats(&mut stats, others);
+        }
+        stats
+    }
+
+    /// R21.19: n for `unit`, the number of its owner's other living spawns,
+    /// when the unit is a spawn whose owner has Soul Link; `None` for every
+    /// other unit. The link adds n twentieths; the unit card shows it.
+    pub fn soul_link_of(&self, unit: &Unit) -> Option<u32> {
+        if !unit.is_spawn() || !self.has_tech(unit.owner, UnitKind::Summoner, Tech::SoulLink) {
+            return None;
+        }
+        let living = self.spawns.get(usize::from(unit.owner.0)).copied();
+        // The count holds the unit itself while it lives.
+        let own = u16::from(unit.alive);
+        Some(u32::from(living.unwrap_or(0).saturating_sub(own)))
+    }
+
+    /// Section 8.1: the projectile `unit` attacks with, `None` for a melee
+    /// unit: its kind's of section 12.1, and a bullet for a Thrall whose
+    /// owner has Ranged Spawns (R21.15).
+    pub fn projectile_of(&self, unit: &Unit) -> Option<ProjectileKind> {
+        let of_its_row = unit_stats(unit.kind).projectile;
+        if unit.kind != UnitKind::Thrall {
+            return of_its_row;
+        }
+        let tech = Tech::RangedSpawns;
+        if self.has_tech(unit.owner, unit.kind.tech_kind(), tech) {
+            shot_with(tech, unit.kind).or(of_its_row)
+        } else {
+            of_its_row
+        }
     }
 
     /// The largest radius any unit of the battle can have: that of the
@@ -529,10 +603,12 @@ impl BattleState {
         )
     }
 
-    /// Whether the player in `slot` owns `tech` for `kind`.
+    /// Whether the player in `slot` owns `tech` for `kind`. Nobody owns a
+    /// tech for the Thrall (R21.13).
     pub(crate) fn has_tech(&self, slot: Slot, kind: UnitKind, tech: Tech) -> bool {
         self.player(slot)
-            .is_some_and(|player| player.techs[kind as usize].has(tech))
+            .and_then(|player| player.techs.get(kind as usize))
+            .is_some_and(|levels| levels.has(tech))
     }
 
     /// Whether `unit`'s owner has `tech` for the unit's own kind: the

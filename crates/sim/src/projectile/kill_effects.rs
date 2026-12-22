@@ -2,7 +2,7 @@
 
 use crate::attack::{Area, Blow, deal_damage, hit_enemies_around};
 use crate::data::{
-    Tech, UnitKind, chaff_bay_offset, pack, rule_constants, scavenge_offsets, unit_stats,
+    Tech, UnitKind, chaff_bay_offset, rule_constants, scavenge_offsets, tier_of, unit_stats,
 };
 use crate::num::{Fx, UnitId, Vec2};
 use crate::state::{
@@ -164,7 +164,7 @@ fn scavenge(
     else {
         return;
     };
-    for &offset in scavenge_offsets(pack(victim.kind).tier) {
+    for &offset in scavenge_offsets(tier_of(victim.kind)) {
         if !spawn_chaff(state, frame, lookup, &killer, victim.pos + offset, &stats) {
             return;
         }
@@ -185,9 +185,10 @@ fn chaff_bay(state: &mut BattleState, frame: &mut TickFrame, victim: &Unit, look
     // The owner's effective Chaff stats; a spawned Chaff has level 1,
     // whatever the Sentinel's (R17.7).
     let stats = *owner.stats_at(UnitKind::Chaff, 1);
-    // The Sentinel's own maximum HP, with its owner's techs and its level,
-    // against the HP of its kind's row: raw values, the remainder dropped.
-    let max_hp = i64::from(owner.stats_at(victim.kind, victim.level).max_hp.raw());
+    // The Sentinel's own maximum HP, with its owner's techs and its level
+    // (and a copy's Soul Link, R21.19), against the HP of its kind's row:
+    // raw values, the remainder dropped.
+    let max_hp = i64::from(state.stats_of(victim).max_hp.raw());
     let row_hp = i64::from(unit_stats(UnitKind::Sentinel).hp.raw());
     let count = max_hp * i64::from(rule_constants().chaff_bay_count) / row_hp;
     // A count beyond `u32` is far beyond any HP an `Fx` holds.
@@ -716,6 +717,9 @@ mod tests {
             frost_ticks: 0,
             frozen_ticks: 0,
             intercepts: 0,
+            summon_ticks: 0,
+            summoned: 0,
+            copied: false,
         };
         assert_eq!(of(&state, SPAWN_1), chaff_at(SPAWN_1, point(510, 500)));
         assert_eq!(of(&state, SPAWN_2), chaff_at(SPAWN_2, point(490, 500)));

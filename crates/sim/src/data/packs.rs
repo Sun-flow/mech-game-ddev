@@ -1,10 +1,10 @@
 //! The pack table (SPECS.md section 12.2).
 
-use super::UnitKind;
+use super::{UnitKind, rule_constants};
 use crate::num::Fx;
 
 /// One row of the pack table of section 12.2. There is one pack per kind
-/// (domain rule 3). The derived columns are stored as the table gives them; a
+/// that can be bought (domain rule 3); the Thrall, a spawned kind, has none. The derived columns are stored as the table gives them; a
 /// test checks them against their formulas (section 12.14).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PackRow {
@@ -54,12 +54,36 @@ impl PackRow {
     }
 }
 
-/// The pack of `kind`.
+/// The pack of `kind`, a kind that can be bought. The Thrall has no pack
+/// (R21.13): a rule that reads a tier or a unit value for a unit of any
+/// kind asks [`tier_of`] or [`unit_value_of`], and nothing asks here for a
+/// Thrall, which would be given the first row.
 pub fn pack(kind: UnitKind) -> &'static PackRow {
     PACKS
         .iter()
         .find(|row| row.kind == kind)
         .unwrap_or(&PACKS[0])
+}
+
+/// The tier a rule reads for a unit of `kind`: its pack's (section 12.2),
+/// and 1 for a Thrall (R21.13). Scavenge counts its Chaff by it (R8.10).
+pub fn tier_of(kind: UnitKind) -> u32 {
+    if kind.is_spawned_kind() {
+        rule_constants().thrall_tier
+    } else {
+        pack(kind).tier
+    }
+}
+
+/// The unit value a rule reads for a unit of `kind`: its pack's (section
+/// 12.2), and 15 for a Thrall (R21.13). The round result and a
+/// free-for-all's points sum it (R8.16, R16.3).
+pub fn unit_value_of(kind: UnitKind) -> u32 {
+    if kind.is_spawned_kind() {
+        rule_constants().thrall_unit_value
+    } else {
+        pack(kind).unit_value
+    }
 }
 
 /// Every pack in the order of the table of section 12.2 (Chaff first), which
@@ -251,6 +275,18 @@ static PACKS: [PackRow; UnitKind::COUNT] = [
         width: Fx::from_decimal(675, 10),
         height: Fx::from_decimal(300, 10),
     },
+    PackRow {
+        kind: UnitKind::Summoner,
+        rows: 1,
+        columns: 1,
+        size: 1,
+        cost: 300,
+        tier: 3,
+        unit_value: 300,
+        spacing: Fx::from_decimal(375, 10),
+        width: Fx::from_decimal(300, 10),
+        height: Fx::from_decimal(300, 10),
+    },
 ];
 
 #[cfg(test)]
@@ -274,7 +310,7 @@ mod tests {
     }
 
     #[rustfmt::skip]
-    fn section_12_2() -> [Expected; 15] {
+    fn section_12_2() -> [Expected; 16] {
         let row = |kind, rows, columns, size, cost, tier, unit_value, spacing_tenths, width_tenths, height_tenths| Expected {
             kind, rows, columns, size, cost, tier, unit_value, spacing_tenths, width_tenths, height_tenths,
         };
@@ -294,6 +330,7 @@ mod tests {
             row(UnitKind::Seeder, 1, 2, 2, 200, 2, 100, 300, 540, 240),
             row(UnitKind::Artillery, 1, 2, 2, 300, 3, 150, 375, 675, 300),
             row(UnitKind::Shield, 1, 2, 2, 300, 3, 150, 375, 675, 300),
+            row(UnitKind::Summoner, 1, 1, 1, 300, 3, 300, 375, 300, 300),
         ]
     }
 

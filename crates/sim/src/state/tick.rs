@@ -7,7 +7,7 @@ use super::{BattleEvent, BattleState, TeamsLeft, UniformGrid};
 use crate::data::rule_constants;
 use crate::field::rebuild_field;
 use crate::num::UnitId;
-use crate::{attack, movement, projectile};
+use crate::{attack, movement, projectile, summon};
 
 /// Whether the battle goes on after a tick.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -170,6 +170,8 @@ pub fn step_with(
     after(TickPart::Projectiles);
     // 8. Kill effects.
     projectile::process_kill_effects(state, frame);
+    // At the end of step 8, after every kill effect (R21.14).
+    summon::summon_thralls(state, frame);
     after(TickPart::KillEffects);
 
     // 9. End.

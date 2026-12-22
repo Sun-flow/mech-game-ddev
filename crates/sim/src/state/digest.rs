@@ -37,6 +37,7 @@ pub fn write_state_bytes(state: &BattleState, out: &mut Vec<u8>) {
         delayed_blasts,
         grounds,
         fields,
+        spawns,
         // Not a field of section 6.5: it comes from the lobby settings and
         // is in no digest (A142).
         longest_battle_ticks: _,
@@ -56,6 +57,10 @@ pub fn write_state_bytes(state: &BattleState, out: &mut Vec<u8>) {
     put_fx(out, *arena_height);
     put_list(out, walls, write_wall_bytes);
     put_list(out, players, write_player_bytes);
+    // The last field of the header (R21.19).
+    for count in spawns {
+        put_u16(out, *count);
+    }
 
     put_list(out, units, write_unit_bytes);
     put_list(out, projectiles, write_projectile_bytes);
@@ -102,6 +107,9 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         frost_ticks,
         frozen_ticks,
         intercepts,
+        summon_ticks,
+        summoned,
+        copied,
     } = unit;
     put_u32(out, id.0);
     out.push(owner.0);
@@ -136,6 +144,9 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     put_u16(out, *frost_ticks);
     put_u16(out, *frozen_ticks);
     put_u16(out, *intercepts);
+    put_u16(out, *summon_ticks);
+    put_u16(out, *summoned);
+    out.push(u8::from(*copied));
 }
 
 /// Appends the canonical bytes of one projectile to `out`, as
@@ -233,9 +244,9 @@ fn write_wall_bytes(wall: &Wall, out: &mut Vec<u8>) {
     put_fx(out, *half_height);
 }
 
-/// A player of the header: slot, team, the effective stats of each of the 15
-/// kinds, then the tech levels of each of the 15 kinds: one byte per tech of
-/// section 12.3 in table order. Each group has a size the rules fix, so none
+/// A player of the header: slot, team, the effective stats of each of the 17
+/// kinds, then the tech levels of each of the 16 kinds that can be bought:
+/// one byte per tech number of section 12.3, 1 to 52. Each group has a size the rules fix, so none
 /// has a count.
 fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
     let BattlePlayer {
@@ -386,6 +397,9 @@ mod tests {
             frost_ticks: 0x2F30,
             frozen_ticks: 0x3132,
             intercepts: 0x3334,
+            summon_ticks: 0x3536,
+            summoned: 0x3738,
+            copied: true,
         }
     }
 
@@ -429,6 +443,9 @@ mod tests {
         b.extend([0x30, 0x2F]); // 31 frost_ticks, u16
         b.extend([0x32, 0x31]); // 32 frozen_ticks, u16
         b.extend([0x34, 0x33]); // 33 intercepts, u16
+        b.extend([0x36, 0x35]); // 34 summon_ticks, u16
+        b.extend([0x38, 0x37]); // 35 summoned, u16
+        b.push(1); // 36 copied, u8
         b
     }
 
@@ -582,6 +599,7 @@ mod tests {
         state.spawn_count = [10, 11, 12, 13, 14, 15, 16, 0x1718_191A];
         state.arena_width = Fx::from_int(960);
         state.arena_height = Fx::from_int(1_680);
+        state.spawns = [0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2829];
         state
     }
 
@@ -602,6 +620,10 @@ mod tests {
         b.extend([0x00, 0x00, 0x90, 0x06]); //   arena_height 1,680 = 0x0690 whole
         b.extend([0, 0, 0, 0]); // 6 walls: count 0
         b.extend([0, 0, 0, 0]); // 7 players: count 0
+        for n in 0x21u8..0x28 {
+            b.extend([n, 0]); // 8 spawns: eight u16, no count
+        }
+        b.extend([0x29, 0x28]);
         b.extend([0, 0, 0, 0]); // units: count 0
         b.extend([0, 0, 0, 0]); // projectiles: count 0
         b.extend([0, 0, 0, 0]); // delayed blasts: count 0
@@ -613,8 +635,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        // 110 with no damagers, and 4 for each of the two.
-        assert_eq!(bytes.len(), 110 + 2 * 4);
+        // 115 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 115 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -694,7 +716,7 @@ mod tests {
     #[test]
     fn r6_26_the_header_follows_the_text_and_empty_lists_are_a_zero_count() {
         let bytes = bytes_of(&bare_state());
-        assert_eq!(bytes.len(), 119);
+        assert_eq!(bytes.len(), 135);
         assert_eq!(bytes, bare_state_bytes());
     }
 
@@ -735,7 +757,7 @@ mod tests {
     }
 
     #[test]
-    fn r6_26_a_player_is_slot_team_180_stats_and_15_times_40_tech_levels() {
+    fn r6_26_a_player_is_slot_team_204_stats_and_16_times_52_tech_levels() {
         let mut state = bare_state();
         let mut p = player(4, 5);
         // Give every stat and every tech level of every kind a value of its
@@ -765,18 +787,19 @@ mod tests {
         state.players = vec![p];
 
         let mut players = vec![1, 0, 0, 0, 4, 5];
-        for kind in 0i32..15 {
+        for kind in 0i32..17 {
             for n in 1..=12 {
                 players.extend((kind * 100 + n).to_le_bytes());
             }
         }
-        // One byte per tech, in table order, kind after kind; no count.
-        for kind in 0u8..15 {
-            for tech in 0u8..40 {
+        // One byte per tech number, in order, kind that can be bought after
+        // kind; no count. The Thrall has no levels of its own (R21.13).
+        for kind in 0u8..16 {
+            for tech in 0u8..52 {
                 players.push(level_of(kind, tech));
             }
         }
-        assert_eq!(players.len(), 4 + 2 + 15 * 12 * 4 + 15 * 40);
+        assert_eq!(players.len(), 4 + 2 + 17 * 12 * 4 + 16 * 52);
 
         let mut expected = bare_state_bytes();
         let at = 11 + 4 + 32 + 4 + 32 + 8 + 4;
@@ -874,29 +897,30 @@ mod tests {
             state
         };
         let bytes = bytes_of(&state);
-        // 119 for the bare state, two players, two units, one projectile, one
+        // 135 for the bare state, two players, two units, one projectile, one
         // delayed blast, one ground and two fields of 96 x 168 cells.
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            119 + 2 * 1_322 + 2 * 110 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
+            135 + 2 * 1_650 + 2 * 115 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
         );
-        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_322 + 4;
-        assert_eq!(bytes[units_at..units_at + 110], unit_bytes(&state.units[0]));
+        // The eight `spawns` stand between the players and the units.
+        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_650 + 16 + 4;
+        assert_eq!(bytes[units_at..units_at + 115], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 110..units_at + 220],
+            bytes[units_at + 115..units_at + 230],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 224..units_at + 224 + 56],
+            bytes[units_at + 234..units_at + 234 + 56],
             projectile_bytes(&state.projectiles[0])
         );
         assert_eq!(
-            bytes[units_at + 284..units_at + 284 + 24],
+            bytes[units_at + 294..units_at + 294 + 24],
             blast_bytes(&state.delayed_blasts[0])
         );
         assert_eq!(
-            bytes[units_at + 312..units_at + 312 + 23],
+            bytes[units_at + 322..units_at + 322 + 23],
             ground_bytes(&state.grounds[0])
         );
     }
@@ -909,7 +933,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 34] = [
+        let changes: [fn(&mut Unit); 37] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -944,6 +968,9 @@ mod tests {
             |u| u.frost_ticks += 1,
             |u| u.frozen_ticks += 1,
             |u| u.intercepts += 1,
+            |u| u.summon_ticks += 1,
+            |u| u.summoned += 1,
+            |u| u.copied = !u.copied,
         ];
         let mut seen = vec![base.clone()];
         for change in changes {
@@ -1069,7 +1096,7 @@ mod tests {
             });
             state
         };
-        let changes: [fn(&mut BattleState); 30] = [
+        let changes: [fn(&mut BattleState); 34] = [
             |s| s.tick += 1,
             |s| s.rng.s[0] += 1,
             |s| s.rng.s[3] -= 1,
@@ -1086,10 +1113,14 @@ mod tests {
             |s| s.players[0].slot.0 += 1,
             |s| s.players[0].team.0 += 1,
             |s| s.players[0].stats[0].max_hp += Fx::from_raw(1),
-            |s| s.players[0].stats[14].barrier_hp += Fx::from_raw(1),
+            |s| s.players[0].stats[16].barrier_hp += Fx::from_raw(1),
             |s| s.players[0].techs[0].0[0] += 1,
-            |s| s.players[0].techs[14].0[38] += 1,
+            |s| s.players[0].techs[15].0[51] += 1,
+            |s| s.spawns[0] += 1,
+            |s| s.spawns[7] += 1,
             |s| s.units[0].kills += 1,
+            |s| s.units[0].summon_ticks += 1,
+            |s| s.units[0].copied = false,
             |s| s.units.clear(),
             |s| s.projectiles[0].damage += Fx::from_raw(1),
             |s| s.delayed_blasts[0].ticks_left -= 1,
@@ -1147,9 +1178,9 @@ mod tests {
         let mut state = bare_state();
         state.players.push(player(0, 0));
         let base = bytes_of(&state);
-        // The levels follow the 15 x 12 stats: one byte per tech of section
-        // 12.3 in table order, kind after kind, and the level is the byte.
-        let levels_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 + 15 * 12 * 4;
+        // The levels follow the 17 x 12 stats: one byte per tech number of
+        // section 12.3 in order, kind after kind, and the level is the byte.
+        let levels_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 + 17 * 12 * 4;
         for kind in UnitKind::ALL {
             for tech in Tech::ALL {
                 for level in [1, 2, 3] {

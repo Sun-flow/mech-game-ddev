@@ -15,6 +15,29 @@ pub(super) fn point(x: i32, y: i32) -> Vec2 {
     }
 }
 
+/// The fifteen kinds the scenarios written before the Summoner hold
+/// (section 13.8): `walls-N`, `ffa-8` and `ffa4-1` field each of these and
+/// no Summoner, and the players of the benchmark scenarios own the techs of
+/// these and none of the Summoner's (section 21.12), so each still ends as
+/// it did. The Summoner's scenarios name it themselves.
+pub(super) const FIFTEEN_KINDS: [UnitKind; 15] = [
+    UnitKind::Striker,
+    UnitKind::Sentinel,
+    UnitKind::Ranger,
+    UnitKind::Scout,
+    UnitKind::Bruiser,
+    UnitKind::Artillery,
+    UnitKind::Chaff,
+    UnitKind::Sniper,
+    UnitKind::Skirmisher,
+    UnitKind::Dragoon,
+    UnitKind::Berserker,
+    UnitKind::Shield,
+    UnitKind::Interceptor,
+    UnitKind::Echo,
+    UnitKind::Seeder,
+];
+
 /// Gives the player in `slot` every tech of `kind`, in the order of section
 /// 12.3.
 pub(super) fn own_every_tech_of(state: &mut MatchState, slot: Slot, kind: UnitKind) {
