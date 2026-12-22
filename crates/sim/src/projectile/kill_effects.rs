@@ -723,6 +723,9 @@ mod tests {
             haste_ticks: 0,
             bulk_used: false,
             bulk_ticks: 0,
+            attacked: false,
+            shield_hp: Fx::ZERO,
+            unhit_ticks: 0,
         };
         assert_eq!(of(&state, SPAWN_1), chaff_at(SPAWN_1, point(510, 500)));
         assert_eq!(of(&state, SPAWN_2), chaff_at(SPAWN_2, point(490, 500)));
