@@ -43,7 +43,8 @@ pub enum DraftEdit {
         /// The packs.
         packs: Vec<PackId>,
     },
-    /// Sells each pack bought this round and refunds its full cost. The
+    /// Sells each pack bought this round and refunds what the plan paid for
+    /// it; a drop cannot be refunded (R20.14) and is left alone. The
     /// counter values it used are not given out again. The player keeps
     /// every tech, also when a pack sold was the last of its kind (Q151).
     /// One sale is one step of the undo history, however many packs it
@@ -134,7 +135,8 @@ pub enum EditRefusal {
     /// The kind is banned in this match (R8.29); it is absent from the shop.
     KindBanned,
     /// "No room in the deploy zone" (R8.25): there is no spot in the deploy
-    /// zone at which a pack of the kind bought would be validly placed.
+    /// zone at which a pack of the kind bought would be validly placed, or
+    /// one that a card or Bulk Order drops with the edit (R20.14, R20.17).
     NoRoom,
     /// A move or rotation is not valid (R8.24): a pack would overlap another
     /// pack or a wall's blocked rectangle, or, for a move, leave the deploy
@@ -158,9 +160,8 @@ pub enum EditRefusal {
     NothingToSell,
     /// R20.8, R20.10 step 0a: the card cannot be taken: the round has no
     /// offer or no such card, a player may not take it, or its choice is
-    /// not one it accepts. Also what a plan's `drops`, `moves`, `sells` or
-    /// `beacon` is refused with, which no edit fills until packages 66 and
-    /// 69 build theirs.
+    /// not one it accepts. Also what a plan's `moves`, `sells` or `beacon` is
+    /// refused with, which no edit fills until package 69 builds theirs.
     Card,
     /// R20.8: the draft holds a skip already, so there is no card to drop.
     NoCardTaken,

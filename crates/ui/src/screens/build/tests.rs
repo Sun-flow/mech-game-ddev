@@ -99,6 +99,7 @@ fn match_state() -> MatchState {
         }],
         next_unit_counter: 7,
         cards: Vec::new(),
+        bulk_count: 0,
     };
     let halcyon = PlayerState {
         slot: Slot(1),
@@ -116,6 +117,7 @@ fn match_state() -> MatchState {
         }],
         next_unit_counter: 9,
         cards: Vec::new(),
+        bulk_count: 0,
     };
     MatchState {
         layout: LayoutId::Duel,

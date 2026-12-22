@@ -8,6 +8,7 @@
 //! text table (section 5.5). The names in this folder are the fixed ones of
 //! logs and files (section 13.2).
 
+pub(crate) mod card_economy;
 mod cards;
 mod categories;
 mod chaff_bay;

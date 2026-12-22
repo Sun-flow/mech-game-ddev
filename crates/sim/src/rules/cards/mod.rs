@@ -19,8 +19,8 @@
 //! | [`prices`] | What a pack, a tech and a level cost a player (R20.16) | 66 |
 //!
 //! Every category file has the same three functions, which this file calls
-//! for a card of that category and which do nothing until their package
-//! fills them in:
+//! for a card of that category and which do nothing where the category's
+//! package is not built yet or its cards need nothing:
 //!
 //! - `can_take`: what the card needs of a player, gold aside (R20.3);
 //! - `accepts`: whether the choice a plan names is one the card accepts
@@ -40,14 +40,20 @@ pub(super) mod veterancy;
 
 pub use deployment::packs_per_round;
 pub use deployment::sells_per_round;
+pub use drops::GivenDrop;
+pub use drops::drops_given;
+pub use economy::grant_card_gold;
 pub use offer::deal_offer;
 pub use offer::draw_offer;
 pub use offer::has_offer;
 pub use offer::open_kinds;
 pub use offer::pool;
+pub use prices::drop_paid;
 pub use prices::level_price;
+pub use prices::next_tech_price;
 pub use prices::pack_price;
 pub use prices::techs_price;
+pub use veterancy::tech_applies_for;
 
 use super::plan::{PlanError, PlanFault, RoundPlan};
 use super::{MatchState, PlayerState};

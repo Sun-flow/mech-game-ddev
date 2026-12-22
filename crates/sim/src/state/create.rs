@@ -90,6 +90,7 @@ fn battle_player(player: &PlayerState) -> BattlePlayer {
                 stats: effective_stats_at_level(kind, &techs[kind as usize], level),
             })
             .collect(),
+        salvage: 0,
     }
 }
 
@@ -185,6 +186,7 @@ mod tests {
             techs,
             next_unit_counter: 1,
             cards: Vec::new(),
+            bulk_count: 0,
         }
     }
 

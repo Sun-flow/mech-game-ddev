@@ -25,7 +25,7 @@ use super::game::{Match, MatchPhase, Player, note_who_went_out};
 use super::outcome::match_end;
 use super::placings::OutHow;
 use super::points;
-use super::round_boards::{create_round_battle, seed_for_next_offer};
+use super::round_boards::{create_round_battle, give_gold_of_cards, seed_for_next_offer};
 use super::round_robin::counted_units;
 use super::statistics;
 use crate::constants::FLOW_CONSTANTS;
@@ -286,8 +286,8 @@ fn unchanged_lp(state: &MatchState) -> Vec<LpChange> {
 }
 
 /// A round counts (R7.12): its statistics are kept, its result is applied
-/// as life points (R8.16) or points (R16.3), and the match may be decided
-/// by it (R8.30, R16.3). `boards` are the round's battles, all over, and
+/// as life points (R8.16) or points (R16.3), the players' cards give their
+/// gold (R20.11), and the match may be decided by it (R8.30, R16.3). `boards` are the round's battles, all over, and
 /// `ended` its Result screen, which shows what changed. Answers how the
 /// match was decided, if it was.
 ///
@@ -321,6 +321,14 @@ fn count_round(
             apply_round_result(state, &end.result);
         }
     }
+    // R20.11: after the life points of every board, "a player who is out
+    // receives none of it".
+    give_gold_of_cards(
+        state,
+        boards
+            .iter()
+            .filter_map(|board| Some(((board.pair, &board.battle), &board.end.as_ref()?.result))),
+    );
     // R16.11: who went out on life points after this round.
     note_who_went_out(state, players, OutHow::LifePoints);
     for change in &mut ended.lp {

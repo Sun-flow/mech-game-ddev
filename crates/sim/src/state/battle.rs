@@ -67,6 +67,10 @@ pub struct BattlePlayer {
     /// stats at level 1: the rows follow from the match's inputs as `stats`
     /// does, and are in no canonical bytes and no digest.
     pub levelled: Vec<LevelledStats>,
+    /// R20.11, for Salvage Rights: the summed unit values of the enemy
+    /// units the player's units have killed in this battle (R8.12); 0 at
+    /// the start.
+    pub salvage: u32,
 }
 
 /// R17.7: the effective stats of one kind at one level above 1, for one

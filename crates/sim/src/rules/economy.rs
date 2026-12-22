@@ -1,5 +1,6 @@
 //! Gold, tech cost and army value (SPECS.md rules R8.20, R8.22 and R8.26).
 
+use super::cards::economy::round_start_gold;
 use super::{MatchState, OwnedTech, PlayerState};
 use crate::data::{pack, rule_constants};
 
@@ -16,12 +17,20 @@ pub(crate) fn round_gold(round: u32) -> u32 {
 /// (domain rule 12). The offer of the round before is gone; the new round's
 /// is dealt by [`deal_offer`](super::deal_offer), which needs the seeds
 /// `protocol` makes (R20.4).
+///
+/// R20.11: after that grant, the player's cards give theirs; "a player who
+/// is out receives none of it".
 pub fn begin_round(state: &mut MatchState) {
     state.offer = None;
     state.round = state.round.saturating_add(1);
     let granted = state.rules.gold_per_round.saturating_mul(state.round);
     for player in &mut state.players {
-        player.gold = player.gold.saturating_add(granted);
+        let kept = player.gold;
+        player.gold = kept.saturating_add(granted);
+        if !player.out {
+            let from_cards = round_start_gold(player, state.round, kept);
+            player.gold = player.gold.saturating_add(from_cards);
+        }
     }
 }
 

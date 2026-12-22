@@ -1,7 +1,9 @@
 //! The match state (SPECS.md rule R8.17).
 
 use super::cards::{HeldCard, Offer};
-use crate::data::{self, LayoutId, SeatRow, Tech, UnitKind, WallLayoutId, pack, rule_constants};
+use crate::data::{
+    self, Card, LayoutId, SeatRow, Tech, UnitKind, WallLayoutId, pack, rule_constants,
+};
 use crate::num::{PackId, Slot, TeamId, UnitId, Vec2};
 
 /// R6.19: the counter of the first unit a player buys in a match.
@@ -107,6 +109,9 @@ pub struct PlayerState {
     pub next_unit_counter: u32,
     /// The cards held, in the order taken (R20.7).
     pub cards: Vec<HeldCard>,
+    /// R20.17: the tier 1 packs bought since Bulk Order was taken, those of
+    /// the plan that takes it included; 0 without the card.
+    pub bulk_count: u32,
 }
 
 /// A pack a player has placed (R8.17). It takes part in every later battle
@@ -147,6 +152,32 @@ impl PlayerState {
     pub fn placed_pack(&self, first_unit_id: UnitId) -> Option<&PlacedPack> {
         self.pack_index(first_unit_id)
             .and_then(|index| self.packs.get(index))
+    }
+
+    /// R20.7: whether the player holds `card`, whatever its kind.
+    pub fn holds(&self, card: Card) -> bool {
+        self.cards.iter().any(|held| held.card == card)
+    }
+
+    /// R20.7: whether the player holds `card` with `kind`: a template drawn
+    /// with it, or a card it was chosen for.
+    pub fn holds_for(&self, card: Card, kind: UnitKind) -> bool {
+        self.cards
+            .iter()
+            .any(|held| held.card == card && held.kind == Some(kind))
+    }
+
+    /// R8.1, R8.22 step 4: how many techs and tech levels the player owns
+    /// for `kind`.
+    pub fn techs_owned_for(&self, kind: UnitKind) -> usize {
+        self.techs.iter().filter(|owned| owned.kind == kind).count()
+    }
+
+    /// R8.1: the level at which the player owns `tech` for `kind`: how
+    /// often it stands among the techs; 0 when it is not owned.
+    pub fn tech_level_of(&self, kind: UnitKind, tech: Tech) -> usize {
+        let wanted = OwnedTech { kind, tech };
+        self.techs.iter().filter(|&&owned| owned == wanted).count()
     }
 }
 
@@ -249,6 +280,7 @@ fn starting_player(seat: &SeatRow, rules: &MatchRules) -> PlayerState {
         techs: Vec::new(),
         next_unit_counter: FIRST_UNIT_COUNTER,
         cards: Vec::new(),
+        bulk_count: 0,
     }
 }
 
@@ -311,6 +343,7 @@ pub(super) mod test_support {
             techs: Vec::new(),
             next_unit_counter: 1,
             cards: Vec::new(),
+            bulk_count: 0,
         }
     }
 

@@ -142,6 +142,7 @@ pub(crate) fn player(slot: u8, team: u8) -> BattlePlayer {
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
         techs: UnitKind::ALL.map(|_| tech_levels(&[])),
         levelled: Vec::new(),
+        salvage: 0,
     }
 }
 
@@ -167,6 +168,7 @@ pub(crate) fn bare_player(slot: u8, team: u8) -> BattlePlayer {
         stats: [no_stats; UnitKind::COUNT],
         techs: [TechLevels::NONE; UnitKind::COUNT],
         levelled: Vec::new(),
+        salvage: 0,
     }
 }
 

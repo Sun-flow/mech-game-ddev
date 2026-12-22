@@ -8,6 +8,8 @@ use history::History;
 #[cfg(test)]
 mod card_tests;
 mod drop;
+#[cfg(test)]
+mod drops_tests;
 pub(super) mod edits;
 mod history;
 #[cfg(test)]

@@ -4,6 +4,8 @@
 use sim::data::pack;
 use sim::{MatchState, RoundPlan, Slot, UnitKind};
 
+use super::edits::arrivals;
+
 /// What Undo needs, and the counters the draft has given out.
 ///
 /// Undo retraces the player's edits backwards, each step returning the plan
@@ -17,8 +19,8 @@ pub(super) struct History {
     /// The plan before each edit that has not been undone, the most recent
     /// last.
     plans_before: Vec<RoundPlan>,
-    /// The counter after the last unit of every pack this draft has bought,
-    /// or 0 before the first buy. Counters below it stay used after a sale
+    /// The counter after the last unit of every pack this draft has bought
+    /// or was given as a drop, or 0 before the first. Counters below it stay used after a sale
     /// or an undo (R6.19).
     counter_floor: u32,
 }
@@ -74,11 +76,10 @@ impl History {
     }
 }
 
-/// The counter after the last unit of the packs of `plan`, or 0 for none
-/// (R8.22 step 2: a pack's counter + its size).
+/// The counter after the last unit of the packs of `plan`, its drops among
+/// them, or 0 for none (R8.22 step 2: a pack's counter + its size).
 fn counter_after_packs(plan: &RoundPlan) -> u32 {
-    plan.packs
-        .iter()
+    arrivals(plan)
         .filter_map(|planned| {
             let kind = UnitKind::from_number(planned.kind)?;
             Some(

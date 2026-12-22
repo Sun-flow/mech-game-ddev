@@ -1,7 +1,8 @@
 //! The round plan: validating, applying and placing (SPECS.md rules R8.21 to
 //! R8.24, with the card fields of R20.8 and the card's step of R20.10).
 
-use super::cards::{self, deployment, drops, prices};
+use super::cards::kind_upgrades::bought_level;
+use super::cards::{self, deployment, drops, prices, tech_applies_for};
 use super::experience::{check_levels, levels_cost};
 use super::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned};
 use crate::data::{Tech, UnitKind, WallLayoutId, layout, pack, wall_layout};
@@ -358,10 +359,7 @@ pub fn player_for_plan(
 /// Step 0 is checked first and "its other steps read what they set"
 /// (R20.10): from step 0 on every check reads `player`, a copy of the
 /// player's state that holds the card taken and the skip's gold, and
-/// nothing of the player in `state`. Until the packages that build the
-/// cards fill their files in, the copy differs from the state's player
-/// only by the card held and the skip's gold: no card changes a price, a
-/// limit or a pack yet.
+/// nothing of the player in `state`.
 fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<AcceptedPlan, PlanError> {
     let mut player = state.player(slot).ok_or(NO_PLAYER_IN_SLOT)?.clone();
     let StepZero {
@@ -394,13 +392,15 @@ fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Accept
             placed.xp = levelled.xp;
         }
     }
-    // R20.9: a pack is placed with the price it was checked at.
+    // R20.9: a pack is placed with the price it was checked at, and by
+    // R20.18 at level 2 when Elite is held for its kind.
     let bought: Vec<PlacedPack> = plan
         .packs
         .iter()
         .zip(&kinds)
         .map(|(planned, &kind)| PlacedPack {
             paid: prices::pack_price(&player, kind),
+            level: bought_level(&player, kind),
             ..planned.placed(kind, state.round)
         })
         .collect();
@@ -414,6 +414,10 @@ fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Accept
     player.packs.extend(bought);
     player.packs.extend(dropped);
     player.techs.extend_from_slice(&techs);
+    if !techs.is_empty() {
+        prices::use_up_field_research(&mut player);
+    }
+    drops::count_bulk_order(&mut player, &plan.packs);
     player.next_unit_counter = next_unit_counter;
     player.gold = gold_after;
     Ok(AcceptedPlan {
@@ -556,7 +560,7 @@ fn check_tech(
     bought: &[OwnedTech],
     planned: &PlannedTech,
 ) -> Result<OwnedTech, TechFault> {
-    let wanted = tech_for_kind(planned).ok_or(TechFault::NotForKind)?;
+    let wanted = tech_for_kind(player, planned).ok_or(TechFault::NotForKind)?;
     let owned = player
         .techs
         .iter()
@@ -570,11 +574,12 @@ fn check_tech(
 }
 
 /// The tech and kind a plan's entry names, when both numbers exist and the
-/// tech applies to the kind (section 12.3).
-fn tech_for_kind(planned: &PlannedTech) -> Option<OwnedTech> {
+/// tech applies to the kind for `player`: by section 12.3, or by a
+/// Cross-Training they hold (R20.18).
+fn tech_for_kind(player: &PlayerState, planned: &PlannedTech) -> Option<OwnedTech> {
     let kind = UnitKind::from_number(planned.kind)?;
     let tech = Tech::from_number(planned.tech)?;
-    tech.applies_to(kind).then_some(OwnedTech { kind, tech })
+    tech_applies_for(player, kind, tech).then_some(OwnedTech { kind, tech })
 }
 
 /// R8.22 step 5: the player's gold, the skip's 50 included, less the price

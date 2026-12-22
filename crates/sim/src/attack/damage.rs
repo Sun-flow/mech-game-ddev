@@ -5,6 +5,7 @@
 use super::experience::{note_damager, share_kill_experience};
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::num::{Fx, Ratio, UnitId};
+use crate::rules::unit_value;
 use crate::state::{BattleEvent, BattleState, Death, TickFrame};
 
 /// One application of R8.12: "unit v takes x damage from unit k".
@@ -210,6 +211,9 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
             share_kill_experience(state, blow.victim, blow.attacker);
         }
     }
+    if died {
+        add_salvage(state, blow.victim, blow.attacker);
+    }
     if counters {
         frame.counters.push((blow.victim, blow.attacker));
     }
@@ -238,6 +242,23 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
         });
     }
     Dealt { removed, struck }
+}
+
+/// R8.12, R20.11: `victim` has died and `killer` is credited with it. When
+/// the two are of different teams, the `salvage` of the killer's owner
+/// increases by the victim's unit value (section 12.2), "whether or not
+/// they hold a card".
+fn add_salvage(state: &mut BattleState, victim: UnitId, killer: UnitId) {
+    let (Some(dead), Some(killer)) = (state.unit(victim), state.unit(killer)) else {
+        return;
+    };
+    if killer.team == dead.team {
+        return;
+    }
+    let (value, owner) = (unit_value(dead), killer.owner);
+    if let Some(player) = state.players.iter_mut().find(|player| player.slot == owner) {
+        player.salvage = player.salvage.saturating_add(value);
+    }
 }
 
 /// R21.3: whether `hp` is at or below the `share` of `max_hp`, on raw
@@ -379,6 +400,54 @@ mod tests {
         let removed = deal_damage(&mut state, &mut frame, piercing);
         assert_eq!(removed, Fx::from_int(800));
         assert_eq!(hp(&state, SENTINEL), Fx::from_int(1_239));
+    }
+
+    #[test]
+    fn r20_11_a_kill_adds_the_victims_unit_value_to_the_salvage_of_the_killers_owner() {
+        let mut state = two_sides();
+        let mut frame = frame_of(&state);
+        let salvage = |state: &BattleState| [state.players[0].salvage, state.players[1].salvage];
+        // A blow that does not kill gives nothing.
+        deal_damage(&mut state, &mut frame, blow(SENTINEL, STRIKER, 220));
+        assert_eq!(salvage(&state), [0, 0]);
+        // Section 12.2: a Sentinel is worth 100 and a Chaff 5, whatever
+        // their level.
+        state.unit_mut(UnitId(ENEMY_CHAFF)).unwrap().level = 3;
+        deal_damage(&mut state, &mut frame, blow(SENTINEL, SNIPER, 9_000));
+        assert_eq!(salvage(&state), [100, 0]);
+        deal_damage(&mut state, &mut frame, blow(ENEMY_CHAFF, STRIKER, 9_000));
+        assert_eq!(salvage(&state), [105, 0]);
+        // The dead are not killed again, and a dead unit's late hit counts
+        // for its owner: a Striker is worth 66.
+        deal_damage(&mut state, &mut frame, blow(ENEMY_CHAFF, STRIKER, 9_000));
+        deal_damage(&mut state, &mut frame, blow(STRIKER, SENTINEL, 9_000));
+        assert_eq!(salvage(&state), [105, 66]);
+        // A kill on its own side gives nothing.
+        deal_damage(&mut state, &mut frame, blow(CHAFF, SNIPER, 9_000));
+        assert!(!state.unit(UnitId(CHAFF)).unwrap().alive);
+        assert_eq!(salvage(&state), [105, 66]);
+    }
+
+    #[test]
+    fn r20_11_a_fall_under_undying_is_no_death_for_salvage_and_the_next_death_is() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(STRIKER, UnitKind::Striker, point(100, 100)),
+                unit(SENTINEL, UnitKind::Berserker, point(300, 100)),
+            ],
+        );
+        give_techs(&mut state, 1, UnitKind::Berserker, &[Tech::Undying]);
+        let mut frame = frame_of(&state);
+        deal_damage(&mut state, &mut frame, blow(SENTINEL, STRIKER, 9_000));
+        assert!(state.unit(UnitId(SENTINEL)).unwrap().alive, "it fell");
+        assert_eq!(state.players[0].salvage, 0);
+        let risen = state.unit_mut(UnitId(SENTINEL)).unwrap();
+        risen.revive_ticks = 0;
+        risen.hp = Fx::from_int(10);
+        deal_damage(&mut state, &mut frame, blow(SENTINEL, STRIKER, 9_000));
+        // Section 12.2: a Berserker is worth 66.
+        assert_eq!(state.players[0].salvage, 66);
     }
 
     #[test]

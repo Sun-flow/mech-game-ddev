@@ -5,12 +5,12 @@
 
 use sim::data::{layout, pack};
 use sim::rules::{
-    check_placement, is_banned, pack_box, pack_price, packs_per_round, player_for_plan,
-    validate_plan,
+    GivenDrop, check_placement, drops_given, is_banned, pack_box, pack_price, packs_per_round,
+    player_for_plan, validate_plan,
 };
 use sim::{
-    MatchState, PackId, PlacementFault, PlanFault, PlannedPack, PlannedTech, Rect, RoundPlan,
-    SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
+    MatchState, PackId, PlacementFault, PlanFault, PlannedDrop, PlannedPack, PlannedTech, Rect,
+    RoundPlan, SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
 };
 
 use super::drop::{drop_spot, drops_rotated};
@@ -36,17 +36,14 @@ pub(super) fn outcome(
     edit: &DraftEdit,
 ) -> Result<Outcome, EditRefusal> {
     match edit {
-        DraftEdit::Buy { kind } => {
-            let counter = history.next_free_counter(state, slot, plan);
-            bought(state, slot, plan, counter, *kind)
-        }
+        DraftEdit::Buy { kind } => bought(state, slot, plan, history, *kind),
         DraftEdit::Move { packs, delta } => placed_again(state, slot, plan, packs, |planned| {
             planned.centre = planned.centre + *delta;
         }),
         DraftEdit::Rotate { packs } => placed_again(state, slot, plan, packs, |planned| {
             rotate_inside_zone(state, slot, planned);
         }),
-        DraftEdit::Sell { packs } => sold(state, slot, plan, packs),
+        DraftEdit::Sell { packs } => sold(state, slot, plan, history, packs),
         DraftEdit::BuyTech { kind, tech } => tech_bought(state, slot, plan, *kind, *tech),
         DraftEdit::BuyLevel { pack } => level_bought(state, slot, plan, *pack),
         DraftEdit::SellTech { kind, tech } => tech_sold(state, slot, plan, *kind, *tech),
@@ -56,8 +53,11 @@ pub(super) fn outcome(
             kind,
             tech,
             pack,
-        } => card_taken(state, slot, plan, *position, (*kind, *tech, *pack)),
-        DraftEdit::SkipCard => card_dropped(state, slot, plan),
+        } => {
+            let choice = (*kind, *tech, *pack);
+            card_taken(state, slot, plan, history, *position, choice)
+        }
+        DraftEdit::SkipCard => card_dropped(state, slot, plan, history),
         DraftEdit::Undo => undone(history),
     }
 }
@@ -118,17 +118,19 @@ pub(super) fn pack_id_of(planned: &PlannedPack) -> PackId {
     PackId(planned.first_unit_id.0)
 }
 
-/// Buy (R8.25): a pack of `kind` takes `counter` and drops into the deploy
-/// zone at the free spot nearest the zone's centre, turned for its owner's
-/// seat (A90). Checked for the pack limit, then a banned kind, then the
-/// gold, then the room.
+/// Buy (R8.25): a pack of `kind` takes the next free counter and drops into
+/// the deploy zone at the free spot nearest the zone's centre, turned for
+/// its owner's seat (A90). Checked for the pack limit, then a banned kind,
+/// then the gold, then the room, which Bulk Order's free copy needs too:
+/// "with no room for it the purchase is refused" (R20.17).
 fn bought(
     state: &MatchState,
     slot: Slot,
     plan: &RoundPlan,
-    counter: u32,
+    history: &History,
     kind: UnitKind,
 ) -> Result<Outcome, EditRefusal> {
+    let counter = history.next_free_counter(state, slot, plan);
     // In the order of R8.22: the number of packs (step 1), with it the
     // counters of bought packs (step 2, R6.19), the kind (step 1), the gold
     // (step 5).
@@ -146,13 +148,8 @@ fn bought(
         return Err(EditRefusal::PackLimit);
     }
     // A buy for which the counters are used up is refused as the pack limit
-    // is. Checked before the ID is made, because an ID keeps only the
-    // counter's low 24 bits.
-    let last_counter = pack(kind)
-        .size
-        .checked_sub(1)
-        .and_then(|rest| counter.checked_add(rest));
-    if last_counter.is_none_or(|last| last > UnitId::MAX_PACK_COUNTER) {
+    // is.
+    if !counters_left(counter, kind) {
         return Err(EditRefusal::PackLimit);
     }
     if is_banned(state, kind) {
@@ -165,16 +162,10 @@ fn bought(
     if gold_left(state, slot, plan) < price {
         return Err(EditRefusal::NotEnoughGold);
     }
-    let rotated = seat(state, slot).is_some_and(|seat| drops_rotated(seat.camera_up));
-    let centre = drop_spot(state, slot, plan, kind, rotated).ok_or(EditRefusal::NoRoom)?;
-    let first_unit_id = UnitId::from_parts(slot, counter);
     let mut candidate = plan.clone();
-    candidate.packs.push(PlannedPack {
-        kind: kind as u8,
-        centre,
-        rotated,
-        first_unit_id,
-    });
+    let arrived = arriving_pack(state, slot, plan, counter, kind)?;
+    candidate.packs.push(arrived);
+    settle_drops(state, slot, plan, &mut candidate, history)?;
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
@@ -182,8 +173,90 @@ fn bought(
     })
 }
 
+/// Whether a pack of `kind` whose first unit takes `counter` stays within
+/// the counters of bought packs (R6.19). Asked before an ID is made,
+/// because an ID keeps only the counter's low 24 bits.
+fn counters_left(counter: u32, kind: UnitKind) -> bool {
+    pack(kind)
+        .size
+        .checked_sub(1)
+        .and_then(|rest| counter.checked_add(rest))
+        .is_some_and(|last| last <= UnitId::MAX_PACK_COUNTER)
+}
+
+/// R8.25: a pack of `kind` as it arrives in the deploy zone with `plan` as
+/// the draft stands, its first unit's counter being `counter`: bought, or a
+/// drop, which is placed "at the spot R8.25 gives a bought pack" (R20.14).
+/// Refused when the zone has no room for it.
+fn arriving_pack(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    counter: u32,
+    kind: UnitKind,
+) -> Result<PlannedPack, EditRefusal> {
+    let rotated = seat(state, slot).is_some_and(|seat| drops_rotated(seat.camera_up));
+    let centre = drop_spot(state, slot, plan, kind, rotated).ok_or(EditRefusal::NoRoom)?;
+    Ok(PlannedPack {
+        kind: kind as u8,
+        centre,
+        rotated,
+        first_unit_id: UnitId::from_parts(slot, counter),
+    })
+}
+
+/// R20.14 and R20.17: gives `candidate`, the plan an edit made of `before`,
+/// the drops its cards give it. "Taking a drop card places each of its packs
+/// at once", and so is Bulk Order's copy; a drop the cards no longer give,
+/// because the card was changed or "a refund or a change of card makes
+/// another pack the third", leaves the draft. Every other drop stays as it
+/// is, where the player has moved it.
+///
+/// Only what the edit changed is touched: a drop given before and after it
+/// that has no entry was sold (R20.24) and stays sold. Refused when the
+/// zone has no room for a new drop, "so a draft never holds a drop that is
+/// not placed".
+fn settle_drops(
+    state: &MatchState,
+    slot: Slot,
+    before: &RoundPlan,
+    candidate: &mut RoundPlan,
+    history: &History,
+) -> Result<(), EditRefusal> {
+    let given_to = |plan: &RoundPlan| -> Result<Vec<GivenDrop>, EditRefusal> {
+        let player =
+            player_for_plan(state, slot, plan).map_err(|error| refusal_for(error.fault))?;
+        Ok(drops_given(state, &player, &plan.packs))
+    };
+    let mut gone = given_to(before)?;
+    let mut new = Vec::new();
+    for given in given_to(candidate)? {
+        match gone.iter().position(|had| *had == given) {
+            Some(place) => {
+                gone.remove(place);
+            }
+            None => new.push(given),
+        }
+    }
+    for given in gone {
+        if let Some(place) = candidate.drops.iter().rposition(|entry| given.is(entry)) {
+            candidate.drops.remove(place);
+        }
+    }
+    for GivenDrop { kind, level } in new {
+        let counter = history.next_free_counter(state, slot, candidate);
+        if !counters_left(counter, kind) {
+            return Err(EditRefusal::PackLimit);
+        }
+        let pack = arriving_pack(state, slot, candidate, counter, kind)?;
+        candidate.drops.push(PlannedDrop { pack, level });
+    }
+    Ok(())
+}
+
 /// Move and Rotate: `change` is made to each of the named own packs of this
-/// round, and all of them are placed again, or none.
+/// round, the drops among them (R8.25), and all of them are placed again, or
+/// none.
 ///
 /// Moving or rotating several packs is all or none, and one undo step
 /// (section 10.5, Q78).
@@ -194,9 +267,10 @@ fn placed_again(
     named: &[PackId],
     change: impl Fn(&mut PlannedPack),
 ) -> Result<Outcome, EditRefusal> {
-    let own = own_packs(plan, named)?;
+    let own = own_packs(arrivals(plan), named)?;
     let mut candidate = plan.clone();
-    for planned in &mut candidate.packs {
+    let drops = candidate.drops.iter_mut().map(|drop| &mut drop.pack);
+    for planned in candidate.packs.iter_mut().chain(drops) {
         if own.contains(&pack_id_of(planned)) {
             change(planned);
         }
@@ -223,18 +297,21 @@ fn rotate_inside_zone(state: &MatchState, slot: Slot, planned: &mut PlannedPack)
 /// refunded, which the gold left shows (R8.25). The techs stay, also when a
 /// pack sold was the last of its kind (Q151), so a sale of own packs of
 /// this round is never refused. Selling several packs is one undo step
-/// (section 10.5, Q78).
+/// (section 10.5, Q78). A drop "cannot be refunded" (R20.14), so one that is
+/// named is left alone.
 fn sold(
     state: &MatchState,
     slot: Slot,
     plan: &RoundPlan,
+    history: &History,
     named: &[PackId],
 ) -> Result<Outcome, EditRefusal> {
-    let own = own_packs(plan, named)?;
+    let own = own_packs(plan.packs.iter(), named)?;
     let mut candidate = plan.clone();
     candidate
         .packs
         .retain(|planned| !own.contains(&pack_id_of(planned)));
+    settle_drops(state, slot, plan, &mut candidate, history)?;
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
@@ -338,11 +415,13 @@ fn level_taken_back(
 /// of R8.25: each is refused when it would leave the plan invalid". The
 /// card at `position` with `choice` (a kind, a tech, a pack) takes the
 /// place of the draft's card or skip; `sim` says whether the round offers
-/// it, the player may take it and can pay for it.
+/// it, the player may take it and can pay for it. The drops of the card
+/// before it leave and its own are placed ([`settle_drops`]).
 fn card_taken(
     state: &MatchState,
     slot: Slot,
     plan: &RoundPlan,
+    history: &History,
     position: u8,
     choice: (Option<UnitKind>, Option<Tech>, Option<PackId>),
 ) -> Result<Outcome, EditRefusal> {
@@ -357,6 +436,7 @@ fn card_taken(
     candidate.card_kind = kind.map_or(RoundPlan::NO_KIND, |kind| kind as u8);
     candidate.card_tech = tech.map_or(RoundPlan::NO_TECH, |tech| tech as u8);
     candidate.card_pack = pack.map_or(RoundPlan::NO_PACK, |pack| UnitId(pack.0));
+    settle_drops(state, slot, plan, &mut candidate, history)?;
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
@@ -367,8 +447,13 @@ fn card_taken(
 /// R20.8: going back to a skip: the draft's card and its choice go; with
 /// no card there is nothing to drop. It is refused when the plan without
 /// the card is not valid, as when the rest of the plan needs something the
-/// card gave.
-fn card_dropped(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Outcome, EditRefusal> {
+/// card gave; the packs it dropped leave with it.
+fn card_dropped(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+    history: &History,
+) -> Result<Outcome, EditRefusal> {
     if plan.card == RoundPlan::NO_CARD {
         return Err(EditRefusal::NoCardTaken);
     }
@@ -377,6 +462,7 @@ fn card_dropped(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Outc
     candidate.card_kind = RoundPlan::NO_KIND;
     candidate.card_tech = RoundPlan::NO_TECH;
     candidate.card_pack = RoundPlan::NO_PACK;
+    settle_drops(state, slot, plan, &mut candidate, history)?;
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
@@ -398,12 +484,22 @@ fn undone(history: &History) -> Result<Outcome, EditRefusal> {
     })
 }
 
-/// The IDs of the `named` packs that are own packs of this round, in
-/// purchase order and each once; refused when there is none (section 10.5).
-fn own_packs(plan: &RoundPlan, named: &[PackId]) -> Result<Vec<PackId>, EditRefusal> {
-    let own: Vec<PackId> = plan
-        .packs
+/// The packs that arrive with `plan`: those bought, in purchase order, then
+/// the drops (R20.14).
+pub(super) fn arrivals(plan: &RoundPlan) -> impl Iterator<Item = &PlannedPack> {
+    plan.packs
         .iter()
+        .chain(plan.drops.iter().map(|drop| &drop.pack))
+}
+
+/// The IDs of the `named` packs that are among `packs`, own packs of this
+/// round, in their order and each once; refused when there is none (section
+/// 10.5).
+fn own_packs<'a>(
+    packs: impl Iterator<Item = &'a PlannedPack>,
+    named: &[PackId],
+) -> Result<Vec<PackId>, EditRefusal> {
+    let own: Vec<PackId> = packs
         .map(pack_id_of)
         .filter(|pack| named.contains(pack))
         .collect();
@@ -437,14 +533,9 @@ fn placement_fault(
     candidate: &RoundPlan,
     changed: PackId,
 ) -> Option<PlacementFault> {
-    let placed = candidate
-        .packs
-        .iter()
-        .find(|planned| pack_id_of(planned) == changed)?;
+    let placed = arrivals(candidate).find(|planned| pack_id_of(planned) == changed)?;
     let kind = UnitKind::from_number(placed.kind)?;
-    let others: Vec<PlannedPack> = candidate
-        .packs
-        .iter()
+    let others: Vec<PlannedPack> = arrivals(candidate)
         .copied()
         .filter(|planned| pack_id_of(planned) != changed)
         .collect();
@@ -491,8 +582,9 @@ fn refusal_for(fault: PlanFault) -> EditRefusal {
         PlanFault::Level(fault) => EditRefusal::Level(fault),
         PlanFault::Gold => EditRefusal::NotEnoughGold,
         // Step 0a of R20.10. The lists of R20.8 fail only in a plan no
-        // edit of this file makes: packages 66 and 69 give them refusals
-        // of their own with the edits that fill them.
+        // edit of this file makes: `drops` holds what the plan's cards give
+        // ([`settle_drops`]), and package 69 gives the others refusals of
+        // their own with the edits that fill them.
         PlanFault::Card
         | PlanFault::Sell
         | PlanFault::Move

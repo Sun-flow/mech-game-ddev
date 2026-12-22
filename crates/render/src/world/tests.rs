@@ -237,6 +237,7 @@ fn player(slot: u8) -> BattlePlayer {
         stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
         techs: UnitKind::ALL.map(|_| tech_levels(&[])),
         levelled: Vec::new(),
+        salvage: 0,
     }
 }
 

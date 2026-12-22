@@ -3,10 +3,10 @@
 //! steps read what they set", and steps 2 and 3 "hold for `packs` and
 //! `drops` together".
 //!
-//! No card gives a drop, a sell or a move until packages 66 and 69, so a
-//! whole plan cannot reach these paths yet: the steps are called here with
-//! a player and with drops made by hand, as those packages will hand them
-//! over.
+//! No card gives a sell or a move until package 69, so a whole plan cannot
+//! reach all of these paths yet: the steps are called here with a player and
+//! with drops made by hand. Whole plans with drops are tested in
+//! `rules/cards/tests/drops.rs`.
 
 use super::{
     PlacementFault, PlanError, PlanFault, PlannedPack, RoundPlan, check_placement,

@@ -553,6 +553,7 @@ mod round_robin_tests {
                     techs: Vec::new(),
                     next_unit_counter: 1,
                     cards: Vec::new(),
+                    bulk_count: 0,
                 })
                 .collect(),
             pack_totals: Vec::new(),

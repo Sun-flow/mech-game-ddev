@@ -239,6 +239,7 @@ mod tests {
             techs: Vec::new(),
             next_unit_counter: 1,
             cards: Vec::new(),
+            bulk_count: 0,
         };
         assert_eq!(tech_gold(&player), 0);
         let mut own = |kind, tech| {

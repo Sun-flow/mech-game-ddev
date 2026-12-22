@@ -249,7 +249,7 @@ fn write_wall_bytes(wall: &Wall, out: &mut Vec<u8>) {
 
 /// A player of the header: slot, team, the effective stats of each of the 15
 /// kinds, then the tech levels of each of the 15 kinds: one byte per tech of
-/// section 12.3 in table order. Each group has a size the rules fix, so none
+/// section 12.3 in table order, then `salvage` (R20.11). Each group has a size the rules fix, so none
 /// has a count.
 fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
     let BattlePlayer {
@@ -260,6 +260,7 @@ fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
         // Not a field of section 6.5: the header keeps the stats at level
         // 1 (R17.7).
         levelled: _,
+        salvage,
     } = player;
     out.push(slot.0);
     out.push(team.0);
@@ -269,6 +270,7 @@ fn write_player_bytes(player: &BattlePlayer, out: &mut Vec<u8>) {
     for TechLevels(levels) in techs {
         out.extend_from_slice(levels);
     }
+    put_u32(out, *salvage);
 }
 
 /// The effective stats of one kind: twelve `Fx` in the order of section 6.5.
@@ -763,9 +765,10 @@ mod tests {
     }
 
     #[test]
-    fn r6_26_a_player_is_slot_team_180_stats_and_15_times_47_tech_levels() {
+    fn r6_26_a_player_is_slot_team_180_stats_15_times_47_tech_levels_and_salvage() {
         let mut state = bare_state();
         let mut p = player(4, 5);
+        p.salvage = 0x0102_0304;
         // Give every stat and every tech level of every kind a value of its
         // own.
         for (kind, stats) in (0i32..).zip(p.stats.iter_mut()) {
@@ -804,7 +807,8 @@ mod tests {
                 players.push(level_of(kind, tech));
             }
         }
-        assert_eq!(players.len(), 4 + 2 + 15 * 12 * 4 + 15 * 47);
+        players.extend([0x04, 0x03, 0x02, 0x01]); // salvage, u32
+        assert_eq!(players.len(), 4 + 2 + 15 * 12 * 4 + 15 * 47 + 4);
 
         let mut expected = bare_state_bytes();
         let at = 11 + 4 + 32 + 4 + 32 + 8 + 4;
@@ -907,9 +911,9 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            119 + 2 * 1_427 + 2 * 121 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
+            119 + 2 * 1_431 + 2 * 121 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
         );
-        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_427 + 4;
+        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_431 + 4;
         assert_eq!(bytes[units_at..units_at + 121], unit_bytes(&state.units[0]));
         assert_eq!(
             bytes[units_at + 121..units_at + 242],
