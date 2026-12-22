@@ -359,6 +359,41 @@ fn section_10_17_lock_in_against_the_ai_ends_steps_6_and_11() {
     assert_eq!(harness.state().ui.coach.step(), 11);
 }
 
+/// Step 3 ends with the build phase it showed in (P61.12): packs of
+/// earlier rounds cannot be moved, so in the next round it could have
+/// nothing to drag. The next build phase starts at step 4; a step 3 that
+/// has not shown yet still waits.
+#[test]
+fn section_10_17_step_3_ends_with_its_build_phase() {
+    let sample = SampleMatch::new();
+    let battle = sim::state::create_battle(&sample.state, 7);
+    let mut harness = tutored(&sample, build_phase(1, BuildStage::Planning), 3);
+    assert_eq!(step_shown(&harness), Some(3));
+    harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
+    harness.run_ok();
+    assert_eq!(top(&harness), Some(Screen::Battle));
+    assert_eq!(step_shown(&harness), None, "step 4 waits for its screen");
+    assert_eq!(harness.state().ui.coach.step(), 3);
+    harness.state_mut().view = against_ai(&sample, build_phase(2, BuildStage::Planning));
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(4));
+
+    // Step 4 does not end so: it shows again in the next build phase.
+    harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
+    harness.run_ok();
+    assert_eq!(harness.state().ui.coach.step(), 3);
+    harness.state_mut().view = against_ai(&sample, build_phase(3, BuildStage::Planning));
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(4));
+
+    // Reached on the Battle screen, step 3 has not shown: it waits.
+    let mut harness = tutored(&sample, battle_phase(&battle), 3);
+    assert_eq!(step_shown(&harness), None);
+    harness.state_mut().view = against_ai(&sample, build_phase(2, BuildStage::Planning));
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(3));
+}
+
 /// "The setting": `tutorial_seen` is set "when step 12 is reached",
 /// whatever screen shows. Step 11 ends with Lock in, so step 12 is reached
 /// as the battle starts: `game` is told then, one time, and a match that

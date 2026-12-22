@@ -27,11 +27,17 @@ fn section_10_17_the_step_table() {
     assert_eq!(screens[8..], [Screen::Build; 4]);
     let rounds: Vec<u32> = TABLE.iter().map(|step| step.from_round).collect();
     assert_eq!(rounds, [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3]);
-    // The targets are all different: one control or area for each step.
-    let mut targets: Vec<Target> = TABLE.iter().filter_map(|step| step.target).collect();
-    let count = targets.len();
-    targets.dedup();
-    assert_eq!(targets.len(), count);
+    // "Only steps 3, 6, 7, 8 and 11 end with their screen."
+    let with_screen: Vec<usize> = (1..=STEPS)
+        .filter(|step| TABLE[step - 1].ends_with_screen)
+        .collect();
+    assert_eq!(with_screen, [3, 6, 7, 8, 11]);
+    // The targets are all different: one control or area for each step
+    // that has a highlight.
+    let targets: Vec<Target> = TABLE.iter().filter_map(|step| step.target).collect();
+    assert_eq!(targets.len(), 10);
+    let different: std::collections::HashSet<Target> = targets.iter().copied().collect();
+    assert_eq!(different.len(), targets.len(), "{targets:?}");
 }
 
 /// "The info box is drawn over the coach where a small window makes them

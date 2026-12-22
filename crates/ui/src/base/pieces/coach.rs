@@ -119,7 +119,7 @@ struct Step {
     /// Only the button ends it, which then reads "Next".
     next: bool,
     /// It ends when its screen goes after it has shown: the battle's end,
-    /// the Round result closing, the build phase over after Lock in.
+    /// the Round result closing, the build phase over.
     ends_with_screen: bool,
 }
 
@@ -140,7 +140,13 @@ const TABLE: [Step; STEPS] = [
         ..step(Screen::Build, 1, Some(Target::LifePoints))
     },
     step(Screen::Build, 1, Some(Target::Strikers)),
-    step(Screen::Build, 1, Some(Target::DeployZone)),
+    // Packs of earlier rounds cannot be moved, so in a later round the
+    // step could have nothing to drag: it ends with the build phase it
+    // showed in (P61.12).
+    Step {
+        ends_with_screen: true,
+        ..step(Screen::Build, 1, Some(Target::DeployZone))
+    },
     step(Screen::Build, 1, Some(Target::InfoBox)),
     step(Screen::Build, 1, Some(Target::Gold)),
     Step {
