@@ -41,10 +41,6 @@ What the three numbers measured afterwards, with `mech-harness balance` (`mixes`
 The Echo's other four checks and the Artillery's two against swarms pass as before.
 The one new miss is `dragoon-v-ranger` (Q453); `melee-v-shield` misses as before.
 A Dragoon range of 130 measures 61% there and 140 measures 63%, and each puts `mixed-even` over its band, at 68% and 66%.
-
-The Echo's other four checks and the Artillery's two against swarms pass as before.
-The one new miss is `dragoon-v-ranger` (Q453); `melee-v-shield` misses as before.
-A Dragoon range of 130 measures 61% there and 140 measures 63%, and each puts `mixed-even` over its band, at 68% and 66%.
 She has not seen these numbers; they go to her with the pull request.
 
 ## Decision

@@ -69,7 +69,7 @@ fn section_10_15_the_details_of_artillery() {
     for (name, value) in [
         ("HP", "850"),
         ("Damage", "450"),
-        ("Range", "450"),
+        ("Range", "400"),
         ("Minimum range", "150"),
         ("Attacks/s", "0.4"),
         ("Splash radius", "45"),
