@@ -1839,24 +1839,40 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   It never shows the gains of a level.
   It holds no control and takes no click; it goes as soon as the pointer leaves the item or focus leaves the shop, and it is not shown while locked in.
   It serves as the item's tooltip for R11.7.
-- The arena: the ground, walls, the centre line and the local player's deploy zone outlined; every player's packs from earlier rounds (other players' packs of this round are not known and not shown); this round's own packs, which the player can still move, each marked by an outline in the success colour around its box and a tint of that colour on the ground inside it (locked packs carry no mark at all, so the mark's presence, not its colour, tells them apart); the selection, as corner brackets around the pack's box, in the focus ring colour (section 12.12; Q212); a range circle around each unit of every selected pack and of the pack under the pointer: a dashed circle about the unit's centre whose radius is its attack range, with the techs the selected-pack panel counts for that pack, in the light marks colour (section 12.12), drawn over the units and following packs while they are dragged; where the circles of one pack overlap, only the parts of each circle outside the others are drawn, so the pack shows one outline; for a kind whose minimum range is above 0, the area within that distance of the pack's units, where they cannot fire, is filled with the minimum range colour at a quarter of full opacity and outlined in that colour by a solid line, again one outline per pack (section 12.12; A128); above each pack's box a label in small muted text with the pack's name and the round it was bought, as "Strikers · R2" (A99), which follows the pack while it is dragged (Q135); labels never overlap: they are placed one by one, those of the dragged, the selected and the hovered packs first, then the rest in the order the packs were bought, each just above its box or, where that would cover a label already placed, raised by one or two label heights, and a label that still covers one is not drawn (A157); the optional grid (lines every 10).
+- The arena: the ground, walls, the centre line and the local player's deploy zone outlined; every player's packs from earlier rounds (other players' packs of this round are not known and not shown); this round's own packs, which the player can still move, each marked by an outline in the success colour around its box and a tint of that colour on the ground inside it (locked packs carry no mark at all, so the mark's presence, not its colour, tells them apart); the selection, as corner brackets around the pack's box, in the focus ring colour (section 12.12; Q212); a range circle around each unit of every selected pack and of the pack under the pointer: a dashed circle about the unit's centre whose radius is its attack range, with the techs the selected-pack panel counts for that pack, in the light marks colour (section 12.12), drawn over the units and following packs while they are dragged; where the circles of one pack overlap, only the parts of each circle outside the others are drawn, so the pack shows one outline; for a kind whose minimum range is above 0, the area within that distance of the pack's units, where they cannot fire, is filled with the minimum range colour at a quarter of full opacity and outlined in that colour by a solid line, again one outline per pack (section 12.12; A128); above each pack's box a label of up to two lines, the level line with the pack's name in small muted text, as "Strikers" (A99), and over it the tech line (below; A196), which follows the pack while it is dragged (Q135); labels never overlap: they are placed one by one, those of the dragged, the selected and the hovered packs first, then the rest in the order the packs were bought, each just above its box or, where that would cover a label already placed, raised by one or two label heights, and a label that still covers one is not drawn (A157); the optional grid (lines every 10).
 - Focus lines (UI17, A153): for each selected pack, any player's, one line from the centre of its box to the centre of the box of each enemy pack that at least one of its units targets, by the first targets of R17.16.
   A line is dashed, 8 points on and 5 off, in the focus ring colour; its width is 1 point plus 2 points x the share of the pack's units that target that pack; it ends at the edge of the target's box in a filled arrowhead 10 points long and 8 wide.
   Lines are drawn over the units and under the labels, follow packs that are dragged, and show while locked in.
   A target that is a unit of no placed pack does not occur on the Build screen.
   The Battle screen draws no focus lines.
   No health bars are drawn on the Build screen, whatever the Health bars setting, since every planned unit is at full health; they show in battle only (Q209).
-- Level marks (UI19, A188): the label above a pack's box carries the pack's level after its name and round, for every player's packs.
-  A pack of level 2 to 5 shows one small filled diamond for each level, in the text colour, as "Chaff · R1" followed by three diamonds at level 3; these repeat the info box's diamonds (A171).
-  From level 6 the label reads "Chaff · R1 · Lv 6" and carries no diamonds, as the info box draws none; at level 1 it carries nothing.
+- The level line (UI19, UI22; A188, A196), the label's lower line: the pack's name, when it shows (Pack names, below), then the pack's level, then the level-up arrow, for every player's packs.
+  The round a pack was bought is not written in the label (A196): a pack of this round is told apart by its outline and tint.
+  The line is centred over the box and as high as a line of small text, also where it holds no name; a line with nothing on it is not drawn.
+  A pack of level 2 to 5 shows one small filled diamond for each level, in the text colour, as "Chaff" followed by three diamonds at level 3; these repeat the info box's diamonds (A171).
+  From level 6 the line reads "Chaff · Lv 6", or "Lv 6" where the name does not show, and carries no diamonds, as the info box draws none; at level 1 it carries nothing.
   An own pack shows the level it has with the levels bought this round, as the info box does (Q139); another player's pack the level it had in the last battle.
   The label of an own pack of an earlier round that can level (R17.10), counting the levels bought this round, ends in the level-up arrow while the player plans, and no longer once the plan is locked in.
   The level-up arrow points up and is 9 points wide and 10 high, in the success colour: its head is a triangle over its whole width and its upper half, and its shaft, below, is a third of its width.
   The arrow does not wait for the gold: it says that the experience is there, and Level up in the info box says whether the level can be paid.
   Another player's packs show no arrow.
-  A diamond is 6 points wide and high, the diamonds a quarter of a diamond apart; the diamonds and the arrow each stand 4 points after what is before them, and they count in the label's width, so labels still never overlap (A157).
+  A diamond is 6 points wide and high, the diamonds a quarter of a diamond apart; the diamonds and the arrow each stand 4 points after what is before them on the line, and the first thing on a line stands at its start; they count in the label's width, so labels still never overlap (A157).
   The diamonds and the arrow differ by shape and by place, so neither relies on colour.
   The diamonds and the arrow stand once for a pack, in its label, never over each of its units (treemom, A188); in battle a levelled unit shows its level by its outline (section 10.6).
+- The tech line (UI22, A196; Q429), the label's upper line: one tile for each tech the pack's owner has for the pack's kind, in the order of section 12.3.
+  A tile is 14 points square, with an outline 1 point wide in the control outline colour and, inside it, the icon the tech's tile has in the info box, in the text colour: the stat's icon, 12 points square, or the two letters of a behaviour tech, 8 points high.
+  A tech owned at level 2 or 3 shows two or three short bars under its tile, each 3 points wide and 1 high, 1 point apart, in the text colour, centred under the tile and 1 point below it; a tech at level 1, and a tech with one level, shows none.
+  The tiles stand 2 points apart, centred over the box, and their lower edge is 3 points above the level line, or above the label's lower edge where no level line is drawn; the bars stand in those 3 points.
+  For the local player's packs the line counts the techs and levels bought this build phase, as the info box does (Q139); for another player's packs, those they had in the last battle.
+  Techs belong to a kind, so every pack of a kind shows the same line.
+  A kind with no tech owned shows no tech line.
+  The tiles take no pointer and no focus: a pack's techs are read in full in its info box.
+  The tiles differ from the diamonds and the arrow by shape and by line, so nothing here relies on colour.
+- Pack names (A196; Q430): the setting "Pack names" (Interface; section 12.11) says whether the level line starts with the pack's name.
+  With it off, the name still shows for a pack while the pointer is on it, while it is selected and while it is dragged or grabbed.
+- The two lines are one label for the rule that labels never overlap (A157): its width is that of its wider line, its height both lines' with the 3 points between them, and "one or two label heights" are that label's own.
+  A pack with neither line has no label.
+  The label shows while planning and after Lock in, for every player's packs; the Battle screen draws none of it.
 - A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in, at the right end.
   While the grid is shown, Grid looks pressed in and carries the tick of section 10.1 (Q128, Q294).
   The hint line is one line of small muted text between Sell and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
@@ -2073,7 +2089,7 @@ Numbers read "N%", "N° per second", "N ms" and "N fps", and Settings opens on t
 **Pages.**
 - **Display:** Mode; Monitor ("Primary monitor", then each monitor by name); Resolution and refresh rate ("Current mode", then the chosen monitor's modes, each as "1920 x 1080, 59.94 Hz", or "1920 x 1080" where the monitor reports no rate; shown for exclusive mode only); Vertical sync; Frame-rate cap; Interface scale.
 - **Controls:** the key-binding list (every action of section 12.10, the debug actions included also while the debug tools are off (Q120), with its two key slots, each with Change and Clear; then the fixed keys, read-only; in a narrow window an action's key slots stack under its name, Q121); pan speed, zoom speed, rotation speed, edge scrolling, camera easing; "Arrow keys move packs", with the line "Accessibility: on the Build screen the arrow keys move the selected packs, not the camera" under its name (Q148).
-- **Interface:** reduced motion; team patterns; health bars, with the choices "Never", "Impaired" and "Always" in that order (A169); damage numbers.
+- **Interface:** reduced motion; team patterns; health bars, with the choices "Never", "Impaired" and "Always" in that order (A169); damage numbers; "Pack names", with the line "On the Build screen, write each pack's name above it" under its name (A196).
 - **Network:** display name; under "Advanced", the relay address, a field of up to 255 characters that the screen does not check (Q121).
 - **Logging:** game event level; diagnostics level; network diagnostics, named "Network diagnostics" with the line "Records network addresses in the diagnostics log" under its name (Q121); "Open data folder" (it opens the folder that holds `logs`, `matches`, `reports` and `feedback`); and a read-only line, "Log folder: default" or "Log folder: custom".
   The folder itself is set with `--log-dir` or the `log_dir` key of the settings file and is never shown, because its path contains the user name.
@@ -2871,6 +2887,7 @@ reduced_motion = false
 team_patterns = "normal"     # "normal", "bold"
 health_bars = "damaged"      # "always", "damaged", "never"
 damage_numbers = false
+pack_names = true            # the Build screen writes each pack's name above it
 
 [network]
 display_name = ""            # the first start fills in "Player" and four digits
@@ -2942,6 +2959,7 @@ A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they
 | Interface | Team patterns | normal, bold (pattern lines twice as wide, section 12.6) | normal | yes |
 | Interface | Health bars | never, impaired (a unit that has lost HP, or is poisoned, burning or frozen; section 12.9), always (A169) | impaired | yes |
 | Interface | Damage numbers (section 10.6) | on, off | off | yes |
+| Interface | Pack names (section 10.5; A196) | on, off: off, a pack's label carries its name only while the pack is hovered, selected, dragged or grabbed | on | yes, with the line "On the Build screen, write each pack's name above it" |
 | Network | Display name | up to 24 characters; a longer one found in the settings file is replaced by the default (Q74) | "Player" and four digits, made at the first start | yes |
 | Network | Relay address (under Advanced) | empty, or a relay URL | empty | yes |
 | Logging | Game event level | normal, detail | normal | yes |
@@ -4774,6 +4792,9 @@ treemom: "hard to tell who has techs units and opponents have, show the tech sym
 
 Decision A196, from her answers to Q429 ("looks great") and Q430.
 The label above a pack's box on the Build screen (section 10.5; A99, A157, A188) becomes two lines.
+
+**Moved by package 57.** The label of R18.6 to R18.8, its placing and when it shows now live in section 10.5 ("The level line", "The tech line", "Pack names"), with what package 57 settled while building it: the sizes inside a tile, where the bars stand, the level line's height, and the label of a pack with one line or none; the setting is in sections 10.9 and 12.11 with its key `pack_names`; where this section and those differ, they hold.
+Still here until package 54 moves it: the round's removal from the info box's first line and from its list of several packs (R18.6).
 
 - **R18.6 The level line,** the lower one: the pack's name, when it shows (R18.8); then the level diamonds, or "Lv N" from level 6, of A188; then the level-up arrow of A188.
   The round a pack was bought is no longer written: no "· R2" in the label, in the info box's first line, or in the list the info box shows for several selected packs, which keeps each pack's name and cost.
