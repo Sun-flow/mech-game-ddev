@@ -1,7 +1,7 @@
 # Package 54: the Build screen after Lock in, the round mark out of the info box, the timer alert
 
 - Date and who: 2026-12-22, an agent session for treemom; written by an agent at medium effort and read by a second, lower-tier model
-- PR and branch: the pull request opened with this entry, `claude/project-thread-epw2mp`
+- PR and branch: [pull request 178](https://github.com/Sun-flow/mech-game-ddev/pull/178), `claude/project-thread-epw2mp`
 - Input: `SPECS.md` section 18.13, package 54 (pull request 173, merged by treemom on 2026-12-22, then "begin implementation" in the project thread).
 - Changed:
   - `SPECS.md`, in commits before the code: R18.1 into section 10.5 ("Locked in") and 12.10; R18.10 and R18.11 into section 10.1 ("Times", "The timer alert") with their places in 10.4 and 10.5; the `timer_alert` row into 10.9 and 12.11; the round mark out of the info box; section 4.2's Reveal row; a "Moved by package 54" note in section 18.
