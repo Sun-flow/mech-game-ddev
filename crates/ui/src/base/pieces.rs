@@ -365,7 +365,7 @@ texts! {
         entry("base.pack.berserker", "Berserkers"),
         entry("base.pack.shield", "Shields"),
         entry("base.pack.interceptor", "Interceptors"),
-        entry("base.pack.echo", "Echoes"),
+        entry("base.pack.echo", "Echo"),
         entry("base.pack.seeder", "Seeders"),
     ];
 

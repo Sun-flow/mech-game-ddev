@@ -1,0 +1,31 @@
+{
+  "name": "chaff-bay",
+  "seeds": 4,
+  "walls": [0],
+  "matchups": [
+    {"id": "l1:base-v-line", "a": {"packs": [["Sentinel", 5]]}, "b": {"packs": [["Sentinel", 2], ["Striker", 2], ["Ranger", 1]]}},
+    {"id": "l1:base-v-swarm", "a": {"packs": [["Sentinel", 5]]}, "b": {"packs": [["Chaff", 4], ["Scout", 2], ["Bruiser", 2]]}},
+    {"id": "l1:base-v-siege", "a": {"packs": [["Sentinel", 5]]}, "b": {"packs": [["Dragoon", 2], ["Artillery", 2]]}},
+    {"id": "l1:base-v-melee", "a": {"packs": [["Sentinel", 5]]}, "b": {"packs": [["Sentinel", 2], ["Bruiser", 3]]}},
+    {"id": "l1:chaff_bay-v-line", "a": {"packs": [["Sentinel", 5]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Sentinel", 2], ["Striker", 2], ["Ranger", 1]]}},
+    {"id": "l1:chaff_bay-v-swarm", "a": {"packs": [["Sentinel", 5]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Chaff", 4], ["Scout", 2], ["Bruiser", 2]]}},
+    {"id": "l1:chaff_bay-v-siege", "a": {"packs": [["Sentinel", 5]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Dragoon", 2], ["Artillery", 2]]}},
+    {"id": "l1:chaff_bay-v-melee", "a": {"packs": [["Sentinel", 5]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Sentinel", 2], ["Bruiser", 3]]}},
+    {"id": "l2:base-v-line", "a": {"packs": [{"kind": "Sentinel", "count": 2, "level": 2}, ["Sentinel", 1]]}, "b": {"packs": [["Sentinel", 2], ["Striker", 2], ["Ranger", 1]]}},
+    {"id": "l2:base-v-swarm", "a": {"packs": [{"kind": "Sentinel", "count": 2, "level": 2}, ["Sentinel", 1]]}, "b": {"packs": [["Chaff", 4], ["Scout", 2], ["Bruiser", 2]]}},
+    {"id": "l2:base-v-siege", "a": {"packs": [{"kind": "Sentinel", "count": 2, "level": 2}, ["Sentinel", 1]]}, "b": {"packs": [["Dragoon", 2], ["Artillery", 2]]}},
+    {"id": "l2:base-v-melee", "a": {"packs": [{"kind": "Sentinel", "count": 2, "level": 2}, ["Sentinel", 1]]}, "b": {"packs": [["Sentinel", 2], ["Bruiser", 3]]}},
+    {"id": "l2:chaff_bay-v-line", "a": {"packs": [{"kind": "Sentinel", "count": 2, "level": 2}, ["Sentinel", 1]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Sentinel", 2], ["Striker", 2], ["Ranger", 1]]}},
+    {"id": "l2:chaff_bay-v-swarm", "a": {"packs": [{"kind": "Sentinel", "count": 2, "level": 2}, ["Sentinel", 1]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Chaff", 4], ["Scout", 2], ["Bruiser", 2]]}},
+    {"id": "l2:chaff_bay-v-siege", "a": {"packs": [{"kind": "Sentinel", "count": 2, "level": 2}, ["Sentinel", 1]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Dragoon", 2], ["Artillery", 2]]}},
+    {"id": "l2:chaff_bay-v-melee", "a": {"packs": [{"kind": "Sentinel", "count": 2, "level": 2}, ["Sentinel", 1]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Sentinel", 2], ["Bruiser", 3]]}},
+    {"id": "l3:base-v-line", "a": {"packs": [{"kind": "Sentinel", "count": 1, "level": 3}, ["Sentinel", 2]]}, "b": {"packs": [["Sentinel", 2], ["Striker", 2], ["Ranger", 1]]}},
+    {"id": "l3:base-v-swarm", "a": {"packs": [{"kind": "Sentinel", "count": 1, "level": 3}, ["Sentinel", 2]]}, "b": {"packs": [["Chaff", 4], ["Scout", 2], ["Bruiser", 2]]}},
+    {"id": "l3:base-v-siege", "a": {"packs": [{"kind": "Sentinel", "count": 1, "level": 3}, ["Sentinel", 2]]}, "b": {"packs": [["Dragoon", 2], ["Artillery", 2]]}},
+    {"id": "l3:base-v-melee", "a": {"packs": [{"kind": "Sentinel", "count": 1, "level": 3}, ["Sentinel", 2]]}, "b": {"packs": [["Sentinel", 2], ["Bruiser", 3]]}},
+    {"id": "l3:chaff_bay-v-line", "a": {"packs": [{"kind": "Sentinel", "count": 1, "level": 3}, ["Sentinel", 2]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Sentinel", 2], ["Striker", 2], ["Ranger", 1]]}},
+    {"id": "l3:chaff_bay-v-swarm", "a": {"packs": [{"kind": "Sentinel", "count": 1, "level": 3}, ["Sentinel", 2]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Chaff", 4], ["Scout", 2], ["Bruiser", 2]]}},
+    {"id": "l3:chaff_bay-v-siege", "a": {"packs": [{"kind": "Sentinel", "count": 1, "level": 3}, ["Sentinel", 2]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Dragoon", 2], ["Artillery", 2]]}},
+    {"id": "l3:chaff_bay-v-melee", "a": {"packs": [{"kind": "Sentinel", "count": 1, "level": 3}, ["Sentinel", 2]], "techs": [["Sentinel", "chaff_bay"]]}, "b": {"packs": [["Sentinel", 2], ["Bruiser", 3]]}}
+  ]
+}

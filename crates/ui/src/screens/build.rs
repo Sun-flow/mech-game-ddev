@@ -26,6 +26,8 @@ pub(crate) use texts::tech_effect;
 pub(crate) use texts::tech_name;
 
 #[cfg(test)]
+mod chaff_bay_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_stat_cards;

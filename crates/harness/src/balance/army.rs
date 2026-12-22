@@ -480,14 +480,15 @@ mod tests {
                 .collect()
         };
         assert_eq!(levels(UnitKind::Striker), vec![1; 3]);
-        assert_eq!(levels(UnitKind::Echo), vec![2; 4]);
+        // Two packs of one Echo each.
+        assert_eq!(levels(UnitKind::Echo), vec![2; 2]);
         let echo = battle
             .units
             .iter()
             .find(|unit| unit.kind == UnitKind::Echo)
             .expect("an Echo");
         // R17.7: HP doubles at level 2.
-        assert_eq!(battle.stats_of(echo).max_hp, Fx::from_int(1_400));
+        assert_eq!(battle.stats_of(echo).max_hp, Fx::from_int(3_600));
     }
 
     /// Section 13.5: packs on the flank stand in a row of their own at the

@@ -9,6 +9,7 @@
 //! logs and files (section 13.2).
 
 mod categories;
+mod chaff_bay;
 mod constants;
 mod kinds;
 mod layouts;
@@ -21,6 +22,7 @@ mod units;
 
 pub use categories::Category;
 pub use categories::category;
+pub(crate) use chaff_bay::chaff_bay_offset;
 pub use constants::rule_constants;
 pub use kinds::ProjectileKind;
 pub use kinds::UnitKind;

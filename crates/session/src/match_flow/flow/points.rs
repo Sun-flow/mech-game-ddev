@@ -42,8 +42,8 @@ pub struct PointsGain {
 /// R16.3: what "every player who was in the battle gains" from a battle
 /// that is over, in slot order, zero included: "the sum of the unit values
 /// (section 12.2) of their own units alive in the final state, units
-/// spawned by Scavenge counting as Chaff, whether one team, none or several
-/// were left". A unit's value is the simulation's
+/// spawned by Scavenge or by Chaff Bay counting as Chaff, whether one team,
+/// none or several were left". A unit's value is the simulation's
 /// ([`sim::rules::unit_value`]), the one R8.16 counts with.
 pub fn points_gained(battle: &BattleState) -> Vec<PointsGain> {
     battle

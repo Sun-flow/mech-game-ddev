@@ -138,27 +138,30 @@ fn section_10_15_the_details_of_the_echo() {
     press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Echo);
     assert_eq!(focused_label(&harness).as_deref(), Some("Echo"));
-    assert!(shows(&harness, "Echoes pack · 2 units · 200 gold · tier 2"));
+    assert!(shows(&harness, "Echo pack · 1 unit · 200 gold · tier 2"));
     assert!(shows(&harness, "A slow shot that bursts over an area."));
     assert!(shows(
         &harness,
-        "Clears swarms from behind a front line. Its shot is weak against anything sturdy, and it fires only three shots every five seconds, so fast units that reach it win."
+        "Clears swarms from behind a front line. Fast units that reach it win."
     ));
     assert_eq!(
         summary(UnitKind::Echo),
         "A slow shot that bursts over an area."
     );
     for (name, value) in [
-        ("HP", "700"),
-        ("Damage", "160"),
+        ("HP", "1,800"),
+        ("Damage", "280"),
         ("Range", "280"),
-        ("Attacks/s", "0.6"),
+        ("Attacks/s", "1.0"),
         ("Move speed", "75"),
-        ("Splash radius", "15"),
+        ("Splash radius", "25"),
     ] {
         assert!(has_stat_line(&harness, name), "{name}");
         assert!(shows(&harness, value), "{name} {value}");
     }
+    // Its damage and its range are both 280 (section 12.1), so the value
+    // stands twice.
+    assert_eq!(harness.query_all_by_label("280").count(), 2);
     assert!(
         !has_stat_line(&harness, "Minimum range"),
         "only where not 0"
