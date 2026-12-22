@@ -192,6 +192,12 @@ Later the same day, after reviewing the design proposal:
 
 [Led to SPECS.md section 20 and Q439 to Q451. Her changes to the proposal are in the decision note of 2026-12-21 on the reinforcement cards.]
 
+B0.22 (2026-12-22 UTC, project thread, on the tutorial of pull request 184):
+
+> in the tutorial, start with the pack unselected after it's bought (when the next tool tip comes up, automatically de-select the unit)
+
+[Answers P61.11; SPECS.md section 10.17.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
