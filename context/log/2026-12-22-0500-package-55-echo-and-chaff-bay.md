@@ -1,0 +1,21 @@
+# Package 55: the Echo as one unit, and Chaff Bay, the Sentinel's sixth tech
+
+- Date and who: 2026-12-22, an agent session for treemom; written by an agent at medium effort and read by a second, lower-tier model
+- PR and branch: the pull request of `claude/project-thread-w4t6ms`
+- Input: `SPECS.md` 18.2, 18.3 and row 55 of 18.13, from treemom's answers to Q426 and Q427 ([decision note](../decisions/2026-12-21-playtest-3.md)), and her word in the project thread on 2026-12-22 to build packages 54 to 61.
+- Changed:
+  - `SPECS.md`, in commits before the code: R18.2 and R18.3 moved into 6.5, 7.2, 8.7 (R8.10, a fourth kill effect), 8.8, 9.3, 10.15, 12.1 to 12.4, 12.7, 12.13, 13.5, 13.8 and 17.1; 12.16's counter table from the matrix run again.
+  - `sim`: the Echo's rows; tech 40 `chaff_bay` and its count in the constants; `data/chaff_bay.rs`, the 20 offsets; the kill effect in `projectile/kill_effects.rs`, sharing Scavenge's way of creating a Chaff; 40 tech levels a kind in the state; `kinds-striker-vs-sentinel` owns Chaff Bay; two cells of `data/roles.rs`.
+  - `harness`: the suite file `suites/chaff-bay.json`. `ui`: the pack's name, the guide's sentence, the tech's name, letters and effect.
+  - Pins worked again from the spec in `ai`, `protocol`, `game` and `harness` tests; the wide placement pin of `game` now leaves the Echo out and was recorded on `main`'s code.
+  - `context/`: the balance entry, `design/balance-testing.md` and `balance/README.md` name the new suite and data file.
+- Player-facing: [patch notes](../../patch-notes/2026-12-22-0500-package-55-echo-and-chaff-bay.md): the Echo as one unit with its four numbers, Chaff Bay, the AI's reading of Echo against Shield.
+- Compatibility: `sim`. The game version must be raised before a zip reaches players; the `tech` field allows 40, the protocol version is unchanged (the last question of this package's file).
+- Verified: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean, also after merging `main` with package 54; `cargo test` 3,277 passed, 0 failed, 2 ignored before that merge, and the tests of `ui` and `settings` again after it. `python3 context/golden_digests.py`: 2,131 lines changed, as a `Sim: yes` branch may. `python3 context/check.py` passed. Not run: Windows; the game on a screen.
+- Open:
+  - The Echo's worth per 100 gold, `mixes` with 1,000 seeds at 2,000 gold and 500 at 4,000: -3.0 and -2.1 (`main`: -4.1 and -2.5), below the band of -2.0 to 2.0. Of five stronger sets measured in a scratch worktree, 1,800 HP, 280 damage and splash radius 25 gives -1.4 and -1.3 with all five Echo checks passing. A question page is with treemom; the built numbers are her answer to Q426 until she changes them.
+  - Chaff Bay in `techs` adds 6 points of margin for its 200 gold, where 200 gold of Sentinels adds 32; 8 Chaff add 10 and 10 add 12. The count is on the same page.
+  - Counter suite: 20 of 21 bands before and after; `melee-v-shield` still misses.
+  - `mech-bench`: every budget holds before and after; budget 13 read 11.7 ms of 12 on a shared machine (10.3 on `main`).
+  - The readings of this package's file in `context/open-questions/` wait for treemom.
+  - The reports are kept with the project's files as `balance/playtest-3-package-55-2026-12-22/`.
