@@ -6332,14 +6332,14 @@ The Summoner's row of section 12.2; the Thrall has none:
   As she answered (Q465): the copy takes its new owner's techs, since a unit's rules read its owner's techs everywhere (R8.1); any kind can be copied; essence starts again from 0; one copy a death for each player.
 - The unit card shows "Soul essence N / 15".
 
-### 21.10 Acidic Retribution and Healing Spawns
+### 21.10 Acidic Retort and Healing Spawns
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
-| 50 | `acidic_retribution` | Acidic Retribution | behaviour | Summoner | A Thrall or a Necromancy copy that dies explodes: 100 damage within 60, and acid on the ground there for 6 seconds that halves armour and adds 20% to damage taken. |
+| 50 | `acidic_retort` | Acidic Retort | behaviour | Summoner | A Thrall or a Necromancy copy that dies explodes: 100 damage within 60, and acid on the ground there for 6 seconds that halves armour and adds 20% to damage taken. |
 | 51 | `healing_spawns` | Healing Spawns | behaviour | Summoner | A Thrall or a Necromancy copy that dies heals allies within 60 by its maximum HP. |
 
-- **R21.17 Acidic Retribution (treemom: "when spawns die, they explode dealing (100?) damage in range (60?), and leaving the effect *acid* on the ground, which shreds the armor of any unit by 50% and amplifies damage against units by 20%").** A kill effect of R8.10: when v is a spawn (R21.19: a Thrall or a copy of any kind) whose owner has it, whatever killed it, every living enemy of v within 60 of v's position takes 100 from v, armour applying, in ID order, with a `Splash` event; the 100 is flat (R17.7).
+- **R21.17 Acidic Retort (treemom: "when spawns die, they explode dealing (100?) damage in range (60?), and leaving the effect *acid* on the ground, which shreds the armor of any unit by 50% and amplifies damage against units by 20%").** A kill effect of R8.10: when v is a spawn (R21.19: a Thrall or a copy of any kind) whose owner has it, whatever killed it, every living enemy of v within 60 of v's position takes 100 from v, armour applying, in ID order, with a `Splash` event; the 100 is flat (R17.7).
   Then a ground (R17.18) is created at v's position: `team` and `attacker` v's, `radius` 60, `delay` 0, `ticks_left` 180, and a new field `acid` (yes or no) set; `burns`, `freezes`, `toxic` and `slows` (R20.29) are no, so it does not slow.
   Each unit gains `acid_ticks` (`u16`), 0 at the start: in step 4 it falls by 1 while above 0, and then becomes at least 2 for a unit that stands on a ground with `acid`, of any player.
   While `acid_ticks` is above 0 the unit is **on acid**: its armour is halved and every amount it takes is x 6/5, at the places R21.2 gives; several acid grounds are as one.
@@ -6348,7 +6348,7 @@ The Summoner's row of section 12.2; the Thrall has none:
 - **R21.18 Healing Spawns (treemom: "when spawns die, they heal for their max hp in a radius of 60").** A kill effect of R8.10, after R21.17: when v is a spawn (R21.19) whose owner has it, every living unit of v's team other than v within 60 of v's position gains v's maximum HP, up to its own maximum HP, in ID order.
   The amount is v's maximum HP as it was when R8.12 killed it, with Soul Link's count (R21.19) before v left it; the death list keeps it with the death.
   It heals allies only, each by the whole amount (her answer to Q468).
-- **Every summon counts (A228; treemom, 2026-12-22: "non-thrall copies still get the other summon effects like acidic retort and healing thralls. most effects should apply to all of summoners summons, whether they are specifically thralls or not").** Acidic Retribution, Healing Spawns and Soul Link act for every spawn of R21.19, a Thrall or a copy of any kind: a copied Sentinel that dies explodes for 100, leaves acid and heals its allies within 60 by its own maximum HP, 2,200 at level 1 before Soul Link.
+- **Every summon counts (A228; treemom, 2026-12-22: "non-thrall copies still get the other summon effects like acidic retort and healing thralls. most effects should apply to all of summoners summons, whether they are specifically thralls or not").** Acidic Retort, Healing Spawns and Soul Link act for every spawn of R21.19, a Thrall or a copy of any kind: a copied Sentinel that dies explodes for 100, leaves acid and heals its allies within 60 by its own maximum HP, 2,200 at level 1 before Soul Link.
   A copied Berserker's fall under Undying fires both, as a kill effect (R21.6), and its death fires them again.
   Two effects stay the Thrall's alone, being changes to the Thrall's row: Ranged Spawns, and the Summoner's stat techs, since a copy has its own kind's row with its owner's techs for that kind (R21.16); that is ours.
 
@@ -6409,7 +6409,7 @@ Their mark is "Techs" for the first part and "Summoner" for the second.
 | AC139 | Summoner | The data tables hold the Summoner's and the Thrall's rows, the Summoner's pack and techs 48 to 52, and a test compares them; a plan or a ban naming the Thrall is rejected. | UN38 |
 | AC140 | Summoner | A Summoner alone summons a Thrall at the end of its 210th tick, its 420th and each 210 after, at the offsets of R21.14, with its `pack_id` and its level; a surviving Thrall counts 15 life points, a killed one gives 30 experience x its level and one Chaff to Scavenge, and its kills count for the Summoner's pack; a frozen Summoner's timer stands still; the Summoner never attacks; a Thrall of a player with Armour, Hardened Frame and High-Caliber for the Summoner has the stats worked by hand, and with Ranged Spawns shoots a bullet from 140. | UN38 |
 | AC141 | Summoner | A Summoner with Necromancy gains one essence for each death within 200 of it, an ally's too, and none for one at 201; at 15 the next death there leaves a copy of that kind and level on its side with its owner's techs, and its essence is 0; two Summoners of one player at 15 make one copy and the second keeps 15; a copied Summoner summons 210 ticks later and a copied Shield has its barrier. | UN39 |
-| AC142 | Summoner | A Thrall, and a copied Sentinel, that dies with Acidic Retribution deals 100 less armour to each enemy within 60 and leaves a ground of radius 60 for 180 ticks on which a unit of either side has half its armour and takes 6/5 of each amount; with Healing Spawns each ally within 60 gains the dead unit's maximum HP, up to its own. | UN39 |
+| AC142 | Summoner | A Thrall, and a copied Sentinel, that dies with Acidic Retort deals 100 less armour to each enemy within 60 and leaves a ground of radius 60 for 180 ticks on which a unit of either side has half its armour and takes 6/5 of each amount; with Healing Spawns each ally within 60 gains the dead unit's maximum HP, up to its own. | UN39 |
 | AC143 | Summoner | With Soul Link, three living Thralls and a copied Sentinel each have 23/20 of their HP, armour and damage; when one dies the others have 22/20 and no HP above their maximum; another player's spawns change nothing. | UN39 |
 | AC144 | Summoner | A battle with Summoners and every tech of sections 21.8 to 21.11 gives the same digest on Windows and Linux; budgets 1 to 4 hold on the scenario of 100 Summoners a side. | UN38, UN39, HR2 |
 | AC145 | Summoner | The Summoner can be bought, placed, banned, levelled and read in the Units guide; the Draft/ban screen shows 16 cards at every supported size; a Thrall and an acid ground are drawn with their looks; every plan of an AI at each level in a 15-round match with the Summoner allowed passes validation. | UI30, UN40 |
@@ -6419,7 +6419,7 @@ Their mark is "Techs" for the first part and "Summoner" for the second.
 ### 21.15 Open points
 
 None: treemom answered the sixteen questions Q456 to Q471 on 2026-12-22, and they are recorded in `context/questions-answered/` and in A227.
-She left one offer open in her note to Q470: Acidic Retribution "could change to \"Acidic Retort\""; both names stay as she wrote them until she says so.
+Her note to Q470 offered the name "Acidic Retort" for the tech her list called acidic retribution, and she chose it the same day (A229: "acidic retort is good yes"); the Berserker's Retribution keeps its name.
 
 ### 21.16 Build plan
 
@@ -6435,7 +6435,7 @@ The techs need nothing of the Summoner, and nothing of the reinforcement cards b
 | 74 | Elusive and the Scout's dodge; Regeneration | `sim` | 6.4 to 6.6, 8.5, 8.6, 12.3, 21.3, 21.5, 21.6 | 55 merged | Deep |
 | 75 | The techs' marks, unit card lines and guide texts; a golden scenario per tech; the `techs` suite's rows, the benchmark and the measurement, with a page for treemom where a number misses | `ui`, `render`, `harness`, `bench` | 9.3, 10.6, 10.15, 12.9, 13.5, 13.8, 21.6 | 73, 74 | Standard |
 | 76 | The Summoner and the Thrall: the two kinds' data, the spawned kind in plan checking and the protocol's ranges, summoning, the Thrall's stats from the Summoner's techs and level, Ranged Spawns, Soul Link | `sim`, `protocol`, `session` | 6.5, 7.2, 8.1, 8.8 to 8.10, 12.1 to 12.4, 12.7, 21.7, 21.8, 21.11, 21.12 | 73, 74 merged | Deep |
-| 77 | Necromancy; Acidic Retribution and the acid ground; Healing Spawns | `sim` | 8.5 to 8.7, 17.9, 20.9, 21.1, 21.9, 21.10 | 76; package 68 merged | Deep |
+| 77 | Necromancy; Acidic Retort and the acid ground; Healing Spawns | `sim` | 8.5 to 8.7, 17.9, 20.9, 21.1, 21.9, 21.10 | 76; package 68 merged | Deep |
 | 78 | The Summoner's screens: a mockup of the Draft/ban screen with 16 cards for treemom first; the looks, the shop, the info box and stat block, the unit card lines, the guide | `ui`, `render` | 10.4, 10.5, 10.6, 10.15, 12.9, 21.12 | 76; 77 for the acid ground and the essence line | Standard |
 | 79 | The AI's category, role and counter table with the Summoner; the harness's suites, the scenario of 100 Summoners and the benchmark; the measurement, with a page for treemom where a number misses | `ai`, `harness`, `bench` | 8.12, 9.3, 12.15, 12.16, 13.5, 19, 21.12 | 76, 77 | Standard |
 
