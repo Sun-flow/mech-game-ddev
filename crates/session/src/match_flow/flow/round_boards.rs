@@ -63,7 +63,7 @@ pub fn ai_opponent(state: &MatchState, slot: Slot, pairs: &[PairingBoard]) -> Op
 /// is "the value R7.9's formula gives over every player whose plan was
 /// applied". `nonces` holds the nonce of every plan applied in `round`,
 /// with its player, in slot order, and `attempt` is the last attempt of the
-/// round that was begun: 0 for a round that had no battle (P65.1).
+/// round that was begun: 0 for a round that had no battle.
 ///
 /// The live match takes it when an attempt's battles are created, and the
 /// stepper from the round's plans and attempts in the match file.

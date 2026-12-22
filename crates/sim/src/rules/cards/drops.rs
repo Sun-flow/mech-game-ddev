@@ -3,7 +3,7 @@
 
 use super::{CardChoice, HeldCard, OfferedCard};
 use crate::rules::plan::{PlanError, PlanFault, RoundPlan};
-use crate::rules::{MatchState, PlayerState};
+use crate::rules::{MatchState, PlacedPack, PlayerState};
 
 /// R20.3: whether `player` could take `offered`, a card of this
 /// category, gold aside. No card of the category needs anything yet.
@@ -36,17 +36,30 @@ pub(super) fn when_taken(
 }
 
 /// R20.10 steps 2 and 3 for `drops`: "The entries of `drops` are those the
-/// player's cards give this round (R20.14, R20.17), or fewer".
+/// player's cards give this round (R20.14, R20.17), or fewer: each one
+/// given and not in the list was sold, counts as one of the round's sells
+/// (R20.24), and adds its `paid` (R20.9) to the player's gold"; of the
+/// drops of one kind, the entries are those of the highest levels (R20.8).
+/// `sells_left` is how many sells the plan's `sells` left the player, and
+/// a sold drop's gold is added to `player`.
+///
+/// Returns the plan's drops as they are placed, in the list's order: each
+/// entry's kind, centre, rotation and first unit ID, with the level its
+/// card gives (R20.14) and the `paid` of R20.9. The plan's check then puts
+/// them through the unit IDs of step 2 and the placements of step 3 with
+/// the packs bought, and places them after those.
 ///
 /// Until package 66 builds the drops, no card gives one, so a plan that
-/// names a drop is rejected with the reason `drop` (R8.22).
+/// names a drop is rejected with the reason `drop` (R8.22), nothing is
+/// returned and `player` is not changed.
 pub(in crate::rules) fn check_drops(
     _state: &MatchState,
-    _player: &PlayerState,
+    _player: &mut PlayerState,
     plan: &RoundPlan,
-) -> Result<(), PlanError> {
+    _sells_left: u32,
+) -> Result<Vec<PlacedPack>, PlanError> {
     if plan.drops.is_empty() {
-        Ok(())
+        Ok(Vec::new())
     } else {
         Err(PlanError::of_whole_plan(PlanFault::Drop))
     }

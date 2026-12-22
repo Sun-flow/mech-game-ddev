@@ -19,8 +19,13 @@ use protocol::hash::to_hex;
 use protocol::match_file::{FileEndReason, NOBODY, OutReason};
 use protocol::plan::decode_round_plan;
 
+use protocol::MatchFile;
+use support::Table;
 use support::leavers::{
-    LiveEnd, free_for_all_with_a_leaver, round_robin_with_an_offender, round_robin_with_leavers,
+    LiveEnd, OwnerLeaves, card_only_the_right_offer_allows, free_for_all_whose_only_owner_leaves,
+    free_for_all_with_a_leaver, free_for_all_with_a_leaver_and, live_offer, out_on,
+    round_robin_with_an_offender, round_robin_with_leavers, round_robin_with_leavers_and,
+    take_card_and_spend_all,
 };
 
 /// The live end of the match `name`: `leaver-ffa`, a free-for-all with a
@@ -269,4 +274,152 @@ fn r7_11_a_round_robin_fought_without_the_player_of_an_invalid_plan_verifies() {
         .collect();
     assert_eq!(last, live.life_points);
     assert_eq!(printed.lines().last(), Some("end win 0 surrender"));
+}
+
+// ---------------------------------------------------------------------------
+// R20.4 and section 16.9: the offer this replay works out for itself.
+// ---------------------------------------------------------------------------
+
+/// In Build 2 of a free-for-all, slot 0 takes a card that only the offer
+/// of the match lets them pay for, and spends all its gold
+/// ([`card_only_the_right_offer_allows`]); nothing in a later build
+/// phase.
+fn take_a_card_in_build_2(
+    table: &mut Table,
+    out_at_build: &[u8],
+    tampered_out: &[u8],
+    tamper: impl Fn(&mut MatchFile),
+) {
+    if live_offer(table).round != 2 {
+        return;
+    }
+    let take = card_only_the_right_offer_allows(table, 0, out_at_build, tampered_out, tamper)
+        .expect("a card the other offer does not allow at its position");
+    take_card_and_spend_all(table, 0, take);
+}
+
+/// `verify` finds nothing different in `file`, and `run` prints no
+/// `forfeit` line for it: the replay's own offers paid for every plan.
+fn verifies_with_no_forfeit(name: &str, file: &MatchFile) {
+    let path = write_match_file(name, file);
+    let (status, printed, errors) = verify(&path);
+    assert_eq!(errors, "");
+    assert_eq!(status, Some(0));
+    assert!(lines_of(&printed, "forfeit").is_empty(), "{printed}");
+}
+
+/// `run` on `file` prints that the player of `slot`, and nobody else,
+/// forfeits in round 2: the replay worked another offer out, which does not
+/// allow their plan.
+fn forfeits_in_round_2(name: &str, file: &MatchFile, slot: &str) {
+    let path = write_match_file(name, file);
+    let printed = stdout_of(&["run", &path]);
+    let forfeits = lines_of(&printed, "forfeit");
+    assert_eq!(
+        forfeits,
+        [["forfeit", "2", slot, "invalid_plan"]],
+        "{printed}"
+    );
+}
+
+/// R20.4: "the round seed of round n - 1 ...: that of its last attempt".
+/// Round 1 of the free-for-all was fought twice. In Build 2 slot 0 takes a
+/// card and spends all its gold on a plan that only the offer of the match
+/// pays for: the replay works that offer out and `verify` finds nothing.
+/// The same file without round 1's second attempt gives the replay another
+/// offer, and slot 0 forfeits.
+#[test]
+fn r20_4_the_replay_draws_the_offer_from_the_seed_of_the_last_attempt() {
+    let first_attempt_only = |file: &mut MatchFile| file.rounds[0].attempts.truncate(1);
+    let table = free_for_all_with_a_leaver_and(&mut |table| {
+        take_a_card_in_build_2(table, &[1], &[1], first_attempt_only);
+    });
+    let file = support::leavers::live_end(&table).file;
+    assert_eq!(file.rounds[0].attempts.len(), 2);
+    verifies_with_no_forfeit("offer-last-attempt.mgm", &file);
+
+    let mut tampered = file;
+    first_attempt_only(&mut tampered);
+    forfeits_in_round_2("offer-first-attempt.mgm", &tampered, "0");
+}
+
+/// Section 16.9: "Before a replay works a round's offer out ..., it puts
+/// out every player of that round's `out_at_build` who is not out yet."
+/// Slot 1, the only player who has placed a pack, was out when Build 2
+/// started, so no template was in the pool. Slot 0's plan is paid for only
+/// by the offer of the match: `verify` finds nothing. The same file without
+/// round 2's `out_at_build` gives the replay another offer, and slot 0
+/// forfeits.
+#[test]
+fn section_16_9_the_replay_works_the_offer_out_without_the_players_of_out_at_build() {
+    let nothing = |_: &mut MatchFile| {};
+    let table = free_for_all_whose_only_owner_leaves(OwnerLeaves::BeforeBuild2, &mut |table| {
+        take_a_card_in_build_2(table, &[1], &[], nothing);
+    });
+    let file = support::leavers::live_end(&table).file;
+    assert_eq!(file.rounds[1].out_at_build, [1]);
+    verifies_with_no_forfeit("offer-out-at-build.mgm", &file);
+
+    let mut tampered = file;
+    tampered.rounds[1].out_at_build.clear();
+    forfeits_in_round_2("offer-nobody-out-at-build.mgm", &tampered, "0");
+}
+
+/// Section 16.9: a replay puts a player without a plan out "after the
+/// round's offer is worked out, unless the round's `out_at_build` names
+/// them". Slot 1, the only player who has placed a pack, surrendered during
+/// Build 2, after its offer was worked out with their kind open to the
+/// templates. Slot 0's plan is paid for only by that offer: `verify` finds
+/// nothing. The same file with slot 1 in round 2's `out_at_build` gives the
+/// replay another offer, and slot 0 forfeits.
+#[test]
+fn section_16_9_the_replay_works_the_offer_out_before_it_puts_out_a_player_without_a_plan() {
+    let nothing = |_: &mut MatchFile| {};
+    let table = free_for_all_whose_only_owner_leaves(OwnerLeaves::DuringBuild2, &mut |table| {
+        take_a_card_in_build_2(table, &[], &[1], nothing);
+    });
+    let file = support::leavers::live_end(&table).file;
+    assert!(file.rounds[1].out_at_build.is_empty());
+    assert!(file.rounds[1].plans.iter().all(|plan| plan.slot != 1));
+    verifies_with_no_forfeit("offer-out-during-build.mgm", &file);
+
+    let mut tampered = file;
+    tampered.rounds[1].out_at_build = vec![1];
+    forfeits_in_round_2("offer-out-before-build.mgm", &tampered, "0");
+}
+
+/// R20.4: "In a round robin, where each board has a seed of its own
+/// (R16.6), it is the value R7.9's formula gives over every player whose
+/// plan was applied". In Build 2 of the round robin slot 7 takes a card
+/// and spends all its gold on a plan that only the offer of the match
+/// allows: the replay works that offer out and `verify` finds nothing.
+/// With another nonce in round 1 the replay's offer of round 2 is another,
+/// and slot 7 forfeits there.
+#[test]
+fn r20_4_the_replay_draws_a_round_robins_offer_from_the_seed_over_every_plan() {
+    // The nonce of slot 3 in the file's last round with one bit turned.
+    let another_nonce = |file: &mut MatchFile| {
+        let last = file.rounds.last_mut().expect("a round");
+        let plan = last.plans.iter_mut().find(|plan| plan.slot == 3);
+        plan.expect("slot 3's plan").nonce.0[0] ^= 1;
+    };
+    let table = round_robin_with_leavers_and(&mut |table| {
+        // Slot 7 buys nothing else in Build 2.
+        if live_offer(table).round == 2 {
+            let out = out_on(table, 0);
+            let take = card_only_the_right_offer_allows(table, 7, &out, &out, another_nonce)
+                .expect("a card the other offer does not allow at its position");
+            take_card_and_spend_all(table, 7, take);
+        }
+    });
+    let file = support::leavers::live_end(&table).file;
+    verifies_with_no_forfeit("offer-rr.mgm", &file);
+
+    // Rounds 1 and 2 of the file, with the other nonce in round 1.
+    let mut tampered = file;
+    tampered.rounds.truncate(2);
+    let round_2 = tampered.rounds.pop().expect("round 2");
+    another_nonce(&mut tampered);
+    tampered.rounds.push(round_2);
+    forfeits_in_round_2("offer-rr-another-nonce.mgm", &tampered, "7");
 }

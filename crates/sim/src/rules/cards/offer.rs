@@ -40,8 +40,19 @@ pub fn deal_offer(state: &mut MatchState, seed: u64, wild_seed: impl Fn(Slot) ->
 ///
 /// It does not ask whether the round has an offer ([`has_offer`]).
 pub fn draw_offer(state: &MatchState, seed: u64, wild_seed: impl Fn(Slot) -> u64) -> Offer {
+    draw_from(state, pool(state), seed, wild_seed)
+}
+
+/// [`draw_offer`] from `pool`, cards in the order of section 12.17, in
+/// place of the pool of the round: the draw itself, whatever the pool
+/// holds.
+pub(super) fn draw_from(
+    state: &MatchState,
+    mut pool: Vec<Card>,
+    seed: u64,
+    wild_seed: impl Fn(Slot) -> u64,
+) -> Offer {
     let mut rng = Rng::from_seed(seed);
-    let mut pool = pool(state);
     let mut drawn = Vec::new();
     while drawn.len() < OFFER_SIZE && !pool.is_empty() {
         let card = pool.remove(pick(&mut rng, pool.len()));

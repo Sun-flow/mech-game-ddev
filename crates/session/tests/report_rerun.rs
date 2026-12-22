@@ -710,9 +710,9 @@ fn section_13_3_a_later_round_is_built_from_the_earlier_rounds() {
 
 /// Section 16.9: the re-run reads a free-for-all's file by its mode, as a
 /// replay does: "a player who is in the match and has no plan in a round's
-/// list is out from the start of that round". Slot 3 fielded a Sniper in
-/// round 1 and reveals no plan in round 2: the battle of round 2 that is
-/// run again holds the other three Snipers and not theirs.
+/// list is out before the round's plans are applied". Slot 3 fielded a
+/// Sniper in round 1 and reveals no plan in round 2: the battle of round 2
+/// that is run again holds the other three Snipers and not theirs.
 #[test]
 fn section_16_9_the_rerun_of_a_free_for_all_leaves_out_a_player_with_no_plan() {
     let sniper = |slot: u8| RoundPlan {

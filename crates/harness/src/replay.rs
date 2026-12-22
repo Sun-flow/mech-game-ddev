@@ -185,8 +185,10 @@ impl Replaying<'_> {
         self.put_out_all(&file_round.out_at_build);
         self.deal_offer();
         // Section 16.9: in the larger battles "a player who is in the
-        // match and has no plan in a round's list is out from the start of
-        // that round". A duel's file ends in the round a player goes out.
+        // match and has no plan in a round's list is out before the
+        // round's plans are applied", and "after the round's offer is
+        // worked out, unless the round's `out_at_build` names them". A
+        // duel's file ends in the round a player goes out.
         if round_robin || self.state.layout == LayoutId::Ffa4 {
             self.put_out_the_planless(file_round);
         }

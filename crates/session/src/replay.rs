@@ -260,9 +260,10 @@ impl Stepper {
     /// match is not looked at.
     ///
     /// Section 16.9: "In a free-for-all and a round robin, a player who is
-    /// in the match and has no plan in a round's list is out from the start
-    /// of that round", and "a round robin's pairs are those of the round's
-    /// `pairs`".
+    /// in the match and has no plan in a round's list is out before the
+    /// round's plans are applied", "after the round's offer is worked out,
+    /// unless the round's `out_at_build` names them", and "a round robin's
+    /// pairs are those of the round's `pairs`".
     ///
     /// The rounds are handed in in the file's order, each once. After an
     /// error the stepper is of no further use: the file "cannot be replayed
@@ -663,9 +664,9 @@ impl Stepper {
     }
 
     /// Section 16.9: "In a free-for-all and a round robin, a player who is
-    /// in the match and has no plan in a round's list is out from the start
-    /// of that round": the modes in which a match goes on after a player
-    /// went out.
+    /// in the match and has no plan in a round's list is out before the
+    /// round's plans are applied": the modes in which a match goes on
+    /// after a player went out.
     fn players_go_out_mid_match(&self) -> bool {
         self.is_round_robin() || scores_points(self.state.layout)
     }

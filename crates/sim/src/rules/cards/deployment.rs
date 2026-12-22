@@ -37,38 +37,57 @@ pub(super) fn when_taken(
 
 /// R8.22 step 1 (R20.20): the packs `player` may buy this round: "the
 /// match's, plus 1 for each Extra Deployment held, plus 2 for each Rapid
-/// Deployment taken this round".
+/// Deployment taken this round". `player` is the player as step 0 of
+/// R8.22 leaves them, who holds the card the plan takes
+/// ([`player_for_plan`](crate::rules::player_for_plan)).
 ///
 /// Until package 69 builds the two cards, it is the match's.
-pub(in crate::rules) fn packs_per_round(state: &MatchState, _player: &PlayerState) -> u32 {
+pub fn packs_per_round(state: &MatchState, _player: &PlayerState) -> u32 {
     state.rules.packs_per_round
 }
 
-/// R20.10 step 0b for `sells` (R20.24).
+/// R20.24: the packs `player` may sell this round: "a player may sell 1
+/// pack a round (Q452), and 2 more with Recycler held". The plan's `sells`
+/// and its drops sold (R20.10) count against it together. `player` is the
+/// player as step 0 of R8.22 leaves them, as for [`packs_per_round`].
+///
+/// Until package 69 builds selling, it is none: [`check_sells`] rejects a
+/// plan that names a sell, and no drop can be sold.
+pub fn sells_per_round(_state: &MatchState, _player: &PlayerState) -> u32 {
+    0
+}
+
+/// R20.10 step 0b for `sells` (R20.24): each pack sold leaves `player`,
+/// who gains its `paid` (R20.9). Returns the sells the player has left
+/// this round, [`sells_per_round`] less the plan's `sells`, which the
+/// drops sold count against (R20.10 steps 2 and 3).
 ///
 /// Until package 69 builds selling, no player may sell a pack of an
 /// earlier round, so a plan that names one is rejected with the reason
-/// `sell` (R8.22).
+/// `sell` (R8.22), `player` is not changed, and what is left is all of
+/// [`sells_per_round`].
 pub(in crate::rules) fn check_sells(
-    _state: &MatchState,
-    _player: &PlayerState,
+    state: &MatchState,
+    player: &mut PlayerState,
     plan: &RoundPlan,
-) -> Result<(), PlanError> {
+) -> Result<u32, PlanError> {
     if plan.sells.is_empty() {
-        Ok(())
+        Ok(sells_per_round(state, player))
     } else {
         Err(PlanError::of_whole_plan(PlanFault::Sell))
     }
 }
 
-/// R20.10 step 0b for `moves` (R20.23).
+/// R20.10 step 0b for `moves` (R20.23): each pack moved has its new
+/// centre and rotation in `player`, whom the placements of step 3 then
+/// read.
 ///
 /// Until package 69 builds Redeploy and Mobile Command, no player has a
 /// move, so a plan that names one is rejected with the reason `move`
-/// (R8.22).
+/// (R8.22), and `player` is not changed.
 pub(in crate::rules) fn check_moves(
     _state: &MatchState,
-    _player: &PlayerState,
+    _player: &mut PlayerState,
     plan: &RoundPlan,
 ) -> Result<(), PlanError> {
     if plan.moves.is_empty() {

@@ -1,11 +1,14 @@
 //! Tests of the offer, of taking a card and of what is paid (SPECS.md rules
 //! R20.2 to R20.10; AC119 to AC122 as far as `sim` holds them).
 
+use super::offer::draw_from;
 use super::{
     HeldCard, Offer, OfferedCard, can_take, card_cost, deal_offer, draw_offer, open_kinds,
 };
 use super::{has_offer, pool};
-use crate::data::{Card, CardCategory, CardCost, LayoutId, Tech, UnitKind, WallLayoutId, cards};
+use crate::data::{
+    Asks, Card, CardCategory, CardCost, LayoutId, Tech, UnitKind, WallLayoutId, card_row, cards,
+};
 use crate::num::{Rng, Slot, UnitId, Vec2};
 use crate::rules::match_state::test_support::{placed_pack, plan, planned_pack};
 use crate::rules::{
@@ -467,51 +470,59 @@ fn ac121_over_1000_seeds_every_card_of_the_pool_is_drawn() {
 }
 
 #[test]
-fn r20_4_a_pool_of_fewer_than_four_cards_is_offered_whole() {
-    // Round 2 with every kind a round 2 card names banned but the Scout:
-    // the pool keeps Recon Drop, Tracer Rounds and the cards that name
-    // none.
+fn r20_3_the_smallest_pool_is_the_four_repeatable_cards_that_name_no_kind() {
+    // Round 2, with every card that is not repeatable held by a player
+    // since round 1 and every kind banned: the pool keeps Rapid
+    // Deployment, Redeploy, Field Research and Drill, which are
+    // repeatable and name no kind. No match state has a smaller pool
+    // until a later package gives one of the four a need of its own
+    // (section 8.9, "An empty pool").
     let mut state = duel(2, 0);
-    state.banned = UnitKind::ALL
-        .into_iter()
-        .filter(|&kind| kind != UnitKind::Scout)
-        .collect();
-    let pool_now = pool(&state);
-    assert!(pool_now.len() > 4);
-    // A hand-made short pool: first round 2 only, and every such card but
-    // three held by a player already.
-    let mut short = duel(2, 0);
-    short.rules.cards = true;
-    let keep = [Card::ReconDrop, Card::MarksmanDrop, Card::ForcedMarch];
-    short.players[1].cards = cards()
+    state.players[1].cards = cards()
         .iter()
-        .filter(|row| row.first_round <= 2 && !row.repeatable && !keep.contains(&row.card))
+        .filter(|row| !row.repeatable)
         .map(|row| held(row.card, None, 1))
         .collect();
-    short.banned = vec![UnitKind::Chaff, UnitKind::Skirmisher];
-    // The repeatable ones left: Rapid Deployment, Redeploy, Field Research,
-    // Drill. Seven in all.
-    assert_eq!(pool(&short).len(), 7);
-    short.players[1].cards.extend([
-        held(Card::ReconDrop, None, 1),
-        held(Card::MarksmanDrop, None, 1),
-        held(Card::ForcedMarch, None, 1),
-    ]);
-    let four = pool(&short);
+    // With Chaff and Skirmishers free the two repeatable drops that name
+    // them are in it too.
     assert_eq!(
-        four,
+        pool(&state),
         [
+            Card::SwarmDrop,
+            Card::SkirmishDrop,
             Card::RapidDeployment,
             Card::Redeploy,
             Card::FieldResearch,
             Card::Drill
         ]
     );
-    short.banned = UnitKind::ALL.to_vec();
-    // Every card left asks nothing of a kind, so the pool is the same.
-    assert_eq!(pool(&short), four);
+    state.banned = UnitKind::ALL.to_vec();
+    let four = [
+        Card::RapidDeployment,
+        Card::Redeploy,
+        Card::FieldResearch,
+        Card::Drill,
+    ];
+    assert_eq!(pool(&state), four);
+    // From round 3 Extra Deployment, the fifth of their sort, joins them.
+    for round in 3..=9 {
+        state.round = round;
+        assert_eq!(
+            pool(&state),
+            [
+                Card::RapidDeployment,
+                Card::Redeploy,
+                Card::ExtraDeployment,
+                Card::FieldResearch,
+                Card::Drill
+            ],
+            "round {round}"
+        );
+    }
+    // A pool of exactly four is offered whole, in the order drawn.
+    state.round = 2;
     for seed in 0..20 {
-        let offer = draw_offer(&short, seed, no_wild);
+        let offer = draw_offer(&state, seed, no_wild);
         let mut drawn: Vec<Card> = offer.cards.iter().map(|offered| offered.card).collect();
         drawn.sort_unstable();
         assert_eq!(drawn, four, "all four, in the order drawn");
@@ -519,17 +530,121 @@ fn r20_4_a_pool_of_fewer_than_four_cards_is_offered_whole() {
 }
 
 #[test]
-fn r20_4_the_offer_is_the_same_for_every_player_and_follows_from_the_state_and_seed() {
-    // AC119: two clients that hold the same match state work the same
-    // offer out; nothing of it is sent.
-    let mut here = duel_with_packs(4, 300);
-    let mut there = here.clone();
-    begin_round(&mut here);
-    begin_round(&mut there);
-    deal_offer(&mut here, 0x1234_5678, |slot| u64::from(slot.0));
-    deal_offer(&mut there, 0x1234_5678, |slot| u64::from(slot.0));
-    assert_eq!(here, there);
-    assert!(here.offer.is_some());
+fn r20_4_a_pool_of_fewer_than_four_cards_is_offered_whole() {
+    // No match state has such a pool yet (the test above), so the draw is
+    // handed one: three cards, a template among them.
+    let state = duel_with_packs(2, 0);
+    let three = vec![Card::ReconDrop, Card::Reinforced, Card::ForcedMarch];
+    let mut orders = Vec::new();
+    for seed in 0..40 {
+        let offer = draw_from(&state, three.clone(), seed, no_wild);
+        assert_eq!(offer.cards.len(), 3, "seed {seed}");
+        let order: Vec<Card> = offer.cards.iter().map(|offered| offered.card).collect();
+        let mut sorted = order.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, three, "each card once");
+        // The first card is the one at the first value modulo three, as
+        // from any pool.
+        let first = usize::try_from(Rng::from_seed(seed).next_u64() % 3).unwrap();
+        assert_eq!(order[0], three[first], "seed {seed}");
+        // The template still has its kind drawn with it.
+        for offered in &offer.cards {
+            assert_eq!(
+                offered.kind.is_some(),
+                offered.card == Card::Reinforced,
+                "{offered:?}"
+            );
+        }
+        if !orders.contains(&order) {
+            orders.push(order);
+        }
+    }
+    assert_eq!(
+        orders.len(),
+        6,
+        "every order of three is drawn by some seed"
+    );
+    // Fewer still: two, one, none.
+    assert_eq!(
+        draw_from(&state, three[..2].to_vec(), 7, no_wild)
+            .cards
+            .len(),
+        2
+    );
+    assert_eq!(
+        draw_from(&state, vec![Card::ForcedMarch], 7, no_wild).cards,
+        [offered(Card::ForcedMarch)]
+    );
+    assert_eq!(draw_from(&state, Vec::new(), 7, no_wild), Offer::default());
+    // And the offer of a round is the draw from its pool.
+    assert_eq!(
+        draw_offer(&state, 7, no_wild),
+        draw_from(&state, pool(&state), 7, no_wild)
+    );
+}
+
+#[test]
+fn r20_4_the_offer_follows_from_the_pool_and_the_seed_and_from_nothing_else() {
+    // "Every client works the offer out itself: nothing of it is sent":
+    // the draw reads the pool and the seed. Gold, life points and where a
+    // pack stands do not change it; the seed does.
+    let state = duel_with_packs(4, 300);
+    let offer = draw_offer(&state, 0x1234_5678, no_wild);
+    assert_eq!(offer.cards.len(), 4);
+    let mut richer = state.clone();
+    richer.players[0].gold = 9_000;
+    richer.players[1].lp = 1;
+    richer.players[0].packs[0].centre = point(300, 300);
+    assert_eq!(pool(&richer), pool(&state));
+    assert_eq!(draw_offer(&richer, 0x1234_5678, no_wild), offer);
+    let others = (0..50u64)
+        .filter(|&seed| draw_offer(&state, seed, no_wild) != offer)
+        .count();
+    assert!(others >= 49, "another seed gives another offer: {others}");
+    // That the clients of a live match hold the same offer, and a replay
+    // of its file too (AC119), is tested where there are clients:
+    // `session`'s tests `leavers` and `match_flow`.
+}
+
+#[test]
+fn r20_4_every_player_is_offered_the_same_four_a_position_names_one_card_for_all() {
+    // "Every player of the match is offered the same four (A203)": the
+    // match state holds one offer, and position n of a plan's `card` is
+    // the same card whoever names it. A free-for-all of four, with an
+    // offer whose cards all ask for nothing.
+    let mut state = new_match(LayoutId::Ffa4, WallLayoutId::NONE);
+    state.round = 3;
+    for player in &mut state.players {
+        player.gold = 1_000;
+    }
+    let asks_nothing = |offer: &Offer| {
+        offer
+            .cards
+            .iter()
+            .all(|offered| card_row(offered.card).asks == Asks::NONE)
+    };
+    let seed = (0..1_000u64)
+        .find(|&seed| asks_nothing(&draw_offer(&state, seed, no_wild)))
+        .expect("a seed whose four cards ask for nothing");
+    deal_offer(&mut state, seed, |slot| u64::from(slot.0));
+    let offer = state.offer.clone().expect("round 3 has an offer");
+    assert_eq!(offer.cards.len(), 4);
+    for position in 1..=4u8 {
+        let offered = offer.at(position).expect("four cards");
+        // All four players take the card at this position in the same
+        // round (R20.7), each from the one offer.
+        let mut taken = state.clone();
+        for slot in 0..4u8 {
+            apply_plan(&mut taken, Slot(slot), &taking(position)).expect("a valid plan");
+        }
+        for player in &taken.players {
+            let held: Vec<Card> = player.cards.iter().map(|held| held.card).collect();
+            assert_eq!(held, [offered.card], "slot {:?}", player.slot);
+            if offered.card != Card::WildDrop {
+                assert_eq!(player.cards[0].kind, offered.kind);
+            }
+        }
+    }
 }
 
 #[test]
@@ -717,7 +832,8 @@ fn r20_10_step_0a_card_is_no_more_than_the_offers_length() {
             "position {position}"
         );
     }
-    // P65.4: an offer with no card is still an offer: a skip gives 50.
+    // Section 8.9, "An empty pool": an offer that holds no card is still
+    // an offer: a skip gives 50.
     let empty = with_offer(duel_with_packs(2, 500), &[]);
     assert_eq!(
         validate_plan(&empty, Slot(0), &RoundPlan::default()),
@@ -825,7 +941,9 @@ fn r20_10_step_0a_the_choices_hold_what_the_cards_row_asks_for_and_none_otherwis
     assert!(!check(3, striker, 255, 0));
     assert!(!check(3, 255, range, 0));
     assert!(!check(3, striker, 0, 0));
-    assert!(!check(3, striker, 40, 0));
+    // Chaff Bay is tech 40, the last (section 12.3).
+    assert!(check(3, striker, 40, 0));
+    assert!(!check(3, striker, 41, 0));
     // A pack: one the player placed in an earlier round.
     assert!(check(4, 255, 255, 1));
     assert!(check(4, 255, 255, 4));

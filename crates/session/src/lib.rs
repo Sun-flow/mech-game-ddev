@@ -51,6 +51,7 @@ mod api {
     pub(crate) use crate::TransportInput;
     pub(crate) use crate::TransportRequest;
     pub(crate) use crate::draft;
+    pub(crate) use crate::replay;
     pub(crate) use crate::view;
 }
 /// The table and helpers of `tests/support`, for the tests inside the crate.

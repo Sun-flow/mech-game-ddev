@@ -38,6 +38,8 @@ pub(super) mod prices;
 pub(super) mod variants;
 pub(super) mod veterancy;
 
+pub use deployment::packs_per_round;
+pub use deployment::sells_per_round;
 pub use offer::deal_offer;
 pub use offer::draw_offer;
 pub use offer::has_offer;
