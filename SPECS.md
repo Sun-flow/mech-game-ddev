@@ -51,7 +51,7 @@ A version changes only together with this table.
 | `egui`, `egui-wgpu`, `egui-winit` | 0.38.0 | Interface | D10 |
 | `egui_kittest` | 0.38.0 | Interface tests (development only) | D10, W8 |
 | `iroh` | 1.6.0 | Network transport | D6 |
-| `tokio` | 1.54.1 | The async runtime the transport needs, used only in `net` | D6 |
+| `tokio` | 1.54.1 | The async runtime the transport needs, named only by `net`; the feedback upload's client runs a runtime of its own inside `reqwest`, on a thread `reqwest` starts (section 5.3) | D6 |
 | `serde` | 1.0.230 | Deriving encodings | D13 |
 | `postcard` | 1.2.0 | Message and match-file encoding | D13 |
 | `blake3` | 1.8.9 | Digests, commitments, seeds | D13 |
@@ -66,11 +66,21 @@ A version changes only together with this table.
 | `pollster` | 1.0.3 | Waiting for the graphics device at start | D8 |
 | `getrandom` | 0.4.4 | Nonces, match IDs and the first-run name, from the operating system (in `game` only) | D5 |
 | `win-msgbox` | 0.2.2 | The message box when the game cannot start; Windows only (section 13.1) | A132 (Q296) |
+| `reqwest` | 0.13.5 | The feedback upload (in `game` only; default features off, features `blocking` and `rustls-no-provider`) | A200 (P60.3) |
+| `rustls` | 0.23.48 | The crypto provider `game` gives the feedback upload's client (in `game` only; default features off, features `ring` and `std`) | A200 (P60.3) |
 | `proptest` | 1.12.0 | Property tests (development only) | D15 |
 | `kira` | 0.12.6 | Sound [Later] | D16 |
 
 The three graphics and interface libraries are one set: egui 0.38 needs winit 0.30 and wgpu 30, so none of them is upgraded alone.
 The interfaces of `wgpu` and `iroh` change between releases: read the source of the pinned version before writing code against them.
+
+**The feedback upload's two crates (R18.15; P60.3).** `Cargo.lock` already held `reqwest` 0.13.5 and `rustls` 0.23.48 through `iroh`, which uses them with the same TLS features, so naming them in `game` added no crate to the lock file.
+The lock file gained three lines: `reqwest` and `rustls` among `game`'s dependencies, and `futures-channel` 0.3.34 (MIT or Apache-2.0), which it already held, among `reqwest`'s, for the `blocking` feature.
+`blocking` makes one request at a time on the thread that asks, with no runtime of ours.
+`rustls-no-provider` is TLS by `rustls`, with the server's certificate checked by `rustls-platform-verifier` against the system's roots; it leaves the choice of crypto provider to `game`, which gives the client the `ring` provider that `iroh` uses.
+`reqwest`'s feature `rustls` is not used: it adds the `aws-lc-rs` provider and its C library, which need a C compiler at build time and would bring crates to list for treemom under section 2.4.
+Not asked for: `http2`, `system-proxy`, `charset`, `json`, `cookies` and every decompression feature; `iroh` asks for `http2` and `stream`, and cargo builds a crate once with every feature asked of it, so the built `reqwest` has those two as well.
+With `system-proxy` off the upload does not read a proxy from the system or the environment.
 
 ### 2.3 Platforms
 
@@ -98,8 +108,8 @@ The interfaces of `wgpu` and `iroh` change between releases: read the source of 
   Accepted by treemom for the tree as first resolved (Q54), in the uses named: Unicode-3.0 (the Unicode data tables used by the network library's address handling and the interface library's text layout), the SIL Open Font License 1.1 with the Ubuntu Font Licence 1.0 (the fonts bundled with the interface library), the Boost Software License 1.0 (the Windows clipboard), CDLA-Permissive-2.0 (the list of root certificates) and the Unlicense (crates in the lock file for the web only, never compiled).
   A crate under any other licence, or under one of these five in a new use, is listed for her again.
   No licence file is added to the repository until treemom chooses one.
-- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, to the relay and the address lookup of the network library that connect them, and the network library's request to the player's own router to open a port for the match (Q11, Q71; section 7.11).
-  A feedback file is written to the player's own disk and never sent by the game; the feedback form can hand the system's browser the address of a new issue on the game's GitHub repository, filled in with the form's codes, and the browser sends it only when the player submits it there (sections 10.14 and 13.10; Q226).
+- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, to the relay and the address lookup of the network library that connect them, the network library's request to the player's own router to open a port for the match, and, when the player presses Send on the Feedback screen, the game's own feedback service (Q11, Q71; R18.19; section 7.11).
+  A feedback file is written to the player's own disk and sent by the game only on Send; the feedback form can hand the system's browser the address of a new issue on the game's GitHub repository, filled in with the form's codes, and the browser sends it only when the player submits it there (sections 10.14 and 13.10; Q226, A200).
 - Any file, asset or extracted data from Mechabellum or another game (HR8).
 - Real names, email addresses, account, machine or user names, network addresses or home paths anywhere in the repository, its examples, logs or tests; examples use slot numbers ("player 0", "player 1"), "Player 1" and "Player 2", or the placeholder NAME (HR5, HR6; domain rule 18).
 - Copying code from the design phase's throwaway experiments into the build (P10).
@@ -245,7 +255,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `camera` | The camera value and its maths (section 10.12), with no window | none | none |
 | `render` | The wgpu renderer, and the two tables that say how things look: the look table (section 12.9) and the team table (section 12.6). It creates the graphics device and surface for the window `game` hands it. It draws everything that lives in the world: ground, grid, centre and deploy-zone lines, walls, units with their patterns, health bars, barrier rings, projectiles, splash and death marks, hit flashes, pack outlines and the ground tint of this round's packs, the selection, range circles, the packs being dragged, and the debug views | `sim` (read-only types), `camera`, `settings` | `wgpu` |
 | `ui` | Every screen of section 10 in egui; the theme (section 12.12); the text table (all player-facing text, Q21). It draws everything that lives on the screen: panels, cards, the drag box, the unit card, damage numbers, and kind icons and team swatches, which it paints from `render`'s two tables | `sim`, `protocol`, `session`, `settings`, `camera`, `render` (the two tables only, read through `render`'s functions; `ui` keeps its own copies of the dragged-pack and debug-view types, so it names nothing else of `render`) | `egui` |
-| `game` | The binary `mech-game`: window, event loop, input layer, the frame loop, the clock, the random source, the clipboard, the first-run display name, the worker thread of section 5.3; the keep-or-revert countdown of a display change and the key capture of the Controls page (section 10.9); the view of a replay and of the sandbox (sections 13.3 and 13.7) | every crate above | `winit`, `egui-winit`, `egui-wgpu`, `arboard`, `pollster`, `getrandom`; on Windows only, `win-msgbox` |
+| `game` | The binary `mech-game`: window, event loop, input layer, the frame loop, the clock, the random source, the clipboard, the first-run display name, the worker thread of section 5.3; the feedback upload's client and the service address (R18.15, R18.16); the keep-or-revert countdown of a display change and the key capture of the Controls page (section 10.9); the view of a replay and of the sandbox (sections 13.3 and 13.7) | every crate above | `winit`, `egui-winit`, `egui-wgpu`, `arboard`, `pollster`, `getrandom`, `reqwest`, `rustls`; on Windows only, `win-msgbox` |
 | `harness` | The binary `mech-harness` (section 13.5) | `sim`, `protocol`, `ai`, `session`, `net`, `gamelog` | `serde_json` |
 | `bench` | The binary `mech-bench` (section 13.6) | `sim`, `protocol` | none |
 
@@ -293,6 +303,9 @@ Dropping the transport closes every connection with code 0, waiting at most 3 s 
 - `gamelog` writes files on a background thread.
 - `game` has one worker thread for the re-run that a mismatch report needs (section 13.4), which also reads the match files the Replays screen lists (section 10.16).
   It works on its own copy of the round's inputs and hands the finished report data to `gamelog`.
+  It also gathers a feedback file's contents (section 10.14) and makes the feedback upload (R18.15), one job at a time, so a job that arrives during an upload waits for it, at most the upload's 30 seconds.
+  Closing the game waits for the job that is running, so the process may stay up to the upload's 30 seconds after the window is gone, and a start in that time runs as a second instance, under the next instance name (section 13.2).
+  `reqwest`'s blocking client runs a thread of its own for as long as the client lives.
 - `game` starts hosting on a short-lived thread, which makes the network transport, waits for its sockets and hands the transport and its answer back to the main thread; the answer reaches `session` at the first update after it is in (section 5.2; Q298).
 - A battle state is only ever touched by one thread, and no battle is computed in parallel.
 
@@ -925,12 +938,16 @@ The delays come from a seeded generator and a fake clock.
 
 ### 7.11 What leaves the machine
 
-- **R7.17** The only things a client sends are the messages above.
+- **R7.17** The only things a client sends in a match are the messages above.
   Of personal information they carry the display name the player typed, and nothing else (HR7): no account, no machine or user name, no path.
   A direct connection lets the other player's machine see this machine's network address, and the relay and the network library's address lookup see it too; with the relay setting empty these are the library's public services.
   The network library also asks the router of the player's own network to open a port (port mapping), which lets more matches connect directly; the request does not leave that network, and where the router does not answer the connection is made as before (Q71).
   The game never displays or logs an address unless the player turns on network diagnostics (section 13.2).
-  A feedback file (section 13.10) is never sent by the game: the player sends it, by attaching it to a GitHub issue the form opens in the browser or another way (Q226).
+  A feedback file (section 13.10) is sent by the game only when the player presses Send on the Feedback screen, to the game's own service and nowhere else; otherwise the player sends it, by attaching it to a GitHub issue the form opens in the browser or another way (Q226).
+- **R18.19 What leaves the machine with feedback (A200).** The upload (R18.15) is the only connection the game opens besides a match's.
+  For it the operating system looks up the service's name, and on Windows the system's certificate check may ask the certificate's issuer whether the certificate was withdrawn; the game sends neither of these itself (P60.7).
+  What a feedback file may contain is unchanged (HR7, LG6; section 13.10): no display name, chat, relay address, log folder or path, and network addresses only in a diagnostics log the player ticked although the form marked it.
+  The service sees the sending machine's network address, as any server does, and does not keep it (R18.17).
 
 ### 7.12 Reaching eight players
 
@@ -1796,7 +1813,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 | Replays | Enter | The Replays screen (section 10.16); Back returns here |
 | Settings | Enter | Settings; Back returns here |
 | Send feedback | Enter | The Feedback screen (section 10.14); Cancel or Done returns here |
-| Send feedback (after the line "The game closed unexpectedly last time.") | Enter | The same screen, with About set to "Crash or freeze" and the files of that run offered (Q230) |
+| Send feedback (after the line "The game closed unexpectedly last time.") | Enter | The same screen, on the form "Report a problem" with About set to "Crash or freeze", and the files of that run offered (Q230) |
 | Display name | type; Enter, or moving focus away, saves | Saved in the settings file at once; sent only to the players of a match |
 | Quit | Enter | Closes the game |
 | Sandbox (only while the debug tools are on) | Enter | The sandbox (section 13.7; Q116) |
@@ -2351,28 +2368,69 @@ Nothing else enlarges them, and the larger drawing changes nothing about where a
 
 ### 10.14 Feedback
 
-The feedback form (brief B0.4, B0.5).
-It takes a problem report and also feedback on balance, feel, the interface and the game as a whole, in one form (B0.5).
-It saves one feedback file (section 13.10), and the player then chooses how to send it: on a new issue of the game's public GitHub repository, which the form opens in the system's browser filled in with the form's codes, or by hand, the way the build's instructions say, for example attached to an email or a message (Q226, B0.5).
-The game itself opens no connection for it (R7.17).
+The Feedback screen (brief B0.4, B0.5, B0.19; decision A200).
+It holds three forms: "Your experience", about enjoyment, feel and what the player would like changed; "Balance and units"; and "Report a problem" (Q434, Q435).
+It saves one feedback file (section 13.10), and with Send the game uploads that file to its own service (R18.15), on that press and never otherwise (Q432, Q433; R18.19).
+A player can instead save only and send the file another way: on a new issue of the game's public GitHub repository, which the form opens in the system's browser filled in with the form's codes, or by hand, the way the build's instructions say, for example attached to an email or a message (Q226, B0.5).
 It opens from the main menu, the escape menu and Game over, with the button "Send feedback", and with `feedback.open` (F8 by default) on every screen while no text field has focus and no dialog is showing (Q229).
 Like Settings, opened inside a match it leaves the match running underneath and nothing on it can change the match; chat is hidden while it is open; and Cancel or Done leads back where it was opened, by the rules of section 10.10 for Back from Settings.
 
-**Contents.** The heading "Feedback" and under it the line "The game sends nothing. It saves a file, and you choose how to send it." Then these, each one stop in the Tab order, in this order (Q228, B0.5):
+**Contents.** The heading "Feedback" and under it the line "Send uploads your answers and the files you tick to the game's developers. Nothing is sent until you press Send."
+Then the control "Form", a group of three choices and one stop: "Your experience", which the screen opens on, "Balance and units" and "Report a problem" (Q434).
+From the crash offer of section 10.2 the screen opens on "Report a problem".
+Each form keeps its own answers while the screen is open, and changing the form shows the other's.
+Under it stand the chosen form's controls, each one stop in the Tab order, in the order of its table; then Send, "Save only" and Cancel, and a message line.
+
+**Your experience (Q435).**
+
+| Control | Contents | Written as |
+| --- | --- | --- |
+| Ratings | headed "How was it? (optional)": six rows, "Fun" `fun`, "Feel" `feel`, "Balance" `balance`, "Interface" `interface`, "Look" `look`, "Performance" `performance`, each a row of choices 1 to 5 (1 "Poor", 5 "Great", the number shown on each) and "Skip" (`null`), which every row starts on; each row is one stop | `ratings` |
+| "What did you enjoy?" | a text field of several lines, up to 500 characters | `enjoyed` |
+| "What frustrated or confused you?" | text, up to 500 characters | `frustrated` |
+| "Anything specific about the game, the interface, balance or bugs?" | text, up to 1,000 characters | `details` |
+| "What would you like added or changed?" | text, up to 500 characters | `wanted` |
+| Attach | the boxes described under "Attach" below | `files`, `settings` |
+
+Each text shows its count from 50 characters before its limit, and the line "Please write no names, addresses or other personal details." stands once, under the first.
+The form's `kind` is `EXP`, its `screen` the screen it was opened over, by the rule of Where below, and `severity` and `repeats` are `null`.
+
+**Balance and units (Q434).**
+
+| Control | Contents | Written as |
+| --- | --- | --- |
+| "Which units felt too strong?" | one check box per kind, in the order of section 12.1, each with the kind's shape and name, in three columns | `too_strong` |
+| "Which units felt too weak?" | the same boxes | `too_weak` |
+| "Why? Which matchups?" | text, up to 1,000 characters | `details` |
+| "What would you change?" | text, up to 500 characters | `wanted` |
+| Attach | as on the experience form | `files`, `settings` |
+
+A kind may be ticked in both groups.
+A group of boxes is one stop: the arrow keys move between its boxes and Space or Enter ticks.
+The texts show their counts and the line about personal details as on the experience form.
+The form's `kind` is `BAL`, its `screen` the screen it was opened over, `severity` and `repeats` are `null`, and its ratings all `null`.
+
+**Report a problem (Q228, B0.5).**
 
 | Control | Choices, with the code written to the file | Default |
 | --- | --- | --- |
-| About | Problems: "Bug" `BUG`, "Crash or freeze" `CRASH`, "Connection or results" `NET`, "Slow or stuttering" `PERF`. Feedback: "Balance" `BAL`, "Feel" `FEEL` (controls, camera, pace), "Interface" `UX`, "Idea" `IDEA`, "General" `GEN` | none chosen |
-| How bad | "Can't play" `sev1`, "Wrong, but I can play" `sev2`, "A problem with a way round" `sev3`, "Only looks wrong" `sev4`, "Not sure" (`null`) | "Not sure"; enabled only for the four problems, and written as `null` otherwise |
+| About | "Bug" `BUG`, "Crash or freeze" `CRASH`, "Connection or results" `NET`, "Slow or stuttering" `PERF` | none chosen; "Crash or freeze" from the crash offer |
+| How bad | "Can't play" `sev1`, "Wrong, but I can play" `sev2`, "A problem with a way round" `sev3`, "Only looks wrong" `sev4`, "Not sure" (`null`) | "Not sure" |
 | Where | "Main menu" `main_menu`, "Lobby" `lobby`, "Draft/ban" `draft_ban`, "Build" `build`, "Battle" `battle`, "Round result" `result`, "Game over" `game_over`, "Settings" `settings`, "Replay" `replay`, "Somewhere else" `other`, "The whole game" `all` | the screen it was opened over (under the escape menu, the screen beneath it; the Reveal wait is `build`); `other` from the crash offer |
-| How often | "Every time" `always`, "Sometimes" `sometimes`, "Once" `once`, "Not tried again" `not_tried` | "Not tried again"; enabled only for the four problems, and written as `null` otherwise |
-| Ratings | Six rows, "Balance" `balance`, "Feel" `feel`, "Interface" `interface`, "Look" `look`, "Performance" `performance`, "Fun" `fun`, each a row of choices 1 to 5 (1 "Poor", 5 "Great", the number shown on each) and "Skip" (`null`). The group is headed "How is it so far? (optional)", and each row is one stop | "Skip" on every row |
-| First text | for a problem labelled "What happened", otherwise "What do you think"; a text field of several lines, up to 1,000 characters, with the count shown from 900 on; under it, "Please write no names, addresses or other personal details." | empty |
-| Second text | for a problem labelled "What you expected", otherwise "What would make it better"; up to 500 characters, the count from 450 | empty |
-| Attach | one check box per file offered (below), labelled with its kind ("Event log", "Diagnostics log", "Match file", "Mismatch report"), its file name and its size in KB rounded up; then "Settings (without your name)" | every box ticked, except a diagnostics log that holds network addresses (section 13.2), which is unticked and carries the words "Holds network addresses" (Q227) |
+| How often | "Every time" `always`, "Sometimes" `sometimes`, "Once" `once`, "Not tried again" `not_tried` | "Not tried again" |
+| "What happened" | a text field of several lines, up to 1,000 characters, with the count shown from 900 on; under it, "Please write no names, addresses or other personal details."; written as `details` | empty |
+| "What you expected" | up to 500 characters, the count from 450; written as `wanted` | empty |
+| Attach | the boxes described under "Attach" below | below |
 
-Then Save and Cancel, and a message line.
-With no file to offer, the Attach group shows only the settings box and the line "No logs to attach." Changing About keeps what was typed; only the labels change.
+The form's `kind` is the About choice, its ratings are all `null`, and `enjoyed` and `frustrated` are `""`.
+The five feedback choices About once held (`BAL`, `FEEL`, `UX`, `IDEA`, `GEN`) are no longer on the screen; `mech-harness feedback` still reads a file that holds them (section 13.10).
+
+**Attach.** One check box per file offered (below), labelled with its kind ("Event log", "Diagnostics log", "Match file", "Mismatch report"), its file name and its size in KB rounded up; then "Settings (without your name)".
+With no file to offer, the group shows only the settings box and the line "No logs to attach."
+The ticks are one set, shared by the three forms.
+On the problem form every box starts ticked, except a diagnostics log that holds network addresses (section 13.2), which is unticked and carries the words "Holds network addresses" on every form (Q227).
+On the experience and balance forms the match file and the settings box start ticked, and every log and mismatch report unticked.
+Until the player changes a tick, the ticks are those the form shown starts with; from the first change on they stay as they are, whichever form is shown (P60.4).
 
 **Which files are offered.** The match is the one the form was opened in (from a match screen, its escape menu or its Game over) or the one being replayed; from the main menu it is the newest match file in `matches/` and `matches/kept/` (by name) whose start time, read from its name, is less than 24 hours old, and otherwise none.
 Offered are: that match file as it stands; the mismatch reports in `reports/` whose names carry the match's 8 digits; and this instance's event and diagnostics files for each UTC day from the match's start to today, or with no match for today and the day before.
@@ -2380,25 +2438,42 @@ From the crash offer the instance and the first day are those of the run that di
 Files are listed in that order, logs by date.
 
 **States.**
-- Not ready: Save is disabled until About is chosen, with the tooltip "Choose what this is about first".
-- Saving: the files are gathered and written on the worker thread (section 5.3); the message line reads "Saving..." and Save and Cancel are disabled.
-- Saved: the message line reads "Saved as FILE (N KB). How do you want to send it?", where FILE is the file name only.
-  Save and Cancel are replaced by "Send on GitHub", "Send it myself" and Done, with focus on "Send on GitHub" (B0.5):
-  - "Send on GitHub" carries the line "Opens a public page in your browser. Your GitHub name shows with what you post. Drag FILE into it." A file over 25 MB, the most an issue takes, has this button disabled with the note "Too large for a GitHub issue. Send it yourself." (Q226).
-  - "Send it myself" carries the line "Shows the file. Send it the way your build's instructions say, for example attached to an email or a message." Either can be pressed, and pressed again; the form stays as it is until Done.
-- Not saved: the message line reads "The file could not be saved."; the answers stay, and a warn line goes to the diagnostics file (section 13.1).
-- Leaving with answers: Cancel, or Escape, after a choice or some text asks "Discard this feedback?", with Discard and "Keep editing" and focus on "Keep editing", as Settings does.
+- Not ready: Send and "Save only" are disabled until the form shown can be sent.
+  The experience form can be sent once one rating is given or one text is not empty, and the balance form once one box of its two groups is ticked or one text is not empty; until then the tooltip reads "Answer at least one question first".
+  The problem form can be sent once About is chosen; until then the tooltip reads "Choose what this is about first".
+- Sending: Send saves the feedback file, the files gathered and written on the worker thread (section 5.3), and then uploads it (R18.15); the message line reads "Sending...", and Send, "Save only" and Cancel are disabled.
+- Sent: the message line reads "Sent. Thank you. A copy is saved as FILE.", where FILE is the file name only, and the buttons are replaced by Done, with focus on it.
+- Not sent: the message line reads "Could not send it. It is saved as FILE."; the buttons are replaced by "Try again", "Send on GitHub", "Send it myself" and Done, with focus on "Try again".
+  "Try again" uploads the same file again, through Sending.
+- Too large: a saved file larger than the upload limit (R18.15) is not uploaded.
+  The message line reads "Saved as FILE, but it is too large to send. Send it yourself, or untick a log and send again."
+  The buttons are Send, "Send on GitHub", "Send it myself" and Done; the form's answers stay and can be changed, and Send saves a new file and sends that (P60.5).
+- Saving: "Save only" gathers and writes the file the same way and sends nothing; the message line reads "Saving..." and the three buttons are disabled.
+- Saved: the message line reads "Saved as FILE (N KB). How do you want to send it?".
+  The buttons are replaced by "Send on GitHub", "Send it myself" and Done, with focus on "Send on GitHub" (B0.5).
+- In Not sent, Too large and Saved:
+  - "Send on GitHub" carries the line "Opens a public page in your browser. Your GitHub name shows with what you post. Drag FILE into it."
+    A file over 25 MB, the most an issue takes, has this button disabled with the note "Too large for a GitHub issue. Send it yourself." (Q226).
+  - "Send it myself" carries the line "Shows the file. Send it the way your build's instructions say, for example attached to an email or a message."
+  - Either can be pressed, and pressed again; outside Too large the form stays as it is until Done.
+- Not saved: the message line reads "The file could not be saved."; nothing is uploaded, the answers stay, and a warn line goes to the diagnostics file (section 13.1).
+- Leaving with answers: Cancel, or Escape, when a form holds a choice or some text asks "Discard this feedback?", with Discard and "Keep editing" and focus on "Keep editing", as Settings does.
+- No service: a build whose service address is empty (R18.16) shows no Send, and its other button reads Save, as before the upload was built.
+  The line under the heading then reads "The game sends nothing. It saves a file, and you choose how to send it." (P60.5).
 
 **Controls.**
 
 | Control | Keys | Leads to |
 | --- | --- | --- |
-| About, How bad, Where, How often, each Ratings row | arrow keys inside the group (section 10.1) | Chooses |
-| First and second text | type; Tab leaves the field (Enter starts a new line) | |
+| Form, About, How bad, Where, How often, each Ratings row | arrow keys inside the group (section 10.1) | Chooses |
+| The two groups of kinds | arrow keys between the boxes; Space or Enter on a box | Ticks or unticks it |
+| Each text | type; Tab leaves the field (Enter starts a new line) | |
 | Attach | Space or Enter on a box | Ticks or unticks it |
-| Save | Enter | Saving, then Saved or Not saved |
+| Send | Enter | Sending, then Sent, Not sent, Too large or Not saved |
+| Save only | Enter | Saving, then Saved or Not saved |
+| Try again | Enter | Sending, then Sent or Not sent |
 | Cancel | Escape, or Enter on the button | Back to where the form was opened, after the question above when answers were given |
-| Send on GitHub | Enter | The system's browser, on a new issue filled in from this file (section 13.10). If the browser cannot be started, the message line reads "Could not open the browser." and a diagnostics line is written |
+| Send on GitHub | Enter | The system's browser, on a new issue filled in from this file (R18.25). If the browser cannot be started, the message line reads "Could not open the browser." and a diagnostics line is written |
 | Send it myself | Enter | The system's file manager, showing the file selected in `feedback/` (section 13.10); if that fails, a diagnostics line is written and nothing else happens, as for "Open data folder" (section 13.1) |
 | Done | Escape, or Enter on the button | Back to where the form was opened |
 
@@ -3381,6 +3456,7 @@ A status or outcome of an attempt or match that has not finished is written "not
 | `match_ended` | `outcome` ("win", "draw", "not_verified"), `winner_team`, `reason` ("lp", "surrender", "forfeit", "both_out", "both_invalid", "not_verified"), `rounds` (how many reached a battle, Q94) | Game over |
 | `match_file_saved` | `file` (name only) | a match file is written or kept; written by `gamelog`, which writes the file (section 13.3) and writes this event after each write and each "Save match file", with the name it gave the file (Q92, Q221) |
 | `feedback_saved` | `file` (name only), `kind`, `severity`, `screen`, `attachments` (how many files it holds) | a feedback file is written (section 13.10) |
+| `feedback_sent` | `file` (name only), `bytes` (the file's size), `ok` (`true` or `false`) | an upload of a feedback file has ended, sent or not, once for each attempt (R18.15) |
 | `unclean_exit` | `started` (the start time the file `INSTANCE.running` held) | the start finds that the previous run did not close cleanly (section 13.1) |
 
 At the "detail" level these are added, each with `tick`: `unit_died` (`unit`, `kind`, `killer`), `unit_spawned` (`unit`, `kind`), `barrier_broken` (`unit`), `rocket_intercepted` (`unit`), `interception_missed` (`unit`, the Interceptor whose shot at a rocket missed; R8.7, A186).
@@ -3623,48 +3699,90 @@ The static C runtime on Windows is set in `.cargo/config.toml` (`-C target-featu
 
 ### 13.10 The feedback file
 
-Written by Save on the Feedback screen (section 10.14) as `feedback/feedback-YYYYMMDD-HHMMSS.json` in the data folder, named by the UTC time of the save; if that name is taken, `-2`, `-3` and so on are added before `.json`.
+Written by Send and by "Save only" on the Feedback screen (section 10.14) as `feedback/feedback-YYYYMMDD-HHMMSS.json` in the data folder, named by the UTC time of the save; if that name is taken, `-2`, `-3` and so on are added before `.json`.
 Its type is defined in `protocol`; `game` collects the answers, and `gamelog` reads the chosen files, builds the file and writes it as `NAME.tmp`, renamed over the real name, as it writes mismatch reports.
 The 20 newest are kept, checked after each save.
-The game never sends, uploads or opens a connection for a feedback file (Q226; R7.17).
+The game sends a feedback file only on Send, to its own service (R18.15 to R18.19), and opens no connection for one otherwise (Q226, A200; R7.17).
 The player can open the folder from the form or from the Logging page.
 
-It is one JSON object (Q231).
+It is one JSON object (Q231), of format 2 since the three forms (A200).
 Fields, in this order:
 
 | Field | Value |
 | --- | --- |
-| `format` | 1 |
+| `format` | 2 |
 | `game_version` | the game version |
+| `form` | `experience`, `balance` or `problem`: the form it was saved from |
 | `created` | the UTC time of the save, as in section 13.2 |
 | `os` | `windows` or `linux` |
 | `graphics_backend` | `vulkan`, `dx12`, `gl`, or `none` when no graphics device was made |
 | `instance` | the instance name (section 13.1) |
-| `kind`, `severity`, `screen`, `repeats` | the codes of section 10.14, `kind` being the About choice; `severity` and `repeats` are `null` unless `kind` is a problem (`BUG`, `CRASH`, `NET` or `PERF`) |
-| `ratings` | an object with the keys `balance`, `feel`, `interface`, `look`, `performance` and `fun`, in that order, each 1 to 5 or `null` for "Skip" (B0.5) |
+| `kind`, `severity`, `screen`, `repeats` | the codes of section 10.14; `kind` is `EXP` for the experience form, `BAL` for the balance form and the About choice (`BUG`, `CRASH`, `NET` or `PERF`) for a problem; `severity` and `repeats` are `null` unless the form is `problem` |
+| `ratings` | an object with the keys `balance`, `feel`, `interface`, `look`, `performance` and `fun`, in that order whatever the order on the screen, each 1 to 5 or `null` for "Skip" (B0.5); all `null` unless the form is `experience` |
 | `match` | the match of the offered files, as 32 hexadecimal digits, or `null` |
 | `round` | the round in progress, or the last one played, in that match; `null` without a match |
 | `after_crash` | `true` when saved from the crash offer, otherwise `false` |
-| `details`, `wanted` | the first and the second text of the form, as typed, with control characters other than line breaks removed; `""` when empty |
+| `details`, `wanted` | the two texts section 10.14 writes under these names for the form, as typed, with control characters other than line breaks removed; `""` when empty |
+| `enjoyed`, `frustrated` | the experience form's first two texts, treated the same way; `""` when empty and on the other forms |
+| `too_strong`, `too_weak` | the balance form's ticked kinds, each a list of kind identifiers (section 12.1's, as `echo`) in that section's order; `[]` on the other forms |
 | `settings` | when "Settings" is ticked, the settings in effect as one object of objects, by the sections and keys of the settings file (section 12.11), without `display_name`, `relay` and `log_dir`; otherwise `null` |
 | `files` | a list, in the order shown on the form, of the ticked files, each an object: `name` (the file name only), `type` (`events`, `diagnostics`, `match` or `report`), `bytes` (its size on disk), `truncated` (`true` or `false`), `encoding` (`text`, or `hex` for a match file) and `content`; a match file is written with every seat's `name` emptied (section 13.3) |
 
-An event or diagnostics log longer than 4 MiB is cut to its last 4 MiB, starting after the first line break of what is kept, and gets `truncated` `true`; match files and reports are never cut.
-A file that cannot be read when Save is pressed is left out, with a warn line in the diagnostics file that names the file by file name only.
+A file of format 1, written by a build before 0.7.0, has no `form`, `enjoyed`, `frustrated`, `too_strong` or `too_weak`, and its `kind` may be one of `BAL`, `FEEL`, `UX`, `IDEA` and `GEN` with ratings.
+The game writes format 2 only.
 
-**What it may contain (HR7, LG6; Q227).** The codes, the two texts as the player typed them, and files that already follow the rules of section 13.2.
+An event or diagnostics log longer than 4 MiB is cut to its last 4 MiB, starting after the first line break of what is kept, and gets `truncated` `true`; match files and reports are never cut.
+A file that cannot be read when the feedback file is saved is left out, with a warn line in the diagnostics file that names the file by file name only.
+
+**What it may contain (HR7, LG6; Q227).** The codes, the texts as the player typed them, and files that already follow the rules of section 13.2.
 Never the display name, chat text, the relay address, the log folder or any full path.
 Network addresses appear only in a diagnostics log that holds them and that the player ticked although the form marked it.
 
-**Sending it (Q226, B0.5).** "Send it myself" starts the system's file manager as "Open data folder" does (section 13.1): on Windows `explorer` with the two arguments `/select,` and the file's path joined as one (`/select,PATH`), so the file is shown selected; on Linux `xdg-open` with the `feedback` folder.
-"Send on GitHub" starts the system's browser the same way (`explorer` on Windows, `xdg-open` on Linux), with the address `https://github.com/Sun-flow/mech-game-ddev/issues/new?title=TITLE&body=BODY`, the two values percent-encoded as UTF-8 (every byte but the unreserved characters of RFC 3986).
+**Uploading it (Q432, Q433; A200).**
+
+- **R18.15 The request.** One HTTPS `POST` to the service address plus `/v1/feedback`, with the feedback file's bytes as the body, `Content-Type: application/json`, and the header `X-Game-Version` holding the game version.
+  It is made on the worker thread (section 5.3), once for each press of Send or "Try again", with a 30 second limit for the whole exchange, follows no redirect, and checks the server's certificate with the client's own verifier, against the system's roots (section 2.2).
+  A response with status 201 is success; anything else, and any failure to connect, is "Not sent" (section 10.14), with one diagnostics line holding the status or the kind of failure, never the address of the player's machine.
+  Each attempt ends with a `feedback_sent` event (section 13.2).
+  The upload limit is 8 MiB, the size of the file as saved; a larger file is not sent, and no event is written for it.
+  The client is given its address by its caller, so a test hands it a server on the test's own machine (AC114).
+- **R18.16 The address.** A constant of `game`, of the form `https://HOST`: `https://mech-game-uploads.botmech.workers.dev`, the service treemom made on 2026-12-22; it is public and may be committed.
+  No setting changes it, so a changed settings file cannot send a player's file elsewhere.
+  A build whose constant is empty offers no Send (section 10.14).
+- **R18.17 The service.** A Cloudflare Worker on an account treemom owns, with a bucket of object storage and an index database.
+  Its program is in the repository under `server/`, with a README of the steps to deploy it; it is not part of the cargo workspace or the game's zip.
+  For `POST /v1/feedback` it refuses a body over 8 MiB (status 413) and one that is not a JSON object whose `format` is 2 and whose `game_version` is a version text (400); otherwise it stores the body as one object, `feedback/YYYY/MM/DD/ID.json`, ID being 16 random hexadecimal digits, adds one index row (the time received, ID, `game_version`, `form`, `kind`, `screen`, the six ratings, the size in bytes) and answers 201.
+  Every other method and path is answered 404.
+  It keeps no sender address, no header of the request and no log of them.
+  One address may make 5 requests in 60 seconds; a request over that is answered 429 and stored nowhere, and the game shows it as "Not sent" like any other failure.
+  The limit is counted by the host's own rate limiting, bound to the Worker, which stores nothing of ours (P60.1).
+  Nothing can be read through the service: files are fetched by treemom's account only, with the script `server/fetch.py`, which lists the index rows after a date and writes each object to a folder, where `mech-harness feedback` reads it.
+  The Worker's name and the game's address change together, in one pull request: a test, `server/test_address.py`, fails when the address is not the Worker's.
+  A merge to `main` that changes `server/` or the address deploys the service and checks that the address answers as it (P60.9).
+- **R18.18 One service for both uploads.** The path `/v1/match` is kept for uploading each match file at Game over, a later stage of the AI builder work that treemom approved in outline on 2026-12-21 and that is specified when it is opened: it is sent without a press, so it needs a consent setting that feedback does not.
+  Until then the service answers that path 404, as any other.
+  That stage reuses R18.15's client, R18.16's address and R18.17's program and storage.
+
+What leaves the machine with an upload is R18.19, in section 7.11.
+
+**Sending it by hand (Q226, B0.5).** "Send it myself" starts the system's file manager as "Open data folder" does (section 13.1): on Windows `explorer` with the two arguments `/select,` and the file's path joined as one (`/select,PATH`), so the file is shown selected; on Linux `xdg-open` with the `feedback` folder.
+"Send on GitHub" opens the address `https://github.com/Sun-flow/mech-game-ddev/issues/new?title=TITLE&body=BODY` in the system's browser, the two values percent-encoded as UTF-8 (every byte but the unreserved characters of RFC 3986).
+
+- **R18.25 Opening the issue page (Q432).** On Windows the address is handed to the shell's `open` action, never to `explorer`, which opens a folder window for an address that holds a query: `game` starts the program `rundll32` with the two arguments `url.dll,FileProtocolHandler` and the address (P60.2).
+  That needs no `unsafe` (section 2.4) and no crate.
+  On Linux it starts `xdg-open` with the address.
+  The address is at most 2,000 characters, which the shell's action takes.
+  That it opens the browser on a real Windows machine is a playtest check (AC118), as the screen's other looks are (AC69 to AC71).
+
 The repository's address is a constant of `game`.
-TITLE is `[KIND] SCREEN, version VERSION`, for example `[BUG] build, version 0.2.0` or `[BAL] all, version 0.2.0`.
-BODY is Markdown: a table with the header row `| Field | Value |` and one row each for `kind`, `severity`, `screen`, `repeats`, the six ratings (as `rating balance` and so on), `game_version`, `os`, `graphics_backend`, `match` (its first 8 digits), `round`, `after_crash` and `file` (the feedback file's name), `-` standing for `null`; then the two texts, each under a level-3 heading that is its label on the form ("What happened" or "What do you think", and so on), `-` when empty; then the line "Attach FILE here: drag it from the folder the game showed into this box." Where the address would be longer than 8,000 characters, the two texts are shortened from their ends, the longer first, and each one shortened ends with "(cut: the whole text is in the file)".
+TITLE is `[KIND] SCREEN, version VERSION`, for example `[EXP] main_menu, version 0.7.0` or `[BUG] build, version 0.7.0`.
+BODY is Markdown: a table with the header row `| Field | Value |` and one row each for `form`, `kind`, `severity`, `screen`, `repeats`, the six ratings (as `rating balance` and so on), for a balance form `too_strong` and `too_weak` (the kinds' names, separated by a comma and a space), `game_version`, `os`, `graphics_backend`, `match` (its first 8 digits), `round`, `after_crash` and `file` (the feedback file's name), `-` standing for `null` and for an empty list; then the form's texts in the form's order, each under a level-3 heading that is its label on the form ("What did you enjoy?", "What happened", and so on), `-` when empty; then the line "Attach FILE here: drag it from the folder the game showed into this box."
+Where the address would be longer than 2,000 characters, the texts are shortened from their ends, the longest first, and each one shortened ends with "(cut: the whole text is in the file)" (P60.6).
 Nothing else from the file goes into the address: no file contents and no settings.
 
-**Reading one back.** `mech-harness feedback FILE DIR` prints one line `NAME VALUE` for each of `game_version`, `os`, `graphics_backend`, `kind`, `severity`, `screen`, `repeats`, `match`, `round` and `after_crash`, in that order (`-` for `null`), then one line `rating NAME VALUE` for each of the six ratings, then one line `file NAME TYPE BYTES TRUNCATED` per file.
-It writes each file into DIR under its name, decoding a match file from hexadecimal, and writes `details.txt`, `wanted.txt` and, when present, `settings.json` beside them.
+**Reading one back.** `mech-harness feedback FILE DIR` prints one line `NAME VALUE` for each of `game_version`, `form`, `os`, `graphics_backend`, `kind`, `severity`, `screen`, `repeats`, `match`, `round` and `after_crash`, in that order (`-` for `null`), then one line `rating NAME VALUE` for each of the six ratings, then one line each `too_strong NAMES` and `too_weak NAMES`, NAMES being the kind identifiers separated by commas, or `-` when there are none, then one line `file NAME TYPE BYTES TRUNCATED` per file.
+It writes each file into DIR under its name, decoding a match file from hexadecimal, and writes `details.txt`, `wanted.txt`, `enjoyed.txt`, `frustrated.txt` and, when present, `settings.json` beside them.
+It reads a file of format 1 as before: `form`, `too_strong` and `too_weak` are shown as `-`, and `enjoyed.txt` and `frustrated.txt` are not written (P60.6).
 DIR is created if it does not exist; a name that holds a path separator or is not a file name of section 13.1, or a file that already exists in DIR, stops it with status 1, as does a feedback file that cannot be read.
 It never runs or replays what it writes out.
 
@@ -3743,9 +3861,9 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC66 | Later | A match with 3 to 8 players on a larger layout, with team modes. | TC4 |
 | AC67 | Later | A player who lost their connection can rejoin a running match. | NE4 |
 | AC68 | Later | Sound, driven by the simulation's event list. | TC8 |
-| AC69 | Playtest | From the main menu, the escape menu of an online match and Game over, and with F8, the Feedback screen opens; saved with every box ticked, it writes one feedback file, the game opens no connection for it, `mech-harness feedback` prints its codes and writes back files identical to those in the data folder, "Send on GitHub" opens the browser on a new issue of the repository whose title and table hold the file's codes and ratings, and "Send it myself" shows the file in the file manager. A feedback file saved with About "Balance" and three ratings holds `severity` and `repeats` `null` and those ratings. | LG5 |
+| AC69 | Playtest | From the main menu, the escape menu of an online match and Game over, and with F8, the Feedback screen opens; saved with "Save only" and every box ticked, it writes one feedback file, the game opens no connection for it, `mech-harness feedback` prints its codes and writes back files identical to those in the data folder, "Send on GitHub" opens the browser on a new issue of the repository whose title and table hold the file's codes and ratings, and "Send it myself" shows the file in the file manager. A feedback file saved from the form "Your experience" with three ratings holds `severity` and `repeats` `null` and those ratings. | LG5 |
 | AC70 | Playtest | A feedback file saved with network diagnostics on and every box ticked holds no display name, chat text, relay address, log folder or full path; the diagnostics log was offered unticked and marked "Holds network addresses". | LG6, HR7 |
-| AC71 | Playtest | After the game is ended by the system rather than closed, the next start shows "The game closed unexpectedly last time." on the main menu, and its "Send feedback" button opens the form with About "Crash or freeze" and that run's logs offered. | LG5 |
+| AC71 | Playtest | After the game is ended by the system rather than closed, the next start shows "The game closed unexpectedly last time." on the main menu, and its "Send feedback" button opens the screen on the form "Report a problem" with About "Crash or freeze" and that run's logs offered. | LG5 |
 | AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 15 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 200 beside its base 160. | UI12 |
 | AC83 | Playtest | Automated: a lobby's match settings of section 4.4 reach every client in `Lobby` and `Start` and the match file; with each non-starting value the match uses it (the build timer and No limit, the ban timer following it, the last player timer, starting life points including a custom value, points to win, bans per player, gold, packs and the longest battle), a replay of its match file gives the same digests, and at the starting values the golden digests are unchanged. | UI15 |
 | AC84 | Playtest | In the lobby the host changes each setting of section 4.4, the others see it disabled, "More settings" opens and closes, and a match started with changed settings is remembered: the next lobby of that mode, online or against the AI, opens with them. | UI15 |
@@ -3793,7 +3911,7 @@ Nothing here is started until treemom opens the next milestone.
 - A unit with a beam that sweeps along a line on the ground and damages what it passes over, as an original design (treemom, Q345, 2026-12-18).
 - Tech trees, in which one branch closes another; a kind that only lays ground effects, if Q359 is answered so.
 - In a match of three or more players, a player who is out may keep watching, with a full view of every other player during the build phase, or leave to their own Game over screen, which shows the match so far and leads back to the main menu (Q77).
-- The game uploading feedback reports itself, to a server of ours, in place of the player attaching the file (treemom's note on Q226).
+- Uploading each match file at Game over, with a consent setting (the AI builder's later stage; R18.18).
 - Old backlog ideas listed at the end of `context/legacy.md`.
 
 ### 15.3 Out of scope
@@ -5068,6 +5186,10 @@ treemom: "submitting feedback files seems to have issues with the "through GitHu
 
 Decision A200, from her answers to Q432 to Q435.
 
+**Moved by package 60.** This section's rules now live in the sections they belong to, under their own numbers: the three forms, their controls, Send, "Save only" and the states in section 10.14, with the crash offer's form in section 10.2; the feedback file of format 2, R18.15 (the request), R18.16 (the address), R18.17 (the service), R18.18 (`/v1/match`), R18.25 (opening the issue page), the issue's body and `mech-harness feedback`'s output in section 13.10; R18.19 (what leaves the machine) in section 7.11, with R7.17 and section 2.4's bullet on network traffic; the HTTPS client's rows in section 2.2, with `game`'s row in section 5.1 and the worker thread in section 5.3; the `feedback_sent` event in section 13.2; and section 15.2's list; where this section and those differ, they hold.
+They differ in what package 60 settled while building it, each a question for treemom: the service's limit is 5 requests in 60 seconds, not 30 an hour (P60.1); on Windows the issue page is opened through `rundll32`, with no `windows-sys` row in section 2.2 (P60.2); the client is `reqwest` with the features of section 2.2 and `rustls` beside it for the crypto provider (P60.3); and the readings P60.4 to P60.7.
+AC114, AC115 and AC118 stay in section 18.12, and AC69 and AC71 of section 14 are reworded for the three forms.
+
 **The defect, and its repair (Q432).** "Send on GitHub" starts `explorer` with the address as its argument on Windows (section 13.10).
 Explorer opens a folder window, not the browser, for an address that holds a query, which this one always does; it was never seen on a real Windows machine before 0.2.0 went out (`context/status.md`).
 treemom keeps the button beside the upload, repaired:
@@ -5465,3 +5587,446 @@ None changes the simulation.
 | 64 | `play --builder`, `verify` and `ladder`; the ladder's table for treemom | `harness` | 13.5, 16.9, 19.7, 19.8 | 62 | Standard |
 
 Package 62 first, then 63 and 64 side by side.
+
+## 20. Reinforcement cards
+
+This section belongs to the work treemom opened on 2026-12-21 with her ask for a reinforcement card system (brief B0.21).
+It is not built until it is merged.
+It is written from the design proposal she reviewed and approved that day, with her changes to it (A202 to A209), each named where it applies; everything outside this section that it does not change holds as written.
+Two categories of the proposal are not specified here: the gambits, which she held for later, and the ordnance (strikes placed on the arena), a later step; a category acting on life points was dropped (A206).
+
+**How this section meets the rest of the spec.** As in sections 17 and 19: each package of section 20.14 moves the rules it builds from this section into the sections they belong to (4.4, 6.5, 6.6, 7.2, 8, 10, 12, 13), in its own pull request, in a commit before its code.
+Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
+
+**First numbers.** Every number of a card (its cost, its first round, its effect) is a first number from arithmetic against the prices of section 12, not a measurement.
+Package 72 measures them with `mech-harness balance` before the milestone is released, and a change to one is a change to this section, proposed to treemom like any other (`context/balance/README.md`).
+
+**Readings for treemom to confirm.** Where the proposal left a point open, this section says "our reading" or names the question she answered (Q439 to Q451, A210); Q452 is still open and holds its default.
+
+### 20.1 The offer
+
+- **R20.1 The setting (A204).** A match setting, "Reinforcement cards": on or off, starting at on online and against the AI, shown under "More settings" in the lobby (section 10.3).
+  It changes the simulation, is the field `cards` (yes/no) of the lobby settings (section 7.2), is recorded in the match file (section 13.3) and is remembered with the host's other settings (section 12.11).
+  With it off nothing of this section applies but R20.9, and a match plays as before.
+- **R20.2 When (A202).** At the start of the build phase of every round n from 2 on, each player who is not out is offered four cards.
+  treemom: "offering players the ability to draft 1 of 4 randomly offered options".
+  There is no offer in round 1.
+- **R20.3 The pool.** The cards are the rows of section 20.4.
+  The pool of round n holds every card whose first round is n or less, but:
+  - a card that names one kind (Swarm Drop, a variant) is left out when that kind is banned;
+  - a variant is in the pool whatever the armies hold (A208; treemom: "certain variant cards could be offered for unowned units, opening up new play strategies"; all fifteen, Q440);
+  - a card that needs a kind of one tier (Heavy Drop tier 3; Surplus Stock and Bulk Order tier 1; the drops that ask for a tier 2 kind, and Wild Drop) is left out when every kind of that tier is banned;
+  - a template card (R20.5) is left out when no kind is open to it;
+  - a card is left out when some player who is not out could not take it, gold aside: above all a card that is not repeatable, once any player holds it, is offered to nobody again (A210; treemom: "in order for a card to show, all players need to meet the requirements for its choosing").
+- **R20.4 The draw (A203).** treemom: "default to truly random offers (of valid tiered cards for the round)".
+  The offer of round n is drawn with a xoshiro256++ generator (R6.23, R6.24) seeded with the first 8 bytes, read as a little-endian `u64`, of BLAKE3(`mgd/cards/1`, the 16-byte match ID, n as `u32` little-endian, the round seed of round n - 1 as `u64` little-endian: that of its last attempt, R7.9).
+  In a round robin, where each board has a seed of its own (R16.6), it is the value R7.9's formula gives over every player whose plan was applied, though no battle uses it.
+  Four times, one card is picked at random (R8.31's "pick one of n at random") from the pool in the order of section 20.4, and leaves the pool; a pool of fewer than four cards is offered whole.
+  The offer is the cards in the order drawn, positions 1 to 4.
+  Every player of the match is offered the same four (A203), and every client works the offer out itself: nothing of it is sent.
+  The offer is worked out once, when the build phase starts, and stands for the round whoever goes out during it, as R16.4's pairs do.
+  Other ways of drawing (the proposal's "ruleset 1": at least one free card, at most two that name a kind, no two of one category) are later lobby settings, built and tested separately; the settings field `card_ruleset` (`u8`) is 0 for this draw and any other value is a protocol error until then.
+- **R20.5 Template cards.** A template card (the kind upgrades of section 20.6 and Mass-Produced) is one card of the pool, and its kind is drawn with it: straight after the card is picked, one of the kinds open to it is picked at random, in the order of section 12.1.
+  A kind is open to a template when it is not banned, the template applies to it (its row of section 20.4), at least one player who is not out has placed a pack of it, and every player who is not out could take the card with it (R20.3).
+  The offer shows the card with that kind, as "Improved Rangers", and a player may take it without owning a pack of the kind.
+- **R20.6 Taking one, or skipping (A202).** A player takes at most one card of the offer and pays its cost, or takes none: a skip, which gives 50 gold.
+  treemom: "players should be given the option to "skip" all cards (taking none) for +50 gold".
+  A plan that names no card is a skip, so a player who does nothing by the end of the build phase has skipped.
+- **R20.7 Held cards.** The match state (R8.17) gains, per player, the cards held, in the order taken: each is `card` (`u8`, its number of section 20.4), `kind` (`u8`), `tech` (`u8`, the tech chosen with it, 255 for none), `round` (`u8`, the round it was taken in) and `used` (yes or no, for Field Research).
+  `kind` is the kind a template was drawn with, the kind the player chose, or the kind Wild Drop drew; for every other card, a variant included, it is 255.
+  A card that is not repeatable (section 20.4) is held by at most one player of a match, with the same kind for a template card: once taken it leaves the pool (R20.3, Q439).
+  Two players may take the same card in the same round.
+  A repeatable card is held once for each time it was taken.
+  Unless its row says "this round", a card's effect holds from the round it is taken in to the end of the match: a price it changes holds for the other purchases of the same plan, and a change to units holds from that round's battle.
+- **R20.8 The choice is part of the plan (A204).** The `RoundPlan` (R8.21) gains, after `levels`:
+  - `card`: `u8`, 0 for a skip, 1 to 4 for the offer's position;
+  - `card_kind`: `u8`, the kind chosen for a card that asks for one, 255 otherwise;
+  - `card_tech`: `u8`, the tech chosen for a card that asks for one (its number of section 12.3), 255 otherwise;
+  - `card_pack`: `u32`, the `first_unit_id` of the pack chosen for a card that asks for one, 0 otherwise;
+  - `drops`: the packs that arrive without a purchase this round (R20.14), each as an entry of `packs`;
+  - `moves`: packs of earlier rounds moved this round (R20.23), each `first_unit_id` (`u32`), `centre` (x, y as `Fx`), `rotated` (yes or no);
+  - `sells`: packs of earlier rounds sold this round (R20.24), each a `first_unit_id`;
+  - `beacon`: a list of at most one beacon (R20.25), each three points as x, y (`Fx`): the circle's centre, the bend and the end.
+  It is exchanged, committed and revealed like the rest of the plan, so opponents learn a player's card when the plans are revealed and see every held card from then on.
+  A card that asks for a choice enters the draft only when its choice is complete; until then the draft holds a skip.
+  Prices and `paid` follow from the plan as it stands: taking, changing or dropping a card prices every pack, tech and level of the draft again (R20.16).
+  Taking a card, changing it and going back to a skip are edits of R8.25: each is refused when it would leave the plan invalid (a card dropped while a fourth pack bought on its extra deployment stands), is explained when the player tries it, and is undone by Undo like any other.
+  In a round with no offer, and with the setting off, every one of these fields must be empty or hold its "none" value; `card` 0 is then not a skip and gives no gold.
+
+### 20.2 Checking a plan with a card
+
+- **R20.9 What is paid is what is refunded (A205).** treemom: "undo/sell/refund should always refund based on the value truly paid for a unit. each pack should track its true cost, and only return that exactly when sold or undone."
+  Each placed pack gains `paid` (`u32`), part of the match state: the price of the pack in the plan that bought it, as that plan was checked (R20.16), plus the gold paid for each level bought for it.
+  A pack that arrived as a drop or a free copy has as `paid` the cost of section 12.2 for its kind, whatever the player's cards (A210; treemom: "it should come in believing it was purchased appropriately and be sellable for its normal cost"); a level a card grants adds nothing to it.
+  A pack bought before a card changed its kind's price keeps the `paid` it has.
+  A refund and a sell (R20.24) both return a pack's `paid`, not the cost of section 12.2.
+  This rule and R20.24 hold with the setting off as well, where `paid` is always the costs of sections 12.2 and R17.10.
+- **R20.10 The order of checks.** R8.22 gains steps before its step 1, and its other steps read what they set.
+  A plan that fails one is rejected with the reason named and, for a list, the index of the entry.
+  - **0a, the card (`card`).** `card` is 0 to 4 and no more than the offer's length; the card can be taken (R20.7); `card_kind`, `card_tech` and `card_pack` hold what the card's row asks for (R20.14, R20.18) and "none" otherwise; the card is added to the player's held cards.
+    In a round with an offer, `card` 0 is a skip and adds 50 to the player's gold.
+    A card that acts on packs when taken (Drill, Battlefield Promotion, War College, Veteran) acts here, on packs placed in earlier rounds only.
+  - **0b, sells (`sell`), then moves (`move`).** R20.24 and R20.23; a pack sold cannot be moved.
+  - **1.** The packs per round are the match's plus those of the player's cards (R20.20); `drops` are not counted.
+  - **2 and 3.** These hold for `packs` and `drops` together (`drop` for an entry of `drops`): each list's unit IDs ascend, every one is at or above the player's next free ID at the start of the round, and no two entries of the two lists overlap; the next free ID becomes the highest used plus 1.
+    The entries of `drops` are those the player's cards give this round (R20.14, R20.17), or fewer: each one given and not in the list was sold, counts as one of the round's sells (R20.24), and adds its `paid` (R20.9) to the player's gold.
+  - **4.** Techs and levels as written, at the prices of R20.16.
+  - **4b, the beacon (`beacon`).** R20.25.
+  - **5.** The cost of the card is added to the packs', the techs' and the levels'; the total is not more than the player's gold, the skip's 50 and the refunds of sells included.
+- **R20.11 Gold from cards.** At the start of a round, after the grant of R8.20, for each held card in the order taken:
+  - **Supply Line:** +40, from the round after it was taken.
+  - **War Chest:** +100, from the round after it was taken.
+  - **Investment:** +300 once, at the start of the round two after the one it was taken in.
+  - **Interest:** a tenth, rounded down, of the gold the player held when the round before ended, after-battle gold included and before this round's grants, at most 50.
+
+  When a round result is applied (R8.16), for a round that counts (R7.12):
+  - **Salvage Rights:** each player gains `salvage` (`u32`) in the battle state's header, 0 at the start: when a unit dies and its killer (R8.12) belongs to another team, the killer's owner's `salvage` rises by the unit value of the dead unit's kind (section 12.2, whatever its level; a unit spawned by a tech counts as its kind does).
+    The holder gains `salvage` / 10, rounded down, at most 75; in a round robin, from their own board.
+  - **Consolation Fund:** +50 when the battle on the holder's board ended with living units of exactly one team, and not theirs.
+    A draw, a timeout and a free-for-all give none.
+
+  A player who is out receives none of it.
+
+### 20.3 Costs and first rounds
+
+- **R20.12 Cost steps (A202).** treemom: "Each card can have an associated cost to it based on its strength and impact, and stronger cards can be offered later in the game. some cards should be free".
+  A card's cost is free, 50, 100, 200 or 300 gold, and its first round is 2 for a free card or one of 50, 3 for 100, 5 for 200 and 7 for 300, unless its row gives another.
+  Standardized Manufacturing costs 400, treemom's number, with first round 5 (Q449, her answer).
+- **R20.13 Cards that pay every round (A207).** treemom: "these cards shouldn't pay themselves off for 2-3 full rounds".
+  A card that gives gold or lowers a price for the rest of the match costs about two and a half rounds of what it yields, is never free, and has first round 3 whatever its cost; Standardized Manufacturing is the exception (R20.12).
+  A change to an economy card's numbers keeps to this.
+  treemom (Q450): "as a rule of thumb, break even should occur after around 2.5 rounds, with gains occurring after that"; a card with a low yield may break even during its second round, one with a high yield in its third, "because it's more impactful".
+  By that rule Surplus Stock and Bulk Order keep her numbers.
+
+### 20.4 The cards
+
+72 cards in seven categories.
+"Asks" is what the player chooses when taking the card: a kind (`card_kind`), a tech (`card_tech`) or a pack (`card_pack`).
+"Again" marks a repeatable card.
+A template's kind is drawn with it (R20.5).
+The effects are specified in sections 20.5 to 20.11; the text here is what the card shows.
+
+**Unit drops**
+
+| # | Identifier | Name | Cost | First round | Again | Asks | Text |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `swarm_drop` | Swarm Drop | free | 2 | yes | none | One Chaff pack. |
+| 2 | `skirmish_drop` | Skirmish Drop | free | 2 | yes | none | One Skirmishers pack. |
+| 3 | `wild_drop` | Wild Drop | free | 3 | no | none | One tier 2 pack of a kind picked at random for you. |
+| 4 | `recon_drop` | Recon Drop | 50 | 2 | no | none | One Scouts pack at level 2. |
+| 5 | `marksman_drop` | Marksman Drop | 50 | 2 | no | none | One Sniper at level 2. |
+| 6 | `line_drop` | Line Drop | 100 | 3 | yes | kind | One tier 2 pack of your choice. |
+| 7 | `twin_drop` | Twin Drop | 200 | 5 | no | kind | Two packs of one tier 2 kind of your choice. |
+| 8 | `veteran_drop` | Veteran Drop | 200 | 5 | no | kind | One tier 2 pack of your choice at level 2. |
+| 9 | `heavy_drop` | Heavy Drop | 200 | 5 | no | kind, tech | One tier 3 pack of your choice, with one tech for its kind. |
+| 10 | `elite_drop` | Elite Drop | 300 | 7 | no | kind | One tier 2 pack of your choice at level 3. |
+
+**Kind upgrades** (templates)
+
+| # | Identifier | Name | Cost | First round | Again | Open to | Text |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 11 | `reinforced` | Reinforced | free | 2 | no | every kind | Maximum HP +10%. |
+| 12 | `swift` | Swift | free | 2 | no | every kind | Move speed +15%. |
+| 13 | `sharpened` | Sharpened | 50 | 2 | no | every kind but the Seeder | Damage +10%. |
+| 14 | `extended` | Extended | 50 | 2 | no | ranged kinds | Attack range +30. |
+| 15 | `rapid` | Rapid | 100 | 3 | no | every kind | Attacks per second +15%. |
+| 16 | `improved` | Improved | 100 | 3 | no | every kind but the Seeder | Maximum HP +20% and damage +10%. |
+| 17 | `plated` | Plated | 100 | 3 | no | kinds whose row of section 12.1 has armour | Armour +20. |
+| 18 | `elite` | Elite | 300 | 5 | no | every kind | Every pack of this kind you buy from now on starts at level 2 and costs half as much again. |
+| 19 | `veteran` | Veteran | three quarters of the pack's cost for each pack of the kind you own | 7 | no | every kind | Every pack of this kind you own gains a level. |
+
+**Economy**
+
+| # | Identifier | Name | Cost | First round | Again | Asks | Text |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 20 | `supply_line` | Supply Line | 100 | 3 | no | none | +40 gold at the start of every later round. |
+| 21 | `salvage_rights` | Salvage Rights | 200 | 3 | no | none | After each battle, 1 gold for every 10 gold of enemy units your army destroyed, up to 75. |
+| 22 | `consolation_fund` | Consolation Fund | 100 | 3 | no | none | +50 gold after each round you lose. |
+| 23 | `surplus_stock` | Surplus Stock | 100 | 3 | no | none | Tier 1 packs cost 25 less. |
+| 24 | `bulk_order` | Bulk Order | 300 | 3 | no | none | Every third tier 1 pack you buy brings a free copy of it. |
+| 25 | `mass_produced` | Mass-Produced (template: tier 2 and tier 3 kinds) | 100 | 3 | no | none | Packs of this kind cost 100 less. Its units have 30% less damage and HP. |
+| 26 | `research_grant` | Research Grant | 200 | 3 | no | none | Every tech costs 75 less, never below 100. |
+| 27 | `field_academy` | Field Academy | 200 | 3 | no | none | A pack level costs half the pack's cost. |
+| 28 | `interest` | Interest | 100 | 3 | no | none | Each round, +10% of the gold you kept, up to 50. |
+| 29 | `investment` | Investment | 100 | 3 | no | none | +300 gold at the start of the round after next. |
+| 30 | `war_chest` | War Chest | 300 | 3 | no | none | +100 gold at the start of every later round. |
+
+**Deployment**
+
+| # | Identifier | Name | Cost | First round | Again | Asks | Text |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 31 | `rapid_deployment` | Rapid Deployment | free | 2 | yes | none | This round you may buy 2 more packs. |
+| 32 | `redeploy` | Redeploy | free | 2 | yes | none | This round you may move and turn up to 2 packs placed in earlier rounds. |
+| 33 | `recycler` | Recycler | 200 | 5 | no | none | You may sell 2 more packs every round. |
+| 34 | `extra_deployment` | Extra Deployment | 100 | 3 | yes | none | Packs per round +1. |
+| 35 | `mobile_command` | Mobile Command | 200 | 5 | no | none | Every round you may move and turn one pack placed in an earlier round. |
+| 36 | `mobile_beacon` | Mobile Beacon | 50 | 2 | no | none | This round, draw a path with one bend: the units that start inside its circle follow it. |
+| 37 | `command_beacon` | Command Beacon | 200 | 5 | no | none | Every round, draw a path with one bend: the units that start inside its circle follow it. |
+
+**Army-wide**
+
+| # | Identifier | Name | Cost | First round | Again | Asks | Text |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 38 | `forced_march` | Forced March | free | 2 | no | none | Move speed +10%. |
+| 39 | `opening_volley` | Opening Volley | free | 2 | no | none | Each unit's first attack of a battle deals +50% damage. |
+| 40 | `drilled_crews` | Drilled Crews | 50 | 2 | no | none | Your packs gain experience 25% faster. |
+| 41 | `deployment_shields` | Deployment Shields | 100 | 3 | no | none | Each unit starts a battle with a shield of 10% of its maximum HP. |
+| 42 | `adrenaline` | Adrenaline | 100 | 3 | no | none | Attacks per second +25% for the first 5 seconds of a battle. |
+| 43 | `last_stand` | Last Stand | 100 | 3 | no | none | A unit below 30% of its HP takes 25% less damage. |
+| 44 | `hardened_army` | Hardened Army | 200 | 5 | no | none | Maximum HP +10%. |
+| 45 | `munitions` | Munitions | 200 | 5 | no | none | Damage +10%. |
+| 46 | `field_repairs` | Field Repairs | 200 | 5 | no | none | A unit that has not been hit for 3 seconds heals 2% of its maximum HP a second. |
+| 47 | `attrition_doctrine` | Attrition Doctrine | 200 | 5 | no | none | From 30 seconds into a battle, damage +25%. |
+| 48 | `combined_arms` | Combined Arms | 300 | 7 | no | none | +3% maximum HP and damage for each different kind in your army, up to +18%. |
+| 49 | `spearhead` | Spearhead | 300 | 7 | no | none | The kind you own the most packs of gains +25% maximum HP and damage. |
+
+**Variants** (each names one kind)
+
+| # | Identifier | Name | Kind | Cost | First round | Text |
+| --- | --- | --- | --- | --- | --- | --- |
+| 50 | `corrosive_darts` | Corrosive Darts | Skirmisher | 50 | 2 | Each hit lowers the target's armour by 2 for the battle. |
+| 51 | `tracer_rounds` | Tracer Rounds | Scout | 50 | 2 | Each hit marks the target for 3 seconds: it takes +15% damage. |
+| 52 | `scorch_flak` | Scorch Flak | Interceptor | 50 | 2 | Each hit on a unit sets it burning. |
+| 53 | `rending_blades` | Rending Blades | Berserker | 100 | 3 | Each hit lowers the target's armour by 5 for the battle. |
+| 54 | `toxic_swarm` | Toxic Swarm | Chaff | 100 | 3 | A Chaff that dies leaves a toxic pool for 10 seconds. It poisons every unit in it, yours too. |
+| 55 | `flame_lance` | Flame Lance | Dragoon | 100 | 3 | Each hit sets the target burning. |
+| 56 | `concussive_blows` | Concussive Blows | Sentinel | 100 | 3 | Each blow slows its target and every unit its splash reaches. |
+| 57 | `frost_bolts` | Frost Bolts | Ranger | 100 | 3 | Every unit the shot hits is slowed and chilled. Three chills freeze it. |
+| 58 | `shock_hammer` | Shock Hammer | Bruiser | 100 | 3 | Every third attack freezes its target for half a second. |
+| 59 | `cryo_rounds` | Cryo Rounds | Striker | 100 | 3 | Each hit chills the target. Five chills freeze it. |
+| 60 | `hunters_mark` | Hunter's Mark | Sniper | 100 | 3 | The shot marks its target for 5 seconds: it takes +25% damage. |
+| 61 | `toxic_canisters` | Toxic Canisters | Seeder | 100 | 3 | Its ground poisons the units standing on it. |
+| 62 | `static_barrier` | Static Barrier | Shield | 200 | 5 | Enemy units inside its barrier are slowed. |
+| 63 | `incendiary_shells` | Incendiary Shells | Artillery | 200 | 5 | Each shell leaves burning ground for 2 seconds. |
+| 64 | `toxic_pulse` | Toxic Pulse | Echo | 200 | 5 | Its burst poisons every unit it reaches and leaves a toxic pool for 3 seconds. |
+
+No variant is repeatable and none asks for a choice.
+
+**Tech and veterancy**
+
+| # | Identifier | Name | Cost | First round | Again | Asks | Text |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 65 | `field_research` | Field Research | free | 2 | yes | none | Your next tech costs 100 less. |
+| 66 | `drill` | Drill | free | 2 | yes | pack | One pack gains experience: half of what its next level needs. |
+| 67 | `prototype` | Prototype | 100 | 3 | no | kind, tech | One tech that would cost you 400 or less, free. |
+| 68 | `battlefield_promotion` | Battlefield Promotion | 100 | 3 | no | pack | One tier 1 or tier 2 pack gains a level. |
+| 69 | `war_college` | War College | 200 | 5 | no | none | Every pack you own gains 360 experience. |
+| 70 | `standardized_manufacturing` | Standardized Manufacturing | 400 | 5 | no | none | Each tech you own for a kind raises its next tech's cost by 100, not 200. |
+| 71 | `cross_training` | Cross-Training | 200 | 5 | no | kind, tech | One kind may buy one tech it cannot normally have. |
+| 72 | `mastery` | Mastery | 300 | 7 | no | kind, tech | One tech with levels that you own goes to level 3. |
+
+### 20.5 Unit drops
+
+- **R20.14 A drop.** A drop is a pack the player places in the round its card is taken, as an entry of `drops`: it does not count towards the packs per round, it is placed and checked like a bought pack (R8.24), it cannot be refunded, but it can be sold (R20.24), in the round it arrives too, for the `paid` of R20.9 (treemom, 2026-12-22: "it is fine to sell the units that have been gifted"; "they just have to spend their sell on the drop"); a sold drop leaves the plan's `drops`, and the check credits its `paid` (R20.10); from the battle on it is a pack like any other.
+  Its level is the card's (1 unless the text says more), with `xp` 0.
+  A card that asks for a kind takes one of the tier it names that is not banned; Twin Drop gives two entries of the one kind.
+  Heavy Drop's tech is one tech of section 12.3 for the chosen kind, added to the player's techs at its first level without payment; it counts as owned for later costs (R8.22 step 4).
+  Heavy Drop's tech is one the player does not own; a kind whose every tech they own cannot be chosen.
+  Taking a drop card places each of its packs at once, at the spot R8.25 gives a bought pack, and the player moves them from there; with no room for all of them the edit is refused, so a draft never holds a drop that is not placed.
+- **R20.15 Wild Drop (A206).** treemom: "random for each player seeded on their id or something, it's cool for variance to happen here".
+  Its kind is picked for each player apart: one of the tier 2 kinds that are not banned, in the order of section 12.1, picked at random with a generator seeded as R20.4's with the player's slot as one more byte at the end.
+  The offer shows each player their own kind.
+
+### 20.6 Prices and experience
+
+- **R20.16 Prices.** A price is worked out in this order, each step on the result of the one before:
+  - **A pack:** the cost of section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100 with Mass-Produced for its kind; then x 3/2 with Elite for its kind, so an Elite pack of tier 2 costs 300, and 150 when it is Mass-Produced as well.
+  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 for each unused Field Research, each of which is used up by the purchase (its `used` becomes yes), the plan's techs taking them in the order bought; never below 100.
+  - **A level (R17.10):** the pack's cost of section 12.2, halved with Field Academy.
+  Each step is rounded down to whole gold: a tier 1 Elite pack with Surplus Stock costs 112.
+  The price a pack or a level was bought at is what its `paid` gains (R20.9).
+- **R20.17 Bulk Order (A207).** treemom: "every third time a player purchases a tier 1 pack, a free copy of the last one arrives".
+  The match state gains, per player, `bulk_count` (`u32`): the tier 1 packs bought since the card was taken, those of the plan that takes it included; selling one bought this round takes it off the count again.
+  Each time the count reaches a multiple of 3, the pack that brought it there gives one drop of its kind (R20.14), placed at once as a drop card's is; with no room for it the purchase is refused.
+  A free copy is not a purchase: it is not counted, and it does not count towards the packs per round.
+- **R20.18 Experience and levels from cards.** Drill, War College, Battlefield Promotion and Veteran act on packs placed in earlier rounds only, before the plan's `levels` (R20.10), and a pack already at the highest level cannot be chosen for a level.
+  Drill adds half of the chosen pack's next threshold (R17.10), rounded down, to its `xp`; War College adds 360 to every pack the player owns.
+  Battlefield Promotion and Veteran add 1 to a pack's `level` without taking experience from it; Elite sets the `level` of a pack to 2 when it is bought.
+  Veteran's cost is three quarters of the cost of section 12.2 (75, 150 or 225) for each pack of the kind the player has placed in earlier rounds; with none it costs nothing and does nothing (Q448).
+  Drilled Crews multiplies the experience a pack receives after a battle (R17.9) by 5/4, rounded down.
+  Mastery sets one tech the player owns for the chosen kind, one that has levels and is below level 3, to level 3: the levels it adds are applied at the end of the kind's purchase order and count as owned for later costs.
+  Prototype adds one tech that section 12.3 lists for the chosen kind and the player does not own, at its first level, whose price for the player (R20.16, an unused Field Research not counted and not used up) is 400 or less, without payment; it counts as owned.
+  Cross-Training lets the chosen kind buy the chosen tech, at the usual price, though section 12.3 does not list the kind for it; the held card's `tech` records it for the match: one of Range (ranged kinds only), Armour, Hardened Frame, Overdrive and High-Caliber.
+
+### 20.7 Kind upgrades and army-wide cards
+
+- **R20.19 Card changes to stats.** After the level (R17.7) and the techs (R8.1), a unit's stats are changed by its owner's held cards, in the order taken, with the fractions of R6.10:
+
+  | Card | Change |
+  | --- | --- |
+  | Reinforced, Hardened Army | maximum HP x 11/10 |
+  | Swift | move speed x 23/20 |
+  | Forced March | move speed x 11/10 |
+  | Sharpened, Munitions | damage x 11/10 |
+  | Extended | attack range + 30 |
+  | Rapid | attacks per second x 23/20 |
+  | Improved | maximum HP x 6/5, damage x 11/10 |
+  | Plated | armour + 20 |
+  | Mass-Produced | maximum HP x 7/10, damage x 7/10 |
+  | Combined Arms | maximum HP and damage x (100 + 3 x k) / 100, k being the different kinds among the player's placed packs when the battle is created, at most 6 |
+  | Spearhead | for the kind the player has the most placed packs of when the battle is created (the first in the order of section 12.1 on a tie): maximum HP x 5/4, damage x 5/4 |
+
+  A kind card changes the units of its kind; an army-wide card every unit of the player; a unit spawned by Scavenge is changed as its kind is.
+  Mass-Produced changes every unit of the kind the player owns, those of packs bought before the card too.
+  The inputs of a battle (R8.14) gain each player's held cards and beacon, and the battle state's header (section 6.5) gains, per player and after its last field, the held cards as a `u32` count and then (`card` `u8`, `kind` `u8`, `tech` `u8`) each, so the digest covers them.
+  A copy in a round robin (R16.5) fights with the copied player's cards and beacon, and for board seat 1 a beacon's three points are turned as R16.6 turns units.
+  Every field this section adds to a unit, a ground or a player is written after the last field of its struct in section 6.5, in the order of this section's rules.
+- **R20.20 Packs per round.** A player's packs per round are the match's, plus 1 for each Extra Deployment held, plus 2 for each Rapid Deployment taken this round.
+  treemom made Extra Deployment repeatable without a limit.
+- **R20.21 Army-wide rules in battle.** Each holds for every unit of a player who holds the card.
+  - **Opening Volley:** each unit gains `attacked` (`u8`), 0 at the start and 1 after its first attack in step 6 (a canister launch and an interception not counting); the damage of that first attack is x 3/2, splash and pass-through included.
+  - **Attrition Doctrine:** from tick 900 on, the damage of the unit's attacks made in step 6 is x 5/4; poison, burn, grounds, Flak Burst and Death Throes are not changed.
+  - Both are applied in R8.11 after Charge and every other change to an attack's damage, Opening Volley first.
+  - **Adrenaline:** while the battle's `tick` is below 150, the unit's attacks per second are x 5/4, applied after every other change to its rate (rage, Entrench, Expendable).
+  - **Deployment Shields:** each unit gains `shield_hp` (`Fx`), set to maximum HP / 10 when the battle is created; the shield never comes back.
+  - **Last Stand:** holds for a unit whose HP is below 3/10 of its maximum when the damage arrives.
+  - **Damage, in order (R8.12):** the amount is multiplied by the target's mark (R20.27); armour is taken off, with the least damage of a hit as R8.12 has it; Last Stand makes it x 3/4, never below 1; `shield_hp` takes what it can; the rest is removed from HP.
+    Damage that ignores armour skips only the armour step.
+    What the shield takes counts for the victim's `damage_soaked` and for nothing else.
+  - **Field Repairs:** each unit gains `unhit_ticks` (`u16`), 0 at the start, set to 0 whenever damage reaches the unit, its shield included; when it is 90 or more and a multiple of 15, the unit's HP rises by maximum HP / 100, up to maximum HP.
+- **R20.22 The order in step 4.** Cooldowns and Expendable; poison; burn; grounds (slow, fire, frost, then toxic, R20.29); Static Barrier; `mark_ticks`, `chill_ticks` and `chill_immune` fall; then `unhit_ticks` rises by 1 for a unit no damage has reached since the last step 4, and Field Repairs heals.
+
+### 20.8 Deployment
+
+The deploy zones of a duel are the two halves of the arena (section 12.5), so no card grows a zone or places a pack outside it (A209).
+
+- **R20.23 Moving packs of earlier rounds.** With Redeploy taken this round a plan's `moves` may hold up to 2 entries, and with Mobile Command held 1 more.
+  Each names a pack the player placed in an earlier round, no pack twice, and gives it a new centre and rotation; the moves are applied before the round's packs are checked, and the board after them must be valid (R8.24).
+  R8.27's lock otherwise holds.
+- **R20.24 Refunding and selling (A211).** treemom: "I wanted to rethink how sell worked, such that it was not just a mis-named targetted 'undo this specific action this turn' button"; "making the 'sell' a battlefield power that could be used 1-2 times per turn".
+  What R8.25 and section 18 call selling, for a pack, a tech or a level bought in this build phase, is named a **refund**: it undoes that one purchase, returns what was paid, has no limit and leaves no trace in the plan.
+  Refunding a card takes back what it gave, its drops with it.
+  **Selling** is a power: a player may sell 1 pack a round (Q452), and 2 more with Recycler held.
+  A sell removes a pack of the player's, placed in an earlier round (an entry of `sells`) or in this one, and returns its `paid` (R20.9).
+  A pack bought this round can be sold, which spends a sell where a refund would not; a drop of this round can only be sold.
+  The sells of a round are the entries of `sells` plus the drops sold (R20.10), and are not more than the player may make.
+  A pack sold leaves the army with its level and experience, and its statistics stay in the match's totals; the player keeps the techs of its kind (R8.25).
+  R8.27's lock holds for everything else.
+- **R20.25 Beacons (A209).** treemom: "draw a line with one angle allowed that governs the movement path of units contained within some area, either as a single-use card or a reusable power each round".
+  With Mobile Beacon taken this round, or Command Beacon held, a plan may hold one beacon: a circle of radius 80 whose centre lies in the player's deploy zone, and a path of two straight legs, from the centre to the bend and from the bend to the end, both points inside the arena.
+  Neither leg may cross a wall's blocked rectangle (R8.2).
+  Each unit of the player that starts the battle within 80 of the centre gains `route_left` (`u8`: 2, then 1, then 0; 0 for every other unit); the two points are read from the beacon in the header.
+  In step 3 a unit whose wish by R8.4 is to hold or to step away does so; any other wish, while `route_left` is above 0, is replaced: the unit moves at its speed straight towards the route's next point, or, when its walking line to the point is not clear (R8.4), follows the distance field for that tick.
+  Within 20 of the point `route_left` falls by 1.
+  A route ends only when the unit reaches its end (treemom, Q446: "route ends when units reach its end").
+  A beacon is shown to every player from the reveal on, in its owner's colour.
+
+### 20.9 Variants
+
+A variant changes what the units of its kind do, for the player who holds it, and stacks with the kind's techs.
+Three statuses are new; poison, burn, slow, freeze and grounds are those of R8.5, R8.11 and R17.14 to R17.20.
+
+- **R20.26 Armour loss.** Each unit gains `armour_lost` (`Fx`), 0 at the start of a battle; its armour in R8.12 is its stat less `armour_lost`, never below 0.
+  A hit by a Skirmisher with Corrosive Darts adds 2, and a blow by a Berserker with Rending Blades adds 5 to its target (treemom: "should have armor shred instead, 5 per hit"), after the hit's damage.
+- **R20.27 Mark.** Each unit gains `mark_ticks` (`u16`) and `mark_pct` (`u8`), 0 at the start.
+  A hit by a Scout with Tracer Rounds sets them to 90 and 15, and a Sniper's shot with Hunter's Mark to 150 and 25, after the hit's damage; a mark is not replaced by a weaker one while it lasts.
+  `mark_ticks` falls by 1 in step 4; while it is above 0 every amount of damage the unit takes is x (100 + `mark_pct`) / 100 before armour.
+- **R20.28 Chill.** Each unit gains `chill` (`u8`), `chill_ticks` (`u16`) and `chill_immune` (`u16`), 0 at the start.
+  A chill, while `chill_immune` is 0, adds points to `chill` and raises `chill_ticks` to at least its number: a Striker's hit with Cryo Rounds 3 points and 90 ticks, a Ranger's with Frost Bolts 5 points and 120 ticks, for every unit the shot hits (treemom: "should be able to trigger freeze").
+  At 15 points the unit's `frozen_ticks` becomes at least 22 (R17.20), `chill` 0 and `chill_immune` 90.
+  In step 4 `chill_ticks` and `chill_immune` fall by 1, and `chill` becomes 0 when `chill_ticks` reaches 0.
+  Frost Bolts also sets the `slow_ticks` of each unit hit to 60 (R8.5).
+- **R20.29 Toxic ground (A208).** A ground (R17.18) gains `toxic` (yes or no) and `slows` (yes or no).
+  A Seeder's ground has `slows` yes; a ground a card creates (Toxic Swarm, Toxic Pulse, Incendiary Shells) has `slows` no, and R17.19's slow reads the field.
+  Each unit gains `toxic_stand` (`u16`): in step 4, while it stands on a toxic ground of any player it rises by 1, and each time it reaches 30 it becomes 0 and the unit gains a stack of poison as Toxin gives one (R17.14), its `poison_by` the `attacker` of the first toxic ground in list order that holds the unit; off such ground it is 0.
+  Like every ground it acts on both sides, and R17.21 also covers poison damage whose `poison_by` is a unit of the victim's own team.
+  - **Toxic Swarm:** treemom: "leave toxic pool on the ground, poisoning units that walk thru it. pool lasts 10 seconds and affects allies."
+    When a Chaff of a holder dies, a spawned one included, a toxic ground of radius 10 is created where it was when R8.10 handles the death, after the kind's own death techs, with `delay` 0, lying 300 ticks.
+  - **Toxic Pulse:** treemom: "let this leave a poison pool for 3 seconds".
+    When a holder's pulse lands its splash, by a hit or at the end of its flight (as R8.8 has it for Aftershock), the unit hit and every unit the splash reaches, if still alive, gain a stack of poison, and a toxic ground of the pulse's splash radius is created at the splash's centre with `delay` 1, so it lies its full 90 ticks from the next tick; an Aftershock blast gives neither.
+  - **Toxic Canisters:** a holder's Seeder grounds are toxic, beside what their techs make them.
+- **R20.30 The other variants.**
+  - **Scorch Flak, Flame Lance:** a hit on a unit by a holder's Interceptor or Dragoon sets its burn as Incendiary Rounds does on a success (R17.14), without a roll.
+  - **Concussive Blows:** a holder's Sentinel sets the `slow_ticks` of its target and of every unit its splash reaches to 60.
+  - **Shock Hammer:** each Bruiser gains `blows` (`u8`), raised by 1 with each attack; on every third the target's `frozen_ticks` becomes at least 15 if the blow did not kill it.
+  - **Static Barrier:** in step 4 (R20.22), an enemy unit within the barrier radius of a holder's Shield that has a barrier has `slow_ticks` of at least 2, as on a ground (R17.19).
+  - **Incendiary Shells:** when a holder's Artillery shell lands its splash, by a hit or at the end of its flight, a burning ground (R17.19) of the shell's splash radius is created at the splash's centre with `delay` 1, so it lies its full 60 ticks from the next tick.
+  A status a variant gives counts for the statistics and the experience of the unit that gave it, as R17.15 has it.
+- **Looks.** A marked unit shows a small ring above its health bar, a unit that has lost armour a broken chevron at the bar's middle, both in the light marks colour; a toxic ground is drawn as a ground with a dotted edge; none relies on colour.
+  The unit card (section 10.6) names them: "Marked", "Armour -N", "Chilled".
+
+### 20.10 Screens
+
+Package 71 makes a mockup of each of these first, and treemom reviews them before the screens are built, as for sections 10 and 16.
+
+- **The offer (Build screen, section 10.5).** When a build phase with an offer opens, a panel lies over the top of the field, under the top bar: the heading "Reinforcements", the four cards in a row and the button "Skip · +50".
+  It is an overlay and never resizes the field.
+  A card shows its name (with its kind for a template or a variant, and the kind's shape), its category, its cost as a bare number or "Free", and its text.
+  Clicking a card takes it; clicking the card taken, or Skip, returns to a skip; a card the player cannot afford is faded and says why only when tried (section 10.1).
+  A card that asks for a choice then asks for it in a line under the row, as "Choose a tier 2 kind" with the kinds' tiles, or "Choose a pack" with a click on the field.
+  The panel folds to a tab that names the card taken, and opens again with a click or `build.cards`; it folds by itself at the first purchase after a choice.
+  Arrow keys move between the cards and Skip; Space or Enter takes; Escape folds the panel.
+  After Lock in the panel shows the choice and nothing in it can be changed.
+- **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved and sold like a pack of this round.
+- **Refund and Sell.** The info box of a pack, a tech or a level bought this round has "Refund · N" where it had Sell, with what was paid, and `build.sell` becomes `build.refund`.
+  Dragging a pack bought this round back onto the shop refunds it too.
+  The info box of any pack of the player's has "Sell · N" with its `paid` while a sell is left, and the top bar shows the sells left as "Sell 1/1"; with none left the button is faded and says why when tried.
+- **Moves and beacons.** With a move left, a pack of an earlier round can be grabbed and turned as one of this round; with a beacon, the button "Beacon" in the top bar starts drawing: a click sets the circle, a second the bend, a third the end, and Escape drops the last point.
+- **Held cards.** Each player's cards show as a row of small tiles beside their name, on the Build, Battle and Round result screens, in the order taken; hovering or focusing a tile opens the card.
+  An info box's stats are those after cards, and its tech row gains the kind's variant, when held, as a tile.
+- **Statistics.** The spending shares of the Round result and Game over screens count the gold spent on cards as a part of its own, and the gold from skips and cards as income.
+- **Lobby (section 10.3).** "Reinforcement cards: On / Off" under "More settings".
+- **Units guide (section 10.15).** A page "Cards" lists every card by category with its text, cost and first round.
+- **Texts.** Every card name and text is a row of the text table (section 5.5), from the columns of section 20.4.
+
+### 20.11 Protocol, files, the AI and tools
+
+- **Protocol.** `Lobby`'s settings gain `cards` (yes/no) and `card_ruleset` (`u8`), and the round plan the fields of R20.8.
+  The protocol version is raised by one from whatever it is when package 65 is built (R7.2).
+  Budget 9 of section 9.3 becomes "a round plan is under 700 bytes at 3 packs a round, plus 16 for each further pack or drop and 5 for each level bought": the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 16 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 146 in all.
+- **The match file (section 13.3)** records the two settings; the plans carry the rest, and a replay works every offer out again.
+  A file of an older version is told apart by its version, as before.
+- **Logging.** `card_offered` (round, the four card numbers and kinds) and `card_taken` (round, slot, card, kind, or a skip), written at the reveal.
+- **The AI (section 8.12, section 19).** The card is chosen with the AI's generator (R8.31), before anything else of the round.
+  An AI can take a card when it can pay for it and keep 200 gold; it never takes Redeploy, Recycler, Mobile Command or a beacon card, and it never sells.
+  - **Easy** (treemom, Q441: "easy should randomly select, with a 30% chance to skip"): it first rolls a skip, 3 chances in 10; otherwise it picks one of the cards it can take at random, and skips with none.
+  - **Medium and Hard** (our proposal, as she asked for one; the two may be alike for now): of the cards they can take, they leave out a template or a variant for a kind they have placed no pack of, and take the one with the highest cost, the first in the offer on a tie; with none they skip.
+  A choice a card asks for is made at random among the valid ones by Easy; Medium and Hard choose a kind as R19's buying does (the best counter score), a pack as the one with the highest level, and a tech at random.
+  A drop is placed straight after the card is chosen, and a free copy straight after the purchase that brings it, as a bought pack is (section 19.4); where no place is found the card is not taken, or the purchase not made.
+  Wherever section 8.12 or 19 names a cost or the packs per round, the AI reads R20.16 and R20.20.
+- **The harness (section 13.5).** `mech-harness play` and `verify` handle cards as the game does.
+  `mech-harness cards --seed S --rounds N` prints the offers of a match.
+  `mech-harness balance` gains `--card NAME[:KIND]` for either side, so a suite can fight a board with and without a card.
+
+### 20.12 What is not in this section
+
+- The gambits (cards with a price other than gold): treemom: "economy for life is absurdly strong and dangerous to implement. keep them as proposals for later."
+- The ordnance (strikes and devices placed on the arena), with her rule for it: "all ordinance should have cooldowns based on value, with a minimum cooldown of 2 turns".
+- Rulesets for the draw other than the random one, and a lobby's own choice of them.
+- Cards acting on life points, which she dropped.
+
+### 20.13 Acceptance criteria
+
+Their mark is "Cards".
+
+| # | Mark | Criterion | Covers |
+| --- | --- | --- | --- |
+| AC119 | Cards | With the setting on, every round from 2 offers the same four cards to every player on every client, and a replay of the match file works out the same offers; with it off no offer shows, and every golden scenario ends on the same tick with the same survivors, HP and statistics as before this section was built. | UN31, UI27 |
+| AC120 | Cards | A plan that takes a card pays its cost; a plan that takes none gains 50 gold; a plan naming a card that cannot be taken is rejected with the reason `card`. | UN31 |
+| AC121 | Cards | A card of every cost step is in no offer before its first round, a card naming a banned kind is in none, and over 1,000 seeds every card of the pool is drawn. | UN31 |
+| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a sold pack returns the gold paid for it and its levels; a sold drop returns its kind's cost of section 12.2, and a granted level returns nothing; a second sell in a round without Recycler is rejected with the reason `sell`, and a refund is never counted. | UN32 |
+| AC123 | Cards | A test per card of sections 20.5 to 20.9 against a value worked by hand from this section. | UN33, UN34, UN35 |
+| AC124 | Cards | The data tables hold the 72 rows of section 20.4, and a test compares them. | UN33 |
+| AC125 | Cards | A battle with every status of section 20.9 in play gives the same digest on Windows and Linux. | UN35, HR2 |
+| AC126 | Cards | The offer, a choice, a drop, a move, a refund, a sell and a beacon can each be made with the keyboard alone and with the mouse alone; every held card can be read on the Build, Battle and Round result screens. | UI27, UI28 |
+| AC127 | Cards | At every level, in each layout, every plan of an AI in a 15-round match with cards passes validation. | UN36 |
+| AC128 | Cards | Budgets 1 to 4 hold with 1,000 units a side under Deployment Shields, Field Repairs and a toxic ground. | UN35 |
+
+### 20.14 Build plan
+
+Packages 65 to 72, on the rules of section 15.6 and of "Parallel branches" in `context/setup.md`.
+Packages 65 to 70 change the simulation or plan checking, so the game version is raised before a build with any of them reaches players.
+
+| # | Package | Crate | Sections to read | Needs | Tier |
+| --- | --- | --- | --- | --- | --- |
+| 65 | The base: the card table as data, the offer's draw, the plan's fields and step 0, held cards in the match state, costs and the skip, `paid` and refunds, the settings, the protocol version and the match file | `sim`, `protocol`, `session` | 4.4, 7.2, 8.9, 13.3, 20.1 to 20.4 | none | Deep |
+| 66 | Unit drops; prices, gold grants and Bulk Order; experience, levels and techs from cards | `sim`, `session` | 8.9, 12, 20.5, 20.6 | 65 | Deep |
+| 67 | Kind upgrades and army-wide cards: stat changes, the battle state's header, the six battle rules | `sim` | 6.5, 6.6, 8.1, 8.5, 20.7 | 65 | Deep |
+| 68 | Variants: armour loss, mark, chill, toxic ground and the other six, with their marks' data | `sim` | 6.5, 6.6, 8.4, 8.5, 8.6, 20.9 | 65 | Deep |
+| 69 | Deployment: packs per round, moves, refunding and selling, and beacons | `sim`, `session` | 8.4, 8.9, 20.8 | 65 | Deep |
+| 70 | The AI's card choice; `play`, `verify`, `cards` and `balance --card` | `ai`, `harness` | 8.12, 13.5, 19, 20.11 | 66 | Standard |
+| 71 | Screens: mockups for treemom first, then the offer panel, drops, moves, Refund and Sell, the beacon, held cards, statistics, the lobby setting, the guide page, the looks and texts | `ui`, `render`, `game` | 10, 11, 12.9, 20.10 | 65 for the panel; 66 to 69 for what each adds | Standard |
+| 72 | Measuring: every card's worth with `balance`, the proposal's worth column against the results, changed numbers proposed to treemom | `harness` (suites only) | 20.3, 20.4, `context/balance/README.md` | 66 to 70 | Standard |
+
+Package 65 first; then 66 to 69 side by side, each owning its own rule files and its own rows of the card table's effect code; 71's mockups can start with 65.
+Packages 66 to 69 all add fields to the battle state or the match state: each adds its own at the end of the struct it extends, and the second and later to merge take `main` first.

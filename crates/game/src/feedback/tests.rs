@@ -4,29 +4,35 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use gamelog::feedback::SavedFeedback;
 use protocol::MatchId;
 use protocol::event::Os;
 use protocol::feedback::{
-    FeedbackFile, FeedbackKind, FeedbackScreen, GraphicsBackend, Ratings, Repeats, SettingValue,
-    SettingsTable, Severity,
+    FeedbackFile, FeedbackForm, FeedbackKind, FeedbackScreen, GraphicsBackend, Ratings, Repeats,
+    SettingValue, SettingsTable, Severity,
 };
 use settings::{KeyChord, Settings};
+use sim::UnitKind;
+use ui::frame::FeedbackSave;
 
 use super::{
-    ADDRESS_LIMIT, Launch, REPOSITORY, graphics_backend_of, issue_address, issue_body, issue_title,
-    launch_command, percent_encode, settings_table,
+    ADDRESS_LIMIT, Form, Launch, REPOSITORY, Save, graphics_backend_of, issue_address, issue_body,
+    issue_title, launch_command, percent_encode, settings_table,
 };
+use crate::worker::{FeedbackDone, Upload};
 
 const NAME: &str = "feedback-20261211-101507.json";
 const CUT: &str = "(cut: the whole text is in the file)";
 const ATTACH: &str = "Attach feedback-20261211-101507.json here: drag it from the folder the game showed into this box.";
 
+/// A problem report from a match.
 fn bug_report() -> FeedbackFile {
     let mut id = [0x77; 16];
     id[..4].copy_from_slice(&[0x0a, 0x01, 0x02, 0x03]);
     FeedbackFile {
-        format: 1,
-        game_version: "0.2.0".to_string(),
+        format: 2,
+        game_version: "0.7.0".to_string(),
+        form: Some(FeedbackForm::Problem),
         created: "2026-12-11T10:15:07.000Z".to_string(),
         os: Os::Windows,
         graphics_backend: GraphicsBackend::Dx12,
@@ -35,23 +41,50 @@ fn bug_report() -> FeedbackFile {
         severity: Some(Severity::Sev2),
         screen: FeedbackScreen::Build,
         repeats: Some(Repeats::Sometimes),
-        ratings: Ratings {
-            balance: Some(4),
-            look: Some(2),
-            ..Ratings::default()
-        },
+        ratings: Ratings::default(),
         match_id: Some(MatchId(id)),
         round: Some(3),
         after_crash: false,
         details: "It froze.\nThen it went on.".to_string(),
         wanted: String::new(),
+        enjoyed: String::new(),
+        frustrated: String::new(),
+        too_strong: Vec::new(),
+        too_weak: Vec::new(),
         settings: None,
         files: Vec::new(),
     }
 }
 
+/// The experience form, from the main menu.
+fn experience() -> FeedbackFile {
+    FeedbackFile {
+        form: Some(FeedbackForm::Experience),
+        kind: FeedbackKind::Experience,
+        severity: None,
+        screen: FeedbackScreen::MainMenu,
+        repeats: None,
+        ratings: Ratings {
+            balance: Some(4),
+            look: Some(2),
+            ..Ratings::default()
+        },
+        match_id: None,
+        round: None,
+        os: Os::Linux,
+        graphics_backend: GraphicsBackend::Vulkan,
+        enjoyed: "The battles".to_string(),
+        frustrated: String::new(),
+        details: "The shop list is long.".to_string(),
+        wanted: "A map with water".to_string(),
+        ..bug_report()
+    }
+}
+
+/// The balance form.
 fn balance_feedback() -> FeedbackFile {
     FeedbackFile {
+        form: Some(FeedbackForm::Balance),
         kind: FeedbackKind::Balance,
         severity: None,
         screen: FeedbackScreen::All,
@@ -62,7 +95,22 @@ fn balance_feedback() -> FeedbackFile {
         graphics_backend: GraphicsBackend::Vulkan,
         details: "Snipers win.".to_string(),
         wanted: "Cheaper Chaff".to_string(),
+        too_strong: vec![UnitKind::Sniper, UnitKind::Echo],
+        too_weak: Vec::new(),
         ..bug_report()
+    }
+}
+
+/// The form's texts as the file holds them, in the form's order.
+fn texts_of(file: &FeedbackFile) -> Vec<String> {
+    match file.form {
+        Some(FeedbackForm::Experience) => vec![
+            file.enjoyed.clone(),
+            file.frustrated.clone(),
+            file.details.clone(),
+            file.wanted.clone(),
+        ],
+        _ => vec![file.details.clone(), file.wanted.clone()],
     }
 }
 
@@ -123,36 +171,38 @@ fn section_13_10_percent_encoding_keeps_only_the_unreserved_characters() {
     }
 }
 
-/// "TITLE is `[KIND] SCREEN, version VERSION`, for example `[BUG] build,
-/// version 0.2.0` or `[BAL] all, version 0.2.0`."
+/// "TITLE is `[KIND] SCREEN, version VERSION`, for example `[EXP]
+/// main_menu, version 0.7.0` or `[BUG] build, version 0.7.0`."
 #[test]
 fn section_13_10_the_issue_title() {
-    assert_eq!(issue_title(&bug_report()), "[BUG] build, version 0.2.0");
-    assert_eq!(issue_title(&balance_feedback()), "[BAL] all, version 0.2.0");
+    assert_eq!(issue_title(&experience()), "[EXP] main_menu, version 0.7.0");
+    assert_eq!(issue_title(&bug_report()), "[BUG] build, version 0.7.0");
+    assert_eq!(issue_title(&balance_feedback()), "[BAL] all, version 0.7.0");
 }
 
-/// The table of the body: one row each, in the order of the section, `-`
-/// for `null`, the match by its first 8 digits; then the two texts under
-/// their labels on the form, `-` when empty; then the line asking for the
-/// file.
+/// The table of the body: one row each, in the order of the section,
+/// `form` first, `-` for `null`, the match by its first 8 digits; then the
+/// form's texts in its order under their labels on the form, `-` when
+/// empty; then the line asking for the file.
 #[test]
 fn section_13_10_the_issue_body() {
     let report = bug_report();
-    let body = issue_body(&report, NAME, &report.details, &report.wanted);
+    let body = issue_body(&report, NAME, &texts_of(&report));
     let expected = format!(
         "| Field | Value |\n\
          | --- | --- |\n\
+         | form | problem |\n\
          | kind | BUG |\n\
          | severity | sev2 |\n\
          | screen | build |\n\
          | repeats | sometimes |\n\
-         | rating balance | 4 |\n\
+         | rating balance | - |\n\
          | rating feel | - |\n\
          | rating interface | - |\n\
-         | rating look | 2 |\n\
+         | rating look | - |\n\
          | rating performance | - |\n\
          | rating fun | - |\n\
-         | game_version | 0.2.0 |\n\
+         | game_version | 0.7.0 |\n\
          | os | windows |\n\
          | graphics_backend | dx12 |\n\
          | match | 0a010203 |\n\
@@ -171,15 +221,23 @@ fn section_13_10_the_issue_body() {
          {ATTACH}\n"
     );
     assert_eq!(body, expected);
+}
 
-    // Feedback rather than a problem: the other labels, and nulls.
-    let feedback = balance_feedback();
-    let body = issue_body(&feedback, NAME, &feedback.details, &feedback.wanted);
+/// The experience form's body: its ratings, and its four texts in the
+/// form's order, each under its label.
+#[test]
+fn section_13_10_the_issue_body_of_the_experience_form() {
+    let file = experience();
+    let body = issue_body(&file, NAME, &texts_of(&file));
     for row in [
-        "| kind | BAL |\n",
+        "| form | experience |\n",
+        "| kind | EXP |\n",
         "| severity | - |\n",
-        "| screen | all |\n",
+        "| screen | main_menu |\n",
         "| repeats | - |\n",
+        "| rating balance | 4 |\n",
+        "| rating look | 2 |\n",
+        "| rating fun | - |\n",
         "| os | linux |\n",
         "| graphics_backend | vulkan |\n",
         "| match | - |\n",
@@ -187,8 +245,40 @@ fn section_13_10_the_issue_body() {
     ] {
         assert!(body.contains(row), "{row}");
     }
-    assert!(body.contains("### What do you think\n\nSnipers win.\n"));
-    assert!(body.contains("### What would make it better\n\nCheaper Chaff\n"));
+    assert!(
+        !body.contains("too_strong"),
+        "only a balance form lists kinds"
+    );
+    let texts = format!(
+        "\n### What did you enjoy?\n\nThe battles\n\
+         \n### What frustrated or confused you?\n\n-\n\
+         \n### Anything specific about the game, the interface, balance or bugs?\n\n\
+         The shop list is long.\n\
+         \n### What would you like added or changed?\n\nA map with water\n\
+         \n{ATTACH}\n"
+    );
+    assert!(body.ends_with(&texts), "{body}");
+}
+
+/// The balance form's body: `too_strong` and `too_weak` after the ratings,
+/// the kinds' names separated by a comma and a space, `-` for an empty
+/// list; its two texts.
+#[test]
+fn section_13_10_the_issue_body_of_the_balance_form() {
+    let file = balance_feedback();
+    let body = issue_body(&file, NAME, &texts_of(&file));
+    assert!(
+        body.contains(
+            "| rating fun | - |\n\
+             | too_strong | Sniper, Echo |\n\
+             | too_weak | - |\n\
+             | game_version | 0.7.0 |\n"
+        ),
+        "{body}"
+    );
+    assert!(body.contains("| form | balance |\n| kind | BAL |\n"));
+    assert!(body.contains("### Why? Which matchups?\n\nSnipers win.\n"));
+    assert!(body.contains("### What would you change?\n\nCheaper Chaff\n"));
 }
 
 /// The address: the title and the body, encoded; nothing else from the
@@ -210,36 +300,36 @@ fn section_13_10_the_issue_address() {
     )]));
     let address = issue_address(&report, NAME);
     assert!(address.starts_with(
-        "https://github.com/Sun-flow/mech-game-ddev/issues/new?title=%5BBUG%5D%20build%2C%20version%200.2.0&body="
+        "https://github.com/Sun-flow/mech-game-ddev/issues/new?title=%5BBUG%5D%20build%2C%20version%200.7.0&body="
     ));
     let (title, body) = parts_of(&address);
-    assert_eq!(title, "[BUG] build, version 0.2.0");
-    assert_eq!(
-        body,
-        issue_body(&report, NAME, &report.details, &report.wanted)
-    );
+    assert_eq!(title, "[BUG] build, version 0.7.0");
+    assert_eq!(body, issue_body(&report, NAME, &texts_of(&report)));
     assert!(!address.contains("SECRET"));
     assert!(!body.contains("SECRET"));
     assert!(!body.contains("instance"));
     assert!(!body.contains("events-20261211"));
 }
 
-/// Over 8,000 characters the two texts are shortened from their ends, the
-/// longer first, each shortened one ending with the cut line.
+/// R18.25: the address is at most 2,000 characters. Over that the texts are
+/// shortened from their ends, the longest first, each shortened one ending
+/// with the cut line.
 #[test]
-fn section_13_10_a_long_address_shortens_the_longer_text_first() {
-    // Each "&" takes three characters encoded.
+fn r18_25_a_long_address_shortens_the_longest_text_first() {
+    assert_eq!(ADDRESS_LIMIT, 2_000);
+    // Short texts: the whole body.
     let mut report = bug_report();
-    report.details = "a&".repeat(500);
+    report.details = "a&".repeat(50);
     report.wanted = "b".repeat(100);
-    let whole = issue_body(&report, NAME, &report.details, &report.wanted);
-    assert!(REPOSITORY.len() + percent_encode(&whole).len() < ADDRESS_LIMIT);
-    assert_eq!(parts_of(&issue_address(&report, NAME)).1, whole);
+    let whole = issue_body(&report, NAME, &texts_of(&report));
+    let address = issue_address(&report, NAME);
+    assert!(address.len() <= ADDRESS_LIMIT, "{}", address.len());
+    assert_eq!(parts_of(&address).1, whole);
 
     // Too long: only the longer text is cut. "😀" takes twelve characters
     // encoded: 1,000 of them are 12,000.
     report.details = "😀".repeat(1000);
-    report.wanted = "b".repeat(100);
+    report.wanted = "b".repeat(20);
     let address = issue_address(&report, NAME);
     assert!(
         address.chars().count() <= ADDRESS_LIMIT,
@@ -257,8 +347,8 @@ fn section_13_10_a_long_address_shortens_the_longer_text_first() {
     // As much as fits: one more character would not.
     assert!(address.len() + percent_encode("😀").len() > ADDRESS_LIMIT);
 
-    // Both long, 1,500 characters of twelve address characters each: both
-    // cut, and neither kept longer than the other by more than one.
+    // Both long: both cut, and neither kept longer than the other by more
+    // than one.
     report.details = "😀".repeat(1000);
     report.wanted = "😀".repeat(500);
     let address = issue_address(&report, NAME);
@@ -267,18 +357,68 @@ fn section_13_10_a_long_address_shortens_the_longer_text_first() {
     let details = text_under(&body, "### What happened");
     let wanted = text_under(&body, "### What you expected");
     assert!(details.ends_with(CUT) && wanted.ends_with(CUT));
-    let kept_details = details
-        .strip_suffix(CUT)
-        .unwrap()
-        .trim_end()
-        .chars()
-        .count();
-    let kept_wanted = wanted.strip_suffix(CUT).unwrap().trim_end().chars().count();
+    let kept_of = |text: &str| text.strip_suffix(CUT).unwrap().trim_end().chars().count();
+    let (kept_details, kept_wanted) = (kept_of(&details), kept_of(&wanted));
     assert!(kept_details >= kept_wanted);
     assert!(
         kept_details - kept_wanted <= 1,
         "{kept_details} {kept_wanted}"
     );
+}
+
+/// R18.25 and AC118's two cases: with every text of a form at its limit,
+/// in letters or in characters that take twelve when encoded, and with
+/// every kind ticked in both groups, the address is at most 2,000
+/// characters and still holds the whole table and every heading.
+#[test]
+fn r18_25_texts_at_their_limits_still_fit() {
+    let mut worst = Vec::new();
+    for filler in ["a", " b", "😀"] {
+        let long = |limit: usize| -> String { filler.chars().cycle().take(limit).collect() };
+        let mut file = experience();
+        file.ratings = Ratings {
+            balance: Some(5),
+            feel: Some(5),
+            interface: Some(5),
+            look: Some(5),
+            performance: Some(5),
+            fun: Some(5),
+        };
+        file.match_id = bug_report().match_id;
+        file.round = Some(12);
+        file.enjoyed = long(500);
+        file.frustrated = long(500);
+        file.details = long(1_000);
+        file.wanted = long(500);
+        worst.push(file);
+
+        let mut file = balance_feedback();
+        file.too_strong = UnitKind::ALL.to_vec();
+        file.too_weak = UnitKind::ALL.to_vec();
+        file.details = long(1_000);
+        file.wanted = long(500);
+        worst.push(file);
+
+        let mut file = bug_report();
+        file.details = long(1_000);
+        file.wanted = long(500);
+        worst.push(file);
+    }
+    for file in worst {
+        let address = issue_address(&file, NAME);
+        assert!(
+            address.len() <= ADDRESS_LIMIT,
+            "{:?}: {} characters",
+            file.form,
+            address.len()
+        );
+        let (title, body) = parts_of(&address);
+        assert_eq!(title, issue_title(&file));
+        assert!(body.contains(&format!("| file | {NAME} |\n")));
+        assert!(body.ends_with(&format!("{ATTACH}\n")));
+        assert_eq!(body.matches("\n### ").count(), texts_of(&file).len());
+        assert!(body.contains(CUT));
+    }
 }
 
 /// The text of the body under `heading`.
@@ -288,12 +428,10 @@ fn text_under(body: &str, heading: &str) -> String {
 }
 
 /// "Send it myself": on Windows `explorer` with `/select,PATH` as one
-/// argument; on Linux `xdg-open` with the `feedback` folder. "Send on
-/// GitHub": the same programs with the address.
+/// argument; on Linux `xdg-open` with the `feedback` folder.
 #[test]
-fn section_13_10_how_the_browser_and_the_file_manager_are_started() {
+fn section_13_10_how_the_file_manager_is_started() {
     let path = PathBuf::from("data").join("feedback").join(NAME);
-    let address = "https://github.com/Sun-flow/mech-game-ddev/issues/new?title=a&body=b";
     let mut select = OsString::from("/select,");
     select.push(path.as_os_str());
     assert_eq!(
@@ -307,18 +445,34 @@ fn section_13_10_how_the_browser_and_the_file_manager_are_started() {
             vec![PathBuf::from("data").join("feedback").into_os_string()]
         )
     );
+}
+
+/// R18.25 (P60.2): "Send on GitHub" on Windows starts `rundll32` with the
+/// two arguments `url.dll,FileProtocolHandler` and the address, never
+/// `explorer`; on Linux `xdg-open` with the address. The address is one
+/// argument, whole, with its query.
+#[test]
+fn r18_25_how_the_issue_page_is_opened() {
+    let address = issue_address(&experience(), NAME);
+    assert!(address.contains("?title=") && address.contains("&body="));
     assert_eq!(
-        launch_command(&Launch::Browser(address.to_string()), true),
-        ("explorer", vec![OsString::from(address)])
+        launch_command(&Launch::Browser(address.clone()), true),
+        (
+            "rundll32",
+            vec![
+                OsString::from("url.dll,FileProtocolHandler"),
+                OsString::from(&address)
+            ]
+        )
     );
     assert_eq!(
-        launch_command(&Launch::Browser(address.to_string()), false),
-        ("xdg-open", vec![OsString::from(address)])
+        launch_command(&Launch::Browser(address.clone()), false),
+        ("xdg-open", vec![OsString::from(&address)])
     );
 }
 
-/// "Open data folder" (section 13.1): the same programs with the folder as
-/// their one argument.
+/// "Open data folder" (section 13.1): the file manager with the folder as
+/// its one argument.
 #[test]
 fn section_13_1_how_the_data_folder_is_opened() {
     let folder = PathBuf::from("data");
@@ -328,6 +482,98 @@ fn section_13_1_how_the_data_folder_is_opened() {
             (program, vec![folder.clone().into_os_string()])
         );
     }
+}
+
+/// A saved file as the worker hands it back.
+fn saved() -> SavedFeedback {
+    SavedFeedback {
+        name: NAME.to_string(),
+        path: PathBuf::from("data").join("feedback").join(NAME),
+        bytes: 2_048,
+        file: experience(),
+    }
+}
+
+/// Section 10.14, "States": what the worker answers becomes what the screen
+/// is told, and only a form that waits takes an answer.
+#[test]
+fn section_10_14_the_states_after_send_and_save_only() {
+    let outcome = |save: Save, done: FeedbackDone| {
+        let mut form = Form {
+            save,
+            ..Form::default()
+        };
+        form.take(done);
+        form
+    };
+    let done = |upload: Option<Upload>| FeedbackDone {
+        saved: Some(saved()),
+        upload,
+    };
+
+    // "Save only".
+    let form = outcome(Save::Saving, done(None));
+    assert_eq!(
+        form.status(true).save,
+        FeedbackSave::Saved {
+            file: NAME,
+            bytes: 2_048
+        }
+    );
+    assert!(form.saved().is_some());
+
+    // Send.
+    let form = outcome(Save::Sending, done(Some(Upload::Sent)));
+    assert_eq!(form.status(true).save, FeedbackSave::Sent { file: NAME });
+    assert!(form.saved().is_none(), "a sent file has no other way left");
+    let form = outcome(Save::Sending, done(Some(Upload::NotSent)));
+    assert_eq!(
+        form.status(true).save,
+        FeedbackSave::NotSent {
+            file: NAME,
+            bytes: 2_048
+        }
+    );
+    assert!(form.saved().is_some());
+    let form = outcome(Save::Sending, done(Some(Upload::TooLarge)));
+    assert_eq!(
+        form.status(true).save,
+        FeedbackSave::TooLarge {
+            file: NAME,
+            bytes: 2_048
+        }
+    );
+    assert!(form.saved().is_some());
+
+    // Not saved, whichever was pressed.
+    let not_saved = FeedbackDone {
+        saved: None,
+        upload: None,
+    };
+    for save in [Save::Saving, Save::Sending] {
+        let form = outcome(save, not_saved.clone());
+        assert_eq!(form.status(true).save, FeedbackSave::NotSaved);
+    }
+
+    // While it works.
+    for (save, shown) in [
+        (Save::Saving, FeedbackSave::Saving),
+        (Save::Sending, FeedbackSave::Sending),
+    ] {
+        let form = Form {
+            save,
+            ..Form::default()
+        };
+        assert_eq!(form.status(true).save, shown);
+    }
+
+    // An answer for a form that has since closed is not the new form's.
+    let form = outcome(Save::Idle, done(Some(Upload::Sent)));
+    assert_eq!(form.status(true).save, FeedbackSave::Idle);
+
+    // R18.16: whether the build can send is passed through.
+    assert!(Form::default().status(true).can_send);
+    assert!(!Form::default().status(false).can_send);
 }
 
 /// `graphics_backend`: `vulkan`, `dx12`, `gl`, or `none`.

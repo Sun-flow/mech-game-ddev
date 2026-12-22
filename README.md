@@ -116,16 +116,34 @@ Every key below can be changed in **Settings > Controls**. Every screen also wor
 
 ## Report a problem or give feedback
 
-Press **Send feedback** on the main menu, in the escape menu or on Game over, or press **F8** on any screen. The form takes a problem report or your thoughts on balance, feel, the interface or the game as a whole, with optional ratings from 1 to 5. Choose what it is about, answer what applies, and press **Save**.
+Press **Send feedback** on the main menu, in the escape menu or on Game over, or press **F8** on any screen. The screen has three forms, and **Form** at the top chooses one:
 
-The game sends nothing itself. It saves one file in the `feedback` folder, with the logs and match file you leave ticked, and then offers two ways to send it:
+- **Your experience**: six optional ratings from 1 to 5, what you enjoyed, what frustrated or confused you, and what you would like added or changed.
+- **Balance and units**: tick the units that seem too strong or too weak, and say why.
+- **Report a problem**: what happened, how bad it was and how often it happens.
+
+Answer what applies, then press **Send**.
+
+**What Send does.** It saves one file in the `feedback` folder and uploads that same file to the game's developers over an encrypted connection. The file holds:
+
+- your answers on the form shown;
+- the game's version, your operating system (Windows or Linux) and the graphics backend;
+- the time of the save, the screen you were on, the ID and round of the match if there was one, the name of the running copy (`main` when one copy runs), and whether the last run crashed;
+- your settings without your display name, if **Settings** stays ticked;
+- the logs, match file and reports you tick under **Attach**. The problem form starts with them ticked; the other two forms start with the logs unticked.
+
+Nothing is sent until you press **Send**, and only the file you see named on the screen is sent, once for each press. The game does not send your display name or a file path, and makes no other connection of its own outside a match. The service sees the network address of the machine that sends, as any server does, and does not keep it.
+
+**If you would rather not upload.** Press **Save only**. The game then saves the file and sends nothing, and offers two ways to send it yourself:
 
 - **Send on GitHub** opens a new issue on this repository in your browser, filled in with your answers. Drag the file into the issue before you submit it. The page is public, and your GitHub name shows with what you post.
 - **Send it myself** shows the file in its folder, so you can attach it to an email or a message the way your build's instructions say.
 
-Please write no names, addresses or other personal details in the text boxes. The logs name players by seat only and hold no names or chat. A diagnostics log holds network addresses only when Settings > Logging > Network diagnostics was on; the form marks that log and leaves it unticked.
+The same two ways are offered when the upload fails ("Could not send it"), next to **Try again**, and when the file is too large to upload (over 8 MiB); the file is saved either way.
 
-If the game crashed or was closed by the system, the next start says "The game closed unexpectedly last time." on the main menu, and its **Send feedback** button attaches the logs of that run.
+Please write no names, addresses or other personal details in the text boxes. The logs name players by seat only and hold no names or chat. A diagnostics log holds network addresses only when Settings > Logging > Network diagnostics was on; the screen marks that log and leaves it unticked.
+
+If the game crashed or was closed by the system, the next start says "The game closed unexpectedly last time." on the main menu, and its **Send feedback** button opens **Report a problem** with the logs of that run attached.
 
 ## Where the game keeps its files
 

@@ -45,7 +45,7 @@ The first unticked box of [todo.md](todo.md).
 | Release | Windows builds are unsigned, and 0.2.0 to 0.6.1 go to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
 | Release | The Linux zip needs glibc 2.39 or newer, as it was built on Ubuntu 24.04 | (2026-12-12) | [record](releases/0.3.0.md) |
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
-| Feedback | The Feedback screen's look, F8 on screen, and a real browser and file manager starting from it have not been seen (AC69 to AC71 are playtest checks) | (2026-12-11) | [log](log/2026-12-11-1500-package-36-feedback.md) |
+| Feedback | The three forms' look and F8 on screen have not been seen; a Send behind a proxy reads "Could not send it"; the deploy workflow has no secrets yet, so it only checks | (2026-12-22) | [log](log/2026-12-22-0610-package-60-feedback-forms-and-upload.md) |
 | Units guide | The guide's and the shop stat block's look on screen have not been seen; AC72 is a playtest check | (2026-12-12) | [log](log/2026-12-12-0020-units-guide.md) |
 | Larger battles | A free-for-all of four people seen on one Windows machine (A137); round robin screens not seen; the four-machine review (AC81), budgets 11 to 13 on the reference machine and Windows runs are not done (`final-review.md` section G) | (2026-12-13) | [log](log/2026-12-13-0415-package-44-harness-bench-golden.md) |
 | Licence | None chosen | (2026-12-11) | `DEVELOPING.md`, "Licence" |
