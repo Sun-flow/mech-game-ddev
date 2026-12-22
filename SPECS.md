@@ -237,8 +237,9 @@ The AI's levels are not measured: their numbers are first numbers from reasoning
   The balance numbers were measured with 0.
 - **R20.1 The setting (A204).** A match setting, "Reinforcement cards": on or off, starting at on online and against the AI, shown under "More settings" in the lobby (section 10.3).
   It changes the simulation, is the field `cards` (yes/no) of the lobby settings (section 7.2), is recorded in the match file (section 13.3) and is remembered with the host's other settings (section 12.11).
-  With it off nothing of this section applies but R20.9, and a match plays as before.
-  The lobby's row for it is package 71's (section 20.10); until that is built a lobby cannot change it, and a match is played with it on.
+  With it off none of R20.2 to R20.30 applies but R20.9 and R20.24, and a match plays as before.
+  The lobby's row for it is package 71's (section 20.10); until that is built no lobby shows or changes it.
+  A lobby then starts with it on, or with the value the host's settings file remembers for the mode (section 12.11): a file whose table holds `cards = false` starts that lobby, and so its match, with it off.
 
 ## 5. Architecture
 
@@ -1370,10 +1371,11 @@ Geometry follows section 6.2 exactly.
   A repeatable card is held once for each time it was taken.
   Unless its row says "this round", a card's effect holds from the round it is taken in to the end of the match: a price it changes holds for the other purchases of the same plan, and a change to units holds from that round's battle.
 - **Readings made in building the offer (package 65), for treemom to confirm.**
-  - **The seed's round seed (P65.1).** The round seed R20.4 reads is the value of R7.9's formula over the nonces, in slot order, of every player whose plan of round n - 1 was applied, with the number of the last attempt of that round that was begun, in every mode; for a round whose plans were applied and that had no battle, it is that of attempt 0.
+  - **The seed's round seed.** The round seed R20.4 reads is the value of R7.9's formula over the nonces, in slot order, of every player whose plan of round n - 1 was applied, with the number of the last attempt of that round that was begun, in every mode; for a round whose plans were applied and that had no battle, it is that of attempt 0.
   - **A card that names a kind (P65.2).** Besides Swarm Drop and the variants, Skirmish Drop, Recon Drop and Marksman Drop name one kind (Skirmishers, Scouts, the Sniper) and are left out of the pool when it is banned.
   - **A template that is held (P65.3).** A template card that is not repeatable leaves the pool only with the kind it is held with: Improved is offered again, with another kind, after a player holds Improved Rangers, and a kind a player holds the template with is no longer open to it.
-  - **An empty pool (P65.4).** A round from 2 on with the setting on has an offer even when its pool is empty: the offer then holds no card, and a plan's `card` 0 is still a skip.
+  - **An empty pool.** The pool of a round with an offer is never empty: Rapid Deployment is free, repeatable, names no kind and has first round 2, so it is always in it.
+    R8.22 all the same takes an offer that holds no card as an offer: a plan's `card` 0 is then still a skip.
   - **What "could take" reads in this package.** Gold aside, a player can take a card unless it is not repeatable and a player holds it, with the same kind for a template, from an earlier round.
     What a card needs beyond that (a kind with a tech left for Heavy Drop, a pack that can gain a level, and the like) is added by the package that builds the card (66 to 69), in the same test, so the pool, a template's kinds and step 0a of R8.22 read it alike.
   - **Wild Drop's kind** (R20.15) is worked out with the offer, for every player who is not out, when the offer holds Wild Drop, so that the held card can record it (R20.7); the drop itself is package 66's.
@@ -1392,6 +1394,7 @@ Geometry follows section 6.2 exactly.
   - `card_tech`: `u8`, the tech chosen for a card that asks for one (its number of section 12.3), 255 otherwise;
   - `card_pack`: `u32`, the `first_unit_id` of the pack chosen for a card that asks for one, 0 otherwise;
   - `drops`: the packs that arrive without a purchase this round (R20.14), each as an entry of `packs`;
+    an entry holds no level, so when the player's cards give more drops of one kind this round than the list holds entries of that kind, the entries are the drops of the highest levels, each entry in the list's order taking the highest level left, and the drops sold (R20.10) are those of the lowest (P65.6): of Recon Drop's Scouts at level 2 and a free level 1 copy from Bulk Order, one entry of Scouts is the level 2 pack;
   - `moves`: packs of earlier rounds moved this round (R20.23), each `first_unit_id` (`u32`), `centre` (x, y as `Fx`), `rotated` (yes or no);
   - `sells`: packs of earlier rounds sold this round (R20.24), each a `first_unit_id`;
   - `beacon`: a list of at most one beacon (R20.25), each three points as x, y (`Fx`): the circle's centre, the bend and the end.
@@ -4604,7 +4607,8 @@ Mockups of each changed screen come before the screen packages, as in the first 
   - The file gains `out_at_end`, after `out_reason`: a list of slots (`u8`) in ascending order, the players who were out when the match ended, however they went out; it is empty while `outcome` is 0.
   - Reading a match file also refuses: `pairs` that is not empty outside a round robin; more than 4 pairs; a `board` that is not its place in the list, counted from 1; a seat that is not a slot 0 to 7; a pair whose two seats are the same slot; and an `out`, `out_at_build` or `out_at_end` that is not slots 0 to 7 in ascending order, each at most once.
 - A replay of a match file (13.3: `--replay`, and `run` and `verify` of the harness) uses what the file records, so that it matches the live match also when a player went out mid-round.
-  In a free-for-all and a round robin, a player who is in the match and has no plan in a round's list is out from the start of that round: a player out before the round's commitments reveals no plan (a duel's file ends in the round a player goes out).
+  In a free-for-all and a round robin, a player who is in the match and has no plan in a round's list is out before the round's plans are applied: a player out before the round's commitments reveals no plan (a duel's file ends in the round a player goes out).
+  A replay puts such a player out after the round's offer is worked out, unless the round's `out_at_build` names them, who are out before it.
   A plan revealed by a player who went out after committing stays applied, and the attempt's `out` puts them out.
   A player whose plan is not valid is out as the replay applies the round's plans (R7.11), and the round's attempts are replayed without them, as the live match fought them (A176); a round whose reveal ended the match holds no attempt.
   A replay judges a plan by its bytes alone, as the file holds no commitment: a plan that was invalid only because it did not match its commitment, and whose bytes are a valid plan, is applied, and that round's battles can then differ from the match's (Q411).
@@ -5827,7 +5831,7 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
 
 **Moved by package 65.** R20.1 (the setting) now lives in section 4.4; R20.2 to R20.7 (when, the pool, the draw, template cards, taking or skipping, held cards) in section 8.9, after R8.20; R20.8 (the plan's fields) in section 8.9, after R8.21, with the bytes of a plan in section 7.2.
 Where this section and those differ, they hold.
-Readings made in building it, for treemom to confirm, each written where its rule now stands: P65.1 to P65.5 (`context/open-questions/P65.md`).
+Readings made in building it, for treemom to confirm, each written where its rule now stands: P65.2, P65.3, P65.5 and P65.6 (`context/open-questions/P65.md`).
 ### 20.2 Checking a plan with a card
 
 **Moved by package 65.** R20.9 (what is paid is what is refunded) now lives in section 8.9, after R17.10, and R8.25 reads it; of R20.10, step 0a (the card), the skip and the card's cost in step 5 live in R8.22.
@@ -5842,6 +5846,7 @@ The rest of R20.10 stays here for the packages that build it (66 and 69); until 
   - **1.** The packs per round are the match's plus those of the player's cards (R20.20); `drops` are not counted.
   - **2 and 3.** These hold for `packs` and `drops` together (`drop` for an entry of `drops`): each list's unit IDs ascend, every one is at or above the player's next free ID at the start of the round, and no two entries of the two lists overlap; the next free ID becomes the highest used plus 1.
     The entries of `drops` are those the player's cards give this round (R20.14, R20.17), or fewer: each one given and not in the list was sold, counts as one of the round's sells (R20.24), and adds its `paid` (R20.9) to the player's gold.
+    Of the drops of one kind, those sold are of the lowest levels (R20.8, P65.6).
   - **4.** Techs and levels as written, at the prices of R20.16.
   - **4b, the beacon (`beacon`).** R20.25.
   - **5.** The cost of the card is added to the packs', the techs' and the levels'; the total is not more than the player's gold, the skip's 50 and the refunds of sells included.
