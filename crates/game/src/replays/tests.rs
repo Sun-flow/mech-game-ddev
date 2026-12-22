@@ -38,6 +38,7 @@ fn round(number: u32) -> FileRound {
         pairs: Vec::new(),
         plans: Vec::new(),
         attempts: Vec::new(),
+        out_at_build: Vec::new(),
     }
 }
 

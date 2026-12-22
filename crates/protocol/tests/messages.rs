@@ -17,9 +17,9 @@ use protocol::message::{
     Start, Surrender, Welcome, decode_foreign_refuse, decode_message, encode_message,
 };
 
-/// A whole message of protocol version 6 with a hand-written payload.
+/// A whole message of protocol version 7 with a hand-written payload.
 fn raw_message(message_type: u8, payload: &[u8]) -> Vec<u8> {
-    let mut bytes = header_bytes(6, message_type, payload.len());
+    let mut bytes = header_bytes(7, message_type, payload.len());
     bytes.extend_from_slice(payload);
     bytes
 }
@@ -175,7 +175,7 @@ fn message_types_and_header_types_agree() {
         );
         let bytes = encode_message(&message);
         assert_eq!(bytes[6], number, "{message:?}");
-        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x06, 0x00]);
+        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x07, 0x00]);
         assert_eq!(bytes[7], 0);
         let payload_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
         assert_eq!(payload_len as usize, bytes.len() - HEADER_LEN);
@@ -245,7 +245,7 @@ fn ping_bytes() {
     assert_eq!(
         bytes,
         vec![
-            0x4D, 0x47, 0x44, 0x31, 0x06, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
+            0x4D, 0x47, 0x44, 0x31, 0x07, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
         ]
     );
 }
@@ -468,7 +468,7 @@ fn r7_3_fewer_bytes_than_the_header_is_truncated() {
 
 #[test]
 fn r7_3_fewer_bytes_than_the_header_says_is_truncated() {
-    let mut bytes = header_bytes(6, 18, 3);
+    let mut bytes = header_bytes(7, 18, 3);
     bytes.extend_from_slice(&[1, 0xAC]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::Truncated));
 }
@@ -522,12 +522,12 @@ fn r7_3_unknown_type() {
 
 #[test]
 fn r7_3_length_over_the_limit() {
-    let mut bytes = header_bytes(6, 14, MAX_PAYLOAD_LEN + 1);
+    let mut bytes = header_bytes(7, 14, MAX_PAYLOAD_LEN + 1);
     bytes.extend_from_slice(&[0, 0]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::TooLong));
 
     let huge = encode_header(Header {
-        version: 6,
+        version: 7,
         message_type: 14,
         payload_len: u32::MAX,
     });
@@ -833,16 +833,16 @@ fn section_16_5_digest_board_is_0_to_4() {
     }
 }
 
-/// Section 4.4 (A142, A151, A190, R19.3): protocol version 6; a client of
-/// version 5, 4, 3, 2 or 1 is refused with close code 2, whatever its
+/// Section 4.4 (A142, A151, A190, R19.3, R20.1): protocol version 7; a client of
+/// version 6, 5, 4, 3, 2 or 1 is refused with close code 2, whatever its
 /// message.
 #[test]
-fn section_4_4_protocol_version_6_refuses_versions_5_4_3_2_and_1() {
-    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 6);
+fn section_4_4_protocol_version_7_refuses_versions_6_5_4_3_2_and_1() {
+    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 7);
     for message in one_of_each() {
         let mut bytes = encode_message(&message);
-        assert_eq!(&bytes[4..6], &[0x06, 0x00], "{message:?}");
-        for older in [5, 4, 3, 2, 1] {
+        assert_eq!(&bytes[4..6], &[0x07, 0x00], "{message:?}");
+        for older in [6, 5, 4, 3, 2, 1] {
             bytes[4] = older;
             let error = decode_message(&bytes);
             let found = u16::from(older);
@@ -1165,9 +1165,9 @@ fn section_7_3_refuse_of_another_version_is_read() {
     );
     // A reason this version does not know stays a number.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(7, 9, "1.0.0")),
+        decode_foreign_refuse(&foreign_refuse_bytes(8, 9, "1.0.0")),
         Some(ForeignRefuse {
-            protocol_version: 7,
+            protocol_version: 8,
             reason: 9,
             host_version: "1.0.0".to_string(),
         })
@@ -1186,7 +1186,7 @@ fn section_7_3_the_same_message_is_a_version_error_to_decode_message() {
 fn section_7_3_foreign_refuse_is_none_for_anything_else() {
     // This client's own version.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(6, 1, "0.3.0")),
+        decode_foreign_refuse(&foreign_refuse_bytes(7, 1, "0.3.0")),
         None
     );
     // Another type.
@@ -1393,6 +1393,51 @@ fn section_4_4_settings_outside_their_lists_are_out_of_range() {
     for change in inside {
         let message = with(change);
         assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    }
+}
+
+/// R20.1: the cards are on where a lobby starts, the match reads the
+/// host's choice, and "`card_ruleset` ... is 0 in this milestone ... any
+/// other value is a protocol error" in every message that carries the
+/// settings.
+#[test]
+fn r20_1_the_cards_setting_travels_and_a_card_ruleset_other_than_0_is_refused() {
+    let start = MatchSettings::online_start();
+    assert!(start.cards);
+    assert!(MatchSettings::against_ai_start().cards);
+    assert_eq!(start.card_ruleset, 0);
+    assert!(start.rules().cards);
+    let off = MatchSettings {
+        cards: false,
+        ..start
+    };
+    assert!(!off.rules().cards);
+    assert!(off.is_valid());
+
+    let lobby_with = |settings: MatchSettings| LobbyState {
+        settings,
+        ..two_seat_lobby()
+    };
+    let message = Message::Lobby(Lobby {
+        from: 0,
+        lobby: lobby_with(off),
+    });
+    assert_eq!(decode_message(&encode_message(&message)), Ok(message));
+    for card_ruleset in [1, 2, 255] {
+        let settings = MatchSettings {
+            card_ruleset,
+            ..start
+        };
+        assert!(!settings.is_valid());
+        assert_out_of_range(&Message::Lobby(Lobby {
+            from: 0,
+            lobby: lobby_with(settings),
+        }));
+        assert_out_of_range(&Message::Start(Start {
+            from: 0,
+            match_id: MatchId([1; 16]),
+            lobby: lobby_with(settings),
+        }));
     }
 }
 

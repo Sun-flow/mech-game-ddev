@@ -59,6 +59,7 @@ fn r19_18_hard_buys_the_first_kind_of_the_order_into_its_row() {
             packs: vec![planned_wide(UnitKind::Artillery, 1, 1_205, 1_260)],
             techs: vec![],
             levels: vec![],
+            ..RoundPlan::default()
         }
     );
     // The generator decides the depth alone: every match buys the
@@ -72,6 +73,7 @@ fn r19_18_hard_buys_the_first_kind_of_the_order_into_its_row() {
                 packs: vec![planned_wide(UnitKind::Artillery, 1, 1_205 + d(id), 1_260)],
                 techs: vec![],
                 levels: vec![],
+                ..RoundPlan::default()
             },
             "match {id}"
         );
@@ -607,6 +609,7 @@ fn r19_19_hard_does_not_save_without_a_pack_bought_in_the_round_before() {
             packs: vec![planned_wide(UnitKind::Seeder, 2, 1_052, 1_110)],
             techs: vec![],
             levels: vec![],
+            ..RoundPlan::default()
         }
     );
 }
@@ -656,6 +659,7 @@ fn r19_19_hard_does_not_save_when_it_can_afford_no_kind() {
             packs: vec![],
             techs: vec![tech(UnitKind::Echo, Tech::RangeBoost)],
             levels: vec![],
+            ..RoundPlan::default()
         }
     );
 }
@@ -709,6 +713,7 @@ fn r19_21_levels_then_two_techs_for_each_kind_by_cost() {
                     tech(UnitKind::Striker, Tech::ArmourBoost),
                 ],
                 levels: vec![id(1)],
+                ..RoundPlan::default()
             },
             "{level:?}"
         );

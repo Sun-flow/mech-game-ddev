@@ -31,7 +31,9 @@ mod boards;
 
 use protocol::MatchFile;
 use protocol::event::PairingBoard;
-use protocol::hash::{battle_digest, digest_due, round_digest, round_seed, to_hex};
+use protocol::hash::{
+    battle_digest, card_offer_seed, digest_due, round_digest, round_seed, to_hex, wild_drop_seed,
+};
 use protocol::match_file::{
     AttemptStatus, FileAttempt, FileEndReason, FilePlan, FileRound, MatchOutcome, NOBODY,
 };
@@ -44,8 +46,8 @@ use session::match_flow::{
 };
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
-    begin_round, level_threshold, match_decision, new_match_with, put_out, record_experience,
-    round_result, validate_ban_list_up_to,
+    begin_round, deal_offer, level_threshold, match_decision, new_match_with, put_out,
+    record_experience, round_result, validate_ban_list_up_to,
 };
 use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{BattleState, LayoutId, Slot, TeamId, WallLayoutId};
@@ -91,6 +93,7 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
             file.settings.rules(),
         ),
         points: Vec::new(),
+        seed_for_offer: 0,
         out: Replay::default(),
     };
     replaying.ban_phase();
@@ -125,6 +128,10 @@ struct Replaying<'a> {
     /// R16.3: the points gained so far in a free-for-all, per player who
     /// gained any; a player not in the list has 0.
     points: Vec<(Slot, u32)>,
+    /// R20.4: the round seed the next round's offer reads: R7.9's value
+    /// over every plan applied in the round before, for its last attempt;
+    /// 0 before the first round.
+    seed_for_offer: u64,
     out: Replay,
 }
 
@@ -172,9 +179,16 @@ impl Replaying<'_> {
         if round_robin && file_round.pairs.is_empty() && !file_round.attempts.is_empty() {
             return false;
         }
+        // Section 13.3 and R20.4: the round's offer, worked out again from
+        // the match ID and the round before, without the players the file
+        // says were out when the build phase started.
+        self.put_out_all(&file_round.out_at_build);
+        self.deal_offer();
         // Section 16.9: in the larger battles "a player who is in the
-        // match and has no plan in a round's list is out from the start of
-        // that round". A duel's file ends in the round a player goes out.
+        // match and has no plan in a round's list is out before the
+        // round's plans are applied", and "after the round's offer is
+        // worked out, unless the round's `out_at_build` names them". A
+        // duel's file ends in the round a player goes out.
         if round_robin || self.state.layout == LayoutId::Ffa4 {
             self.put_out_the_planless(file_round);
         }
@@ -187,6 +201,7 @@ impl Replaying<'_> {
             .map(|pair| PairingBoard::from(*pair))
             .collect();
         let nonces = self.apply_plans(file_round);
+        self.note_seed_for_offer(file_round, nonces.as_deref().unwrap_or_default());
         if round_robin {
             self.pairs_lines(file_round.round, &pairs);
         }
@@ -210,6 +225,35 @@ impl Replaying<'_> {
             self.attempt(file_round.round, attempt, &boards, &nonces);
         }
         true
+    }
+
+    /// R20.4: the offer of the round the state is in, from the seeds of
+    /// R20.4 and R20.15, worked out here from the hashes and `sim`'s draw
+    /// and not with `session`'s function, as a second opinion.
+    fn deal_offer(&mut self) {
+        let (id, round, before) = (self.file.match_id, self.state.round, self.seed_for_offer);
+        deal_offer(
+            &mut self.state,
+            card_offer_seed(&id, round, before),
+            |slot| wild_drop_seed(&id, round, before, slot.0),
+        );
+    }
+
+    /// R20.4: "the round seed of round n - 1 ... that of its last attempt":
+    /// R7.9's value over the nonces of the plans applied, in slot order,
+    /// with the last attempt the file holds for the round, or attempt 0.
+    fn note_seed_for_offer(&mut self, file_round: &FileRound, nonces: &[(Slot, Nonce)]) {
+        let attempt = file_round
+            .attempts
+            .last()
+            .map_or(0, |attempt| attempt.attempt);
+        let in_slot_order: Vec<Nonce> = nonces.iter().map(|(_, nonce)| *nonce).collect();
+        self.seed_for_offer = round_seed(
+            &self.file.match_id,
+            file_round.round,
+            attempt,
+            &in_slot_order,
+        );
     }
 
     /// Section 16.9: every player still in whose plan the round does not

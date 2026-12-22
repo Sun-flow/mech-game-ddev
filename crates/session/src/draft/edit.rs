@@ -91,6 +91,23 @@ pub enum DraftEdit {
         /// The pack.
         pack: PackId,
     },
+    /// R20.8: takes the card at `position` of the round's offer, 1 to 4,
+    /// with the choice it asks for, in place of whatever the draft held: a
+    /// skip or another card. "A card that asks for a choice enters the
+    /// draft only when its choice is complete", so the edit carries the
+    /// whole choice; a value the card does not ask for must be `None`.
+    TakeCard {
+        /// The card's position in the offer, 1 to 4.
+        position: u8,
+        /// The kind chosen, for a card that asks for one.
+        kind: Option<UnitKind>,
+        /// The tech chosen, for a card that asks for one.
+        tech: Option<Tech>,
+        /// The pack chosen, for a card that asks for one.
+        pack: Option<PackId>,
+    },
+    /// R20.8: goes back to a skip, dropping the card the draft holds.
+    SkipCard,
     /// Reverts the most recent edit of this build phase that has not been
     /// undone, whatever it was: a buy, a move, a rotation, a sale of a
     /// pack, a tech purchase, a level, the sale of a tech or a level taken
@@ -139,6 +156,14 @@ pub enum EditRefusal {
     /// holds no purchase of this build phase: there is nothing to sell, and
     /// the plan is unchanged (R8.25). The screen says nothing.
     NothingToSell,
+    /// R20.8, R20.10 step 0a: the card cannot be taken: the round has no
+    /// offer or no such card, a player may not take it, or its choice is
+    /// not one it accepts. Also what a plan's `drops`, `moves`, `sells` or
+    /// `beacon` is refused with, which no edit fills until packages 66 and
+    /// 69 build theirs.
+    Card,
+    /// R20.8: the draft holds a skip already, so there is no card to drop.
+    NoCardTaken,
     /// Undo with no step to revert: no edit of this build phase is left to
     /// undo. The screen disables Undo then; an Undo is never refused
     /// otherwise.

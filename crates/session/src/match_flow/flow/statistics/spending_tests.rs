@@ -30,6 +30,7 @@ fn place(state: &mut MatchState, slot: usize, kind: UnitKind, level: u32) {
         round: 1,
         level,
         xp: 0,
+        paid: sim::data::pack(kind).cost,
     });
 }
 

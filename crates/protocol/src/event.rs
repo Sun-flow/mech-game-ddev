@@ -9,7 +9,7 @@
 //! The `name()` and `ALL` of each enum of words come from `word_enum!`
 //! (`words.rs`).
 
-use sim::{PlanFault, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind};
+use sim::{Card, OfferedCard, PlanFault, RoundOutcome, RoundPlan, Slot, TeamId, UnitId, UnitKind};
 
 use crate::feedback::{FeedbackKind, FeedbackScreen, Severity};
 use crate::hash::{Commitment, MatchId, StateDigest};
@@ -143,12 +143,17 @@ word_enum! {
         Commitment = "commitment",
         Decode = "decode",
         Leftover = "leftover",
+        Card = "card",
+        Sell = "sell",
+        Move = "move",
         PackCount = "pack_count",
         Kind = "kind",
+        Drop = "drop",
         UnitId = "unit_id",
         Placement = "placement",
         Tech = "tech",
         Level = "level",
+        Beacon = "beacon",
         Gold = "gold",
         BanList = "ban_list",
     }
@@ -158,6 +163,11 @@ word_enum! {
 impl From<PlanFault> for PlanInvalidReason {
     fn from(fault: PlanFault) -> PlanInvalidReason {
         match fault {
+            PlanFault::Card => PlanInvalidReason::Card,
+            PlanFault::Sell => PlanInvalidReason::Sell,
+            PlanFault::Move => PlanInvalidReason::Move,
+            PlanFault::Drop => PlanInvalidReason::Drop,
+            PlanFault::Beacon => PlanInvalidReason::Beacon,
             PlanFault::PackCount => PlanInvalidReason::PackCount,
             PlanFault::Kind => PlanInvalidReason::Kind,
             PlanFault::UnitId => PlanInvalidReason::UnitId,
@@ -422,6 +432,20 @@ pub enum EventKind {
         /// The index of the failing entry, if it is about one.
         index: Option<u32>,
     },
+    /// The plans of a round with an offer are revealed (R20.4).
+    CardOffered {
+        /// The offer's cards, in the order drawn.
+        cards: Vec<OfferedCard>,
+    },
+    /// A plan is applied in a round with an offer (R20.6).
+    CardTaken {
+        /// The player whose plan it is.
+        player: Slot,
+        /// The card taken, or `None` for a skip.
+        card: Option<Card>,
+        /// The kind the held card records (R20.7), if any.
+        kind: Option<UnitKind>,
+    },
     /// The ban phase ends.
     BansRevealed {
         /// The banned kinds.
@@ -628,6 +652,8 @@ impl EventKind {
             EventKind::PlanCommitted { .. } => "plan_committed",
             EventKind::PlanRevealed { .. } => "plan_revealed",
             EventKind::PlanInvalid { .. } => "plan_invalid",
+            EventKind::CardOffered { .. } => "card_offered",
+            EventKind::CardTaken { .. } => "card_taken",
             EventKind::BansRevealed { .. } => "bans_revealed",
             EventKind::Pairings { .. } => "pairings",
             EventKind::BattleStarted { .. } => "battle_started",

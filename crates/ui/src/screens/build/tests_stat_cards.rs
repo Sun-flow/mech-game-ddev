@@ -42,6 +42,7 @@ fn sample() -> SampleMatch {
         round: 1,
         level: 1,
         xp: 0,
+        paid: sim::data::pack(kind).cost,
     };
     let mut sample = SampleMatch::new();
     for (index, (kind, counter)) in OWN.into_iter().enumerate() {

@@ -17,11 +17,7 @@ use crate::base::access::harness::{
 };
 use crate::base::context::ScreenRequest;
 
-static NO_PLAN: RoundPlan = RoundPlan {
-    packs: Vec::new(),
-    techs: Vec::new(),
-    levels: Vec::new(),
-};
+static NO_PLAN: RoundPlan = RoundPlan::EMPTY;
 
 fn build_phase(stage: BuildStage, timer_left_ms: Option<u32>) -> PhaseView<'static> {
     PhaseView::Build(BuildView {

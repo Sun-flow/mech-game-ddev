@@ -51,6 +51,7 @@ fn match_state() -> MatchState {
         players: Vec::new(),
         pack_totals: Vec::new(),
         rules: sim::MatchRules::standard(),
+        offer: None,
     }
 }
 
@@ -422,6 +423,15 @@ fn r8_25_the_draft_edits() {
             tech: Tech::RangeBoost,
         },
         DraftEdit::TakeBackLevel { pack: PackId(1) },
+        // R20.8: taking a card with its whole choice, and going back to a
+        // skip.
+        DraftEdit::TakeCard {
+            position: 1,
+            kind: Some(UnitKind::Striker),
+            tech: Some(Tech::RangeBoost),
+            pack: Some(PackId(1)),
+        },
+        DraftEdit::SkipCard,
         DraftEdit::Undo,
     ];
     for edit in &edits {
@@ -434,10 +444,12 @@ fn r8_25_the_draft_edits() {
             | DraftEdit::BuyLevel { .. }
             | DraftEdit::SellTech { .. }
             | DraftEdit::TakeBackLevel { .. }
+            | DraftEdit::TakeCard { .. }
+            | DraftEdit::SkipCard
             | DraftEdit::Undo => {}
         }
     }
-    assert_eq!(edits.len(), 9);
+    assert_eq!(edits.len(), 11);
 }
 
 /// Section 10.5: each reason the Build screen shows for a refused edit has a
@@ -488,6 +500,10 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             EditRefusal::NothingToSell,
             "no tech or level of this build phase to sell",
         ),
+        // R20.8: the offer panel says why a card cannot be taken (section
+        // 20.10); with no card taken, Skip changes nothing.
+        (EditRefusal::Card, "the card cannot be taken"),
+        (EditRefusal::NoCardTaken, "a skip already"),
         (EditRefusal::NothingToUndo, "Undo with no step left"),
         (EditRefusal::NoOwnPack, "no own pack of this round is named"),
     ];
@@ -505,11 +521,13 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             | EditRefusal::Tech(TechFault::NotForKind | TechFault::AlreadyOwned)
             | EditRefusal::Level(LevelFault::NotEnoughXp | LevelFault::NoSuchPack)
             | EditRefusal::NothingToSell
+            | EditRefusal::Card
+            | EditRefusal::NoCardTaken
             | EditRefusal::NothingToUndo
             | EditRefusal::NoOwnPack => {}
         }
     }
-    assert_eq!(reasons.len(), 14);
+    assert_eq!(reasons.len(), 16);
 }
 
 /// Sections 10.3, 10.4 and 10.10 and R7.21: the reasons outside the draft.
@@ -1083,6 +1101,7 @@ fn section_10_5_the_view_has_each_packs_kind_and_round() {
         round: 2,
         level: 1,
         xp: 0,
+        paid: sim::data::pack(UnitKind::Striker).cost,
     };
     assert_eq!((earlier.kind, earlier.round), (UnitKind::Striker, 2));
 
@@ -1095,6 +1114,7 @@ fn section_10_5_the_view_has_each_packs_kind_and_round() {
         }],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let build = BuildView {
         round: 3,

@@ -69,12 +69,22 @@ impl MatchRecord {
     /// its plans as they were revealed, valid or not, in slot order, and no
     /// attempt yet; with the round's pairs as its `pairings` event has
     /// them, none outside a round robin (section 16.9).
-    pub(super) fn add_round(&mut self, round: u32, plans: Vec<FilePlan>, pairs: &[PairingBoard]) {
+    ///
+    /// `out_at_build` holds the players who were out when the round's
+    /// build phase started (section 13.3, R20.4).
+    pub(super) fn add_round(
+        &mut self,
+        round: u32,
+        plans: Vec<FilePlan>,
+        pairs: &[PairingBoard],
+        out_at_build: Vec<u8>,
+    ) {
         self.file.rounds.push(FileRound {
             round,
             plans,
             pairs: pairs.iter().map(|pair| FilePair::from(*pair)).collect(),
             attempts: Vec::new(),
+            out_at_build,
         });
     }
 
@@ -161,7 +171,7 @@ pub(super) fn out_slots(state: &MatchState) -> Vec<Slot> {
 }
 
 /// [`out_slots`] as the match file lists them: slot numbers.
-fn out_numbers(state: &MatchState) -> Vec<u8> {
+pub(super) fn out_numbers(state: &MatchState) -> Vec<u8> {
     out_slots(state).into_iter().map(|slot| slot.0).collect()
 }
 

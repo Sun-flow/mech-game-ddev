@@ -92,6 +92,8 @@ pub struct LobbyTable {
     pub longest_battle_s: Option<u32>,
     /// `starting_gold` (R17.13).
     pub starting_gold: Option<u32>,
+    /// `cards`: whether reinforcement cards are on (R20.1).
+    pub cards: Option<bool>,
 }
 
 /// `[display]`.

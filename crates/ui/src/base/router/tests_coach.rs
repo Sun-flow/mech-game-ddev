@@ -16,11 +16,7 @@ use crate::frame::AppRequest;
 /// The match ID of the sample match's view.
 const MATCH: protocol::MatchId = protocol::MatchId([7; 16]);
 
-static NO_PLAN: sim::RoundPlan = sim::RoundPlan {
-    packs: Vec::new(),
-    techs: Vec::new(),
-    levels: Vec::new(),
-};
+static NO_PLAN: sim::RoundPlan = sim::RoundPlan::EMPTY;
 
 fn build_phase(round: u32, stage: BuildStage) -> PhaseView<'static> {
     PhaseView::Build(BuildView {

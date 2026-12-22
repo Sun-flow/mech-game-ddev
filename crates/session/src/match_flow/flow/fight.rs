@@ -25,7 +25,7 @@ use super::game::{Match, MatchPhase, Player, note_who_went_out};
 use super::outcome::match_end;
 use super::placings::OutHow;
 use super::points;
-use super::round_boards::create_round_battle;
+use super::round_boards::{create_round_battle, seed_for_next_offer};
 use super::round_robin::counted_units;
 use super::statistics;
 use crate::constants::FLOW_CONSTANTS;
@@ -387,6 +387,9 @@ impl Match {
         nonces: Vec<(Slot, Nonce)>,
     ) {
         self.note_boards_fought(attempt);
+        // R20.4: the next round's offer reads the round seed of this
+        // round's last attempt.
+        self.seed_for_offer = seed_for_next_offer(&self.match_id, round, attempt, &nonces);
         let mut boards = self.create_boards(round, attempt, &nonces);
         // Section 13.7: "for 0: when the battle is created", before the
         // tick-0 digest. Every battle on the client goes through it.

@@ -53,6 +53,7 @@ fn placed(slot: u8, counter: u32, kind: UnitKind, round: u32) -> PlacedPack {
         round,
         level: 1,
         xp: 0,
+        paid: sim::data::pack(kind).cost,
     }
 }
 

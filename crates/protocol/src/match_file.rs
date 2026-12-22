@@ -215,6 +215,10 @@ pub struct FileRound {
     pub pairs: Vec<FilePair>,
     /// The battles; empty for a round whose plans were invalid.
     pub attempts: Vec<FileAttempt>,
+    /// Section 13.3: the players who were out when the round's build phase
+    /// started, slots in ascending order: who the round's offer was worked
+    /// out for (R20.4), which a replay cannot tell from the plans.
+    pub out_at_build: Vec<u8>,
 }
 
 /// The payload of a match file: fields 1 to 9 of section 13.3, in order,
@@ -328,6 +332,7 @@ fn check_file(file: &MatchFile) -> Result<(), DecodeError> {
         for attempt in &round.attempts {
             check_attempt(attempt)?;
         }
+        check_out(&round.out_at_build)?;
     }
     check_placings(file)?;
     check_out(&file.out_at_end)?;

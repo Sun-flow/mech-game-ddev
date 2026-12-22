@@ -38,6 +38,7 @@ pub fn lobby_table(settings: &MatchSettings) -> LobbyTable {
         packs_per_round: Some(u32::from(settings.packs_per_round)),
         longest_battle_s: Some(u32::from(settings.longest_battle_s)),
         starting_gold: Some(u32::from(settings.starting_gold)),
+        cards: Some(settings.cards),
     }
 }
 
@@ -99,6 +100,9 @@ pub fn match_settings(table: &LobbyTable, start: MatchSettings) -> MatchSettings
             &STARTING_GOLD_CHOICES,
             start.starting_gold,
         ),
+        cards: table.cards.unwrap_or(start.cards),
+        // R20.4: there is one way of drawing, which no table holds.
+        card_ruleset: start.card_ruleset,
     }
 }
 
@@ -156,6 +160,8 @@ mod tests {
             packs_per_round: 5,
             longest_battle_s: 180,
             starting_gold: 200,
+            cards: false,
+            card_ruleset: 0,
         };
         assert_eq!(
             match_settings(&lobby_table(&settings), MatchSettings::online_start()),
@@ -195,6 +201,11 @@ mod tests {
             match_settings(&none, MatchSettings::online_start()).starting_gold,
             0
         );
+        // R20.1: a table from before the cards has them on, as a lobby
+        // starts; the card ruleset is never read from the file.
+        let before_cards = match_settings(&LobbyTable::default(), MatchSettings::online_start());
+        assert!(before_cards.cards);
+        assert_eq!(before_cards.card_ruleset, 0);
         let custom = LobbyTable {
             starting_lp: Some(10_000),
             ..LobbyTable::default()

@@ -238,6 +238,7 @@ mod tests {
             packs: Vec::new(),
             techs: Vec::new(),
             next_unit_counter: 1,
+            cards: Vec::new(),
         };
         assert_eq!(tech_gold(&player), 0);
         let mut own = |kind, tech| {

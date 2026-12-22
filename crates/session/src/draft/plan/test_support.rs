@@ -189,6 +189,7 @@ pub(crate) fn earlier_pack(
         round: 1,
         level: 1,
         xp: 0,
+        paid: sim::data::pack(kind).cost,
     }
 }
 

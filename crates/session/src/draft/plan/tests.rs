@@ -44,6 +44,7 @@ fn earlier_strikers() -> RoundPlan {
         packs: vec![planned(UnitKind::Striker, 1, point(400, 480), false)],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 
@@ -164,6 +165,7 @@ fn r8_25_the_drop_spot_is_in_whole_world_units() {
         packs: vec![planned(UnitKind::Chaff, 1, point(360, 1_260), false)],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let state = round_two_after(&earlier, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
@@ -183,6 +185,7 @@ fn r8_24_a_bought_pack_keeps_the_margin_from_a_pack_of_an_earlier_round() {
         packs: vec![planned(UnitKind::Striker, 1, point(360, 1_260), false)],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let state = round_two_after(&earlier, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
@@ -880,6 +883,7 @@ fn q151_selling_the_last_pack_of_a_kind_keeps_its_techs() {
             packs: Vec::new(),
             techs: vec![planned_tech(UnitKind::Sniper, Tech::ArmourBoost)],
             levels: Vec::new(),
+            ..RoundPlan::default()
         }
     );
     // The Sniper's 100 came back; the tech's 200 stay spent.
@@ -911,6 +915,7 @@ fn q151_selling_every_pack_of_a_kind_at_once_keeps_its_techs() {
             packs: Vec::new(),
             techs: vec![planned_tech(UnitKind::Sniper, Tech::ArmourBoost)],
             levels: Vec::new(),
+            ..RoundPlan::default()
         }
     );
 }
@@ -932,6 +937,7 @@ fn q151_selling_a_pack_keeps_a_tech_of_a_kind_placed_in_an_earlier_round() {
             packs: Vec::new(),
             techs: vec![planned_tech(UnitKind::Striker, Tech::RapidFire)],
             levels: Vec::new(),
+            ..RoundPlan::default()
         }
     );
 }
@@ -1060,6 +1066,7 @@ fn r8_22_a_tech_owned_from_an_earlier_round_raises_the_cost() {
         packs: vec![planned(UnitKind::Striker, 1, point(400, 480), false)],
         techs: vec![planned_tech(UnitKind::Striker, Tech::RapidFire)],
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let state = round_two_after(&earlier, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
@@ -1086,6 +1093,7 @@ fn r8_22_a_tech_with_one_level_owned_from_an_earlier_round_is_refused() {
         packs: vec![planned(UnitKind::Striker, 1, point(400, 480), false)],
         techs: vec![planned_tech(UnitKind::Striker, Tech::ArmourPierce)],
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let state = round_two_after(&earlier, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
@@ -1236,6 +1244,7 @@ fn r8_25_undo_reverts_the_most_recent_step_first() {
             packs: vec![planned(UnitKind::Sniper, 1, point(380, 1_260), true)],
             techs: Vec::new(),
             levels: Vec::new(),
+            ..RoundPlan::default()
         }
     );
     accept(&mut draft, &state, DraftEdit::Undo);
@@ -1334,6 +1343,7 @@ fn q143_undo_of_a_buy_is_not_refused_when_it_leaves_a_tech_without_a_pack() {
             packs: Vec::new(),
             techs: vec![planned_tech(UnitKind::Sniper, Tech::ArmourBoost)],
             levels: Vec::new(),
+            ..RoundPlan::default()
         }
     );
     // The sale: the first Sniper is back at the centre, where it dropped.

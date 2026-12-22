@@ -8,8 +8,9 @@
 use proptest::prelude::*;
 use protocol::hash::{
     Commitment, DIGEST_EVERY_TICKS, MatchId, Nonce, StateDigest, ai_nonce, ai_seed, ban_order_seed,
-    board_seed, digest_due, entity_hash, from_hex, pairs_seed, plan_commitment, random_wall_layout,
-    round_digest, round_seed, state_digest, to_hex, walls_in_use,
+    board_seed, card_offer_seed, digest_due, entity_hash, from_hex, pairs_seed, plan_commitment,
+    random_wall_layout, round_digest, round_seed, state_digest, to_hex, walls_in_use,
+    wild_drop_seed,
 };
 use protocol::message::PhaseKind;
 use sim::{LayoutId, WallLayoutId};
@@ -372,6 +373,34 @@ fn r16_10_ban_order_seed_hashes_the_match() {
     let expected = first_8_as_u64(blake3_of(&[b"mgd/bans/1", &match_id.0]));
     assert_eq!(ban_order_seed(&match_id), expected);
     assert_ne!(ban_order_seed(&MatchId([7; 16])), expected);
+}
+
+/// R20.4: the offer's generator is seeded with "the first 8 bytes, as a
+/// little-endian `u64`, of BLAKE3(`mgd/cards/1`, `match_id`, `round` as
+/// `u32` little-endian, the round seed of the round before as `u64`
+/// little-endian)"; R20.15: Wild Drop's with "the player's slot as one more
+/// byte at the end".
+#[test]
+fn r20_4_card_offer_seed_hashes_match_round_and_the_seed_of_the_round_before() {
+    let match_id = sample_match_id();
+    let before = 0x0807_0605_0403_0201_u64;
+    let inputs: [&[u8]; 4] = [
+        b"mgd/cards/1",
+        &match_id.0,
+        &[0x2C, 0x01, 0x00, 0x00],
+        &[1, 2, 3, 4, 5, 6, 7, 8],
+    ];
+    let expected = first_8_as_u64(blake3_of(&inputs));
+    assert_eq!(card_offer_seed(&match_id, 300, before), expected);
+    assert_ne!(card_offer_seed(&match_id, 301, before), expected);
+    assert_ne!(card_offer_seed(&match_id, 300, before + 1), expected);
+    assert_ne!(card_offer_seed(&MatchId([7; 16]), 300, before), expected);
+
+    let with_slot: [&[u8]; 5] = [inputs[0], inputs[1], inputs[2], inputs[3], &[5]];
+    let wild = first_8_as_u64(blake3_of(&with_slot));
+    assert_eq!(wild_drop_seed(&match_id, 300, before, 5), wild);
+    assert_ne!(wild_drop_seed(&match_id, 300, before, 4), wild);
+    assert_ne!(wild, expected);
 }
 
 /// R16.4: "Seed a xoshiro256++ generator (R6.23) with the first 8 bytes, as

@@ -469,8 +469,9 @@ impl Match {
         // Section 13.3: the file holds what was revealed, valid or not.
         match kind {
             PhaseKind::Build => {
+                let out_at_build = self.out_at_build.clone();
                 self.record
-                    .add_round(round, reveals.clone(), &self.robin.pairs);
+                    .add_round(round, reveals.clone(), &self.robin.pairs, out_at_build);
             }
             PhaseKind::Ban | PhaseKind::Replay => self.record.set_bans(reveals.clone()),
         }
@@ -520,6 +521,19 @@ impl Match {
         commitments: &[(Slot, Commitment)],
     ) -> Revealed {
         let mut revealed = Revealed::default();
+        // Section 13.2: `card_offered`, "before the first plan is applied".
+        let offer = match kind {
+            PhaseKind::Build => self.state.offer.clone(),
+            PhaseKind::Ban | PhaseKind::Replay => None,
+        };
+        if let Some(offer) = &offer {
+            self.log(
+                ctx,
+                EventKind::CardOffered {
+                    cards: offer.cards.clone(),
+                },
+            );
+        }
         for reveal in reveals {
             let slot = Slot(reveal.slot);
             let commitment = commitments
@@ -529,6 +543,7 @@ impl Match {
             match self.check_and_apply(kind, round, commitment, reveal) {
                 Ok(Applied::Plan { plan, gold_after }) => {
                     revealed.nonces.push((slot, reveal.nonce));
+                    let taken = offer.as_ref().map(|_| self.card_taken(slot, &plan));
                     self.log(
                         ctx,
                         EventKind::PlanRevealed {
@@ -537,6 +552,10 @@ impl Match {
                             gold_after,
                         },
                     );
+                    // Section 13.2: `card_taken`, in a round with an offer.
+                    if let Some(taken) = taken {
+                        self.log(ctx, taken);
+                    }
                 }
                 Ok(Applied::Bans(kinds)) => {
                     revealed
@@ -576,6 +595,21 @@ impl Match {
                 bans,
                 left_ms: FLOW_CONSTANTS.show_bans_ms,
             });
+        }
+    }
+
+    /// Section 13.2: the `card_taken` of the player in `slot`, whose `plan`
+    /// was just applied in a round with an offer: the card the plan took,
+    /// which is the last the player holds, with the kind it records
+    /// (R20.7), or a skip (R20.6).
+    fn card_taken(&self, slot: Slot, plan: &RoundPlan) -> EventKind {
+        let held = (plan.card != RoundPlan::NO_CARD)
+            .then(|| self.state.player(slot)?.cards.last().copied())
+            .flatten();
+        EventKind::CardTaken {
+            player: slot,
+            card: held.map(|held| held.card),
+            kind: held.and_then(|held| held.kind),
         }
     }
 
