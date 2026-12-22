@@ -503,8 +503,7 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             "no tech or level of this build phase to sell",
         ),
         // R20.8: the offer panel says why a card cannot be taken (section
-        // 20.10); an edit that would
-        // change nothing says nothing.
+        // 20.10); an edit that would change nothing says nothing.
         (EditRefusal::Card, "the card cannot be taken"),
         (EditRefusal::NoCardTaken, "nothing to change"),
         (EditRefusal::NothingToUndo, "Undo with no step left"),

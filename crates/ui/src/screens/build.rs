@@ -42,7 +42,8 @@ use sim::data::{layout, pack};
 use sim::rules::{after_levels, army_value, level_threshold};
 use sim::state::stats_with_techs;
 use sim::{
-    Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
+    Direction, Fx, MatchState, Offer, PackId, RoundPlan, SeatRow, Slot, Tech, UnitId, UnitKind,
+    Vec2,
 };
 
 use crate::base::context::{ScreenContext, text};
@@ -173,8 +174,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
 
     // Section 20.10: the offer lies over the top of the field and comes
     // before the shop in the Tab order.
-    let room = (regions.field, list);
-    let offer = offer::show(&ctx, state, &build, room, &looks, out, now_ms);
+    let room = offer::Room {
+        field: regions.field,
+        standings: list,
+        info_box: info_box::place(state, &build, regions.field),
+    };
+    let offer = offer::show(&ctx, state, &build, &room, &looks, out, now_ms);
     if let Some(offer) = &offer {
         out.arena_covers.push(scale::view_rect(offer.rect, zoom));
     }
@@ -205,7 +210,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         // "While the panel is open the timer alert shows below it"
         // (section 20.10).
         let mut view = regions.field;
-        if let Some(offer) = offer.filter(|offer| offer.open) {
+        if let Some(offer) = offer.as_ref().filter(|offer| offer.open) {
             view.min.y = offer.rect.bottom().min(view.max.y);
         }
         timer_alert(&field_ui, view, left, reduced);
@@ -215,7 +220,15 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     // the field so that it is on top and the pointer over it is its own,
     // and before the toolbar, as it comes after the field in the Tab
     // order; it never changes the arena view (section 10.5; Q146, UI16).
-    let box_rect = info_box::place(state, &build, regions.field);
+    // Where the window is too low for the open offer and the box, the box
+    // waits until the offer folds (section 20.10, P71.9).
+    let under_the_offer = |rect: &Rect| {
+        offer
+            .as_ref()
+            .is_some_and(|offer| offer.rect.intersects(*rect))
+    };
+    let box_rect =
+        info_box::place(state, &build, regions.field).filter(|rect| !under_the_offer(rect));
     if let Some(box_rect) = box_rect {
         // Over the box the camera neither zooms nor drags (section 10.12,
         // "Whose the mouse is"; A123).
@@ -368,6 +381,13 @@ impl<'v> Build<'v> {
 
     fn state(&self) -> &'v MatchState {
         self.view.state
+    }
+
+    /// The round's offer of reinforcement cards; none for a player who is
+    /// out (R20.2).
+    fn offer(&self) -> Option<&'v Offer> {
+        let offer = self.state().offer.as_ref();
+        offer.filter(|_| !self.view.is_out(self.slot()))
     }
 
     fn slot(&self) -> Slot {
@@ -776,7 +796,9 @@ impl State {
 
     /// `build.undo`.
     fn undo(&mut self, build: &Build<'_>, out: &mut UiOutput) {
-        self.offer.drop_wait();
+        if self.offer.undo_wait() {
+            return;
+        }
         if build.phase.can_undo {
             self.edit(out, build, DraftEdit::Undo).ok();
         }

@@ -98,12 +98,12 @@ fn choose_tile(harness: &mut Harness<'_, Driver>, name: &str) {
     click_at(harness, at, PointerButton::Primary, false);
 }
 
-/// What was taken last: the plan's card, kind, tech and pack.
+/// The position of the card the draft plan holds, 0 for none.
 fn taken(harness: &Harness<'_, Driver>) -> u8 {
     harness.state().draft.plan().card
 }
 
-/// The words painted over the field's top left, where the panel stands.
+/// The words painted on the button named `name`.
 fn words_in(harness: &Harness<'_, Driver>, name: &str) -> Vec<String> {
     painted_in(harness, tile(harness, name).rect())
 }
@@ -447,7 +447,8 @@ fn p71_9_escape_drops_the_wait_then_folds_then_clears() {
     assert!(!harness.state().escape_left);
 }
 
-/// "Arrow keys move between the cards and Skip; Space or Enter takes", and
+/// "Arrow keys move between the cards and Skip; Space or Enter takes"
+/// (Space through the router, where section 10.1 lets it: P71.9), and
 /// the panel comes after the Units guide's icon and before the shop, its
 /// fold button first (P71.9).
 #[test]
@@ -475,7 +476,7 @@ fn section_20_10_the_keyboard_reaches_and_takes_the_cards() {
         ]
     );
     press_until(&mut harness, Key::ArrowRight, "Redeploy");
-    key(&mut harness, Modifiers::NONE, Key::Space);
+    key(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(taken(&harness), 3);
     key(&mut harness, Modifiers::NONE, Key::Enter);
     assert_eq!(taken(&harness), 0);
@@ -518,6 +519,127 @@ fn r20_8_undo_reverts_a_card_and_drops_a_wait() {
     act(&mut harness, &[Action::BuildUndo]);
     assert!(!has_button(&harness, "Striker"));
     assert!(is_marked(&harness, SKIP));
+}
+
+/// P71.9: Undo while a card waits only drops the wait where choosing the
+/// card unmarked nothing.
+#[test]
+fn p71_9_undo_of_a_wait_leaves_an_earlier_edit() {
+    let mut harness = offered_with(asking_offer(), |driver| driver.edit(buy(UnitKind::Chaff)));
+    press_until(&mut harness, Key::Tab, "Line Drop");
+    key(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(choice(&harness, "Striker").is_some());
+    press_until(&mut harness, Key::Tab, "Striker");
+    act(&mut harness, &[Action::BuildUndo]);
+    assert!(choice(&harness, "Striker").is_none());
+    assert_eq!(harness.state().draft.plan().packs.len(), 1);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Line Drop"));
+    act(&mut harness, &[Action::BuildUndo]);
+    assert_eq!(harness.state().draft.plan().packs.len(), 0);
+}
+
+/// P71.9: "A card stops waiting, and the screen says why, once it could no
+/// longer be taken, as when its gold was spent on a pack."
+#[test]
+fn p71_9_a_card_whose_gold_is_spent_stops_waiting_and_says_why() {
+    let mut harness = offered_with(asking_offer(), |driver| {
+        driver.match_state.players[0].gold = 150;
+    });
+    click_button(&mut harness, "Battlefield Promotion");
+    to_the_shop_from_a_click(&mut harness, UnitKind::Chaff);
+    assert!(shows_warning(&harness, "Not enough gold"));
+    // The field is the player's again.
+    let at = on_screen(&harness, 300.0, 600.0);
+    click_at(&mut harness, at, PointerButton::Primary, false);
+    assert_eq!(selection(&harness), [STRIKERS]);
+}
+
+/// `build.cards` gives the tab the focus a card had.
+#[test]
+fn section_20_10_the_key_folds_the_panel_and_keeps_the_focus() {
+    let mut harness = offered(plain_offer());
+    press_until(&mut harness, Key::Tab, "Improved Rangers");
+    act(&mut harness, &[Action::BuildCards]);
+    assert_eq!(focused_label(&harness).as_deref(), Some(FOLDED));
+}
+
+/// The effect counts the levels bought this round, as the pack's label
+/// does (Q139).
+#[test]
+fn section_20_10_the_effect_counts_a_level_bought_this_round() {
+    let mut harness = offered_with(asking_offer(), |driver| {
+        driver.match_state.players[0].packs[0].xp = 1_440;
+        driver.edit(DraftEdit::BuyLevel { pack: STRIKERS });
+    });
+    click_button(&mut harness, "Battlefield Promotion");
+    act(&mut harness, &[Action::BuildNextPack]);
+    assert!(
+        painted_texts(&harness)
+            .iter()
+            .any(|text| text.words == "Strikers: level 2 to 3")
+    );
+}
+
+/// R20.2: the offer is made "to each player who is not out".
+#[test]
+fn r20_2_a_player_who_is_out_sees_no_offer() {
+    let harness = offered_with(plain_offer(), |driver| {
+        driver.match_state.players[0].out = true;
+    });
+    assert!(!has_button(&harness, SKIP) && !has_button(&harness, "Reinforcements"));
+}
+
+/// The rectangle of the panel or its tab, in points.
+fn panel_rect(harness: &Harness<'_, Driver>) -> egui::Rect {
+    let id = egui::Id::unique("build_offer");
+    let rect = harness.ctx.memory(|memory| memory.area_rect(id));
+    rect.expect("the panel")
+}
+
+/// Section 10.13 with P71.9, at 1,280 x 720 with the scales 100%, 125% and
+/// 150%: the panel never meets the info box, which shows where there is
+/// room for both; it leaves part of the field free; and the question of a
+/// card that waits is in view.
+#[test]
+fn section_10_13_the_panel_leaves_room_in_a_small_window() {
+    for (scale, both) in [(1.0, true), (1.25, true), (1.5, false)] {
+        for wait in [None, Some("Line Drop"), Some("Drill")] {
+            let mut harness = offered_with(asking_offer(), |driver| {
+                driver.screen.selection = vec![STRIKERS];
+            });
+            harness.set_size(egui::vec2(1280.0, 720.0) / scale);
+            harness.run_ok();
+            if let Some(name) = wait {
+                // By the keyboard, which scrolls to the card.
+                press_until(&mut harness, Key::Tab, "Line Drop");
+                press_until(&mut harness, Key::ArrowRight, name);
+                key(&mut harness, Modifiers::NONE, Key::Enter);
+            }
+            let panel = panel_rect(&harness);
+            let field = harness.state().out.arena_view;
+            assert!(
+                field.y + field.height - panel.bottom() >= 90.0,
+                "{scale} {wait:?}"
+            );
+            let info = harness.query_by_label("Attacks/s").map(|node| node.rect());
+            if both {
+                let info = info.expect("the info box");
+                assert!(info.top() > panel.bottom(), "{scale} {wait:?}");
+            }
+            let asked = match wait {
+                None => continue,
+                Some("Drill") => "Choose a pack: click one of yours on the field.",
+                Some(_) => "Choose a tier 2 kind",
+            };
+            let texts = painted_texts(&harness);
+            let question = texts.iter().find(|text| text.words == asked);
+            let question = question.unwrap_or_else(|| panic!("{scale}: {asked}")).rect;
+            assert!(
+                panel.contains_rect(question),
+                "{scale}: {asked} {question:?} {panel:?}"
+            );
+        }
+    }
 }
 
 /// "While the panel is open the timer alert shows below it."

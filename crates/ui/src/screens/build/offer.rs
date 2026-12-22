@@ -50,6 +50,12 @@ const CARD_HEIGHT: f32 = 128.0;
 const CARD_MIN_WIDTH: f32 = 150.0;
 /// The most width the Skip button takes, in points.
 const SKIP_WIDTH: f32 = 130.0;
+/// The part of the field the panel leaves free under it, in points: room
+/// for the timer alert in its corner.
+const FIELD_KEPT: f32 = 90.0;
+/// The least height the cards are given to end above the info box, in
+/// points.
+const LEAST_SEEN: f32 = 120.0;
 /// The side of a kind's shape on a card and on a kind's tile, in points.
 const SHAPE: f32 = 18.0;
 /// The side of the tick beside what is chosen, in points.
@@ -79,6 +85,8 @@ pub(super) struct Panel {
     /// click the interface library takes it from every control the click
     /// did not hit.
     focus_to: Option<Id>,
+    /// Whether the waiting card's question is to be scrolled into view.
+    reveal: bool,
 }
 
 impl Default for Panel {
@@ -93,6 +101,7 @@ impl Default for Panel {
             wait: None,
             had_focus: false,
             focus_to: None,
+            reveal: false,
         }
     }
 }
@@ -106,6 +115,9 @@ struct Wait {
     kind: Option<UnitKind>,
     /// The pack `build.next_pack` stepped to.
     stepped: Option<PackId>,
+    /// Whether choosing the card unmarked a card or Skip, which is a step
+    /// of Undo (R20.8).
+    unmarked: bool,
 }
 
 /// What the player chose for a card, as [`DraftEdit::TakeCard`] carries it.
@@ -255,6 +267,7 @@ impl Panel {
                 position,
                 kind,
                 stepped: None,
+                unmarked: false,
             }),
             ..Panel::default()
         }
@@ -262,7 +275,7 @@ impl Panel {
 
     /// The card that waits for a click on a pack, if one does.
     fn pack_wait(&self, build: &Build<'_>) -> Option<Wait> {
-        let offer = build.state().offer.as_ref()?;
+        let offer = build.offer()?;
         self.wait
             .filter(|wait| build.planning() && asks(offer, wait.position).pack)
     }
@@ -319,20 +332,23 @@ impl Panel {
     /// "Strikers: level 1 to 2".
     pub(super) fn effect(&self, build: &Build<'_>, pack: &FieldPack) -> Option<String> {
         let wait = self.pack_wait(build)?;
-        let card = build.state().offer.as_ref()?.at(wait.position)?.card;
+        let card = build.offer()?.at(wait.position)?.card;
         let name = pack_name(pack.kind);
         Some(if card == Card::Drill {
-            // R20.18: half of the next threshold, rounded down.
+            // R20.18: half of the next threshold, rounded down, "before the
+            // plan's levels", so of the level in the match state.
             let gained = level_threshold(pack.kind, pack.level) / 2;
             let gained = thousands(i64::try_from(gained).unwrap_or(i64::MAX));
             fill(&texts::OFFER_GAINS_XP, &[(NAME, name), (NUMBER, &gained)])
         } else {
+            // The level the pack's label shows, with this round's (Q139).
+            let (level, _) = build.level_and_xp(pack);
             fill(
                 &texts::OFFER_GAINS_LEVEL,
                 &[
                     (NAME, name),
-                    (NUMBER, &pack.level.to_string()),
-                    ("M", &(pack.level + 1).to_string()),
+                    (NUMBER, &level.to_string()),
+                    ("M", &(level + 1).to_string()),
                 ],
             )
         })
@@ -340,17 +356,28 @@ impl Panel {
 
     /// Whether the panel lies over the field.
     pub(super) fn is_open(&self, build: &Build<'_>) -> bool {
-        self.open && build.state().offer.is_some()
+        self.open && build.offer().is_some()
     }
 
     /// `build.cards`: folds the panel, or opens it.
     pub(super) fn toggle(&mut self) {
         self.open = !self.open;
+        if self.had_focus {
+            self.focus_to = Some(toggle_id());
+        }
     }
 
-    /// Drops the waiting choice.
-    pub(super) fn drop_wait(&mut self) {
-        self.wait = None;
+    /// Undo: drops the waiting choice. Whether that is all there is to undo:
+    /// where choosing the card unmarked something the plan has a step for
+    /// it (P71.9).
+    pub(super) fn undo_wait(&mut self) -> bool {
+        let Some(wait) = self.wait.take() else {
+            return false;
+        };
+        if self.had_focus {
+            self.focus_to = Some(card_id(wait.position));
+        }
+        !wait.unmarked
     }
 
     /// Escape: drops the waiting choice, or else folds the panel; whether
@@ -380,7 +407,7 @@ impl Panel {
         );
         if purchase
             && !self.folded_itself
-            && build.state().offer.is_some()
+            && build.offer().is_some()
             && marked(build) != Marked::Nothing
         {
             self.open = false;
@@ -454,6 +481,7 @@ impl State {
                     let kind = (wait.kind != Some(kind)).then_some(kind);
                     self.offer.wait = Some(Wait { kind, ..wait });
                     self.offer.techs = Group::default();
+                    self.offer.reveal = true;
                     Ok(())
                 } else {
                     self.complete(build, out, wait, (Some(kind), None, None))
@@ -514,13 +542,16 @@ impl State {
         // R20.8: until the choice is complete the draft holds a skip, and
         // "choosing a card unmarks it at once, also while the card still
         // waits for its choice".
-        if marked(build) != Marked::Nothing {
+        let unmarked = marked(build) != Marked::Nothing;
+        if unmarked {
             self.edit(out, build, DraftEdit::ClearCard)?;
         }
+        self.offer.reveal = true;
         self.offer.wait = Some(Wait {
             position,
             kind: None,
             stepped: None,
+            unmarked,
         });
         self.offer.kinds = Group::default();
         self.offer.techs = Group::default();
@@ -532,6 +563,29 @@ impl State {
             self.offer.focus_to = Some(field::field_id());
         }
         Ok(())
+    }
+}
+
+/// What the panel has to keep clear of, in points.
+pub(super) struct Room {
+    /// The arena view.
+    pub(super) field: Rect,
+    /// The standings list of a larger match, where it is drawn.
+    pub(super) standings: Option<Rect>,
+    /// Where the info box would stand.
+    pub(super) info_box: Option<Rect>,
+}
+
+impl Room {
+    /// How low the open panel may reach from `top`: the timer alert needs
+    /// the lowest part of the field, and the info box what it covers, where
+    /// that leaves the panel [`LEAST_SEEN`] (P71.9).
+    fn bottom(&self, top: f32) -> f32 {
+        let lowest = self.field.bottom() - FIELD_KEPT;
+        self.info_box
+            .map(|info| info.top() - GAP)
+            .filter(|bottom| bottom - top >= HEADING_HEIGHT + LEAST_SEEN + MARGIN)
+            .map_or(lowest, |bottom| bottom.min(lowest))
     }
 }
 
@@ -550,26 +604,35 @@ pub(super) fn show(
     ctx: &egui::Context,
     state: &mut State,
     build: &Build<'_>,
-    (field, standings): (Rect, Option<Rect>),
+    around: &Room,
     looks: &Looks,
     out: &mut UiOutput,
     now_ms: u64,
 ) -> Option<Shown> {
-    let offer = build.state().offer.as_ref()?;
+    let offer = build.offer()?;
+    let field = around.field;
     if let Some(id) = state.offer.focus_to.take() {
         ctx.memory_mut(|memory| memory.request_focus(id));
     }
     if !build.planning() {
         state.offer.wait = None;
+    } else if let Some(wait) = state.offer.wait
+        && let Err(refusal) = check_card(build, offer, wait.position)
+    {
+        // It could no longer be taken, as when its gold was spent on a pack
+        // (P71.9).
+        state.offer.wait = None;
+        state.say_card(refusal, build, now_ms);
     }
     let open = state.offer.open;
-    let left = match standings {
+    let left = match around.standings {
         Some(list) if !open => list.right() + GAP,
         _ => field.left() + GAP,
     };
+    let top = field.top() + TOP_GAP;
     let room = Rect::from_min_max(
-        egui::pos2(left, field.top() + TOP_GAP),
-        egui::pos2(field.right() - GAP, field.bottom()),
+        egui::pos2(left, top),
+        egui::pos2(field.right() - GAP, around.bottom(top)),
     );
     let area = Area::new(Id::unique("build_offer"))
         .order(Order::Middle)
@@ -932,31 +995,39 @@ fn panel(
 ) -> Option<Clicked> {
     let mut clicked = None;
     let painter = ui.painter().clone();
-    let count = offer.cards.len();
+    let wait = state.offer.wait;
+    let chosen = marked(build);
     let inner_width = (room.width() - 2.0 * MARGIN).max(1.0);
     let skip_width = SKIP_WIDTH.min(inner_width / 5.0);
     let width_of = |columns: usize| (inner_width - skip_width) / columns.max(1) as f32 - GAP;
-    let columns = if width_of(count) < CARD_MIN_WIDTH {
-        count.min(2)
+    let small = width_of(offer.cards.len()) < CARD_MIN_WIDTH;
+    // In a small window a card that waits stands alone with its question.
+    let alone = wait.filter(|_| small);
+    let shown = |position: u8| alone.is_none_or(|wait| wait.position == position);
+    let count = (1u8..)
+        .zip(&offer.cards)
+        .filter(|(at, _)| shown(*at))
+        .count();
+    let columns = if small { count.min(2) } else { count };
+    let card_width = if alone.is_some() {
+        inner_width
     } else {
-        count
+        width_of(columns).max(1.0)
     };
-    let card_width = width_of(columns).max(1.0);
     let rows = count.div_ceil(columns.max(1)).max(1);
-    let chosen = marked(build);
-    let wait = state.offer.wait;
 
-    let faces: Vec<Face> = offer
-        .cards
-        .iter()
-        .zip(1u8..)
-        .map(|(offered, position)| {
+    let faces: Vec<(u8, Face)> = (1u8..)
+        .zip(&offer.cards)
+        .filter(|(position, _)| shown(*position))
+        .map(|(position, offered)| {
             let taken = chosen == Marked::Card(position);
-            Face::new(&painter, build, offer, offered, taken, card_width)
+            let face = Face::new(&painter, build, offer, offered, taken, card_width);
+            (position, face)
         })
         .collect();
-    let least = if rows == 1 { CARD_HEIGHT } else { 0.0 };
-    let card_height = faces.iter().map(Face::height).fold(least, f32::max);
+    let least = if small { 0.0 } else { CARD_HEIGHT };
+    let heights = faces.iter().map(|(_, face)| face.height());
+    let card_height = heights.fold(least, f32::max);
     let cards_height = (card_height + GAP) * rows as f32 - GAP;
     let ask = wait.map(|wait| Ask::new(&painter, build, offer, wait, inner_width));
     let ask_height = ask
@@ -965,7 +1036,7 @@ fn panel(
     // Where the field is too low for all of it the cards scroll under the
     // heading (section 10.13).
     let content = cards_height + ask_height;
-    let seen = content.min((room.height() - TOP_GAP - HEADING_HEIGHT - MARGIN).max(1.0));
+    let seen = content.min((room.height() - HEADING_HEIGHT - MARGIN).max(1.0));
     let height = HEADING_HEIGHT + seen + MARGIN;
     let rect = Rect::from_min_size(room.min, egui::vec2(room.width(), height));
     ui.allocate_rect(rect, Sense::hover());
@@ -1006,7 +1077,9 @@ fn panel(
         faces,
         card: egui::vec2(card_width, card_height),
         columns,
-        skip: egui::vec2(skip_width, cards_height),
+        skip: alone
+            .is_none()
+            .then_some(egui::vec2(skip_width, cards_height)),
         ask,
     };
     let inside = ScrollArea::vertical()
@@ -1026,12 +1099,14 @@ fn panel(
 /// What stands under the panel's heading, laid out: the cards, Skip beside
 /// them, and the line of a card that waits.
 struct Row {
-    faces: Vec<Face>,
+    /// Each card with its position in the offer.
+    faces: Vec<(u8, Face)>,
     /// One card's size.
     card: Vec2,
     /// How many cards stand side by side.
     columns: usize,
-    skip: Vec2,
+    /// Skip's size; none where a waiting card stands alone.
+    skip: Option<Vec2>,
     ask: Option<Ask>,
 }
 
@@ -1048,11 +1123,12 @@ impl Row {
     ) -> Option<Clicked> {
         let mut clicked = None;
         let count = self.faces.len();
+        let stops = count + usize::from(self.skip.is_some());
         let chosen = marked(build);
         let wait = state.offer.wait;
         let ink = team_colour(looks, build.view, build.slot());
         // The cards and Skip are one group.
-        for (index, (face, position)) in self.faces.into_iter().zip(1u8..).enumerate() {
+        for (index, (position, face)) in self.faces.into_iter().enumerate() {
             let step = self.card + Vec2::splat(GAP);
             let column = (index % self.columns.max(1)) as f32;
             let line = (index / self.columns.max(1)) as f32;
@@ -1072,7 +1148,7 @@ impl Row {
             let response = stop(
                 ui,
                 &mut state.offer.cards,
-                (index, count + 1),
+                (index, stops),
                 at,
                 card_id(position),
                 (look != Look::Faded, look == Look::Taken, &face.label),
@@ -1088,15 +1164,20 @@ impl Row {
                 clicked = Some(Clicked::Card(position));
             }
         }
-        let skip = Rect::from_min_size(
-            egui::pos2(whole.right() - self.skip.x, whole.top()),
-            self.skip,
-        );
-        if skip_button(ui, state, build, skip, count, chosen == Marked::Skip) {
-            clicked = Some(Clicked::Skip);
+        if let Some(size) = self.skip {
+            let at = egui::pos2(whole.right() - size.x, whole.top());
+            let skip = Rect::from_min_size(at, size);
+            if skip_button(ui, state, build, skip, count, chosen == Marked::Skip) {
+                clicked = Some(Clicked::Skip);
+            }
         }
         if let Some(ask) = self.ask {
-            let at = egui::pos2(whole.left(), skip.bottom() + ITEM_SPACING_POINTS);
+            let at = egui::pos2(whole.left(), whole.bottom() - ask.height);
+            if std::mem::take(&mut state.offer.reveal) {
+                let last = ask.rows.last().map_or(0.0, |row| row.top);
+                let question = Rect::from_min_max(at + egui::vec2(0.0, last), whole.max);
+                ui.scroll_to_rect(question, None);
+            }
             clicked = ask.show(ui, state, at, looks, ink).or(clicked);
         }
         clicked
