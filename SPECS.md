@@ -2608,8 +2608,8 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 - **How a step ends.** A step ends when its condition is met by what the player does, or by "Skip step"; nothing else is blocked, so a player may do anything the screen allows at any step.
   A step whose condition is already met when it is reached is passed over.
   A condition is read as a state of the build phase wherever it can be, as the table says; steps 4, 7 and 9 count only what happens while their step shows, and their seconds do not run while a menu, a dialog or the Units guide is open over the screen (P61.2).
-- **The selection.** When step 3 first shows, and again when step 4 first shows, whatever is selected is deselected (treemom, brief B0.22; P61.11).
-  Buying a pack selects it, and so does dragging it, so without this step 4, "Click the pack", would end by itself.
+- **The selection.** Buying a pack selects it; when step 3 first shows, whatever is selected is deselected, so the pack just bought does not end step 4, "Click the pack", by itself (treemom, brief B0.22; P61.11).
+  A pack clicked or dragged after that stays selected when step 4 comes up, and counts for it.
 - **A step waits for its screen.** While the step reached belongs to another screen, or to a later round, neither the panel nor a highlight is shown, and the step stays as it is.
   A round in the table is the first round the step shows in, so a step never lapses: a player who locks in during step 4 sees step 4 again in the next build phase (P61.1).
   Only steps 3, 6, 7, 8 and 11 end with their screen, once they have shown: the build phase is over, the battle has ended, the Round result has closed.
