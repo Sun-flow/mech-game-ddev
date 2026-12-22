@@ -18,11 +18,16 @@ mod toolbar;
 // The Units guide (section 10.15) shows a kind's stats as lines with
 // their names, and its techs in this screen's words.
 pub(crate) use info_box::stats;
+// Its group "What the stats mean" lists the texts of the stats' cards
+// (R18.9).
+pub(crate) use info_box::stat_meanings;
 pub(crate) use texts::tech_effect;
 pub(crate) use texts::tech_name;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_stat_cards;
 
 use egui::{Rect, UiBuilder};
 use session::draft::{can_buy, check_edit, gold_left};

@@ -724,11 +724,12 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 69 texts that stand alone, the level of a pack from level 6 whose
-    // name does not show the newest and the label with its round gone
-    // (A196), three numerals, a name and an effect per tech, 13 effects of
-    // a later level and 24 pairs of letters.
-    assert_eq!(TEXT.len(), 69 + 3 + 2 * 39 + 13 + 24);
+    // 82 texts that stand alone, what each of the twelve stats means and
+    // "Attacks per second" (R18.9), the level of a pack from level 6 whose
+    // name does not show new and the label with its round gone (A196),
+    // three numerals, a name and an effect per tech, 13 effects of a later
+    // level and 24 pairs of letters.
+    assert_eq!(TEXT.len(), 82 + 3 + 2 * 39 + 13 + 24);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
