@@ -29,6 +29,11 @@ texts! {
     const TEMPLATE_NAME: TextEntry = entry("base.card.template_name", "CARD KIND");
     /// The cost of a card that costs nothing (section 20.10).
     pub(crate) const FREE: TextEntry = entry("base.card.free", "Free");
+    /// Veteran's cost, which counts packs (R20.18): N per cent of a pack's
+    /// cost for each.
+    pub(crate) const PER_PACK: TextEntry = entry("base.card.per_pack", "N% per pack");
+    /// The category of a card about one kind its name does not say.
+    pub(crate) const CATEGORY_KIND: TextEntry = entry("base.card.category_kind", "CATEGORY · KIND");
     /// Each card's name and text, in the order of section 12.17.
     const CARDS: [(TextEntry, TextEntry); Card::COUNT] = [
         (entry("base.card.swarm_drop", "Swarm Drop"), entry("base.card.swarm_drop.text", "One Chaff pack.")),

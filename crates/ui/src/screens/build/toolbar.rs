@@ -5,14 +5,15 @@ use egui::{Button, Label, Layout, Response, RichText, Role, TextStyle, Ui, Widge
 use session::view::own_pair;
 use session::{DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
+use sim::Slot;
 
 use super::{Build, Press, State, hint_line, key_or_unbound, paint_warning, texts};
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::paint_tick;
 use crate::base::focus;
 use crate::base::pieces::{
-    NAME, NUMBER, fill, match_name, match_top_bar_with, phase_timer, small_muted, team_swatch,
-    text_width, thousands,
+    HeldStyle, NAME, NUMBER, TopBar, fill, held_icon_of, match_entry, match_name,
+    match_top_bar_with, phase_timer, small_muted, team_swatch, text_width, thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -57,7 +58,36 @@ pub(super) fn top_bar(
     let board = board_line(build);
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
-    let (bar, units) = match_top_bar_with(context, true, move |ui| {
+    let left_width = {
+        let ui = &*context.ui;
+        let small = |words: &TextEntry| text_width(ui, text(words), font(&TextStyle::Small));
+        let body = |words: &str| text_width(ui, words, font(&TextStyle::Body));
+        let mut counted = vec![
+            (&texts::GOLD, gold.as_str()),
+            (&texts::PACKS, packs.as_str()),
+            (&texts::ARMY_VALUE, army.as_str()),
+            (&texts::SELL, sells.as_str()),
+        ];
+        counted.extend(timer.map(|_| (&texts::BUILD_TIME, "0:00")));
+        counted.extend(moves.as_deref().map(|moves| (&texts::MOVE, moves)));
+        let counted: f32 = counted
+            .into_iter()
+            .map(|(name, value)| small(name) + body(value) + ITEM_SPACING_POINTS * 4.0)
+            .sum();
+        let button = if beacon {
+            super::beacon::button_width(ui)
+        } else {
+            0.0
+        };
+        body(&round) + counted + button
+    };
+    let extras = TopBar {
+        units_icon: true,
+        own_cards: build.after.as_ref().map(|player| player.cards.as_slice()),
+        left_width,
+    };
+    let view = build.view;
+    let (bar, units) = match_top_bar_with(context, extras, move |ui, roomy| {
         ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
         ui.label(round);
         // Against the AI the build phase has no timer (section 4.3), and so
@@ -73,9 +103,13 @@ pub(super) fn top_bar(
         // the shop's Chaff.
         crate::base::pieces::coach::mark(ui, crate::base::pieces::coach::Target::Chaff, packs_at);
         labelled(ui, &texts::ARMY_VALUE, army);
-        labelled(ui, &texts::SELL, sells);
-        if let Some(moves) = moves {
-            labelled(ui, &texts::MOVE, moves);
+        // "Then the counts of sells and moves are left out, as the Sell
+        // button shows its own" (section 20.10).
+        if roomy {
+            labelled(ui, &texts::SELL, sells);
+            if let Some(moves) = moves {
+                labelled(ui, &texts::MOVE, moves);
+            }
         }
         if beacon {
             *pressed = super::beacon::button(ui, drawing, build.planning());
@@ -83,9 +117,14 @@ pub(super) fn top_bar(
         if let Some(board) = board {
             ui.add_space(ITEM_SPACING_POINTS * 4.0);
             ui.label(board.words);
-            if let Some((entry, name)) = board.opponent {
-                let _ = team_swatch(ui, &looks, entry, weight);
+            if let Some((slot, name)) = board.opponent {
+                let _ = team_swatch(ui, &looks, match_entry(view, slot), weight);
                 ui.label(name);
+                let style = HeldStyle {
+                    looks: &looks,
+                    weight,
+                };
+                held_icon_of(ui, style, view, slot);
             }
         }
     });
@@ -100,9 +139,8 @@ pub(super) fn top_bar(
 struct BoardLine {
     /// "Board b against", or "Board b against a copy of NAME".
     words: String,
-    /// The opponent's team entry and name, after the words; none for a
-    /// copy.
-    opponent: Option<(u8, String)>,
+    /// The opponent's slot and name, after the words; none for a copy.
+    opponent: Option<(Slot, String)>,
 }
 
 /// Section 16.8: "Board b against NAME" with the opponent's swatch, or
@@ -125,7 +163,7 @@ fn board_line(build: &Build<'_>) -> Option<BoardLine> {
     } else {
         BoardLine {
             words: fill(&texts::BOARD_AGAINST, &[(NUMBER, &number)]),
-            opponent: Some((crate::base::pieces::match_entry(build.view, other), name)),
+            opponent: Some((other, name)),
         }
     })
 }

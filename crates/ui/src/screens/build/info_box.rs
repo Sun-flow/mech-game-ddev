@@ -18,17 +18,20 @@ use sim::data::{pack, techs_for, unit_stats};
 use sim::rules::level_threshold;
 use sim::state::{player_stats, stats_at_level};
 use sim::{
-    Fx, PackId, PlayerState, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats,
+    Fx, HeldCard, PackId, PlayerState, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind,
+    UnitStats,
 };
 
 use super::icons::{self, ICON_POINTS, Stat};
 use super::{Build, FieldPack, Origin, State, put, texts};
+use crate::base::card_texts::variant_kind;
 use crate::base::context::text;
 use crate::base::controls::paint_tick;
 use crate::base::focus::{self, GroupAxis};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, attack_rate, faded_painter, fill, kind_icon, kind_name, number, pack_name,
-    raw_sum, small_muted, team_colour, text_width, thousands,
+    HELD_TILE_HEIGHT, Looks, NAME, NUMBER, attack_rate, faded_painter, fill, kind_icon, kind_name,
+    match_entry, number, pack_name, raw_sum, small_muted, team_colour, text_width, thousands,
+    variant_tile,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -184,6 +187,8 @@ struct OnePack<'a> {
     threshold: u64,
     stats: Vec<StatLine>,
     tiles: Vec<Tile>,
+    /// The variant its owner holds for its kind (section 20.10).
+    variant: Option<HeldCard>,
 }
 
 impl<'a> OnePack<'a> {
@@ -217,6 +222,12 @@ impl<'a> OnePack<'a> {
                 .map(|player| player_box_stats(player, pack.kind, level))
                 .unwrap_or_default(),
             tiles,
+            variant: build.player(pack.owner).and_then(|player| {
+                let mut cards = player.cards.iter();
+                cards
+                    .find(|held| variant_kind(held.card) == Some(pack.kind))
+                    .copied()
+            }),
         }
     }
 
@@ -237,7 +248,17 @@ impl<'a> OnePack<'a> {
 
     /// How many controls the box's group holds.
     fn stops(&self) -> usize {
-        self.first_tile() + self.tiles.len()
+        self.first_tile() + self.tiles.len() + usize::from(self.variant.is_some())
+    }
+
+    /// The space above the variant's tile: that between two tiles, or a line
+    /// where there are none, as for another player without a tech.
+    fn variant_gap(&self) -> f32 {
+        if self.tiles.is_empty() {
+            DIVIDER_HEIGHT
+        } else {
+            tile_gap()
+        }
     }
 
     fn height(&self) -> f32 {
@@ -261,6 +282,9 @@ impl<'a> OnePack<'a> {
                 + TABLE_ROW
                 + TILE_POINTS * tile_rows as f32
                 + tile_gap() * (tile_rows - 1) as f32;
+        }
+        if self.variant.is_some() {
+            height += self.variant_gap() + HELD_TILE_HEIGHT;
         }
         height
     }
@@ -566,6 +590,10 @@ fn one_pack(
 
     // 5. The techs, as tiles.
     if one.tiles.is_empty() {
+        if one.variant.is_some() {
+            line(ui, inner, &mut y);
+        }
+        variant(ui, inner, y, state, build, looks, one);
         return asked;
     }
     line(ui, inner, &mut y);
@@ -663,7 +691,38 @@ fn one_pack(
         };
         tech_card(ui.ctx(), box_rect, tile, cost, sale);
     }
+    variant(ui, inner, y + tile_step * down, state, build, looks, one);
     asked
+}
+
+/// The tile of the variant the pack's owner holds for its kind, under the
+/// techs with its top at `y`: the last item of the box's group (section
+/// 20.10, "Held cards"; P71.14).
+fn variant(
+    ui: &mut Ui,
+    inner: Rect,
+    y: f32,
+    state: &mut State,
+    build: &Build<'_>,
+    looks: &Looks,
+    one: &OnePack<'_>,
+) {
+    let Some(held) = &one.variant else {
+        return;
+    };
+    let size = egui::vec2(inner.width(), HELD_TILE_HEIGHT);
+    let at = Rect::from_min_size(egui::pos2(inner.left(), y), size);
+    let entry = match_entry(build.view, one.pack.owner);
+    let shown = |ui: &mut Ui, sense: Sense| variant_tile(ui, sense, at, looks, entry, held);
+    let mut controls = ui.new_child(tiles_builder(at).id_salt("variant"));
+    let stops = one.stops();
+    state.info_box.item(
+        &mut controls,
+        stops - 1,
+        stops,
+        GroupAxis::Horizontal,
+        shown,
+    );
 }
 
 /// The builder of the Ui the tiles and Level up stand in. It is never

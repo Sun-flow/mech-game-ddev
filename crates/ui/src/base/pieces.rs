@@ -32,6 +32,7 @@
 mod boards;
 mod chat;
 pub(crate) mod coach;
+mod held;
 mod standings;
 mod timer_alert;
 
@@ -50,6 +51,10 @@ pub(crate) use chat::closed_chat_top;
 pub(crate) use chat::set_chat_corner;
 pub(crate) use chat::show_chat;
 pub(crate) use chat::show_docked_chat;
+pub(crate) use held::Style as HeldStyle;
+pub(crate) use held::TILE_HEIGHT as HELD_TILE_HEIGHT;
+pub(crate) use held::held_icon_of;
+pub(crate) use held::variant_tile;
 pub use standings::copy_of;
 pub use standings::is_larger;
 pub use standings::standings;
@@ -65,7 +70,7 @@ use render::look::{Rgb, Triangle};
 use render::team::{Pattern, TeamRow};
 use session::view::{Banner, MatchView, Place, View};
 use settings::{KeyChord, TeamPatterns};
-use sim::{Fx, Slot, UnitKind};
+use sim::{Fx, HeldCard, Slot, UnitKind};
 
 use super::context::{ScreenContext, text};
 use super::focus;
@@ -105,6 +110,24 @@ texts! {
     /// Section 16.8: after every player's points in a free-for-all's top
     /// bar, the points that win (R16.3).
     pub const OF_POINTS: TextEntry = entry("base.of_points", "of N");
+
+    /// Section 20.10: the heading of the list of a player's cards, and of
+    /// their column in the standings list.
+    pub(crate) const REINFORCEMENTS: TextEntry = entry("base.reinforcements", "Reinforcements");
+    /// Section 20.10: the name of the control that opens a player's cards,
+    /// N of them.
+    pub(crate) const HELD_LIST: TextEntry = entry("base.held.list", "Reinforcements of NAME: N");
+    /// Section 20.10: before a player's newest cards, how many more they
+    /// hold.
+    pub(crate) const HELD_COUNT: TextEntry = entry("base.held.count", "+N");
+    /// Section 20.10: a tile of a held card, for a screen reader.
+    pub(crate) const HELD_TILE: TextEntry = entry("base.held.tile", "NAME, round N");
+    /// Section 20.10: on the info box's tile of a variant.
+    pub(crate) const HELD_CARD: TextEntry = entry("base.held.card", "Card");
+    /// Section 20.10: in the list, the round a card was taken in.
+    pub(crate) const HELD_ROUND: TextEntry = entry("base.held.round", "round N");
+    /// Section 20.10: on a held card, the round it was taken in.
+    pub(crate) const HELD_TAKEN: TextEntry = entry("base.held.taken", "Taken in round N");
 
     /// Section 16.8: the heading of the standings list, which folds it.
     pub const STANDINGS: TextEntry = entry("base.standings", "Standings");
@@ -967,17 +990,90 @@ pub(crate) fn hud_order<'v>(view: &'v MatchView<'v>) -> Vec<&'v session::view::P
     players
 }
 
+/// How the top bar shows the players' reinforcement cards (section 20.10,
+/// "Held cards"; P71.14).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum HeldShown {
+    /// A duel's: a row of tiles for each player.
+    Rows,
+    /// The Reinforcements icon for each player.
+    Icons,
+    /// Nothing: a larger match without the room, whose standings list has
+    /// them.
+    Nothing,
+}
+
+/// How the cards show in a bar `width` wide whose own items need `left`,
+/// and whether that leaves those items the room: a duel shows rows where it
+/// can and the icons where it cannot; a larger match icons where it can.
+fn held_shown(
+    ui: &Ui,
+    view: &MatchView<'_>,
+    own: Option<&[HeldCard]>,
+    width: f32,
+    left: f32,
+) -> (HeldShown, bool) {
+    let players = hud_order(view);
+    let shown = if view.is_round_robin() {
+        1
+    } else {
+        players.len()
+    };
+    let players = &players[..shown.min(players.len())];
+    let names: Vec<(String, String)> = players
+        .iter()
+        .map(|player| {
+            let standing = thousands(view.standing(player.slot));
+            let words = if view.scores_points() {
+                standing
+            } else {
+                fill(&LIFE_POINTS, &[(NUMBER, &standing)])
+            };
+            (display_name(player.name, player.slot), words)
+        })
+        .collect();
+    let cards = || {
+        players
+            .iter()
+            .map(|player| held::cards_of(view, player.slot, own))
+    };
+    let gap = ITEM_SPACING_POINTS;
+    let rows: f32 = cards()
+        .filter(|cards| !cards.is_empty())
+        .map(|cards| held::row_width(cards) + gap)
+        .sum();
+    let icons: f32 = cards()
+        .filter(|cards| !cards.is_empty())
+        .map(|_| held::ICON_WIDTH + gap)
+        .sum();
+    let free = width - left - held::strip_width(ui, &names);
+    if is_larger(view) {
+        if icons <= free {
+            (HeldShown::Icons, free >= 0.0)
+        } else {
+            (HeldShown::Nothing, false)
+        }
+    } else if rows <= free {
+        (HeldShown::Rows, free >= 0.0)
+    } else {
+        (HeldShown::Icons, false)
+    }
+}
+
 /// Adds the LP strip: for each player, local first, the swatch, the name
 /// and the life points ("Kestrel 2,602 LP"), laid out in the direction of
 /// `ui`'s layout. Section 16.8: in a round robin the local player's LP
 /// only; in a free-for-all every player's points, local first and the
-/// others in slot order, then "of 3,000".
-pub fn lp_strip(
+/// others in slot order, then "of 3,000". After each player's LP come their
+/// reinforcement cards, as `held` says (section 20.10).
+fn lp_strip(
     ui: &mut Ui,
     looks: &Looks,
     view: &MatchView<'_>,
     weight: TeamPatterns,
+    held: (HeldShown, Option<&[HeldCard]>),
 ) -> Response {
+    let (held_shown, own_cards) = held;
     let mut players = hud_order(view);
     if view.is_round_robin() {
         players.truncate(1);
@@ -1013,16 +1109,33 @@ pub fn lp_strip(
                     fill(&LIFE_POINTS, &[(NUMBER, &standing)])
                 };
                 let name = display_name(player.name, player.slot);
+                let style = HeldStyle { looks, weight };
+                let cards = held::cards_of(view, player.slot, own_cards);
+                let salt = Id::unique("top_bar_held").with(player.slot.0);
+                let add_cards = |ui: &mut Ui| {
+                    let holder = held::Holder {
+                        name: &name,
+                        entry: player.colour,
+                        cards,
+                    };
+                    match held_shown {
+                        HeldShown::Rows => held::held_row(ui, style, holder, salt),
+                        HeldShown::Icons => held::held_icon(ui, style, holder),
+                        HeldShown::Nothing => {}
+                    }
+                };
                 ui.scope(|ui| {
                     ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
                     if ui.layout().prefer_right_to_left() {
+                        add_cards(ui);
                         ui.label(lp_text);
-                        ui.label(name);
+                        ui.label(name.as_str());
                         team_swatch(ui, looks, player.colour, weight);
                     } else {
                         team_swatch(ui, looks, player.colour, weight);
-                        ui.label(name);
+                        ui.label(name.as_str());
                         ui.label(lp_text);
+                        add_cards(ui);
                     }
                 });
                 ui.add_space(ITEM_SPACING_POINTS * 3.0);
@@ -1117,17 +1230,41 @@ pub(crate) fn match_top_bar(
     context: &mut ScreenContext<'_, '_>,
     left: impl FnOnce(&mut Ui),
 ) -> Response {
-    match_top_bar_with(context, false, left).0
+    let extras = TopBar {
+        units_icon: false,
+        own_cards: None,
+        left_width: LEFT_POINTS,
+    };
+    match_top_bar_with(context, extras, |ui, _| left(ui)).0
 }
 
-/// The same top bar, with the Units icon at its right end when
-/// `units_icon` (section 10.5, the Build screen; section 10.15). Returns
-/// the bar and whether the icon was pressed.
+/// The room the Battle and Round result screens' own items take in the top
+/// bar, in points: the round and the battle clock.
+const LEFT_POINTS: f32 = 280.0;
+
+/// What a screen adds to the match top bar.
+#[derive(Clone, Copy)]
+pub(crate) struct TopBar<'a> {
+    /// Whether the Units icon stands at the bar's right end (section 10.5,
+    /// the Build screen; section 10.15).
+    pub(crate) units_icon: bool,
+    /// The cards of the local player, where the match state's are not what
+    /// the screen shows (section 20.10, P71.14).
+    pub(crate) own_cards: Option<&'a [HeldCard]>,
+    /// The width the screen's own items need at the left.
+    pub(crate) left_width: f32,
+}
+
+/// The same top bar with what `extras` adds. `left` is told whether the
+/// screen's items have the room they need, beside the players and their
+/// cards. Returns the bar and whether the Units icon was pressed.
 pub(crate) fn match_top_bar_with(
     context: &mut ScreenContext<'_, '_>,
-    units_icon: bool,
-    left: impl FnOnce(&mut Ui),
+    extras: TopBar<'_>,
+    left: impl FnOnce(&mut Ui, bool),
 ) -> (Response, bool) {
+    let units_icon = extras.units_icon;
+    let mut roomy = true;
     let mut icon_pressed = false;
     let view = context.input.view;
     let looks = context.looks;
@@ -1154,7 +1291,17 @@ pub(crate) fn match_top_bar_with(
                                 icon_pressed = units_icon_button(ui, false).clicked();
                                 ui.add_space(ITEM_SPACING_POINTS);
                             }
-                            lp_strip(ui, &looks, in_match, weight);
+                            let width = ui.available_width();
+                            let (shown, room) = held_shown(
+                                ui,
+                                in_match,
+                                extras.own_cards,
+                                width,
+                                extras.left_width,
+                            );
+                            roomy = room;
+                            let held = (shown, extras.own_cards);
+                            lp_strip(ui, &looks, in_match, weight, held);
                         },
                     )
                     .response;
@@ -1184,7 +1331,7 @@ pub(crate) fn match_top_bar_with(
                         .layout(Layout::left_to_right(Align::Center)),
                     |ui| {
                         ui.set_clip_rect(left_rect);
-                        left(ui);
+                        left(ui, roomy);
                     },
                 )
                 .response

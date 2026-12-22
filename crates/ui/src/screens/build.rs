@@ -192,7 +192,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let list = if state.offer_open(&build) {
         None
     } else {
-        standings(context, regions.field, true)
+        let own_cards = build.after.as_ref().map(|player| player.cards.as_slice());
+        standings(context, regions.field, true, own_cards)
     };
     let zoom = scale::zoom(context.input.settings.display.interface_scale);
     let settings = context.input.settings;

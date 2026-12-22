@@ -439,6 +439,12 @@ impl State {
     fn say_card(&mut self, refusal: EditRefusal, build: &Build<'_>, now_ms: u64) {
         if refusal == EditRefusal::Card {
             self.say_words(text(&texts::OFFER_NO_CHOICE).to_string(), now_ms);
+        } else if matches!(
+            refusal,
+            EditRefusal::NoSellLeft | EditRefusal::NoMoveLeft | EditRefusal::Beacon(_)
+        ) {
+            // The draft uses what the card taken gives.
+            self.say_words(text(&texts::OFFER_IN_USE).to_string(), now_ms);
         } else {
             self.say(refusal, build.packs_most(), now_ms);
         }
@@ -851,7 +857,7 @@ impl Face {
         let kind = offered.kind.or(unsaid);
         let category = match unsaid {
             Some(kind) => fill(
-                &texts::OFFER_CATEGORY_KIND,
+                &card_texts::CATEGORY_KIND,
                 &[
                     ("CATEGORY", category_name(row.category)),
                     ("KIND", pack_name(kind)),

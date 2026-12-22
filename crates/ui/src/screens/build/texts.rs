@@ -163,9 +163,6 @@ texts! {
     /// A card taken with a kind and a tech chosen for it.
     pub(crate) const OFFER_TAKEN_TECH: TextEntry =
         entry("build.offer.taken_tech", "CARD: KIND, TECH");
-    /// The category of a card about one kind its name does not say.
-    pub(crate) const OFFER_CATEGORY_KIND: TextEntry =
-        entry("build.offer.category_kind", "CATEGORY · KIND");
     /// On the card taken.
     pub(crate) const OFFER_TAKEN: TextEntry = entry("build.offer.taken", "Taken");
     /// On a card that waits for its choice.
@@ -202,6 +199,12 @@ texts! {
     /// Said when a card is tried for which the player has nothing to choose.
     pub(crate) const OFFER_NO_CHOICE: TextEntry =
         entry("build.offer.no_choice", "Nothing you can choose for it");
+    /// Said when another card is tried while the draft uses what the card
+    /// taken gives: its moves, its sells or its beacon.
+    pub(crate) const OFFER_IN_USE: TextEntry = entry(
+        "build.offer.in_use",
+        "Undo what the card you have was used for first",
+    );
 
     /// Section 20.10: why a pack cannot be sold.
     pub(crate) const NO_SELL_LEFT: TextEntry =

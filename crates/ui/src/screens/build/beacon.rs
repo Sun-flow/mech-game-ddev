@@ -20,7 +20,7 @@ use super::sell::own_packs;
 use super::{Build, State, sell, texts};
 use crate::base::context::text;
 use crate::base::focus;
-use crate::base::pieces::{NUMBER, fill, world_units};
+use crate::base::pieces::{NUMBER, fill, text_width, world_units};
 use crate::base::text::TextEntry;
 use crate::base::theme::{
     COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, colour, font,
@@ -287,6 +287,12 @@ pub(super) fn button(ui: &mut Ui, drawing: bool, planning: bool) -> bool {
     focus::tooltip(response, text(&texts::BEACON_TIP)).clicked()
 }
 
+/// The width the button takes in the top bar with the space before it.
+pub(super) fn button_width(ui: &Ui) -> f32 {
+    let words = text_width(ui, text(&texts::BEACON), font(&TextStyle::Button));
+    words + 2.0 * ui.spacing().button_padding.x + ITEM_SPACING_POINTS * 3.0
+}
+
 /// How many of the player's units start inside the circle of `beacon`, and
 /// so follow it (R20.25).
 fn followers(build: &Build<'_>, beacon: &PlannedBeacon) -> usize {
@@ -344,7 +350,7 @@ pub(super) fn label(
         .layout_no_wrap(words.clone(), font(&TextStyle::Small), ink);
     let remove = text(&texts::REMOVE_BEACON);
     let button = if removable {
-        let words = crate::base::pieces::text_width(ui, remove, font(&TextStyle::Button));
+        let words = text_width(ui, remove, font(&TextStyle::Button));
         egui::vec2(
             words + 2.0 * ui.spacing().button_padding.x,
             ui.spacing().interact_size.y,

@@ -723,7 +723,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         result.into(),
     );
     unit_counts(context, board.battle, arena, board.pair);
-    let list = standings(context, arena, false);
+    let list = standings(context, arena, false, None);
 
     // Section 10.7 (R18.14): the switch "starts on "Dealt" each time the
     // screen opens": for each round's and each attempt's result, not when

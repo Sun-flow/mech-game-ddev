@@ -40,6 +40,7 @@ use crate::frame::{DragPreview, UiInput, UiOutput};
 mod coach;
 
 mod beacon;
+mod held;
 /// Package 57's tests: the pack's label (section 10.5; A196).
 mod label;
 mod refund_and_sell;
