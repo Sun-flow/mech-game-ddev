@@ -360,7 +360,10 @@ mod tests {
             ..scoring
         };
         let ordered = scoring.ordered(&UnitKind::ALL);
-        assert_eq!(&ordered[..5], &[Bruiser, Dragoon, Berserker, Echo, Scout]);
+        assert_eq!(
+            &ordered[..6],
+            &[Bruiser, Dragoon, Berserker, Echo, Scout, Striker]
+        );
         // Only the kinds given are ordered.
         assert_eq!(
             scoring.ordered(&[Sniper, Chaff, Scout]),

@@ -505,8 +505,8 @@ mod tests {
         (hp.raw() + damage.raw() - 1) / damage.raw()
     }
 
-    /// AC107: the Echo as one unit (section 18.2, A193, with the numbers of A212): its row of section
-    /// 12.1 and its pack's of section 12.2.
+    /// AC107: the Echo as one unit (section 18.2, A193, with the numbers of
+    /// A212): its row of section 12.1 and its pack's of section 12.2.
     #[test]
     fn ac107_the_data_tables_hold_the_echos_rows_and_a_pack_is_one_unit_worth_200() {
         use crate::data::packs;
