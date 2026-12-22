@@ -4,8 +4,9 @@
 //! hook.
 //!
 //! This file belongs to the interface: it only lists the files and re-exports
-//! their items. [`damage_rows`] and [`at_battle_start`] are public because a
-//! replay in the game works its charts out with the same code (section 13.3).
+//! their items. [`damage_rows`], [`at_battle_start`] and [`round_spending`] are
+//! public because a replay in the game works its charts and its "Spent" lines
+//! out with the same code (section 13.3).
 //! [`ban_vote`] (R16.10) and the points of a free-for-all ([`points_gained`],
 //! [`points_decision`], R16.3) are public because the harness's own replay
 //! needs them; the stepper of [`crate::replay`] reads them from inside the
@@ -58,6 +59,7 @@ pub use flow::points_decision;
 pub use flow::points_gained;
 pub use flow::result_on;
 pub use flow::round_robin;
+pub use flow::round_spending;
 pub use flow::scores_points;
 pub(crate) use flow::start_ai_only_match;
 pub use flow::starting_board;

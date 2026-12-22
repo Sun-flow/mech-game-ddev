@@ -28,6 +28,8 @@ use crate::base::access::harness::{
 use crate::base::context::ScreenRequest;
 use crate::frame::AppRequest;
 
+mod statistics;
+
 // ---------------------------------------------------------------------------
 // A match to show: Kestrel (slot 0, the local player) against Halcyon
 // (slot 1), four rounds, Kestrel wins on life points in round 4.
@@ -111,6 +113,7 @@ fn point(slot: u8, army_value: u32, tech_gold: u32) -> PlayerRoundStatistics {
         slot: Slot(slot),
         army_value,
         tech_gold,
+        level_gold: 0,
     }
 }
 
@@ -121,6 +124,8 @@ fn row(owner: u8, kind: UnitKind, pack: PackId, dealt: i64) -> DamageRow {
         packs: vec![PackDamage {
             pack,
             damage_dealt: points(dealt),
+            damage_soaked: 0,
+            kills: 0,
         }],
     }
 }
@@ -524,21 +529,14 @@ fn section_10_8_the_best_packs() {
     assert_eq!(best_pack(&empty, Measure::Kills), None);
 }
 
-/// UI11: the tech share is the gold spent on techs as a percentage of that
-/// gold plus the army value; the scales start at 0.
+/// UI11 (Q201): the scale of the army value chart, which "Spending" is
+/// marked as, starts at 0 and has three steps of 1, 2 or 5 times a power of
+/// ten.
 #[test]
-fn ui11_tech_share_and_the_scales() {
-    assert_eq!(tech_share(&point(1, 500, 100)), 17);
-    assert_eq!(tech_share(&point(0, 1_100, 100)), 8);
-    assert_eq!(tech_share(&point(0, 0, 0)), 0);
-    assert_eq!(tech_share(&point(0, 0, 300)), 100);
-    assert_eq!(tech_share(&point(0, 300, 100)), 25);
-    assert_eq!(axis(Line::Army, 2_100), (3_000, 1_000));
-    assert_eq!(axis(Line::Army, 4_500), (6_000, 2_000));
-    assert_eq!(axis(Line::Army, 0), (300, 100));
-    assert_eq!(axis(Line::Tech, 17), (20, 20));
-    assert_eq!(axis(Line::Tech, 41), (60, 20));
-    assert_eq!(axis(Line::Tech, 100), (100, 20));
+fn ui11_the_scales() {
+    assert_eq!(axis(2_100), (3_000, 1_000));
+    assert_eq!(axis(4_500), (6_000, 2_000));
+    assert_eq!(axis(0), (300, 100));
 }
 
 /// UI11: the focused or hovered round shows its values as text; a round that
@@ -550,29 +548,25 @@ fn ui11_the_values_of_a_round_as_text() {
     let view = sample.view(over(kestrel_wins(), &[], &[], true), OnlineView::default());
     let (in_match, _) = game_over(&view);
     assert_eq!(
-        line_caption(in_match, Line::Army, &all, 1),
+        line_caption(in_match, &all, 1),
         "Round 2: Kestrel 1,100 · Halcyon 1,000"
-    );
-    assert_eq!(
-        line_caption(in_match, Line::Tech, &all, 0),
-        "Round 1: Kestrel 0% · Halcyon 17%"
     );
     let kinds = kinds_fielded(&sample.state, Slot(0), &all);
     assert_eq!(kinds, vec![UnitKind::Striker, UnitKind::Sentinel]);
     assert_eq!(
-        damage_caption(Slot(0), &kinds, &all, 0),
+        damage_caption(Slot(0), &kinds, &all, 0, Measure::Dealt),
         "Round 1: Striker 1,200 · Sentinel 450"
     );
     all[2].damage = None;
+    assert_eq!(line_caption(in_match, &all, 2), "Round 3: did not count");
     assert_eq!(
-        line_caption(in_match, Line::Army, &all, 2),
+        damage_caption(Slot(0), &kinds, &all, 2, Measure::Dealt),
         "Round 3: did not count"
     );
     assert_eq!(
-        damage_caption(Slot(0), &kinds, &all, 2),
-        "Round 3: did not count"
+        kind_damage(&all[2], Slot(0), UnitKind::Striker, Measure::Dealt),
+        None
     );
-    assert_eq!(kind_damage(&all[2], Slot(0), UnitKind::Striker), None);
 }
 
 /// UI11: the grid has one row per kind the player fielded, in the order of
@@ -702,7 +696,8 @@ fn r11_8_game_over_passes_the_checks() {
 /// Section 10.8 with 10.1 (Q198): the screen shows its contents; focus
 /// starts on the first control in reading order, the first chart, not on
 /// Rematch; Tab goes through the charts, the chooser and the buttons in
-/// reading order.
+/// reading order; the measure switch stands after the player buttons and
+/// before the grid (R18.14).
 #[test]
 fn section_10_8_contents_focus_and_order() {
     let sample = sample();
@@ -728,8 +723,8 @@ fn section_10_8_contents_focus_and_order() {
         "64",
         "Match statistics",
         "Army value",
-        "Tech share",
-        "Damage by unit kind",
+        "Spending",
+        "Damage dealt by unit kind",
     ] {
         assert!(shows(&harness, words), "shows `{words}`");
     }
@@ -740,9 +735,10 @@ fn section_10_8_contents_focus_and_order() {
         stops(&mut harness),
         vec![
             "Army value",
-            "Tech share",
+            "Spending",
             "Kestrel",
-            "Damage by unit kind",
+            "Dealt",
+            "Damage dealt by unit kind",
             "Rematch",
             "Save match file",
             "Send feedback",
@@ -967,9 +963,10 @@ fn section_13_4_a_replay_has_main_menu_only() {
         stops(&mut harness),
         vec![
             "Army value",
-            "Tech share",
+            "Spending",
             "Kestrel",
-            "Damage by unit kind",
+            "Dealt",
+            "Damage dealt by unit kind",
             "Main menu",
         ]
     );
@@ -1037,12 +1034,15 @@ fn ui11_the_charts_by_keyboard() {
     harness.run_ok();
     assert!(shows(&harness, "Round 2: Kestrel 1,100 · Halcyon 1,000"));
 
-    tab_to(&mut harness, "Tech share");
+    tab_to(&mut harness, "Spending");
     harness.run_ok();
-    assert!(shows(&harness, "Round 1: Kestrel 0% · Halcyon 17%"));
+    assert!(shows(
+        &harness,
+        "Round 1 · Kestrel: units 600 (100%), techs 0 (0%), levels 0 (0%)"
+    ));
     assert!(!shows_part(&harness, "Kestrel 1,100"));
 
-    tab_to(&mut harness, "Damage by unit kind");
+    tab_to(&mut harness, "Damage dealt by unit kind");
     harness.run_ok();
     assert!(shows(&harness, "Round 1: Striker 1,200 · Sentinel 450"));
     for _ in 0..5 {
@@ -1052,7 +1052,7 @@ fn ui11_the_charts_by_keyboard() {
     assert!(shows(&harness, "Round 4: Striker 0 · Sentinel 2,550"));
     assert_eq!(
         focused_label(&harness).as_deref(),
-        Some("Damage by unit kind")
+        Some("Damage dealt by unit kind")
     );
 }
 
@@ -1074,8 +1074,15 @@ fn r11_8_b_the_arrow_keys_reach_every_round_and_player() {
     crate::base::focus::set_keyboard_in_use(&harness.ctx, true);
     harness.run_ok();
     let is_caption = |label: &str| label.starts_with("Round ") && label.contains(": ");
+    let first_caption = |chart: &str| {
+        if chart == "Spending" {
+            "Round 1 · "
+        } else {
+            "Round 1: "
+        }
+    };
     let rounds_shown = all_statistics.len();
-    for chart in ["Army value", "Tech share", "Damage by unit kind"] {
+    for chart in ["Army value", "Spending", "Damage dealt by unit kind"] {
         tab_to(&mut harness, chart);
         harness.run_ok();
         let captions =
@@ -1083,7 +1090,7 @@ fn r11_8_b_the_arrow_keys_reach_every_round_and_player() {
                 .unwrap_or_else(|problem| panic!("{chart}: {problem}"));
         assert_eq!(captions.len(), rounds_shown, "{chart}: {captions:?}");
         assert!(
-            captions[0].starts_with("Round 1: "),
+            captions[0].starts_with(first_caption(chart)),
             "{chart}: {captions:?}"
         );
         assert_eq!(focused_label(&harness).as_deref(), Some(chart));
@@ -1095,7 +1102,7 @@ fn r11_8_b_the_arrow_keys_reach_every_round_and_player() {
     );
 }
 
-/// UI11: the chooser of "Damage by unit kind" starts on the local player and
+/// UI11: the chooser of "Damage dealt by unit kind" starts on the local player and
 /// the arrow keys choose another.
 #[test]
 fn ui11_the_chooser_starts_on_the_local_player() {
@@ -1108,9 +1115,11 @@ fn ui11_the_chooser_starts_on_the_local_player() {
     in_match(&mut view).local_slot = Slot(1);
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert!(shows(&harness, "Kestrel wins the match"));
-    tab_to(&mut harness, "Damage by unit kind");
+    tab_to(&mut harness, "Damage dealt by unit kind");
     harness.run_ok();
     assert!(shows(&harness, "Round 1: Striker 0 · Artillery 900"));
+    // Back over the measure switch to the player buttons.
+    press(&mut harness, Modifiers::SHIFT, Key::Tab);
     press(&mut harness, Modifiers::SHIFT, Key::Tab);
     harness.run_ok();
     assert_eq!(focused_label(&harness).as_deref(), Some("Halcyon"));
@@ -1118,10 +1127,11 @@ fn ui11_the_chooser_starts_on_the_local_player() {
     harness.run_ok();
     assert_eq!(focused_label(&harness).as_deref(), Some("Kestrel"));
     press(&mut harness, Modifiers::NONE, Key::Tab);
+    press(&mut harness, Modifiers::NONE, Key::Tab);
     harness.run_ok();
     assert_eq!(
         focused_label(&harness).as_deref(),
-        Some("Damage by unit kind")
+        Some("Damage dealt by unit kind")
     );
     assert!(shows(&harness, "Round 1: Striker 1,200 · Sentinel 450"));
 }

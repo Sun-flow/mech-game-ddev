@@ -13,6 +13,7 @@ use session::view::{PlayMode, SyncLine};
 use sim::data::UnitKind;
 use sim::{BattleState, Fx, LpLoss, PackId, RoundOutcome, RoundResult, Slot, TeamId};
 
+use super::measure::Measure;
 use super::*;
 use crate::base::access::harness::{
     Fixture, LargerMatch, SampleMatch, arrow_walk_showing, check_screen, click, commands, press,
@@ -22,6 +23,8 @@ use crate::base::access::harness::{
     with_debug_tools,
 };
 use crate::screens::battle::tests::{fixture, sample_battle};
+
+mod statistics;
 
 // ---------------------------------------------------------------------------
 // A round to show: the mockup's round 3, Halcyon wins, Kestrel loses 730.
@@ -100,6 +103,8 @@ fn row(owner: u8, kind: UnitKind, packs: &[(u32, i32)]) -> DamageRow {
             .map(|(pack, damage)| PackDamage {
                 pack: PackId(*pack),
                 damage_dealt: raw(*damage),
+                damage_soaked: 0,
+                kills: 0,
             })
             .collect(),
     }
@@ -132,6 +137,7 @@ fn result_phase<'a>(
         points: None,
         confirmation,
         damage,
+        spent: &[],
         clock,
     })
 }
@@ -148,13 +154,13 @@ const RUNNING: ResultClock = ResultClock::Running { left_ms: 2_100 };
 #[test]
 fn ui10_bars_and_segments() {
     let rows = damage_rows();
-    let fractions = bar_fractions(&rows);
+    let fractions = bar_fractions(&rows, Measure::Dealt);
     assert_eq!(fractions[0], 1.0);
     assert!((fractions[1] - 3120.0 / 5850.0).abs() < 1e-6);
     assert!((fractions[2] - 2460.0 / 5850.0).abs() < 1e-6);
     // Two packs of 1,200 and 1,920 in a bar 102 points long: 100 points
     // shared, 2 for the gap.
-    let parts = segments(&rows[1], 102.0);
+    let parts = segments(&rows[1], 102.0, Measure::Dealt);
     assert_eq!(parts.len(), 2);
     assert!((parts[0].0 - 0.0).abs() < 1e-4);
     assert!((parts[0].1 - 100.0 * 1200.0 / 3120.0).abs() < 1e-3);
@@ -162,10 +168,16 @@ fn ui10_bars_and_segments() {
     assert!((parts[1].1 - 100.0 * 1920.0 / 3120.0).abs() < 1e-3);
     // A row that dealt nothing has a bar of no length.
     let nothing = row(1, UnitKind::Shield, &[(3, 0)]);
-    assert_eq!(bar_fractions(&[rows[0].clone(), nothing.clone()])[1], 0.0);
-    assert_eq!(segments(&nothing, 0.0), [(0.0, 0.0)]);
-    assert_eq!(pack_words(&rows[1], 1).as_deref(), Some("Pack 2: 1,920"));
-    assert_eq!(pack_words(&rows[1], 2), None);
+    assert_eq!(
+        bar_fractions(&[rows[0].clone(), nothing.clone()], Measure::Dealt)[1],
+        0.0
+    );
+    assert_eq!(segments(&nothing, 0.0, Measure::Dealt), [(0.0, 0.0)]);
+    assert_eq!(
+        pack_words(&rows[1], 1, Measure::Dealt).as_deref(),
+        Some("Pack 2: 1,920")
+    );
+    assert_eq!(pack_words(&rows[1], 2, Measure::Dealt), None);
 }
 
 /// Section 10.7: each player's line in every state of the status line,
@@ -488,7 +500,7 @@ fn section_10_7_a_verified_round() {
         "1,872",
         "survivors worth 730",
         "-0",
-        "Damage this round",
+        "Damage dealt this round",
         "Continue",
         "Next round in 0:03",
         "Round 3",
@@ -502,7 +514,10 @@ fn section_10_7_a_verified_round() {
     assert_eq!(focused_label(&harness).as_deref(), Some("Continue"));
     let arena = harness.state().state.arena_view;
     assert_eq!((arena.y, arena.height), (48.0, 664.0), "below the top bar");
-    assert_eq!(stops(&mut harness), ["Continue", "Damage this round"]);
+    assert_eq!(
+        stops(&mut harness),
+        ["Continue", "Dealt", "Damage dealt this round"]
+    );
 }
 
 /// Section 10.7 and R7.22, "Checking", with the debug tools on: the LP
@@ -535,7 +550,7 @@ fn r7_22_checking() {
     ));
     assert_eq!(
         stops(&mut harness),
-        ["Damage this round"],
+        ["Dealt", "Damage dealt this round"],
         "Continue is disabled"
     );
     click(&mut harness, "Continue");
@@ -567,13 +582,18 @@ fn q203_checking_without_the_debug_tools() {
     let mut harness = driven_harness(&view, fixture(), show);
     assert!(!shows(&harness, "Checking with the other player..."));
     assert!(!shows_part(&harness, "pending"));
-    for label in ["-730", "1,872", "survivors worth 730", "Damage this round"] {
+    for label in [
+        "-730",
+        "1,872",
+        "survivors worth 730",
+        "Damage dealt this round",
+    ] {
         assert!(shows(&harness, label), "no `{label}`");
     }
     assert!(!shows_part(&harness, "Next round in"));
     assert_eq!(
         stops(&mut harness),
-        ["Damage this round"],
+        ["Dealt", "Damage dealt this round"],
         "Continue is disabled"
     );
     click(&mut harness, "Continue");
@@ -616,7 +636,7 @@ fn r7_12_not_verified() {
         assert!(shows(&harness, "Round not counted"));
         assert!(!shows(&harness, "Halcyon wins the round"));
         assert_eq!(harness.query_all_by_label("no change").count(), 2);
-        assert!(!shows(&harness, "Damage this round"));
+        assert!(!shows(&harness, "Damage dealt this round"));
     }
 }
 
@@ -653,7 +673,7 @@ fn q203_not_verified_without_the_debug_tools() {
         assert!(!shows_part(&harness, "report"));
         assert!(shows(&harness, "Round not counted"));
         assert_eq!(harness.query_all_by_label("no change").count(), 2);
-        assert!(!shows(&harness, "Damage this round"));
+        assert!(!shows(&harness, "Damage dealt this round"));
     }
 }
 
@@ -683,7 +703,7 @@ fn r7_13_not_confirmed() {
     ));
     assert!(shows(&harness, "Halcyon wins the round"));
     assert_eq!(harness.query_all_by_label("no change").count(), 2);
-    assert!(!shows(&harness, "Damage this round"));
+    assert!(!shows(&harness, "Damage dealt this round"));
 }
 
 /// Sections 10.7 and 10.1 (Q203), "Not confirmed" without the debug tools:
@@ -870,10 +890,12 @@ fn ui10_the_chart_by_keyboard() {
         OnlineView::default(),
     );
     let mut harness = driven_harness(&view, fixture(), show);
+    // Past the measure switch, which stands before the chart (R18.14).
+    press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(
         focused_label(&harness).as_deref(),
-        Some("Damage this round")
+        Some("Damage dealt this round")
     );
     assert!(shows(&harness, "Pack 1: 5,850"));
     press(&mut harness, Modifiers::NONE, Key::ArrowDown);
@@ -889,7 +911,7 @@ fn ui10_the_chart_by_keyboard() {
     assert!(shows(&harness, "Pack 1: 5,850"));
     assert_eq!(
         focused_label(&harness).as_deref(),
-        Some("Damage this round"),
+        Some("Damage dealt this round"),
         "the keys stay inside"
     );
     assert!(commands(&harness).is_empty());
@@ -917,10 +939,12 @@ fn r11_8_b_the_arrow_keys_reach_every_row_and_segment() {
         OnlineView::default(),
     );
     let mut harness = driven_harness(&view, fixture(), show);
+    // Past the measure switch, which stands before the chart (R18.14).
+    press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(
         focused_label(&harness).as_deref(),
-        Some("Damage this round")
+        Some("Damage dealt this round")
     );
     let is_caption = |label: &str| label.starts_with("Pack ");
     assert_eq!(
@@ -936,7 +960,7 @@ fn r11_8_b_the_arrow_keys_reach_every_row_and_segment() {
     );
     assert_eq!(
         focused_label(&harness).as_deref(),
-        Some("Damage this round")
+        Some("Damage dealt this round")
     );
 }
 
@@ -969,6 +993,8 @@ fn ui10_eight_rows_show_and_the_list_scrolls() {
         OnlineView::default(),
     );
     let mut harness = driven_harness(&view, fixture(), show);
+    // Past the measure switch, which stands before the chart (R18.14).
+    press(&mut harness, Modifiers::NONE, Key::Tab);
     press(&mut harness, Modifiers::NONE, Key::Tab);
     for _ in 0..9 {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
@@ -1042,6 +1068,7 @@ fn free_for_all_phase<'a>(
         points: Some(points),
         confirmation,
         damage: None,
+        spent: &[],
         clock: RUNNING,
     })
 }
@@ -1270,6 +1297,7 @@ fn round_robin_phase<'a>(
         points: None,
         confirmation,
         damage: own.damage.as_deref(),
+        spent: &[],
         clock: RUNNING,
     })
 }
@@ -1300,7 +1328,7 @@ fn section_16_8_round_robin_blocks() {
         "2,365",
         "-520",
         "805",
-        "Damage this round",
+        "Damage dealt this round",
         "Board 2, the board in view",
         "2 Kestrel v Halcyon",
     ] {
@@ -1317,7 +1345,7 @@ fn section_16_8_round_robin_blocks() {
     );
     let column = harness.get_by_label("Board 2 · yours").rect();
     let chart = harness
-        .query_all_by_label("Damage this round")
+        .query_all_by_label("Damage dealt this round")
         .map(|node| node.rect().left())
         .fold(f32::MAX, f32::min);
     assert!(chart > column.right(), "the chart beside the column");
@@ -1332,7 +1360,8 @@ fn section_16_8_round_robin_blocks() {
     let stops = stops(&mut harness);
     for stop in [
         "Continue",
-        "Damage this round",
+        "Dealt",
+        "Damage dealt this round",
         "1 Osprey v Bastion",
         "Standings",
     ] {
