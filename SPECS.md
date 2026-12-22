@@ -1302,7 +1302,8 @@ Geometry follows section 6.2 exactly.
          The rolls are made in that order, after the Evasion roll where there was one, and for each unit a passing shot hits; a unit that dodged, or that the hit killed, felled (R21.6) or made intangible (R21.4), gets no roll.
          Then Toxic Skin's roll, if the unit hit is a Bruiser whose owner has it (R21.9 in section 8.5).
          Then what the attacker's variant card gives the unit hit (R20.26 to R20.30).
-         If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order; splash applies neither poison nor burn and makes no roll.
+         If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order; splash makes no roll, so it applies neither Toxin nor Incendiary Rounds.
+         A pulse of Toxic Pulse poisons those units too (R20.29); then such a pulse, and a shell of Incendiary Shells, leaves its ground at c (R20.29, R20.30).
          The unit that was hit is damaged once, not again by the splash.
          Then, if `pierce_left` is above 0 it decreases by 1, `damage` becomes `damage` x 7/10 (R6.10), and the projectile continues; otherwise the projectile is removed (A147).
          A dodge is not a hit: it uses no `pierce_left` and leaves `damage` as it is.
@@ -1310,7 +1311,7 @@ Geometry follows section 6.2 exactly.
        - **Intangible units (R21.1).** No splash, burst, delayed blast, Flak Burst (R8.7), melee splash (R8.11) or Death Throes (R8.10) reaches an intangible unit: "every living enemy within" a radius leaves it out, in every rule.
     4. **Move on.** If it still exists: `pos` = b and `travel_left` decreases by m.
        If `travel_left` is now 0 or less, its flight is over.
-       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll, no poison and no burn.
+       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll, no Toxin and no Incendiary Rounds; Toxic Pulse and Incendiary Shells act as at a hit, with their ground at b.
        Then the projectile is removed.
        A shot without splash that hits nothing does nothing.
        A projectile stopped by a wall (1) or absorbed by a barrier (2) does not burst.
