@@ -35,8 +35,8 @@ pub struct RoundPlan {
     /// for one; [`RoundPlan::NO_PACK`] otherwise.
     pub card_pack: UnitId,
     /// R20.8: the packs that arrive without a purchase this round
-    /// (R20.14).
-    pub drops: Vec<PlannedPack>,
+    /// (R20.14), each with its level.
+    pub drops: Vec<PlannedDrop>,
     /// R20.8: the packs of earlier rounds moved this round (R20.23).
     pub moves: Vec<PlannedMove>,
     /// R20.8: the packs of earlier rounds sold this round (R20.24), each
@@ -136,6 +136,16 @@ impl PlannedPack {
     pub fn placed(&self, kind: UnitKind, round: u32) -> PlacedPack {
         PlacedPack::new(kind, self.centre, self.rotated, self.first_unit_id, round)
     }
+}
+
+/// One drop of a round plan (R20.8, R20.14): a pack that arrives without a
+/// purchase, "followed by its `level`, so that every drop is told apart".
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PlannedDrop {
+    /// The pack: its kind, where it stands and the ID of its first unit.
+    pub pack: PlannedPack,
+    /// The level it arrives at, 1 or more when valid.
+    pub level: u8,
 }
 
 /// One tech purchase of a round plan (R8.21).

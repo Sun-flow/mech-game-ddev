@@ -12,8 +12,8 @@ use crate::data::{
 use crate::num::{Rng, Slot, UnitId, Vec2};
 use crate::rules::match_state::test_support::{placed_pack, plan, planned_pack};
 use crate::rules::{
-    MatchRules, MatchState, PlanError, PlanFault, PlannedBeacon, PlannedMove, RoundPlan,
-    apply_plan, begin_round, new_match, new_match_with, validate_plan,
+    MatchRules, MatchState, PlanError, PlanFault, PlannedBeacon, PlannedDrop, PlannedMove,
+    RoundPlan, apply_plan, begin_round, new_match, new_match_with, validate_plan,
 };
 use crate::testing::point;
 
@@ -1101,7 +1101,10 @@ fn r20_3_gold_aside_every_card_of_an_offer_can_be_taken_until_a_player_holds_it(
 
 #[test]
 fn r8_22_a_plan_that_fills_drops_moves_sells_or_beacon_is_rejected_with_its_reason() {
-    let pack = planned_pack(UnitKind::Sniper, 0, 22, point(300, 300));
+    let dropped = PlannedDrop {
+        pack: planned_pack(UnitKind::Sniper, 0, 22, point(300, 300)),
+        level: 1,
+    };
     let moved = PlannedMove {
         first_unit_id: UnitId(1),
         centre: point(400, 500),
@@ -1112,7 +1115,7 @@ fn r8_22_a_plan_that_fills_drops_moves_sells_or_beacon_is_rejected_with_its_reas
         bend: point(600, 480),
         end: point(800, 300),
     };
-    type Entries = (crate::rules::PlannedPack, PlannedMove, PlannedBeacon);
+    type Entries = (PlannedDrop, PlannedMove, PlannedBeacon);
     type Fill = fn(&mut RoundPlan, &Entries);
     let fill: [(Fill, PlanFault); 4] = [
         (|plan, entries| plan.drops.push(entries.0), PlanFault::Drop),
@@ -1123,7 +1126,7 @@ fn r8_22_a_plan_that_fills_drops_moves_sells_or_beacon_is_rejected_with_its_reas
             PlanFault::Beacon,
         ),
     ];
-    let entries = (pack, moved, beacon);
+    let entries = (dropped, moved, beacon);
     // With an offer, with none, and with a card that will give such a
     // thing once its package is built.
     let with_card = with_offer(
@@ -1166,7 +1169,7 @@ fn r8_22_a_plan_that_fills_drops_moves_sells_or_beacon_is_rejected_with_its_reas
         rejected(PlanFault::Move)
     );
     all.moves.clear();
-    all.packs = vec![pack; 4];
+    all.packs = vec![dropped.pack; 4];
     assert_eq!(
         validate_plan(&with_card, Slot(0), &all),
         rejected(PlanFault::PackCount)

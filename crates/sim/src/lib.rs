@@ -88,6 +88,7 @@ pub use rules::PlacedPack;
 pub use rules::PlacementFault;
 pub use rules::PlanFault;
 pub use rules::PlannedBeacon;
+pub use rules::PlannedDrop;
 pub use rules::PlannedMove;
 pub use rules::PlannedPack;
 pub use rules::PlannedTech;

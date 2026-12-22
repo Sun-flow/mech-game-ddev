@@ -23,9 +23,9 @@ use protocol::plan::{decode_round_plan, encode_round_plan};
 use sim::data::{layout, pack, rule_constants, techs_for};
 use sim::rules::{MatchRules, new_match_with, validate_plan};
 use sim::{
-    Card, Fx, LayoutId, Offer, OfferedCard, PlacedPack, PlanFault, PlannedBeacon, PlannedMove,
-    PlannedPack, PlannedTech, RoundPlan, Slot, Tech, TechFault, UnitId, UnitKind, Vec2,
-    WallLayoutId,
+    Card, Fx, LayoutId, Offer, OfferedCard, PlacedPack, PlanFault, PlannedBeacon, PlannedDrop,
+    PlannedMove, PlannedPack, PlannedTech, RoundPlan, Slot, Tech, TechFault, UnitId, UnitKind,
+    Vec2, WallLayoutId,
 };
 
 /// Section 9.3, budget 9: "a round plan that buys no pack level is under
@@ -33,9 +33,9 @@ use sim::{
 const PLAN_LIMIT: usize = 700;
 
 /// Section 9.3, budget 9: "the fields of R20.8 add 7 bytes for the card and
-/// its choices, 1 + 3 x 16 for three drops, 1 + 3 x 15 for three moves,
-/// 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 146 in all".
-const CARD_FIELDS: usize = 7 + (1 + 3 * 16) + (1 + 3 * 15) + (1 + 3 * 4) + (1 + 30);
+/// its choices, 1 + 3 x 17 for three drops, 1 + 3 x 15 for three moves,
+/// 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 149 in all".
+const CARD_FIELDS: usize = 7 + (1 + 3 * 17) + (1 + 3 * 15) + (1 + 3 * 4) + (1 + 30);
 
 /// R6.19: the highest counter a unit of a bought pack may have.
 const LAST_COUNTER: u32 = 0x7F_FFFF;
@@ -143,19 +143,22 @@ const FAR: Vec2 = Vec2 {
 const LAST_ID: UnitId = UnitId((7 << 24) | LAST_COUNTER);
 
 /// Section 9.3, budget 9 (R20.8): the fields the cards add to a plan are at
-/// most 146 bytes with three drops, three moves, three sells and a beacon,
+/// most 149 bytes with three drops, three moves, three sells and a beacon,
 /// and an empty plan is 11 bytes.
 #[test]
-fn budget_9_the_card_fields_of_a_plan_add_at_most_146_bytes() {
-    assert_eq!(CARD_FIELDS, 146);
+fn budget_9_the_card_fields_of_a_plan_add_at_most_149_bytes() {
+    assert_eq!(CARD_FIELDS, 149);
     let empty = encode_round_plan(&RoundPlan::default());
     assert_eq!(empty.len(), 11);
 
-    let drop = PlannedPack {
-        kind: 255,
-        centre: FAR,
-        rotated: true,
-        first_unit_id: LAST_ID,
+    let drop = PlannedDrop {
+        pack: PlannedPack {
+            kind: 255,
+            centre: FAR,
+            rotated: true,
+            first_unit_id: LAST_ID,
+        },
+        level: 255,
     };
     let moved = PlannedMove {
         first_unit_id: LAST_ID,
@@ -255,7 +258,7 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_700_bytes() {
     // largest plan is built, accepted and encoded as well. No plan of five
     // packs and 205 techs is longer than 5 x 16 + 205 x 2 + 4 = 494 bytes,
     // the three counts and the count of its `levels` included, before the
-    // fields of R20.8, whose 146 bytes make it at most 640.
+    // fields of R20.8, whose 149 bytes make it at most 643.
     let (state, slot, five) = largest_plan(5);
     assert_eq!((five.packs.len(), five.techs.len()), (5, 205));
     assert!(
@@ -281,7 +284,7 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_700_bytes() {
     let without_card_fields = 1 + 5 * (1 + 5 + 5 + 1 + 4) + 2 + five.techs.len() * 2 + 1;
     assert_eq!(without_card_fields, 494);
     let with_five_packs = without_card_fields + CARD_FIELDS;
-    assert_eq!(with_five_packs, 640);
+    assert_eq!(with_five_packs, 643);
     assert!(five_bytes.len() <= with_five_packs);
     // This one is 500 bytes: 489 for its packs and techs, and 11 for the
     // card, its pack's ID and the four empty lists; two packs of 15 bytes

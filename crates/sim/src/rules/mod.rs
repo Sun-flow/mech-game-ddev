@@ -59,6 +59,7 @@ pub use plan::PlacementFault;
 pub(crate) use plan::PlanError;
 pub use plan::PlanFault;
 pub use plan::PlannedBeacon;
+pub use plan::PlannedDrop;
 pub use plan::PlannedMove;
 pub use plan::PlannedPack;
 pub use plan::PlannedTech;
