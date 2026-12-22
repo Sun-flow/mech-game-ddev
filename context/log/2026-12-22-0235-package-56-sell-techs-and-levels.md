@@ -1,7 +1,7 @@
 # Package 56: selling a tech and taking back a level bought in this build phase
 
 - Date and who: 2026-12-22, an agent session for treemom; the code written by an agent at medium effort and read by a second, lower-tier model
-- PR and branch: the pull request of `claude/project-thread-e1o7zq`
+- PR and branch: [pull request 179](https://github.com/Sun-flow/mech-game-ddev/pull/179), `claude/project-thread-e1o7zq`
 - Input: `SPECS.md` section 18.4 and the row of package 56 in section 18.13 (A195, Q428), after treemom's "begin implementation" in the project thread on 2026-12-22.
 - Changed:
   - `SPECS.md`, in commits before the code: R18.4 and R18.5 moved into R8.25; the controls, the dot, the card's line and Level up's line into section 10.5; the right click and `build.sell` into sections 11 and 12.10; the readings of `context/open-questions/P56.md` beside them.
