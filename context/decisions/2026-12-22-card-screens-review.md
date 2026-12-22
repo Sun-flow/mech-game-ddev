@@ -1,0 +1,53 @@
+---
+title: treemom's review of the card screens
+topic: decision
+sources:
+  - treemom, answers on an approval page with pictures, 2026-12-22 07:31 to 07:43 UTC: P71.1 to P71.6 and the images, five with her own words
+updated: 2026-12-22
+status: stable
+---
+
+# treemom's review of the card screens
+
+## Summary
+
+treemom reviewed the package 71 mockups of the screens of `SPECS.md` 20.10 (A214, A215). She approved the screens as drawn, with additions of her own to four of them. She kept the offer at the top of the field in every mode, chose category icons over letters for held cards, and wants a skip's gold to show only once Skip is clicked.
+
+## Her choices
+
+| Question | Proposed | Her choice |
+| --- | --- | --- |
+| P71.1 Place of the offer | The foot of the field, the top in a free-for-all | "Always at the top" |
+| P71.2 Held cards' tiles | Two letters | "An icon of its category" |
+| P71.3 A skip's 50 gold | Counted from the start of the round | "Only when you click Skip" |
+| P71.4 More cards than fit | The newest eight and a count | as proposed |
+| P71.5 Standings on Build | Stay folded | as proposed, with her note below |
+| P71.6 A key for Sell | X | as proposed |
+| Choices of a kind, a tech or a pack | Approve | as proposed |
+| Drops, Refund and Sell | Approve | as proposed, with her note below |
+| Selling and moving an older pack | Approve | as proposed |
+| Drawing a beacon | Approve | as proposed, with her note below |
+| Round result and Game over | Approve | her own answer, below |
+| The lobby setting | Approve | as proposed, with her note below |
+| The guide's Cards page | Approve | as proposed |
+| Card looks, battle marks, button states | Approve | as proposed |
+
+## Her notes, word for word
+
+- On the standings: "I'd like to be able to hover over an icon for each player indicating "reinforcements" that, when hovered, will show a list of the reinforcements and their descriptions."
+- On Refund and Sell: "sell should have a button on the battlefield window (HUD style) that, when clicked, allows you to select a unit to sell by clicking on it. When you click the sell button, unit values should show up above packs"
+- On the beacon: "show a transparent width indicator around the line the radius of the beacon, to show where units will actually travel"
+- On the Round result and Game over: "call them "Reinforcements""
+- On the lobby: "this is where rules could go later. lightly related, for any of these options that have 3+ options that are not linear / numerical in relationship, clicking on the setting bar should open up a dropdown with the available options (so you can see them all rather than having to scroll through them)"
+
+## What it changes
+
+- `SPECS.md` 10.3 (the lists of Mode and Terrain walls), R20.8 and 20.10.
+- P71.1 to P71.6 are answered in [questions-answered/](../questions-answered/README.md).
+- The images in `design/mockups/` are redrawn to her answers, and the ones of the looks she did not choose are removed.
+- Readings, marked for her:
+  - Locking in without clicking anything is still a skip and still pays its 50 gold; only the Gold shown while planning waits for the click.
+  - The value above a pack is the gold a sell returns. The info box keeps its Sell button.
+  - The icon for each player is for matches of more than two, since a duel's top bar already shows every tile; it stands beside each name.
+  - "Reinforcements" is the word of the statistics; the guide's page stays "Cards", as she approved it.
+  - The settings that open a list are Mode and Terrain walls. The others have two values or are steps of one quantity, an AI's level included.

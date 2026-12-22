@@ -146,7 +146,7 @@ Drawn here and not in the spec, each for treemom to confirm:
 - The guide's header becomes two buttons, "Units" and "Cards", and the list of categories counts the cards of each.
 - "From cards and skips: +N", for the round on the Round result (left out at 0) and for the match on Game over.
 
-Six points among these are questions for treemom: [P71.1 to P71.6](../../open-questions/P71.md).
+treemom reviewed them on 2026-12-22 ([decision note](../../decisions/2026-12-22-card-screens-review.md)).
 
 Made by `make_mockups_20.py`, which reuses `mocklib.py`; its contrast check, of what is drawn over the pictures, is written to [contrast-20.md](contrast-20.md), and every pair passes.
 Run `python3 context/design/mockups/make_mockups_20.py`, then `node context/design/mockups/render_png.js 20-`.
