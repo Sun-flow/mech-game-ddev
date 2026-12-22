@@ -143,7 +143,7 @@ impl PlannedPack {
 pub struct PlannedTech {
     /// The number of the kind it is bought for, 0 to 14 when valid.
     pub kind: u8,
-    /// The tech's number from section 12.3, 1 to 39 when valid.
+    /// The tech's number from section 12.3, 1 to 40 when valid.
     pub tech: u8,
 }
 
@@ -1623,9 +1623,9 @@ mod tests {
     }
 
     #[test]
-    fn r8_22_step_4_a_tech_number_must_be_one_of_the_39() {
+    fn r8_22_step_4_a_tech_number_must_be_one_of_the_40() {
         let state = duel_with_strikers(1_000);
-        for number in [0, 40, 255] {
+        for number in [0, 41, 255] {
             let unknown = PlannedTech {
                 kind: UnitKind::Striker as u8,
                 tech: number,
@@ -1648,6 +1648,20 @@ mod tests {
         let on_strikers = planned_tech(UnitKind::Striker, Tech::Aftershock);
         assert_eq!(
             validate_plan(&state, Slot(0), &plan(&[], &[on_strikers])),
+            rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
+        );
+        // Tech 40, Chaff Bay, the last, is for Sentinels (A194) and for no
+        // other kind.
+        let sentinels = planned_pack(UnitKind::Sentinel, 0, 4, point(100, 100));
+        let bay = planned_tech(UnitKind::Sentinel, Tech::ChaffBay);
+        assert_eq!(bay.tech, 40);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[sentinels], &[bay])),
+            Ok(600)
+        );
+        let bay_on_strikers = planned_tech(UnitKind::Striker, Tech::ChaffBay);
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[bay_on_strikers])),
             rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
         );
         // Tech 33, Toxin, is for Rangers and tech 34, Incendiary Rounds, for

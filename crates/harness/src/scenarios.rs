@@ -323,9 +323,9 @@ fn rr8_1() -> Option<Vec<Scenario>> {
 ///
 /// The rest is the build's choice. The `duel` layout without walls; each
 /// side has 4 packs of Sentinels, 5 of Chaff, 4 of Skirmishers, 4 of
-/// Seeders, 3 of Rangers, 3 of Echoes and one Sniper, 3,800 gold, and
-/// one level (200 gold): slot 0's first pack of Rangers and slot 1's first
-/// pack of Echoes are at level 2. The packs stand rotated in the columns
+/// Seeders, 3 of Rangers, 3 of Echo (one unit each) and one Sniper, 3,800
+/// gold, and one level (200 gold): slot 0's first pack of Rangers and slot
+/// 1's first Echo pack are at level 2. The packs stand rotated in the columns
 /// of [`THIRD_1_COLUMNS`], slot 1 the mirror image of slot 0, and are
 /// placed as a scenario's are, without the checks of placement (section
 /// 9.3). Both players own the techs of [`THIRD_1_TECHS`], without gold.

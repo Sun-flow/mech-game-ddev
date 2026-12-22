@@ -26,7 +26,8 @@ use crate::view::{DamageRow, PackDamage, PlayerRoundStatistics, RoundSpending, R
 ///
 /// A pack was fielded when the battle holds a unit of it. A unit's damage
 /// counts towards its `pack_id`, which for a spawned unit is "the pack of
-/// the Chaff that spawned" it (section 8.8).
+/// the Chaff that spawned" it (Scavenge) or "of the Sentinel that left" it
+/// (Chaff Bay; section 8.8).
 pub fn damage_rows(state: &MatchState, battle: &BattleState) -> Vec<DamageRow> {
     let mut rows: Vec<DamageRow> = Vec::new();
     for player in &state.players {

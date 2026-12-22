@@ -1,6 +1,7 @@
 //! Budget 9 of SPECS.md section 9.3: "Any single message: 64 KiB (R7.2) ...
-//! the decoder's limit; a round plan is under 700 bytes at 3 packs a round,
-//! plus 16 for each further pack or drop and 5 for each level bought".
+//! the decoder's limit; a round plan that buys no pack level is under 700
+//! bytes with the five packs a host can allow and three drops, plus 16 for
+//! each further pack or drop and 5 for each level bought".
 //!
 //! The largest round plan the rules allow is built here from the data
 //! tables, accepted by the plan validation of R8.22, and encoded as section
@@ -20,15 +21,15 @@ use protocol::envelope::MAX_MESSAGE_LEN;
 use protocol::message::{Message, PhaseKind, Reveal, encode_message};
 use protocol::plan::{decode_round_plan, encode_round_plan};
 use sim::data::{layout, pack, rule_constants, techs_for};
-use sim::rules::{new_match, validate_plan};
+use sim::rules::{MatchRules, new_match_with, validate_plan};
 use sim::{
     Card, Fx, LayoutId, Offer, OfferedCard, PlacedPack, PlanFault, PlannedBeacon, PlannedMove,
     PlannedPack, PlannedTech, RoundPlan, Slot, Tech, TechFault, UnitId, UnitKind, Vec2,
     WallLayoutId,
 };
 
-/// Section 9.3, budget 9: "a round plan is under 700 bytes at 3 packs a
-/// round".
+/// Section 9.3, budget 9: "a round plan that buys no pack level is under
+/// 700 bytes with the five packs a host can allow and three drops".
 const PLAN_LIMIT: usize = 700;
 
 /// Section 9.3, budget 9: "the fields of R20.8 add 7 bytes for the card and
@@ -46,7 +47,7 @@ fn every_level_of_every_tech_of_every_kind() -> Vec<PlannedTech> {
     let mut all = Vec::new();
     for kind in UnitKind::ALL {
         for number in 1..=u8::try_from(Tech::COUNT).unwrap() {
-            let tech = Tech::from_number(number).expect("techs are numbered 1 to 39");
+            let tech = Tech::from_number(number).expect("techs are numbered 1 to 40");
             if techs_for(kind).contains(&tech) {
                 for _ in 0..tech.levels() {
                     all.push(PlannedTech {
@@ -61,23 +62,27 @@ fn every_level_of_every_tech_of_every_kind() -> Vec<PlannedTech> {
 }
 
 /// The largest plan the rules allow, for the player of slot 1 of a duel, and
-/// the match state that accepts it: as many packs as a round allows, in the
+/// the match state that accepts it: as many packs as a round allows when the
+/// host allows `packs_per_round` (section 4.4: 3 to start, 5 at most), in the
 /// corner of the arena furthest from its origin, with the highest unit IDs
 /// there are; every level of every tech of every kind; and a card that
 /// asks for a pack (Drill, the only card of the offer), whose ID is as long
 /// as the others. The player has saved the gold for it.
-fn largest_plan() -> (sim::MatchState, Slot, RoundPlan) {
+fn largest_plan(packs_per_round: u32) -> (sim::MatchState, Slot, RoundPlan) {
     let slot = Slot(1);
     let kind = UnitKind::Chaff;
     let row = pack(kind);
-    let packs_per_round = rule_constants().packs_per_round;
     let zone = layout(LayoutId::Duel).seats[1].deploy_zone;
     let first_counter = LAST_COUNTER + 1 - packs_per_round * row.size;
     // The pack of an earlier round the card names, in the zone's near
     // corner.
     let drilled = UnitId((u32::from(slot.0) << 24) | (first_counter - row.size));
 
-    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let rules = MatchRules {
+        packs_per_round,
+        ..MatchRules::standard()
+    };
+    let mut state = new_match_with(LayoutId::Duel, WallLayoutId::NONE, rules);
     state.round = 2;
     state.offer = Some(Offer {
         cards: vec![OfferedCard {
@@ -181,7 +186,7 @@ fn budget_9_the_card_fields_of_a_plan_add_at_most_146_bytes() {
 
 #[test]
 fn budget_9_the_largest_round_plan_the_rules_allow_is_under_700_bytes() {
-    let (state, slot, plan) = largest_plan();
+    let (state, slot, plan) = largest_plan(rule_constants().packs_per_round);
     assert_eq!(plan.packs.len(), 3, "R8.20: at most 3 packs per round");
     assert!(
         validate_plan(&state, slot, &plan).is_ok(),
@@ -189,8 +194,10 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_700_bytes() {
         validate_plan(&state, slot, &plan)
     );
 
-    // 84 pairs of a kind and a tech, 55 of them with three levels.
-    assert_eq!(plan.techs.len(), 84 + 2 * 55);
+    // 85 pairs of a kind and a tech, 55 of them with three levels: the 195
+    // purchases of section 9.3.
+    assert_eq!(plan.techs.len(), 85 + 2 * 55);
+    assert_eq!(plan.techs.len(), 195);
 
     // Nothing can be added to it: a fourth pack and one more level of a tech
     // are both refused, and the plan already holds every level of every tech
@@ -243,6 +250,46 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_700_bytes() {
         plan.packs.len(),
         plan.techs.len()
     );
+
+    // Section 9.3: with the five packs a host can allow (section 4.4), the
+    // largest plan is built, accepted and encoded as well. No plan of five
+    // packs and 195 techs is longer than 5 x 16 + 195 x 2 + 4 = 474 bytes,
+    // the three counts and the count of its `levels` included, before the
+    // fields of R20.8, whose 146 bytes make it at most 620.
+    let (state, slot, five) = largest_plan(5);
+    assert_eq!((five.packs.len(), five.techs.len()), (5, 195));
+    assert!(
+        validate_plan(&state, slot, &five).is_ok(),
+        "the plan of five packs is legal: {:?}",
+        validate_plan(&state, slot, &five)
+    );
+    let mut sixth_pack = five.clone();
+    let mut sixth = five.packs[4];
+    sixth.centre.y -= Fx::from_int(200);
+    sixth.first_unit_id = UnitId(1 << 24 | 1);
+    sixth_pack.packs.insert(0, sixth);
+    assert_eq!(
+        validate_plan(&state, slot, &sixth_pack).map_err(|error| error.fault),
+        Err(PlanFault::PackCount)
+    );
+    let five_bytes = encode_round_plan(&five);
+    assert_eq!(decode_round_plan(&five_bytes), Ok(five.clone()));
+    println!(
+        "budget 9: the largest legal round plan with five packs allowed is {} bytes",
+        five_bytes.len()
+    );
+    let without_card_fields = 1 + 5 * (1 + 5 + 5 + 1 + 4) + 2 + five.techs.len() * 2 + 1;
+    assert_eq!(without_card_fields, 474);
+    let with_five_packs = without_card_fields + CARD_FIELDS;
+    assert_eq!(with_five_packs, 620);
+    assert!(five_bytes.len() <= with_five_packs);
+    // This one is 480 bytes: 469 for its packs and techs, and 11 for the
+    // card, its pack's ID and the four empty lists; two packs of 15 bytes
+    // more than the plan of three above.
+    assert_eq!(five_bytes.len(), 469 + 11);
+    assert_eq!(five_bytes.len(), bytes.len() + 2 * 15);
+    assert!(five_bytes.len() < PLAN_LIMIT);
+    assert!(with_five_packs < PLAN_LIMIT);
 
     // The message that carries it (section 7.2) is far inside the decoder's
     // limit.

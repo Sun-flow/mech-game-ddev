@@ -195,7 +195,10 @@ impl DamageRow {
 pub struct PackDamage {
     /// The pack.
     pub pack: PackId,
-    /// The damage its units dealt in the round, as a raw `Fx` sum.
+    /// The damage its units dealt in the round, as a raw `Fx` sum (section
+    /// 8.8, UN15): units spawned by Scavenge count towards the pack of the
+    /// Chaff that spawned them, and those of Chaff Bay towards the pack of
+    /// the Sentinel that left them.
     pub damage_dealt: i64,
     /// The damage its units soaked in the round, as a raw `Fx` sum.
     pub damage_soaked: i64,

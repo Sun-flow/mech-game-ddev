@@ -481,8 +481,8 @@ fn r19_14_a_pack_with_no_position_is_not_bought_and_buying_stops() {
 // Gold left unspent (R19.19).
 
 /// Round 3 with 200 gold a round: the next round's grant is 800. The AI
-/// has Echoes at (980, 1,260) from `bought_in` and `gold`, may buy Shields,
-/// Echoes and Seeders, and reads `theirs`.
+/// has an Echo pack, one unit, at (980, 1,260) from `bought_in` and `gold`,
+/// may buy Shields, Echoes and Seeders, and reads `theirs`.
 fn saving_board(gold: u32, bought_in: u32, theirs: &[PlacedPack]) -> MatchState {
     let mut state = duel(3, gold);
     give_packs(
@@ -537,7 +537,7 @@ fn r19_19_hard_does_not_save_without_a_pack_bought_in_the_round_before() {
     assert_eq!(
         plan,
         RoundPlan {
-            packs: vec![planned_wide(UnitKind::Seeder, 3, 980, 1_110)],
+            packs: vec![planned_wide(UnitKind::Seeder, 2, 980, 1_110)],
             techs: vec![],
             levels: vec![],
             ..RoundPlan::default()
@@ -552,7 +552,7 @@ fn r19_19_hard_does_not_save_when_it_can_afford_the_best_kind() {
     let artillery = [theirs(UnitKind::Artillery, 1, 300, 1_000)];
     assert_eq!(
         hard(&saving_board(300, 2, &artillery), 1).packs,
-        vec![planned_wide(UnitKind::Shield, 3, 900, 1_110)]
+        vec![planned_wide(UnitKind::Shield, 2, 900, 1_110)]
     );
 }
 
@@ -561,13 +561,13 @@ fn r19_19_hard_does_not_save_for_less_than_8() {
     // Nothing to read: Shields 6 and Seeders 6 by their need, Echoes 0.
     // The best within reach is the dearer, Shields, which 250 gold does
     // not buy; the best it can afford, Seeders, scores the same. It buys
-    // them: Line, x = 980, at the anchor 1,260, where the Echoes stand
-    // (y 1,233 to 1,287): Seeders (54 across, and 10 clear) fit 64 away,
-    // first at 1,340.
+    // them: Line, x = 980, at the anchor 1,260, where the Echo stands
+    // (24 across, y 1,248 to 1,272): Seeders (54 across, and 10 clear) fit
+    // 49 away, first at 1,320.
     let plan = hard(&saving_board(250, 2, &[]), 1);
     assert_eq!(
         plan.packs,
-        vec![planned_wide(UnitKind::Seeder, 3, 980, 1_340)]
+        vec![planned_wide(UnitKind::Seeder, 2, 980, 1_320)]
     );
 }
 
