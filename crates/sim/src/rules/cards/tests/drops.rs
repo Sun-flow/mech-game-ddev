@@ -230,13 +230,15 @@ fn r20_14_drops_of_two_levels_are_told_apart_and_the_one_left_out_is_sold() {
         ..taking(1)
     };
     let player = player_for_plan(&state, Slot(0), &buying).expect("step 0 accepts it");
-    let scouts = |level| GivenDrop {
+    let scouts = |level, copy_of| GivenDrop {
         kind: UnitKind::Scout,
         level,
+        copy_of,
     };
+    let third = buying.packs[2].first_unit_id;
     assert_eq!(
         drops_given(&state, &player, &buying.packs),
-        [scouts(2), scouts(1)]
+        [scouts(2, None), scouts(1, Some(third))]
     );
     let both = with_drops(&state, 0, buying);
     assert!(validate_plan(&state, Slot(0), &both).is_ok());
@@ -383,6 +385,12 @@ fn ac123_bulk_order_gives_a_copy_of_every_third_tier_1_pack() {
     // From a count of 2 the first and the fourth bring a copy.
     let four = buys(&[Sniper, Scout, Scout, Chaff]);
     assert_eq!(copies(&bulk_order(2), &four), [(Sniper, 1), (Chaff, 1)]);
+    let mut twice = bulk_order(2);
+    let plan = with_drops(&twice, 0, plan_of(four.clone()));
+    assert_eq!(plan.drops.len(), 2);
+    assert_eq!(apply_plan(&mut twice, Slot(0), &plan), Ok(600));
+    assert_eq!(twice.players[0].bulk_count, 6);
+    assert_eq!(twice.players[0].packs.len(), 2 + 4 + 2);
     // Without the card there is none.
     let mut without = bulk_order(2);
     without.players[0].cards.clear();

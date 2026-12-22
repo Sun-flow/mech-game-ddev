@@ -4,9 +4,9 @@
 //! section 12.2: Chaff 18, Strikers 3, Scouts 6, Sniper 1, Echo 1.
 
 use sim::data::Card;
-use sim::rules::HeldCard;
+use sim::rules::{HeldCard, pack_box};
 use sim::{
-    MatchState, Offer, OfferedCard, PackId, PlacementFault, PlannedDrop, RoundPlan, UnitKind,
+    Fx, MatchState, Offer, OfferedCard, PackId, PlacementFault, PlannedDrop, RoundPlan, UnitKind,
     WallLayoutId,
 };
 
@@ -217,16 +217,65 @@ fn r20_17_bulk_order_taken_after_the_packs_places_their_copy_and_leaves_with_it(
     assert_eq!(drops(&draft), []);
 }
 
+#[test]
+fn r20_17_of_two_equal_drops_the_one_whose_giver_leaves_goes() {
+    // Swarm Drop's Chaff and Bulk Order's copy of a Chaff pack are one kind
+    // at one level. Each leaves with what gave it, and the other stays
+    // where the player moved it.
+    let mut state = with_bulk_order(2);
+    state.offer = offering(&[Card::SwarmDrop]).offer;
+    let ids = |draft: &DraftPlan| draft.plan().drops.iter().map(id_of).collect::<Vec<_>>();
+    for card_first in [true, false] {
+        let mut draft = DraftPlan::new(PLAYER_0);
+        let edits = [take(1, None), buy(UnitKind::Chaff)];
+        let order = if card_first { [0, 1] } else { [1, 0] };
+        let mut arrived = Vec::new();
+        for (step, dy) in order.into_iter().zip([500, -500]) {
+            accept(&mut draft, &state, edits[step].clone());
+            let new = *ids(&draft).last().expect("a drop");
+            accept(&mut draft, &state, move_by(&[new], 0, dy));
+            arrived.push(new);
+        }
+        let [first, second] = arrived[..] else {
+            panic!("two drops");
+        };
+        let (of_card, copy) = if card_first {
+            (first, second)
+        } else {
+            (second, first)
+        };
+        let before = draft.plan().clone();
+        let entry = |id| *before.drops.iter().find(|drop| id_of(drop) == id).unwrap();
+
+        accept(&mut draft, &state, DraftEdit::SkipCard);
+        assert_eq!(draft.plan().drops, [entry(copy)]);
+        accept(&mut draft, &state, DraftEdit::Undo);
+        let bought = bought_ids(&draft);
+        accept(&mut draft, &state, sell(&bought));
+        assert_eq!(draft.plan().drops, [entry(of_card)]);
+        // Undo brings the copy back, and it is still known as the copy.
+        accept(&mut draft, &state, DraftEdit::Undo);
+        accept(&mut draft, &state, DraftEdit::SkipCard);
+        assert_eq!(draft.plan().drops, [entry(copy)]);
+    }
+}
+
 /// `state` with player 0's zone, x 0 to 720 and y 0 to 2,520, filled with
 /// Snipers of round 1 (boxes of 20 by 20) edge to edge, but for the lowest
 /// `free` columns of its last row.
-fn filled_but_for(mut state: MatchState, free: i32) -> MatchState {
+fn filled_but_for(state: MatchState, free: i32) -> MatchState {
+    filled_where(state, |row, column| row < 125 || column >= free)
+}
+
+/// As [`filled_but_for`], with a Sniper only in the cells `taken` names by
+/// their row and column.
+fn filled_where(mut state: MatchState, taken: impl Fn(i32, i32) -> bool) -> MatchState {
     let snipers = round_two_with_packs(
         WallLayoutId::NONE,
         0,
         &(0..126)
             .flat_map(|row| (0..36).map(move |column| (row, column)))
-            .filter(|&(row, column)| row < 125 || column >= free)
+            .filter(|&(row, column)| taken(row, column))
             .map(|(row, column)| {
                 let centre = point(10 + 20 * column, 10 + 20 * row);
                 (UnitKind::Sniper, centre, false)
@@ -274,6 +323,51 @@ fn r20_14_with_no_room_for_every_drop_the_edit_is_refused() {
     let state = filled_but_for(with_bulk_order(2), 2);
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     assert_eq!(drops(&draft), [(UnitKind::Sniper, 1)]);
+}
+
+#[test]
+fn r20_17_a_refund_or_a_card_that_leaves_no_room_for_a_copy_is_refused() {
+    // Three cells free and a Sniper bought in each: Bulk Order would bring a
+    // fourth.
+    let state = filled_but_for(offering(&[Card::BulkOrder]), 3);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    for _ in 0..3 {
+        accept(&mut draft, &state, buy(UnitKind::Sniper));
+    }
+    refuse(&mut draft, &state, take(1, None), EditRefusal::NoRoom);
+
+    // Two free cells in the last row and a hole the size of one Chaff box
+    // around row 60. The third pack is a Sniper, the fourth a Chaff pack:
+    // without the Sniper the Chaff is the third, and its copy fits neither
+    // the hole nor the two cells.
+    let size = pack_box(UnitKind::Chaff, point(0, 0), true);
+    let cells = |low: Fx, high: Fx| {
+        (1..)
+            .find(|n| Fx::from_int(20 * n) >= high - low)
+            .expect("a size")
+    };
+    let (rows, columns) = (cells(size.min.y, size.max.y), cells(size.min.x, size.max.x));
+    let hole = |row: i32, column: i32| {
+        (60..60 + rows).contains(&row) && (10..10 + columns).contains(&column)
+    };
+    let state = filled_where(with_bulk_order(2), |row, column| {
+        !hole(row, column) && (row < 125 || column >= 2)
+    });
+    let mut draft = DraftPlan::new(PLAYER_0);
+    accept(&mut draft, &state, buy(UnitKind::Sniper));
+    let sniper = draft.plan().packs[0];
+    let copy = draft.plan().drops[0].pack;
+    for (pack, to) in [(sniper, point(10, 2_510)), (copy, point(30, 2_510))] {
+        let edit = DraftEdit::Move {
+            packs: vec![PackId(pack.first_unit_id.0)],
+            delta: to - pack.centre,
+        };
+        accept(&mut draft, &state, edit);
+    }
+    accept(&mut draft, &state, buy(UnitKind::Chaff));
+    assert_eq!(drops(&draft), [(UnitKind::Sniper, 1)]);
+    let sniper = PackId(sniper.first_unit_id.0);
+    refuse(&mut draft, &state, sell(&[sniper]), EditRefusal::NoRoom);
 }
 
 #[test]

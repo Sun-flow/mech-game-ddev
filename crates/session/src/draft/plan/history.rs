@@ -2,7 +2,7 @@
 //! (SPECS.md rules R6.19 and R8.25, section 10.5).
 
 use sim::data::pack;
-use sim::{MatchState, RoundPlan, Slot, UnitKind};
+use sim::{MatchState, RoundPlan, Slot, UnitId, UnitKind};
 
 use super::edits::arrivals;
 
@@ -20,9 +20,21 @@ pub(super) struct History {
     /// last.
     plans_before: Vec<RoundPlan>,
     /// The counter after the last unit of every pack this draft has bought
-    /// or was given as a drop, or 0 before the first. Counters below it stay used after a sale
-    /// or an undo (R6.19).
+    /// or was given as a drop, or 0 before the first. Counters below it stay
+    /// used after a sale or an undo (R6.19).
     counter_floor: u32,
+    /// Every drop this draft was given, also one that has left it since: an
+    /// undo may bring it back, and its ID is given to no other pack.
+    drops: Vec<ArrivedDrop>,
+}
+
+/// A drop that was placed in the draft (R20.14, R20.17).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct ArrivedDrop {
+    /// Its first unit's ID.
+    pub(super) first_unit_id: UnitId,
+    /// What gave it, as `sim`'s `GivenDrop::copy_of` says.
+    pub(super) copy_of: Option<UnitId>,
 }
 
 /// What an accepted edit does to the history.
@@ -63,9 +75,25 @@ impl History {
             .max(self.counter_floor)
     }
 
-    /// Takes in an accepted edit: `before` is the plan it was made to and
-    /// `after` the plan it left.
-    pub(super) fn record(&mut self, record: Record, before: RoundPlan, after: &RoundPlan) {
+    /// What gave the drop whose first unit is `id`, as [`ArrivedDrop`] says
+    /// it; `None` when this history does not know the drop.
+    pub(super) fn source_of_drop(&self, id: UnitId) -> Option<Option<UnitId>> {
+        self.drops
+            .iter()
+            .find(|drop| drop.first_unit_id == id)
+            .map(|drop| drop.copy_of)
+    }
+
+    /// Takes in an accepted edit: `before` is the plan it was made to,
+    /// `after` the plan it left and `arrived` the drops it placed.
+    pub(super) fn record(
+        &mut self,
+        record: Record,
+        before: RoundPlan,
+        after: &RoundPlan,
+        arrived: Vec<ArrivedDrop>,
+    ) {
+        self.drops.extend(arrived);
         match record {
             Record::Edit => self.plans_before.push(before),
             Record::Undone => {

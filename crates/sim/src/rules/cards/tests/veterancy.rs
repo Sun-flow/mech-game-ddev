@@ -95,6 +95,23 @@ fn ac123_battlefield_promotion_gives_a_tier_1_or_2_pack_a_level() {
 }
 
 #[test]
+fn r20_10_a_level_a_card_gave_raises_the_threshold_of_the_same_plans_levels() {
+    // Strikers at level 1 with the 1,440 experience of its threshold: with a
+    // level from the card the next threshold is 1,440 x 4 = 5,760.
+    let mut state = offering(Card::BattlefieldPromotion);
+    state.players[0].packs[0].xp = 1_440;
+    let mut plan = choosing_pack(1);
+    plan.levels = vec![UnitId(1)];
+    let fault = validate_plan(&state, Slot(0), &plan).map_err(|error| error.fault);
+    assert!(matches!(fault, Err(PlanFault::Level(_))), "{fault:?}");
+    state.players[0].packs[0].xp = 5_760;
+    // 1,000 - 100 for the card - 200 for the level.
+    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(700));
+    let strikers = state.players[0].packs[0];
+    assert_eq!((strikers.level, strikers.xp, strikers.paid), (3, 0, 400));
+}
+
+#[test]
 fn p66_1_no_level_is_too_high_for_a_card() {
     let mut state = offering(Card::BattlefieldPromotion);
     state.players[0].packs[0].level = 40;
@@ -111,6 +128,14 @@ fn ac123_war_college_gives_every_pack_of_earlier_rounds_360_experience() {
     assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(700));
     let xp: Vec<u32> = state.players[0].packs.iter().map(|pack| pack.xp).collect();
     assert_eq!(xp, [360, 365, 0], "not the pack bought with it");
+    // Strikers that lack 360 of the 1,440 for a level can buy it in the
+    // same plan: 1,000 - 200 for the card - 200.
+    let mut state = offering(Card::WarCollege);
+    state.players[0].packs[0].xp = 1_080;
+    let mut plan = taking(1);
+    plan.levels = vec![UnitId(1)];
+    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(600));
+    assert_eq!(state.players[0].packs[0].level, 2);
     // With no pack it does nothing, and can be taken (Q448).
     let mut state = with_offer(duel(5, 200), &[offered(Card::WarCollege)]);
     assert!(can_take(

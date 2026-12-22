@@ -14,7 +14,7 @@ use sim::{
 };
 
 use super::drop::{drop_spot, drops_rotated};
-use super::history::{History, Record};
+use super::history::{ArrivedDrop, History, Record};
 use crate::draft::edit::{DraftEdit, EditRefusal};
 use crate::draft::preview::gold_left;
 
@@ -24,6 +24,8 @@ pub(super) struct Outcome {
     pub(super) plan: RoundPlan,
     /// What the history makes of it.
     pub(super) record: Record,
+    /// The drops the edit placed ([`settle_drops`]).
+    pub(super) arrived: Vec<ArrivedDrop>,
 }
 
 /// What `edit` makes of `plan`, the draft of the player in `slot` whose
@@ -163,13 +165,14 @@ fn bought(
         return Err(EditRefusal::NotEnoughGold);
     }
     let mut candidate = plan.clone();
-    let arrived = arriving_pack(state, slot, plan, counter, kind)?;
-    candidate.packs.push(arrived);
-    settle_drops(state, slot, plan, &mut candidate, history)?;
+    let bought = arriving_pack(state, slot, plan, counter, kind)?;
+    candidate.packs.push(bought);
+    let arrived = settle_drops(state, slot, plan, &mut candidate, history)?;
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
         record: Record::Edit,
+        arrived,
     })
 }
 
@@ -210,7 +213,10 @@ fn arriving_pack(
 /// at once", and so is Bulk Order's copy; a drop the cards no longer give,
 /// because the card was changed or "a refund or a change of card makes
 /// another pack the third", leaves the draft. Every other drop stays as it
-/// is, where the player has moved it.
+/// is, where the player has moved it: of two drops of one kind and level
+/// the one that goes is the one given by what the edit took away, which
+/// `history` remembers of each. Returns the drops that arrived, with what
+/// gave them, for the history.
 ///
 /// Only what the edit changed is touched: a drop given before and after it
 /// that has no entry was sold (R20.24) and stays sold. Refused when the
@@ -222,7 +228,7 @@ fn settle_drops(
     before: &RoundPlan,
     candidate: &mut RoundPlan,
     history: &History,
-) -> Result<(), EditRefusal> {
+) -> Result<Vec<ArrivedDrop>, EditRefusal> {
     let given_to = |plan: &RoundPlan| -> Result<Vec<GivenDrop>, EditRefusal> {
         let player =
             player_for_plan(state, slot, plan).map_err(|error| refusal_for(error.fault))?;
@@ -239,19 +245,34 @@ fn settle_drops(
         }
     }
     for given in gone {
-        if let Some(place) = candidate.drops.iter().rposition(|entry| given.is(entry)) {
+        // A preview has no history and takes the last that fits.
+        let is_gone = |entry: &PlannedDrop| {
+            let source = history.source_of_drop(entry.pack.first_unit_id);
+            given.is(entry) && source.is_none_or(|copy_of| copy_of == given.copy_of)
+        };
+        if let Some(place) = candidate.drops.iter().rposition(is_gone) {
             candidate.drops.remove(place);
         }
     }
-    for GivenDrop { kind, level } in new {
+    let mut arrived = Vec::new();
+    for GivenDrop {
+        kind,
+        level,
+        copy_of,
+    } in new
+    {
         let counter = history.next_free_counter(state, slot, candidate);
         if !counters_left(counter, kind) {
             return Err(EditRefusal::PackLimit);
         }
         let pack = arriving_pack(state, slot, candidate, counter, kind)?;
         candidate.drops.push(PlannedDrop { pack, level });
+        arrived.push(ArrivedDrop {
+            first_unit_id: pack.first_unit_id,
+            copy_of,
+        });
     }
-    Ok(())
+    Ok(arrived)
 }
 
 /// Move and Rotate: `change` is made to each of the named own packs of this
@@ -281,6 +302,7 @@ fn placed_again(
     Ok(Outcome {
         plan: candidate,
         record: Record::Edit,
+        arrived: Vec::new(),
     })
 }
 
@@ -295,9 +317,9 @@ fn rotate_inside_zone(state: &MatchState, slot: Slot, planned: &mut PlannedPack)
 
 /// Sell: the named own packs of this round leave the plan and their cost is
 /// refunded, which the gold left shows (R8.25). The techs stay, also when a
-/// pack sold was the last of its kind (Q151), so a sale of own packs of
-/// this round is never refused. Selling several packs is one undo step
-/// (section 10.5, Q78). A drop "cannot be refunded" (R20.14), so one that is
+/// pack sold was the last of its kind (Q151). It is refused only where it
+/// makes another pack Bulk Order's third and there is no room for its copy
+/// (R20.17). Selling several packs is one undo step (section 10.5, Q78). A drop "cannot be refunded" (R20.14), so one that is
 /// named is left alone.
 fn sold(
     state: &MatchState,
@@ -311,11 +333,12 @@ fn sold(
     candidate
         .packs
         .retain(|planned| !own.contains(&pack_id_of(planned)));
-    settle_drops(state, slot, plan, &mut candidate, history)?;
+    let arrived = settle_drops(state, slot, plan, &mut candidate, history)?;
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
         record: Record::Edit,
+        arrived,
     })
 }
 
@@ -337,6 +360,7 @@ fn tech_bought(
     Ok(Outcome {
         plan: candidate,
         record: Record::Edit,
+        arrived: Vec::new(),
     })
 }
 
@@ -354,6 +378,7 @@ fn level_bought(
     Ok(Outcome {
         plan: candidate,
         record: Record::Edit,
+        arrived: Vec::new(),
     })
 }
 
@@ -385,11 +410,12 @@ fn tech_sold(
     Ok(Outcome {
         plan: candidate,
         record: Record::Edit,
+        arrived: Vec::new(),
     })
 }
 
 /// Take back a level (R8.25, Q428): the last entry of the plan's levels
-/// that names `pack` leaves it, and the pack's cost comes back, which the
+/// that names `pack` leaves it, and what it cost comes back, which the
 /// gold left shows. With no such entry there is nothing to take back.
 fn level_taken_back(
     state: &MatchState,
@@ -408,6 +434,7 @@ fn level_taken_back(
     Ok(Outcome {
         plan: candidate,
         record: Record::Edit,
+        arrived: Vec::new(),
     })
 }
 
@@ -436,11 +463,12 @@ fn card_taken(
     candidate.card_kind = kind.map_or(RoundPlan::NO_KIND, |kind| kind as u8);
     candidate.card_tech = tech.map_or(RoundPlan::NO_TECH, |tech| tech as u8);
     candidate.card_pack = pack.map_or(RoundPlan::NO_PACK, |pack| UnitId(pack.0));
-    settle_drops(state, slot, plan, &mut candidate, history)?;
+    let arrived = settle_drops(state, slot, plan, &mut candidate, history)?;
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
         record: Record::Edit,
+        arrived,
     })
 }
 
@@ -462,11 +490,12 @@ fn card_dropped(
     candidate.card_kind = RoundPlan::NO_KIND;
     candidate.card_tech = RoundPlan::NO_TECH;
     candidate.card_pack = RoundPlan::NO_PACK;
-    settle_drops(state, slot, plan, &mut candidate, history)?;
+    let arrived = settle_drops(state, slot, plan, &mut candidate, history)?;
     validated(state, slot, &candidate)?;
     Ok(Outcome {
         plan: candidate,
         record: Record::Edit,
+        arrived,
     })
 }
 
@@ -481,6 +510,7 @@ fn undone(history: &History) -> Result<Outcome, EditRefusal> {
     Ok(Outcome {
         plan: before.clone(),
         record: Record::Undone,
+        arrived: Vec::new(),
     })
 }
 

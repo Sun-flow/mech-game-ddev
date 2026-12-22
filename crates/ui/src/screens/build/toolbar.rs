@@ -152,7 +152,8 @@ pub(super) fn show(
                 packs: movable.clone(),
             })
             .is_ok();
-    // A sale of own packs of this round is never refused (R8.25; Q151).
+    // A sale of own packs of this round is refused only when a free copy it
+    // brings has no room (R8.25, R20.17).
     let sellable = !movable.is_empty() && build.check(&DraftEdit::Sell { packs: movable }).is_ok();
 
     let mut pressed = None;

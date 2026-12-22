@@ -164,8 +164,8 @@ pub struct PlannedTech {
 pub struct PlanError {
     /// What failed.
     pub fault: PlanFault,
-    /// The index of the failing entry in `packs`, `techs` or `levels` (or in
-    /// the ban list), or `None` when the failure is not about one entry.
+    /// The index of the failing entry in `packs`, `drops`, `techs` or
+    /// `levels` (or in the ban list), or `None` when the failure is not about one entry.
     pub index: Option<u32>,
 }
 
@@ -188,8 +188,8 @@ pub enum PlanFault {
     PackCount,
     /// R8.22 step 1: a kind that is not one of the 15, or is banned.
     Kind,
-    /// R20.10 steps 2 and 3: an entry of `drops` the player's cards do
-    /// not give (R20.14).
+    /// R8.22 steps 2 and 3: an entry of `drops` the player's cards do not
+    /// give (R20.14).
     Drop,
     /// R8.22 step 2: a first unit ID with the wrong slot or a counter outside
     /// its range.

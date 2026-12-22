@@ -69,7 +69,8 @@ impl DraftPlan {
     pub fn apply(&mut self, state: &MatchState, edit: &DraftEdit) -> Result<(), EditRefusal> {
         let outcome = edits::outcome(state, self.slot, &self.plan, &self.history, edit)?;
         let before = std::mem::replace(&mut self.plan, outcome.plan);
-        self.history.record(outcome.record, before, &self.plan);
+        self.history
+            .record(outcome.record, before, &self.plan, outcome.arrived);
         Ok(())
     }
 }

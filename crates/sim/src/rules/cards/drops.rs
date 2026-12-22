@@ -6,6 +6,7 @@ use super::prices::drop_paid;
 use super::{CardChoice, HeldCard, OfferedCard};
 use crate::data::card_economy::BULK_ORDER_EVERY;
 use crate::data::{Card, Tech, UnitKind, card_row, pack};
+use crate::num::UnitId;
 use crate::rules::plan::{PlanError, PlanFault, PlannedDrop, PlannedPack, RoundPlan};
 use crate::rules::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned};
 
@@ -17,6 +18,10 @@ pub struct GivenDrop {
     pub kind: UnitKind,
     /// The level it arrives at: 1 "unless the text says more".
     pub level: u8,
+    /// R20.17: the bought pack it is Bulk Order's copy of, by its first
+    /// unit's ID; `None` for a drop of the card taken. It tells two drops of
+    /// one kind and level apart for a draft, which a plan need not.
+    pub copy_of: Option<UnitId>,
 }
 
 impl GivenDrop {
@@ -124,7 +129,14 @@ fn drops_of(held: &HeldCard) -> Vec<GivenDrop> {
         Card::EliteDrop => (kind_of(held), 3, 1),
         _ => return Vec::new(),
     };
-    kind.map_or_else(Vec::new, |kind| vec![GivenDrop { kind, level }; count])
+    kind.map_or_else(Vec::new, |kind| {
+        let given = GivenDrop {
+            kind,
+            level,
+            copy_of: None,
+        };
+        vec![given; count]
+    })
 }
 
 /// The kind a drop card brings: the one its row names, or the one it is
@@ -144,21 +156,26 @@ fn free_copies(player: &PlayerState, packs: &[PlannedPack]) -> Vec<GivenDrop> {
     }
     let mut count = player.bulk_count;
     let mut copies = Vec::new();
-    for kind in tier_1_kinds(packs) {
+    for (kind, bought) in tier_1_packs(packs) {
         count = count.saturating_add(1);
         if count.is_multiple_of(BULK_ORDER_EVERY) {
-            copies.push(GivenDrop { kind, level: 1 });
+            copies.push(GivenDrop {
+                kind,
+                level: 1,
+                copy_of: Some(bought),
+            });
         }
     }
     copies
 }
 
-/// The kinds of the tier 1 packs of `packs`, in their order.
-fn tier_1_kinds(packs: &[PlannedPack]) -> impl Iterator<Item = UnitKind> + '_ {
+/// The kinds of the tier 1 packs of `packs` with their first units' IDs, in
+/// their order.
+fn tier_1_packs(packs: &[PlannedPack]) -> impl Iterator<Item = (UnitKind, UnitId)> + '_ {
     packs
         .iter()
-        .filter_map(PlannedPack::kind)
-        .filter(|&kind| pack(kind).tier == 1)
+        .filter_map(|bought| Some((bought.kind()?, bought.first_unit_id)))
+        .filter(|&(kind, _)| pack(kind).tier == 1)
 }
 
 /// R20.17: the plan's `packs` are bought: with Bulk Order held, `player`'s
@@ -166,7 +183,7 @@ fn tier_1_kinds(packs: &[PlannedPack]) -> impl Iterator<Item = UnitKind> + '_ {
 /// a purchase: it is not counted".
 pub(in crate::rules) fn count_bulk_order(player: &mut PlayerState, packs: &[PlannedPack]) {
     if player.holds(Card::BulkOrder) {
-        let bought = u32::try_from(tier_1_kinds(packs).count()).unwrap_or(u32::MAX);
+        let bought = u32::try_from(tier_1_packs(packs).count()).unwrap_or(u32::MAX);
         player.bulk_count = player.bulk_count.saturating_add(bought);
     }
 }

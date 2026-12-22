@@ -7,10 +7,11 @@ use sim::{LevelFault, PackId, PlacementFault, Tech, TechFault, UnitKind, Vec2};
 
 /// One edit of the draft plan (R8.25). The draft plan must be valid after
 /// every edit, so an edit that would make it invalid is refused. In play
-/// only a buy, a tech purchase, a level, a move and a rotation can be
-/// refused; a sale of an own pack of this round, the sale of a tech or the
-/// taking back of a level bought this build phase, and an Undo with a step
-/// to revert never are.
+/// only a buy, a tech purchase, a level, a move, a rotation and a card can
+/// be refused, and a sale of an own pack of this round or a skip where Bulk
+/// Order's copy of another pack then has no room (R20.17); the sale of a
+/// tech or the taking back of a level bought this build phase, and an Undo
+/// with a step to revert never are.
 ///
 /// A pack is named by its ID, which is its `first_unit_id` in the plan
 /// (R6.20). An edit that names packs may name any pack on the field: it acts
@@ -63,7 +64,8 @@ pub enum DraftEdit {
     },
     /// Buys a level for a pack placed in an earlier round (R17.10): the
     /// pack must be able to level, counting the levels already bought for
-    /// it in this plan, and the level costs the pack's cost.
+    /// it in this plan, and the level costs the pack's cost, or what R20.16
+    /// makes of it.
     BuyLevel {
         /// The pack.
         pack: PackId,
@@ -85,7 +87,7 @@ pub enum DraftEdit {
     },
     /// Takes back a level bought for a pack in this build phase (R8.25,
     /// Q428): the last entry of the plan's levels that names the pack
-    /// leaves it, and the pack's cost comes back. With no such entry the
+    /// leaves it, and what it cost comes back. With no such entry the
     /// edit is refused with [`EditRefusal::NothingToSell`]. Undone, the
     /// entry is back at its place in the order.
     TakeBackLevel {

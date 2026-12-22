@@ -128,7 +128,7 @@ pub struct PlacedPack {
     pub first_unit_id: UnitId,
     /// The round it was bought in.
     pub round: u32,
-    /// Its level: 1 when it is bought (R17.6).
+    /// Its level: 1 when it is bought, or more with a card (R17.6).
     pub level: u32,
     /// Its experience: 0 when it is bought (R17.6).
     pub xp: u32,

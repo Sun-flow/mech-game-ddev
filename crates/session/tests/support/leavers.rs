@@ -22,7 +22,7 @@ use super::super::api::draft::DraftEdit;
 use super::super::api::replay::{Stepper, stop_tick};
 use super::super::api::view::{Confirmation, PhaseView};
 use super::super::api::{Command, SessionConfig};
-use super::{FRAME_MS, Table, VERSION, Wire, config, fixed_delay};
+use super::{FRAME_MS, Seeded, Table, VERSION, Wire, config, fixed_delay};
 
 /// The tick at which client 3 of [`free_for_all_with_a_leaver`] corrupts
 /// its battles (section 13.7): late enough that a battle of one army, over
@@ -101,10 +101,26 @@ pub fn live_end(table: &Table) -> LiveEnd {
 /// A lobby on `layout` with a person in every seat, started: client n is in
 /// slot n, in Build 1.
 fn started(seed: u64, delay: DelayModel, layout: LayoutId, configs: Vec<SessionConfig>) -> Table {
+    started_drawing_from(None, seed, delay, layout, configs)
+}
+
+/// As [`started`], with the host's random bytes from `source`, where one is
+/// given: another match ID and other nonces, and so other offers (R20.4).
+fn started_drawing_from(
+    source: Option<Seeded>,
+    seed: u64,
+    delay: DelayModel,
+    layout: LayoutId,
+    configs: Vec<SessionConfig>,
+) -> Table {
     let mut table = Table::new(seed);
     table.network.set_delay(delay);
     let mut configs = configs.into_iter();
-    let host = table.add_with(configs.next().expect("a config for the host"));
+    let config = configs.next().expect("a config for the host");
+    let host = match source {
+        Some(source) => table.add_drawing_from(config, source),
+        None => table.add_with(config),
+    };
     let invite = table.host(host, "Player 1");
     table.ok(host, Command::SetLayout(layout));
     for (n, config) in (2..).zip(configs) {
@@ -553,11 +569,15 @@ pub enum OwnerLeaves {
 /// and slot 0 wins.
 pub fn free_for_all_whose_only_owner_leaves(leaves: OwnerLeaves, at_build: AtBuild<'_>) -> Table {
     let configs = (0..4).map(|_| config()).collect();
-    let seed = match leaves {
-        OwnerLeaves::BeforeBuild2 => 0x65_01,
-        OwnerLeaves::DuringBuild2 => 0x65_02,
+    // A test of the harness needs a card in Build 2's offer that only that
+    // offer allows (`card_only_the_right_offer_allows`). Where a change to
+    // the cards takes it away, another source for the host brings it back.
+    let (seed, source) = match leaves {
+        OwnerLeaves::BeforeBuild2 => (0x65_01, Some(Seeded(0))),
+        OwnerLeaves::DuringBuild2 => (0x65_02, None),
     };
-    let mut table = started(seed, fixed_delay(0), LayoutId::Ffa4, configs);
+    let layout = LayoutId::Ffa4;
+    let mut table = started_drawing_from(source, seed, fixed_delay(0), layout, configs);
 
     table.buy(1, UnitKind::Sniper, 100, 40);
     match leaves {
