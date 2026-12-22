@@ -505,6 +505,63 @@ mod tests {
         (hp.raw() + damage.raw() - 1) / damage.raw()
     }
 
+    /// AC107: the Echo as one unit (section 18.2, A193): its row of section
+    /// 12.1 and its pack's of section 12.2.
+    #[test]
+    fn ac107_the_data_tables_hold_the_echos_rows_and_a_pack_is_one_unit_worth_200() {
+        use crate::data::packs;
+
+        // Section 12.1.
+        let stats = unit_stats(UnitKind::Echo);
+        assert_eq!(stats.hp, whole(1_600));
+        assert_eq!(stats.damage, whole(240));
+        assert_eq!(stats.attacks_per_second, Fx::from_decimal(10, 10));
+        assert_eq!(stats.splash_radius, whole(20));
+        // Unchanged: its range, speeds, radius and armour.
+        assert_eq!(stats.range, whole(280));
+        assert_eq!(stats.projectile_speed, whole(250));
+        assert_eq!(stats.move_speed, whole(75));
+        assert_eq!(stats.radius, whole(12));
+        assert_eq!(stats.armour, whole(0));
+
+        // Section 12.2: one Echo, worth the pack's 200 (domain rule 6).
+        let row = pack(UnitKind::Echo);
+        assert_eq!((row.rows, row.columns, row.size), (1, 1, 1));
+        assert_eq!((row.cost, row.tier, row.unit_value), (200, 2, 200));
+        assert_eq!(row.spacing, whole(30));
+        assert_eq!((row.width, row.height), (whole(24), whole(24)));
+        // The Sniper's is the only other pack of one.
+        let of_one = packs().iter().filter(|row| row.size == 1);
+        let of_one: Vec<UnitKind> = of_one.map(|row| row.kind).collect();
+        assert_eq!(of_one, [UnitKind::Sniper, UnitKind::Echo]);
+    }
+
+    /// AC107: the Echo's rows of the breakpoint tables of section 17.1,
+    /// worked from the data tables.
+    #[test]
+    fn ac107_the_echos_rows_of_the_breakpoint_tables_of_section_17_1_follow_from_the_data() {
+        use crate::data::Tech;
+        use crate::state::effective_stats;
+
+        let plain = effective_stats(UnitKind::Chaff, &[]).max_hp;
+        let hardened = effective_stats(UnitKind::Chaff, &[Tech::HardenedFrame]).max_hp;
+        assert_eq!((plain, hardened), (whole(110), whole(132)));
+
+        // 240, and 276 with High-Caliber: a pulse's burst deals its full
+        // damage to every unit it reaches (R8.8), so the rows of the splash
+        // table and of the aimed table are the same damage, and each kills a
+        // Chaff of 110 and of 132 HP in one shot.
+        let echo = effective_stats(UnitKind::Echo, &[]);
+        let high_caliber = effective_stats(UnitKind::Echo, &[Tech::HighCaliber]);
+        assert_eq!(echo.damage, whole(240));
+        assert_eq!(high_caliber.damage, whole(276));
+        assert!(echo.splash_radius > Fx::ZERO);
+        for damage in [echo.damage, high_caliber.damage] {
+            assert_eq!(hits_to_kill(damage, plain), 1);
+            assert_eq!(hits_to_kill(damage, hardened), 1);
+        }
+    }
+
     /// AC85: the breakpoint tables of section 17.1, worked from the data
     /// tables. Each attacker kills a Chaff of 110 HP and one with Hardened
     /// Frame, 132 HP, in the stated number of hits, with splash at seven

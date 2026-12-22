@@ -1,15 +1,19 @@
 //! Tests of Chaff Bay, the fourth kill effect (SPECS.md rule R8.10, section
-//! 12.7; AC108), and of the Echo as a pack of one unit (AC107).
+//! 12.7; AC108). The Echo's rows (AC107) are tested with the data tables, in
+//! `data/units.rs`.
 
 use super::super::flight::testing::{battle, dead, unit};
 use super::*;
-use crate::data::{chaff_bay_offset, packs};
+use crate::data::{LayoutId, WallLayoutId, chaff_bay_offset};
 use crate::field::build_fields;
 use crate::num::{PackId, Slot, TeamId};
+use crate::rules::{
+    PlacedPack, RoundOutcome, new_match, record_statistics, round_result, unit_value,
+};
 use crate::state::{
     BattleStatus, Ground, LevelledStats, effective_stats, effective_stats_at_level, step,
 };
-use crate::testing::{SLOT_1, at, frame_of, give_techs, of, point, wall, whole};
+use crate::testing::{SLOT_1, at, frame_of, give_techs, of, point, raw_of, wall, whole};
 
 /// The Sentinel of player 0 that falls, from the pack 7.
 const SENTINEL: u32 = 9;
@@ -189,6 +193,51 @@ fn killed_by_ground_fire(with_tech: bool) -> BattleState {
 /// without it.
 type Scene = fn(bool) -> BattleState;
 
+/// Killed by a burn: its damage is due in this tick's step 4 (R8.11), set
+/// by a Skirmisher far out of everybody's range.
+fn killed_by_a_burn(with_tech: bool) -> BattleState {
+    let sentinel = Unit {
+        burn_ticks: 16,
+        burn_by: UnitId(FOE),
+        ..sentinel_at(point(500, 500))
+    };
+    let skirmisher = unit(FOE, UnitKind::Skirmisher, point(500, 1_600));
+    last_sentinel(with_tech, sentinel, skirmisher)
+}
+
+/// AC108 for one cause of death: the last Sentinel of its team, killed in
+/// the first tick of `scene` by player 1's unit, leaves 5 living Chaff and
+/// its team has not lost; without the tech none appear and the battle is
+/// over.
+fn assert_the_last_sentinel_leaves_5_living_chaff(cause: &str, scene: Scene) {
+    let (status, state, frame) = tick_in_which_it_dies(scene(true));
+
+    // Five living Chaff of its owner at the first five offsets from
+    // where it died, at level 1, with its `pack_id`.
+    let chaff = spawned_units(&state);
+    assert_eq!(chaff.len(), 5, "{cause}");
+    assert_chaff_of_the_bay(&chaff, SPAWN_1, of(&state, SENTINEL).pos);
+    assert_eq!(state.spawn_count, [5, 0, 0, 0, 0, 0, 0, 0], "{cause}");
+    let events = frame.events.iter();
+    let spawns = events.filter(|event| matches!(event, BattleEvent::Spawned { .. }));
+    assert_eq!(spawns.count(), 5, "{cause}");
+    // The killer is credited as for any death, and it was player 1's.
+    assert_eq!(
+        frame.deaths,
+        [death(SENTINEL, FOE)],
+        "{cause}: the death list"
+    );
+
+    // R8.15: the team whose last unit was that Sentinel has not lost
+    // while one of them lives.
+    assert_eq!(status, BattleStatus::Running, "{cause}");
+
+    // Without the tech none appear, and the battle is over.
+    let (status, state, _) = tick_in_which_it_dies(scene(false));
+    assert!(spawned_units(&state).is_empty(), "{cause}, no tech");
+    assert_eq!(status, BattleStatus::Over, "{cause}, no tech");
+}
+
 #[test]
 fn ac108_killed_by_an_attack_by_poison_or_by_ground_fire_it_leaves_5_living_chaff() {
     let causes: [(&str, Scene); 3] = [
@@ -197,33 +246,107 @@ fn ac108_killed_by_an_attack_by_poison_or_by_ground_fire_it_leaves_5_living_chaf
         ("ground fire", killed_by_ground_fire),
     ];
     for (cause, scene) in causes {
-        let (status, state, frame) = tick_in_which_it_dies(scene(true));
-
-        // Five living Chaff of its owner at the first five offsets from
-        // where it died, at level 1, with its `pack_id`.
-        let chaff = spawned_units(&state);
-        assert_eq!(chaff.len(), 5, "{cause}");
-        assert_chaff_of_the_bay(&chaff, SPAWN_1, of(&state, SENTINEL).pos);
-        assert_eq!(state.spawn_count, [5, 0, 0, 0, 0, 0, 0, 0], "{cause}");
-        let events = frame.events.iter();
-        let spawns = events.filter(|event| matches!(event, BattleEvent::Spawned { .. }));
-        assert_eq!(spawns.count(), 5, "{cause}");
-        // The killer is credited as for any death, and it was player 1's.
-        assert_eq!(
-            frame.deaths,
-            [death(SENTINEL, FOE)],
-            "{cause}: the death list"
-        );
-
-        // R8.15: the team whose last unit was that Sentinel has not lost
-        // while one of them lives.
-        assert_eq!(status, BattleStatus::Running, "{cause}");
-
-        // Without the tech none appear, and the battle is over.
-        let (status, state, _) = tick_in_which_it_dies(scene(false));
-        assert!(spawned_units(&state).is_empty(), "{cause}, no tech");
-        assert_eq!(status, BattleStatus::Over, "{cause}, no tech");
+        assert_the_last_sentinel_leaves_5_living_chaff(cause, scene);
     }
+}
+
+#[test]
+fn r8_10_killed_by_a_burn_it_leaves_5_living_chaff() {
+    assert_the_last_sentinel_leaves_5_living_chaff("a burn", killed_by_a_burn);
+}
+
+#[test]
+fn r8_10_killed_by_its_own_sides_burning_ground_it_leaves_5_living_chaff() {
+    // R17.21: the ground is of player 0's own Seeder, far away; the
+    // Sentinel has stood 14 ticks on it and has 1 HP left.
+    const SEEDER: u32 = 3;
+    let scene = |with_tech: bool| {
+        let sentinel = Unit {
+            hp: whole(1),
+            fire_ticks: 14,
+            ..sentinel_at(point(500, 500))
+        };
+        let seeder = unit(SEEDER, UnitKind::Seeder, point(100, 100));
+        let striker = unit(FOE, UnitKind::Striker, point(900, 1_500));
+        let mut state = battle(Vec::new(), vec![sentinel, seeder, striker]);
+        if with_tech {
+            give_techs(&mut state, 0, UnitKind::Sentinel, &[Tech::ChaffBay]);
+        }
+        state.grounds = vec![Ground {
+            team: TeamId(0),
+            attacker: UnitId(SEEDER),
+            pos: point(500, 500),
+            radius: whole(40),
+            delay: 0,
+            ticks_left: 1_000,
+            burns: true,
+            freezes: false,
+        }];
+        state
+    };
+
+    let (_, state, frame) = tick_in_which_it_dies(scene(true));
+    // The death joins the list with the Seeder as its killer, and is no
+    // kill of the Seeder's.
+    assert_eq!(frame.deaths, [death(SENTINEL, SEEDER)]);
+    assert_eq!(of(&state, SEEDER).kills, 0);
+    // It leaves its Chaff all the same.
+    let chaff = spawned_units(&state);
+    assert_eq!(chaff.len(), 5);
+    assert_chaff_of_the_bay(&chaff, SPAWN_1, of(&state, SENTINEL).pos);
+    assert_eq!(state.spawn_count, [5, 0, 0, 0, 0, 0, 0, 0]);
+
+    // Without the tech none appear.
+    let (_, state, _) = tick_in_which_it_dies(scene(false));
+    assert!(spawned_units(&state).is_empty());
+}
+
+#[test]
+fn r8_10_killed_in_step_8_by_a_berserkers_death_throes_it_leaves_5_living_chaff() {
+    // A whole tick. Player 1's Berserker, 40 away, dies of poison in step
+    // 4; in step 8 its Death Throes takes 250 less the armour of 60 from
+    // the living Sentinel, which has 1 HP: that death is appended to the
+    // list while the list is read, and Chaff Bay follows it.
+    let scene = |with_tech: bool| {
+        let berserker = Unit {
+            hp: whole(1),
+            poison_stacks: 1,
+            poison_ticks: 16,
+            poison_by: UnitId(SENTINEL),
+            ..unit(FOE, UnitKind::Berserker, point(540, 500))
+        };
+        let mut state = last_sentinel(with_tech, sentinel_at(point(500, 500)), berserker);
+        give_techs(&mut state, 1, UnitKind::Berserker, &[Tech::DeathThroes]);
+        state
+    };
+
+    let (status, state, frame) = tick_in_which_it_dies(scene(true));
+    assert_eq!(
+        frame.deaths,
+        [
+            death(FOE, SENTINEL),
+            Death {
+                by_death_throes: true,
+                ..death(SENTINEL, FOE)
+            },
+        ]
+    );
+    // The five appear after the blast, so it did not reach them.
+    let chaff = spawned_units(&state);
+    assert_eq!(chaff.len(), 5);
+    assert_chaff_of_the_bay(&chaff, SPAWN_1, of(&state, SENTINEL).pos);
+    // Player 1 has no unit left and player 0 has its Chaff: the battle is
+    // over, and player 0's team is the one alive (R8.15, R8.16).
+    assert_eq!(status, BattleStatus::Over);
+    let result = round_result(&state);
+    assert_eq!(result.outcome, RoundOutcome::Win);
+    assert_eq!(result.winner_team, Some(TeamId(0)));
+
+    // Without the tech both are dead and nobody is left.
+    let (status, state, _) = tick_in_which_it_dies(scene(false));
+    assert!(spawned_units(&state).is_empty());
+    assert_eq!(status, BattleStatus::Over);
+    assert_eq!(round_result(&state).winner_team, None);
 }
 
 #[test]
@@ -499,57 +622,94 @@ fn r8_10_a_chaff_of_the_bay_scavenges_only_if_its_owner_has_scavenge() {
     assert_eq!(of(&state, SPAWN_1 + 5).pos, point(710, 500));
 }
 
-// ---- AC107: the Echo as one unit ----
-
-/// The hits of `damage` that kill a unit of `hp` (R8.12).
-fn hits_to_kill(damage: Fx, hp: Fx) -> i32 {
-    (hp.raw() + damage.raw() - 1) / damage.raw()
-}
+// ---- R8.10: what its Chaff do counts for the Sentinel's pack ----
 
 #[test]
-fn ac107_the_data_tables_hold_the_echos_rows_and_a_pack_is_one_unit_worth_200() {
-    // Section 12.1.
-    let stats = unit_stats(UnitKind::Echo);
-    assert_eq!(stats.hp, whole(1_600));
-    assert_eq!(stats.damage, whole(240));
-    assert_eq!(stats.attacks_per_second, Fx::from_decimal(10, 10));
-    assert_eq!(stats.splash_radius, whole(20));
-    // Unchanged: its range, speeds, radius and armour.
-    assert_eq!(stats.range, whole(280));
-    assert_eq!(stats.projectile_speed, whole(250));
-    assert_eq!(stats.move_speed, whole(75));
-    assert_eq!(stats.radius, whole(12));
-    assert_eq!(stats.armour, whole(0));
+fn r8_10_what_the_chaff_of_the_bay_do_counts_for_the_sentinels_pack_and_a_survivor_is_worth_5() {
+    // The Sentinel of pack 7 has fallen, with a blow of 85 dealt, 2,200
+    // soaked and 10 experience of its own. Player 1's last unit is a Sniper
+    // with 50 HP left, 40 away: it cannot fire at anything closer than 150,
+    // and the five Chaff reach it and kill it.
+    const SNIPER_HP: i32 = 50;
+    let sentinel = Unit {
+        alive: false,
+        hp: Fx::ZERO,
+        damage_dealt: raw_of(85),
+        damage_soaked: raw_of(2_200),
+        xp_earned: 10,
+        ..sentinel_at(point(500, 500))
+    };
+    let sniper = Unit {
+        hp: whole(SNIPER_HP),
+        ..unit(FOE, UnitKind::Sniper, point(540, 500))
+    };
+    let mut state = battle(Vec::new(), vec![sentinel, sniper]);
+    give_techs(&mut state, 0, UnitKind::Sentinel, &[Tech::ChaffBay]);
+    run(&mut state, vec![death(SENTINEL, FOE)]);
+    assert_eq!(spawned_units(&state).len(), 5);
 
-    // Section 12.2: one Echo, worth the pack's 200 (domain rule 6).
-    let row = pack(UnitKind::Echo);
-    assert_eq!((row.rows, row.columns, row.size), (1, 1, 1));
-    assert_eq!((row.cost, row.tier, row.unit_value), (200, 2, 200));
-    assert_eq!(row.spacing, whole(30));
-    assert_eq!((row.width, row.height), (whole(24), whole(24)));
-    // The Sniper's is the only other pack of one.
-    let of_one = packs().iter().filter(|row| row.size == 1);
-    let of_one: Vec<UnitKind> = of_one.map(|row| row.kind).collect();
-    assert_eq!(of_one, [UnitKind::Sniper, UnitKind::Echo]);
-}
-
-#[test]
-fn ac107_the_echos_rows_of_the_breakpoint_tables_of_section_17_1_follow_from_the_data() {
-    let plain = effective_stats(UnitKind::Chaff, &[]).max_hp;
-    let hardened = effective_stats(UnitKind::Chaff, &[Tech::HardenedFrame]).max_hp;
-    assert_eq!((plain, hardened), (whole(110), whole(132)));
-
-    // 240, and 276 with High-Caliber: a pulse's burst deals its full
-    // damage to every unit it reaches (R8.8), so the rows of the splash
-    // table and of the aimed table are the same damage, and each kills a
-    // Chaff of 110 and of 132 HP in one shot.
-    let echo = effective_stats(UnitKind::Echo, &[]);
-    let high_caliber = effective_stats(UnitKind::Echo, &[Tech::HighCaliber]);
-    assert_eq!(echo.damage, whole(240));
-    assert_eq!(high_caliber.damage, whole(276));
-    assert!(echo.splash_radius > Fx::ZERO);
-    for damage in [echo.damage, high_caliber.damage] {
-        assert_eq!(hits_to_kill(damage, plain), 1);
-        assert_eq!(hits_to_kill(damage, hardened), 1);
+    build_fields(&mut state);
+    let mut frame = TickFrame::default();
+    let mut status = BattleStatus::Running;
+    for _ in 0..300 {
+        status = step(&mut state, &mut frame);
+        if status == BattleStatus::Over {
+            break;
+        }
     }
+    assert_eq!(status, BattleStatus::Over);
+    assert!(!of(&state, FOE).alive);
+
+    // The Chaff dealt the Sniper's 50 HP between them, one made the kill,
+    // and the kill's experience, a tier 1 pack of one's 360 (R17.8), went
+    // to those that took part; none of them was hit.
+    let chaff = spawned_units(&state);
+    assert!(chaff.iter().all(|unit| unit.alive && unit.hp == whole(110)));
+    let dealt: i64 = chaff.iter().map(|unit| unit.damage_dealt).sum();
+    let kills: u32 = chaff.iter().map(|unit| unit.kills).sum();
+    let earned: u32 = chaff.iter().map(|unit| unit.xp_earned).sum();
+    assert_eq!((dealt, kills, earned), (raw_of(SNIPER_HP), 1, 360));
+
+    // UN15 and R17.9: the Sentinel's pack holds its own and theirs.
+    let mut the_match = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let owner = the_match.player_mut(Slot(0)).expect("player 0");
+    owner.packs = vec![PlacedPack::new(
+        UnitKind::Sentinel,
+        point(500, 500),
+        false,
+        UnitId(PACK),
+        1,
+    )];
+    record_statistics(&mut the_match, &state);
+    let totals = the_match.pack_totals.iter();
+    let of_the_pack: Vec<_> = totals.filter(|row| row.pack == PackId(PACK)).collect();
+    assert_eq!(of_the_pack.len(), 1);
+    for totals in [of_the_pack[0].last_round, of_the_pack[0].whole_match] {
+        assert_eq!(totals.damage_dealt, raw_of(85) + raw_of(SNIPER_HP));
+        assert_eq!(totals.damage_soaked, raw_of(2_200));
+        assert_eq!(totals.kills, 1);
+    }
+    let owner = the_match.player_mut(Slot(0)).expect("player 0");
+    assert_eq!(owner.packs[0].xp, 10 + 360);
+
+    // R8.16: each survivor is worth a Chaff's 5, so the five cost the
+    // loser 25 life points, and one alone 5.
+    assert!(chaff.iter().all(|unit| unit_value(unit) == 5));
+    let loss_of_player_1 = |state: &BattleState| {
+        let result = round_result(state);
+        assert_eq!(result.winner_team, Some(TeamId(0)));
+        let losses = result.lp_losses.iter();
+        let loss: Vec<i32> = losses
+            .filter(|loss| loss.slot == Slot(1))
+            .map(|loss| loss.loss)
+            .collect();
+        loss
+    };
+    assert_eq!(loss_of_player_1(&state), [25]);
+    for fallen in &chaff[1..] {
+        let unit = state.unit_mut(fallen.id).unwrap();
+        unit.alive = false;
+        unit.hp = Fx::ZERO;
+    }
+    assert_eq!(loss_of_player_1(&state), [5]);
 }
