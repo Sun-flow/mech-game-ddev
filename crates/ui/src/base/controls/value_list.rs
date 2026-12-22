@@ -39,6 +39,8 @@ pub(crate) struct Choice<'a> {
 pub(crate) struct OpenList {
     owner: Id,
     marked: usize,
+    /// The value the control had when it was marked.
+    current: usize,
 }
 
 /// What the player asked of the control.
@@ -78,7 +80,16 @@ pub(crate) fn stepper_with_list(
     let owner = labelled_by.with("value_list");
     let mut marked = open
         .filter(|list| list.owner == owner && enabled)
-        .map(|list| list.marked.min(choices.len().saturating_sub(1)));
+        .map(|list| {
+            // A value changed while the list is open, as by Left and Right,
+            // is marked (P71.16).
+            let marked = if list.current == current {
+                list.marked
+            } else {
+                current
+            };
+            marked.min(choices.len().saturating_sub(1))
+        });
     // While the list is open the bar says the value marked in it.
     let words = |index: usize| choices.get(index).map_or("", |choice| choice.words);
     let value = words(current);
@@ -128,7 +139,11 @@ pub(crate) fn stepper_with_list(
     }
     let was_open = open.is_some_and(|list| list.owner == owner);
     if let Some(marked) = marked {
-        *open = Some(OpenList { owner, marked });
+        *open = Some(OpenList {
+            owner,
+            marked,
+            current,
+        });
     } else if was_open {
         *open = None;
     }
@@ -262,4 +277,56 @@ fn paint_choice(ui: &Ui, at: Rect, choice: &Choice<'_>, current: bool, marked: b
         font(&TextStyle::Body),
         colour(ink),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable;
+
+    use super::*;
+
+    /// "Left and Right change the value while the list is open too, and it
+    /// stays open with the new value marked" (P71.16): Enter then closes the
+    /// list on that value.
+    #[test]
+    fn a224_a_step_marks_the_new_value() {
+        #[derive(Default)]
+        struct Setting {
+            value: usize,
+            open: Option<OpenList>,
+            asked: Vec<Asked>,
+        }
+        let mut harness = Harness::new_ui_state(
+            |ui, setting: &mut Setting| {
+                let choices = ["Off", "Random", "Two bars"].map(|words| Choice {
+                    words,
+                    enabled: true,
+                });
+                let label = ui.label("Walls").id;
+                let named = ("Walls", label);
+                let values = (choices.as_slice(), setting.value);
+                let open = &mut setting.open;
+                let asked = stepper_with_list(ui, named, values, true, 300.0, open);
+                match asked {
+                    Some(Asked::Step(step)) => {
+                        setting.value = next_enabled(&choices, setting.value, step);
+                    }
+                    Some(Asked::Value(index)) => setting.value = index,
+                    None => {}
+                }
+                setting.asked.extend(asked);
+            },
+            Setting::default(),
+        );
+        harness.get_by_role(Role::SpinButton).focus();
+        harness.run_ok();
+        for key in [Key::Space, Key::ArrowRight, Key::Enter] {
+            harness.key_press(key);
+            harness.run_ok();
+        }
+        assert!(harness.state().open.is_none());
+        assert_eq!(harness.state().asked, [Asked::Step(Step::Forward)]);
+        assert_eq!(harness.state().value, 1);
+    }
 }

@@ -26,6 +26,7 @@ fn build_phase(round: u32, stage: BuildStage) -> PhaseView<'static> {
         plan: &NO_PLAN,
         can_undo: false,
         skip_clicked: false,
+        own_sold: 0,
         sells_left: 1,
         moves_left: 0,
     })
@@ -873,6 +874,7 @@ fn section_10_17_the_fourteen_steps_in_order() {
             plan: &plan,
             can_undo: true,
             skip_clicked: false,
+            own_sold: 0,
             sells_left: 1,
             moves_left: 0,
         })

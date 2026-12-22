@@ -71,6 +71,9 @@ pub struct BuildView<'a> {
     /// (R20.8), which the plan does not hold. With `plan` it makes the
     /// [`DraftShown`] the functions of [`crate::draft`] ask for.
     pub skip_clicked: bool,
+    /// The sells spent on packs bought this round, which the plan does not
+    /// show (R20.24); part of the draft as `skip_clicked` is.
+    pub own_sold: u32,
     /// Whether Undo has a step to revert (R8.25).
     pub can_undo: bool,
     /// The packs the player can still sell this build phase (R20.24).
@@ -86,6 +89,7 @@ impl<'a> BuildView<'a> {
         DraftShown {
             plan: self.plan,
             skip_clicked: self.skip_clicked,
+            own_sold: self.own_sold,
         }
     }
 }

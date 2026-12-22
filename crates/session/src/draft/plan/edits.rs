@@ -63,6 +63,7 @@ pub(super) fn outcome(
     let after = DraftShown {
         plan: &plan,
         skip_clicked,
+        own_sold: history.own_sold_after(record),
     };
     after
         .gold_to_spend(state, slot)
@@ -163,15 +164,14 @@ fn plan_of(
 /// A buy is answered for the counter the plan and the match state give; the
 /// draft itself also knows the counters of packs it refunded or undid
 /// (R6.19), which matters only once the counters of bought packs are used
-/// up, and the sells it spent on packs of this round, which
-/// [`crate::view::BuildView::sells_left`] counts.
+/// up.
 pub(in crate::draft) fn check_on_draft(
     state: &MatchState,
     slot: Slot,
     draft: DraftShown<'_>,
     edit: &DraftEdit,
 ) -> Result<(), EditRefusal> {
-    outcome(state, slot, draft, &History::default(), edit).map(|_| ())
+    outcome(state, slot, draft, &History::of(draft), edit).map(|_| ())
 }
 
 /// The plan `edit` would leave of `draft` and whether Skip would count as
@@ -183,7 +183,7 @@ pub(in crate::draft) fn draft_after(
     draft: DraftShown<'_>,
     edit: &DraftEdit,
 ) -> Result<(RoundPlan, bool), EditRefusal> {
-    outcome(state, slot, draft, &History::default(), edit)
+    outcome(state, slot, draft, &History::of(draft), edit)
         .map(|outcome| (outcome.plan, outcome.skip_clicked))
 }
 

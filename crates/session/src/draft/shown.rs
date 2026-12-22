@@ -17,6 +17,9 @@ pub struct DraftShown<'a> {
     pub plan: &'a RoundPlan,
     /// Whether the player clicked Skip and has not unmarked it since.
     pub skip_clicked: bool,
+    /// The sells spent on packs bought this round, which leave no trace in
+    /// the plan (R20.24).
+    pub own_sold: u32,
 }
 
 impl<'a> From<&'a RoundPlan> for DraftShown<'a> {
@@ -24,6 +27,7 @@ impl<'a> From<&'a RoundPlan> for DraftShown<'a> {
         DraftShown {
             plan,
             skip_clicked: false,
+            own_sold: 0,
         }
     }
 }

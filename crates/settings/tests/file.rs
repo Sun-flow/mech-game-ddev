@@ -429,6 +429,22 @@ fn the_old_name_of_the_refund_action_is_read() {
     assert_eq!(bindings.of(Action::BuildSellPack)[0], Some(chord("KeyX")));
 }
 
+/// Section 12.10, `build.sell_pack`: a file "that does not name it and gives
+/// its default key to another action leaves it unbound", also where that
+/// action comes later in the table; a file that names it keeps the order.
+#[test]
+fn the_new_sell_action_takes_no_key_from_an_older_file() {
+    for later in [Action::BuildUndo, Action::BuildLockIn] {
+        let bindings = bindings_of(&format!("\"{}\" = [\"KeyX\", \"\"]\n", later.name()));
+        assert_eq!(bindings.of(later)[0], Some(chord("KeyX")));
+        assert_eq!(bindings.of(Action::BuildSellPack), &[None, None]);
+    }
+    let named = "\"build.sell_pack\" = [\"KeyX\", \"\"]\n\"build.undo\" = [\"KeyX\", \"\"]\n";
+    let bindings = bindings_of(named);
+    assert_eq!(bindings.of(Action::BuildSellPack)[0], Some(chord("KeyX")));
+    assert_eq!(bindings.of(Action::BuildUndo)[0], None);
+}
+
 #[test]
 fn a_fixed_key_alone_is_emptied() {
     let bindings = bindings_of("\"build.refund\" = [\"Escape\", \"Ctrl+Tab\"]\n");

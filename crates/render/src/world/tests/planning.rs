@@ -5,7 +5,7 @@
 use sim::data::{layout, pack};
 use sim::rules::pack_box;
 use sim::state::pack_unit_positions;
-use sim::{MatchState, PlacedPack, PlannedPack, PlayerState, RoundPlan};
+use sim::{MatchState, PlacedPack, PlannedMove, PlannedPack, PlayerState, RoundPlan};
 
 use super::*;
 use crate::frame::{Drag, PlanningBoard, PlanningColours, PlanningScene};
@@ -325,6 +325,35 @@ fn section_10_5_a_selected_pack_draws_arrowed_focus_lines() {
 
     // No line without a selection, nor from a pack with no enemy in front.
     assert!(!painted(&frame_of(build.scene(&[])), colour));
+}
+
+/// Section 20.10: "a moved pack leaves its old place as a dashed outline
+/// until Lock in".
+#[test]
+fn section_20_10_a_moved_pack_leaves_its_old_place_outlined() {
+    let mut build = Build::new();
+    let outlined = |build: &Build, movable: bool| {
+        let list = frame_of(PlanningScene {
+            draft_movable: movable,
+            ..build.scene(&[])
+        });
+        // Along the upper edge of the mark around the box the pack had.
+        let old = box_of(UnitKind::Striker, STRIKERS);
+        let y = old.min[1] - 5.0;
+        let along = |x: i32| painted_at(&list, [old.min[0] + x as f32, y], light());
+        let steps = 0..(old.max[0] - old.min[0]) as i32;
+        let on = steps.clone().filter(|&x| along(x)).count();
+        (on, steps.len())
+    };
+    assert_eq!(outlined(&build, true).0, 0);
+    build.draft.moves = vec![PlannedMove {
+        first_unit_id: id(0, 1),
+        centre: at(400.0, 560.0),
+        rotated: false,
+    }];
+    let (on, all) = outlined(&build, true);
+    assert!(0 < on && on < all, "dashed: {on} of {all}");
+    assert_eq!(outlined(&build, false).0, 0);
 }
 
 /// A world box as the identity camera shows it.

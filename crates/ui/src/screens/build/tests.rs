@@ -199,6 +199,7 @@ fn match_view<'a>(
                 stage,
                 plan,
                 skip_clicked: false,
+                own_sold: 0,
                 can_undo,
                 sells_left: 1,
                 moves_left: 0,
@@ -368,6 +369,7 @@ impl Driver {
             && let PhaseView::Build(phase) = &mut in_match.phase
         {
             phase.skip_clicked = self.draft.shown().skip_clicked;
+            phase.own_sold = self.draft.shown().own_sold;
             phase.sells_left = self.draft.sells_left(&self.match_state);
             phase.moves_left = self.draft.moves_left(&self.match_state);
         }
@@ -3345,6 +3347,7 @@ fn larger_build(plan: &sim::RoundPlan) -> PhaseView<'_> {
         stage: BuildStage::Planning,
         plan,
         skip_clicked: false,
+        own_sold: 0,
         can_undo: false,
         sells_left: 1,
         moves_left: 0,

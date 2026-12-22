@@ -15,7 +15,7 @@ use egui::{
 use session::DraftEdit;
 use session::EditRefusal;
 use sim::data::{pack, techs_for, unit_stats};
-use sim::rules::level_threshold;
+use sim::rules::{level_threshold, tech_applies_for};
 use sim::state::{player_stats, stats_at_level};
 use sim::{
     Fx, HeldCard, PackId, PlayerState, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind,
@@ -135,6 +135,18 @@ pub(super) fn player_techs(build: &Build<'_>, owner: Slot, kind: UnitKind) -> Ve
         .collect()
 }
 
+/// The techs of `kind` for the player in `owner`: those section 12.3 lists
+/// for it, then those a Cross-Training they hold allows it (R20.18).
+pub(super) fn techs_open_to(build: &Build<'_>, owner: Slot, kind: UnitKind) -> Vec<Tech> {
+    let mut techs = techs_for(kind).to_vec();
+    if let Some(player) = build.player(owner) {
+        let given =
+            |tech: &Tech| !techs_for(kind).contains(tech) && tech_applies_for(player, kind, *tech);
+        techs.extend(Tech::ALL.into_iter().filter(given));
+    }
+    techs
+}
+
 /// One tile of the box: a tech of the pack's kind.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct Tile {
@@ -200,9 +212,9 @@ impl<'a> OnePack<'a> {
             let count = techs.iter().filter(|&&has| has == tech).count();
             u8::try_from(count).unwrap_or(u8::MAX)
         };
-        let tiles = techs_for(pack.kind)
-            .iter()
-            .map(|&tech| Tile {
+        let tiles = techs_open_to(build, pack.owner, pack.kind)
+            .into_iter()
+            .map(|tech| Tile {
                 tech,
                 owned: owned(tech),
                 more: own && owned(tech) < tech.levels(),

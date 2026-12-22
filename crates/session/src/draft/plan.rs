@@ -69,6 +69,7 @@ impl DraftPlan {
         DraftShown {
             plan: &self.plan,
             skip_clicked: self.skip_clicked,
+            own_sold: self.history.own_sold(),
         }
     }
 

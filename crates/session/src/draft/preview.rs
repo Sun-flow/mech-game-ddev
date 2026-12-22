@@ -18,11 +18,8 @@ mod tests;
 /// (section 10.5, "Cannot buy"), and whether a move or rotation would be
 /// refused, which the screen shows by the warning colour and a cross,
 /// without a sentence. It answers as [`super::DraftPlan::apply`] would for
-/// every edit but those that depend on the history: Undo
-/// ([`crate::view::BuildView::can_undo`]), which is always accepted here,
-/// and, once a pack bought this round was sold, which the plan does not
-/// show, another sale and an edit that takes Recycler out of the draft. For
-/// those, [`crate::view::BuildView::sells_left`] counts every sell made.
+/// every edit but Undo, which depends on the history
+/// ([`crate::view::BuildView::can_undo`]) and is always accepted here.
 pub fn check_edit<'a>(
     state: &MatchState,
     slot: Slot,
@@ -73,6 +70,7 @@ pub fn gold_back<'a>(
     let after = DraftShown {
         plan: &plan,
         skip_clicked,
+        ..draft
     };
     Some(gold_left(state, slot, after).saturating_sub(gold_left(state, slot, draft)))
 }

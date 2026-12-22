@@ -12,8 +12,9 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::controls::paint_tick;
 use crate::base::focus;
 use crate::base::pieces::{
-    HeldStyle, NAME, NUMBER, TopBar, fill, held_icon_of, match_entry, match_name,
-    match_top_bar_with, phase_timer, small_muted, team_swatch, text_width, thousands,
+    HeldStyle, NAME, NUMBER, SWATCH_POINTS, TopBar, fill, held_icon_of, held_icon_width,
+    match_entry, match_name, match_top_bar_with, phase_timer, small_muted, team_swatch, text_width,
+    thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -79,7 +80,14 @@ pub(super) fn top_bar(
         } else {
             0.0
         };
-        body(&round) + counted + button
+        let board = board.as_ref().map_or(0.0, |board| {
+            let opponent = board.opponent.as_ref().map_or(0.0, |(slot, name)| {
+                let icon = held_icon_width(build.view, *slot);
+                SWATCH_POINTS + body(name) + icon + ITEM_SPACING_POINTS * 3.0
+            });
+            ITEM_SPACING_POINTS * 5.0 + body(&board.words) + opponent
+        });
+        body(&round) + counted + button + board
     };
     let extras = TopBar {
         units_icon: true,
@@ -209,8 +217,12 @@ pub(super) fn show(
 
     let planning = build.planning();
     let movable = build.movable(&state.selection);
-    let rotatable =
-        !movable.is_empty() && build.check(&DraftEdit::Rotate { packs: movable }).is_ok();
+    // With too few moves left for the earlier packs selected the press says so.
+    let rotatable = !movable.is_empty()
+        && matches!(
+            build.check(&DraftEdit::Rotate { packs: movable }),
+            Ok(()) | Err(EditRefusal::NoMoveLeft)
+        );
     // A refund of own packs of this round is refused only when a free copy it
     // brings has no room (R8.25, R20.17): the press then says so.
     let packs = build.refundable(&state.selection);

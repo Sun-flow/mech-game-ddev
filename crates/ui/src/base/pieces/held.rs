@@ -387,6 +387,16 @@ pub(super) fn held_icon(ui: &mut Ui, style: Style<'_>, holder: Holder<'_>) {
     open_list(&response, style, holder);
 }
 
+/// The width [`held_icon_of`] takes for the player in `slot`: 0 for one
+/// without a card.
+pub(crate) fn held_icon_width(view: &MatchView<'_>, slot: Slot) -> f32 {
+    if cards_of(view, slot, None).is_empty() {
+        0.0
+    } else {
+        ICON_WIDTH
+    }
+}
+
 /// The icon of the player in `slot`, as the match state has their cards.
 pub(crate) fn held_icon_of(ui: &mut Ui, style: Style<'_>, view: &MatchView<'_>, slot: Slot) {
     let holder = Holder {

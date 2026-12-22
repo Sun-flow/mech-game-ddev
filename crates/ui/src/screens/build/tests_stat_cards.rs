@@ -68,6 +68,7 @@ fn view<'a>(sample: &'a SampleMatch, plan: &'a RoundPlan, stage: BuildStage) -> 
             stage,
             plan,
             skip_clicked: false,
+            own_sold: 0,
             can_undo: false,
             sells_left: 1,
             moves_left: 0,

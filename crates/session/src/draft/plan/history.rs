@@ -5,6 +5,7 @@ use sim::data::pack;
 use sim::{MatchState, RoundPlan, Slot, UnitId, UnitKind};
 
 use super::edits::arrivals;
+use crate::draft::shown::DraftShown;
 
 /// A draft as it stood before an edit: its plan, and whether the player had
 /// clicked Skip, since "Marking and unmarking Skip are steps of Undo like
@@ -63,6 +64,15 @@ pub(super) enum Record {
 }
 
 impl History {
+    /// A history that knows of `draft` only what it shows: no step to undo,
+    /// and the sells it spent on packs bought this round.
+    pub(super) fn of(draft: DraftShown<'_>) -> History {
+        History {
+            own_sold: draft.own_sold,
+            ..History::default()
+        }
+    }
+
     /// Whether Undo has a step to revert.
     pub(super) fn can_undo(&self) -> bool {
         !self.before.is_empty()

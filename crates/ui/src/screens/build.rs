@@ -317,8 +317,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 state.buy_tech(&build, out, kind, tech, now_ms);
             }
             Some(info_box::Asked::Level(pack)) => state.buy_level(&build, out, pack, now_ms),
-            Some(info_box::Asked::Refund(pack)) => state.refund(&build, out, &[pack]),
-            Some(info_box::Asked::Sell(pack)) => state.sell(&build, out, pack),
+            Some(info_box::Asked::Refund(pack)) => {
+                let sent = state.edits_sent;
+                state.refund(&build, out, &[pack]);
+                state.focus_after_the_box(&ctx, sent);
+            }
+            Some(info_box::Asked::Sell(pack)) => {
+                let sent = state.edits_sent;
+                state.sell(&build, out, pack);
+                state.focus_after_the_box(&ctx, sent);
+            }
             Some(given) => state.refund_bought(&build, out, given),
             None => {}
         }
@@ -1064,6 +1072,14 @@ impl State {
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::Refund { packs }) {
             self.say(refusal, build.packs_most(), self.now_ms);
+        }
+    }
+
+    /// The focus goes to the field when the box's pack went, which more
+    /// edits than the `sent` before tell: the box goes with it (P71.12).
+    fn focus_after_the_box(&self, ctx: &egui::Context, sent: usize) {
+        if self.edits_sent > sent {
+            focus::start_on(ctx, field::field_id());
         }
     }
 

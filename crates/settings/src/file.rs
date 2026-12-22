@@ -456,6 +456,17 @@ fn read_bindings(table: &Table, bindings: &mut Bindings) {
         };
         bindings.slots[action as usize] = pair;
     }
+    // `build.sell_pack` is newer than files players have: its default gives
+    // way to a key such a file gives another action (section 12.10).
+    let sell = Action::BuildSellPack;
+    if !table.contains_key(sell.name())
+        && let Some(chord) = bindings.of(sell)[0].clone()
+        && bindings
+            .find_conflict(sell, &chord, false, |_| true)
+            .is_some()
+    {
+        bindings.slots[sell as usize][0] = None;
+    }
     empty_unusable_slots(bindings);
 }
 

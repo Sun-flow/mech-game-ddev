@@ -11,14 +11,15 @@ use session::DraftEdit;
 use settings::Action;
 use sim::data::Card;
 use sim::rules::HeldCard;
-use sim::{Offer, OfferedCard, PackId, UnitKind};
+use sim::{Offer, OfferedCard, PackId, Tech, UnitKind};
 
 use super::{
     Driver, FIRST_NEW, RANGERS, STRIKERS, act, buy, click_at, drag, drop_at, edits, hover, id, key,
     on_screen, point, selection, started, tile,
 };
-use crate::base::access::harness::{focused_label, painted_texts, shows};
+use crate::base::access::harness::{focused_label, painted_shapes, painted_texts, shows};
 use crate::screens::build::sell::{Priced, value_place};
+use crate::screens::build::texts::tech_name;
 
 /// The Sell button over the field, with a sell left.
 const SELL: &str = "Sell 1 / 1";
@@ -70,6 +71,17 @@ fn is_pressed(harness: &Harness<'_, Driver>, name: &str) -> bool {
     let button = tile(harness, name);
     button.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
 }
+
+/// How many rectangles outlined this thick the last frame painted.
+fn outlines(harness: &Harness<'_, Driver>, width: f32) -> usize {
+    let shapes = painted_shapes(harness).into_iter();
+    let outlined = |shape: &egui::Shape| matches!(shape, egui::Shape::Rect(rect) if rect.stroke.width == width);
+    shapes.filter(outlined).count()
+}
+
+/// A tech section 12.3 does not list for the Striker, which Cross-Training
+/// allows it.
+const TRAINED: Tech = Tech::Overdrive;
 
 /// The words painted inside the arena view.
 fn on_field(harness: &Harness<'_, Driver>) -> Vec<String> {
@@ -212,12 +224,17 @@ fn section_20_10_the_info_box_refunds_and_sells() {
     };
     let mut harness = started(bought);
     press_button(&mut harness, "Refund · 100");
+    // The box goes with its pack, and the focus to the field (P71.12).
+    harness.run_ok();
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     let packs = vec![FIRST_NEW];
     assert_eq!(edits(&harness), vec![DraftEdit::Refund { packs }]);
 
     let mut harness = started(bought);
     press_button(&mut harness, "Sell · 100");
     assert_eq!(edits(&harness), vec![DraftEdit::Sell { pack: FIRST_NEW }]);
+    harness.run_ok();
+    assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
 
     // An earlier pack can only be sold, another player's neither.
     let harness = started(|driver| driver.screen.selection = vec![STRIKERS]);
@@ -227,15 +244,20 @@ fn section_20_10_the_info_box_refunds_and_sells() {
     assert!(harness.query_by_label_contains("Sell ·").is_none());
 
     // With no sell left the button is faded and says why when tried.
-    let mut harness = started(|driver| {
-        driver.edit(DraftEdit::Sell { pack: RANGERS });
-        driver.screen.selection = vec![STRIKERS];
-    });
-    let sell = tile(&harness, "Sell · 200");
-    assert!(sell.accesskit_node().is_disabled());
-    press_button(&mut harness, "Sell · 200");
-    assert!(edits(&harness).is_empty());
-    assert!(shows(&harness, "No sell left this round"));
+    // A pack bought this round and sold spends a sell as an earlier one does,
+    // though the plan does not show it.
+    for sold in [RANGERS, FIRST_NEW] {
+        let mut harness = started(|driver| {
+            driver.place(UnitKind::Chaff, 100, 300, false);
+            driver.edit(DraftEdit::Sell { pack: sold });
+            driver.screen.selection = vec![STRIKERS];
+        });
+        let sell = tile(&harness, "Sell · 200");
+        assert!(sell.accesskit_node().is_disabled());
+        press_button(&mut harness, "Sell · 200");
+        assert!(edits(&harness).is_empty());
+        assert!(shows(&harness, "No sell left this round"));
+    }
 }
 
 /// "Dragging a pack bought this round back onto the shop refunds it too."
@@ -317,9 +339,72 @@ fn section_20_10_an_earlier_pack_moves_with_a_move_left() {
     harness.run_ok();
     act(&mut harness, &[Action::BuildRotate]);
     assert_eq!(edits(&harness).len(), sent);
+    // With none left at all nothing is said (P69.2).
+    let words = "Not enough moves left this round";
+    assert!(!shows(&harness, words));
     // Without a card there is no count of moves.
     let without = started(|_| {});
     assert!(!shows(&without, "Move"));
+}
+
+/// A turn or a step of "more earlier packs than there are moves left is
+/// refused with "Not enough moves left this round"" (P71.11), by the key, by
+/// the toolbar's Rotate and by the arrow keys that move packs.
+#[test]
+fn p71_11_too_few_moves_left_says_so() {
+    let two_packs = || {
+        started(|driver| {
+            driver.match_state.players[0].cards = vec![held(Card::MobileCommand)];
+            driver.fixture.settings.controls.arrows_move_packs = true;
+            driver.screen.selection = vec![STRIKERS, RANGERS];
+        })
+    };
+    let refused = |harness: &Harness<'_, Driver>| {
+        assert!(edits(harness).is_empty());
+        assert!(shows(harness, "Not enough moves left this round"));
+    };
+    let mut harness = two_packs();
+    act(&mut harness, &[Action::BuildRotate]);
+    refused(&harness);
+    let mut harness = two_packs();
+    press_button(&mut harness, "Rotate");
+    refused(&harness);
+    let mut harness = two_packs();
+    key(&mut harness, Modifiers::NONE, Key::ArrowUp);
+    refused(&harness);
+}
+
+/// A tech Cross-Training allows "for the pack's kind, after the kind's own
+/// techs" has a tile that buys it, and the label shows it once owned
+/// (P71.11; R20.18).
+#[test]
+fn p71_11_a_tech_of_cross_training_has_a_tile() {
+    let trained = |driver: &mut Driver| {
+        driver.match_state.players[0].cards = vec![HeldCard {
+            kind: Some(UnitKind::Striker),
+            tech: Some(TRAINED),
+            ..held(Card::CrossTraining)
+        }];
+        driver.screen.selection = vec![STRIKERS];
+    };
+    let name = &format!("{} I", tech_name(TRAINED));
+    let has_tile = |harness: &Harness<'_, Driver>| {
+        let role = egui::accesskit::Role::Button;
+        harness.query_all_by_role_and_label(role, name).count() > 0
+    };
+    let mut harness = started(trained);
+    press_button(&mut harness, name);
+    let bought = DraftEdit::BuyTech {
+        kind: UnitKind::Striker,
+        tech: TRAINED,
+    };
+    assert_eq!(edits(&harness), vec![bought]);
+    // Another kind has no such tile, nor has this one without the card.
+    harness.state_mut().screen.selection = vec![RANGERS];
+    harness.run_ok();
+    assert!(!has_tile(&harness));
+    let harness = started(|driver| driver.screen.selection = vec![STRIKERS]);
+    assert!(!has_tile(&harness));
 }
 
 /// Buying a pack selects it, so it releases the Sell button.
@@ -382,8 +467,11 @@ fn section_20_10_where_a_value_stands() {
 fn section_20_10_hovering_a_pack_while_selling_selects_nothing() {
     let mut harness = started(|_| {});
     press_button(&mut harness, SELL);
+    let outlined = |harness: &Harness<'_, Driver>| outlines(harness, 3.0);
+    assert_eq!(outlined(&harness), 0);
     let at = on_screen(&harness, 300.0, 600.0);
     hover(&mut harness, at);
+    assert_eq!(outlined(&harness), 1);
     assert!(selection(&harness).is_empty());
     assert!(edits(&harness).is_empty());
 }

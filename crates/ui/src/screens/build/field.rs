@@ -13,7 +13,7 @@ use egui::{
     Response, Role, Sense, Stroke, StrokeKind, TextStyle, Ui, WidgetInfo,
 };
 use session::{DraftEdit, EditRefusal};
-use sim::data::{CardCategory, techs_for};
+use sim::data::CardCategory;
 use sim::rules::pack_box;
 use sim::{Direction, Fx, PackId, Tech, Vec2};
 
@@ -446,7 +446,9 @@ fn move_by_arrow_keys(
             packs: movable.clone(),
             delta,
         };
-        state.edit(out, build, edit).ok();
+        if state.edit(out, build, edit) == Err(EditRefusal::NoMoveLeft) {
+            state.say(EditRefusal::NoMoveLeft, build.packs_most(), state.now_ms);
+        }
     }
 }
 
@@ -970,9 +972,9 @@ impl TechMark {
 /// state, which they had in the last battle.
 pub(super) fn tech_marks(build: &Build<'_>, pack: &FieldPack) -> Vec<TechMark> {
     let owned = info_box::player_techs(build, pack.owner, pack.kind);
-    techs_for(pack.kind)
-        .iter()
-        .filter_map(|&tech| {
+    info_box::techs_open_to(build, pack.owner, pack.kind)
+        .into_iter()
+        .filter_map(|tech| {
             let level = owned.iter().filter(|&&has| has == tech).count();
             (level > 0).then(|| TechMark {
                 tech,
