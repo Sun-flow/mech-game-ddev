@@ -4,7 +4,7 @@ use super::{
     Area, Blow, create_projectile, deal_damage, hit_enemies_around, make_counters, pay_cooldown,
     shoot_instantly,
 };
-use crate::data::{Tech, UnitKind, rule_constants};
+use crate::data::{Card, Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::ground::{launch_canisters, units_to_pick_from};
 use crate::num::{Fx, UnitId, closer_than, within};
@@ -173,8 +173,9 @@ fn attack(
 }
 
 /// R8.11, sub-step 2: the damage x of the attack of the unit at `index`: its
-/// damage stat, raised by Overwhelm and by Bulk Up (R21.10), then doubled by
-/// Charge, which this spends.
+/// damage stat, raised by Overwhelm and by Bulk Up (R21.10), doubled by
+/// Charge, then raised by the cards Opening Volley and Attrition Doctrine
+/// (R20.21). This spends Charge and the unit's first attack.
 fn attack_damage(
     state: &mut BattleState,
     frame: &TickFrame,
@@ -212,6 +213,19 @@ fn attack_damage(
     {
         damage = damage.scaled(constants.charge_damage);
         state.units[index].charge_used = true;
+    }
+
+    // R20.21: the cards come after every other change, Opening Volley first.
+    if !unit.attacked {
+        if state.holds_card(unit.owner, Card::OpeningVolley) {
+            damage = damage.scaled(constants.opening_volley_damage);
+        }
+        state.units[index].attacked = true;
+    }
+    if state.tick >= constants.attrition_from_tick
+        && state.holds_card(unit.owner, Card::AttritionDoctrine)
+    {
+        damage = damage.scaled(constants.attrition_damage);
     }
     damage
 }

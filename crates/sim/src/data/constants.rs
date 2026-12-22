@@ -191,6 +191,32 @@ pub struct RuleConstants {
     /// Bulk Up: the HP gained each time, when its time left is a multiple
     /// of `status_damage_ticks`: 10.
     pub bulk_up_heal: Fx,
+    /// Opening Volley: the first attack's damage multiplier: 3/2 (R8.11,
+    /// R20.21).
+    pub opening_volley_damage: Ratio,
+    /// Attrition Doctrine acts from this tick of a battle on: 900 (R8.11).
+    pub attrition_from_tick: u32,
+    /// Attrition Doctrine: the damage multiplier of an attack: 5/4.
+    pub attrition_damage: Ratio,
+    /// Adrenaline acts in the first this many ticks of a battle: 150
+    /// (section 8.5).
+    pub adrenaline_ticks: u32,
+    /// Adrenaline: the attack rate multiplier: 5/4.
+    pub adrenaline_rate: Ratio,
+    /// Deployment Shields: the shield, as a fraction of maximum HP: 1/10
+    /// (R8.14).
+    pub shield_share: Ratio,
+    /// Last Stand holds below this fraction of maximum HP: 3/10 (R8.12).
+    pub last_stand_below: Ratio,
+    /// Last Stand: the fraction of each amount the unit takes: 3/4.
+    pub last_stand_taken: Ratio,
+    /// Field Repairs: the ticks without damage before the first heal: 90
+    /// (R8.11).
+    pub field_repairs_after: u16,
+    /// Field Repairs: the ticks between two heals: 15.
+    pub field_repairs_ticks: u16,
+    /// Field Repairs: the fraction of maximum HP healed each time: 1/100.
+    pub field_repairs_heal: Ratio,
     /// Death Throes: the damage: 250 (R8.10).
     pub death_throes_damage: Fx,
     /// Death Throes: the radius: 60.
@@ -304,6 +330,17 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     bulk_up_taken: ratio(7, 10),
     bulk_up_damage: Fx::from_int(30),
     bulk_up_heal: Fx::from_int(10),
+    opening_volley_damage: ratio(3, 2),
+    attrition_from_tick: 900,
+    attrition_damage: ratio(5, 4),
+    adrenaline_ticks: 150,
+    adrenaline_rate: ratio(5, 4),
+    shield_share: ratio(1, 10),
+    last_stand_below: ratio(3, 10),
+    last_stand_taken: ratio(3, 4),
+    field_repairs_after: 90,
+    field_repairs_ticks: 15,
+    field_repairs_heal: ratio(1, 100),
     death_throes_damage: Fx::from_int(250),
     death_throes_radius: Fx::from_int(60),
     expendable_radius: Fx::from_int(40),
@@ -439,6 +476,18 @@ mod tests {
         assert_eq!(constants.bulk_up_taken, ratio(7, 10));
         assert_eq!(constants.bulk_up_damage, Fx::from_int(30));
         assert_eq!(constants.bulk_up_heal, Fx::from_int(10));
+        // The army-wide cards that act in battle (R20.21).
+        assert_eq!(constants.opening_volley_damage, ratio(3, 2));
+        assert_eq!(constants.attrition_from_tick, 900);
+        assert_eq!(constants.attrition_damage, ratio(5, 4));
+        assert_eq!(constants.adrenaline_ticks, 150);
+        assert_eq!(constants.adrenaline_rate, ratio(5, 4));
+        assert_eq!(constants.shield_share, ratio(1, 10));
+        assert_eq!(constants.last_stand_below, ratio(3, 10));
+        assert_eq!(constants.last_stand_taken, ratio(3, 4));
+        assert_eq!(constants.field_repairs_after, 90);
+        assert_eq!(constants.field_repairs_ticks, 15);
+        assert_eq!(constants.field_repairs_heal, ratio(1, 100));
         assert_eq!(constants.death_throes_damage, Fx::from_int(250));
         assert_eq!(constants.death_throes_radius, Fx::from_int(60));
         assert_eq!(constants.expendable_radius, Fx::from_int(40));

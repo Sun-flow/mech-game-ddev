@@ -32,4 +32,6 @@ pub(crate) use rate::pay_cooldown;
 pub(crate) use timers::count_down_timers;
 
 #[cfg(test)]
+mod army_card_tests;
+#[cfg(test)]
 mod new_techs_tests;

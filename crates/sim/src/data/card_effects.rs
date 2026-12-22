@@ -1,5 +1,6 @@
 //! What the reinforcement cards do to a unit's stats (SPECS.md rule R20.19,
-//! the table of section 8.1).
+//! the table of section 8.1). `tests/card_stats.rs` compares it with the
+//! spec's table.
 
 use super::{Card, Stat, StatChange, ratio, whole};
 use crate::num::Ratio;
@@ -80,107 +81,4 @@ pub(crate) fn card_effect(card: Card) -> CardEffect {
         .iter()
         .find(|(of, _)| *of == card)
         .map_or(Always(&[]), |(_, effect)| *effect)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::data::cards;
-
-    /// The table of R20.19 in `SPECS.md`: each card's name and its cell.
-    fn spec_rows() -> Vec<(String, String)> {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../SPECS.md");
-        let spec = std::fs::read_to_string(path).expect("SPECS.md");
-        let rule = spec
-            .split("- **R20.19 Card changes to stats.**")
-            .nth(1)
-            .expect("R20.19 in section 8.1");
-        let mut rows = Vec::new();
-        for line in rule
-            .lines()
-            .map(str::trim)
-            .skip_while(|line| !line.starts_with("| ---"))
-            .skip(1)
-            .take_while(|line| line.starts_with('|'))
-        {
-            let mut cells = line.trim_matches('|').split('|').map(str::trim);
-            let names = cells.next().expect("the card's cell");
-            let change = cells.next().expect("the change's cell");
-            for name in names.split(", ") {
-                rows.push((name.to_string(), change.to_string()));
-            }
-        }
-        rows
-    }
-
-    /// The identifier of section 12.17 for a card's name: "Hardened Army" is
-    /// `hardened_army`.
-    fn identifier(name: &str) -> String {
-        name.to_lowercase().replace([' ', '-'], "_")
-    }
-
-    fn stat_name(stat: Stat) -> &'static str {
-        match stat {
-            Stat::MaxHp => "maximum HP",
-            Stat::Damage => "damage",
-            Stat::AttackRange => "attack range",
-            Stat::AttacksPerSecond => "attacks per second",
-            Stat::MoveSpeed => "move speed",
-            Stat::Armour => "armour",
-            other => panic!("no card changes {other:?}"),
-        }
-    }
-
-    /// A list of changes in the words of the spec's table.
-    fn in_words(changes: &[StatChange]) -> String {
-        let words: Vec<String> = changes
-            .iter()
-            .map(|change| match *change {
-                StatChange::Add(stat, amount) => {
-                    format!("{} + {}", stat_name(stat), amount.raw() / 65_536)
-                }
-                StatChange::Scale(stat, Ratio { n, d }) => {
-                    format!("{} x {n}/{d}", stat_name(stat))
-                }
-                StatChange::Set(..) => panic!("no card sets a stat"),
-            })
-            .collect();
-        words.join(", ")
-    }
-
-    #[test]
-    fn r20_19_every_card_changes_the_stats_the_spec_says_and_the_others_none() {
-        let mut rows = spec_rows();
-        assert_eq!(rows.len(), 13);
-        for row in cards() {
-            let place = rows
-                .iter()
-                .position(|(name, _)| identifier(name) == row.identifier);
-            let cell = place.map(|place| rows.remove(place).1);
-            let expected = match card_effect(row.card) {
-                CardEffect::Always([]) => None,
-                CardEffect::Always(changes) => Some(in_words(changes)),
-                CardEffect::ForEachKindPlaced {
-                    stats,
-                    per_kind: Ratio { n, d },
-                    most_kinds,
-                } => {
-                    let words: Vec<String> = stats
-                        .iter()
-                        .map(|&stat| format!("{} x ({d} + {n} x k) / {d}", stat_name(stat)))
-                        .collect();
-                    Some(format!(
-                        "{}, k being the different kinds among the player's placed packs, at most {most_kinds}",
-                        words.join(", ")
-                    ))
-                }
-                CardEffect::MostPlacedKind(changes) => Some(format!(
-                    "{}, for the kind the player has the most placed packs of (the first in the order of section 12.1 on a tie)",
-                    in_words(changes)
-                )),
-            };
-            assert_eq!(cell, expected, "{:?}", row.card);
-        }
-        assert!(rows.is_empty(), "no card of section 12.17: {rows:?}");
-    }
 }

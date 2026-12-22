@@ -259,11 +259,15 @@ mod tests {
         let mut flying = ground(60, true, true);
         flying.delay = 1;
         let mut state = scene(vec![sentinel(FOE, point(500, 500))], vec![flying]);
-        let before = state.clone();
+        let mut expected = state.clone();
         for _ in 0..50 {
             step_4(&mut state);
         }
-        assert_eq!(state, before);
+        for unit in &mut expected.units {
+            // R20.21: the ticks without damage are counted for every unit.
+            unit.unhit_ticks = 50;
+        }
+        assert_eq!(state, expected);
     }
 
     // ---- Slow ----

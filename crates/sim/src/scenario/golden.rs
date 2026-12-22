@@ -1,7 +1,7 @@
 //! The golden set of section 13.8, whose exact contents the build chooses:
 //! each kind against three others, every tech in use, each wall layout, and
-//! eight teams on `test-8`; and `ffa4-1`, the free-for-all battle section
-//! 16.9 adds. Every one of them runs until its battle ends:
+//! eight teams on `test-8`; `ffa4-1`, the free-for-all battle section 16.9
+//! adds; and `cards-1`, the cards that act in a battle. Every one of them runs until its battle ends:
 //! at the latest the longest battle of section 12.4.
 //!
 //! The packs are placed as a player's are (R8.22, R8.23), but without the
@@ -10,9 +10,9 @@
 
 use super::Scenario;
 use super::armies::{own_every_tech_of, own_techs, place_pack, point};
-use crate::data::{LayoutId, Tech, UnitKind, WallLayoutId, layout, pack, rule_constants};
+use crate::data::{Card, LayoutId, Tech, UnitKind, WallLayoutId, layout, pack, rule_constants};
 use crate::num::{Fx, Slot, Vec2};
-use crate::rules::{MatchState, new_match};
+use crate::rules::{HeldCard, MatchState, new_match};
 use crate::state::create_battle;
 
 use UnitKind::{
@@ -114,6 +114,43 @@ const FFA_8: &str = "ffa-8";
 /// Section 16.9: one battle of a free-for-all.
 const FFA4_1: &str = "ffa4-1";
 
+/// Section 13.8: the kind upgrades and army-wide cards in battle.
+const CARDS_1: &str = "cards-1";
+
+/// `cards-1`: the army-wide cards that act in a battle, which both players
+/// hold (R20.19, R20.21).
+const ARMY_WIDE_CARDS: [Card; 11] = [
+    Card::ForcedMarch,
+    Card::OpeningVolley,
+    Card::DeploymentShields,
+    Card::Adrenaline,
+    Card::LastStand,
+    Card::HardenedArmy,
+    Card::Munitions,
+    Card::FieldRepairs,
+    Card::AttritionDoctrine,
+    Card::CombinedArms,
+    Card::Spearhead,
+];
+
+/// `cards-1`: the kind cards that change a stat, which player 0 holds, each
+/// with a kind that player has a pack of.
+const KIND_CARDS: [(Card, UnitKind); 8] = [
+    (Card::Reinforced, Striker),
+    (Card::Swift, Sentinel),
+    (Card::Sharpened, Artillery),
+    (Card::Extended, Ranger),
+    (Card::Rapid, Seeder),
+    (Card::Improved, Shield),
+    (Card::Plated, Sentinel),
+    (Card::MassProduced, Echo),
+];
+
+/// `cards-1`: the packs of each side, from the front of the column down.
+const CARDS_1_PACKS: [UnitKind; 8] = [
+    Striker, Sentinel, Artillery, Ranger, Seeder, Shield, Sentinel, Echo,
+];
+
 /// Section 13.8: the `kinds` scenario whose Sentinel player owns Chaff Bay,
 /// the one tech owned in a `kinds` scenario. Its Sentinels die, so the spawn
 /// is seen to fire; in `techs-sentinel` none does.
@@ -129,6 +166,7 @@ pub(super) fn names() -> Vec<&'static str> {
     names.extend(TECH_TRIALS);
     names.extend(WALL_TRIALS);
     names.push(FFA4_1);
+    names.push(CARDS_1);
     names
 }
 
@@ -139,6 +177,9 @@ pub(super) fn build(name: &str) -> Option<Scenario> {
     }
     if name == FFA4_1 {
         return Some(ffa4_1());
+    }
+    if name == CARDS_1 {
+        return Some(cards_1());
     }
     if let Some((n, duel)) = (1u64..).zip(&KIND_DUELS).find(|(_, d)| d.name == name) {
         return Some(kind_duel(duel, n));
@@ -173,7 +214,7 @@ fn place_column(
     gap: i32,
     rotated: bool,
 ) {
-    // At most 6 packs, so these are small whole numbers.
+    // At most 8 packs, so these are small whole numbers.
     let count = kinds.len() as i32;
     for (&kind, i) in kinds.iter().zip(0i32..) {
         let y = 1_260 + gap * i - gap * (count - 1) / 2;
@@ -294,4 +335,30 @@ fn ffa4_1() -> Scenario {
         }
     }
     to_the_end(FFA4_1, &state, 4)
+}
+
+/// `cards-1`: no walls and no techs; both players have the packs of
+/// [`CARDS_1_PACKS`] in a column 250 from the middle line of the arena and
+/// hold [`ARMY_WIDE_CARDS`]; player 0 holds [`KIND_CARDS`] after them. Round
+/// seed 20.
+fn cards_1() -> Scenario {
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let held = |card, kind| HeldCard {
+        card,
+        kind,
+        tech: None,
+        round: 2,
+        used: false,
+    };
+    for player in &mut state.players {
+        player
+            .cards
+            .extend(ARMY_WIDE_CARDS.map(|card| held(card, None)));
+    }
+    state.players[0]
+        .cards
+        .extend(KIND_CARDS.map(|(card, kind)| held(card, Some(kind))));
+    place_column(&mut state, Slot(0), &CARDS_1_PACKS, 470, 150, true);
+    place_column(&mut state, Slot(1), &CARDS_1_PACKS, 970, 150, true);
+    to_the_end(CARDS_1, &state, 20)
 }

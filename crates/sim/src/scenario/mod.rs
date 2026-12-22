@@ -11,7 +11,8 @@
 //!   in the table of section 12.1 (wrapping round), 600 gold of packs each;
 //! - `techs-KIND`: every tech of one kind in use against a mixed army;
 //! - `walls-N`: one pack of every kind on each side of wall layout N;
-//! - `ffa-8`: eight teams on `test-8`, run to the end (TC4).
+//! - `ffa-8`: eight teams on `test-8`, run to the end (TC4);
+//! - `cards-1`: the kind upgrades and army-wide cards in battle.
 //!
 //! Section 16.9 adds two benchmarks for the second milestone, `ffa4-3000`
 //! and `rr8-4000`, and the golden scenario `ffa4-1`. The two benchmarks are

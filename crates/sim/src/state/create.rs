@@ -4,9 +4,9 @@ use super::{
     BattleCard, BattlePlayer, BattleState, LevelledStats, Unit, player_effective_stats,
     tech_levels, techs_of_kind,
 };
-use crate::data::{UnitKind, layout, pack, wall_layout};
+use crate::data::{Card, UnitKind, layout, pack, rule_constants, wall_layout};
 use crate::field::build_fields;
-use crate::num::{PackId, Rng, Slot, UnitId, Vec2};
+use crate::num::{Fx, PackId, Rng, Slot, UnitId, Vec2};
 use crate::rules::{MatchState, PlacedPack, PlayerState};
 
 /// R8.14: creates the battle state from the match state (the layout, the
@@ -110,16 +110,23 @@ fn unit_level(placed: &PlacedPack) -> u8 {
 
 /// R8.14: appends the units of one placed pack of `owner` to `units`, at full
 /// strength: full HP, their barrier HP, `start_pos` and `anchor` at their
-/// position, the pack's level (R17.7), and zero in every other field.
+/// position, the pack's level (R17.7), the shield of Deployment Shields if
+/// `owner` holds the card (R20.21), and zero in every other field.
 fn create_pack_units(owner: &BattlePlayer, placed: &PlacedPack, units: &mut Vec<Unit>) {
     let level = unit_level(placed);
     let stats = owner.stats_at(placed.kind, level);
+    let shield_hp = if owner.holds_card(Card::DeploymentShields) {
+        stats.max_hp.scaled(rule_constants().shield_share)
+    } else {
+        Fx::ZERO
+    };
     let positions = pack_unit_positions(placed.kind, placed.centre, placed.rotated);
     // Unit number n of the pack has the ID `first_unit_id + n` (R8.22), which
     // a valid plan keeps inside the owner's counter range.
     for (n, pos) in (0u32..).zip(positions) {
         units.push(Unit {
             level,
+            shield_hp,
             ..Unit::at_full_strength(
                 UnitId(placed.first_unit_id.0.wrapping_add(n)),
                 owner.slot,
