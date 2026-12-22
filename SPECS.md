@@ -479,7 +479,7 @@ Its fields, in digest order:
 | 4 | `spawn_count` | 8 x `u32` | Per slot, how many units were spawned in this battle |
 | 5 | `arena_width`, `arena_height` | 2 x `Fx` | From the layout (section 12.5) |
 | 6 | `walls` | list | Each wall: centre x, centre y, half width, half height (`Fx` each), in layout order |
-| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 15 kinds in table order (rule R8.1), then the tech levels of each of the 15 kinds |
+| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 15 kinds in table order (rule R8.1), then the tech levels of each of the 15 kinds, then `salvage` (`u32`): 0 at the start, the summed unit values of the enemy units this player's units have killed (R20.11) |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
 The tech levels of a kind are 47 `u8`, one per tech of section 12.3 in table order, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
@@ -1137,6 +1137,7 @@ Geometry follows section 6.2 exactly.
   `removed` = min(amount, v's HP). v's HP decreases by `removed`; v's `damage_soaked` and k's `damage_dealt` increase by `removed`.
   If v's HP is now 0, v dies: `alive` becomes 0 at once, k's `kills` increases by 1, and the death (victim v, killer k) is appended to this tick's death list.
   Dead units stay in the unit list, so a dead k still receives the credit.
+  If k's team is not v's, the `salvage` (section 6.5) of k's owner increases by the unit value of v's kind (section 12.2; R20.11), whether or not they hold a card.
   **Undying (R21.6).** If v's HP is now 0, v is a Berserker whose owner has Undying and v's `undying_used` is 0, v falls and does not die: `alive` stays 1, k's `kills` increases by 1, the fall (victim v, killer k) is appended to this tick's death list, marked as a fall, no experience is shared (R17.8) and no `Died` event is produced; `undying_used` becomes 1, `revive_ticks` 60, and v's `poison_stacks`, `poison_ticks` and `burn_ticks` become 0.
   **Reaching a share of HP (R21.3).** If `removed` is above 0 and v's HP is now above 0: a Berserker whose owner has Final Stand, with `final_stand_used` 0 and HP x 10 <= maximum HP x 3, gets `final_stand_used` = 1 and `intangible_ticks` = 60 (R21.4); a Bruiser whose owner has Bulk Up, with `bulk_used` 0 and HP x 2 <= maximum HP, gets `bulk_used` = 1 and `bulk_ticks` = 300 (R21.10).
   **Struck (R21.2).** Each source of damage says whether it strikes: a melee blow and its splash, a projectile's hit, splash and burst, an instant shot, a delayed blast and a Flak Burst do; poison, burn, a ground, Death Throes, Reflective Barrier and a counterattack do not.
@@ -1374,6 +1375,7 @@ Geometry follows section 6.2 exactly.
 - **Statistics (UN15).** After a battle, each unit's `damage_dealt`, `damage_soaked` and `kills` are added to its pack's totals for the round and for the match; spawned units count towards the pack of the Chaff that spawned them (Scavenge) or of the Sentinel that left them (Chaff Bay; R8.10 item 4).
   Starting a round's statistics first sets every pack's last-round totals to 0; a pack ID not seen before gets a row.
 - **R17.9 Experience into the pack.** After a battle, with the statistics of R8.16, each unit's `xp_earned` is added to its pack's `xp` (R17.6); a spawned unit's goes to the pack it counts towards.
+  For a player who holds Drilled Crews, what each pack receives in all is first multiplied by 5/4 and rounded down (R20.18).
   A round that is not verified or not confirmed adds nothing, as its statistics are discarded.
 - **R17.11 What a level does not change (Q348).** A unit's value for the round result (R8.16) is its pack's unit value whatever its level.
   The army value (R8.26) counts placed packs only, as before.
@@ -1381,7 +1383,7 @@ Geometry follows section 6.2 exactly.
 ### 8.9 Planning: economy, buying and placing
 
 - **R8.17 The match state.** What the rules of this section and of section 8.11 read and change, kept by `session` with types from `sim`.
-  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID, the round it was bought in, its `level` and its `xp` (R17.6) and its `paid` (R20.9); the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter; the cards held, in the order taken (R20.7).
+  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID, the round it was bought in, its `level` and its `xp` (R17.6) and its `paid` (R20.9); the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter; the cards held, in the order taken (R20.7); `bulk_count` (R20.17).
   For the match: the layout, the wall layout in use, the banned kinds, the round number, each pack's statistics totals (R8.16), the match's own numbers and whether reinforcement cards are on (R4.3), and the offer of the round's build phase (R20.4), with each player's kind for Wild Drop when the offer holds it (R20.15).
   All of it follows from the match's inputs (the lobby settings, the ban lists and the plans), which is why a match file can reproduce it.
 - **R17.6 What a pack holds (A149, from Q346 to Q348).** Each placed pack has a `level` (a whole number, 1 when it is bought) and `xp` (a whole number, 0 when it is bought), part of the match state (R8.17) and kept for the whole match.
@@ -1390,6 +1392,23 @@ Geometry follows section 6.2 exactly.
   At the start of the build phase of round n (n = 1, 2, ...) each player receives the match's gold per round x n gold, 200 x n to start, (a player who is out also receives it, though they no longer plan: R7.9 collects plans only from the players still in the match), added to what they kept (domain rule 12).
   A player may buy at most the match's packs per round, 3 to start.
   Their values to start are data (section 12.4); the match's are its settings (R4.3).
+- **R20.11 Gold from cards.** At the start of a round, after the grant of R8.20, for each held card in the order taken:
+  - **Supply Line:** +40, from the round after it was taken.
+  - **War Chest:** +100, from the round after it was taken.
+  - **Investment:** +300 once, at the start of the round two after the one it was taken in.
+  - **Interest:** a tenth, rounded down, of the gold the player held when the round before ended, after-battle gold included and before this round's grants, at most 50.
+
+  When a round result is applied (R8.16), for a round that counts (R7.12):
+  - **Salvage Rights:** each player gains `salvage` (`u32`) in the battle state's header, 0 at the start: when a unit dies and its killer (R8.12) belongs to another team, the killer's owner's `salvage` rises by the unit value of the dead unit's kind (section 12.2, whatever its level; a unit spawned by a tech counts as its kind does).
+    The holder gains `salvage` / 10, rounded down, at most 75; in a round robin, from their own board.
+  - **Consolation Fund:** +50 when the battle on the holder's board ended with living units of exactly one team, and not theirs.
+    A draw, a timeout and a free-for-all give none.
+
+  Life points are changed first, for every board of the round, and then this gold is given; a player who is out receives none of it.
+  - **Readings made in building it (package 66).**
+    "The gold the player held when the round before ended" is what they hold as the new build phase starts, before the grant of R8.20.
+    A fall under Undying (R21.6) is no death for `salvage`; the death that follows is one.
+    A copy in a round robin (R16.5) earns its player nothing.
 - **R20.2 When (A202).** At the start of the build phase of every round n from 2 on, each player who is not out is offered four cards.
   treemom: "offering players the ability to draft 1 of 4 randomly offered options".
   There is no offer in round 1.
@@ -1427,8 +1446,8 @@ Geometry follows section 6.2 exactly.
   - **An empty pool.** The pool of a round with an offer is never empty: Rapid Deployment is free, repeatable, names no kind and has first round 2, so it is always in it.
     R8.22 all the same takes an offer that holds no card as an offer: a plan's `card` 0 is then still a skip.
   - **What "could take" reads in this package.** Gold aside, a player can take a card unless it is not repeatable and a player holds it, with the same kind for a template, from an earlier round.
-    What a card needs beyond that (a kind with a tech left for Heavy Drop, a pack that can gain a level, and the like) is added by the package that builds the card (66 to 69), in the same test, so the pool, a template's kinds and step 0a of R8.22 read it alike.
-  - **Wild Drop's kind** (R20.15) is worked out with the offer, for every player who is not out, when the offer holds Wild Drop, so that the held card can record it (R20.7); the drop itself is package 66's.
+    What a card needs beyond that is with the card's rule (for package 66's cards, the last reading of R20.18), and the packages that build the other cards (67 to 69) add theirs, in the same test, so the pool, a template's kinds and step 0a of R8.22 read it alike.
+  - **Wild Drop's kind** (R20.15) is worked out with the offer, for every player who is not out, when the offer holds Wild Drop, so that the held card can record it (R20.7); the drop itself is R20.14's.
 - **R8.21 The round plan.** What a player does in a build phase is recorded as one `RoundPlan`:
   - `packs`: the packs bought this round, in purchase order; each is `kind`, `centre` (x, y as `Fx`), `rotated` (yes or no), `first_unit_id`.
   - `techs`: the techs bought this round, in purchase order; each is `kind`, `tech`.
@@ -1443,8 +1462,7 @@ Geometry follows section 6.2 exactly.
   - `card_kind`: `u8`, the kind chosen for a card that asks for one, 255 otherwise;
   - `card_tech`: `u8`, the tech chosen for a card that asks for one (its number of section 12.3), 255 otherwise;
   - `card_pack`: `u32`, the `first_unit_id` of the pack chosen for a card that asks for one, 0 otherwise;
-  - `drops`: the packs that arrive without a purchase this round (R20.14), each as an entry of `packs`;
-    an entry holds no level, so when the player's cards give more drops of one kind this round than the list holds entries of that kind, the entries are the drops of the highest levels, each entry in the list's order taking the highest level left, and the drops sold (R20.10) are those of the lowest (P65.6): of Recon Drop's Scouts at level 2 and a free level 1 copy from Bulk Order, one entry of Scouts is the level 2 pack;
+  - `drops`: the packs that arrive without a purchase this round (R20.14), each as an entry of `packs` followed by its `level` (`u8`), so that every drop is told apart (A231);
   - `moves`: packs of earlier rounds moved this round (R20.23), each `first_unit_id` (`u32`), `centre` (x, y as `Fx`), `rotated` (yes or no);
   - `sells`: packs of earlier rounds sold this round (R20.24), each a `first_unit_id`;
   - `beacon`: a list of at most one beacon (R20.25), each three points as x, y (`Fx`): the circle's centre, the bend and the end.
@@ -1463,22 +1481,30 @@ Geometry follows section 6.2 exactly.
      In a round with an offer (R20.2): `card` is 0 to 4 and no more than the offer's length.
      With `card` 0, a skip, `card_kind`, `card_tech` and `card_pack` hold their "none" values (255, 255 and 0), and 50 is added to the player's gold (R20.6).
      With a card: every player could take it, gold aside (R20.3), which holds for every card of an offer unless a later package's test says otherwise for this player; `card_kind` is a kind's number when the card asks for a kind and 255 otherwise, `card_tech` a tech's number when it asks for a tech and 255 otherwise, and `card_pack` the `first_unit_id` of a pack the player placed in an earlier round when it asks for a pack and 0 otherwise; the card is added to the player's held cards (R20.7) with the round, with `used` no, with the tech chosen, and with the kind the template was drawn with, the kind chosen, or the player's kind for Wild Drop.
-     Which kinds, techs and packs a card accepts beyond that (R20.14, R20.18), and what a held card does, are built by packages 66 to 69.
+     A card accepts the kinds, techs and packs of R20.14 and R20.18 and no others, and a card that acts when it is taken (Drill, Battlefield Promotion, War College, Veteran, Heavy Drop's tech, Prototype, Mastery) acts here, on packs placed in earlier rounds only.
+     What the other held cards do is built by packages 67 to 69.
      In a round with no offer, and with the setting off, `card` is 0 and the three choices hold their "none" values; nothing is added to the gold.
-     Until packages 66 and 69 build what fills them (R20.10 steps 0b, 2, 3 and 4b), a plan whose `sells`, `moves`, `drops` or `beacon` is not empty is rejected, in any round, with the reason `sell`, `move`, `drop` or `beacon` and no index, at the place of that step: the sells and the moves straight after the card, the drops before step 2, the beacon after the levels.
+     Until package 69 builds what fills them (R20.10 steps 0b and 4b), a plan whose `sells`, `moves` or `beacon` is not empty is rejected, in any round, with the reason `sell`, `move` or `beacon` and no index, at the place of that step: the sells and the moves straight after the card, the beacon after the levels.
+     Until then a player has no sell, so a plan must hold every drop it is given.
   1. At most the match's packs per round (R8.20).
      Each `kind` is one of the 13 and is not banned in this match.
   2. For each pack in order: `first_unit_id` has the player's slot in its top 8 bits; its counter part is at least the player's next free counter (1 at the start of the match; after a pack, that pack's counter + its size) and counter + size - 1 is at most 8,388,607.
      The pack's units get the IDs `first_unit_id`, `first_unit_id + 1`, ... in the order of R8.23.
+
+     This step and the next hold for `packs` and `drops` together, with the reason `drop` for an entry of `drops`: each list's unit IDs ascend, every one is at or above the player's next free counter at the start of the round, and no two entries of the two lists overlap; the next free counter becomes the highest used plus 1.
+     The entries of `drops` are checked first against what the player's cards give this round (R20.14, R20.17): each entry is one of the drops given, with its `kind` and its `level`, and no drop is named twice.
+     A drop given and not in the list was sold: it counts as one of the round's sells (R20.24), and its `paid` (R20.9) is added to the player's gold.
+     More drops sold than the player has sells left fail with the reason `sell` and no index.
   3. Each pack's placement is valid (R8.24) against the walls, the deploy zone, the player's packs from earlier rounds and the earlier packs of this plan.
   4. For each tech in order: the tech applies to that kind (section 12.3) and the player owns fewer than its levels for that kind, earlier entries of this plan included: 3 for the techs with levels, 1 for the rest (R8.1; A150).
      A pack of that kind is not needed: a tech stays owned when the last pack of its kind is sold (R8.25; Q151).
-     Its cost is 200 + 200 x (techs and tech levels the player already owns for that kind, including earlier ones in this plan) (domain rule 8): each purchase, a first level or a later one, counts as one.
+     A tech the player holds Cross-Training with for that kind applies to it too (R20.18).
+     Its cost is 200 + 200 x (techs and tech levels the player already owns for that kind, including earlier ones in this plan) (domain rule 8): each purchase, a first level or a later one, counts as one; the player's cards change it as R20.16 says.
 
      Then the levels (R17.10), a step between 4 and 5: each entry of `levels`, in order, must name a pack the player placed in an earlier round, and that pack must be able to level, counting the entries before it; applying an entry takes the threshold from the pack's `xp` and adds 1 to its `level`.
-     A level costs the pack's cost (section 12.2), each time.
+     A level costs the pack's cost (section 12.2), each time, or what R20.16 makes of it.
      A plan that fails this step is rejected with the reason `level` and the entry's index.
-  5. The cost of all packs plus all techs plus all levels, plus the cost of the card taken (section 12.17; Veteran's is that of R20.18, worked out from the packs the player placed in earlier rounds), is not more than the player's gold, the skip's 50 included.
+  5. The cost of all packs plus all techs plus all levels, at the prices of R20.16, plus the cost of the card taken (section 12.17; Veteran's is that of R20.18, worked out from the packs the player placed in earlier rounds), is not more than the player's gold, the skip's 50 and what the sold drops return included.
      The remainder is the player's gold after the round.
      Each pack is placed with the price it was checked at as its `paid`, and each level adds its price to its pack's `paid` (R20.9).
      An empty plan is valid.
@@ -1493,11 +1519,47 @@ Geometry follows section 6.2 exactly.
   There is no highest level.
 - **R20.9 What is paid is what is refunded (A205).** treemom: "undo/sell/refund should always refund based on the value truly paid for a unit. each pack should track its true cost, and only return that exactly when sold or undone."
   Each placed pack gains `paid` (`u32`), part of the match state: the price of the pack in the plan that bought it, as that plan was checked (R20.16), plus the gold paid for each level bought for it.
-  A pack that arrived as a drop or a free copy has as `paid` the cost of section 12.2 for its kind, whatever the player's cards (A210; treemom: "it should come in believing it was purchased appropriately and be sellable for its normal cost"); a level a card grants adds nothing to it.
+  A pack that arrived as a drop or a free copy has as `paid` the cost of section 12.2 for its kind times its level, whatever the player's cards (A210, A231; treemom: "it should come in believing it was purchased appropriately and be sellable for its normal cost"; "if a level 2 unit come from a drop, it should sell for normal value + level value"), so Recon Drop's Scouts at level 2 have 200; a level a card grants to a pack the player already has adds nothing to it.
   A pack bought before a card changed its kind's price keeps the `paid` it has.
   A refund and a sell (R20.24) both return a pack's `paid`, not the cost of section 12.2.
   This rule and R20.24 hold with the setting off as well, where `paid` is always the costs of sections 12.2 and R17.10.
-  Until package 66 builds the prices of R20.16, a pack's price is its cost of section 12.2 and a level's price its pack's cost, with the setting on as with it off.
+- **R20.16 Prices.** A price is worked out in this order, each step on the result of the one before:
+  - **A pack:** the cost of section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100 with Mass-Produced for its kind; then x 3/2 with Elite for its kind, so an Elite pack of tier 2 costs 300, and 150 when it is Mass-Produced as well.
+  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 for each unused Field Research, each of which is used up by the purchase (its `used` becomes yes), the plan's techs taking them in the order bought; never below 100.
+  - **A level (R17.10):** the pack's cost of section 12.2, halved with Field Academy.
+  Each step is rounded down to whole gold: a tier 1 Elite pack with Surplus Stock costs 112.
+  The price a pack or a level was bought at is what its `paid` gains (R20.9).
+- **R20.14 A drop.** A drop is a pack the player places in the round its card is taken, as an entry of `drops`: it does not count towards the packs per round, it is placed and checked like a bought pack (R8.24), it cannot be refunded, but it can be sold (R20.24), in the round it arrives too, for the `paid` of R20.9 (treemom, 2026-12-22: "it is fine to sell the units that have been gifted"; "they just have to spend their sell on the drop"); a sold drop leaves the plan's `drops`, and the check credits its `paid` (R8.22); from the battle on it is a pack like any other.
+  Every drop is a pack of its own, with its own ID and its own level (A231; treemom, P65.6: "each unit is independent and I should sell the one i want by clicking on it"): the one the player picks is the one that is sold, and the others stay as they are.
+  Its level is the card's (1 unless the text says more), with `xp` 0.
+  The cards that give drops, in the round they are taken: Swarm Drop a Chaff pack, Skirmish Drop a Skirmishers pack, Wild Drop a pack of the player's kind (R20.15), Recon Drop a Scouts pack at level 2, Marksman Drop a Sniper pack at level 2, Line Drop one pack of the kind chosen and Twin Drop two, Veteran Drop one at level 2 and Elite Drop one at level 3, Heavy Drop one; and Bulk Order its free copies (R20.17).
+  A card that asks for a kind takes one of the tier it names (section 12.17) that is not banned; Twin Drop gives two entries of the one kind.
+  Heavy Drop's tech is one tech of section 12.3 for the chosen kind, added to the player's techs at its first level without payment; it counts as owned for later costs (R8.22 step 4).
+  Heavy Drop's tech is one the player does not own; a kind whose every tech they own cannot be chosen.
+  Taking a drop card places each of its packs at once, at the spot R8.25 gives a bought pack, and the player moves them from there; with no room for all of them the edit is refused, so a draft never holds a drop that is not placed.
+- **R20.15 Wild Drop (A206).** treemom: "random for each player seeded on their id or something, it's cool for variance to happen here".
+  Its kind is picked for each player apart: one of the tier 2 kinds that are not banned, in the order of section 12.1, picked at random with a generator seeded as R20.4's with the player's slot as one more byte at the end.
+  The offer shows each player their own kind.
+- **R20.17 Bulk Order (A207).** treemom: "every third time a player purchases a tier 1 pack, a free copy of the last one arrives".
+  The match state gains, per player, `bulk_count` (`u32`): the tier 1 packs bought since the card was taken, those of the plan that takes it included; selling one bought this round takes it off the count again.
+  Each time the count reaches a multiple of 3, the pack that brought it there gives one drop of its kind (R20.14), placed at once as a drop card's is; with no room for it the purchase is refused.
+  A free copy is not a purchase: it is not counted, and it does not count towards the packs per round.
+  The copy is at level 1, also of a kind the player holds Elite for, as it is not bought (P66.3).
+  Which pack brings the count to a multiple of 3 follows from the plan as it stands: when a refund or a change of card makes another pack the third, the copy of the old one leaves the draft and that of the new one is placed, and an edit that leaves no room for a copy is refused like a purchase.
+- **R20.18 Experience and levels from cards.** Drill, War College, Battlefield Promotion and Veteran act on packs placed in earlier rounds only, before the plan's `levels` (R20.10), and a pack already at the highest level cannot be chosen for a level.
+  Drill adds half of the chosen pack's next threshold (R17.10), rounded down, to its `xp`; War College adds 360 to every pack the player owns.
+  Battlefield Promotion and Veteran add 1 to a pack's `level` without taking experience from it; Elite sets the `level` of a pack to 2 when it is bought.
+  Veteran's cost is three quarters of the cost of section 12.2 (75, 150 or 225) for each pack of the kind the player has placed in earlier rounds; with none it costs nothing and does nothing (Q448).
+  Drilled Crews multiplies the experience a pack receives after a battle (R17.9) by 5/4, rounded down.
+  Mastery sets one tech the player owns for the chosen kind, one that has levels and is below level 3, to level 3: the levels it adds are applied at the end of the kind's purchase order and count as owned for later costs.
+  Prototype adds one tech that section 12.3 lists for the chosen kind and the player does not own, at its first level, whose price for the player (R20.16, an unused Field Research not counted and not used up) is 400 or less, without payment; it counts as owned.
+  Cross-Training lets the chosen kind buy the chosen tech, at the usual price, though section 12.3 does not list the kind for it; the held card's `tech` records it for the match: one of Range (ranged kinds only), Armour, Hardened Frame, Overdrive and High-Caliber.
+  - **Readings made in building it (package 66), for treemom to confirm.**
+    - **The highest level (P66.1).** R17.10 has no highest level, so no pack is ever at it: any pack may be chosen, but for the tier Battlefield Promotion names.
+    - **Banned kinds (P66.2).** Prototype and Cross-Training take no banned kind, as a drop card takes none.
+    - **Cross-Training and the Seeder (P66.4).** High-Caliber cannot be chosen for the Seeder, whose attack has no damage of its own to raise, as Sharpened and Improved are not open to it (section 12.17).
+    - **What "could take" adds (R20.3).** Gold aside, a player can take Drill with a pack of an earlier round; Battlefield Promotion with one of tier 1 or 2; Heavy Drop with a tier 3 kind that is not banned and has a tech they do not own; Prototype and Cross-Training with a kind and a tech the card accepts; Mastery with a tech that has levels, owned below level 3.
+      War College and Veteran need no pack: with none they do nothing (Q448).
 - **R8.23 Where a pack's units stand.** A pack has `rows` and `columns` from section 12.2 and `spacing` = 2.5 x the kind's radius.
   If the pack is rotated, swap `rows` and `columns` first.
   The unit in row r, column c (both from 0) stands at centre + ((c - (columns - 1) / 2) x spacing, (r - (rows - 1) / 2) x spacing), and is unit number r x columns + c of the pack.
@@ -1521,6 +1583,7 @@ Geometry follows section 6.2 exactly.
   It retraces the player's own edits backwards, so each step returns the plan to a state it was in and an Undo is never refused; it reaches back to the first edit of the build phase and never into an earlier one (Q143).
   An undone sale puts the pack back where it stood, with its ID and its place in the purchase order, and takes its cost again.
   An undone sale of a tech, or an undone taking back of a level, puts the entry back at its place in the order, with the costs as they were.
+  Moving and rotating act on the drops of this round (R20.14) as on the packs bought in it.
   Rotating keeps the centre, moved the least distance needed to keep the box inside the deploy zone, and is not applied if the result would overlap.
 - **R8.26 Army value.** A player's army value is the summed cost of all their placed packs, this round's packs in the draft plan included (Q140).
   It is shown, not used by any rule.
@@ -1773,11 +1836,11 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 6 | Frame time while the camera pans, zooms and rotates continuously | as budget 5 | as budget 5, with scripted camera motion | the same command with `--bench-camera` | first |
 | 7 | Memory in use by the game | 500 MB | as budget 5, during the last 10 s of its 60 s | read by hand from the operating system's own tools (the memory column of the task manager on Windows, the resident size on Linux) and recorded in the review | first |
 | 8 | Network traffic during a battle, per client, sent | 1 KiB per second at 1x | a two-client match | byte counters in the two-client test | first |
-| 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan that buys no pack level is under 700 bytes with the five packs a host can allow and three drops, plus 16 for each further pack or drop and 5 for each level bought (Q371, A173; R20.8): the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 16 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 146 in all | first |
+| 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan that buys no pack level is under 700 bytes with the five packs a host can allow and three drops, plus 16 for each further pack, 17 for each further drop and 5 for each level bought (Q371, A173; R20.8): the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 17 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 149 in all | first |
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds | first |
 
 Budget 9's round plan: the largest legal one names 205 tech purchases, every level of every tech of every kind (section 12.3), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 205 x 2 + 4 = 494 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
-The fields of R20.8 add at most the 146 bytes of the table's row, which makes it at most 640.
+The fields of R20.8 add at most the 149 bytes of the table's row, which makes it at most 643.
 
 Scenarios.
 They are built directly as battle states by a module of `sim`, so the benchmark, the harness and the game's bench scene all use the same ones.
@@ -4677,7 +4740,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
   In a round robin its file name gains the board, `reports/mismatch-XXXXXXXX-rN-aM-bB.json`, so that two boards of one round do not write the same file; in the other modes the name is that of section 13.4.
   The re-run of a round robin's board is handed, besides the match file and the digests, two things the client holds, which the match file records too (below): the round's pairs (R16.4, R16.5) and the players who were out when that attempt's boards were created (R16.6), a player who went out during the build phase, during attempt 0's battle or on its Result screen included.
   It applies the plans of the file's rounds up to this one, in order, as a replay does (a player whose plan is not valid is out, R7.11), then puts out the players it was handed and creates the board of the pair it was handed, by R16.6.
-  Gold does not depend on any result (R8.20), so no earlier round's pairs are worked out and no earlier board is run; the fault injection (13.7) applies to the board that is run again and to nothing else.
+  What a later plan may buy depends on the battles before it, on their experience (R17.9) and on the gold of cards (R20.11), so in every mode the verified attempt of each earlier round is run again first and counted, in a round robin on the boards of that round's `pairs` in the file, with the fault injection (13.7), as they ran on this client.
   The report's fields stay those of section 13.4 with `board`, and the pairs and the players who were out are in its `match_file`; a re-run that is not handed the board's pair gives the empty window of section 13.4.
   Outside a round robin the re-run is handed neither: before it creates the battle of an attempt, the one asked for or an earlier one it runs again, it puts out the players of that attempt's `out` in the file.
 - In the match file (13.3) an attempt of a round robin holds, as `final_tick`, the tick on which its last board ended and, as `digest`, the first 16 bytes of BLAKE3(`mgd/round/1`, every board's final digest in board order, 16 bytes each); the round's result code (R6.27) is the start of that digest.
@@ -5918,39 +5981,21 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
 
 **Moved by package 65.** R20.1 (the setting) now lives in section 4.4; R20.2 to R20.7 (when, the pool, the draw, template cards, taking or skipping, held cards) in section 8.9, after R8.20; R20.8 (the plan's fields) in section 8.9, after R8.21, with the bytes of a plan in section 7.2.
 Where this section and those differ, they hold.
-Readings made in building it, for treemom to confirm, each written where its rule now stands: P65.2, P65.3, P65.5 and P65.6 (`context/open-questions/P65.md`).
+Readings made in building it, for treemom to confirm, each written where its rule now stands: P65.2, P65.3 and P65.5 (`context/open-questions/P65.md`); treemom answered P65.6 (A231).
 ### 20.2 Checking a plan with a card
 
 **Moved by package 65.** R20.9 (what is paid is what is refunded) now lives in section 8.9, after R17.10, and R8.25 reads it; of R20.10, step 0a (the card), the skip and the card's cost in step 5 live in R8.22.
-The rest of R20.10 stays here for the packages that build it (66 and 69); until they do, R8.22 rejects a plan that fills `drops`, `moves`, `sells` or `beacon`.
+**Moved by package 66.** Of R20.10, the drops of steps 2 and 3, the prices of step 4 and the cards that act when taken live in R8.22; R20.11 (gold from cards) lives in section 8.9, after R8.20, with `salvage` in section 6.5 and R8.12.
+The rest of R20.10 stays here for package 69; until it is built, R8.22 rejects a plan that fills `moves`, `sells` or `beacon`.
 
 - **R20.10 The order of checks.** R8.22 gains steps before its step 1, and its other steps read what they set.
   A plan that fails one is rejected with the reason named and, for a list, the index of the entry.
   - **0a, the card (`card`).** `card` is 0 to 4 and no more than the offer's length; the card can be taken (R20.7); `card_kind`, `card_tech` and `card_pack` hold what the card's row asks for (R20.14, R20.18) and "none" otherwise; the card is added to the player's held cards.
     In a round with an offer, `card` 0 is a skip and adds 50 to the player's gold.
-    A card that acts on packs when taken (Drill, Battlefield Promotion, War College, Veteran) acts here, on packs placed in earlier rounds only.
   - **0b, sells (`sell`), then moves (`move`).** R20.24 and R20.23; a pack sold cannot be moved.
   - **1.** The packs per round are the match's plus those of the player's cards (R20.20); `drops` are not counted.
-  - **2 and 3.** These hold for `packs` and `drops` together (`drop` for an entry of `drops`): each list's unit IDs ascend, every one is at or above the player's next free ID at the start of the round, and no two entries of the two lists overlap; the next free ID becomes the highest used plus 1.
-    The entries of `drops` are those the player's cards give this round (R20.14, R20.17), or fewer: each one given and not in the list was sold, counts as one of the round's sells (R20.24), and adds its `paid` (R20.9) to the player's gold.
-    Of the drops of one kind, those sold are of the lowest levels (R20.8, P65.6).
-  - **4.** Techs and levels as written, at the prices of R20.16.
   - **4b, the beacon (`beacon`).** R20.25.
-  - **5.** The cost of the card is added to the packs', the techs' and the levels'; the total is not more than the player's gold, the skip's 50 and the refunds of sells included.
-- **R20.11 Gold from cards.** At the start of a round, after the grant of R8.20, for each held card in the order taken:
-  - **Supply Line:** +40, from the round after it was taken.
-  - **War Chest:** +100, from the round after it was taken.
-  - **Investment:** +300 once, at the start of the round two after the one it was taken in.
-  - **Interest:** a tenth, rounded down, of the gold the player held when the round before ended, after-battle gold included and before this round's grants, at most 50.
-
-  When a round result is applied (R8.16), for a round that counts (R7.12):
-  - **Salvage Rights:** each player gains `salvage` (`u32`) in the battle state's header, 0 at the start: when a unit dies and its killer (R8.12) belongs to another team, the killer's owner's `salvage` rises by the unit value of the dead unit's kind (section 12.2, whatever its level; a unit spawned by a tech counts as its kind does).
-    The holder gains `salvage` / 10, rounded down, at most 75; in a round robin, from their own board.
-  - **Consolation Fund:** +50 when the battle on the holder's board ended with living units of exactly one team, and not theirs.
-    A draw, a timeout and a free-for-all give none.
-
-  A player who is out receives none of it.
-
+  - **5.** The refunds of sells are part of the player's gold.
 ### 20.3 Costs and first rounds
 
 **Moved by package 65.** R20.12 (cost steps) and R20.13 (cards that pay every round) now live in section 12.17, above the card table.
@@ -5959,36 +6004,12 @@ The rest of R20.10 stays here for the packages that build it (66 and 69); until 
 **Moved by package 65.** The 72 rows now live in section 12.17, as data (`crates/sim/src/data/cards.rs`) that a test compares with them (AC124); wherever this section says "section 20.4", read section 12.17.
 ### 20.5 Unit drops
 
-- **R20.14 A drop.** A drop is a pack the player places in the round its card is taken, as an entry of `drops`: it does not count towards the packs per round, it is placed and checked like a bought pack (R8.24), it cannot be refunded, but it can be sold (R20.24), in the round it arrives too, for the `paid` of R20.9 (treemom, 2026-12-22: "it is fine to sell the units that have been gifted"; "they just have to spend their sell on the drop"); a sold drop leaves the plan's `drops`, and the check credits its `paid` (R20.10); from the battle on it is a pack like any other.
-  Its level is the card's (1 unless the text says more), with `xp` 0.
-  A card that asks for a kind takes one of the tier it names that is not banned; Twin Drop gives two entries of the one kind.
-  Heavy Drop's tech is one tech of section 12.3 for the chosen kind, added to the player's techs at its first level without payment; it counts as owned for later costs (R8.22 step 4).
-  Heavy Drop's tech is one the player does not own; a kind whose every tech they own cannot be chosen.
-  Taking a drop card places each of its packs at once, at the spot R8.25 gives a bought pack, and the player moves them from there; with no room for all of them the edit is refused, so a draft never holds a drop that is not placed.
-- **R20.15 Wild Drop (A206).** treemom: "random for each player seeded on their id or something, it's cool for variance to happen here".
-  Its kind is picked for each player apart: one of the tier 2 kinds that are not banned, in the order of section 12.1, picked at random with a generator seeded as R20.4's with the player's slot as one more byte at the end.
-  The offer shows each player their own kind.
+**Moved by package 66.** R20.14 (a drop) and R20.15 (Wild Drop) now live in section 8.9, after R20.9 and the prices of R20.16; where this section and those differ, they hold.
 
 ### 20.6 Prices and experience
 
-- **R20.16 Prices.** A price is worked out in this order, each step on the result of the one before:
-  - **A pack:** the cost of section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100 with Mass-Produced for its kind; then x 3/2 with Elite for its kind, so an Elite pack of tier 2 costs 300, and 150 when it is Mass-Produced as well.
-  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 for each unused Field Research, each of which is used up by the purchase (its `used` becomes yes), the plan's techs taking them in the order bought; never below 100.
-  - **A level (R17.10):** the pack's cost of section 12.2, halved with Field Academy.
-  Each step is rounded down to whole gold: a tier 1 Elite pack with Surplus Stock costs 112.
-  The price a pack or a level was bought at is what its `paid` gains (R20.9).
-- **R20.17 Bulk Order (A207).** treemom: "every third time a player purchases a tier 1 pack, a free copy of the last one arrives".
-  The match state gains, per player, `bulk_count` (`u32`): the tier 1 packs bought since the card was taken, those of the plan that takes it included; selling one bought this round takes it off the count again.
-  Each time the count reaches a multiple of 3, the pack that brought it there gives one drop of its kind (R20.14), placed at once as a drop card's is; with no room for it the purchase is refused.
-  A free copy is not a purchase: it is not counted, and it does not count towards the packs per round.
-- **R20.18 Experience and levels from cards.** Drill, War College, Battlefield Promotion and Veteran act on packs placed in earlier rounds only, before the plan's `levels` (R20.10), and a pack already at the highest level cannot be chosen for a level.
-  Drill adds half of the chosen pack's next threshold (R17.10), rounded down, to its `xp`; War College adds 360 to every pack the player owns.
-  Battlefield Promotion and Veteran add 1 to a pack's `level` without taking experience from it; Elite sets the `level` of a pack to 2 when it is bought.
-  Veteran's cost is three quarters of the cost of section 12.2 (75, 150 or 225) for each pack of the kind the player has placed in earlier rounds; with none it costs nothing and does nothing (Q448).
-  Drilled Crews multiplies the experience a pack receives after a battle (R17.9) by 5/4, rounded down.
-  Mastery sets one tech the player owns for the chosen kind, one that has levels and is below level 3, to level 3: the levels it adds are applied at the end of the kind's purchase order and count as owned for later costs.
-  Prototype adds one tech that section 12.3 lists for the chosen kind and the player does not own, at its first level, whose price for the player (R20.16, an unused Field Research not counted and not used up) is 400 or less, without payment; it counts as owned.
-  Cross-Training lets the chosen kind buy the chosen tech, at the usual price, though section 12.3 does not list the kind for it; the held card's `tech` records it for the match: one of Range (ranged kinds only), Armour, Hardened Frame, Overdrive and High-Caliber.
+**Moved by package 66.** R20.16 (prices), R20.17 (Bulk Order) and R20.18 (experience, levels and techs from cards) now live in section 8.9, after R20.9, and Drilled Crews in R17.9 as well.
+The readings made in building them, P66.1 to P66.4, are in `context/open-questions/P66.md`.
 
 ### 20.7 Kind upgrades and army-wide cards
 
@@ -6138,7 +6159,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
 - **Protocol.** `Lobby`'s settings gain `cards` (yes/no) and `card_ruleset` (`u8`), and the round plan the fields of R20.8.
   The protocol version is raised by one from whatever it is when package 65 is built (R7.2).
   Moved by package 65: the fields are in section 7.2, the version is 7 (sections 4.4 and 7.2), budget 9 is in section 9.3, the match file's two settings in section 13.3, the remembered setting in section 12.11 and the two events in section 13.2.
-  Budget 9 of section 9.3 becomes "a round plan that buys no pack level is under 700 bytes with the five packs a host can allow and three drops, plus 16 for each further pack or drop and 5 for each level bought": the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 16 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 146 in all.
+  Budget 9 of section 9.3 becomes "a round plan that buys no pack level is under 700 bytes with the five packs a host can allow and three drops, plus 16 for each further pack, 17 for each further drop and 5 for each level bought": the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 17 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 149 in all.
 - **The match file (section 13.3)** records the two settings; the plans carry the rest, and a replay works every offer out again.
   A file of an older version is told apart by its version, as before.
 - **Logging.** `card_offered` (round, the four card numbers and kinds) and `card_taken` (round, slot, card, kind, or a skip), written at the reveal.
@@ -6169,7 +6190,7 @@ Their mark is "Cards".
 | AC119 | Cards | With the setting on, every round from 2 offers the same four cards to every player on every client, and a replay of the match file works out the same offers; with it off no offer shows, and every golden scenario ends on the same tick with the same survivors, HP and statistics as before this section was built. | UN31, UI27 |
 | AC120 | Cards | A plan that takes a card pays its cost; a plan that takes none gains 50 gold; a plan naming a card that cannot be taken is rejected with the reason `card`. | UN31 |
 | AC121 | Cards | A card of every cost step is in no offer before its first round, a card naming a banned kind is in none, and over 1,000 seeds every card of the pool is drawn. | UN31 |
-| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a sold pack returns the gold paid for it and its levels; a sold drop returns its kind's cost of section 12.2, and a granted level returns nothing; a second sell in a round without Recycler is rejected with the reason `sell`, and a refund is never counted. | UN32 |
+| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a sold pack returns the gold paid for it and its levels; a sold drop returns its kind's cost of section 12.2 times its level, and a level granted to a pack the player already has returns nothing; a second sell in a round without Recycler is rejected with the reason `sell`, and a refund is never counted. | UN32 |
 | AC123 | Cards | A test per card of sections 20.5 to 20.9 against a value worked by hand from this section. | UN33, UN34, UN35 |
 | AC124 | Cards | The data tables hold the 72 rows of section 12.17, and a test compares them. | UN33 |
 | AC125 | Cards | A battle with every status of section 20.9 in play gives the same digest on Windows and Linux. | UN35, HR2 |
