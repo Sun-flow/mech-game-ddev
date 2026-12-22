@@ -11,7 +11,7 @@ status: draft
 
 ## Summary
 
-treemom listed seven techs for kinds the game has, a tech shared by four kinds, and a new kind, the Summoner, with five techs of its own (brief B0.22).
+treemom listed seven techs for kinds the game has, one of them shared by four kinds, and a new kind, the Summoner, with five techs of its own (brief B0.22).
 Asked when they ship, she said: "techs can probably go in now. summoner is likely to have to wait until next release, but we can start building it now."
 `SPECS.md` section 21 is written from her list.
 
