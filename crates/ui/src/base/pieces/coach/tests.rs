@@ -88,3 +88,29 @@ fn the_arena_view_in_points() {
     );
     assert_eq!(points_rect(view, 0.0).min, egui::pos2(420.0, 60.0));
 }
+
+/// Step 4's second ending counts a card of the info box only while step 4
+/// shows with nothing open over the screen: at another step, under a menu,
+/// a dialog or the guide, and outside the tutorial, the note does nothing.
+#[test]
+fn section_10_17_a_stat_card_counts_only_while_step_4_shows() {
+    let noted = |shared: Option<Shared>| {
+        let ctx = Context::default();
+        if let Some(shared) = shared {
+            ctx.data_mut(|data| data.insert_temp(shared_id(), shared));
+        }
+        note_stat_card(&ctx);
+        stat_card_shown(&ctx)
+    };
+    let showing = |step: usize, covered: bool| Shared {
+        step: Some(step),
+        covered,
+        ..Shared::default()
+    };
+    assert!(noted(Some(showing(3, false))), "step 4 shows");
+    assert!(!noted(Some(showing(3, true))), "something is open over it");
+    assert!(!noted(Some(showing(2, false))), "step 3");
+    assert!(!noted(Some(showing(4, false))), "step 5");
+    assert!(!noted(Some(Shared::default())), "no step shows");
+    assert!(!noted(None), "outside the tutorial");
+}

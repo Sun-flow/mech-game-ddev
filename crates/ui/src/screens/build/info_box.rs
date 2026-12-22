@@ -540,6 +540,9 @@ fn one_pack(
         // stats, clear of a tile's card at the box's foot (P58.1).
         let at = egui::pos2(inner.left() - MARGIN - ITEM_SPACING_POINTS, y);
         stat_card(ui.ctx(), Align2::RIGHT_BOTTOM, at, stat);
+        // Section 10.17: a card of the info box ends the tutorial's step
+        // 4; the Units guide's and the shop's cards do not.
+        crate::base::pieces::coach::note_stat_card(ui.ctx());
     }
     line(ui, inner, &mut y);
 
@@ -892,7 +895,6 @@ pub(super) fn stat_card_id() -> Id {
 /// corner of the card that stands at `at`.
 fn stat_card(ctx: &egui::Context, pivot: Align2, at: egui::Pos2, stat: Stat) {
     let (name, means) = meaning(stat);
-    crate::base::pieces::coach::note_stat_card(ctx);
     egui::Area::new(stat_card_id())
         .order(Order::Tooltip)
         .pivot(pivot)

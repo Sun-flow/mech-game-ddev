@@ -261,11 +261,17 @@ fn stat_card_note_id() -> Id {
     Id::unique("coach::stat_card_shown")
 }
 
-/// The info box calls this in a frame in which it shows a stat's card
-/// (section 10.5), so step 4 can end on "a stat card was shown".
+/// The Build screen's info box calls this in a frame in which it shows a
+/// stat's card (section 10.5), so step 4 can end on "a stat card of the
+/// info box was shown". It counts only while step 4 shows with nothing
+/// open over the screen; at any other step, and outside the tutorial, it
+/// does nothing.
 pub(crate) fn note_stat_card(ctx: &Context) {
-    let frame = ctx.cumulative_frame_nr();
-    ctx.data_mut(|data| data.insert_temp(stat_card_note_id(), frame));
+    let counts = read(ctx, |shared| shared.step == Some(3) && !shared.covered).unwrap_or(false);
+    if counts {
+        let frame = ctx.cumulative_frame_nr();
+        ctx.data_mut(|data| data.insert_temp(stat_card_note_id(), frame));
+    }
 }
 
 /// Step 4's second ending, "a stat card was shown" (section 10.17): whether
@@ -409,7 +415,7 @@ impl Coach {
         }
 
         let done = match step {
-            3 => self.selected_ms >= SELECTED_MS || stat_card_shown(&ctx),
+            3 => self.selected_ms >= SELECTED_MS || (!covered && stat_card_shown(&ctx)),
             6 => self.shown_ms >= BATTLE_MS,
             8 => guide_open || selects_enemy_pack(input, &out.world.selection),
             _ => false,

@@ -430,6 +430,39 @@ fn section_10_17_step_9_ends_when_the_guide_is_opened() {
     assert_eq!(step_shown(&harness), Some(10));
 }
 
+/// Step 4 ends on a stat card of the Build screen's info box, not on one
+/// of the Units guide: a card shown in the guide while step 4 waits under
+/// it leaves the step as it is.
+#[test]
+fn section_10_17_a_stat_card_of_the_guide_does_not_end_step_4() {
+    let sample = SampleMatch::new();
+    let mut harness = tutored(&sample, build_phase(1, BuildStage::Planning), 4);
+    assert_eq!(step_shown(&harness), Some(4));
+    ask(&mut harness, ScreenRequest::Open(Screen::Units));
+    assert_eq!(top(&harness), Some(Screen::Units));
+    // Pointing at a stat's line in the guide shows the stat's card, whose
+    // heading is the stat's name again.
+    let names = harness.query_all_by_label("HP").count();
+    assert!(names > 0, "the guide's stats");
+    let line = harness
+        .query_all_by_label("HP")
+        .next()
+        .expect("the HP line")
+        .rect()
+        .center();
+    harness.hover_at(line);
+    harness.run_ok();
+    assert!(
+        harness.query_all_by_label("HP").count() > names,
+        "the stat's card shows"
+    );
+    harness.run_ok();
+    ask(&mut harness, ScreenRequest::Close);
+    assert_eq!(top(&harness), Some(Screen::Build));
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(4));
+}
+
 // ---------------------------------------------------------------------------
 // Game over (section 10.8).
 // ---------------------------------------------------------------------------
