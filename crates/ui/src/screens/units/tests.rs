@@ -149,16 +149,19 @@ fn section_10_15_the_details_of_the_echo() {
         "A slow shot that bursts over an area."
     );
     for (name, value) in [
-        ("HP", "1,600"),
-        ("Damage", "240"),
+        ("HP", "1,800"),
+        ("Damage", "280"),
         ("Range", "280"),
         ("Attacks/s", "1.0"),
         ("Move speed", "75"),
-        ("Splash radius", "20"),
+        ("Splash radius", "25"),
     ] {
         assert!(has_stat_line(&harness, name), "{name}");
         assert!(shows(&harness, value), "{name} {value}");
     }
+    // Its damage and its range are both 280 (section 12.1), so the value
+    // stands twice.
+    assert_eq!(harness.query_all_by_label("280").count(), 2);
     assert!(
         !has_stat_line(&harness, "Minimum range"),
         "only where not 0"
