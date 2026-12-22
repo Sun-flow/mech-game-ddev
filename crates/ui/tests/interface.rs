@@ -353,6 +353,7 @@ fn what_only_game_knows_is_handed_in() {
                 bytes: 2_048,
             },
             browser_failed: false,
+            can_send: true,
         },
         replays: ReplaysStatus {
             rows: Some(&rows),
@@ -669,19 +670,14 @@ fn every_request_a_screen_makes_of_game() {
             "10.14 opening the Feedback screen",
         ),
         (
-            AppRequest::SaveFeedback(Box::new(FeedbackAnswers {
-                kind: protocol::feedback::FeedbackKind::Balance,
-                severity: None,
-                screen: protocol::feedback::FeedbackScreen::All,
-                repeats: None,
-                ratings: protocol::feedback::Ratings::default(),
-                details: String::new(),
-                wanted: String::new(),
-                attach: Vec::new(),
-                settings: true,
-            })),
-            "10.14 Save",
+            AppRequest::SaveFeedback(Box::new(feedback_answers())),
+            "10.14 Save only",
         ),
+        (
+            AppRequest::SendFeedback(Box::new(feedback_answers())),
+            "10.14 Send",
+        ),
+        (AppRequest::SendFeedbackAgain, "10.14 Try again"),
         (AppRequest::SendFeedbackOnGitHub, "10.14 Send on GitHub"),
         (AppRequest::ShowFeedbackFile, "10.14 Send it myself"),
         (AppRequest::ListReplays, "10.16 the list is read"),
@@ -730,6 +726,8 @@ fn every_request_a_screen_makes_of_game() {
             | AppRequest::OpenDataFolder
             | AppRequest::OpenFeedback { .. }
             | AppRequest::SaveFeedback(_)
+            | AppRequest::SendFeedback(_)
+            | AppRequest::SendFeedbackAgain
             | AppRequest::SendFeedbackOnGitHub
             | AppRequest::ShowFeedbackFile
             | AppRequest::ListReplays
@@ -828,5 +826,26 @@ fn rust_files(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
         } else if path.extension().is_some_and(|ext| ext == "rs") {
             found.push(path);
         }
+    }
+}
+
+/// Section 10.14: the answers of the balance form, as Send and "Save only"
+/// hand them over.
+fn feedback_answers() -> FeedbackAnswers {
+    FeedbackAnswers {
+        form: protocol::feedback::FeedbackForm::Balance,
+        kind: protocol::feedback::FeedbackKind::Balance,
+        severity: None,
+        screen: protocol::feedback::FeedbackScreen::All,
+        repeats: None,
+        ratings: protocol::feedback::Ratings::default(),
+        details: String::new(),
+        wanted: String::new(),
+        enjoyed: String::new(),
+        frustrated: String::new(),
+        too_strong: vec![sim::UnitKind::Echo],
+        too_weak: Vec::new(),
+        attach: Vec::new(),
+        settings: true,
     }
 }

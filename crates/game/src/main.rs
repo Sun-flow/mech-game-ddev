@@ -24,6 +24,7 @@ mod startup;
 mod tools;
 mod transport;
 mod tutorial;
+mod upload;
 mod worker;
 
 use std::process::ExitCode;

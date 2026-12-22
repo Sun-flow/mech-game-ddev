@@ -1,18 +1,24 @@
 //! `mech-harness feedback FILE DIR` (SPECS.md section 13.10, "Reading one
-//! back"): "prints one line `NAME VALUE` for each of `game_version`, `os`,
-//! `graphics_backend`, `kind`, `severity`, `screen`, `repeats`, `match`,
-//! `round` and `after_crash`, in that order (`-` for `null`), then one line
-//! `rating NAME VALUE` for each of the six ratings, then one line
-//! `file NAME TYPE BYTES TRUNCATED` per file. It writes each file into DIR
-//! under its name, decoding a match file from hexadecimal, and writes
-//! `details.txt`, `wanted.txt` and, when present, `settings.json` beside
-//! them. DIR is created if it does not exist; a name that holds a path
-//! separator or is not a file name of section 13.1, or a file that already
-//! exists in DIR, stops it with status 1, as does a feedback file that
-//! cannot be read."
+//! back"): "prints one line `NAME VALUE` for each of `game_version`, `form`,
+//! `os`, `graphics_backend`, `kind`, `severity`, `screen`, `repeats`,
+//! `match`, `round` and `after_crash`, in that order (`-` for `null`), then
+//! one line `rating NAME VALUE` for each of the six ratings, then one line
+//! each `too_strong NAMES` and `too_weak NAMES`, NAMES being the kind
+//! identifiers separated by commas, or `-` when there are none, then one
+//! line `file NAME TYPE BYTES TRUNCATED` per file. It writes each file into
+//! DIR under its name, decoding a match file from hexadecimal, and writes
+//! `details.txt`, `wanted.txt`, `enjoyed.txt`, `frustrated.txt` and, when
+//! present, `settings.json` beside them. It reads a file of format 1 as
+//! before: `form`, `too_strong` and `too_weak` are shown as `-`, and
+//! `enjoyed.txt` and `frustrated.txt` are not written (P60.6). DIR is
+//! created if it does not exist; a name that holds a path separator or is
+//! not a file name of section 13.1, or a file that already exists in DIR,
+//! stops it with status 1, as does a feedback file that cannot be read."
 //!
 //! The feedback files are made by hand and written with `gamelog`'s own
-//! JSON form.
+//! JSON form. `bug_report` and `balance_feedback` are files of format 1,
+//! from a build before 0.7.0; `experience` and `balance_form` are of
+//! format 2.
 
 mod common;
 
@@ -22,11 +28,12 @@ use common::{harness, stdout_of, temp_path, usage_of, write_temp};
 use gamelog::feedback::feedback_to_json;
 use protocol::event::Os;
 use protocol::feedback::{
-    Attachment, AttachmentType, Encoding, FeedbackKind, FeedbackScreen, GraphicsBackend, Ratings,
-    Repeats, SettingValue, SettingsTable, Severity,
+    Attachment, AttachmentType, Encoding, FeedbackForm, FeedbackKind, FeedbackScreen,
+    GraphicsBackend, Ratings, Repeats, SettingValue, SettingsTable, Severity,
 };
 use protocol::hash::to_hex;
 use protocol::{FeedbackFile, MatchId};
+use sim::UnitKind;
 
 const MATCH_NAME: &str = "match-20261211-101500-0a010203.mgm";
 const EVENTS_NAME: &str = "events-20261211-main.jsonl";
@@ -58,6 +65,7 @@ fn bug_report() -> FeedbackFile {
     FeedbackFile {
         format: 1,
         game_version: "0.2.0".to_string(),
+        form: None,
         created: "2026-12-11T10:15:07.000Z".to_string(),
         os: Os::Windows,
         graphics_backend: GraphicsBackend::Dx12,
@@ -77,6 +85,10 @@ fn bug_report() -> FeedbackFile {
         after_crash: false,
         details: "It froze.\nThen it went on.".to_string(),
         wanted: String::new(),
+        enjoyed: String::new(),
+        frustrated: String::new(),
+        too_strong: Vec::new(),
+        too_weak: Vec::new(),
         settings: Some(SettingsTable(vec![
             (
                 "display".to_string(),
@@ -124,6 +136,7 @@ fn balance_feedback() -> FeedbackFile {
     FeedbackFile {
         format: 1,
         game_version: "0.2.0".to_string(),
+        form: None,
         created: "2026-12-11T10:15:07.000Z".to_string(),
         os: Os::Linux,
         graphics_backend: GraphicsBackend::None,
@@ -143,8 +156,49 @@ fn balance_feedback() -> FeedbackFile {
         after_crash: true,
         details: "Snipers win too often.".to_string(),
         wanted: "Cheaper Chaff".to_string(),
+        enjoyed: String::new(),
+        frustrated: String::new(),
+        too_strong: Vec::new(),
+        too_weak: Vec::new(),
         settings: None,
         files: Vec::new(),
+    }
+}
+
+/// The experience form's file, of format 2: ratings and four texts.
+fn experience() -> FeedbackFile {
+    FeedbackFile {
+        format: 2,
+        game_version: "0.7.0".to_string(),
+        form: Some(FeedbackForm::Experience),
+        kind: FeedbackKind::Experience,
+        screen: FeedbackScreen::GameOver,
+        after_crash: false,
+        ratings: Ratings {
+            fun: Some(5),
+            interface: Some(3),
+            ..Ratings::default()
+        },
+        details: "The shop list is long.".to_string(),
+        wanted: "A map with water".to_string(),
+        enjoyed: "The battles.\nWatching them.".to_string(),
+        frustrated: "Losing to Snipers".to_string(),
+        ..balance_feedback()
+    }
+}
+
+/// The balance form's file, of format 2: the kinds ticked and two texts.
+fn balance_form() -> FeedbackFile {
+    FeedbackFile {
+        format: 2,
+        game_version: "0.7.0".to_string(),
+        form: Some(FeedbackForm::Balance),
+        kind: FeedbackKind::Balance,
+        ratings: Ratings::default(),
+        after_crash: false,
+        too_strong: vec![UnitKind::Sniper, UnitKind::Echo],
+        too_weak: vec![UnitKind::Chaff],
+        ..balance_feedback()
     }
 }
 
@@ -174,6 +228,7 @@ fn section_13_10_feedback_prints_the_codes_ratings_and_files() {
     let out = stdout_of(&["feedback", &path, &dir]);
     let expected = format!(
         "game_version 0.2.0\n\
+         form -\n\
          os windows\n\
          graphics_backend dx12\n\
          kind BUG\n\
@@ -189,6 +244,8 @@ fn section_13_10_feedback_prints_the_codes_ratings_and_files() {
          rating look 2\n\
          rating performance -\n\
          rating fun 5\n\
+         too_strong -\n\
+         too_weak -\n\
          file {MATCH_NAME} match 256 false\n\
          file {REPORT_NAME} report 11 false\n\
          file {EVENTS_NAME} events 21 false\n\
@@ -206,6 +263,7 @@ fn section_13_10_feedback_prints_a_dash_for_null() {
     assert_eq!(
         out,
         "game_version 0.2.0\n\
+         form -\n\
          os linux\n\
          graphics_backend none\n\
          kind BAL\n\
@@ -220,9 +278,12 @@ fn section_13_10_feedback_prints_a_dash_for_null() {
          rating interface -\n\
          rating look -\n\
          rating performance 5\n\
-         rating fun -\n"
+         rating fun -\n\
+         too_strong -\n\
+         too_weak -\n"
     );
-    // No settings: no settings.json; the two texts as typed.
+    // No settings: no settings.json; the two texts as typed. A file of
+    // format 1: no enjoyed.txt and no frustrated.txt.
     let mut written: Vec<String> = fs::read_dir(&dir)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
@@ -238,6 +299,102 @@ fn section_13_10_feedback_prints_a_dash_for_null() {
         fs::read_to_string(dir.join("wanted.txt")).unwrap(),
         "Cheaper Chaff"
     );
+}
+
+/// A file of format 2 from the experience form: `form`, and `-` for both
+/// lists of kinds; the four texts are written, each as typed.
+#[test]
+fn section_13_10_feedback_prints_and_writes_an_experience_file() {
+    let path = write_feedback("experience", &experience());
+    let dir = out_dir("experience");
+    let out = stdout_of(&["feedback", &path, &dir]);
+    assert_eq!(
+        out,
+        "game_version 0.7.0\n\
+         form experience\n\
+         os linux\n\
+         graphics_backend none\n\
+         kind EXP\n\
+         severity -\n\
+         screen game_over\n\
+         repeats -\n\
+         match -\n\
+         round -\n\
+         after_crash false\n\
+         rating balance -\n\
+         rating feel -\n\
+         rating interface 3\n\
+         rating look -\n\
+         rating performance -\n\
+         rating fun 5\n\
+         too_strong -\n\
+         too_weak -\n"
+    );
+    let mut written: Vec<String> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    written.sort();
+    assert_eq!(
+        written,
+        ["details.txt", "enjoyed.txt", "frustrated.txt", "wanted.txt"]
+    );
+    let dir = std::path::Path::new(&dir);
+    let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+    assert_eq!(read("enjoyed.txt"), "The battles.\nWatching them.");
+    assert_eq!(read("frustrated.txt"), "Losing to Snipers");
+    assert_eq!(read("details.txt"), "The shop list is long.");
+    assert_eq!(read("wanted.txt"), "A map with water");
+}
+
+/// A file of format 2 from the balance form: the kinds as identifiers
+/// separated by commas; `enjoyed.txt` and `frustrated.txt` are written,
+/// empty.
+#[test]
+fn section_13_10_feedback_prints_the_kinds_of_a_balance_file() {
+    let path = write_feedback("balance-form", &balance_form());
+    let dir = out_dir("balance-form");
+    let out = stdout_of(&["feedback", &path, &dir]);
+    assert!(
+        out.starts_with("game_version 0.7.0\nform balance\nos linux\n"),
+        "{out}"
+    );
+    assert!(out.contains("\nkind BAL\n"), "{out}");
+    assert!(
+        out.ends_with("rating fun -\ntoo_strong sniper,echo\ntoo_weak chaff\n"),
+        "{out}"
+    );
+    let dir = std::path::Path::new(&dir);
+    assert_eq!(fs::read_to_string(dir.join("enjoyed.txt")).unwrap(), "");
+    assert_eq!(fs::read_to_string(dir.join("frustrated.txt")).unwrap(), "");
+    assert_eq!(
+        fs::read_to_string(dir.join("details.txt")).unwrap(),
+        "Snipers win too often."
+    );
+}
+
+/// A file exactly as a build before 0.7.0 wrote it, without the fields of
+/// format 2, is read as before (P60.6).
+#[test]
+fn section_13_10_feedback_reads_a_file_as_format_1_wrote_it() {
+    let text = r#"{"format":1,"game_version":"0.6.1","created":"2026-12-11T10:15:07.000Z","os":"windows","graphics_backend":"dx12","instance":"main","kind":"IDEA","severity":null,"screen":"lobby","repeats":null,"ratings":{"balance":null,"feel":4,"interface":null,"look":null,"performance":null,"fun":null},"match":null,"round":null,"after_crash":false,"details":"More maps","wanted":"","settings":null,"files":[]}"#;
+    let path = write_temp("feedback-format-1.json", text.as_bytes());
+    let dir = out_dir("format-1");
+    let out = stdout_of(&["feedback", &path, &dir]);
+    assert!(
+        out.starts_with(
+            "game_version 0.6.1\nform -\nos windows\ngraphics_backend dx12\nkind IDEA\n"
+        ),
+        "{out}"
+    );
+    assert!(out.contains("\nrating feel 4\n"), "{out}");
+    assert!(out.ends_with("too_strong -\ntoo_weak -\n"), "{out}");
+    let mut written: Vec<String> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    written.sort();
+    assert_eq!(written, ["details.txt", "wanted.txt"]);
 }
 
 /// Each file is written under its name, the match file decoded from
@@ -334,9 +491,19 @@ fn section_13_10_feedback_stops_on_a_file_that_cannot_be_read() {
     );
     let junk = write_temp("feedback-junk.json", b"not json");
     assert_eq!(status(&["feedback", &junk, &dir]), Some(1));
+    // A format the harness does not know, and a file whose fields are not
+    // those of its format.
+    let mut wrong = bug_report();
+    wrong.format = 3;
+    let path = write_feedback("format-3", &wrong);
+    assert_eq!(status(&["feedback", &path, &dir]), Some(1));
     let mut wrong = bug_report();
     wrong.format = 2;
-    let path = write_feedback("format-2", &wrong);
+    let path = write_feedback("format-2-without-form", &wrong);
+    assert_eq!(status(&["feedback", &path, &dir]), Some(1));
+    let mut wrong = experience();
+    wrong.format = 1;
+    let path = write_feedback("format-1-with-form", &wrong);
     assert_eq!(status(&["feedback", &path, &dir]), Some(1));
     let mut odd = bug_report();
     odd.files[0].content = "zz".to_string();

@@ -1,0 +1,81 @@
+# Keeps the upload service on Cloudflare the same as `server/` on `main`
+# (SPECS.md section 13.10, R18.17; server/README.md, "Deploying on a merge").
+#
+# A merge that changes `server/` or the game's service address deploys the
+# Worker again and then asks the address the game holds whether the service
+# answers there, so a changed name in the code reaches Cloudflare at once,
+# and a changed address that nothing serves turns this run red.
+#
+# It needs two repository secrets, CLOUDFLARE_API_TOKEN (a token that may
+# edit Workers, D1 and R2 of the account) and CLOUDFLARE_ACCOUNT_ID. Without
+# them the deploy step is left out with a warning and only the check runs.
+name: Deploy the upload service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "crates/game/src/upload.rs"
+      - ".github/workflows/deploy-server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy and check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tests
+        run: |
+          node --test server/worker.test.mjs
+          python3 -m unittest discover -s server -p "test_*.py"
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: server
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::No Cloudflare secrets: the service was not deployed. Deploy it by hand (server/README.md)."
+            exit 0
+          fi
+          npx --yes wrangler@4.176.2 d1 execute mech-game-uploads --remote --file schema.sql
+          npx --yes wrangler@4.176.2 deploy
+
+      - name: The game's address answers as the service
+        run: |
+          address=$(sed -n 's/^pub const SERVICE_ADDRESS: &str = "\(.*\)";$/\1/p' crates/game/src/upload.rs)
+          if [ -z "$address" ]; then
+            echo "::warning::SERVICE_ADDRESS is empty: this build has no Send, nothing to check."
+            exit 0
+          fi
+          # A feedback file of format 1 is refused with 400 by the service
+          # and stored nowhere; any other answer is not our service.
+          status=000
+          for attempt in 1 2 3 4 5; do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 \
+              --request POST --header 'Content-Type: application/json' \
+              --data '{"format":1,"game_version":"0.0.0"}' "$address/v1/feedback" || true)
+            [ "$status" = "400" ] && break
+            sleep 15
+          done
+          if [ "$status" != "400" ]; then
+            echo "::error::The game's service address answered $status, not 400: the address in crates/game/src/upload.rs and the deployed service do not agree."
+            exit 1
+          fi

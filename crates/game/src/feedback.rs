@@ -1,11 +1,13 @@
-//! The feedback form's part of `game` (SPECS.md sections 10.14 and 13.10):
-//! the address of a new issue on the game's GitHub repository, how the
-//! browser and the file manager are started, the graphics interface in use,
-//! and the settings as the feedback file holds them.
+//! The Feedback screen's part of `game` (SPECS.md sections 10.14 and
+//! 13.10): how the save and the upload stand, the address of a new issue on
+//! the game's GitHub repository, how the browser and the file manager are
+//! started, the graphics interface in use, and the settings as the feedback
+//! file holds them.
 //!
-//! The game never opens a connection for a feedback file (R7.17): "Send on
-//! GitHub" hands the address to the system's browser, which sends it only
-//! when the player submits the issue there.
+//! The game sends a feedback file only on Send, to its own service (R7.17,
+//! R18.19; `upload.rs`). "Send on GitHub" opens no connection of the
+//! game's: it hands the address to the system's browser, which sends it
+//! only when the player submits the issue there.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -15,11 +17,17 @@ use std::fmt::Write as _;
 use gamelog::feedback::{FeedbackSource, Offer, OfferedSource, SavedFeedback};
 use protocol::MatchId;
 use protocol::event::Os;
-use protocol::feedback::{FeedbackFile, GraphicsBackend, Ratings, SettingValue, SettingsTable};
+use protocol::feedback::{
+    FeedbackFile, FeedbackForm, GraphicsBackend, Ratings, SettingValue, SettingsTable,
+};
 use protocol::hash::to_hex;
 use settings::{FileValue, Settings};
+use sim::UnitKind;
+use ui::base::text::TextEntry;
 use ui::frame::{FeedbackSave, FeedbackStatus, OfferedFile};
 use ui::screens::feedback as text;
+
+use crate::worker::{FeedbackDone, Upload};
 
 #[cfg(test)]
 mod tests;
@@ -28,8 +36,9 @@ mod tests;
 /// 13.10).
 pub const REPOSITORY: &str = "https://github.com/Sun-flow/mech-game-ddev";
 
-/// The longest address of a new issue, in characters (section 13.10).
-pub const ADDRESS_LIMIT: usize = 8_000;
+/// The longest address of a new issue, in characters, which the shell's
+/// `open` action takes (R18.25).
+pub const ADDRESS_LIMIT: usize = 2_000;
 
 /// The Feedback screen's part that only `game` holds (section 10.14): the
 /// files offered with their paths, the match and round they are of, and how
@@ -52,16 +61,26 @@ pub struct Form {
     pub browser_failed: bool,
 }
 
-/// How the save of a feedback file stands.
+/// How the save of a feedback file, and its upload, stand (section 10.14,
+/// "States").
 #[derive(Debug, Default)]
 pub enum Save {
-    /// Save was not pressed since the form opened.
+    /// Neither Send nor "Save only" was pressed since the form opened.
     #[default]
     Idle,
-    /// The worker gathers and writes the file.
+    /// "Save only": the worker gathers and writes the file.
     Saving,
-    /// Written.
+    /// Send: the worker gathers and writes the file, then uploads it; or
+    /// "Try again": it uploads the file that was not sent again.
+    Sending,
+    /// Written by "Save only".
     Saved(Box<SavedFeedback>),
+    /// Written and uploaded.
+    Sent(Box<SavedFeedback>),
+    /// Written; the upload failed.
+    NotSent(Box<SavedFeedback>),
+    /// Written, but over the upload limit: not uploaded.
+    TooLarge(Box<SavedFeedback>),
     /// It could not be written.
     NotSaved,
 }
@@ -90,20 +109,35 @@ impl Form {
         }
     }
 
-    /// What the screen is told this frame.
-    pub fn status(&self) -> FeedbackStatus<'_> {
+    /// What the screen is told this frame. `can_send` is whether the build
+    /// has a service address (R18.16).
+    pub fn status(&self, can_send: bool) -> FeedbackStatus<'_> {
+        fn named(saved: &SavedFeedback) -> (u64, &str) {
+            (saved.bytes, saved.name.as_str())
+        }
         FeedbackStatus {
             offered: &self.listed,
             save: match &self.save {
                 Save::Idle => FeedbackSave::Idle,
                 Save::Saving => FeedbackSave::Saving,
-                Save::Saved(saved) => FeedbackSave::Saved {
-                    file: &saved.name,
-                    bytes: saved.bytes,
-                },
+                Save::Sending => FeedbackSave::Sending,
+                Save::Saved(saved) => {
+                    let (bytes, file) = named(saved);
+                    FeedbackSave::Saved { file, bytes }
+                }
+                Save::Sent(saved) => FeedbackSave::Sent { file: &saved.name },
+                Save::NotSent(saved) => {
+                    let (bytes, file) = named(saved);
+                    FeedbackSave::NotSent { file, bytes }
+                }
+                Save::TooLarge(saved) => {
+                    let (bytes, file) = named(saved);
+                    FeedbackSave::TooLarge { file, bytes }
+                }
                 Save::NotSaved => FeedbackSave::NotSaved,
             },
             browser_failed: self.browser_failed,
+            can_send,
         }
     }
 
@@ -120,12 +154,35 @@ impl Form {
             .collect()
     }
 
-    /// The saved file, once there is one.
+    /// The saved file that "Send on GitHub", "Send it myself" and "Try
+    /// again" are about: one written and not uploaded.
     pub fn saved(&self) -> Option<&SavedFeedback> {
         match &self.save {
-            Save::Saved(saved) => Some(saved.as_ref()),
+            Save::Saved(saved) | Save::NotSent(saved) | Save::TooLarge(saved) => {
+                Some(saved.as_ref())
+            }
             _ => None,
         }
+    }
+
+    /// Whether the worker is at this form's save or upload.
+    pub fn is_working(&self) -> bool {
+        matches!(self.save, Save::Saving | Save::Sending)
+    }
+
+    /// Takes the worker's answer, when this form waits for one: an answer
+    /// for a form that has since closed is not this form's.
+    pub fn take(&mut self, done: FeedbackDone) {
+        if !self.is_working() {
+            return;
+        }
+        self.save = match (done.saved.map(Box::new), done.upload) {
+            (None, _) => Save::NotSaved,
+            (Some(saved), None) => Save::Saved(saved),
+            (Some(saved), Some(Upload::Sent)) => Save::Sent(saved),
+            (Some(saved), Some(Upload::NotSent)) => Save::NotSent(saved),
+            (Some(saved), Some(Upload::TooLarge)) => Save::TooLarge(saved),
+        };
     }
 }
 
@@ -166,17 +223,48 @@ pub fn issue_title(file: &FeedbackFile) -> String {
     )
 }
 
-/// BODY: the Markdown table of the file's codes, the two texts under their
-/// labels on the form, and the line that asks for the file (section 13.10).
-/// `details` and `wanted` are the texts as they go into the address,
-/// perhaps shortened.
-pub fn issue_body(file: &FeedbackFile, file_name: &str, details: &str, wanted: &str) -> String {
+/// The texts of the form a file was saved from, in the form's order, each
+/// with its label on the form (section 13.10). A file of format 1 has the
+/// problem form's two.
+fn form_texts(file: &FeedbackFile) -> Vec<(&'static TextEntry, &str)> {
+    match file.form {
+        Some(FeedbackForm::Experience) => vec![
+            (&text::ENJOYED, &file.enjoyed),
+            (&text::FRUSTRATED, &file.frustrated),
+            (&text::EXPERIENCE_DETAILS, &file.details),
+            (&text::EXPERIENCE_WANTED, &file.wanted),
+        ],
+        Some(FeedbackForm::Balance) => vec![
+            (&text::BALANCE_DETAILS, &file.details),
+            (&text::BALANCE_WANTED, &file.wanted),
+        ],
+        Some(FeedbackForm::Problem) | None => vec![
+            (&text::WHAT_HAPPENED, &file.details),
+            (&text::WHAT_EXPECTED, &file.wanted),
+        ],
+    }
+}
+
+/// BODY: the Markdown table of the file's codes, the form's texts under
+/// their labels on the form, and the line that asks for the file (section
+/// 13.10). `texts` are the form's texts in its order as they go into the
+/// address, perhaps shortened.
+pub fn issue_body(file: &FeedbackFile, file_name: &str, texts: &[String]) -> String {
     let or_dash = |value: Option<String>| value.unwrap_or_else(|| "-".to_string());
     let os = match file.os {
         Os::Windows => "windows",
         Os::Linux => "linux",
     };
+    // The kinds' names, separated by a comma and a space; `-` for none.
+    let kinds = |kinds: &[UnitKind]| {
+        let names: Vec<&str> = kinds.iter().map(|kind| text::kind_label(*kind)).collect();
+        or_dash((!names.is_empty()).then(|| names.join(", ")))
+    };
     let mut rows: Vec<(String, String)> = vec![
+        (
+            "form".into(),
+            or_dash(file.form.map(|form| form.code().into())),
+        ),
         ("kind".into(), file.kind.code().into()),
         (
             "severity".into(),
@@ -193,6 +281,10 @@ pub fn issue_body(file: &FeedbackFile, file_name: &str, details: &str, wanted: &
             format!("rating {name}"),
             or_dash(value.map(|value| value.to_string())),
         ));
+    }
+    if file.form == Some(FeedbackForm::Balance) {
+        rows.push(("too_strong".into(), kinds(&file.too_strong)));
+        rows.push(("too_weak".into(), kinds(&file.too_weak)));
     }
     rows.extend([
         ("game_version".into(), file.game_version.clone()),
@@ -212,59 +304,39 @@ pub fn issue_body(file: &FeedbackFile, file_name: &str, details: &str, wanted: &
         ("after_crash".into(), file.after_crash.to_string()),
         ("file".into(), file_name.to_string()),
     ]);
-    let (first, second) = if file.kind.is_problem() {
-        (text::WHAT_HAPPENED, text::WHAT_EXPECTED)
-    } else {
-        (text::WHAT_DO_YOU_THINK, text::WHAT_BETTER)
-    };
-    let or_dash_text = |text: &str| {
-        if text.is_empty() {
-            "-".to_string()
-        } else {
-            text.to_string()
-        }
-    };
     let mut body = String::from("| Field | Value |\n| --- | --- |\n");
     for (name, value) in rows {
         let _ = writeln!(body, "| {name} | {value} |");
     }
-    let _ = write!(
+    for ((label, _), words) in form_texts(file).iter().zip(texts) {
+        let words = if words.is_empty() { "-" } else { words };
+        let _ = write!(body, "\n### {}\n\n{words}\n", label.english);
+    }
+    let _ = writeln!(
         body,
-        "\n### {}\n\n{}\n\n### {}\n\n{}\n\n{}\n",
-        first.english,
-        or_dash_text(details),
-        second.english,
-        or_dash_text(wanted),
-        text::ATTACH_HERE.english.replace("FILE", file_name),
+        "\n{}",
+        text::ATTACH_HERE.english.replace("FILE", file_name)
     );
     body
 }
 
 /// The address of a new issue filled in from a feedback file:
 /// `REPOSITORY/issues/new?title=TITLE&body=BODY`. Where it would be longer
-/// than 8,000 characters, the two texts are shortened from their ends, the
-/// longer first, and each one shortened ends with "(cut: the whole text is
-/// in the file)".
+/// than 2,000 characters, the form's texts are shortened from their ends,
+/// the longest first, and each one shortened ends with "(cut: the whole
+/// text is in the file)" (P60.6).
 pub fn issue_address(file: &FeedbackFile, file_name: &str) -> String {
-    let address_with = |details: &str, wanted: &str| {
+    let texts: Vec<Vec<char>> = form_texts(file)
+        .iter()
+        .map(|(_, words)| words.chars().collect())
+        .collect();
+    let address_with = |texts: &[String]| {
         format!(
             "{REPOSITORY}/issues/new?title={}&body={}",
             percent_encode(&issue_title(file)),
-            percent_encode(&issue_body(file, file_name, details, wanted))
+            percent_encode(&issue_body(file, file_name, texts))
         )
     };
-    let whole = address_with(&file.details, &file.wanted);
-    if whole.len() <= ADDRESS_LIMIT {
-        return whole;
-    }
-    // Every text is cut to at most `kept` characters, so the longer one is
-    // cut first and, once both are cut, they keep the same length. The
-    // largest `kept` that fits is taken. The address grows with `kept`
-    // while the same texts are cut, so each of the two stretches is
-    // searched by bisection: the longer text cut alone, from the shorter
-    // one's length up; then both.
-    let details: Vec<char> = file.details.chars().collect();
-    let wanted: Vec<char> = file.wanted.chars().collect();
     let cut = |text: &[char], kept: usize| -> String {
         if text.len() <= kept {
             return text.iter().collect();
@@ -277,34 +349,64 @@ pub fn issue_address(file: &FeedbackFile, file_name: &str) -> String {
             format!("{start} {}", text::CUT.english)
         }
     };
-    let at = |kept: usize| address_with(&cut(&details, kept), &cut(&wanted, kept));
-    let fits = |kept: usize| at(kept).len() <= ADDRESS_LIMIT;
-    let shorter = details.len().min(wanted.len());
-    let longer = details.len().max(wanted.len());
-    let (mut low, mut high) = if shorter < longer && fits(shorter) {
-        (shorter, longer)
-    } else {
-        (0, shorter)
+    // Every text is cut to at most `kept` characters, so the longest is
+    // cut first and texts that are cut keep the same length. The largest
+    // `kept` that fits is taken.
+    let at = |kept: usize| {
+        let cut_texts: Vec<String> = texts.iter().map(|text| cut(text, kept)).collect();
+        address_with(&cut_texts)
     };
-    // `low` fits, or is 0; `high` does not fit.
-    while high - low > 1 {
-        let middle = low + (high - low) / 2;
-        if fits(middle) {
-            low = middle;
-        } else {
-            high = middle;
-        }
+    let fits = |kept: usize| at(kept).len() <= ADDRESS_LIMIT;
+    let mut lengths: Vec<usize> = texts.iter().map(Vec::len).collect();
+    lengths.push(0);
+    lengths.sort_unstable();
+    lengths.dedup();
+    let longest = lengths.last().copied().unwrap_or(0);
+    if fits(longest) {
+        return at(longest);
     }
-    at(low)
+    // The address grows with `kept` while the same texts are cut, so
+    // between two of the texts' lengths it is searched by bisection, the
+    // stretches taken from the longest down: the first whose start fits
+    // holds the answer.
+    for stretch in lengths.windows(2).rev() {
+        let (mut low, mut high) = (stretch[0], stretch[1]);
+        if !fits(low) {
+            continue;
+        }
+        // `low` fits; `high` does not.
+        while high - low > 1 {
+            let middle = low + (high - low) / 2;
+            if fits(middle) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        return at(low);
+    }
+    at(0)
 }
 
 /// The program and its arguments that open `launch` (sections 13.1 and
-/// 13.10): on Windows `explorer` with the address, with `/select,PATH` as
-/// one argument, or with the folder; on Linux `xdg-open` with the address,
-/// with the file's folder, or with the folder.
+/// 13.10). On Windows an address goes to the shell's `open` action through
+/// `rundll32` with the two arguments `url.dll,FileProtocolHandler` and the
+/// address (R18.25, P60.2), never to `explorer`, which opens a folder
+/// window for an address that holds a query; `explorer` gets `/select,PATH`
+/// as one argument, or the folder. On Linux `xdg-open` gets the address,
+/// the file's folder, or the folder.
 pub fn launch_command(launch: &Launch, windows: bool) -> (&'static str, Vec<OsString>) {
     let program = if windows { "explorer" } else { "xdg-open" };
     let argument = match launch {
+        Launch::Browser(address) if windows => {
+            return (
+                "rundll32",
+                vec![
+                    OsString::from("url.dll,FileProtocolHandler"),
+                    OsString::from(address),
+                ],
+            );
+        }
         Launch::Browser(address) => OsString::from(address),
         Launch::ShowFile(path) if windows => {
             let mut select = OsString::from("/select,");

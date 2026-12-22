@@ -557,6 +557,16 @@ pub enum EventKind {
         /// How many files it holds.
         attachments: u32,
     },
+    /// An upload of a feedback file has ended, sent or not: once for each
+    /// attempt (R18.15).
+    FeedbackSent {
+        /// The file's name only.
+        file: String,
+        /// The file's size.
+        bytes: u64,
+        /// Whether the service took it.
+        ok: bool,
+    },
     /// The start found that the previous run did not close cleanly
     /// (section 13.1).
     UncleanExit {
@@ -633,6 +643,7 @@ impl EventKind {
             EventKind::MatchEnded { .. } => "match_ended",
             EventKind::MatchFileSaved { .. } => "match_file_saved",
             EventKind::FeedbackSaved { .. } => "feedback_saved",
+            EventKind::FeedbackSent { .. } => "feedback_sent",
             EventKind::UncleanExit { .. } => "unclean_exit",
             EventKind::UnitDied { .. } => "unit_died",
             EventKind::UnitSpawned { .. } => "unit_spawned",

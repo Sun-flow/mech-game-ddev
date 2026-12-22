@@ -14,11 +14,12 @@ use std::time::SystemTime;
 use protocol::MatchId;
 use protocol::event::Os;
 use protocol::feedback::{
-    Attachment, AttachmentType, Encoding, FORMAT, FeedbackFile, FeedbackKind, FeedbackScreen,
-    GraphicsBackend, Ratings, Repeats, SettingsTable, Severity,
+    Attachment, AttachmentType, Encoding, FORMAT, FeedbackFile, FeedbackForm, FeedbackKind,
+    FeedbackScreen, GraphicsBackend, Ratings, Repeats, SettingsTable, Severity,
 };
 use protocol::hash::to_hex;
 use protocol::match_file::{decode_match_file, encode_match_file};
+use sim::UnitKind;
 
 use crate::folders::DataFolders;
 use crate::log::{OWN_TARGET, clock, files, names};
@@ -114,7 +115,10 @@ pub struct FeedbackRequest {
     pub graphics_backend: GraphicsBackend,
     /// The instance name.
     pub instance: String,
-    /// About.
+    /// The form the file is saved from.
+    pub form: FeedbackForm,
+    /// About, on the problem form; the other forms' kinds are their own
+    /// (`EXP`, `BAL`), whatever this holds.
     pub kind: FeedbackKind,
     /// How bad, as chosen; written only for a problem.
     pub severity: Option<Severity>,
@@ -122,7 +126,7 @@ pub struct FeedbackRequest {
     pub screen: FeedbackScreen,
     /// How often, as chosen; written only for a problem.
     pub repeats: Option<Repeats>,
-    /// The ratings.
+    /// The ratings; written only for the experience form.
     pub ratings: Ratings,
     /// The match of the offered files.
     pub match_id: Option<MatchId>,
@@ -130,10 +134,21 @@ pub struct FeedbackRequest {
     pub round: Option<u32>,
     /// Whether the form was opened from the crash offer.
     pub after_crash: bool,
-    /// The first text, as typed.
+    /// The text the form writes as `details`, as typed.
     pub details: String,
-    /// The second text, as typed.
+    /// The text the form writes as `wanted`, as typed.
     pub wanted: String,
+    /// The experience form's first text, as typed; written only for that
+    /// form.
+    pub enjoyed: String,
+    /// The experience form's second text, as typed; written only for that
+    /// form.
+    pub frustrated: String,
+    /// The balance form's kinds ticked as too strong; written only for
+    /// that form, each once, in the order of section 12.1.
+    pub too_strong: Vec<UnitKind>,
+    /// The balance form's kinds ticked as too weak; likewise.
+    pub too_weak: Vec<UnitKind>,
     /// The settings, when "Settings" is ticked: already without
     /// `display_name`, `relay` and `log_dir`.
     pub settings: Option<SettingsTable>,
@@ -481,10 +496,12 @@ pub fn clean_text(text: &str) -> String {
         .collect()
 }
 
-/// Builds the feedback file: the answers, with `severity` and `repeats`
-/// `null` for what is not a problem, and the chosen files read now. A file
-/// that cannot be read is left out, with a warn line naming its file name
-/// only.
+/// Builds the feedback file, of format 2: the answers the request's form
+/// writes (section 13.10: `severity` and `repeats` only for a problem, the
+/// ratings, `enjoyed` and `frustrated` only for the experience form,
+/// `too_strong` and `too_weak` only for the balance form), and the chosen
+/// files read now. A file that cannot be read is left out, with a warn line
+/// naming its file name only.
 pub fn build_feedback(request: &FeedbackRequest, created: SystemTime) -> FeedbackFile {
     let (file, unreadable) = build_feedback_noting(request, created);
     for name in unreadable {
@@ -504,7 +521,29 @@ pub(crate) fn build_feedback_noting(
     request: &FeedbackRequest,
     created: SystemTime,
 ) -> (FeedbackFile, Vec<String>) {
-    let problem = request.kind.is_problem();
+    let form = request.form;
+    let problem = form == FeedbackForm::Problem;
+    let experience = form == FeedbackForm::Experience;
+    let kind = match form {
+        FeedbackForm::Experience => FeedbackKind::Experience,
+        FeedbackForm::Balance => FeedbackKind::Balance,
+        FeedbackForm::Problem => request.kind,
+    };
+    let experience_text = |text: &str| {
+        if experience {
+            clean_text(text)
+        } else {
+            String::new()
+        }
+    };
+    // Each kind once, in the order of section 12.1; none off the balance
+    // form.
+    let kinds = |ticked: &[UnitKind]| -> Vec<UnitKind> {
+        UnitKind::ALL
+            .into_iter()
+            .filter(|kind| form == FeedbackForm::Balance && ticked.contains(kind))
+            .collect()
+    };
     let mut unreadable = Vec::new();
     let mut attached = Vec::new();
     for chosen in &request.files {
@@ -516,20 +555,29 @@ pub(crate) fn build_feedback_noting(
     let file = FeedbackFile {
         format: FORMAT,
         game_version: request.game_version.clone(),
+        form: Some(form),
         created: clock::rfc3339_millis(created),
         os: request.os,
         graphics_backend: request.graphics_backend,
         instance: request.instance.clone(),
-        kind: request.kind,
+        kind,
         severity: request.severity.filter(|_| problem),
         screen: request.screen,
         repeats: request.repeats.filter(|_| problem),
-        ratings: request.ratings,
+        ratings: if experience {
+            request.ratings
+        } else {
+            Ratings::default()
+        },
         match_id: request.match_id,
         round: request.round,
         after_crash: request.after_crash,
         details: clean_text(&request.details),
         wanted: clean_text(&request.wanted),
+        enjoyed: experience_text(&request.enjoyed),
+        frustrated: experience_text(&request.frustrated),
+        too_strong: kinds(&request.too_strong),
+        too_weak: kinds(&request.too_weak),
         settings: request.settings.clone(),
         files: attached,
     };
