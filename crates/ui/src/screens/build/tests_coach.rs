@@ -793,43 +793,76 @@ fn section_10_17_step_5_rows_by_each_way() {
 }
 
 /// Step 5 with the three packs of Chaff as the shop drops them, side by
-/// side: turned together they would overlap, so the turn is refused, says
-/// why, and ticks nothing; one of them alone turns.
+/// side: boxed, they turn together as one block (R8.25, A230), which ticks
+/// both rows.
 #[test]
-fn section_10_17_step_5_packs_side_by_side_do_not_turn_together() {
+fn section_10_17_step_5_turns_three_chaff_as_bought() {
     let mut harness = tutored(5, |_| {});
     for _ in 0..3 {
         buy_in_the_shop(&mut harness, "Chaff");
     }
-    let packs = selection(&harness);
-    assert_eq!(packs.len(), 1);
-    // Right click first, so the box starts from nothing selected.
     click_ground_with(&mut harness, 200.0, 1200.0, PointerButton::Secondary);
     hold_drag(&mut harness, (5.0, 100.0), (590.0, 1490.0));
     release(&mut harness, (590.0, 1490.0));
     assert!(is_grabbed(&harness));
-    let refusal = "No room to turn: move the packs apart first";
-    assert!(!shows(&harness, refusal));
+    let before: Vec<bool> = turned(&harness);
     act_on(&mut harness, &[Action::BuildRotate]);
-    assert!(
-        edits_of(&harness)
-            .iter()
-            .all(|edit| !matches!(edit, DraftEdit::Rotate { .. }))
-    );
-    assert!(shows(&harness, refusal));
-    assert!(ticks(&harness, &[TURN, BOX]) == [BOX]);
-
-    // Put back; one alone turns.
-    harness.key_press(Key::Escape);
-    harness.run_ok();
-    click_ground_with(&mut harness, 200.0, 1200.0, PointerButton::Secondary);
-    let (x, y) = first_pack_at(&harness);
-    click_ground(&mut harness, x, y);
-    click_ground(&mut harness, x, y);
-    assert!(is_grabbed(&harness));
-    act_on(&mut harness, &[Action::BuildRotate]);
+    let after: Vec<bool> = turned(&harness);
+    assert_eq!(after.len(), 3);
+    assert!(before.iter().zip(&after).all(|(a, b)| a != b));
+    assert!(is_grabbed(&harness), "they stay grabbed");
     assert_eq!(ticks(&harness, &[TURN, BOX]), [TURN, BOX]);
+}
+
+/// Whether each pack of the plan is rotated.
+fn turned(harness: &Harness<'_, Tutored>) -> Vec<bool> {
+    let plan = harness.state().driver.draft.plan();
+    plan.packs.iter().map(|pack| pack.rotated).collect()
+}
+
+/// Section 10.5, "Grabbing": a pack turned while it is grabbed stays
+/// centred on the cursor, also when the zone's edge moves it in the plan.
+#[test]
+fn section_10_5_a_turn_at_the_zones_edge_keeps_the_pack_on_the_cursor() {
+    let mut harness = tutored(5, |driver| driver.place(UnitKind::Chaff, 100, 18, false));
+    let centre = |harness: &Harness<'_, Tutored>| {
+        let driver = &harness.state().driver;
+        let delta = driver.out.world.drag.as_ref().expect("grabbed").delta;
+        driver.draft.plan().packs[0].centre + delta
+    };
+    click_ground(&mut harness, 100.0, 18.0);
+    click_ground(&mut harness, 100.0, 18.0);
+    hover_ground(&mut harness, FREE_AT.0, FREE_AT.1);
+    let before = centre(&harness);
+    act_on(&mut harness, &[Action::BuildRotate]);
+    assert_ne!(
+        harness.state().driver.draft.plan().packs[0].centre.y,
+        sim::Fx::from_int(18),
+        "moved into the zone"
+    );
+    let apart = centre(&harness) - before;
+    let one = sim::Fx::from_int(1);
+    assert!(apart.x <= one && -apart.x <= one, "{apart:?}");
+    assert!(apart.y <= one && -apart.y <= one, "{apart:?}");
+}
+
+/// Two packs that stand too far apart for the depth of the zone do not
+/// turn together: the screen says why, and nothing is ticked.
+#[test]
+fn section_10_5_a_refused_turn_says_why() {
+    let mut harness = tutored(5, |driver| {
+        driver.place(UnitKind::Chaff, 100, 100, false);
+        driver.place(UnitKind::Chaff, 100, 1400, false);
+    });
+    hold_drag(&mut harness, (5.0, 20.0), (200.0, 1490.0));
+    release(&mut harness, (200.0, 1490.0));
+    assert_eq!(selection(&harness).len(), 2);
+    let refusal = "No room to turn: try open ground, or fewer packs";
     assert!(!shows(&harness, refusal));
+    act_on(&mut harness, &[Action::BuildRotate]);
+    assert_eq!(turned(&harness), [false, false]);
+    assert!(shows(&harness, refusal));
+    assert_eq!(ticks(&harness, &[TURN, BOX]), [BOX]);
 }
 
 /// Step 5 with no key on `build.rotate`: the row names the middle click

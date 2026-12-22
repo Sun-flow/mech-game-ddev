@@ -435,7 +435,13 @@ fn mouse(
     if matches!(state.drag, Some(Drag::Packs { grabbed: true, .. })) {
         // Grabbed packs follow the cursor wherever it is, and the next
         // left click on the field, or the release that ends a left drag
-        // on it, places them (section 10.5, "Grabbing"; A123).
+        // on it, places them (section 10.5, "Grabbing"; A123). They stay
+        // centred on it also when a turn at the zone's edge moved them.
+        if let Some(Drag::Packs { packs, origin, .. }) = &mut state.drag
+            && let Some(centre) = centre_of(build, packs)
+        {
+            *origin = centre;
+        }
         if let Some(pointer) = ctx.input(|input| input.pointer.latest_pos()) {
             follow_drag(state, projection, pointer);
         }

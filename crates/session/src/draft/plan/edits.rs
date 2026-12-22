@@ -4,9 +4,9 @@
 //! valid plan are `sim`'s: every candidate plan goes through its validator.
 
 use sim::data::{layout, pack};
-use sim::rules::{check_placement, is_banned, pack_box, validate_plan};
+use sim::rules::{check_placement, is_banned, validate_plan};
 use sim::{
-    MatchState, PackId, PlacementFault, PlanFault, PlannedPack, PlannedTech, Rect, RoundPlan,
+    Fx, MatchState, PackId, PlacementFault, PlanFault, PlannedPack, PlannedTech, Rect, RoundPlan,
     SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
 };
 
@@ -37,12 +37,14 @@ pub(super) fn outcome(
             let counter = history.next_free_counter(state, slot, plan);
             bought(state, slot, plan, counter, *kind)
         }
-        DraftEdit::Move { packs, delta } => placed_again(state, slot, plan, packs, |planned| {
-            planned.centre = planned.centre + *delta;
+        DraftEdit::Move { packs, delta } => placed_again(state, slot, plan, packs, |packs| {
+            for planned in packs {
+                planned.centre = planned.centre + *delta;
+            }
         }),
-        DraftEdit::Rotate { packs } => placed_again(state, slot, plan, packs, |planned| {
-            rotate_inside_zone(state, slot, planned);
-        }),
+        DraftEdit::Rotate { packs } => {
+            placed_again(state, slot, plan, packs, |packs| turn(state, slot, packs))
+        }
         DraftEdit::Sell { packs } => sold(state, slot, plan, packs),
         DraftEdit::BuyTech { kind, tech } => tech_bought(state, slot, plan, *kind, *tech),
         DraftEdit::BuyLevel { pack } => level_bought(state, slot, plan, *pack),
@@ -75,32 +77,6 @@ pub(in crate::draft) fn plan_after(
     edit: &DraftEdit,
 ) -> Result<RoundPlan, EditRefusal> {
     outcome(state, slot, plan, &History::default(), edit).map(|outcome| outcome.plan)
-}
-
-/// R8.25, rotating: `wanted` moved the least distance that puts the box of
-/// a pack of `kind` inside the deploy zone of `slot`. A slot without a zone
-/// leaves it where it is.
-fn centre_in_zone(
-    state: &MatchState,
-    slot: Slot,
-    kind: UnitKind,
-    wanted: Vec2,
-    rotated: bool,
-) -> Vec2 {
-    let Some(zone) = deploy_zone(state, slot) else {
-        return wanted;
-    };
-    let half_size = pack_box(kind, Vec2::ZERO, rotated).max;
-    Vec2 {
-        x: wanted
-            .x
-            .max(zone.min.x + half_size.x)
-            .min(zone.max.x - half_size.x),
-        y: wanted
-            .y
-            .max(zone.min.y + half_size.y)
-            .min(zone.max.y - half_size.y),
-    }
 }
 
 /// The ID of a pack of a plan: its first unit's ID (R6.20).
@@ -159,8 +135,8 @@ fn bought(
     })
 }
 
-/// Move and Rotate: `change` is made to each of the named own packs of this
-/// round, and all of them are placed again, or none.
+/// Move and Rotate: `change` is made to the named own packs of this round,
+/// and all of them are placed again, or none.
 ///
 /// Moving or rotating several packs is all or none, and one undo step
 /// (section 10.5, Q78).
@@ -169,15 +145,16 @@ fn placed_again(
     slot: Slot,
     plan: &RoundPlan,
     named: &[PackId],
-    change: impl Fn(&mut PlannedPack),
+    change: impl Fn(&mut [&mut PlannedPack]),
 ) -> Result<Outcome, EditRefusal> {
     let own = own_packs(plan, named)?;
     let mut candidate = plan.clone();
-    for planned in &mut candidate.packs {
-        if own.contains(&pack_id_of(planned)) {
-            change(planned);
-        }
-    }
+    let mut changed: Vec<&mut PlannedPack> = candidate
+        .packs
+        .iter_mut()
+        .filter(|planned| own.contains(&pack_id_of(planned)))
+        .collect();
+    change(&mut changed);
     first_placement_fault(state, slot, &candidate, &own)
         .map_or(Ok(()), |fault| Err(EditRefusal::Placement(fault)))?;
     validated(state, slot, &candidate)?;
@@ -187,12 +164,66 @@ fn placed_again(
     })
 }
 
-/// R8.25: rotating keeps the centre, moved the least distance needed to
-/// keep the box inside the deploy zone.
-fn rotate_inside_zone(state: &MatchState, slot: Slot, planned: &mut PlannedPack) {
-    planned.rotated = !planned.rotated;
-    if let Some(kind) = UnitKind::from_number(planned.kind) {
-        planned.centre = centre_in_zone(state, slot, kind, planned.centre, planned.rotated);
+/// R8.25: turns `packs` as one block, a quarter turn clockwise on the
+/// screen about the centre of the box around them, then moves them all by
+/// the least offset that puts the block inside the deploy zone. One pack is
+/// a block of its own and keeps its centre (A230).
+fn turn(state: &MatchState, slot: Slot, packs: &mut [&mut PlannedPack]) {
+    let Some(before) = box_around(packs) else {
+        return;
+    };
+    let pivot = Vec2 {
+        x: (before.min.x + before.max.x).div_int(2),
+        y: (before.min.y + before.max.y).div_int(2),
+    };
+    for planned in packs.iter_mut() {
+        let from = planned.centre - pivot;
+        planned.centre = pivot
+            + Vec2 {
+                x: -from.y,
+                y: from.x,
+            };
+        planned.rotated = !planned.rotated;
+    }
+    let (Some(block), Some(zone)) = (box_around(packs), deploy_zone(state, slot)) else {
+        return;
+    };
+    let offset = Vec2 {
+        x: offset_inside(block.min.x, block.max.x, zone.min.x, zone.max.x),
+        y: offset_inside(block.min.y, block.max.y, zone.min.y, zone.max.y),
+    };
+    for planned in packs.iter_mut() {
+        planned.centre = planned.centre + offset;
+    }
+}
+
+/// The box around the boxes of `packs`; `None` for no pack.
+fn box_around(packs: &[&mut PlannedPack]) -> Option<Rect> {
+    packs
+        .iter()
+        .filter_map(|planned| planned.pack_box())
+        .reduce(|all, one| Rect {
+            min: Vec2 {
+                x: all.min.x.min(one.min.x),
+                y: all.min.y.min(one.min.y),
+            },
+            max: Vec2 {
+                x: all.max.x.max(one.max.x),
+                y: all.max.y.max(one.max.y),
+            },
+        })
+}
+
+/// The least offset that puts the span from `min` to `max` inside the one
+/// from `least` to `most`. A span too long for it still sticks out, and the
+/// placement check refuses it.
+fn offset_inside(min: Fx, max: Fx, least: Fx, most: Fx) -> Fx {
+    if min < least {
+        least - min
+    } else if max > most {
+        most - max
+    } else {
+        Fx::ZERO
     }
 }
 

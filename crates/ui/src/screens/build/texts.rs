@@ -91,7 +91,7 @@ texts! {
     /// line.
     pub(crate) const NO_ROOM_TO_TURN: TextEntry = entry(
         "build.no_room_to_turn",
-        "No room to turn: move the packs apart first",
+        "No room to turn: try open ground, or fewer packs",
     );
     /// A toolbar button's tooltip, with the key bound to it.
     pub(crate) const WITH_KEY: TextEntry = entry("build.with_key", "ACTION (KEY)");
