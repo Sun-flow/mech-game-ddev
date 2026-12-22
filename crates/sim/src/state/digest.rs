@@ -109,6 +109,8 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         haste_ticks,
         bulk_used,
         bulk_ticks,
+        elusive,
+        shrouded,
         attacked,
         shield_hp,
         unhit_ticks,
@@ -161,6 +163,8 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     put_u16(out, *haste_ticks);
     out.push(u8::from(*bulk_used));
     put_u16(out, *bulk_ticks);
+    out.push(*elusive);
+    out.push(u8::from(*shrouded));
     out.push(u8::from(*attacked));
     put_fx(out, *shield_hp);
     put_u16(out, *unhit_ticks);
@@ -447,17 +451,19 @@ mod tests {
             haste_ticks: 0x393A,
             bulk_used: true,
             bulk_ticks: 0x3B3C,
+            elusive: 0x3D,
+            shrouded: true,
             attacked: true,
-            shield_hp: Fx::from_raw(0x3D3E_3F40),
-            unhit_ticks: 0x4142,
-            armour_lost: Fx::from_raw(0x4344_4546),
-            mark_ticks: 0x4748,
-            mark_pct: 0x49,
-            chill: 0x4A,
-            chill_ticks: 0x4B4C,
-            chill_immune: 0x4D4E,
-            toxic_stand: 0x4F50,
-            blows: 0x51,
+            shield_hp: Fx::from_raw(0x3E3F_4041),
+            unhit_ticks: 0x4243,
+            armour_lost: Fx::from_raw(0x4445_4647),
+            mark_ticks: 0x4849,
+            mark_pct: 0x4A,
+            chill: 0x4B,
+            chill_ticks: 0x4C4D,
+            chill_immune: 0x4E4F,
+            toxic_stand: 0x5051,
+            blows: 0x52,
         }
     }
 
@@ -508,17 +514,19 @@ mod tests {
         b.extend([0x3A, 0x39]); // 38 haste_ticks, u16
         b.push(1); // 39 bulk_used, u8
         b.extend([0x3C, 0x3B]); // 40 bulk_ticks, u16
-        b.push(1); // 41 attacked, u8
-        b.extend([0x40, 0x3F, 0x3E, 0x3D]); // 42 shield_hp
-        b.extend([0x42, 0x41]); // 43 unhit_ticks, u16
-        b.extend([0x46, 0x45, 0x44, 0x43]); // 44 armour_lost
-        b.extend([0x48, 0x47]); // 45 mark_ticks, u16
-        b.push(0x49); // 46 mark_pct, u8
-        b.push(0x4A); // 47 chill, u8
-        b.extend([0x4C, 0x4B]); // 48 chill_ticks, u16
-        b.extend([0x4E, 0x4D]); // 49 chill_immune, u16
-        b.extend([0x50, 0x4F]); // 50 toxic_stand, u16
-        b.push(0x51); // 51 blows, u8
+        b.push(0x3D); // 41 elusive, u8
+        b.push(1); // 42 shrouded, u8
+        b.push(1); // 43 attacked, u8
+        b.extend([0x41, 0x40, 0x3F, 0x3E]); // 44 shield_hp
+        b.extend([0x43, 0x42]); // 45 unhit_ticks, u16
+        b.extend([0x47, 0x46, 0x45, 0x44]); // 46 armour_lost
+        b.extend([0x49, 0x48]); // 47 mark_ticks, u16
+        b.push(0x4A); // 48 mark_pct, u8
+        b.push(0x4B); // 49 chill, u8
+        b.extend([0x4D, 0x4C]); // 50 chill_ticks, u16
+        b.extend([0x4F, 0x4E]); // 51 chill_immune, u16
+        b.extend([0x51, 0x50]); // 52 toxic_stand, u16
+        b.push(0x52); // 53 blows, u8
         b
     }
 
@@ -707,8 +715,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        // 143 with no damagers, and 4 for each of the two.
-        assert_eq!(bytes.len(), 143 + 2 * 4);
+        // 145 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 145 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -997,24 +1005,24 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            119 + 2 * 1_431 + 2 * 143 + 56 + 24 + 25 + 2 * (1 + 4 + cells)
+            119 + 2 * 1_431 + 2 * 145 + 56 + 24 + 25 + 2 * (1 + 4 + cells)
         );
         let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_431 + 4;
-        assert_eq!(bytes[units_at..units_at + 143], unit_bytes(&state.units[0]));
+        assert_eq!(bytes[units_at..units_at + 145], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 143..units_at + 286],
+            bytes[units_at + 145..units_at + 290],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 290..units_at + 290 + 56],
+            bytes[units_at + 294..units_at + 294 + 56],
             projectile_bytes(&state.projectiles[0])
         );
         assert_eq!(
-            bytes[units_at + 350..units_at + 350 + 24],
+            bytes[units_at + 354..units_at + 354 + 24],
             blast_bytes(&state.delayed_blasts[0])
         );
         assert_eq!(
-            bytes[units_at + 378..units_at + 378 + 25],
+            bytes[units_at + 382..units_at + 382 + 25],
             ground_bytes(&state.grounds[0])
         );
     }
@@ -1027,7 +1035,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 52] = [
+        let changes: [fn(&mut Unit); 54] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -1069,6 +1077,8 @@ mod tests {
             |u| u.haste_ticks += 1,
             |u| u.bulk_used = !u.bulk_used,
             |u| u.bulk_ticks += 1,
+            |u| u.elusive += 1,
+            |u| u.shrouded = !u.shrouded,
             |u| u.attacked = !u.attacked,
             |u| u.shield_hp += Fx::from_raw(1),
             |u| u.unhit_ticks += 1,

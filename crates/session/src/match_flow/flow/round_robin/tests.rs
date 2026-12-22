@@ -685,12 +685,19 @@ fn r16_6_a_turned_pack_stands_about_its_turned_centre() {
 
 /// R16.5: "the unpaired player takes board seat 0 and the copy seat 1, with
 /// the copied player's slot and team"; the copy is "every pack they have
-/// placed, this round's included, and their techs"; the seed takes "for a
-/// copy the N of the real player and then that of the copied player",
+/// placed, this round's included, their techs and the cards they hold"; the
+/// seed takes "for a copy the N of the real player and then that of the copied player",
 /// whatever their slots.
 #[test]
 fn r16_5_a_copy_is_the_copied_players_army_turned_and_seeded_real_player_first() {
-    let state = two_armies();
+    let mut state = two_armies();
+    state.players[2].cards.push(sim::rules::HeldCard {
+        card: sim::data::Card::HardenedArmy,
+        kind: None,
+        tech: None,
+        round: 2,
+        used: false,
+    });
     // Player 5 is unpaired and fights a copy of player 2.
     let pair = board(4, 5, 2, true);
     let nonces = [(Slot(2), nonce(2)), (Slot(5), nonce(5))];
@@ -723,6 +730,18 @@ fn r16_5_a_copy_is_the_copied_players_army_turned_and_seeded_real_player_first()
             .iter()
             .filter(|unit| unit.owner == Slot(2))
             .all(|unit| unit.team == TeamId(2))
+    );
+    // Its card is with it: the Sniper's 650 HP x 11/10.
+    let sniper = |slot| {
+        let mut units = battle.units.iter();
+        units
+            .find(|unit| unit.owner == Slot(slot) && unit.kind == UnitKind::Sniper)
+            .expect("a Sniper")
+            .hp
+    };
+    assert_eq!(
+        (sniper(2), sniper(5)),
+        (Fx::from_int(715), Fx::from_int(650))
     );
 }
 

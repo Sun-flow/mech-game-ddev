@@ -270,7 +270,8 @@ fn rr8_4000_boards_run_the_same_twice() {
 #[test]
 fn section_16_9_ffa4_1_is_a_free_for_all_with_a_plan_per_seat() {
     let names = scenario::names();
-    assert!(names.ends_with(&["walls-5", "ffa4-1", "variants-1"]));
+    // Section 13.8: `cards-1` and `variants-1` stand around it.
+    assert!(names.ends_with(&["walls-5", "cards-1", "ffa4-1", "variants-1"]));
     assert!(scenario::build_boards("ffa4-1").is_none());
 
     let Scenario { name, ticks, state } = scenario::build("ffa4-1").expect("ffa4-1");

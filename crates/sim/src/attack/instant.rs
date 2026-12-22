@@ -1,6 +1,6 @@
 //! The instant shot (SPECS.md rule R8.11, sub-step 4, "Instant shot").
 
-use super::{Blow, Reached, deal_damage, evades, give_variant_status};
+use super::{Aimed, Blow, Reached, deal_damage, dodges, give_variant_status};
 use crate::data::Tech;
 use crate::num::Fx;
 use crate::projectile::{absorb, nearest_barrier_touched};
@@ -8,8 +8,8 @@ use crate::state::{BattleEvent, BattleState, TickFrame, Unit};
 
 /// R8.11, sub-step 4, for an attacker whose projectile is "instant": no
 /// projectile is created. Along the segment from `shooter` to its living
-/// `target`, the nearest enemy barrier absorbs the shot; else an evading
-/// Scout may dodge it; else the target takes `damage` (x of R8.11), without
+/// `target`, the nearest enemy barrier absorbs the shot; else a Scout
+/// may dodge it (R21.8); else the target takes `damage` (x of R8.11), without
 /// armour if the shooter's owner has Armour Pierce for its kind. Units in
 /// between are not touched, and no wall is tested: the attack needed line of
 /// sight. A `Shot` event comes first, ending at the target or at the centre
@@ -39,12 +39,8 @@ pub(crate) fn shoot_instantly(
         end: to,
     });
 
-    // 2. Evasion: the roll of R8.8.
-    if evades(state, target) {
-        frame.events.push(BattleEvent::Dodged {
-            unit: target.id,
-            projectile: None,
-        });
+    // 2. The Scout's dodge.
+    if dodges(state, frame, target.id, Aimed::InstantShot) {
         return;
     }
 
@@ -326,12 +322,27 @@ mod tests {
             vec![with_barrier(FOE + 1, UnitKind::Shield, point(650, 500))],
         );
         give_techs(&mut state, 1, UnitKind::Scout, &[Tech::Evasion]);
+        state.units[1].shrouded = true;
 
         run(&mut state);
 
         assert_eq!(state.rng, Rng::from_seed(1));
         assert_eq!(of(&state, FOE + 1).barrier_hp, whole(2_700));
         assert_eq!(of(&state, FOE).hp, whole(340));
+        assert!(of(&state, FOE).shrouded, "the shroud waits for a hit");
+    }
+
+    #[test]
+    fn r21_8_a_shrouded_scout_dodges_an_instant_shot_without_a_roll() {
+        let mut state = sniper_at(UnitKind::Scout, Vec::new());
+        give_techs(&mut state, 1, UnitKind::Scout, &[Tech::Elusive]);
+        state.units[1].shrouded = true;
+
+        run(&mut state);
+
+        assert_eq!(of(&state, FOE).hp, whole(340));
+        assert!(!of(&state, FOE).shrouded);
+        assert_eq!(state.rng, Rng::from_seed(1));
     }
 
     #[test]

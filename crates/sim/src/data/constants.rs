@@ -104,9 +104,19 @@ pub struct RuleConstants {
     pub unstoppable_below: Ratio,
     /// Unstoppable: the speed multiplier: 6/5.
     pub unstoppable_speed: Ratio,
-    /// Evasion: the chance out of 16,777,216: 4,194,304, which is 25%
-    /// (R8.8, R6.25).
-    pub evasion_chance: u32,
+    /// Evasion: the points of chance, of 100, that a Scout dodges a shot:
+    /// 25 (R21.8).
+    pub evasion_chance: u8,
+    /// Elusive: the points of chance, of 100, that each stack adds: 2
+    /// (R21.8, A216).
+    pub elusive_chance_per_stack: u8,
+    /// Elusive: the stacks at which the Scout becomes shrouded: 7 (R21.7).
+    pub elusive_stacks_to_shroud: u8,
+    /// Regeneration: it heals in each tick that is a multiple of this: 15
+    /// (R21.11, A216).
+    pub regeneration_ticks: u32,
+    /// Regeneration: the fraction of maximum HP healed each time: 2/100.
+    pub regeneration: Ratio,
     /// Reflective Barrier: the fraction of the projectile's damage returned:
     /// 3/20 (R8.9).
     pub reflective_barrier: Ratio,
@@ -235,6 +245,32 @@ pub struct RuleConstants {
     /// Bulk Up: the HP gained each time, when its time left is a multiple
     /// of `status_damage_ticks`: 10.
     pub bulk_up_heal: Fx,
+    /// Opening Volley: the first attack's damage multiplier: 3/2 (R8.11,
+    /// R20.21).
+    pub opening_volley_damage: Ratio,
+    /// Attrition Doctrine acts from this tick of a battle on: 900 (R8.11).
+    pub attrition_from_tick: u32,
+    /// Attrition Doctrine: the damage multiplier of an attack: 5/4.
+    pub attrition_damage: Ratio,
+    /// Adrenaline acts in the first this many ticks of a battle: 150
+    /// (section 8.5).
+    pub adrenaline_ticks: u32,
+    /// Adrenaline: the attack rate multiplier: 5/4.
+    pub adrenaline_rate: Ratio,
+    /// Deployment Shields: the shield, as a fraction of maximum HP: 1/10
+    /// (R8.14).
+    pub shield_share: Ratio,
+    /// Last Stand holds below this fraction of maximum HP: 3/10 (R8.12).
+    pub last_stand_below: Ratio,
+    /// Last Stand: the fraction of each amount the unit takes: 3/4.
+    pub last_stand_taken: Ratio,
+    /// Field Repairs: the ticks without damage before the first heal: 90
+    /// (R8.11).
+    pub field_repairs_after: u16,
+    /// Field Repairs: the ticks between two heals: 15.
+    pub field_repairs_ticks: u16,
+    /// Field Repairs: the fraction of maximum HP healed each time: 1/100.
+    pub field_repairs_heal: Ratio,
     /// Death Throes: the damage: 250 (R8.10).
     pub death_throes_damage: Fx,
     /// Death Throes: the radius: 60.
@@ -313,7 +349,11 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     berserker_rage: ratio(3, 2),
     unstoppable_below: ratio(1, 2),
     unstoppable_speed: ratio(6, 5),
-    evasion_chance: 4_194_304,
+    evasion_chance: 25,
+    elusive_chance_per_stack: 2,
+    elusive_stacks_to_shroud: 7,
+    regeneration_ticks: 15,
+    regeneration: ratio(2, 100),
     reflective_barrier: ratio(3, 20),
     interception_chance_step: 20,
     interception_chance_floor: 20,
@@ -368,6 +408,17 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     bulk_up_taken: ratio(7, 10),
     bulk_up_damage: Fx::from_int(30),
     bulk_up_heal: Fx::from_int(10),
+    opening_volley_damage: ratio(3, 2),
+    attrition_from_tick: 900,
+    attrition_damage: ratio(5, 4),
+    adrenaline_ticks: 150,
+    adrenaline_rate: ratio(5, 4),
+    shield_share: ratio(1, 10),
+    last_stand_below: ratio(3, 10),
+    last_stand_taken: ratio(3, 4),
+    field_repairs_after: 90,
+    field_repairs_ticks: 15,
+    field_repairs_heal: ratio(1, 100),
     death_throes_damage: Fx::from_int(250),
     death_throes_radius: Fx::from_int(60),
     expendable_radius: Fx::from_int(40),
@@ -467,7 +518,11 @@ mod tests {
         assert_eq!(constants.berserker_rage, ratio(3, 2));
         assert_eq!(constants.unstoppable_below, ratio(1, 2));
         assert_eq!(constants.unstoppable_speed, ratio(6, 5));
-        assert_eq!(constants.evasion_chance, 4_194_304);
+        assert_eq!(constants.evasion_chance, 25);
+        assert_eq!(constants.elusive_chance_per_stack, 2);
+        assert_eq!(constants.elusive_stacks_to_shroud, 7);
+        assert_eq!(constants.regeneration_ticks, 15);
+        assert_eq!(constants.regeneration, ratio(2, 100));
         assert_eq!(constants.reflective_barrier, ratio(3, 20));
         assert_eq!(constants.interception_chance_step, 20);
         assert_eq!(constants.interception_chance_floor, 20);
@@ -503,6 +558,18 @@ mod tests {
         assert_eq!(constants.bulk_up_taken, ratio(7, 10));
         assert_eq!(constants.bulk_up_damage, Fx::from_int(30));
         assert_eq!(constants.bulk_up_heal, Fx::from_int(10));
+        // The army-wide cards that act in battle (R20.21).
+        assert_eq!(constants.opening_volley_damage, ratio(3, 2));
+        assert_eq!(constants.attrition_from_tick, 900);
+        assert_eq!(constants.attrition_damage, ratio(5, 4));
+        assert_eq!(constants.adrenaline_ticks, 150);
+        assert_eq!(constants.adrenaline_rate, ratio(5, 4));
+        assert_eq!(constants.shield_share, ratio(1, 10));
+        assert_eq!(constants.last_stand_below, ratio(3, 10));
+        assert_eq!(constants.last_stand_taken, ratio(3, 4));
+        assert_eq!(constants.field_repairs_after, 90);
+        assert_eq!(constants.field_repairs_ticks, 15);
+        assert_eq!(constants.field_repairs_heal, ratio(1, 100));
         assert_eq!(constants.death_throes_damage, Fx::from_int(250));
         assert_eq!(constants.death_throes_radius, Fx::from_int(60));
         assert_eq!(constants.expendable_radius, Fx::from_int(40));
@@ -546,11 +613,6 @@ mod tests {
         assert_eq!(constants.xp_given_per_tier, 360);
         assert_eq!(constants.xp_threshold_per_tier, 720);
         assert_eq!(constants.xp_assist_share, ratio(1, 2));
-    }
-
-    #[test]
-    fn evasion_is_a_quarter_of_two_to_the_24th() {
-        assert_eq!(rule_constants().evasion_chance * 4, 16_777_216);
     }
 
     #[test]

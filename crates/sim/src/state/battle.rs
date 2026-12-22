@@ -93,13 +93,13 @@ pub struct LevelledStats {
     /// The level, 2 or more.
     pub level: u8,
     /// The stats of R8.1 from the kind's row with HP, damage and armour
-    /// multiplied by the level, and the owner's techs then applied.
+    /// multiplied by the level, and the owner's techs and cards then applied.
     pub stats: EffectiveStats,
 }
 
 /// The effective stats of one kind for one player: its row of section 12.1
-/// with the owner's techs applied (R8.1), speeds divided into per-tick
-/// values. The field order is the digest order.
+/// with the owner's techs (R8.1) and held cards (R20.19) applied, speeds
+/// divided into per-tick values. The field order is the digest order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct EffectiveStats {
     /// Maximum HP.
@@ -261,6 +261,11 @@ pub struct Unit {
     pub bulk_used: bool,
     /// Remaining ticks of being bulked up (R21.10).
     pub bulk_ticks: u16,
+    /// Stacks of Elusive, 0 to 6 (R21.7); 0 for a unit that is not a Scout.
+    pub elusive: u8,
+    /// Whether the unit is shrouded: a Scout that dodges the next shot or
+    /// melee blow for certain (R21.7, R21.8).
+    pub shrouded: bool,
     /// Whether it has made an attack in step 6 (R20.21, Opening Volley).
     pub attacked: bool,
     /// What is left of its shield (R20.21, Deployment Shields).
@@ -429,6 +434,8 @@ impl Unit {
             haste_ticks: 0,
             bulk_used: false,
             bulk_ticks: 0,
+            elusive: 0,
+            shrouded: false,
             attacked: false,
             shield_hp: Fx::ZERO,
             unhit_ticks: 0,

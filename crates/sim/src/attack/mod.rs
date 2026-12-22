@@ -13,6 +13,7 @@ mod interception;
 mod launch;
 mod nearest;
 mod rate;
+mod regeneration;
 mod timers;
 mod variants;
 
@@ -24,7 +25,7 @@ pub(crate) use damage::Blow;
 pub(crate) use damage::deal_blow;
 pub(crate) use damage::deal_damage;
 pub(crate) use damage::roll_toxic_skin;
-pub(crate) use evasion::evades;
+pub(crate) use evasion::{Aimed, dodges};
 pub(crate) use instant::shoot_instantly;
 pub(crate) use interception::intercept_rockets;
 pub(crate) use launch::create_projectile;
@@ -34,5 +35,7 @@ pub(crate) use timers::count_down_timers;
 pub(crate) use variants::Reached;
 pub(crate) use variants::give_variant_status;
 
+#[cfg(test)]
+mod army_card_tests;
 #[cfg(test)]
 mod new_techs_tests;

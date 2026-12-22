@@ -374,9 +374,9 @@ Everything in this section is a rule of that crate, except the BLAKE3 hashing of
   The simulation never sees real time.
 - **R6.5 One order.** "For each unit" always means ascending unit ID; "for each projectile" ascending projectile ID; "for each player" ascending slot; "for each team" ascending team ID.
   Whenever two candidates are equally good ("nearest", "smallest"), the one with the lower ID wins.
-- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID, none for an instant shot); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position); `Shot` (attacker ID, end position); `InterceptionMissed` (interceptor ID, projectile ID, position), for an Interceptor's shot at a rocket that missed (A186).
+- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID, none for an instant shot and for a melee blow); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position); `Shot` (attacker ID, end position); `InterceptionMissed` (interceptor ID, projectile ID, position), for an Interceptor's shot at a rocket that missed (A186).
   Rendering, logging and (later) sound read them.
-  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, a delayed blast going off (R8.8), Flak Burst, Death Throes); `RocketIntercepted` for a rocket shot down and `InterceptionMissed` for a miss, both in R8.7 with the rocket's position; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
+  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` when a Scout dodges (R21.8); `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, a delayed blast going off (R8.8), Flak Burst, Death Throes); `RocketIntercepted` for a rocket shot down and `InterceptionMissed` for a miss, both in R8.7 with the rocket's position; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
   The events of one hit come in the order: the `Hit` (and `Died`) of the unit hit, then `Splash`, then the splash hits in ID order.
   `BarrierHit` is placed at the point of the segment nearest the barrier unit's centre, and `BarrierBroken` follows it, before the `Hit` of a reflected shot.
   Events never feed back into the state and are not part of the digest.
@@ -449,6 +449,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   The Seeder's pick uses a next value whole, not a chance roll: index = (next value) % (the number of units to pick from).
   The fading interception adds the roll of an Interceptor's shot at a rocket (R8.7; A186).
   The techs of section 21 add the rolls of Retribution (R21.5) and of Toxic Skin (R21.9), both in section 8.5; a battle in which nobody owns either draws exactly as before.
+  Elusive adds to the Evasion roll, which becomes the Scout's dodge (R21.8; A216), and draws in one new place: when a melee blow is aimed at a Scout whose owner has it and that has a stack and no shroud.
   All arithmetic below wraps at 64 bits.
 - **R6.23 Seeding.** The generator is seeded from the 64-bit round seed (rule R7.9) with SplitMix64: set z to the seed; four times, do `z += 0x9E3779B97F4A7C15`, then `x = z`, `x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9`, `x = (x ^ (x >> 27)) * 0x94D049BB133111EB`, and output `x ^ (x >> 31)`.
   The four outputs are `s0`, `s1`, `s2`, `s3`.
@@ -458,6 +459,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   Toxin's roll uses n = 8,388,608 (50%) and Incendiary Rounds' n = 5,033,165 (30%: 16,777,216 x 3/10, rounded to the nearest whole number).
   An Interceptor's roll (R8.7) uses, rounded the same way, n = 13,421,773 (80%), 10,066,330 (60%), 6,710,886 (40%) or 3,355,443 (20%).
   Retribution's roll uses n = 5,033,165 (30%) and Toxic Skin's n = 8,388,608 (50%).
+  The Scout's dodge (R21.8) uses, for a chance of p points of 100, n = 16,777,216 x p / 100, rounded the same way: 335,544 (2%) to 2,013,266 (12%) with Elusive alone, 4,194,304 (25%) with Evasion alone, and up to 6,207,570 (37%) with both.
 - **Test vectors** (computed by hand from R6.23 and R6.24, not from game code).
   Seed 1 gives the state `0x910A2DEC89025CC1`, `0xBEEB8DA1658EEC67`, `0xF893A2EEFB32555E`, `0x71C18690EE42C90B`; the first three values are `0xCFC5D07F6F03C29B`, `0xBF424132963FE08D`, `0x19A37D5757AAF520`; their top 24 bits are 13,616,592, 12,534,337 and 1,680,253, so three 25% rolls give fail, fail, succeed.
   Seed 0 gives first value `0x53175D61490B23DF`.
@@ -533,17 +535,19 @@ Dead units stay in the list until the battle ends.
 | 38 | `haste_ticks` | `u16` | Remaining ticks of doubled move speed (R21.6) |
 | 39 | `bulk_used` | `u8` | 1 once Bulk Up has fired for it (R21.10) |
 | 40 | `bulk_ticks` | `u16` | Remaining ticks of being bulked up (R21.10) |
-| 41 | `attacked` | `u8` | 1 once it has made an attack in step 6 (R20.21) |
-| 42 | `shield_hp` | `Fx` | What is left of its shield (R20.21) |
-| 43 | `unhit_ticks` | `u16` | Ticks since damage last reached it (R20.21) |
-| 44 | `armour_lost` | `Fx` | Armour it has lost to hits in this battle (R20.26 in section 8.5) |
-| 45 | `mark_ticks` | `u16` | Remaining ticks of its mark (R20.27) |
-| 46 | `mark_pct` | `u8` | How much more damage the mark makes it take, in points of 100; it means nothing while `mark_ticks` is 0 |
-| 47 | `chill` | `u8` | Points of chill, 0 to 14 (R20.28) |
-| 48 | `chill_ticks` | `u16` | Remaining ticks of those points |
-| 49 | `chill_immune` | `u16` | Remaining ticks in which it gains no chill |
-| 50 | `toxic_stand` | `u16` | Ticks it has stood on toxic ground towards the next stack of poison, 0 to 29 (R20.29 in section 8.6) |
-| 51 | `blows` | `u8` | For a Bruiser whose owner holds Shock Hammer: which attack of three its last one was, 1 to 3, and 0 before its first (R20.30); 0 for every other unit |
+| 41 | `elusive` | `u8` | Stacks of Elusive, 0 to 6 (R21.7; A216); 0 for a unit that is not a Scout |
+| 42 | `shrouded` | `u8` | 1 while the unit is shrouded, else 0 (R21.7) |
+| 43 | `attacked` | `u8` | 1 once it has made an attack in step 6 (R20.21) |
+| 44 | `shield_hp` | `Fx` | What is left of its shield (R20.21) |
+| 45 | `unhit_ticks` | `u16` | Ticks since damage last reached it (R20.21) |
+| 46 | `armour_lost` | `Fx` | Armour it has lost to hits in this battle (R20.26 in section 8.5) |
+| 47 | `mark_ticks` | `u16` | Remaining ticks of its mark (R20.27) |
+| 48 | `mark_pct` | `u8` | How much more damage the mark makes it take, in points of 100; it means nothing while `mark_ticks` is 0 |
+| 49 | `chill` | `u8` | Points of chill, 0 to 14 (R20.28) |
+| 50 | `chill_ticks` | `u16` | Remaining ticks of those points |
+| 51 | `chill_immune` | `u16` | Remaining ticks in which it gains no chill |
+| 52 | `toxic_stand` | `u16` | Ticks it has stood on toxic ground towards the next stack of poison, 0 to 29 (R20.29 in section 8.6) |
+| 53 | `blows` | `u8` | For a Bruiser whose owner holds Shock Hammer: which attack of three its last one was, 1 to 3, and 0 before its first (R20.30); 0 for every other unit |
 
 The pending counters of R21.5 are no field of the state: the list is empty at the end of every tick and is in no canonical bytes.
 A unit with `revive_ticks` above 0 is alive with 0 HP or more (R21.6).
@@ -614,7 +618,7 @@ The steps run in this order; the rule for each is in section 8.
 2. **Targets.** Every living unit chooses its target (R8.3).
 3. **Movement.** Every living unit's new position is computed from one snapshot of all positions: its own move, the pushes of separation, then walls and bounds.
    Then the holding counter is updated (R8.4 to R8.6).
-4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn, freeze and poison it (R17.19, R20.29); then a Static Barrier it stands in slows it, and its mark and its chill count down (R20.22, R20.30); then its timers of section 21 count down: intangible, reviving with its HP, haste, Bulk Up with its healing (R21.1, R21.6, R21.10).
+4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn, freeze and poison it (R17.19, R20.29); then a Static Barrier it stands in slows it, and its mark and its chill count down (R20.22, R20.30); then Field Repairs counts and heals (R20.21); then its timers of section 21 count down: intangible, reviving with its HP, haste, Bulk Up with its healing (R21.1, R21.6, R21.10); then Regeneration heals it (R21.11).
 5. **Interception.** Interceptors shoot at rockets, and shoot them down or miss (R8.7).
    Then the pending counters are made (R21.5).
 6. **Attacks.** Units attack: melee damage lands now, ranged attacks create projectiles (R8.11), and a Seeder's launch creates grounds (R17.17).
@@ -1003,7 +1007,7 @@ Geometry follows section 6.2 exactly.
 
 ### 8.1 Units and their stats
 
-- **R8.1 Effective stats.** A unit's stats are its kind's row in section 12.1 with its owner's techs for that kind applied, in the order the player bought them (domain rule 9).
+- **R8.1 Effective stats.** A unit's stats are its kind's row in section 12.1 with its owner's techs for that kind applied, in the order the player bought them (domain rule 9), and then its owner's held cards (R20.19).
   Nothing else changes stats.
   Twelve of the stat techs and one behaviour tech, Lingering Ground, have **levels**: a player can own each up to three times for a kind, and the second and the third purchase are its levels 2 and 3 (Q349, A150).
   Every other tech, stat or behaviour, has one level.
@@ -1031,9 +1035,30 @@ Geometry follows section 6.2 exactly.
   Lingering Ground is a behaviour tech with levels, the one exception to the rule that only the techs that change a stat have them: the time a ground lasts is not a stat of section 12.1 (A159).
   Its first level adds 60 ticks to the time a ground of its owner's Seeders lies and each later level 30, read from its level when a canister is created (R17.18).
   The decimals of this table are converted by R6.7 and the fractions applied by R6.10, each level on the result of the purchases before it: a Striker's Hardened Frame gives 600 x 6/5 = 720, then 720 x 11/10 = 792, then 792 x 11/10 = 871.2.
-  After the techs: move speed per tick = move speed / 30 and projectile speed per tick = projectile speed / 30 (R6.11, dividing by the whole number 30).
+  After the techs and the cards: move speed per tick = move speed / 30 and projectile speed per tick = projectile speed / 30 (R6.11, dividing by the whole number 30).
   A unit starts a battle with HP = maximum HP and barrier HP = its barrier HP stat.
   Techs are applied as owned, without checking again that each applies to the kind or has that many levels: R8.22 step 4 has refused any other plan.
+- **R20.19 Card changes to stats.** After the level (R17.7) and the techs (R8.1), and before the speeds are divided by 30, a unit's stats are changed by its owner's held cards (R20.7), in the order taken, with the fractions of R6.10, each on the result of the one before:
+
+  | Card | Change |
+  | --- | --- |
+  | Reinforced, Hardened Army | maximum HP x 11/10 |
+  | Swift | move speed x 23/20 |
+  | Forced March | move speed x 11/10 |
+  | Sharpened, Munitions | damage x 11/10 |
+  | Extended | attack range + 30 |
+  | Rapid | attacks per second x 23/20 |
+  | Improved | maximum HP x 6/5, damage x 11/10 |
+  | Plated | armour + 20 |
+  | Mass-Produced | maximum HP x 7/10, damage x 7/10 |
+  | Combined Arms | maximum HP x (100 + 3 x k) / 100, damage x (100 + 3 x k) / 100, k being the different kinds among the player's placed packs, at most 6 |
+  | Spearhead | maximum HP x 5/4, damage x 5/4, for the kind the player has the most placed packs of (the first in the order of section 12.1 on a tie) |
+
+  A kind card changes the units of its kind; an army-wide card every unit of the player; a unit spawned in battle is changed as its kind is.
+  Mass-Produced changes every unit of the kind the player owns, those of packs bought before the card too.
+  The placed packs that Combined Arms and Spearhead count are those the battle is created from (R8.14), from every round so far, each pack once whatever its size or level; a unit that dies or appears during the battle changes neither.
+  So a level 1 Striker with Hardened Frame whose owner holds Reinforced and then Hardened Army has 600 x 6/5 = 720, then 792, then 871.2 HP; a level 2 Striker with neither tech nor other card than Improved has 1,200 x 6/5 = 1,440 HP and 420 x 11/10 = 462 damage.
+  Every other card changes no stat; the army-wide rules that act during a battle are in R8.11, R8.12 and R8.14.
 - A kind is **melee** when its projectile is "none" (domain rule 10); otherwise it is **ranged**.
   A ranged kind whose projectile is "instant" (the Sniper) creates no projectile: its attack lands at once (R8.11 sub-step 4; A146).
   A ranged kind whose projectile is "canister" (the Seeder) creates no projectile either: its launch creates grounds (R17.17, R17.18; A159).
@@ -1150,9 +1175,14 @@ Geometry follows section 6.2 exactly.
   Then the amount is x - v's armour, but at least the least damage of a hit after armour, 1 (section 12.4; A127), and never more than x; or x itself when the rule says armour is ignored.
   v's armour here is its armour stat less its `armour_lost`, never below 0 (R20.26).
   In raw values: max(x - armour, min(1, x)), which is x - armour or 1 for every hit the data of section 12 can make.
-  **Bulked up (R21.10).** While v's `bulk_ticks` is above 0 the amount, after armour or with armour ignored, becomes amount x 7/10 (R6.10), at least 1 and never more than it was: max(amount x 7/10, min(1, amount)).
-  This is the order of R21.2 for the rules built so far; the cards of section 20 take their places in it when they are built.
-  `removed` = min(amount, v's HP). v's HP decreases by `removed`; v's `damage_soaked` and k's `damage_dealt` increase by `removed`.
+  **Last Stand (R20.21).** If v's owner holds the card and v's HP when the damage arrives is below 3/10 of its maximum HP (HP x 10 < maximum HP x 3), the amount, after armour or with armour ignored, becomes amount x 3/4 (R6.10), at least 1 and never more than it was: max(amount x 3/4, min(1, amount)) (P67.5).
+  **Bulked up (R21.10).** Then, while v's `bulk_ticks` is above 0 the amount becomes amount x 7/10 (R6.10), at least 1 and never more than it was: max(amount x 7/10, min(1, amount)).
+  **The shield (Deployment Shields, R20.21).** Then v's `shield_hp` takes min(amount, `shield_hp`): it falls by that and the amount with it, whatever the source of the damage; a shield never comes back.
+  What the shield takes is added to v's `damage_soaked` and counts for nothing else: not for k's `damage_dealt`, v's `damagers` (R17.8), Lifesteal or a share of HP (R21.3).
+  A hit the shield takes whole is a hit all the same: it strikes (R21.2), what the hit does beside its damage follows (R8.8), and its `Hit` event has 0 removed.
+  This is the order of R21.2 for the rules built so far; the acid takes its place in it when it is built.
+  If the damage v took, shield included, is above 0, v's `unhit_ticks` becomes 0 (Field Repairs, R8.11).
+  `removed` = min(the amount left, v's HP). v's HP decreases by `removed`; v's `damage_soaked` and k's `damage_dealt` increase by `removed`.
   If v's HP is now 0, v dies: `alive` becomes 0 at once, k's `kills` increases by 1, and the death (victim v, killer k) is appended to this tick's death list.
   Dead units stay in the unit list, so a dead k still receives the credit.
   **Undying (R21.6).** If v's HP is now 0, v is a Berserker whose owner has Undying and v's `undying_used` is 0, v falls and does not die: `alive` stays 1, k's `kills` increases by 1, the fall (victim v, killer k) is appended to this tick's death list, marked as a fall, no experience is shared (R17.8) and no `Died` event is produced; `undying_used` becomes 1, `revive_ticks` 60, and v's `poison_stacks`, `poison_ticks` and `burn_ticks` become 0.
@@ -1167,6 +1197,8 @@ Geometry follows section 6.2 exactly.
      This is x1 at full HP rising in a straight line to x2.5 at 0 HP.
   2. Entrench (owner has the tech for this kind): a = a x (25 + 3 x stacks) / 25, stacks from R8.6.
   3. Expendable (unit has stacks): a = a x (20 + 3 x `expendable_stacks`) / 20.
+  4. Adrenaline (R20.21; owner holds the card), while the battle's `tick` is below 150: a = a x 5/4.
+     The first 150 ticks of a battle are ticks 0 to 149, 5 seconds; an attack made in them pays the shorter interval whole, also where it ends after them, and launches and interceptions pay it as attacks do.
      The **attack interval** is then `interval = (30 << 32) / raw a` in `i64`, truncated; the result is a raw `Fx` number of ticks (30 ticks divided by the rate, by R6.11).
      `raw a` is never 0 because every kind's rate is above 0 (a rate of 0 or below would give the largest interval the type holds).
 - **R8.11 Timers and attacks.**
@@ -1181,12 +1213,17 @@ Geometry follows section 6.2 exactly.
     A poison whose `poison_by` is a unit of v's own team, as a toxic ground can give it (R20.29), does its damage as R17.21 has it: nothing for that unit's `damage_dealt` and `kills`, no entry in `damagers`, and no experience for anyone.
     **Grounds (A159).** Then, for the same unit if it is still alive, the grounds it stands on act on it (R17.19).
     **The variants (R20.22).** Then, for the same unit if it is still alive: Static Barrier slows it (R20.30); `mark_ticks` decreases by 1 if it is above 0 (R20.27); `chill_ticks` decreases by 1 if it is above 0, and when it has reached 0 `chill` becomes 0; `chill_immune` decreases by 1 if it is above 0 (R20.28).
+    **Field Repairs (R20.21).** Then, for the same unit if it is still alive, `unhit_ticks` rises by 1 (it stops at 65,535), unless damage reached the unit earlier in this step, which left it at 0.
+    If its owner holds the card and `unhit_ticks` is now 90 or more and a multiple of 15, the unit's HP rises by maximum HP x 1/100 (R6.10), up to maximum HP.
+    So a unit damaged in tick T, in whichever step, heals first in step 4 of tick T + 90 and then every 15 ticks, 2% of its maximum HP a second, until damage reaches it again (P67.1).
+    Damage reaches a unit when R8.12 takes some from its HP or its shield, whatever the source; a shot that a barrier absorbs or that is dodged does not reach it, the barrier's own unit included (P67.2).
+    `unhit_ticks` is counted for every unit, with the card or without; the shield is not healed.
     **The timers of section 21.** Then, for the same unit if it is still alive, in this order, each only if it is above 0 and was not set earlier in this step for this unit (Timers, section 21):
     `intangible_ticks` decreases by 1 (R21.1);
     `revive_ticks` decreases by 1, the unit's HP becomes maximum HP x 3/10 x (60 - `revive_ticks`) / 60 (two R6.10 ratios in that order), and when it has reached 0 `haste_ticks` becomes 180 (R21.6);
     `haste_ticks` decreases by 1, but not in the tick that set it;
     `bulk_ticks` decreases by 1, and when it is then a multiple of 15, 0 included, the unit's HP rises by 10, up to maximum HP (R21.10).
-    Package 74's Regeneration follows them (R21.11).
+    **Regeneration (A216).** Then, for the same unit if it is still alive, Regeneration heals it (R21.11).
   - Step 6 of the tick: first make the list of attackers: every living unit u, in ID order, with `cooldown <= 0`, a living target t, distance d to t with minimum range <= d <= attack range (R6.12), and line of sight to t (R8.13), both taken from the positions after this tick's movement; an Interceptor that shot at a rocket in step 5 of this tick, whether it shot it down or missed (R8.7), is not in the list.
     A frozen unit (R17.20) is not in the list, and a Seeder is in it by the test of R17.17, not by this one.
     A reviving unit (R21.6) is frozen, and a unit whose target is intangible (R21.1) has no living target for this test.
@@ -1196,11 +1233,18 @@ Geometry follows section 6.2 exactly.
     Then, for each attacker in that order, even if it has died since the list was made; but a Berserker that has fallen since (R21.6) makes no attack, and its cooldown is not spent:
     1. `cooldown = cooldown + interval`. (The cooldown was between -1 and 0, so the fraction of a tick carries over and the long-run rate is exact.)
        Shock Hammer counts the attack here (R20.30).
+       A Scout whose owner has Elusive gains a stack or its shroud (R21.7).
     2. The damage x = u's damage stat.
        Overwhelm (Chaff whose owner has it): x increases by 3 for each other living Chaff of the same owner within 50 of u, counting at most 6 (A167).
        Bulk Up (u's `bulk_ticks` is above 0, R21.10): x increases by 30, before Charge doubles it.
        Charge (Bruiser whose owner has it, `charge_used` = 0, and u is at least 100 from its `start_pos`): x = x x 2 and `charge_used` becomes 1.
-    3. **Melee:** let h be u's HP before this attack. t takes x from u (R8.12).
+       Opening Volley (R20.21; u's owner holds the card and u's `attacked` is 0): x = x x 3/2.
+       Then `attacked` becomes 1, for every unit, with the card or without.
+       Attrition Doctrine (R20.21; u's owner holds the card and the battle's `tick` is 900 or more): x = x x 5/4.
+       Splash, pass-through, a burst and Aftershock's blast are parts of x, so both change them too; a launch of canisters (R17.17), an interception (R8.7) and a counterattack (R21.5) are not attacks of this step: they neither set `attacked` nor gain from either card.
+       Nor does Attrition Doctrine change poison, burn, a ground or Death Throes, and an Interceptor's cards add nothing to its Flak Burst, which deals the damage the rocket was fired with, the cards of the rocket's own side included (P67.6).
+    3. **Melee:** if t is a Scout whose owner has Elusive, it may dodge the blow (R21.8); on a dodge nothing more happens.
+       Otherwise let h be u's HP before this attack. t takes x from u (R8.12).
        If u's splash radius is above 0: every living enemy of u other than t that is within the splash radius of t's position takes x x 7/10 (R6.10) from u, in ID order; with Cleave these splash hits ignore armour (the hit on t never does), and otherwise armour applies to that amount (A145, Q353).
        So a Bruiser's swing of 160 removes 160 from the Chaff it is aimed at and 112 from each Chaff around it.
        Lifesteal (Berserker whose owner has it, and u is still alive): u's HP increases by (the total `removed` of this attack) x 3/10 x (maximum HP - h) / maximum HP, computed as two R6.10 ratios in that order on raw HP values, up to maximum HP.
@@ -1210,11 +1254,11 @@ Geometry follows section 6.2 exactly.
        If t died earlier in this step, nothing more happens (the cooldown is spent).
        Otherwise let S be the segment from u's position to t's position:
        1. **Barrier.** If S touches the barrier disc (R8.8) of any enemy unit of u that has a barrier, t's own included, the barrier whose unit is nearest to u (lower ID on a tie) absorbs x as R8.9 says, Reflective Barrier included, and nothing more happens.
-       2. **Evasion.** Otherwise, if t is a Scout whose owner has Evasion, make the 25% roll of R8.8; on success nothing more happens.
+       2. **Dodge.** Otherwise, if t is a Scout, it may dodge the shot (R21.8); on a dodge nothing more happens.
        3. **Hit.** Otherwise t takes x from u (R8.12), ignoring armour if u's owner has Armour Pierce for u's kind.
        Units between u and t are not touched, and no wall test is made: the attack already needed line of sight to t.
        The `Shot` event (R6.6) ends at t's position, or at the centre of the barrier unit that absorbed it.
-  - If t died earlier in this step, a melee attack does nothing further after sub-step 2 (the cooldown is still spent, and so is a Charge that sub-step 2 used).
+  - If t died earlier in this step, a melee attack does nothing further after sub-step 2 (the cooldown is still spent, and so are a Charge and the first attack of Opening Volley that sub-step 2 used; P67.3).
     A target that became intangible earlier in this step (R21.1) is treated as one that died: a melee blow and an instant shot do nothing more, and a projectile is still created.
   - **Counters (R21.5).** At the end of step 5, of step 6 and of step 7, after everything else the step does, the pending counters are gone through in the order they were added, and the list is then emptied.
     For a pair (b, k): if b and k are alive, b is not frozen (a reviving b is), k is not intangible, k is within b's attack range of b (R6.12) and b has line of sight to k (R8.13), a roll of 5,033,165 in 16,777,216 is made (R6.25), and on success b counterattacks k: an `Attacked` event (b, k), then the melee blow of sub-step 3 with b's damage stat, its splash and Lifesteal included.
@@ -1223,7 +1267,7 @@ Geometry follows section 6.2 exactly.
   - **Toxic Skin (R21.9).** When a Bruiser v whose owner has it is struck by k (R8.12) and k is alive and not intangible, a roll of 8,388,608 in 16,777,216 is made, straight after the damage and after the hit's own rolls of R8.8 (Toxin, Incendiary Rounds); on success k gains a stack of poison as Toxin gives one: `poison_stacks` = min(5, stacks + 1), `poison_ticks` = 120, `poison_by` = v's ID.
 - **What a variant card does to a unit (section 20.9).** A variant card changes what the units of its one kind do, for the player who holds it (R20.7; the held cards are in the battle state's header), and stacks with the kind's techs.
   "A hit" of the rules below is the hit itself: a projectile's hit on a unit its segment reaches (R8.8 step 3), each unit a passing shot hits among them, an instant shot that lands (R8.11 sub-step 4), and a melee blow on its target (sub-step 3), a counterattack's too (R21.5).
-  A splash, a burst, a delayed blast and a Flak Burst (P68.1) are not hits, and give a status only where a rule below names the splash; a shot that a barrier absorbs or that is dodged is not a hit.
+  A splash, a burst, a delayed blast and a Flak Burst (P68.1) are not hits, and give a status only where a rule below names the splash; a shot that a barrier absorbs is not a hit, nor is a shot or a melee blow that is dodged (R21.8).
   What a hit gives is given straight after its damage, its slow and its rolls (Toxin, Incendiary Rounds, Toxic Skin), and only if the unit is then alive and not intangible (R21.1); so a hit is never made stronger by its own mark or its own armour loss.
   The card is read when the hit lands, from the slot in the attacker's ID, and counts also when the attacker has died.
   A status a variant gives counts for the statistics and the experience of the unit that gave it, as R17.15 has it: `poison_by` and `burn_by` name that unit.
@@ -1243,7 +1287,7 @@ Geometry follows section 6.2 exactly.
   - **Scorch Flak, Flame Lance:** a hit on a unit by an Interceptor whose owner holds Scorch Flak, or by a Dragoon whose owner holds Flame Lance, sets its burn as Incendiary Rounds does on a success (`burn_ticks` 90, `burn_by` the attacker; R8.8), without a roll.
   - **Concussive Blows:** a Sentinel's blow sets the `slow_ticks` of its target and of every unit its splash damages to 60.
   - **Shock Hammer:** each attack a Bruiser makes in step 6 raises its `blows` by 1, and the attack after the third makes it 1 again; the blow of an attack that has made it 3 sets the target's `frozen_ticks` to at least 15.
-    An attack whose target died earlier in the step counts too, as it spends the cooldown and a Charge (P68.2).
+    An attack whose target died earlier in the step counts too, as it spends the cooldown and a Charge (P68.2), and so does one whose blow is dodged.
   - **Static Barrier:** in step 4 (R20.22), a unit whose centre is within the barrier radius of an enemy Shield that has a barrier and whose owner holds the card has `slow_ticks` of at least 2, as on a ground (R17.19).
     Which units those are is read once, at the start of step 4, as the grounds of R17.19 are; no intangible unit is one of them.
   - **Incendiary Shells:** when an Artillery's shell lands its splash, by a hit or at the end of its flight, a burning ground (R17.19) of the shell's splash radius is created at the splash's centre with `slows` no and `delay` 1, so it lies its full 60 ticks from the next tick.
@@ -1254,9 +1298,23 @@ Geometry follows section 6.2 exactly.
   A canister is created for that unit (R17.18).
   With Twin Launch, if C holds another unit, a second is picked the same way from C without the first, and a second canister is created for it.
   A Seeder's attack damages nothing, so sub-steps 2 to 4 of R8.11 do not apply to it.
-  This is the second use of the generator after the Evasion roll (R6.22), and the status rolls of R8.8 are the third.
+  This is the second use of the generator after the Scout's dodge (R6.22), and the status rolls of R8.8 are the third.
   C is made when the list of attackers is made, with the rest of that list, so a unit of C that has died earlier in the step can still be picked, and its canister lands where it lies, as a projectile is still created for a target that has died (sub-step 4).
   An `Attacked` event (R6.6) is emitted for each canister, with the unit picked as its target.
+- **R21.7 Elusive's stacks (A216; treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% increased dodge chance. at 7 stacks, become *shrouded*", "cannot gain elusive while shrouded").** Each unit has `elusive` and `shrouded` (`u8` each), 0 at the start of a battle.
+  When a Scout whose owner has Elusive makes an attack (sub-step 1 of R8.11) and `shrouded` is 0, `elusive` rises by 1; when it reaches 7, `shrouded` becomes 1 and `elusive` 0.
+- **R21.8 The Scout's dodge (A216; treemom: "when shrouded, gain 100% chance to dodge the next hit recieved").** It is asked for a Scout t when a projectile would hit it directly (R8.8), when an instant shot would hit it, and, only if t's owner has Elusive, when a melee blow is aimed at it (sub-step 3, before the damage).
+  If `shrouded` is 1: t dodges, without a roll, and `shrouded` becomes 0.
+  Otherwise let p = 25 if t's owner has Evasion and the hit is a shot, plus 2 x `elusive` if t's owner has Elusive.
+  If p is 0 there is no roll and no dodge; otherwise make a roll of n in 16,777,216 (R6.25), n being 16,777,216 x p / 100 rounded to the nearest whole number, and on success t dodges.
+  A dodge produces `Dodged` (R6.6) and is not a hit: a dodged projectile does what R8.8 says of a dodge, and a dodged instant shot or blow does nothing more, no splash and no Lifesteal, its cooldown spent.
+  Splash, bursts, damage over time and grounds are never dodged.
+  So a Scout with Elusive alone dodges 2% to 12% between its attacks, one with Evasion too 27% to 37% of shots, and at 1.5 attacks per second it is shrouded every 4.7 seconds of firing.
+  A dodged blow lands no splash on the units beside the Scout either, a blow can be dodged by Elusive though Evasion's own 25% stays for shots, the chances add, and the stacks start again from 0 when the shroud forms (Q458).
+- **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100 (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
+  It heals at all times, in a fight and while frozen too.
+  So a Sentinel regains 88 HP a second and a Bruiser 60, and it cancels two stacks of poison.
+  The 4% is treemom's number, kept in her answer to Q461.
 - **R8.7 Interception** (step 5; A186, Q407).
   For each living Interceptor i in ID order with `cooldown <= 0` that is not frozen (R17.20): find the nearest rocket of another team whose `missed` is 0, whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
   If there is one, i shoots at it: `i.cooldown = i.cooldown + interval`, and i is marked as having intercepted this tick (a note that lives only until the end of step 6 and is not part of the state), whether the shot succeeds or misses.
@@ -1292,14 +1350,14 @@ Geometry follows section 6.2 exactly.
     3. **Units.** Otherwise collect every living enemy unit that is not intangible (R21.1), is not in `tested` and whose hit disc (centre: the unit; radius: its radius + 3) the segment touches.
        Handle them in ascending order of their key (below; the unit the segment reaches first comes first), lower ID first on a tie, stopping when the projectile is removed:
        - Add the unit to `tested`.
-       - Evasion (the unit is a Scout whose owner has it): make a 25% roll (R6.25).
-         On success nothing more happens for this unit.
+       - Dodge: if the unit is a Scout, it may dodge the projectile (R21.8: Evasion's 25%, Elusive's stacks and its shroud).
+         On a dodge nothing more happens for this unit.
        - Otherwise it is a hit.
          Let c be the point of the segment nearest to the unit's centre.
          The unit takes `damage` from the attacker, ignoring armour if `armour_pierce`.
          If `slows`, its `slow_ticks` becomes 60 (even if armour brought the damage down to 1; not if it died, and not if the hit made it intangible, R21.1).
          **Poison and Burn (A152, Q350, Q356).** Then, only if the unit hit is still alive and not intangible: if `poisons`, make a roll of 8,388,608 in 16,777,216 (R6.25), and on success its `poison_stacks` becomes min(5, stacks + 1), its `poison_ticks` 120 and its `poison_by` the attacker's ID; then, if `burns`, make a roll of 5,033,165 in 16,777,216, and on success its `burn_ticks` becomes 90 and its `burn_by` the attacker's ID.
-         The rolls are made in that order, after the Evasion roll where there was one, and for each unit a passing shot hits; a unit that dodged, or that the hit killed, felled (R21.6) or made intangible (R21.4), gets no roll.
+         The rolls are made in that order, after the roll of the dodge where there was one, and for each unit a passing shot hits; a unit that dodged, or that the hit killed, felled (R21.6) or made intangible (R21.4), gets no roll.
          Then Toxic Skin's roll, if the unit hit is a Bruiser whose owner has it (R21.9 in section 8.5).
          Then what the attacker's variant card gives the unit hit (R20.26 to R20.30).
          If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order; splash makes no roll, so it applies neither Toxin nor Incendiary Rounds.
@@ -1311,7 +1369,7 @@ Geometry follows section 6.2 exactly.
        - **Intangible units (R21.1).** No splash, burst, delayed blast, Flak Burst (R8.7), melee splash (R8.11) or Death Throes (R8.10) reaches an intangible unit: "every living enemy within" a radius leaves it out, in every rule.
     4. **Move on.** If it still exists: `pos` = b and `travel_left` decreases by m.
        If `travel_left` is now 0 or less, its flight is over.
-       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll, no Toxin and no Incendiary Rounds; Toxic Pulse and Incendiary Shells act as at a hit, with their ground at b.
+       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no dodge (R21.8), no Toxin and no Incendiary Rounds; Toxic Pulse and Incendiary Shells act as at a hit, with their ground at b.
        Then the projectile is removed.
        A shot without splash that hits nothing does nothing.
        A projectile stopped by a wall (1) or absorbed by a barrier (2) does not burst.
@@ -1385,12 +1443,13 @@ Geometry follows section 6.2 exactly.
   2. **Expendable** (v is a Chaff whose owner has it): every living Chaff of the same owner within 40 of v's position gets `expendable_stacks` = min(3, stacks + 1) and `expendable_ticks` = 90.
   3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k, and v was not killed by Death Throes): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2).
      The i-th appears at v's position plus the i-th offset for n in section 12.7, then moved as steps 4 to 6 of R8.4 move a new position: out of a blocked cell, clear of every wall by a Chaff's radius, and inside the bounds.
-     Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, and the poison, burn and ground fields).
+     Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, the poison, burn and ground fields, and `shield_hp`: a shield is given when a battle is created only, P67.4).
      They are inserted so the unit list stays in ID order, and act from the next tick.
      From the moment they appear they are living units like any other: a later death in the same step 8 can damage them (Death Throes) or give them a stack (Expendable).
   4. **Chaff Bay** (v is a Sentinel whose owner has Chaff Bay, whatever killed it: an attack, poison, a burn, burning ground or Death Throes; A194, and treemom's "Every death", A213): n new Chaff appear for v's owner, n being the whole part of 5 x (v's maximum HP) / 2,200.
-     v's maximum HP is its own effective one, with its owner's techs and its level (R8.1, R17.7); 2,200 is the Sentinel's HP of section 12.1, read from that row, so a change to it changes this rule with it, and 5 is the count of section 12.4.
-     So a Sentinel of level 1 leaves 5 Chaff, of level 2 (4,400 HP) 10, of level 3 (6,600 HP) 15, and a tech that raised a Sentinel's maximum HP would raise the count the same way; none exists today.
+     v's maximum HP is its own effective one, with its owner's techs and cards and its level (R8.1, R20.19, R17.7); 2,200 is the Sentinel's HP of section 12.1, read from that row, so a change to it changes this rule with it, and 5 is the count of section 12.4.
+     So a Sentinel of level 1 leaves 5 Chaff, of level 2 (4,400 HP) 10, of level 3 (6,600 HP) 15, and a card that changes a Sentinel's maximum HP changes the count the same way: with Improved (2,640 HP) 6, with Mass-Produced (1,540 HP) 3.
+     No tech raises a Sentinel's maximum HP today.
      In raw values n is (maximum HP as `Fx` x 5) divided by the raw value of the Sentinel's HP, the remainder dropped; no rounding rule of R6.10 is needed.
      The i-th Chaff, i from 1, appears at v's position plus offset number ((i - 1) mod 20) + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position; from the 21st on they start on places already used, and the separation of R8.4 moves them apart in the ticks that follow.
      Each is created as Scavenge creates a Chaff, with v's `owner`, `team` and `pack_id` in place of k's, the owner's effective Chaff stats, and level 1, whatever v's level (R17.7).
@@ -1404,16 +1463,16 @@ Geometry follows section 6.2 exactly.
 
 - **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far), techs and cards held (R20.7) of every player who is not out, and the round seed.
   A player who is out has no units in any later battle (Q77); in a duel this never arises, because the match ends when a player is out.
-  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, and the poison, burn and ground fields), with `damagers` empty.
+  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), `shield_hp` = maximum HP x 1/10 (R6.10) if their owner holds Deployment Shields (R20.21), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, and the poison, burn and ground fields), with `damagers` empty.
   `spawn_count` is zero for every slot and `next_projectile_id` is 1; there are no projectiles, delayed blasts or grounds.
   The unit list is sorted by ID.
   The generator is seeded (R6.23).
   Every team's distance field is built.
   `tick` = 0.
 - **R17.7 A levelled unit's stats (A149).** A unit's level is its pack's level when the battle is created (R8.14); a unit spawned by Scavenge or by Chaff Bay has level 1, whatever the level of the pack it counts towards.
-  A unit's stats are those of R8.1 computed from its kind's row with HP, damage and armour each multiplied by its level, and every other value of the row as it is; the owner's techs are then applied as R8.1 says.
+  A unit's stats are those of R8.1 computed from its kind's row with HP, damage and armour each multiplied by its level, and every other value of the row as it is; the owner's techs are then applied as R8.1 says, and the owner's held cards as R20.19 says.
   So a level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (Q347: "the base again per level").
-  Flat amounts in rules and techs (Overwhelm's + 3, Death Throes' 250, Fortify's + 250, barrier HP) do not change with level.
+  Flat amounts in rules and techs (Overwhelm's + 3, Death Throes' 250, Fortify's + 250, Plated's + 20, barrier HP) do not change with level.
   The battle state's header keeps each player's effective stats per kind at level 1; each unit has the field `level` (`u8`), and its maximum HP, damage and armour are those of this rule.
 - **R17.8 Experience from a kill.** Each unit has the fields `xp_earned` (`u32`, 0 at the start of a battle) and `damagers` (a list of unit IDs in ascending order, empty at the start).
   Whenever unit v takes damage from unit k and `removed` is above 0 (R8.12; a barrier's absorbing is not damage to a unit), k's ID is added to v's `damagers` if it is not there.
@@ -1809,6 +1868,12 @@ Tests are written from them (CQ3).
 24. **A kill's experience and a level (A149).** A level 1 pack of Strikers (tier 2, threshold 1,440) with 1,200 `xp` fights a battle in which one Striker lands the kill on a level 2 Sentinel (w = 720 x 2 / 2 = 720) that four units of other packs had damaged: each of the four earns (720 / 2) / 4 = 90 and the Striker 720 - 360 = 360.
     The pack then holds 1,560, can level, and after buying the level for 200 gold holds 120 at level 2; its next threshold is 1,440 x 2 x 2 = 5,760, and each of its Strikers now gives 720 x 2 / 3 = 480.
     A level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (R17.7).
+25. **Cards in battle (R20.19, R20.21).** A Striker (210) whose owner holds Munitions and Opening Volley deals 210 x 11/10 = 231, and 346.5 with its first attack.
+    It fires at a Sentinel (2,200 HP, armour 60) whose owner holds Deployment Shields and Last Stand, and whose shield is 220: the first hit is 346.5 - 60 = 286.5, of which the shield takes 220 and its HP 66.5; the second takes 231 - 60 = 171 from its HP.
+    At 660 HP, 3/10 of its maximum, a hit still takes 171; at 659 it takes 171 x 3/4 = 128.25.
+    With Attrition Doctrine too, the Striker's attack in tick 899 is one of 231 and in tick 900 one of 231 x 5/4 = 288.75; were that its first attack, 346.5 x 5/4 = 433.125.
+    With Adrenaline its rate in tick 149 is 81,920 x 5/4 = 102,400 raw, an interval of 1,258,291 raw (19.2 ticks), and in tick 150 again 1,572,864 (24 ticks).
+    With Field Repairs the Sentinel, last damaged in tick T, gains 22 HP in step 4 of ticks T + 90, T + 105 and so on.
 
 ## 9. Performance budgets
 
@@ -2904,7 +2969,7 @@ Every other tech has one level.
 | 13 | `fortify` | Fortify | stat | Dragoon | Maximum HP +250 and armour +15. |
 | 14 | `fortress_mode` | Fortress Mode | stat | Shield | Barrier HP +1,500; move speed becomes 0. |
 | 15 | `pierce` | Pierce | behaviour | Ranger | Each shot can pass through two more units (R8.8). |
-| 16 | `evasion` | Evasion | behaviour | Scout | 25% chance to dodge each projectile that would hit it directly (R8.8). |
+| 16 | `evasion` | Evasion | behaviour | Scout | 25% chance to dodge each projectile that would hit it directly (R21.8). |
 | 17 | `cleave` | Cleave | behaviour | Bruiser | Its splash damage ignores armour (the main target still uses armour). |
 | 18 | `slow_shells` | Slow Shells | behaviour | Artillery, Echo | Every unit its shell hits, directly or by splash, is slowed for 60 ticks (R8.5). |
 | 19 | `overwhelm` | Overwhelm | behaviour | Chaff | Damage +3 for each other living Chaff of the same owner within 50, counting at most 6. |
@@ -2995,7 +3060,8 @@ Every number below lives once and is read from there by rules and interface alik
 | Lifesteal | 3/10 of HP removed x missing-HP fraction | R8.11 |
 | Berserker rage | rate x (1 + 3/2 x missing-HP fraction) | R8.11 |
 | Unstoppable | below half HP: no slow, speed x 6/5 | R8.4 |
-| Evasion | 4,194,304 in 16,777,216 (25%) | R8.8 |
+| Evasion | 25 points of chance in 100, for a shot; rolled as 4,194,304 in 16,777,216 | R21.8 |
+| Elusive | 2 points of chance in 100 per stack, for a shot or a melee blow; shrouded at 7 stacks; the roll is of the points of both techs together | R21.7, R21.8 (A216) |
 | Reflective Barrier | 3/20 of the projectile's damage | R8.9 |
 | Interception | 100 points of chance in 100, less 20 for each rocket the Interceptor has shot down in this battle, never under 20; rolled as 13,421,773 (80%), 10,066,330 (60%), 6,710,886 (40%) or 3,355,443 (20%) in 16,777,216, with no roll at 100 | R8.7 (A186) |
 | Aftershock | a delayed blast 30 ticks after the pulse's splash, with 1/2 of the pulse's damage | R8.8 (A148) |
@@ -3003,6 +3069,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
 | Incendiary Rounds | 5,033,165 in 16,777,216 (30%) for each hit | R8.8 (A152) |
 | Burn | 90 ticks from the newest; each 15 ticks, 10, ignoring armour | R8.11 (A152) |
+| Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP | R21.11 (A216) |
 | Ground | lies 60 ticks; a unit standing on it has `slow_ticks` of at least 2 | R17.18, R17.19 (A159) |
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
 | Burning ground | each 15 ticks of standing on it, 20, ignoring armour | R17.19 (A159) |
@@ -3024,6 +3091,12 @@ Every number below lives once and is read from there by rules and interface alik
 | Retribution | 5,033,165 in 16,777,216 (30%) for each time it is struck from within its attack range | R21.5, R8.11 |
 | Toxic Skin | 8,388,608 in 16,777,216 (50%) for each time it is struck: a stack of poison for the attacker | R21.9, R8.11 |
 | Bulk Up | at or below 1/2 of maximum HP, once a battle: for 300 ticks, amounts taken x 7/10, + 30 damage, and 10 HP each 15 ticks | R21.10, R8.12, R8.11 |
+| Opening Volley | the first attack x 3/2 | R8.11 (R20.21) |
+| Attrition Doctrine | from tick 900 on, the damage of an attack x 5/4 | R8.11 (R20.21) |
+| Adrenaline | for the first 150 ticks of a battle, rate x 5/4 | section 8.5 (R20.21) |
+| Deployment Shields | a shield of 1/10 of maximum HP | R8.14, R8.12 (R20.21) |
+| Last Stand | below 3/10 of maximum HP, amounts taken x 3/4 | R8.12 (R20.21) |
+| Field Repairs | after 90 ticks without damage, each 15 ticks, maximum HP x 1/100 | R8.11 (R20.21) |
 | Least damage of a hit after armour | 1 | R8.12 (A127) |
 | Experience a pack's units give in all, at level 1 | 360 x the pack's tier: 360, 720, 1,080 | R17.8 (A149) |
 | Base experience threshold of a pack | 720 x the pack's tier: 720, 1,440, 2,160 | R17.10 (A149) |
@@ -3507,9 +3580,9 @@ The numbers were recomputed by hand for this check (S7).
 | 6. Unit value = cost / size, rounded down | 12.2: 100/18 = 5, 100/12 = 8, 100/6 = 16, 100/1 = 100, 200/3 = 66, 200/2 = 100, 200/4 = 50, 200/1 = 200, 300/2 = 150 |
 | 7. A tech lists its kinds; owned at most once per kind, or up to three times for a tech with levels | 12.3 "Applies to" and its list of the techs with levels; R8.22 step 4 |
 | 8. Tech cost = 200 + 200 x owned for that kind, each level counted | R8.22 step 4; example 14 of 8.13 |
-| 9. Stats = base stats with the owner's techs in purchase order | R8.1 |
+| 9. Stats = base stats with the owner's techs in purchase order, then the owner's held cards in the order taken | R8.1, R20.19 |
 | 10. Melee means projectile "none", with projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0, and the only other kind with speed 0 is the Sniper, whose projectile is "instant" (ranged, R8.11); the Seeder's "canister" is ranged too, with speed 250 (R17.17); Artillery 150 < 400, Sniper 150 < 500 (75 with Stabilizer) |
-| 11. HP between 0 and maximum; dead units never act; a reviving unit is alive with 0 HP | R8.12 (HP never below 0; the fall of R21.6), R8.11 (Lifesteal capped; the reviving unit's HP and Bulk Up's healing capped), section 6.6 |
+| 11. HP between 0 and maximum; dead units never act; a reviving unit is alive with 0 HP | R8.12 (HP never below 0; the fall of R21.6), R8.11 (Lifesteal capped; the reviving unit's HP, Bulk Up's healing and Field Repairs capped), section 6.6 |
 | 12. Gold never negative; the match's gold per round x n, 200 x n to start, plus unspent | R8.20, R8.22 step 5; the ledger of 12.8 |
 | 13. LP starts at the match's starting life points, 3,000 to start, and only falls; out at 0 or below; all out in the same round is a draw | R8.20, R8.16 (LP is only ever subtracted), R8.30; example 17 of 8.13 |
 | 14. Round damage = value of the winner's survivors | R8.16; example 15 of 8.13 |
@@ -4042,6 +4115,7 @@ The debug screens are in English only, are not in the text table, and are outsid
   Each of those effects is seen in its run: a delayed blast, poison, a burn, a ground that lies 180 ticks within 55 of its centre, its fire, which damages an enemy, and a freeze.
   The fourth milestone adds Chaff Bay to the small scenario `kinds-striker-vs-sentinel`: the player who fields its Sentinels owns Chaff Bay, the one tech owned in a `kinds` scenario, and loses Sentinels in the run, so the spawn is seen to fire, five `Spawned` events at a Sentinel's death (A194).
   `techs-sentinel`, whose player owns every tech of the Sentinel, owns Chaff Bay too, but loses no Sentinel.
+  The reinforcement cards add the small scenario `cards-1`, listed after the wall layouts and before `ffa4-1`: a duel in which both players hold every army-wide card that acts in battle and player 0 also the eight kind cards that change a stat, each for a kind it fields (R20.19, R20.21); its run lasts past tick 900, so Attrition Doctrine acts in it, and a shield, Last Stand's share of HP and a heal of Field Repairs are seen.
   Package 68 adds `variants-1`, listed after `ffa4-1`: a duel on the open arena in which each player has one pack of every kind and holds all fifteen variant cards, so that every status of section 8.5's variant rules and every ground of R20.29 and R20.30 is in play, each seen in its run (AC125).
   The cards are held without an offer or a cost, as the techs of a scenario are owned without gold.
   The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
@@ -6066,41 +6140,17 @@ The rest of R20.10 stays here for the packages that build it (66 and 69); until 
 
 ### 20.7 Kind upgrades and army-wide cards
 
-- **R20.19 Card changes to stats.** After the level (R17.7) and the techs (R8.1), a unit's stats are changed by its owner's held cards, in the order taken, with the fractions of R6.10:
+**Moved by package 67.** R20.19 (card changes to stats) now lives in section 8.1, with its table; the cards held in the battle state's header and the three unit fields of R20.21 in section 6.5; R20.21 in R8.11 (Opening Volley, Attrition Doctrine), in the attack rate of section 8.5 (Adrenaline), in R8.12 (Last Stand, the shield), in R8.14 (Deployment Shields) and in step 4 of R8.11 (Field Repairs), with its numbers in section 12.4; the count of Chaff Bay with cards in R8.10; and worked example 25 in section 8.13.
+Where this section and those differ, they hold.
+Readings made in building it, for treemom to confirm, each written where its rule now stands: P67.1 to P67.6 (`context/open-questions/P67.md`).
+A round robin's copy fights with the copied player's cards (R16.5); a player's beacon joins the header, and the copy, with package 69: for board seat 1 a beacon's three points are turned as R16.6 turns units.
+Every field section 20 adds to a unit, a ground or a player is written after the last field of its struct in section 6.5; the package that merges first takes the first numbers.
+The rest stays here for the packages that build it (68 and 69).
 
-  | Card | Change |
-  | --- | --- |
-  | Reinforced, Hardened Army | maximum HP x 11/10 |
-  | Swift | move speed x 23/20 |
-  | Forced March | move speed x 11/10 |
-  | Sharpened, Munitions | damage x 11/10 |
-  | Extended | attack range + 30 |
-  | Rapid | attacks per second x 23/20 |
-  | Improved | maximum HP x 6/5, damage x 11/10 |
-  | Plated | armour + 20 |
-  | Mass-Produced | maximum HP x 7/10, damage x 7/10 |
-  | Combined Arms | maximum HP and damage x (100 + 3 x k) / 100, k being the different kinds among the player's placed packs when the battle is created, at most 6 |
-  | Spearhead | for the kind the player has the most placed packs of when the battle is created (the first in the order of section 12.1 on a tie): maximum HP x 5/4, damage x 5/4 |
-
-  A kind card changes the units of its kind; an army-wide card every unit of the player; a unit spawned by Scavenge is changed as its kind is.
-  Mass-Produced changes every unit of the kind the player owns, those of packs bought before the card too.
-  The held cards are now inputs of a battle (R8.14) and the last field of a player in the battle state's header (section 6.5), so the digest covers them, and the fields of R20.21 the last of a unit; a player's beacon joins them with package 69.
-  A copy in a round robin (R16.5) fights with the copied player's cards and beacon, and for board seat 1 a beacon's three points are turned as R16.6 turns units.
-  Every field this section adds to a unit, a ground or a player is written after the last field of its struct in section 6.5, in the order of this section's rules.
 - **R20.20 Packs per round.** A player's packs per round are the match's, plus 1 for each Extra Deployment held, plus 2 for each Rapid Deployment taken this round.
   treemom made Extra Deployment repeatable without a limit.
-- **R20.21 Army-wide rules in battle.** Each holds for every unit of a player who holds the card.
-  - **Opening Volley:** each unit gains `attacked` (`u8`), 0 at the start and 1 after its first attack in step 6 (a canister launch and an interception not counting); the damage of that first attack is x 3/2, splash and pass-through included.
-  - **Attrition Doctrine:** from tick 900 on, the damage of the unit's attacks made in step 6 is x 5/4; poison, burn, grounds, Flak Burst and Death Throes are not changed.
-  - Both are applied in R8.11 after Charge and every other change to an attack's damage, Opening Volley first.
-  - **Adrenaline:** while the battle's `tick` is below 150, the unit's attacks per second are x 5/4, applied after every other change to its rate (rage, Entrench, Expendable).
-  - **Deployment Shields:** each unit gains `shield_hp` (`Fx`), set to maximum HP / 10 when the battle is created; the shield never comes back.
-  - **Last Stand:** holds for a unit whose HP is below 3/10 of its maximum when the damage arrives.
-  - **Damage, in order (R8.12):** the amount is multiplied by the target's mark (R20.27); armour is taken off, with the least damage of a hit as R8.12 has it; Last Stand makes it x 3/4, never below 1; `shield_hp` takes what it can; the rest is removed from HP.
-    Damage that ignores armour skips only the armour step.
-    What the shield takes counts for the victim's `damage_soaked` and for nothing else.
-  - **Field Repairs:** each unit gains `unhit_ticks` (`u16`), 0 at the start, set to 0 whenever damage reaches the unit, its shield included; when it is 90 or more and a multiple of 15, the unit's HP rises by maximum HP / 100, up to maximum HP.
-- **R20.22 The order in step 4.** Cooldowns and Expendable; poison; burn; grounds (slow, fire, frost, then toxic, R20.29); Static Barrier; `mark_ticks`, `chill_ticks` and `chill_immune` fall; then `unhit_ticks` rises by 1 for a unit no damage has reached since the last step 4, and Field Repairs heals.
+- **R20.22 The order in step 4.** Cooldowns and Expendable; poison; burn; grounds (slow, fire, frost, then toxic, R20.29); Static Barrier; `mark_ticks`, `chill_ticks` and `chill_immune` fall; then Field Repairs, as R8.11 has it.
+  Of a hit's amount (R8.12), the mark (R20.27) and the armour lost (R20.26) are package 68's: the mark multiplies the amount before armour is taken off.
 
 ### 20.8 Deployment
 
@@ -6275,7 +6325,7 @@ So a timer set to 60 in tick T is above 0 for the rest of tick T, for the whole 
 In step 4 the whole list of R20.22 and of this section runs for one unit before the next, in ID order, as R8.11 has it.
 
 **Moved by package 73.** The rules of R21.1 to R21.6, R21.9 and R21.10 now act from the sections they belong to: the rolls in section 6.4, the seven unit fields in section 6.5, the tick's steps in section 6.6, targets in R8.3, haste in R8.4, damage, the amount, the fall, the shares of HP and being struck in R8.12, the timers, the counters and Toxic Skin in R8.11, shots and areas in R8.8, the fall's kill effects in R8.10, the end of a battle in R8.15, grounds in R17.19, the numbers in section 12.4 and domain rule 11 in section 12.14; where this section and those differ, they hold.
-The cards' parts of R21.2 (the mark, armour loss, Last Stand, the shield) and the acid's are not built: each takes its place in R8.12 with its package.
+Of the cards' parts of R21.2, Last Stand and the shield are in R8.12 (package 67); the mark, armour loss and the acid's parts are not built: each takes its place there with its package.
 Package 73's own readings, for treemom to confirm, are in `context/open-questions/P73.md`.
 
 ### 21.1 Words this section uses
@@ -6340,6 +6390,8 @@ Package 73's own readings, for treemom to confirm, are in `context/open-question
 
 ### 21.3 The Scout: Elusive
 
+**Moved by package 74.** R21.7 and R21.8 now live in section 8.5, the dodge's places in R8.8 and R8.11, its rolls in section 6.4, the unit's two fields in section 6.5 and the numbers in section 12.4; where this section and those differ, they hold.
+
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 44 | `elusive` | Elusive | behaviour | Scout | Each attack gives a stack: +2% chance to dodge a shot or a blow aimed at it. At 7 stacks it is shrouded: it dodges the next one for certain, and the stacks start again. |
@@ -6374,6 +6426,8 @@ treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% incre
   As she answered (Q460): resistance applies after armour; the 30 is doubled by Charge.
 
 ### 21.5 Regeneration
+
+**Moved by package 74.** R21.11 now lives in section 8.5, its place in the tick in section 6.6 and R8.11, and its number in section 12.4; where this section and those differ, they hold.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |

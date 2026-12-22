@@ -634,3 +634,37 @@ fn p68_1_a_flak_burst_sets_nothing_burning() {
     assert_eq!(lost(&state), whole(390));
     assert_eq!(of(&state, FOE).burn_ticks, 0);
 }
+
+#[test]
+fn section_8_5_a_dodged_blow_gives_nothing_and_counts_for_shock_hammer() {
+    let mut state = duel(UnitKind::Bruiser, &[Card::ShockHammer], Vec::new());
+    // A shrouded Scout dodges what is aimed at it next (R21.8).
+    state.units[1] = Unit {
+        shrouded: true,
+        ..unit(FOE, UnitKind::Scout, point(550, 500))
+    };
+    state.units[0].blows = 2;
+    let hp = of(&state, FOE).hp;
+    strike(&mut state);
+    let scout = of(&state, FOE);
+    assert_eq!((scout.hp, scout.frozen_ticks), (hp, 0));
+    assert_eq!(of(&state, GUN).blows, 3);
+}
+
+#[test]
+fn r21_2_the_mark_and_the_armour_lost_come_before_last_stand_and_the_shield() {
+    let mut state = duel(UnitKind::Striker, &[], Vec::new());
+    give_cards(&mut state, 1, &[Card::LastStand]);
+    let foe = &mut state.units[1];
+    // Under 3/10 of 2,200.
+    foe.hp = whole(600);
+    foe.shield_hp = whole(100);
+    foe.armour_lost = whole(20);
+    foe.mark_ticks = 50;
+    foe.mark_pct = 20;
+    shoot(&mut state);
+    // 210 x 120/100 = 252, less 60 - 20 = 212, x 3/4 = 159; the shield
+    // takes 100 of it.
+    let foe = of(&state, FOE);
+    assert_eq!((foe.shield_hp, foe.hp), (Fx::ZERO, whole(541)));
+}

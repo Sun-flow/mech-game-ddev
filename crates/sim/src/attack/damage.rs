@@ -1,9 +1,10 @@
 //! Damage (SPECS.md rule R8.12), with what a blow can set off: the fall of
 //! Undying, Final Stand and Bulk Up, and being struck (rules R21.2 to R21.6,
-//! R21.9 and R21.10).
+//! R21.9 and R21.10), and what the cards Last Stand and Deployment Shields
+//! change (R20.21).
 
 use super::experience::{note_damager, share_kill_experience};
-use crate::data::{Tech, UnitKind, rule_constants};
+use crate::data::{Card, Tech, UnitKind, rule_constants};
 use crate::num::{Fx, Ratio, UnitId};
 use crate::state::{BattleEvent, BattleState, Death, TickFrame};
 
@@ -67,7 +68,7 @@ impl Blow {
 /// What a blow did.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Dealt {
-    /// `removed` of R8.12: the HP taken.
+    /// `removed` of R8.12: the HP taken, without what a shield took.
     pub removed: Fx,
     /// Whether the victim was struck by the attacker (R21.2).
     pub struck: bool,
@@ -102,6 +103,11 @@ pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: 
 /// death is appended to `frame.deaths`. A blow that removes HP names its
 /// attacker among the victim's `damagers`, and a kill's experience is
 /// shared out (R17.8).
+///
+/// Section 20: below 3/10 of its maximum HP a victim whose owner holds Last
+/// Stand takes 3/4 of the amount, and its shield, if it has one left, takes
+/// what it can before the HP does; that part counts for the victim's
+/// `damage_soaked` and for nothing else (R20.21).
 ///
 /// Section 21: a bulked-up victim takes 7/10 of the amount (R21.10); a
 /// Berserker with Undying whose HP reaches 0 for the first time falls and
@@ -139,13 +145,23 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
         (marked - armour).max(constants.least_damage.min(marked))
     }
     .max(Fx::ZERO);
-    // R21.2, the order of the amount: Bulk Up's resistance comes after
-    // armour, with the same floor, also when armour is ignored (R21.10).
-    if victim.is_bulked_up() {
-        amount = amount
-            .scaled(constants.bulk_up_taken)
-            .max(constants.least_damage.min(amount));
+    // R21.2, the order of the amount: after armour, also when armour is
+    // ignored, Last Stand, Bulk Up's resistance (R21.10), each with armour's
+    // floor, and then the shield.
+    let lowered_to =
+        |amount: Fx, taken: Ratio| amount.scaled(taken).max(constants.least_damage.min(amount));
+    if below(victim_hp, max_hp, constants.last_stand_below)
+        && state.holds_card(victim.owner, Card::LastStand)
+    {
+        amount = lowered_to(amount, constants.last_stand_taken);
     }
+    if victim.is_bulked_up() {
+        amount = lowered_to(amount, constants.bulk_up_taken);
+    }
+    // R20.21: any damage ends the quiet time of Field Repairs.
+    let reached = amount > Fx::ZERO;
+    let shielded = amount.min(victim.shield_hp);
+    amount -= shielded;
     let removed = amount.min(victim_hp);
     let hp_left = victim_hp - removed;
     let emptied = hp_left <= Fx::ZERO;
@@ -179,11 +195,16 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
         && kind == UnitKind::Berserker
         && state.unit_has_tech(victim, Tech::Retribution);
     let removed_raw = i64::from(removed.raw());
+    let soaked_raw = removed_raw + i64::from(shielded.raw());
 
     if let Some(unit) = state.unit_mut(blow.victim) {
         unit.hp = hp_left;
-        unit.damage_soaked = unit.damage_soaked.saturating_add(removed_raw);
+        unit.shield_hp -= shielded;
+        unit.damage_soaked = unit.damage_soaked.saturating_add(soaked_raw);
         unit.alive = !died;
+        if reached {
+            unit.unhit_ticks = 0;
+        }
         if removed > Fx::ZERO && blow.credited {
             note_damager(unit, blow.attacker);
         }
@@ -252,6 +273,12 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
 /// values in `i64`: hp x d <= maximum HP x n.
 fn at_or_below(hp: Fx, max_hp: Fx, share: Ratio) -> bool {
     i64::from(hp.raw()) * share.d <= i64::from(max_hp.raw()) * share.n
+}
+
+/// R20.21: whether `hp` is below the `share` of `max_hp`, on raw values in
+/// `i64`: hp x d < maximum HP x n.
+fn below(hp: Fx, max_hp: Fx, share: Ratio) -> bool {
+    i64::from(hp.raw()) * share.d < i64::from(max_hp.raw()) * share.n
 }
 
 /// R21.9, Toxic Skin: `victim` has been struck by `attacker`. If the victim
