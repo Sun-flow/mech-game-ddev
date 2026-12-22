@@ -27,8 +27,8 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{Group, GroupAxis, scroll_into_view};
 use crate::base::pieces::{
     NUMBER, attack_rate, banner_is_alert, banner_text, faded_painter, fill, kind_name, match_entry,
-    match_name, paint_kind_icon, phase_timer, team_swatch, text_width, thousands, warning_sign,
-    whole,
+    match_name, paint_kind_icon, phase_timer, team_swatch, text_width, thousands, timer_alert,
+    timer_alert_shows, warning_sign, whole,
 };
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::{TextEntry, entry, texts};
@@ -261,8 +261,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                     let shown = ui
                         .vertical_centered(|ui| {
                             ui.heading(fill(&HEADING, &[("M", &most)]));
-                            // Section 10.1, "Times" (Q300): its warning for the
-                            // last 10 seconds.
+                            // Section 10.1, "Times" (Q300, A198): its warning for
+                            // the last 15 seconds.
                             // R4.1: no timer when the build timer is No limit.
                             if let Some(left) = ban.timer_left_ms {
                                 phase_timer(ui, u64::from(left), |time| {
@@ -279,6 +279,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                     footer(ui, ban, shown, state, &most, commands);
                 });
         });
+    // Section 10.1, "The timer alert" (UI24): over the cards, painted so
+    // that it takes no pointer; not once the bans are confirmed.
+    let timer = ban.timer_left_ms.map(u64::from);
+    let interface = context.input.settings.interface;
+    let choosing = matches!(ban.stage, BanStage::Choosing);
+    if let Some(left) = timer
+        && timer_alert_shows(timer, interface.timer_alert, choosing)
+    {
+        timer_alert(context.ui, inset, left, interface.reduced_motion);
+    }
 }
 
 /// Section 10.1 (Q194): on Draft/ban and Game over, which have no match top

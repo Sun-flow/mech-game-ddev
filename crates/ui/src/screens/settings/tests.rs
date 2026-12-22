@@ -312,7 +312,9 @@ fn section_10_9_the_pages_hold_their_settings() {
             "Reduced motion",
             "Team patterns",
             "Health bars",
-            "Damage numbers"
+            "Damage numbers",
+            "Pack names",
+            "Timer alert"
         ]
     );
     assert_eq!(names(Page::Network), ["Display name", "Relay address"]);
@@ -914,6 +916,34 @@ fn q148_arrow_keys_move_packs_is_a_switch_on_the_controls_page() {
     assert!(has_text(&harness, "changed"));
 }
 
+/// Sections 10.9 and 12.11 (A198): "Timer alert" is a switch on the
+/// Interface page, on by default, after Damage numbers, with the line "A
+/// large countdown for the last 15 seconds of a timer" under its name. It
+/// is staged until Apply (ST4).
+#[test]
+fn a198_timer_alert_is_a_switch_on_the_interface_page() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Interface));
+    assert!(has_text(&harness, "Timer alert"));
+    assert!(has_text(
+        &harness,
+        "A large countdown for the last 15 seconds of a timer"
+    ));
+    assert!(Settings::default().interface.timer_alert);
+    assert!(staged(&harness).interface.timer_alert);
+    let app = crate::base::access::harness::app_status();
+    assert_eq!(Row::TimerAlert.value_text(&Settings::default(), &app), "On");
+    assert_eq!(Row::TimerAlert.page(), Page::Interface);
+
+    press_on(&mut harness, "Timer alert", Key::ArrowRight);
+    assert!(!staged(&harness).interface.timer_alert);
+    assert!(has_text(&harness, "changed"));
+    click(&mut harness, "Apply");
+    let mut expected = Settings::default();
+    expected.interface.timer_alert = false;
+    assert_eq!(applied(&harness), [expected]);
+}
+
 /// Section 12.10, "Fixed keys and buttons", after Q136 and Q148: there is
 /// no placement ghost, so the list names none, nor a button that cancels a
 /// placement (A123: the right button drags the camera); the arrow keys pan the camera on the field unless the
@@ -1051,7 +1081,7 @@ fn section_10_9_a_step_changes_its_own_row_alone() {
             assert_eq!(round, start, "{row:?}");
         }
     }
-    assert_eq!(stepped_rows, 17);
+    assert_eq!(stepped_rows, 19);
 }
 
 /// "Exclusive mode unavailable (Wayland): the option is not offered, and a
@@ -1224,6 +1254,26 @@ fn section_10_9_the_network_page_stages_its_text() {
     relay.type_text("https://relay.example");
     harness.run_ok();
     assert_eq!(staged(&harness).network.relay, "https://relay.example");
+}
+
+/// Sections 10.9 and 12.11 (A196; Q430): the Interface page has the setting
+/// "Pack names", on by default, with its line under the name; a switch
+/// like the others, changed by keyboard and staged until Apply.
+#[test]
+fn a196_pack_names_is_a_switch_on_the_interface_page() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Interface));
+    assert!(has_text(&harness, "Pack names"));
+    assert!(has_text(
+        &harness,
+        "On the Build screen, write each pack's name above it"
+    ));
+    assert!(Settings::default().interface.pack_names);
+    assert!(staged(&harness).interface.pack_names);
+
+    press_on(&mut harness, "Pack names", Key::ArrowRight);
+    assert!(!staged(&harness).interface.pack_names);
+    assert!(has_text(&harness, "changed"));
 }
 
 /// The Logging page: "Open data folder", and the log folder as "default" or

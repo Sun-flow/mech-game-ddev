@@ -165,10 +165,14 @@ fn damage_rows() -> Vec<DamageRow> {
                 PackDamage {
                     pack: PackId(1),
                     damage_dealt: 900,
+                    damage_soaked: 0,
+                    kills: 0,
                 },
                 PackDamage {
                     pack: PackId(9),
                     damage_dealt: 300,
+                    damage_soaked: 0,
+                    kills: 0,
                 },
             ],
         },
@@ -178,6 +182,8 @@ fn damage_rows() -> Vec<DamageRow> {
             packs: vec![PackDamage {
                 pack: PackId(0x0100_0001),
                 damage_dealt: 450,
+                damage_soaked: 0,
+                kills: 0,
             }],
         },
     ]
@@ -411,6 +417,11 @@ fn r8_25_the_draft_edits() {
             tech: Tech::RangeBoost,
         },
         DraftEdit::BuyLevel { pack: PackId(1) },
+        DraftEdit::SellTech {
+            kind: UnitKind::Striker,
+            tech: Tech::RangeBoost,
+        },
+        DraftEdit::TakeBackLevel { pack: PackId(1) },
         DraftEdit::Undo,
     ];
     for edit in &edits {
@@ -421,10 +432,12 @@ fn r8_25_the_draft_edits() {
             | DraftEdit::Sell { .. }
             | DraftEdit::BuyTech { .. }
             | DraftEdit::BuyLevel { .. }
+            | DraftEdit::SellTech { .. }
+            | DraftEdit::TakeBackLevel { .. }
             | DraftEdit::Undo => {}
         }
     }
-    assert_eq!(edits.len(), 7);
+    assert_eq!(edits.len(), 9);
 }
 
 /// Section 10.5: each reason the Build screen shows for a refused edit has a
@@ -469,6 +482,12 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             "no pack of an earlier round",
         ),
         (EditRefusal::KindBanned, "absent from the shop (R8.29)"),
+        // R8.25: nothing is said; a right click or `build.sell` on a tile or
+        // Level up with no purchase of this build phase does nothing.
+        (
+            EditRefusal::NothingToSell,
+            "no tech or level of this build phase to sell",
+        ),
         (EditRefusal::NothingToUndo, "Undo with no step left"),
         (EditRefusal::NoOwnPack, "no own pack of this round is named"),
     ];
@@ -485,11 +504,12 @@ fn section_10_5_every_reason_for_a_refused_edit_has_a_value() {
             | EditRefusal::Placement(_)
             | EditRefusal::Tech(TechFault::NotForKind | TechFault::AlreadyOwned)
             | EditRefusal::Level(LevelFault::NotEnoughXp | LevelFault::NoSuchPack)
+            | EditRefusal::NothingToSell
             | EditRefusal::NothingToUndo
             | EditRefusal::NoOwnPack => {}
         }
     }
-    assert_eq!(reasons.len(), 13);
+    assert_eq!(reasons.len(), 14);
 }
 
 /// Sections 10.3, 10.4 and 10.10 and R7.21: the reasons outside the draft.
@@ -712,6 +732,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
         points: None,
         confirmation: Confirmation::ComputedLocally,
         damage: Some(&rows),
+        spent: &[],
         clock: ResultClock::Running { left_ms: 4_000 },
     });
     let over = PhaseView::GameOver(GameOverView {
@@ -940,6 +961,7 @@ fn section_10_7_the_damage_of_a_round_by_kind_owner_and_pack() {
         points: None,
         confirmation,
         damage,
+        spent: &[],
         clock: ResultClock::NotStarted,
     };
     assert!(screen(Confirmation::Verified, Some(&rows)).damage.is_some());
@@ -958,6 +980,7 @@ fn section_10_8_the_match_statistics_by_round() {
         slot: Slot(slot),
         army_value,
         tech_gold,
+        level_gold: 0,
     };
     let statistics = [
         RoundStatistics {
@@ -1225,6 +1248,9 @@ fn the_draft_plan_works_on_sim_values() {
     let _check: fn(&MatchState, Slot, &RoundPlan, &DraftEdit) -> Result<(), EditRefusal> =
         session::draft::check_edit;
     let _gold: fn(&MatchState, Slot, &RoundPlan) -> u32 = session::draft::gold_left;
+    // R8.25: what the sale of a tech or a level taken back would give back.
+    let _back: fn(&MatchState, Slot, &RoundPlan, &DraftEdit) -> Option<u32> =
+        session::draft::gold_back;
     // Section 10.5, "Cannot buy": the reason a faded shop item gives, the
     // room in the deploy zone included.
     let _can_buy: fn(&MatchState, Slot, &RoundPlan, UnitKind) -> Result<(), EditRefusal> =

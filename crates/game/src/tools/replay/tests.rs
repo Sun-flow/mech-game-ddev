@@ -15,6 +15,7 @@ use super::{Answer, RESULT_MS, Replay, read_match_file};
 use crate::random::test_support::Seeded;
 
 mod leavers;
+mod spending;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 

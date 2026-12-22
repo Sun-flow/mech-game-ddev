@@ -18,14 +18,19 @@ mod toolbar;
 // The Units guide (section 10.15) shows a kind's stats as lines with
 // their names, and its techs in this screen's words.
 pub(crate) use info_box::stats;
+// Its group "What the stats mean" lists the texts of the stats' cards
+// (R18.9).
+pub(crate) use info_box::stat_meanings;
 pub(crate) use texts::tech_effect;
 pub(crate) use texts::tech_name;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_stat_cards;
 
 use egui::{Rect, UiBuilder};
-use session::draft::{can_buy, check_edit, gold_left};
+use session::draft::{can_buy, check_edit, gold_back, gold_left};
 use session::match_flow::half_turned;
 use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, own_pair};
 use session::{Command, DraftEdit, EditRefusal};
@@ -39,7 +44,9 @@ use sim::{
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{NUMBER, fill, key_label, pack_name, standings};
+use crate::base::pieces::{
+    NUMBER, fill, key_label, pack_name, standings, timer_alert, timer_alert_shows,
+};
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
 use crate::frame::{UiOutput, WorldOverlay};
@@ -77,6 +84,10 @@ pub struct State {
     /// the box shows the new totals without a level's gains until it has
     /// left Level up and come back (A171).
     gains_hidden: bool,
+    /// The tile or Level up of the info box that had the keyboard focus
+    /// when the box was last shown, and the sale `build.sell` makes there
+    /// in place of the selected packs' (section 10.5; A195).
+    sale_focus: Option<(egui::Id, info_box::Asked)>,
     /// How many edits of the plan were sent this frame. Every edit asked
     /// for is sent, in order (section 10.5; Q133); only the first of a
     /// frame meets the plan this frame's view shows, so only it is held
@@ -124,10 +135,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let now_ms = context.input.now_ms;
     state.begin_frame(&build, now_ms);
 
+    // `build.sell` is the info box's while a tile or Level up of it still
+    // has the keyboard focus (section 10.5; A195).
+    let focused = focus::focused(&ctx);
+    state.sale_focus = state.sale_focus.filter(|&(id, _)| focused == Some(id));
     let shift = ctx.input(|input| input.modifiers.shift);
     for &action in context.input.actions {
         state.act(action, &build, context.out, shift);
     }
+    // The box says anew which of its controls has the focus, if it shows.
+    state.sale_focus = None;
     state.take_escape(&ctx);
 
     let full = context.ui.max_rect();
@@ -155,8 +172,19 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let keys = field::Keys {
         focused: field_focused,
         arrows_move_packs: settings.controls.arrows_move_packs,
+        pack_names: settings.interface.pack_names,
     };
     let shown = field::show(&mut field_ui, state, &build, projection, keys, out);
+    // Section 10.1, "The timer alert" (UI24): over the field and its marks
+    // and under the info box, painted so that it takes no pointer; not
+    // once the plan is locked in.
+    let timer = build.phase.timer_left_ms.map(u64::from);
+    if let Some(left) = timer
+        && timer_alert_shows(timer, settings.interface.timer_alert, build.planning())
+    {
+        let reduced = settings.interface.reduced_motion;
+        timer_alert(&field_ui, regions.field, left, reduced);
+    }
 
     // The info box floats over the arena's lower right corner, drawn after
     // the field so that it is on top and the pointer over it is its own,
@@ -173,6 +201,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 state.buy_tech(&build, out, kind, tech, now_ms);
             }
             Some(info_box::Asked::Level(pack)) => state.buy_level(&build, out, pack, now_ms),
+            Some(sale) => state.sell_bought(&build, out, sale),
             None => {}
         }
     }
@@ -186,7 +215,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         now_ms,
     );
     if let Some(press) = press {
-        state.press(press, &build, out);
+        state.press(press, &build, out, now_ms);
     }
 
     // The pointer over the info box is the box's, not the pack's beneath
@@ -324,9 +353,9 @@ impl<'v> Build<'v> {
         self.phase.plan
     }
 
-    /// Whether the draft plan can still be edited: every control that
-    /// changes the plan is disabled otherwise, while selecting packs and
-    /// reading the panel still work (section 10.5, "Locked in"; Q130).
+    /// Whether the draft plan can still be edited. Otherwise nothing leaves
+    /// the screen, and no edit can be made: a control that edits is faded
+    /// and says "Locked in" (section 10.5, "Locked in"; Q130, A192).
     fn planning(&self) -> bool {
         self.phase.stage == BuildStage::Planning
     }
@@ -343,15 +372,15 @@ impl<'v> Build<'v> {
         after_levels(pack.kind, pack.level, pack.xp, UnitId(pack.id.0), bought)
     }
 
-    /// Section 10.5 (A188): what the label of `pack` on the field carries
-    /// after its name and round.
+    /// Section 10.5 (A188): what the level line of the label of `pack` on
+    /// the field carries after its name. The arrow shows while planning
+    /// and after Lock in alike (A192).
     fn level_mark(&self, pack: &FieldPack) -> LevelMark {
         let (level, xp) = self.level_and_xp(pack);
         LevelMark {
             level,
             can_level: pack.owner == self.slot()
                 && !pack.this_round
-                && self.planning()
                 && xp >= level_threshold(pack.kind, level),
         }
     }
@@ -401,6 +430,12 @@ impl<'v> Build<'v> {
     /// Whether a pack of `kind` can be bought now, and why not.
     fn can_buy(&self, kind: UnitKind) -> Result<(), EditRefusal> {
         can_buy(self.state(), self.slot(), self.plan(), kind)
+    }
+
+    /// The gold `edit` would give back now, if it would be accepted: what
+    /// the sale of a tech or a level taken back returns (R8.25).
+    fn gold_back(&self, edit: &DraftEdit) -> Option<u32> {
+        gold_back(self.state(), self.slot(), self.plan(), edit)
     }
 
     /// The player's gold after the plan (R8.22, step 5).
@@ -596,6 +631,16 @@ impl State {
         Ok(())
     }
 
+    /// Says "Locked in" in place of the hint line for 5 seconds: a control
+    /// that edits was tried once the plan was locked in (section 10.5,
+    /// "Locked in"; A192).
+    fn say_locked(&mut self, now_ms: u64) {
+        self.notice = Some(Notice {
+            words: text(&texts::LOCKED_IN).to_string(),
+            since_ms: now_ms,
+        });
+    }
+
     /// Says why something cannot be bought, in place of the hint line, for
     /// 5 seconds or until the next edit (section 10.5, "Cannot buy"; Q129).
     fn say(&mut self, refusal: EditRefusal, packs_most: u32, now_ms: u64) {
@@ -607,24 +652,36 @@ impl State {
         }
     }
 
-    /// One rebindable action of section 12.10.
+    /// One rebindable action of section 12.10. After Lock in the pack
+    /// stepping and the grid stay active, and the actions that edit do
+    /// nothing and show nothing (A192).
     fn act(&mut self, action: Action, build: &Build<'_>, out: &mut UiOutput, shift: bool) {
         match action {
             Action::BuildNextPack => self.step_selection(build, true, shift),
             Action::BuildPreviousPack => self.step_selection(build, false, shift),
+            Action::BuildToggleGrid => self.grid = !self.grid,
             _ if !build.planning() => {}
             Action::BuildRotate => self.rotate(build, out),
-            Action::BuildSell => self.sell(build, out),
+            Action::BuildSell => match self.sale_focus {
+                Some((_, sale)) => self.sell_bought(build, out, sale),
+                None => self.sell(build, out),
+            },
             Action::BuildUndo => self.undo(build, out),
-            Action::BuildToggleGrid => self.grid = !self.grid,
             Action::BuildLockIn => self.lock_in(out),
             _ => {}
         }
     }
 
-    /// A button of the toolbar.
-    fn press(&mut self, press: Press, build: &Build<'_>, out: &mut UiOutput) {
+    /// A button of the toolbar. After Lock in Grid still works, and Undo,
+    /// Rotate and Sell change nothing and say "Locked in" (section 10.5,
+    /// "Locked in"; A192).
+    fn press(&mut self, press: Press, build: &Build<'_>, out: &mut UiOutput, now_ms: u64) {
         if !build.planning() {
+            match press {
+                Press::Grid => self.grid = !self.grid,
+                Press::Undo | Press::Rotate | Press::Sell => self.say_locked(now_ms),
+                Press::LockIn => {}
+            }
             return;
         }
         match press {
@@ -650,6 +707,20 @@ impl State {
         let packs = build.movable(&self.selection);
         if !packs.is_empty() {
             self.edit(out, build, DraftEdit::Sell { packs }).ok();
+        }
+    }
+
+    /// A right click on a tile or on Level up of the info box, or
+    /// `build.sell` with one of them focused: the tech's last level bought
+    /// this build phase is sold, or the pack's last level bought in it
+    /// taken back (R8.25; A195, Q428). With nothing there to sell, and once
+    /// locked in, nothing happens, and nothing is said.
+    fn sell_bought(&mut self, build: &Build<'_>, out: &mut UiOutput, sale: info_box::Asked) {
+        if !build.planning() {
+            return;
+        }
+        if let Some(edit) = sale.sale() {
+            self.edit(out, build, edit).ok();
         }
     }
 
@@ -684,6 +755,9 @@ impl State {
             (None, false) => count - 1,
         };
         let id = build.packs[next].id;
+        // The box will show another pack: `build.sell` asked for in this
+        // frame is not the old box's tile's.
+        self.sale_focus = None;
         if extend {
             self.selection.retain(|&selected| selected != id);
             self.selection.push(id);
@@ -718,6 +792,7 @@ impl State {
     /// bought buys nothing and says why (section 10.5, "Cannot buy"; Q129).
     fn buy(&mut self, build: &Build<'_>, out: &mut UiOutput, kind: UnitKind, now_ms: u64) {
         if !build.planning() {
+            self.say_locked(now_ms);
             return;
         }
         if let Err(refusal) = build.can_buy(kind) {
@@ -745,6 +820,7 @@ impl State {
     /// gold" (section 10.5, "Cannot buy").
     fn buy_level(&mut self, build: &Build<'_>, out: &mut UiOutput, pack: PackId, now_ms: u64) {
         if !build.planning() {
+            self.say_locked(now_ms);
             return;
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::BuyLevel { pack }) {
@@ -766,6 +842,7 @@ impl State {
         now_ms: u64,
     ) {
         if !build.planning() {
+            self.say_locked(now_ms);
             return;
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::BuyTech { kind, tech }) {
@@ -778,19 +855,19 @@ impl State {
 // Words.
 // ---------------------------------------------------------------------------
 
-/// What a pack's label on the field carries after its name and round
-/// (section 10.5, A188).
+/// What the level line of a pack's label on the field carries after its
+/// name (section 10.5; A188, A196).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct LevelMark {
     /// The pack's level, an own pack's with the levels bought this round.
     level: u32,
     /// Whether the label ends in the level-up arrow: an own pack of an
-    /// earlier round that can level (R17.10), while the player plans.
+    /// earlier round that can level (R17.10).
     can_level: bool,
 }
 
 impl LevelMark {
-    /// How many diamonds follow the name and round: one for each level
+    /// How many diamonds follow the name: one for each level
     /// from level 2 to level 5, and none at level 1 or from level 6, where
     /// the label says "Lv N" instead.
     fn diamonds(self) -> usize {
@@ -802,26 +879,23 @@ impl LevelMark {
     }
 }
 
-/// The words of a pack's label on the field: "Strikers · R2", and from
-/// level 6, where no diamonds are drawn, "Strikers · R2 · Lv 6" (A188).
-fn field_label(kind: UnitKind, round: u32, level: u32) -> String {
-    let label = pack_label(kind, round);
-    if level > info_box::MOST_DIAMONDS {
-        put(
+/// The words of the level line of a pack's label on the field (section
+/// 10.5; A188, A196): the pack's name where it shows (`named`), as
+/// "Strikers", and from level 6, where no diamonds are drawn, "Strikers ·
+/// Lv 6", or "Lv 6" without the name. The round a pack was bought is not
+/// written. Empty where the line has no words.
+fn field_label(kind: UnitKind, level: u32, named: bool) -> String {
+    let lettered = level > info_box::MOST_DIAMONDS;
+    let level = level.to_string();
+    match (named, lettered) {
+        (true, true) => put(
             text(&texts::PACK_LABEL_LEVEL),
-            &[("LABEL", &label), ("LEVEL", &level.to_string())],
-        )
-    } else {
-        label
+            &[("LABEL", pack_name(kind)), ("LEVEL", &level)],
+        ),
+        (true, false) => pack_name(kind).to_string(),
+        (false, true) => put(text(&texts::PACK_LEVEL), &[("LEVEL", &level)]),
+        (false, false) => String::new(),
     }
-}
-
-/// The label above a pack's box: "Strikers · R2" (A99).
-fn pack_label(kind: UnitKind, round: u32) -> String {
-    put(
-        text(&texts::PACK_LABEL),
-        &[("NAME", pack_name(kind)), ("N", &round.to_string())],
-    )
 }
 
 /// `template` with each placeholder replaced by its value, scanning it once

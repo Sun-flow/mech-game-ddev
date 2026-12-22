@@ -13,8 +13,8 @@
 
 use egui::accesskit::Role;
 use egui::{
-    Align2, EventFilter, Id, Key, Modifiers, Order, Pos2, Rect, Response, RichText, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, Vec2, WidgetInfo,
+    Align, Align2, EventFilter, Id, Key, Layout, Modifiers, Order, Pos2, Rect, Response, RichText,
+    Sense, Stroke, StrokeKind, TextStyle, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use protocol::event::PairingBoard;
 use session::Command;
@@ -28,8 +28,8 @@ use super::battle::{report_arena, shown_round_board, sync_words, top_bar, unit_c
 use crate::base::context::{ScreenContext, text};
 use crate::base::pieces::{
     BOARD, BoardTabs, Looks, NAME, NUMBER, TIME, alert_words, clock, fill, kind_name, match_entry,
-    match_name, paint_entry_swatch, paint_kind_icon, player_swatch, raw_sum, small_muted,
-    standings, thousands, warning_sign,
+    match_name, paint_entry_swatch, paint_kind_icon, player_swatch, small_muted, standings,
+    thousands, warning_sign,
 };
 use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
 use crate::base::text::{TextEntry, entry, texts};
@@ -38,16 +38,28 @@ use crate::base::theme::{
     choice_outline, colour, font, outline_stroke, panel_frame,
 };
 
+pub(crate) mod measure;
 #[cfg(test)]
 mod tests;
 
+use measure::{Measure, MeasureSwitch, ranked};
+
 /// What the screen keeps from one frame to the next: where focus is in
-/// the damage chart, and whether Continue was pressed.
+/// the damage chart, the chosen measure, and whether Continue was pressed.
 #[derive(Debug, Default)]
 pub struct State {
     /// The row and segment of the damage chart that the keys are on, and
     /// its first row shown.
     chart: ChartCursor,
+    /// The measure switch above the damage chart (R18.14): "It starts on
+    /// "Dealt" each time the screen opens, and the choice is not kept." In
+    /// a round robin the one choice holds for every board's chart (P59.3).
+    measure: MeasureSwitch,
+    /// The round and attempt whose result the switch's choice belongs to:
+    /// the screen has opened anew when it shows another, or when the router
+    /// says so ([`State::opens`]). A menu closing over the screen is not an
+    /// opening, so `ScreenContext::opened` is not what resets the switch.
+    measure_for: Option<(u32, u8)>,
     /// The round and attempt Continue was pressed for: it is not sent twice.
     continued: Option<(u32, u8)>,
     /// Whether Continue could be pressed in the last frame: focus goes to it
@@ -57,6 +69,17 @@ pub struct State {
     /// A round robin's board tabs, which stay in the top bar (section
     /// 16.8).
     tabs: BoardTabs,
+}
+
+impl State {
+    /// The router shows the Result screen after another of the session's
+    /// screens: the next result shown is a new opening, also when it has
+    /// the round and attempt of the last one shown (another match's, or
+    /// the same replay watched again), so the measure switch starts on
+    /// "Dealt" (R18.14).
+    pub(crate) fn opens(&mut self) {
+        self.measure_for = None;
+    }
 }
 
 /// Where the keys are in the damage chart (UI10).
@@ -168,8 +191,38 @@ texts! {
         "The other player disconnected. This round does not count.",
     );
 
-    /// Section 10.7: the chart's heading, also its name as a stop.
-    pub(crate) const DAMAGE: TextEntry = entry("round_result.damage", "Damage this round");
+    /// Section 10.7, "Spent this round" (R18.13): under each player's line.
+    pub(crate) const SPENT: TextEntry = entry(
+        "round_result.spent",
+        "Spent: units UNITS · techs TECHS · levels LEVELS",
+    );
+
+    /// Section 10.7, the measure switch (R18.14): its three choices, in
+    /// order. Game over's switch shows the same (section 10.8).
+    pub(crate) const MEASURES: [TextEntry; 3] = [
+        entry("round_result.measure.dealt", "Dealt"),
+        entry("round_result.measure.soaked", "Soaked"),
+        entry("round_result.measure.kills", "Kills"),
+    ];
+
+    /// Section 10.7: the chart's heading, which names the measure (P59.1),
+    /// in the switch's order.
+    pub(crate) const MEASURE_HEADINGS: [TextEntry; 3] = [
+        entry("round_result.heading.dealt", "Damage dealt"),
+        entry("round_result.heading.soaked", "Damage soaked"),
+        entry("round_result.heading.kills", "Kills"),
+    ];
+
+    /// Section 10.7: after the chart's heading, in small muted text (P59.1).
+    pub(crate) const THIS_ROUND: TextEntry = entry("round_result.this_round", "this round");
+
+    /// Section 10.7: the chart's name as a stop, its heading with "this
+    /// round", in the switch's order.
+    pub(crate) const CHART_NAMES: [TextEntry; 3] = [
+        entry("round_result.chart.dealt", "Damage dealt this round"),
+        entry("round_result.chart.soaked", "Damage soaked this round"),
+        entry("round_result.chart.kills", "Kills this round"),
+    ];
 
     /// Section 10.7, UI10: a hovered or focused segment.
     pub(crate) const PACK_DAMAGE: TextEntry = entry("round_result.pack_damage", "Pack K: N");
@@ -491,25 +544,55 @@ pub(crate) fn status_sentences(
     }
 }
 
+/// Section 10.7, "Spent this round" (R18.13): the line under the line of
+/// the player in `slot`: "Spent: units N · techs N · levels N". `None` for
+/// a player who made no plan in the round: one who was out when the battle
+/// started (P59.2).
+pub(crate) fn spent_words(result: &ResultView<'_>, slot: Slot) -> Option<String> {
+    let spent = result.spent.iter().find(|spent| spent.slot == slot)?;
+    let gold = |gold: u32| thousands(i64::from(gold));
+    Some(fill(
+        &SPENT,
+        &[
+            ("UNITS", &gold(spent.units)),
+            ("TECHS", &gold(spent.techs)),
+            ("LEVELS", &gold(spent.levels)),
+        ],
+    ))
+}
+
+/// Section 10.7 (P59.1): the chart's heading for a measure: "Damage dealt",
+/// "Damage soaked" or "Kills".
+pub(crate) fn chart_heading(measure: Measure) -> &'static str {
+    text(&MEASURE_HEADINGS[measure.index()])
+}
+
+/// The chart's name as a stop: "Damage dealt this round", "Damage soaked
+/// this round" or "Kills this round".
+pub(crate) fn chart_name(measure: Measure) -> &'static str {
+    text(&CHART_NAMES[measure.index()])
+}
+
 /// Section 10.7, UI10: the words of one segment, "Pack k: N", k counted from
-/// 1 in purchase order.
-pub(crate) fn pack_words(row: &DamageRow, segment: usize) -> Option<String> {
+/// 1 in purchase order, N the pack's value of the measure.
+pub(crate) fn pack_words(row: &DamageRow, segment: usize, measure: Measure) -> Option<String> {
     let part = row.packs.get(segment)?;
     Some(fill(
         &PACK_DAMAGE,
         &[
             ("K", &(segment + 1).to_string()),
-            (NUMBER, &raw_sum(part.damage_dealt)),
+            (NUMBER, &measure.words(measure.of_pack(part))),
         ],
     ))
 }
 
 /// Section 10.7, UI10: the segments of a bar `length` points long, one per
-/// pack in purchase order, each as long as its pack's share, with a gap of
-/// 2 points between two segments. Returns each segment's start and length.
-pub(crate) fn segments(row: &DamageRow, length: f32) -> Vec<(f32, f32)> {
+/// pack in purchase order, each as long as its pack's share of the measure,
+/// with a gap of 2 points between two segments. Returns each segment's
+/// start and length.
+pub(crate) fn segments(row: &DamageRow, length: f32, measure: Measure) -> Vec<(f32, f32)> {
     let count = row.packs.len();
-    let total = row.total();
+    let total = measure.of_row(row);
     let gaps = CHART_SEGMENT_GAP_POINTS * count.saturating_sub(1) as f32;
     let room = (length - gaps).max(0.0);
     let mut start = 0.0;
@@ -517,7 +600,7 @@ pub(crate) fn segments(row: &DamageRow, length: f32) -> Vec<(f32, f32)> {
         .iter()
         .map(|part| {
             let share = if total > 0 {
-                part.damage_dealt.max(0) as f32 / total as f32
+                measure.of_pack(part).max(0) as f32 / total as f32
             } else {
                 0.0
             };
@@ -529,13 +612,17 @@ pub(crate) fn segments(row: &DamageRow, length: f32) -> Vec<(f32, f32)> {
 }
 
 /// Section 10.7, UI10: the length of each row's bar as a fraction of the
-/// longest, which belongs to the highest row.
-pub(crate) fn bar_fractions(rows: &[DamageRow]) -> Vec<f32> {
-    let longest = rows.iter().map(DamageRow::total).max().unwrap_or(0);
+/// longest, which belongs to the highest row by the measure.
+pub(crate) fn bar_fractions(rows: &[DamageRow], measure: Measure) -> Vec<f32> {
+    let longest = rows
+        .iter()
+        .map(|row| measure.of_row(row))
+        .max()
+        .unwrap_or(0);
     rows.iter()
         .map(|row| {
             if longest > 0 {
-                row.total().max(0) as f32 / longest as f32
+                measure.of_row(row).max(0) as f32 / longest as f32
             } else {
                 0.0
             }
@@ -627,7 +714,14 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     unit_counts(context, board.battle, arena, board.pair);
     let list = standings(context, arena, false);
 
+    // Section 10.7 (R18.14): the switch "starts on "Dealt" each time the
+    // screen opens": for each round's and each attempt's result, not when
+    // a menu closes over the screen.
     let key = (result.round, result.attempt);
+    if state.measure_for != Some(key) {
+        state.measure = MeasureSwitch::default();
+        state.measure_for = Some(key);
+    }
     let can_continue =
         matches!(result.clock, ResultClock::Running { .. }) && state.continued != Some(key);
     let focus_continue = can_continue
@@ -685,10 +779,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                                 result,
                                 (&pair, &board),
                                 content_height,
-                                &mut state.chart,
+                                (&mut state.chart, &mut state.measure),
                             ),
                             None => {
-                                contents(ui, parts, result, content_height, &mut state.chart);
+                                contents(
+                                    ui,
+                                    parts,
+                                    result,
+                                    content_height,
+                                    (&mut state.chart, &mut state.measure),
+                                );
                             }
                         });
                     ui.add_space(ITEM_SPACING_POINTS);
@@ -740,14 +840,18 @@ fn headline_row(
     });
 }
 
+/// The damage chart's state: where its keys are, and its measure switch.
+type Chart<'s> = (&'s mut ChartCursor, &'s mut MeasureSwitch);
+
 /// The panel's contents above Continue: the title, the headline, each
-/// player's line, the status line and the damage chart.
+/// player's line with what the player spent under it, the status line and
+/// the damage chart with its measure switch.
 fn contents(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
     result: &ResultView<'_>,
     room: f32,
-    cursor: &mut ChartCursor,
+    chart: Chart<'_>,
 ) {
     ui.heading(fill(&TITLE, &[(NUMBER, &result.round.to_string())]));
     let (words, winner) = headline(parts.in_match, result);
@@ -766,13 +870,30 @@ fn contents(
         return;
     };
     ui.add_space(ITEM_SPACING_POINTS);
-    headed_chart(ui, parts, rows, room, 3.0, cursor);
+    headed_chart(ui, parts, rows, room, 3.5, chart);
+}
+
+/// A line of small muted words in the first column of a grid that does not
+/// widen the column: the words run on under the columns beside it, up to
+/// `right`, and are cut short with an ellipsis where they do not fit.
+fn under_row(ui: &mut Ui, words: String, right: f32) {
+    let height = ui.text_style_height(&TextStyle::Small);
+    let (cell, _) = ui.allocate_exact_size(Vec2::new(0.0, height), Sense::hover());
+    let room = Rect::from_min_max(cell.min, Pos2::new(right.max(cell.left()), cell.bottom()));
+    let mut wide = ui.new_child(
+        UiBuilder::new()
+            .max_rect(room)
+            .layout(Layout::left_to_right(Align::Center)),
+    );
+    wide.add(egui::Label::new(small_muted(words)).truncate());
 }
 
 /// Sections 10.7 and 16.8: each player's line under the headings "Before",
-/// "Change" and "After"; a free-for-all's lines are of points, and their
-/// middle heading is "Gained".
+/// "Change" and "After", and under each line what the player spent in the
+/// round (R18.13); a free-for-all's lines are of points, and their middle
+/// heading is "Gained".
 fn lines_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
+    let right = ui.max_rect().right();
     let (id, change) = if result.scores_points() {
         ("round_result_points", &GAINED)
     } else {
@@ -801,6 +922,10 @@ fn lines_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
                 ui.end_row();
                 if !line.under.is_empty() {
                     ui.label(small_muted(line.under));
+                    ui.end_row();
+                }
+                if let Some(words) = spent_words(result, line.slot) {
+                    under_row(ui, words, right);
                     ui.end_row();
                 }
             }
@@ -852,7 +977,7 @@ fn round_robin_contents(
     result: &ResultView<'_>,
     board: (&PairingBoard, &RoundBoard<'_>),
     room: f32,
-    cursor: &mut ChartCursor,
+    chart: Chart<'_>,
 ) {
     ui.heading(fill(&TITLE, &[(NUMBER, &result.round.to_string())]));
     status_lines(ui, parts, result);
@@ -874,16 +999,18 @@ fn round_robin_contents(
                 column(ui);
             });
             ui.add_space(gap);
-            ui.vertical(|ui| board_chart(ui, parts, result, board, room, cursor));
+            ui.vertical(|ui| board_chart(ui, parts, result, board, room, chart));
         });
     } else {
         column(ui);
-        board_chart(ui, parts, result, board, room, cursor);
+        board_chart(ui, parts, result, board, room, chart);
     }
 }
 
 /// Section 16.8: one board's block: "Board b", its headline, and its two
-/// players' lines; the own board's marked "yours" with a heavier frame.
+/// players' lines, each with what the player spent in the round under it
+/// (R18.13; a copy has none, P59.2); the own board's marked "yours" with a
+/// heavier frame.
 fn board_block(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
@@ -910,6 +1037,7 @@ fn board_block(
             let (words, winner) = headline_of(parts.in_match, Some(pair), &over);
             headline_row(ui, parts, winner, words);
             let changes = over.standing_changes();
+            let right = ui.max_rect().right();
             egui::Grid::new(("round_result_board", pair.board))
                 .num_columns(4)
                 .spacing(egui::vec2(ITEM_SPACING_POINTS * 2.0, 2.0))
@@ -934,6 +1062,13 @@ fn board_block(
                             }
                         }
                         ui.end_row();
+                        let spent = Some(slot)
+                            .filter(|slot| !pair.has_copy_of(*slot))
+                            .and_then(|slot| spent_words(&over, slot));
+                        if let Some(words) = spent {
+                            under_row(ui, words, right);
+                            ui.end_row();
+                        }
                     }
                 });
         });
@@ -947,12 +1082,12 @@ fn board_chart(
     result: &ResultView<'_>,
     (pair, board): (&PairingBoard, &RoundBoard<'_>),
     room: f32,
-    cursor: &mut ChartCursor,
+    chart: Chart<'_>,
 ) {
     let Some(rows) = chart_rows(result.confirmation, board.damage) else {
         return;
     };
-    headed_chart(ui, parts, rows, room, 4.0, cursor);
+    headed_chart(ui, parts, rows, room, 4.5, chart);
     ui.label(small_muted(fill(
         &CHART_BOARD,
         &[(NUMBER, &pair.board.to_string())],
@@ -971,25 +1106,40 @@ fn chart_rows(confirmation: Confirmation, damage: Option<&[DamageRow]>) -> Optio
     damage.filter(|rows| counted_or_checking(confirmation) && !rows.is_empty())
 }
 
-/// "Damage this round" over the chart of `rows`: as many rows as fit in
-/// `room` points once `around` rows' height is left for what stands with
-/// the chart, at least one and at most the scale's count (UI10). The
-/// round's chart and a round robin's (section 16.8).
+/// "Damage this round": the heading that names the measure, "Damage
+/// dealt", "Damage soaked" or "Kills", "followed by "this round" in small
+/// muted text" (P59.1), with the measure switch beside it (R18.14), over
+/// the chart of `rows` ranked by the measure: as many rows as fit in `room`
+/// points once `around` rows' height is left for what stands with the
+/// chart, at least one and at most the scale's count (UI10). The round's
+/// chart and a round robin's (section 16.8).
 fn headed_chart(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
     rows: &[DamageRow],
     room: f32,
     around: f32,
-    cursor: &mut ChartCursor,
+    (cursor, switch): Chart<'_>,
 ) {
-    ui.label(RichText::new(text(&DAMAGE)).strong());
+    let before = switch.chosen();
+    let mut measure = before;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(chart_heading(before)).strong());
+        ui.label(small_muted(text(&THIS_ROUND)));
+        ui.add_space(ITEM_SPACING_POINTS);
+        measure = switch.show(ui);
+    });
+    // The rows change places with the measure: the keys start at the top.
+    if measure != before {
+        *cursor = ChartCursor::default();
+    }
+    let rows = ranked(rows, measure);
     let fits = ((room - around * CHART_ROW_POINTS) / CHART_ROW_POINTS).floor();
     let shown = rows
         .len()
         .min(DAMAGE_CHART_ROWS_SHOWN)
         .min(fits.max(1.0) as usize);
-    damage_chart(ui, parts, rows, shown, cursor);
+    damage_chart(ui, parts, &rows, shown, cursor, measure);
 }
 
 /// Continue with the countdown, or "Waiting for the host...". Returns
@@ -1015,22 +1165,23 @@ fn footer_row(ui: &mut Ui, clock_now: ResultClock, enabled: bool, focus: bool) -
 }
 
 /// Section 10.7, UI10: the damage chart, one stop. One row per kind each
-/// player fielded, as ranked by the session; a row holds the owner's
-/// swatch, the kind's shape and name, a bar divided by pack, and the number.
-/// Up and Down move between rows, Left and Right between a row's segments;
-/// the list shows `shown` rows and scrolls. The hovered or focused segment
-/// reads "Pack k: N" under the chart.
+/// player fielded, as ranked by `measure`; a row holds the owner's swatch,
+/// the kind's shape and name, a bar divided by pack, and the number, all of
+/// the measure. Up and Down move between rows, Left and Right between a
+/// row's segments; the list shows `shown` rows and scrolls. The hovered or
+/// focused segment reads "Pack k: N" under the chart.
 fn damage_chart(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
     rows: &[DamageRow],
     shown: usize,
     cursor: &mut ChartCursor,
+    measure: Measure,
 ) -> Response {
     let width = ui.available_width();
     let height = CHART_ROW_POINTS * shown as f32;
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, text(&DAMAGE)));
+    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, chart_name(measure)));
     crate::base::focus::scroll_into_view(&response);
     cursor.row = cursor.row.min(rows.len().saturating_sub(1));
     if response.has_focus() {
@@ -1041,7 +1192,7 @@ fn damage_chart(
     }
     keep_in_view(cursor, shown);
 
-    let fractions = bar_fractions(rows);
+    let fractions = bar_fractions(rows, measure);
     let bar_left =
         rect.left() + 2.0 * crate::base::pieces::SWATCH_POINTS + 16.0 + CHART_NAME_POINTS;
     let bar_room = (rect.right() - CHART_NUMBER_POINTS - ITEM_SPACING_POINTS - bar_left).max(0.0);
@@ -1082,7 +1233,7 @@ fn damage_chart(
         );
         let length = bar_room * fractions.get(index).copied().unwrap_or(0.0);
         let bar_height = CHART_ROW_POINTS - 8.0;
-        for (segment, (start, span)) in segments(row, length).into_iter().enumerate() {
+        for (segment, (start, span)) in segments(row, length, measure).into_iter().enumerate() {
             let piece = Rect::from_min_size(
                 egui::pos2(bar_left + start, middle - bar_height / 2.0),
                 Vec2::new(span, bar_height),
@@ -1118,7 +1269,7 @@ fn damage_chart(
         painter.text(
             egui::pos2(rect.right(), middle),
             Align2::RIGHT_CENTER,
-            raw_sum(row.total()),
+            measure.words(measure.of_row(row)),
             font(&TextStyle::Body),
             colour(COLOURS.text),
         );
@@ -1128,7 +1279,10 @@ fn damage_chart(
             (response.has_focus() && crate::base::focus::ring_shown(ui.ctx()))
                 .then_some((cursor.row, cursor.segment))
         })
-        .and_then(|(index, segment)| rows.get(index).and_then(|row| pack_words(row, segment)));
+        .and_then(|(index, segment)| {
+            rows.get(index)
+                .and_then(|row| pack_words(row, segment, measure))
+        });
     ui.label(small_muted(caption.unwrap_or_default()));
     response
 }

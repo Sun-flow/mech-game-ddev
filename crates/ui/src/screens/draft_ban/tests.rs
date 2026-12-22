@@ -442,20 +442,27 @@ fn nothing_outside_the_ban_phase() {
     assert!(!shows(&harness, "Confirm bans"));
 }
 
-/// Section 10.4 with 10.1, "Times" (Q300): the ban timer warns for its last
-/// 10 seconds, from the moment it shows 0:10 until it shows 0:00: the time
-/// in the warning colour with the warning sign beside it. At 0:11, a part
-/// second over 10 s included, it is drawn as before, in the accent colour.
+/// Section 10.4 with 10.1, "Times" (Q300, A198): the ban timer warns for
+/// its last 15 seconds, from the moment it shows 0:15 until it shows 0:00:
+/// the time in the warning colour with the warning sign beside it. At 0:16,
+/// a part second over 15 s included, it is drawn as before, in the accent
+/// colour. The setting "Timer alert" is off here, so the timer's sign is
+/// the only one.
 #[test]
-fn q300_the_ban_timer_warns_in_its_last_10_seconds() {
+fn q300_the_ban_timer_warns_in_its_last_15_seconds() {
     let sample = SampleMatch::new();
     let accent = colour(COLOURS.accent);
-    for (ms, time) in [(11_000, "0:11"), (10_001, "0:11")] {
+    let without_alert = || {
+        let mut fixture = Fixture::default();
+        fixture.settings.interface.timer_alert = false;
+        fixture
+    };
+    for (ms, time) in [(16_000, "0:16"), (15_001, "0:16")] {
         let view = sample.view(
             ban_with_timer(&[], BanStage::Choosing, ms),
             OnlineView::default(),
         );
-        let harness = driven_harness(&view, Fixture::default(), show);
+        let harness = driven_harness(&view, without_alert(), show);
         assert!(shows(&harness, time), "{ms} ms");
         assert!(!shows_warning(&harness, time), "{ms} ms");
         assert!(warning_signs(&harness).is_empty(), "{ms} ms");
@@ -463,12 +470,12 @@ fn q300_the_ban_timer_warns_in_its_last_10_seconds() {
         let timer = painted.iter().find(|text| text.words == time);
         assert_eq!(timer.map(|text| text.colour), Some(accent), "{ms} ms");
     }
-    for (ms, time) in [(10_000, "0:10"), (9_001, "0:10"), (1, "0:01"), (0, "0:00")] {
+    for (ms, time) in [(15_000, "0:15"), (9_001, "0:10"), (1, "0:01"), (0, "0:00")] {
         let view = sample.view(
             ban_with_timer(&[], BanStage::Choosing, ms),
             OnlineView::default(),
         );
-        let harness = driven_harness(&view, Fixture::default(), show);
+        let harness = driven_harness(&view, without_alert(), show);
         assert!(shows(&harness, time), "{ms} ms");
         assert!(shows_warning(&harness, time), "{ms} ms");
         assert_eq!(warning_signs(&harness).len(), 1, "{ms} ms");
@@ -483,4 +490,107 @@ fn q300_the_ban_timer_warns_in_its_last_10_seconds() {
         let middle = (sign.left() + timer.rect.right()) / 2.0;
         assert!((middle - heading.center().x).abs() < 2.0, "{ms} ms");
     }
+}
+
+/// Section 10.1, "The timer alert" (UI24, AC112), on Draft/ban: with the
+/// setting on, the alert shows over the cards for the ban timer's last 15
+/// seconds, in the upper middle while more than 12 seconds are left and in
+/// the upper right corner after the move; not before 0:15, not with the
+/// setting off, not once the bans are confirmed or revealed, and at once in
+/// the corner with reduced motion.
+#[test]
+fn ac112_the_timer_alert_over_the_cards() {
+    const ALERT: &str = "Time is running out";
+    let sample = SampleMatch::new();
+    let words_of = |harness: &Harness<'_, _>| {
+        painted_texts(harness)
+            .into_iter()
+            .find(|text| text.words == ALERT)
+            .map(|text| text.rect)
+    };
+    let shown = |stage: BanStage<'_>, ms: u32, fixture: Fixture| {
+        let view = sample.view(ban_with_timer(&[], stage, ms), OnlineView::default());
+        let harness = driven_harness(&view, fixture, show);
+        let heading = harness.get_by_label("Choose up to 2 kinds to ban").rect();
+        (words_of(&harness), warning_signs(&harness).len(), heading)
+    };
+    let (words, signs, _) = shown(BanStage::Choosing, 15_001, Fixture::default());
+    assert_eq!((words, signs), (None, 0));
+
+    // In the middle: centred across the cards, as the heading is, with the
+    // sign left of the words.
+    for ms in [15_000, 12_001] {
+        let (words, signs, heading) = shown(BanStage::Choosing, ms, Fixture::default());
+        let words = words.expect("the alert");
+        assert_eq!(signs, 2, "the timer's sign and the alert's");
+        // The sign, 22 points, and a gap of 8 stand left of the words.
+        assert!((words.center().x - 15.0 - heading.center().x).abs() <= 2.0);
+    }
+    // In the corner: right of the middle, near the top.
+    for ms in [11_500, 4_000, 0] {
+        let (words, signs, heading) = shown(BanStage::Choosing, ms, Fixture::default());
+        let words = words.expect("the alert");
+        assert_eq!(signs, 2);
+        assert!(words.left() > heading.right(), "{ms} ms");
+    }
+    let mut reduced = Fixture::default();
+    reduced.settings.interface.reduced_motion = true;
+    let (words, _, heading) = shown(BanStage::Choosing, 15_000, reduced);
+    assert!(words.expect("the alert").left() > heading.right());
+
+    let mut off = Fixture::default();
+    off.settings.interface.timer_alert = false;
+    let (words, signs, _) = shown(BanStage::Choosing, 5_000, off);
+    assert_eq!((words, signs), (None, 1), "the timer's own warning stays");
+    let (words, signs, _) = shown(BanStage::Confirmed, 5_000, Fixture::default());
+    assert_eq!((words, signs), (None, 1));
+    let revealed = BanStage::Revealed(&[]);
+    let (words, _, _) = shown(revealed, 5_000, Fixture::default());
+    assert_eq!(words, None);
+}
+
+/// Section 10.1, "The timer alert": it takes no pointer, so a click at its
+/// place reaches the card under it.
+#[test]
+fn ac112_a_click_at_the_alert_s_place_reaches_the_cards() {
+    let sample = SampleMatch::new();
+    let view = sample.view(
+        ban_with_timer(&[], BanStage::Choosing, 14_000),
+        OnlineView::default(),
+    );
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    let painted = painted_texts(&harness);
+    let words = painted
+        .iter()
+        .find(|text| text.words == "Time is running out")
+        .expect("the alert")
+        .rect;
+    // The time left, at 64 points, under the words.
+    let time = painted
+        .iter()
+        .filter(|text| text.words == "0:14" && text.rect.top() > words.top())
+        .map(|text| text.rect)
+        .max_by(|a, b| a.height().total_cmp(&b.height()))
+        .expect("the alert's time");
+    let alert = words.union(time);
+    let (kind, at) = packs()
+        .iter()
+        .find_map(|row| {
+            let label = format!("{}, Tier {}", kind_name(row.kind), row.tier);
+            let card = harness.query_by_label(&label)?.rect();
+            let shared = card.intersect(alert);
+            shared.is_positive().then(|| (row.kind, shared.center()))
+        })
+        .expect("a card under the alert");
+    harness.event(egui::Event::PointerMoved(at));
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+    }
+    harness.run_ok();
+    assert_eq!(commands(&harness), [Command::ToggleBan(kind)]);
 }

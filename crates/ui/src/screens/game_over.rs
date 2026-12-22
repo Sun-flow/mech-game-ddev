@@ -3,7 +3,9 @@
 //! No match top bar (section 10.1, Q194): at the top centre the banner and
 //! a line for each other player who asked for a rematch; "Match over", the headline and the reason; a warning line naming
 //! the rounds that did not count; then the table of rounds, the best packs
-//! of the match and the match statistics (UI11) in panels that scroll; and a
+//! of the match and the match statistics (UI11: the army value, the
+//! spending, and the damage by unit kind with its measure switch) in panels
+//! that scroll; and a
 //! fixed row of buttons at the bottom: Rematch, Save match file, Settings,
 //! Main menu. A replay shows one button: "Back to replays" for a replay
 //! started from the Replays screen, otherwise Main menu (section 13.3). The
@@ -25,6 +27,8 @@ use settings::Action;
 use sim::{MatchState, PackId, RoundOutcome, Slot, UnitId, UnitKind};
 
 use super::draft_ban::top_centre_lines;
+pub(crate) use super::round_result::measure::Measure;
+use super::round_result::measure::MeasureSwitch;
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{self, Group, GroupAxis};
@@ -40,23 +44,40 @@ use crate::base::theme::{
 };
 use crate::frame::AppRequest;
 
+mod spending;
 #[cfg(test)]
 mod tests;
 
 /// What the screen keeps from one frame to the next: where the keys are in
-/// each chart, the player chosen for "Damage by unit kind", and whether
-/// Settings was opened from here.
+/// each chart, the player and the measure chosen for "Damage by unit kind",
+/// and whether Settings was opened from here.
 #[derive(Debug, Default)]
 pub struct State {
     /// The round (an index into the statistics) the keys are on, in the
-    /// three charts: army value, tech share, damage by unit kind.
+    /// three charts: army value, spending, damage by unit kind.
     charts: [usize; 3],
+    /// The player's row the keys are on in "Spending", counted in the
+    /// chart's order.
+    spending_row: usize,
+    /// The measure switch above "Damage by unit kind" (R18.14), which
+    /// "starts on "Dealt" each time the screen opens": the router says when
+    /// ([`State::opens`]). Settings or the Feedback screen closing over the
+    /// screen is not an opening.
+    measure: MeasureSwitch,
     /// The chooser of "Damage by unit kind"; `None` until it is put on the
     /// local player, where it starts (UI11).
     chooser: Option<Group>,
     /// The button that opened Settings or the Feedback screen from here:
     /// focus goes back to it when the screen comes back on top (W6).
     back_from: Option<Button>,
+}
+
+impl State {
+    /// The router shows Game over after another of the session's screens:
+    /// a match has ended, so the measure switch starts on "Dealt" (R18.14).
+    pub(crate) fn opens(&mut self) {
+        self.measure = MeasureSwitch::default();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -207,14 +228,37 @@ texts! {
     /// UI11: the first chart, also its name as a stop.
     pub(crate) const ARMY_VALUE: TextEntry = entry("game_over.army_value", "Army value");
 
-    /// UI11: the second chart, also its name as a stop.
-    pub(crate) const TECH_SHARE: TextEntry = entry("game_over.tech_share", "Tech share");
+    /// UI11 (R18.12): the second chart, also its name as a stop.
+    pub(crate) const SPENDING: TextEntry = entry("game_over.spending", "Spending");
 
-    /// A tech share.
-    pub(crate) const PERCENT: TextEntry = entry("game_over.percent", "N%");
+    /// UI11 (R18.12): the legend of "Spending", which names its three parts
+    /// from the bottom of a bar: units, techs, levels.
+    pub(crate) const SPENDING_PARTS: [TextEntry; 3] = [
+        entry("game_over.spending.units", "Units"),
+        entry("game_over.spending.techs", "Techs"),
+        entry("game_over.spending.levels", "Levels"),
+    ];
 
-    /// UI11: the third chart, also its name as a stop.
-    pub(crate) const DAMAGE_BY_KIND: TextEntry = entry("game_over.damage_by_kind", "Damage by unit kind");
+    /// UI11 (R18.12): the values of the focused or hovered bar of "Spending":
+    /// each part with its share of the bar's total.
+    pub(crate) const CAPTION_SPENDING: TextEntry = entry(
+        "game_over.caption_spending",
+        "Round N · NAME: units UNITS (UP%), techs TECHS (TP%), levels LEVELS (LP%)",
+    );
+
+    /// UI11 (R18.12): the values of a bar of nothing.
+    pub(crate) const CAPTION_NOTHING_SPENT: TextEntry = entry(
+        "game_over.caption_nothing_spent",
+        "Round N · NAME: nothing spent",
+    );
+
+    /// UI11: the third chart's heading, which names the measure (P59.1), in
+    /// the order of the measure switch; also the chart's name as a stop.
+    pub(crate) const BY_UNIT_KIND: [TextEntry; 3] = [
+        entry("game_over.dealt_by_kind", "Damage dealt by unit kind"),
+        entry("game_over.soaked_by_kind", "Damage soaked by unit kind"),
+        entry("game_over.kills_by_kind", "Kills by unit kind"),
+    ];
 
     /// Beside the third chart's heading (the mockup's).
     pub(crate) const BY_ROUND: TextEntry = entry("game_over.by_round", "by round");
@@ -505,17 +549,6 @@ pub fn placing_how(in_match: &MatchView<'_>, over: &GameOverView<'_>, slot: Slot
     }
 }
 
-/// What a best pack is best at.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Measure {
-    /// Damage dealt over the match.
-    Dealt,
-    /// Damage soaked over the match.
-    Soaked,
-    /// Kills over the match.
-    Kills,
-}
-
 /// One best pack of the match.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct Best {
@@ -567,85 +600,34 @@ pub(crate) fn best_pack(state: &MatchState, measure: Measure) -> Option<Best> {
     })
 }
 
-/// The two line charts of UI11.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Line {
-    /// "Army value".
-    Army,
-    /// "Tech share".
-    Tech,
-}
-
-impl Line {
-    fn name(self) -> &'static str {
-        match self {
-            Line::Army => text(&ARMY_VALUE),
-            Line::Tech => text(&TECH_SHARE),
-        }
+/// The top of the scale of the army value chart and of "Spending", and the
+/// step between its lines: three steps of 1, 2 or 5 times a power of ten
+/// (at least 100) (Q201).
+pub(crate) fn axis(largest: u64) -> (u64, u64) {
+    let rough = largest.div_ceil(3).max(100);
+    let mut power = 1;
+    while power * 10 <= rough {
+        power *= 10;
     }
-
-    /// The chart's value of one player in one round.
-    fn value(self, point: &PlayerRoundStatistics) -> u64 {
-        match self {
-            Line::Army => u64::from(point.army_value),
-            Line::Tech => u64::from(tech_share(point)),
-        }
-    }
-
-    /// A value as the chart writes it.
-    fn words(self, value: u64) -> String {
-        match self {
-            Line::Army => thousands(value as i64),
-            Line::Tech => fill(&PERCENT, &[(NUMBER, &value.to_string())]),
-        }
-    }
-}
-
-/// UI11: the tech share in whole percent, rounded to the nearest (a half
-/// up): the gold spent on techs as a share of that gold plus the army value.
-/// 0 when both are 0.
-pub(crate) fn tech_share(point: &PlayerRoundStatistics) -> u32 {
-    let techs = u64::from(point.tech_gold);
-    let whole = techs + u64::from(point.army_value);
-    if whole == 0 {
-        return 0;
-    }
-    ((200 * techs + whole) / (2 * whole)) as u32
-}
-
-/// The top of a chart's scale and the step between its lines: three steps of
-/// 1, 2 or 5 times a power of ten (at least 100) for the army value; steps
-/// of 20% for the tech share, up to 100%.
-pub(crate) fn axis(line: Line, largest: u64) -> (u64, u64) {
-    match line {
-        Line::Army => {
-            let rough = largest.div_ceil(3).max(100);
-            let mut power = 1;
-            while power * 10 <= rough {
-                power *= 10;
-            }
-            let step = [1, 2, 5, 10]
-                .into_iter()
-                .map(|factor| factor * power)
-                .find(|step| *step >= rough)
-                .unwrap_or(10 * power);
-            (3 * step, step)
-        }
-        Line::Tech => (largest.div_ceil(20).clamp(1, 5) * 20, 20),
-    }
+    let step = [1, 2, 5, 10]
+        .into_iter()
+        .map(|factor| factor * power)
+        .find(|step| *step >= rough)
+        .unwrap_or(10 * power);
+    (3 * step, step)
 }
 
 /// Whether a round counted: a round that did not count has no statistics
-/// and shows as a gap in every chart (UI11).
+/// and shows as a gap in the army value chart and in the damage grid; in
+/// "Spending" it has its bar (UI11).
 fn counted(round: &RoundStatistics) -> bool {
     round.damage.is_some()
 }
 
-/// UI11: the values of round `index` of a line chart, as text: "Round 3:
-/// Kestrel 1,500 · Halcyon 1,200", or "Round 3: did not count".
+/// UI11: the values of round `index` of the army value chart, as text:
+/// "Round 3: Kestrel 1,500 · Halcyon 1,200", or "Round 3: did not count".
 pub(crate) fn line_caption(
     in_match: &MatchView<'_>,
-    line: Line,
     statistics: &[RoundStatistics],
     index: usize,
 ) -> String {
@@ -668,7 +650,7 @@ pub(crate) fn line_caption(
                 &CAPTION_VALUE,
                 &[
                     (NAME, &match_name(in_match, player.slot)),
-                    (NUMBER, &line.words(line.value(point))),
+                    (NUMBER, &thousands(i64::from(point.army_value))),
                 ],
             ))
         })
@@ -705,25 +687,40 @@ pub(crate) fn kinds_fielded(
         .collect()
 }
 
-/// UI11: the damage the kind of the player in `slot` dealt in a round, a raw
-/// `Fx` sum; `None` for a round that did not count.
-pub(crate) fn kind_damage(round: &RoundStatistics, slot: Slot, kind: UnitKind) -> Option<i64> {
+/// UI11: the chosen measure of the kind of the player in `slot` in a round:
+/// its damage dealt or soaked, a raw `Fx` sum, or its kills; `None` for a
+/// round that did not count.
+pub(crate) fn kind_damage(
+    round: &RoundStatistics,
+    slot: Slot,
+    kind: UnitKind,
+    measure: Measure,
+) -> Option<i64> {
     let rows = round.damage.as_ref()?;
     Some(
         rows.iter()
             .filter(|row| row.owner == slot && row.kind == kind)
-            .map(session::view::DamageRow::total)
+            .map(|row| measure.of_row(row))
             .sum(),
     )
 }
 
-/// UI11: the values of round `index` of "Damage by unit kind", as text:
-/// "Round 3: Striker 1,200 · Sentinel 450", or "Round 3: did not count".
+/// UI11 (P59.1): the heading of "Damage by unit kind" for a measure:
+/// "Damage dealt by unit kind", "Damage soaked by unit kind" or "Kills by
+/// unit kind".
+pub(crate) fn kind_heading(measure: Measure) -> &'static str {
+    text(&BY_UNIT_KIND[measure.index()])
+}
+
+/// UI11: the values of round `index` of "Damage by unit kind", as text, of
+/// the chosen measure: "Round 3: Striker 1,200 · Sentinel 450", or "Round
+/// 3: did not count".
 pub(crate) fn damage_caption(
     slot: Slot,
     kinds: &[UnitKind],
     statistics: &[RoundStatistics],
     index: usize,
+    measure: Measure,
 ) -> String {
     let Some(round) = statistics.get(index) else {
         return String::new();
@@ -741,7 +738,7 @@ pub(crate) fn damage_caption(
                     (NAME, kind_name(*kind)),
                     (
                         NUMBER,
-                        &raw_sum(kind_damage(round, slot, *kind).unwrap_or(0)),
+                        &measure.words(kind_damage(round, slot, *kind, measure).unwrap_or(0)),
                     ),
                 ],
             )
@@ -1103,7 +1100,7 @@ fn contents(
 
 /// Section 16.8 (Q279, Q284, Q286): the panels of a match of more than two
 /// players: at the top the placings table with the best packs beside it,
-/// the match statistics' army value and tech share below them, and below
+/// the match statistics' army value and spending below them, and below
 /// those, reached by scrolling, the Rounds panel and the damage by unit
 /// kind.
 fn larger_contents(
@@ -1140,7 +1137,7 @@ fn larger_contents(
         return;
     }
     ui.add_space(gap);
-    panel(ui, width, |ui| line_charts(ui, parts, over, state));
+    panel(ui, width, |ui| line_charts(ui, parts, over, state, room));
     ui.add_space(gap);
     let rounds = |ui: &mut Ui| rounds_table(ui, parts);
     if bottom_side_by_side {
@@ -1417,8 +1414,8 @@ fn best_packs(ui: &mut Ui, parts: Parts<'_, '_>) {
     }
 }
 
-/// UI11: the legend, the two line charts, and "Damage by unit kind" with its
-/// chooser.
+/// UI11: the legend, the army value chart, "Spending", and "Damage by unit
+/// kind" with its chooser and its measure switch.
 fn statistics(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
@@ -1426,13 +1423,20 @@ fn statistics(
     state: &mut State,
     room: f32,
 ) {
-    line_charts(ui, parts, over, state);
+    line_charts(ui, parts, over, state, room);
     ui.add_space(ITEM_SPACING_POINTS);
     kind_damage_panel(ui, parts, over, state, room);
 }
 
-/// UI11: "Match statistics": the legend and the two line charts.
-fn line_charts(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>, state: &mut State) {
+/// UI11: "Match statistics": the legend, the army value chart and
+/// "Spending".
+fn line_charts(
+    ui: &mut Ui,
+    parts: Parts<'_, '_>,
+    over: &GameOverView<'_>,
+    state: &mut State,
+    room: f32,
+) {
     let in_match = parts.in_match;
     heading(ui, &STATISTICS);
     // The legend: one entry per player, in as many columns as fit (a match
@@ -1482,28 +1486,34 @@ fn line_charts(ui: &mut Ui, parts: Parts<'_, '_>, over: &GameOverView<'_>, state
     ui.add_space(ITEM_SPACING_POINTS);
     let width = ui.available_width();
     let gap = ITEM_SPACING_POINTS * 2.0;
-    let [army, tech, _] = &mut state.charts;
+    let [army, spent, _] = &mut state.charts;
+    let spent = spending::Cursor {
+        round: spent,
+        row: &mut state.spending_row,
+    };
     if width >= 2.0 * 280.0 + gap {
         let half = (width - gap) / 2.0;
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(half);
-                line_chart(ui, parts, Line::Army, over.statistics, army);
+                line_chart(ui, parts, over.statistics, army);
             });
             ui.add_space(gap);
             ui.vertical(|ui| {
                 ui.set_width(half);
-                line_chart(ui, parts, Line::Tech, over.statistics, tech);
+                spending::chart(ui, parts, over.statistics, spent, room);
             });
         });
     } else {
-        line_chart(ui, parts, Line::Army, over.statistics, army);
+        line_chart(ui, parts, over.statistics, army);
         ui.add_space(ITEM_SPACING_POINTS);
-        line_chart(ui, parts, Line::Tech, over.statistics, tech);
+        spending::chart(ui, parts, over.statistics, spent, room);
     }
 }
 
-/// UI11: "Damage by unit kind" with its chooser.
+/// UI11: "Damage by unit kind": its heading, which names the measure
+/// (P59.1), its chooser, and "above the grid" the measure switch, "one stop
+/// in the Tab order after the player buttons" (R18.14).
 fn kind_damage_panel(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
@@ -1524,13 +1534,30 @@ fn kind_damage_panel(
     });
     let mut chosen = in_match.local_slot;
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(text(&DAMAGE_BY_KIND)).strong());
+        ui.label(RichText::new(kind_heading(state.measure.chosen())).strong());
         ui.label(small_muted(text(&BY_ROUND)));
         ui.add_space(ITEM_SPACING_POINTS);
         chosen = player_chooser(ui, parts, chooser);
     });
+    let measure = state.measure.show(ui);
     let kinds = kinds_fielded(in_match.state, chosen, over.statistics);
-    damage_grid(ui, parts, chosen, &kinds, over.statistics, damage, room);
+    let grid = Grid {
+        slot: chosen,
+        kinds: &kinds,
+        measure,
+    };
+    damage_grid(ui, parts, grid, over.statistics, damage, room);
+}
+
+/// What "Damage by unit kind" shows: whose kinds, which, and by what.
+#[derive(Clone, Copy)]
+struct Grid<'k> {
+    /// The chosen player.
+    slot: Slot,
+    /// The kinds that player fielded, in the order of section 12.1.
+    kinds: &'k [UnitKind],
+    /// The chosen measure.
+    measure: Measure,
 }
 
 /// UI11: the chooser of "Damage by unit kind", one stop: a button per
@@ -1658,22 +1685,23 @@ fn caption(ui: &mut Ui, words: String) {
     ui.add(egui::Label::new(small_muted(words)).wrap());
 }
 
-/// UI11: a line chart, one stop: one line per player over the rounds, with
+/// UI11: the army value chart, one stop: one line per player over the rounds, with
 /// the seat's marker at every point and the seat's dash pattern, a gap for
 /// a round that did not count, the scale at the left and the round numbers
 /// along the bottom. Left and Right move from round to round.
 fn line_chart(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
-    line: Line,
     statistics: &[RoundStatistics],
     cursor: &mut usize,
 ) {
-    ui.label(RichText::new(line.name()).strong());
+    let name = text(&ARMY_VALUE);
+    let army = |point: &PlayerRoundStatistics| u64::from(point.army_value);
+    ui.label(RichText::new(name).strong());
     let width = ui.available_width();
     let (rect, response) =
         ui.allocate_exact_size(Vec2::new(width, LINE_CHART_POINTS), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, line.name()));
+    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, name));
     focus::scroll_into_view(&response);
     let plot = Rect::from_min_max(
         Pos2::new(rect.left() + SCALE_POINTS, rect.top() + 8.0),
@@ -1694,10 +1722,10 @@ fn line_chart(
     let largest = statistics
         .iter()
         .filter(|round| counted(round))
-        .flat_map(|round| round.players.iter().map(|point| line.value(point)))
+        .flat_map(|round| round.players.iter().map(army))
         .max()
         .unwrap_or(0);
-    let (top, step) = axis(line, largest);
+    let (top, step) = axis(largest);
     let y_of = |value: u64| plot.bottom() - plot.height() * value.min(top) as f32 / top as f32;
     if ui.is_rect_visible(rect) {
         let painter = ui.painter_at(rect.expand(4.0));
@@ -1712,7 +1740,7 @@ fn line_chart(
             painter.text(
                 Pos2::new(plot.left() - 6.0, y),
                 Align2::RIGHT_CENTER,
-                line.words(value),
+                thousands(value as i64),
                 small.clone(),
                 colour(COLOURS.muted_text),
             );
@@ -1740,7 +1768,7 @@ fn line_chart(
                         .players
                         .iter()
                         .find(|point| point.slot == player.slot)?;
-                    Some(Pos2::new(*x, y_of(line.value(point))))
+                    Some(Pos2::new(*x, y_of(army(point))))
                 })
                 .collect();
             for run in points.split(Option::is_none) {
@@ -1757,7 +1785,7 @@ fn line_chart(
     caption(
         ui,
         shown.map_or_else(String::new, |index| {
-            line_caption(parts.in_match, line, statistics, index)
+            line_caption(parts.in_match, statistics, index)
         }),
     );
 }
@@ -1852,25 +1880,31 @@ fn paint_marker(painter: &egui::Painter, at: Pos2, colour_of: Color32, slot: Slo
 
 /// UI11: "Damage by unit kind" for one player, one stop: a row per kind the
 /// player fielded, a column per round, and in each cell a bar as high as
-/// the kind's damage in that round, on one scale for the whole grid. A round
-/// that did not count is an empty column. Left and Right move from round to
-/// round. Rows grow shorter where many kinds must fit in `room`.
+/// the kind's chosen measure in that round (its damage dealt or soaked, or
+/// its kills), on one scale for the whole grid. A kind keeps its row also
+/// with a measure of 0. A round that did not count is an empty column. Left
+/// and Right move from round to round. Rows grow shorter where many kinds
+/// must fit in `room`.
 fn damage_grid(
     ui: &mut Ui,
     parts: Parts<'_, '_>,
-    slot: Slot,
-    kinds: &[UnitKind],
+    grid: Grid<'_>,
     statistics: &[RoundStatistics],
     cursor: &mut usize,
     room: f32,
 ) {
+    let Grid {
+        slot,
+        kinds,
+        measure,
+    } = grid;
     let width = ui.available_width();
     let rows = kinds.len().max(1) as f32;
     let row_height = ((room - ROUND_LABELS_POINTS - 3.0 * ITEM_SPACING_POINTS) / rows)
         .clamp(GRID_ROW_MIN_POINTS, GRID_ROW_POINTS);
     let height = row_height * rows + ROUND_LABELS_POINTS;
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, text(&DAMAGE_BY_KIND)));
+    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, kind_heading(measure)));
     focus::scroll_into_view(&response);
     let names = GRID_NAMES_POINTS.min(width / 3.0);
     let count = statistics.len();
@@ -1888,7 +1922,7 @@ fn damage_grid(
         .flat_map(|round| {
             kinds
                 .iter()
-                .filter_map(move |kind| kind_damage(round, slot, *kind))
+                .filter_map(move |kind| kind_damage(round, slot, *kind, measure))
         })
         .max()
         .unwrap_or(0);
@@ -1920,7 +1954,7 @@ fn damage_grid(
                 colour(COLOURS.text),
             );
             for (round, x) in statistics.iter().zip(&columns) {
-                let Some(damage) = kind_damage(round, slot, *kind) else {
+                let Some(damage) = kind_damage(round, slot, *kind, measure) else {
                     continue;
                 };
                 let cell = Rect::from_center_size(
@@ -1961,7 +1995,7 @@ fn damage_grid(
     caption(
         ui,
         shown.map_or_else(String::new, |index| {
-            damage_caption(slot, kinds, statistics, index)
+            damage_caption(slot, kinds, statistics, index, measure)
         }),
     );
 }

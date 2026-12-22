@@ -32,6 +32,7 @@
 mod boards;
 mod chat;
 mod standings;
+mod timer_alert;
 
 #[cfg(test)]
 mod tests;
@@ -51,6 +52,8 @@ pub(crate) use chat::show_docked_chat;
 pub use standings::copy_of;
 pub use standings::is_larger;
 pub use standings::standings;
+pub(crate) use timer_alert::timer_alert;
+pub(crate) use timer_alert::timer_alert_shows;
 
 use egui::epaint::Mesh;
 use egui::{
@@ -161,6 +164,11 @@ texts! {
     /// Section 10.1, "Banner".
     pub(crate) const BANNER_CONNECTION_LOST: TextEntry =
         entry("base.banner.connection_lost", "Connection lost");
+
+    /// Section 10.1, "The timer alert": its words, beside the warning sign
+    /// and over or beside the time left.
+    pub(crate) const TIMER_ALERT_WORDS: TextEntry =
+        entry("base.timer_alert", "Time is running out");
 
     /// Section 10.10: a confirmation's second button.
     pub(crate) const CANCEL: TextEntry = entry("base.cancel", "Cancel");
@@ -440,14 +448,14 @@ fn shown_seconds(ms: u64) -> u64 {
     ms.div_ceil(1000)
 }
 
-/// Section 10.1, "Times" (Q300): a timer that ends a phase by itself warns
-/// for this many seconds before it ends.
-pub(crate) const TIMER_WARNING_SECONDS: u64 = 10;
+/// Section 10.1, "Times" (Q300, A198): a timer that ends a phase by itself
+/// warns for this many seconds before it ends.
+pub(crate) const TIMER_WARNING_SECONDS: u64 = 15;
 
 /// Whether a timer that ends a phase by itself, with `ms` left, warns: from
-/// the moment it shows 0:10 until it shows 0:00 (section 10.1, "Times";
-/// Q300). It goes by the seconds [`clock`] shows, so the warning starts
-/// exactly when the timer reads 0:10.
+/// the moment it shows 0:15 until it shows 0:00 (section 10.1, "Times";
+/// Q300, A198). It goes by the seconds [`clock`] shows, so the warning
+/// starts exactly when the timer reads 0:15.
 pub(crate) fn timer_warns(ms: u64) -> bool {
     shown_seconds(ms) <= TIMER_WARNING_SECONDS
 }
@@ -916,7 +924,7 @@ pub(crate) fn warning_sign(ui: &mut Ui) -> Response {
 
 /// A timer that ends a phase by itself, the ban or the build timer, with
 /// `ms` left: its time as [`clock`] writes it, drawn as `look` makes it. For
-/// its last 10 seconds ([`timer_warns`]) the time is drawn in the warning
+/// its last 15 seconds ([`timer_warns`]) the time is drawn in the warning
 /// colour instead, with the warning sign beside it, so the warning does not
 /// rest on colour (section 10.1, "Times"; Q300). The sign and the time are
 /// one row, placed as the layout places one item, so a centred timer stays
