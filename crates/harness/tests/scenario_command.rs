@@ -316,6 +316,7 @@ fn section_16_9_rr8_1_checks_the_half_turn_and_the_board_seeds() {
                 .collect(),
             techs: Vec::new(),
             levels: Vec::new(),
+            ..RoundPlan::default()
         };
         // R17.13: the starting 100 is left over.
         assert_eq!(apply_plan(&mut state, Slot(slot), &plan), Ok(100));

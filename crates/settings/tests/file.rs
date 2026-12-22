@@ -610,6 +610,7 @@ fn the_whole_file_of_busy_settings_byte_for_byte() {
         packs_per_round: Some(5),
         longest_battle_s: Some(180),
         starting_gold: Some(200),
+        cards: Some(false),
     };
     settings.lobby.ai_level = AiLevel::Hard;
     settings.lobby.online = [Some(full(6)), Some(LobbyTable::default()), Some(full(8))];
@@ -689,6 +690,7 @@ gold_per_round = 300         # 150, 200, 300
 packs_per_round = 5          # 2 to 5
 longest_battle_s = 180       # 90, 120, 180
 starting_gold = 200          # 0, 100, 200
+cards = false                # reinforcement cards (R20.1)
 
 [lobby.online_ffa]
 
@@ -704,6 +706,7 @@ gold_per_round = 300         # 150, 200, 300
 packs_per_round = 5          # 2 to 5
 longest_battle_s = 180       # 90, 120, 180
 starting_gold = 200          # 0, 100, 200
+cards = false                # reinforcement cards (R20.1)
 
 [lobby.ai_duel]
 draft_ban = false
@@ -721,6 +724,7 @@ gold_per_round = 300         # 150, 200, 300
 packs_per_round = 5          # 2 to 5
 longest_battle_s = 180       # 90, 120, 180
 starting_gold = 200          # 0, 100, 200
+cards = false                # reinforcement cards (R20.1)
 
 [lobby.ai_rr]
 walls = 0                    # the walls setting of R16.1: 0 off, 6 random, or a wall layout the mode allows
@@ -734,6 +738,7 @@ gold_per_round = 300         # 150, 200, 300
 packs_per_round = 5          # 2 to 5
 longest_battle_s = 180       # 90, 120, 180
 starting_gold = 200          # 0, 100, 200
+cards = false                # reinforcement cards (R20.1)
 "#;
 
 #[test]
@@ -1102,6 +1107,7 @@ gold_per_round = 200         # 150, 200, 300
 packs_per_round = 3          # 2 to 5
 longest_battle_s = 90        # 90, 120, 180
 starting_gold = 100          # 0, 100, 200
+cards = true                 # reinforcement cards (R20.1)
 "#;
 
 #[test]
@@ -1119,6 +1125,7 @@ fn section_12_11_a_lobby_table_is_written_as_the_spec_shows_it() {
         packs_per_round: Some(3),
         longest_battle_s: Some(90),
         starting_gold: Some(100),
+        cards: Some(true),
     });
     let text = to_toml(&settings);
     assert!(text.ends_with(&format!("\n{LOBBY_BLOCK}")), "{text}");

@@ -5,6 +5,8 @@ use sim::{MatchState, RoundPlan, Slot};
 use super::edit::{DraftEdit, EditRefusal};
 use history::History;
 
+#[cfg(test)]
+mod card_tests;
 mod drop;
 pub(super) mod edits;
 mod history;

@@ -66,6 +66,7 @@ fn section_13_5_xp_prints_each_placed_pack_after_a_round_that_counted() {
         ],
         attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
         pairs: Vec::new(),
+        out_at_build: Vec::new(),
     };
     let path = write_match_file("xp-one-round", &duel_file(vec![round]));
     let expected: String = state
@@ -109,6 +110,7 @@ fn section_13_5_xp_prints_nothing_for_a_round_that_did_not_count() {
         ],
         attempts: vec![fought.attempt(0, AttemptStatus::NotVerified)],
         pairs: Vec::new(),
+        out_at_build: Vec::new(),
     };
     let path = write_match_file("xp-not-counted", &duel_file(vec![round]));
     assert_eq!(stdout_of(&["xp", &path]), "");
@@ -196,6 +198,7 @@ fn verified_rounds(rounds: &[[RoundPlan; 2]]) -> Vec<FileRound> {
             ],
             attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
             pairs: Vec::new(),
+            out_at_build: Vec::new(),
         });
     }
     file_rounds
@@ -216,6 +219,7 @@ fn plan_of(slot: u8, packs: &[(UnitKind, u32, i32, i32)], levels: &[u32]) -> Rou
             .iter()
             .map(|&counter| UnitId::from_parts(Slot(slot), counter))
             .collect(),
+        ..RoundPlan::default()
     }
 }
 
@@ -368,6 +372,7 @@ fn section_13_5_xp_prints_the_lines_of_the_part_that_could_be_replayed() {
         ],
         attempts: Vec::new(),
         pairs: Vec::new(),
+        out_at_build: Vec::new(),
     });
     let path = write_match_file("xp-round-3-after-round-1", &duel_file(rounds));
     let output = harness(&["xp", &path]);

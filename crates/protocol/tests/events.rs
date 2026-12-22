@@ -11,8 +11,8 @@ use protocol::message::BattleSpeed;
 use protocol::plan::PlanDecodeError;
 use protocol::report::report_file_name;
 use sim::{
-    LevelFault, PlacementFault, PlanFault, RoundOutcome, RoundPlan, Slot, TechFault, UnitId,
-    UnitKind,
+    Card, LevelFault, OfferedCard, PlacementFault, PlanFault, RoundOutcome, RoundPlan, Slot,
+    TechFault, UnitId, UnitKind,
 };
 
 /// One event of every kind with the name section 13.2 gives it, in the
@@ -131,6 +131,23 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
                 index: None,
             },
             "plan_invalid",
+        ),
+        (
+            EventKind::CardOffered {
+                cards: vec![OfferedCard {
+                    card: Card::SwarmDrop,
+                    kind: None,
+                }],
+            },
+            "card_offered",
+        ),
+        (
+            EventKind::CardTaken {
+                player,
+                card: None,
+                kind: None,
+            },
+            "card_taken",
         ),
         (
             EventKind::BansRevealed {
@@ -280,9 +297,9 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
 #[test]
 fn section_13_2_event_names() {
     let events = every_event();
-    // 29 events in the table, `pairings` of section 16.9, 5 at the detail
-    // level.
-    assert_eq!(events.len(), 35);
+    // 29 events in the table, `pairings` of section 16.9, `card_offered`
+    // and `card_taken` (R20.4, R20.6), 5 at the detail level.
+    assert_eq!(events.len(), 37);
     for (event, name) in events {
         assert_eq!(event.name(), name, "{event:?}");
     }
@@ -345,8 +362,19 @@ fn r7_11_plan_faults_name_the_failed_check() {
         ),
         (PlanFault::Gold, PlanInvalidReason::Gold),
         (PlanFault::BanList, PlanInvalidReason::BanList),
+        // Section 13.2: the reasons of R8.22 step 0 (R20.10).
+        (PlanFault::Card, PlanInvalidReason::Card),
+        (PlanFault::Sell, PlanInvalidReason::Sell),
+        (PlanFault::Move, PlanInvalidReason::Move),
+        (PlanFault::Drop, PlanInvalidReason::Drop),
+        (PlanFault::Beacon, PlanInvalidReason::Beacon),
     ];
     assert_eq!(PlanInvalidReason::Level.name(), "level");
+    assert_eq!(PlanInvalidReason::Card.name(), "card");
+    assert_eq!(PlanInvalidReason::Sell.name(), "sell");
+    assert_eq!(PlanInvalidReason::Move.name(), "move");
+    assert_eq!(PlanInvalidReason::Drop.name(), "drop");
+    assert_eq!(PlanInvalidReason::Beacon.name(), "beacon");
     for (fault, reason) in cases {
         assert_eq!(PlanInvalidReason::from(fault), reason, "{fault:?}");
     }

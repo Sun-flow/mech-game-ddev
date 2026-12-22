@@ -229,6 +229,32 @@ pub fn ai_seed(match_id: &MatchId, round: u32, slot: u8) -> u64 {
     seed_of(&[b"mgd/ai/1", &match_id.0, &round.to_le_bytes(), &[slot]])
 }
 
+/// R20.4: the seed of the generator that draws the offer of `round`: the
+/// first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/cards/1`, the
+/// match ID, the round as `u32` little-endian, the round seed of the round
+/// before as `u64` little-endian).
+pub fn card_offer_seed(match_id: &MatchId, round: u32, seed_of_round_before: u64) -> u64 {
+    seed_of(&[
+        b"mgd/cards/1",
+        &match_id.0,
+        &round.to_le_bytes(),
+        &seed_of_round_before.to_le_bytes(),
+    ])
+}
+
+/// R20.15: the seed of the generator that picks Wild Drop's kind for the
+/// player in `slot`: "seeded as R20.4's with the player's slot as one more
+/// byte at the end".
+pub fn wild_drop_seed(match_id: &MatchId, round: u32, seed_of_round_before: u64, slot: u8) -> u64 {
+    seed_of(&[
+        b"mgd/cards/1",
+        &match_id.0,
+        &round.to_le_bytes(),
+        &seed_of_round_before.to_le_bytes(),
+        &[slot],
+    ])
+}
+
 /// R16.9: the nonce of an AI seat of an online match for one round: the 32
 /// bytes of BLAKE3(`mgd/ainonce/1`, the match ID, the round as `u32`
 /// little-endian, the attempt as one byte, the AI's slot as one byte). Every

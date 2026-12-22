@@ -1,8 +1,9 @@
 //! The round plan: validating, applying and placing (SPECS.md rules R8.21 to
-//! R8.24).
+//! R8.24, with the card fields of R20.8 and the card's step of R20.10).
 
-use super::experience::{LevelledPack, check_levels, levels_cost};
-use super::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned, techs_cost};
+use super::cards::{self, deployment, drops, prices};
+use super::experience::{check_levels, levels_cost};
+use super::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned};
 use crate::data::{Tech, UnitKind, WallLayoutId, layout, pack, wall_layout};
 use crate::field::blocked_rect;
 use crate::num::{Fx, PackId, Rect, Slot, UnitId, Vec2};
@@ -12,7 +13,7 @@ use crate::num::{Fx, PackId, Rect, Slot, UnitId, Vec2};
 /// A plan arrives from the network as bytes and is not trusted: kinds and
 /// techs are the plain numbers a message carries, and any value may be out of
 /// range until [`validate_plan`] has accepted the plan (R7.11).
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct RoundPlan {
     /// The packs bought this round, in purchase order.
     pub packs: Vec<PlannedPack>,
@@ -21,6 +22,87 @@ pub struct RoundPlan {
     /// The packs levelled this round, in purchase order, each named by its
     /// `first_unit_id`; a pack may appear more than once (R17.10).
     pub levels: Vec<UnitId>,
+    /// R20.8: the card taken: 0 for a skip, 1 to 4 for the offer's
+    /// position.
+    pub card: u8,
+    /// R20.8: the kind chosen for a card that asks for one, as its number;
+    /// [`RoundPlan::NO_KIND`] otherwise.
+    pub card_kind: u8,
+    /// R20.8: the tech chosen for a card that asks for one, as its number
+    /// of section 12.3; [`RoundPlan::NO_TECH`] otherwise.
+    pub card_tech: u8,
+    /// R20.8: the `first_unit_id` of the pack chosen for a card that asks
+    /// for one; [`RoundPlan::NO_PACK`] otherwise.
+    pub card_pack: UnitId,
+    /// R20.8: the packs that arrive without a purchase this round
+    /// (R20.14).
+    pub drops: Vec<PlannedPack>,
+    /// R20.8: the packs of earlier rounds moved this round (R20.23).
+    pub moves: Vec<PlannedMove>,
+    /// R20.8: the packs of earlier rounds sold this round (R20.24), each
+    /// named by its `first_unit_id`.
+    pub sells: Vec<UnitId>,
+    /// R20.8: a list of at most one beacon (R20.25).
+    pub beacon: Vec<PlannedBeacon>,
+}
+
+impl RoundPlan {
+    /// R20.8: `card` of a plan that takes no card: a skip in a round with
+    /// an offer.
+    pub const NO_CARD: u8 = 0;
+    /// R20.8: `card_kind` of a plan whose card asks for no kind.
+    pub const NO_KIND: u8 = 255;
+    /// R20.8: `card_tech` of a plan whose card asks for no tech.
+    pub const NO_TECH: u8 = 255;
+    /// R20.8: `card_pack` of a plan whose card asks for no pack.
+    pub const NO_PACK: UnitId = UnitId(0);
+
+    /// R8.22: "An empty plan is valid": nothing bought, and every field of
+    /// R20.8 empty or at its "none" value. In a round with an offer it is a
+    /// skip (R20.6).
+    pub const EMPTY: RoundPlan = RoundPlan {
+        packs: Vec::new(),
+        techs: Vec::new(),
+        levels: Vec::new(),
+        card: RoundPlan::NO_CARD,
+        card_kind: RoundPlan::NO_KIND,
+        card_tech: RoundPlan::NO_TECH,
+        card_pack: RoundPlan::NO_PACK,
+        drops: Vec::new(),
+        moves: Vec::new(),
+        sells: Vec::new(),
+        beacon: Vec::new(),
+    };
+}
+
+/// R8.22: "An empty plan is valid": [`RoundPlan::EMPTY`].
+impl Default for RoundPlan {
+    fn default() -> RoundPlan {
+        RoundPlan::EMPTY
+    }
+}
+
+/// One move of a round plan (R20.8, R20.23): a pack of an earlier round at
+/// a new centre and rotation.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PlannedMove {
+    /// The pack moved, named by the ID of its first unit.
+    pub first_unit_id: UnitId,
+    /// Its new centre.
+    pub centre: Vec2,
+    /// Whether it is rotated after the move.
+    pub rotated: bool,
+}
+
+/// The beacon of a round plan (R20.8, R20.25): three points.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PlannedBeacon {
+    /// The circle's centre.
+    pub centre: Vec2,
+    /// The bend of the path.
+    pub bend: Vec2,
+    /// The end of the path.
+    pub end: Vec2,
 }
 
 /// One pack of a round plan (R8.21).
@@ -77,14 +159,27 @@ pub struct PlanError {
 }
 
 /// The checks of R8.22 and R8.29, in the order R8.22 makes them. The event
-/// log names them `pack_count`, `kind`, `unit_id`, `placement`, `tech`,
-/// `level`, `gold` and `ban_list` (section 13.2).
+/// log names them `card`, `sell`, `move`, `pack_count`, `kind`, `drop`,
+/// `unit_id`, `placement`, `tech`, `level`, `beacon`, `gold` and `ban_list`
+/// (section 13.2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PlanFault {
+    /// R8.22 step 0 (R20.10 step 0a): a card that is not in the offer or
+    /// cannot be taken, a choice the card does not ask for or that is
+    /// missing, or a card field that is not "none" in a round with no
+    /// offer.
+    Card,
+    /// R20.10 step 0b: a sell that cannot be made (R20.24).
+    Sell,
+    /// R20.10 step 0b: a move that cannot be made (R20.23).
+    Move,
     /// R8.22 step 1: more than 3 packs.
     PackCount,
     /// R8.22 step 1: a kind that is not one of the 15, or is banned.
     Kind,
+    /// R20.10 steps 2 and 3: an entry of `drops` the player's cards do
+    /// not give (R20.14).
+    Drop,
     /// R8.22 step 2: a first unit ID with the wrong slot or a counter outside
     /// its range.
     UnitId,
@@ -95,8 +190,10 @@ pub enum PlanFault {
     /// R8.22, the step between 4 and 5: a level that cannot be bought
     /// (R17.10).
     Level(LevelFault),
-    /// R8.22 step 5: the packs, techs and levels cost more than the player's
-    /// gold.
+    /// R20.10 step 4b: a beacon that cannot be drawn (R20.25).
+    Beacon,
+    /// R8.22 step 5: the packs, techs, levels and the card cost more than
+    /// the player's gold.
     Gold,
     /// R8.29: a ban list with more than 2 entries, a repeated kind or an
     /// unknown kind.
@@ -144,27 +241,19 @@ pub fn validate_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result
 }
 
 /// R8.22: validates the plan as [`validate_plan`] does and, if it is valid,
-/// applies it: the packs are placed with the current round number, the techs
-/// are owned, the gold is spent and the unit counter moves on. Returns the
-/// player's gold after the round. On failure the state is not changed.
+/// applies it: the card is held, the packs are placed with the current round
+/// number and what was paid for them, the techs are owned, the gold is spent
+/// and the unit counter moves on.
 pub fn apply_plan(state: &mut MatchState, slot: Slot, plan: &RoundPlan) -> Result<u32, PlanError> {
     let accepted = check_plan(state, slot, plan)?;
+    let gold_after = accepted.gold_after;
     let player = state.player_mut(slot).ok_or(NO_PLAYER_IN_SLOT)?;
-    player.gold = accepted.gold_after;
-    player.next_unit_counter = accepted.next_unit_counter;
-    player.techs.extend_from_slice(&accepted.techs);
-    for levelled in &accepted.levelled {
-        if let Some(placed) = player.packs.get_mut(levelled.index) {
-            placed.level = levelled.level;
-            placed.xp = levelled.xp;
-        }
-    }
-    player.packs.extend_from_slice(&accepted.packs);
-    for placed in &accepted.packs {
+    *player = accepted.player;
+    for pack in accepted.placed {
         // Looking the totals up is what creates them, at zero.
-        state.pack_totals_mut(PackId(placed.first_unit_id.0));
+        state.pack_totals_mut(pack);
     }
-    Ok(accepted.gold_after)
+    Ok(gold_after)
 }
 
 /// A plan for a slot that has no player: no unit ID can carry that player's
@@ -188,52 +277,150 @@ impl PlanError {
 
 /// A plan that passed every check of R8.22: what applying it changes.
 struct AcceptedPlan {
-    /// The plan's packs as the match state keeps them, in purchase order.
-    packs: Vec<PlacedPack>,
-    /// The plan's techs as the match state keeps them, in purchase order.
-    techs: Vec<OwnedTech>,
-    /// The packs of earlier rounds the plan levels, each once, with the
-    /// level and the experience it has after the plan's levels (R17.10).
-    levelled: Vec<LevelledPack>,
-    /// The player's next free unit counter after the plan's packs.
-    next_unit_counter: u32,
+    /// The player as the plan leaves them: the card held, the packs placed,
+    /// the techs owned, the levels bought, the gold spent and the unit
+    /// counter moved on.
+    player: PlayerState,
+    /// The packs the plan places, which get their statistics totals.
+    placed: Vec<PackId>,
     /// The player's gold after the round.
     gold_after: u32,
 }
 
-/// R8.22: the five checks, and the levels between 4 and 5, in the rule's
-/// order.
+/// What step 0 of R8.22 (R20.10 steps 0a and 0b) gives the steps after
+/// it, besides the player it leaves.
+struct StepZero {
+    /// The cost of the card taken, which step 5 adds to the plan's other
+    /// costs; 0 for a skip and in a round with no offer.
+    card_cost: u32,
+    /// The sells the player has left this round after the plan's `sells`
+    /// (R20.24), which the drops sold count against (R20.10).
+    sells_left: u32,
+}
+
+/// R8.22 step 0 (R20.10 steps 0a and 0b): the card, then the sells, then
+/// the moves, each made on `player`, a copy of the player's state: the
+/// card taken is held and has done what it does when taken, a skip's gold
+/// is added, and what a sell or a move changes is changed. The steps after
+/// it read that copy.
+fn check_step_0(
+    state: &MatchState,
+    player: &mut PlayerState,
+    plan: &RoundPlan,
+) -> Result<StepZero, PlanError> {
+    let card_cost = cards::check_card(state, player, plan)?;
+    let sells_left = deployment::check_sells(state, player, plan)?;
+    deployment::check_moves(state, player, plan)?;
+    Ok(StepZero {
+        card_cost,
+        sells_left,
+    })
+}
+
+/// R20.10: the player in `slot` as step 0 of R8.22 leaves them for `plan`:
+/// with the card the plan takes among the held cards and what it does when
+/// taken done, a skip's gold added, and the plan's sells and moves made;
+/// or why step 0 rejects the plan. The state is not changed.
+///
+/// The later steps of the check read this player and nothing of the
+/// player in `state` ("its other steps read what they set"), so whoever
+/// asks what a purchase of this plan would cost ([`pack_price`] and the
+/// other prices of R20.16), how many packs or sells the plan may hold
+/// ([`packs_per_round`], [`sells_per_round`]) or where a pack may stand
+/// ([`check_placement_for`], [`pack_boxes_of`]) asks it of this player.
+///
+/// [`pack_price`]: crate::rules::pack_price
+/// [`packs_per_round`]: crate::rules::packs_per_round
+/// [`sells_per_round`]: crate::rules::sells_per_round
+pub fn player_for_plan(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+) -> Result<PlayerState, PlanError> {
+    let mut player = state.player(slot).ok_or(NO_PLAYER_IN_SLOT)?.clone();
+    check_step_0(state, &mut player, plan)?;
+    Ok(player)
+}
+
+/// R8.22: the checks in the rule's order: the card, the sells and the
+/// moves (step 0), the five numbered ones, and the levels between 4 and 5.
+///
+/// Step 0 is checked first and "its other steps read what they set"
+/// (R20.10): from step 0 on every check reads `player`, a copy of the
+/// player's state that holds the card taken and the skip's gold, and
+/// nothing of the player in `state`. Until the packages that build the
+/// cards fill their files in, the copy differs from the state's player
+/// only by the card held and the skip's gold: no card changes a price, a
+/// limit or a pack yet.
 fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<AcceptedPlan, PlanError> {
-    let player = state.player(slot).ok_or(NO_PLAYER_IN_SLOT)?;
-    let kinds = check_pack_count_and_kinds(state, &plan.packs)?;
-    let next_unit_counter = check_unit_ids(player, &plan.packs, &kinds)?;
-    check_placements(state, slot, &plan.packs, &kinds)?;
-    let techs = check_techs(player, &plan.techs)?;
-    let levelled = check_levels(player, &plan.levels)?;
-    let gold_after = gold_after_buying(player, &kinds, &techs, &plan.levels)
+    let mut player = state.player(slot).ok_or(NO_PLAYER_IN_SLOT)?.clone();
+    let StepZero {
+        card_cost,
+        sells_left,
+    } = check_step_0(state, &mut player, plan)?;
+    let most_packs = deployment::packs_per_round(state, &player);
+    let kinds = check_pack_count_and_kinds(state, most_packs, &plan.packs)?;
+    let dropped = drops::check_drops(state, &mut player, plan, sells_left)?;
+    let next_unit_counter = check_unit_ids(&player, &plan.packs, &kinds, &dropped)?;
+    check_placements(state, &player, &plan.packs, &kinds, &dropped)?;
+    let techs = check_techs(&player, &plan.techs)?;
+    let levelled = check_levels(&player, &plan.levels)?;
+    deployment::check_beacon(state, &player, plan)?;
+    let gold_after = gold_after_buying(&player, &kinds, &techs, &plan.levels, card_cost)
         .ok_or(PlanError::of_whole_plan(PlanFault::Gold))?;
-    let packs = plan
+
+    // R20.9: each level adds its price to what was paid for its pack.
+    for &named in &plan.levels {
+        let price = prices::level_price_of(&player, named);
+        if let Some(index) = player.pack_index(named)
+            && let Some(placed) = player.packs.get_mut(index)
+        {
+            placed.paid = placed.paid.saturating_add(price);
+        }
+    }
+    for levelled in &levelled {
+        if let Some(placed) = player.packs.get_mut(levelled.index) {
+            placed.level = levelled.level;
+            placed.xp = levelled.xp;
+        }
+    }
+    // R20.9: a pack is placed with the price it was checked at.
+    let bought: Vec<PlacedPack> = plan
         .packs
         .iter()
         .zip(&kinds)
-        .map(|(planned, &kind)| planned.placed(kind, state.round))
+        .map(|(planned, &kind)| PlacedPack {
+            paid: prices::pack_price(&player, kind),
+            ..planned.placed(kind, state.round)
+        })
         .collect();
+    // R20.14: a drop is placed after the packs bought, as its check gave
+    // it; "from the battle on it is a pack like any other".
+    let placed = bought
+        .iter()
+        .chain(&dropped)
+        .map(|pack| PackId(pack.first_unit_id.0))
+        .collect();
+    player.packs.extend(bought);
+    player.packs.extend(dropped);
+    player.techs.extend_from_slice(&techs);
+    player.next_unit_counter = next_unit_counter;
+    player.gold = gold_after;
     Ok(AcceptedPlan {
-        packs,
-        techs,
-        levelled,
-        next_unit_counter,
+        player,
+        placed,
         gold_after,
     })
 }
 
-/// R8.22 step 1: at most 3 packs, each of a kind that exists and is not
-/// banned. Returns the kinds of the packs, in the plan's order.
+/// R8.22 step 1: at most `most_packs` packs, the player's packs per round
+/// (R8.20, R20.20), each of a kind that exists and is not banned. Returns
+/// the kinds of the packs, in the plan's order.
 fn check_pack_count_and_kinds(
     state: &MatchState,
+    most_packs: u32,
     packs: &[PlannedPack],
 ) -> Result<Vec<UnitKind>, PlanError> {
-    let most_packs = state.rules.packs_per_round;
     if u32::try_from(packs.len()).map_or(true, |count| count > most_packs) {
         return Err(PlanError::of_whole_plan(PlanFault::PackCount));
     }
@@ -249,19 +436,40 @@ fn check_pack_count_and_kinds(
         .collect()
 }
 
-/// R8.22 step 2: every pack's unit IDs belong to the player and are free.
-/// Returns the player's next free counter after the last pack.
+/// R8.22 step 2, for `packs` and `dropped` together (R20.10): "each
+/// list's unit IDs ascend, every one is at or above the player's next
+/// free ID at the start of the round, and no two entries of the two lists
+/// overlap". `kinds` holds the kinds of `packs`, and `dropped` the plan's
+/// drops as their check gave them. A pack at fault fails as `unit_id`, a
+/// drop as `drop`, each with its index. Returns the player's next free
+/// counter: "the highest used plus 1".
 fn check_unit_ids(
     player: &PlayerState,
     packs: &[PlannedPack],
     kinds: &[UnitKind],
+    dropped: &[PlacedPack],
 ) -> Result<u32, PlanError> {
-    let mut next_free = player.next_unit_counter;
+    let mut after_packs = player.next_unit_counter;
     for (index, (planned, &kind)) in packs.iter().zip(kinds).enumerate() {
-        next_free = counter_after_pack(player.slot, next_free, planned.first_unit_id, kind)
+        after_packs = counter_after_pack(player.slot, after_packs, planned.first_unit_id, kind)
             .ok_or_else(|| PlanError::at_entry(PlanFault::UnitId, index))?;
     }
-    Ok(next_free)
+    let mut after_drops = player.next_unit_counter;
+    for (index, drop) in dropped.iter().enumerate() {
+        let fault = || PlanError::at_entry(PlanFault::Drop, index);
+        let after = counter_after_pack(player.slot, after_drops, drop.first_unit_id, drop.kind)
+            .ok_or_else(fault)?;
+        let first = drop.first_unit_id.counter();
+        let meets_a_pack = packs.iter().zip(kinds).any(|(planned, &kind)| {
+            let theirs = planned.first_unit_id.counter();
+            first < theirs.saturating_add(pack(kind).size) && theirs < after
+        });
+        if meets_a_pack {
+            return Err(fault());
+        }
+        after_drops = after;
+    }
+    Ok(after_packs.max(after_drops))
 }
 
 /// R8.22 step 2 for one pack of `kind` whose first unit is `first_unit_id`:
@@ -282,18 +490,36 @@ fn counter_after_pack(
     if valid { last.checked_add(1) } else { None }
 }
 
-/// R8.22 step 3: every pack's placement is valid against what the player
-/// placed in earlier rounds and the packs before it in the plan.
+/// R8.22 step 3, for `packs` and `dropped` together (R20.10): every
+/// pack's placement is valid against the packs `player` holds, which is
+/// the player as step 0 left them, and the packs before it in the plan;
+/// every drop's against those, every pack of the plan and the drops before
+/// it. A pack at fault fails as `placement`, a drop as `drop`, each with
+/// its index.
 fn check_placements(
     state: &MatchState,
-    slot: Slot,
+    player: &PlayerState,
     packs: &[PlannedPack],
     kinds: &[UnitKind],
+    dropped: &[PlacedPack],
 ) -> Result<(), PlanError> {
     for (index, (planned, &kind)) in packs.iter().zip(kinds).enumerate() {
         let earlier = packs.get(..index).unwrap_or_default();
-        check_placement(state, slot, earlier, kind, planned.centre, planned.rotated)
-            .map_err(|fault| PlanError::at_entry(PlanFault::Placement(fault), index))?;
+        check_placement_for(
+            state,
+            player,
+            earlier,
+            kind,
+            planned.centre,
+            planned.rotated,
+        )
+        .map_err(|fault| PlanError::at_entry(PlanFault::Placement(fault), index))?;
+    }
+    for (index, drop) in dropped.iter().enumerate() {
+        let before = dropped.get(..index).unwrap_or_default();
+        let others = pack_boxes_of(player, packs).chain(before.iter().map(PlacedPack::pack_box));
+        placement_clear_of(state, player.slot, others, &drop.pack_box())
+            .map_err(|_| PlanError::at_entry(PlanFault::Drop, index))?;
     }
     Ok(())
 }
@@ -341,26 +567,29 @@ fn tech_for_kind(planned: &PlannedTech) -> Option<OwnedTech> {
     tech.applies_to(kind).then_some(OwnedTech { kind, tech })
 }
 
-/// R8.22 step 5: the player's gold less the cost of the plan's packs, techs
-/// and levels, or `None` when they cost more than the player has.
+/// R8.22 step 5: the player's gold, the skip's 50 included, less the price
+/// of the plan's packs, techs and levels (R20.16) and the cost of the card
+/// taken, or `None` when they cost more than the player has.
 fn gold_after_buying(
     player: &PlayerState,
     bought_kinds: &[UnitKind],
     bought_techs: &[OwnedTech],
     bought_levels: &[UnitId],
+    card_cost: u32,
 ) -> Option<u32> {
-    let cost = packs_cost(bought_kinds)?
-        .checked_add(techs_cost(&player.techs, bought_techs)?)?
-        .checked_add(levels_cost(player, bought_levels)?)?;
+    let cost = packs_cost(player, bought_kinds)?
+        .checked_add(prices::techs_price(player, bought_techs)?)?
+        .checked_add(levels_cost(player, bought_levels)?)?
+        .checked_add(card_cost)?;
     player.gold.checked_sub(cost)
 }
 
-/// The summed cost of one pack of each of `kinds` (section 12.2), or `None`
-/// when the sum does not fit.
-fn packs_cost(kinds: &[UnitKind]) -> Option<u32> {
-    kinds
-        .iter()
-        .try_fold(0u32, |cost, &kind| cost.checked_add(pack(kind).cost))
+/// The summed price for `player` of one pack of each of `kinds` (section
+/// 12.2, R20.16), or `None` when the sum does not fit.
+fn packs_cost(player: &PlayerState, kinds: &[UnitKind]) -> Option<u32> {
+    kinds.iter().try_fold(0u32, |cost, &kind| {
+        cost.checked_add(prices::pack_price(player, kind))
+    })
 }
 
 /// R8.24: the box of a pack: the rectangle centred on `centre` with the width
@@ -407,8 +636,12 @@ fn rect_inside(inner: &Rect, outer: &Rect) -> bool {
 
 /// R8.24: whether the player in `slot` may place a pack of `kind` at
 /// `centre`: against the deploy zone, the walls' blocked rectangles, the
-/// player's packs from earlier rounds, and `earlier`, the packs already in
-/// this round's plan.
+/// packs the player in `state` holds, which are those of earlier rounds,
+/// and `earlier`, the packs already in this round's plan.
+///
+/// The plan's own check asks [`check_placement_for`], of the player as
+/// step 0 of R8.22 leaves them ([`player_for_plan`]); the two differ once
+/// a plan can sell or move a pack of an earlier round (R20.23, R20.24).
 pub fn check_placement(
     state: &MatchState,
     slot: Slot,
@@ -417,14 +650,42 @@ pub fn check_placement(
     centre: Vec2,
     rotated: bool,
 ) -> Result<(), PlacementFault> {
+    let others = own_pack_boxes(state, slot, earlier);
+    placement_clear_of(state, slot, others, &pack_box(kind, centre, rotated))
+}
+
+/// [`check_placement`] for `player`, who need not be the player `state`
+/// holds in that slot: the packs to stay clear of are `player`'s. R8.22
+/// step 3 asks it of the player as step 0 leaves them (R20.10).
+pub fn check_placement_for(
+    state: &MatchState,
+    player: &PlayerState,
+    earlier: &[PlannedPack],
+    kind: UnitKind,
+    centre: Vec2,
+    rotated: bool,
+) -> Result<(), PlacementFault> {
+    let others = pack_boxes_of(player, earlier);
     let placed = pack_box(kind, centre, rotated);
-    if !inside_deploy_zone(state, slot, &placed) {
+    placement_clear_of(state, player.slot, others, &placed)
+}
+
+/// R8.24 for the box `placed` of a pack of the player in `slot`, in the
+/// rule's order: inside the deploy zone, clear of `others`, the boxes of
+/// the player's other packs, and clear of the walls.
+fn placement_clear_of(
+    state: &MatchState,
+    slot: Slot,
+    mut others: impl Iterator<Item = Rect>,
+    placed: &Rect,
+) -> Result<(), PlacementFault> {
+    if !inside_deploy_zone(state, slot, placed) {
         return Err(PlacementFault::OutsideDeployZone);
     }
-    if overlaps_own_pack(state, slot, earlier, &placed) {
+    if others.any(|other| rects_overlap(placed, &other)) {
         return Err(PlacementFault::OverlapsPack);
     }
-    if overlaps_wall(state.wall_layout, &placed) {
+    if overlaps_wall(state.wall_layout, placed) {
         return Err(PlacementFault::OverlapsWall);
     }
     Ok(())
@@ -438,23 +699,12 @@ fn inside_deploy_zone(state: &MatchState, slot: Slot, placed: &Rect) -> bool {
         .is_some_and(|seat| rect_inside(placed, &seat.deploy_zone))
 }
 
-/// Whether `placed` overlaps the box of a pack the player in `slot` placed
-/// in an earlier round, or of one of the `earlier` packs of this plan. An
-/// entry of `earlier` whose kind does not exist has no box.
-fn overlaps_own_pack(
-    state: &MatchState,
-    slot: Slot,
-    earlier: &[PlannedPack],
-    placed: &Rect,
-) -> bool {
-    own_pack_boxes(state, slot, earlier).any(|other| rects_overlap(placed, &other))
-}
-
 /// R8.24: the boxes a new pack of the player in `slot` must stay clear of:
-/// those of the packs the player placed in earlier rounds, then those of
-/// `earlier`, the packs already in this round's plan, in their order. An
-/// entry of `earlier` whose kind does not exist has no box. The placement
-/// check reads it, and so can a caller looking for a free spot.
+/// those of the packs the player in `state` holds, which are those of
+/// earlier rounds, then those of `earlier`, the packs already in this
+/// round's plan, in their order. An entry of `earlier` whose kind does not
+/// exist has no box. [`check_placement`] reads it, and so can a caller
+/// looking for a free spot.
 pub fn own_pack_boxes<'a>(
     state: &'a MatchState,
     slot: Slot,
@@ -469,6 +719,18 @@ pub fn own_pack_boxes<'a>(
     from_earlier_rounds.chain(from_this_plan)
 }
 
+/// [`own_pack_boxes`] for `player`, who need not be a player of a match
+/// state: the boxes of the packs `player` holds, then those of `earlier`.
+/// [`check_placement_for`] reads it.
+pub fn pack_boxes_of<'a>(
+    player: &'a PlayerState,
+    earlier: &'a [PlannedPack],
+) -> impl Iterator<Item = Rect> + 'a {
+    let held = player.packs.iter().map(PlacedPack::pack_box);
+    let from_this_plan = earlier.iter().filter_map(PlannedPack::pack_box);
+    held.chain(from_this_plan)
+}
+
 /// Whether `placed` overlaps the blocked rectangle (R8.2) of a wall of the
 /// wall layout in use.
 fn overlaps_wall(wall_layout_in_use: WallLayoutId, placed: &Rect) -> bool {
@@ -478,6 +740,9 @@ fn overlaps_wall(wall_layout_in_use: WallLayoutId, placed: &Rect) -> bool {
             .any(|wall| rects_overlap(placed, &blocked_rect(wall)))
     })
 }
+
+#[cfg(test)]
+mod seam_tests;
 
 #[cfg(test)]
 mod tests {
@@ -2079,16 +2344,15 @@ mod tests {
                 };
                 1_000
             ],
-            levels: Vec::new(),
+            ..RoundPlan::default()
         };
         assert_eq!(
             validate_plan(&state, Slot(0), &noise),
             rejected(PlanFault::PackCount, None)
         );
         let only_techs = RoundPlan {
-            packs: Vec::new(),
             techs: noise.techs.clone(),
-            levels: Vec::new(),
+            ..RoundPlan::default()
         };
         assert_eq!(
             validate_plan(&state, Slot(0), &only_techs),
@@ -2160,6 +2424,7 @@ mod tests {
                     round: 2,
                     level: 1,
                     xp: 0,
+                    paid: 100,
                 },
             ]
         );

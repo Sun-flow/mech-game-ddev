@@ -753,6 +753,7 @@ fn ac90_a_plan_that_levels_a_pack_without_the_xp_is_rejected() {
         packs: vec![host_sniper()],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     });
     client.exchange(1, &placed);
     client.step(34);
@@ -771,6 +772,7 @@ fn ac90_a_plan_that_levels_a_pack_without_the_xp_is_rejected() {
         packs: Vec::new(),
         techs: Vec::new(),
         levels: vec![UnitId::from_parts(Slot(0), 1)],
+        ..RoundPlan::default()
     });
     client.exchange(2, &levelled);
     let output = client.step(0);
@@ -813,6 +815,7 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
         }],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     });
     // AC90, R8.22: a plan that levels a pack of this round fails the step
     // between 4 and 5.
@@ -820,6 +823,7 @@ fn r7_11_a_plan_that_breaks_the_rules_forfeits_the_match() {
         packs: vec![host_sniper()],
         techs: Vec::new(),
         levels: vec![UnitId::from_parts(Slot(0), 1)],
+        ..RoundPlan::default()
     });
     let mut left_over = empty_plan();
     left_over.push(0);
@@ -1759,6 +1763,7 @@ fn r7_18_the_speed_in_use_is_the_lowest_chosen_by_the_players_not_gone() {
         }],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     });
     let mut client = Client::in_build_1();
     client.ok(buy_sniper());
@@ -2311,6 +2316,7 @@ fn r8_30_both_players_at_0_lp_in_the_same_round_make_the_match_a_draw() {
         }],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     });
     client.exchange(1, &host_plan);
     client.step(0);
@@ -2498,6 +2504,7 @@ fn one_pack_of_strikers() -> Vec<u8> {
         }],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     })
 }
 

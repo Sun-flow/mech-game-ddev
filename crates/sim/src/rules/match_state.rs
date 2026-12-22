@@ -1,6 +1,7 @@
 //! The match state (SPECS.md rule R8.17).
 
-use crate::data::{self, LayoutId, SeatRow, Tech, UnitKind, WallLayoutId, rule_constants};
+use super::cards::{HeldCard, Offer};
+use crate::data::{self, LayoutId, SeatRow, Tech, UnitKind, WallLayoutId, pack, rule_constants};
 use crate::num::{PackId, Slot, TeamId, UnitId, Vec2};
 
 /// R6.19: the counter of the first unit a player buys in a match.
@@ -26,6 +27,11 @@ pub struct MatchState {
     pub pack_totals: Vec<PackTotals>,
     /// The match's own numbers of the host's settings (section 4.4, R4.3).
     pub rules: MatchRules,
+    /// R20.4: the offer of the round's build phase, worked out when it
+    /// starts ([`deal_offer`](super::deal_offer)); `None` in a round with
+    /// no offer: round 1, and every round with the setting off (R20.1,
+    /// R20.2).
+    pub offer: Option<Offer>,
 }
 
 /// R4.3: the numbers of a match that the host sets in the lobby (section
@@ -51,6 +57,8 @@ pub struct MatchRules {
     /// Points that win a free-for-all (R16.3): 2,000, 3,000 or 5,000;
     /// 3,000 to start.
     pub points_to_win: u32,
+    /// Whether reinforcement cards are on (R20.1); on to start.
+    pub cards: bool,
 }
 
 impl MatchRules {
@@ -65,6 +73,7 @@ impl MatchRules {
             longest_battle_ticks: constants.longest_battle_ticks,
             starting_gold: constants.starting_gold,
             points_to_win: constants.free_for_all_winning_points,
+            cards: true,
         }
     }
 }
@@ -96,6 +105,8 @@ pub struct PlayerState {
     /// The next free unit counter: 1 at the start of the match; after a pack,
     /// that pack's counter + its size (R8.22).
     pub next_unit_counter: u32,
+    /// The cards held, in the order taken (R20.7).
+    pub cards: Vec<HeldCard>,
 }
 
 /// A pack a player has placed (R8.17). It takes part in every later battle
@@ -116,6 +127,10 @@ pub struct PlacedPack {
     pub level: u32,
     /// Its experience: 0 when it is bought (R17.6).
     pub xp: u32,
+    /// R20.9: the gold paid for it: "the price of the pack in the plan that
+    /// bought it ... plus the gold paid for each level bought for it". A
+    /// refund and a sell return it.
+    pub paid: u32,
 }
 
 impl PlayerState {
@@ -137,8 +152,9 @@ impl PlayerState {
 
 impl PlacedPack {
     /// R17.6: a pack as it is when it is bought: at level 1, without
-    /// experience. Applying a plan and the fixed scenarios place packs with
-    /// it.
+    /// experience, with its kind's cost of section 12.2 as what was paid
+    /// for it (R20.9). Applying a plan, which then writes the price it
+    /// checked, and the fixed scenarios place packs with it.
     pub fn new(
         kind: UnitKind,
         centre: Vec2,
@@ -154,6 +170,7 @@ impl PlacedPack {
             round,
             level: 1,
             xp: 0,
+            paid: pack(kind).cost,
         }
     }
 }
@@ -216,6 +233,7 @@ pub fn new_match_with(
             .collect(),
         pack_totals: Vec::new(),
         rules,
+        offer: None,
     }
 }
 
@@ -230,6 +248,7 @@ fn starting_player(seat: &SeatRow, rules: &MatchRules) -> PlayerState {
         packs: Vec::new(),
         techs: Vec::new(),
         next_unit_counter: FIRST_UNIT_COUNTER,
+        cards: Vec::new(),
     }
 }
 
@@ -291,6 +310,7 @@ pub(super) mod test_support {
             packs: Vec::new(),
             techs: Vec::new(),
             next_unit_counter: 1,
+            cards: Vec::new(),
         }
     }
 
@@ -321,7 +341,7 @@ pub(super) mod test_support {
         RoundPlan {
             packs: packs.to_vec(),
             techs: techs.to_vec(),
-            levels: Vec::new(),
+            ..RoundPlan::default()
         }
     }
 
@@ -341,6 +361,7 @@ pub(super) mod test_support {
             round,
             level: 1,
             xp: 0,
+            paid: crate::data::pack(kind).cost,
         }
     }
 
@@ -403,6 +424,7 @@ mod tests {
                 players: vec![fresh_player(0, 0), fresh_player(1, 1)],
                 pack_totals: Vec::new(),
                 rules: crate::rules::MatchRules::standard(),
+                offer: None,
             }
         );
     }

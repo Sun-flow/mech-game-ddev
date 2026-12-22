@@ -11,12 +11,16 @@
 use net::DelayModel;
 use protocol::event::{EventKind, PhaseName};
 use protocol::hash::plan_commitment;
-use protocol::match_file::AttemptStatus;
+use protocol::match_file::{AttemptStatus, FileRound};
 use protocol::message::{self as wire, PhaseKind};
 use protocol::{MatchFile, Message, Nonce};
-use sim::{LayoutId, Slot, UnitKind};
+use sim::data::{Asks, CardCost, card_row, techs_for};
+use sim::rules::{Offer, validate_plan};
+use sim::{LayoutId, PackId, Slot, UnitKind};
 
-use super::super::api::view::Confirmation;
+use super::super::api::draft::DraftEdit;
+use super::super::api::replay::{Stepper, stop_tick};
+use super::super::api::view::{Confirmation, PhaseView};
 use super::super::api::{Command, SessionConfig};
 use super::{FRAME_MS, Table, VERSION, Wire, config, fixed_delay};
 
@@ -157,6 +161,284 @@ fn confirmation(table: &Table) -> Confirmation {
     shown
 }
 
+/// What a caller does at the start of a build phase of one of the matches
+/// here, from Build 2 on: read what the clients hold, or have a client edit
+/// its draft. Every client still in is in the build phase, and nobody has
+/// locked in.
+pub type AtBuild<'a> = &'a mut dyn FnMut(&mut Table);
+
+/// Nothing is done at the start of a build phase.
+fn nothing(_: &mut Table) {}
+
+/// The offer of a build phase as the clients of a live match held it
+/// (R20.4).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct LiveOffer {
+    /// The round the build phase is of.
+    pub round: u32,
+    /// The players who were out, as client 0 holds the match.
+    pub out: Vec<u8>,
+    /// The offer in the match state of every client whose player is still
+    /// in, with the client's number, which is its slot.
+    pub held: Vec<(usize, Option<Offer>)>,
+}
+
+impl LiveOffer {
+    /// The one offer every client still in holds: "Every player of the
+    /// match is offered the same four (A203), and every client works the
+    /// offer out itself".
+    pub fn of_all(&self) -> Option<Offer> {
+        let (_, first) = self.held.first().expect("a client still in");
+        for (client, offer) in &self.held {
+            assert_eq!(offer, first, "round {}, client {client}", self.round);
+        }
+        first.clone()
+    }
+}
+
+/// The offer of the build phase the table is in, as each client still in
+/// holds it.
+pub fn live_offer(table: &Table) -> LiveOffer {
+    let out = out_on(table, 0);
+    let round = table.in_match(0, |view| view.state.round);
+    let held = (0..table.clients.len())
+        .filter(|client| !out.contains(&(*client as u8)))
+        .map(|client| {
+            assert_eq!(
+                table.phase(client),
+                Some(PhaseName::Build),
+                "client {client}"
+            );
+            let (their_round, offer) =
+                table.in_match(client, |view| (view.state.round, view.state.offer.clone()));
+            assert_eq!(their_round, round, "client {client}");
+            (client, offer)
+        })
+        .collect();
+    LiveOffer { round, out, held }
+}
+
+/// The gold the client's draft leaves (R8.22 step 5), in a build phase.
+pub fn gold_left(table: &Table, client: usize) -> u32 {
+    table.in_match(client, |view| match &view.phase {
+        PhaseView::Build(build) => {
+            validate_plan(view.state, view.local_slot, build.plan).expect("a draft is valid")
+        }
+        other => panic!("client {client} is not in a build phase: {other:?}"),
+    })
+}
+
+/// The offer of every round of `file` as `session`'s stepper works it out
+/// (section 13.3: "a replay works each round's offer out again from the
+/// match ID, the nonces and the attempts the file holds, and from the
+/// round's `out_at_build`"), each with its round. Every attempt is run and
+/// counted on the way, as a replay does.
+pub fn stepped_offers(file: &MatchFile) -> Vec<(u32, Option<Offer>)> {
+    let mut stepper = Stepper::start(file, None).expect("a known layout");
+    let mut offers = Vec::new();
+    for file_round in &file.rounds {
+        let begun = stepper.begin_round(file_round).expect("rounds in order");
+        offers.push((file_round.round, stepper.state().offer.clone()));
+        for held in &file_round.attempts {
+            let mut boards = stepper
+                .attempt_boards(&begun, held)
+                .expect("a round with a battle");
+            for board in &mut boards {
+                board.run.run_to(stop_tick(held), |_| {});
+            }
+            if held.status != AttemptStatus::NotFinished {
+                let fought: Vec<_> = boards
+                    .iter()
+                    .map(|board| (board.pair, board.run.battle()))
+                    .collect();
+                stepper.count_attempt(held.status, &fought);
+            }
+        }
+    }
+    offers
+}
+
+/// The offer `session`'s stepper works out for the round after the last
+/// one `file` holds, when that round's `out_at_build` is `out_at_build`:
+/// what a replay makes of the file a client has written when a build phase
+/// starts. The round has no plans, no attempts and no pairs, which is
+/// enough to work its offer out in every mode.
+pub fn next_offer(file: &MatchFile, out_at_build: &[u8]) -> Option<Offer> {
+    let round = file.rounds.last().map_or(1, |last| last.round + 1);
+    let mut with_next = file.clone();
+    with_next.rounds.push(FileRound {
+        round,
+        plans: Vec::new(),
+        pairs: Vec::new(),
+        attempts: Vec::new(),
+        out_at_build: out_at_build.to_vec(),
+    });
+    let offers = stepped_offers(&with_next);
+    offers.last().and_then(|(_, offer)| offer.clone())
+}
+
+/// A card of an offer that a test has a client take: its position (R20.8:
+/// 1 to 4) and, for a card that asks for a pack, the pack named.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Take {
+    /// The card's position in the offer.
+    pub position: u8,
+    /// The pack chosen, for a card that asks for one.
+    pub pack: Option<PackId>,
+}
+
+/// In a build phase with an offer, a card with which the offer a replay
+/// works out for the round decides whether the plan of `client` is valid:
+/// one of [`takes_for_whole_hundreds`] in the offer the clients hold, where the
+/// offer the file `tamper` makes of what client 0 has written so far holds
+/// a card that costs more or asks for something else; `None` when the two
+/// offers have no such position. `out_at_build` is who was out when the
+/// build phase started, and `tampered_out` who the tampered file says was.
+///
+/// When the client takes that card and spends all its gold
+/// ([`take_card_and_spend_all`]), the plan is valid with the offer of the
+/// match and paid for to the last piece of gold; with the other offer it
+/// cannot be paid for (R8.22 step 5) or names a choice its card does not
+/// ask for (step 0), and the player forfeits (R7.11). A replay that prints
+/// nothing of an offer shows a wrong one that way.
+pub fn card_only_the_right_offer_allows(
+    table: &Table,
+    client: usize,
+    out_at_build: &[u8],
+    tampered_out: &[u8],
+    tamper: impl Fn(&mut MatchFile),
+) -> Option<Take> {
+    let live = live_offer(table).of_all().expect("a round with an offer");
+    let so_far = table.clients[0]
+        .files
+        .last()
+        .expect("the file of the round before")
+        .clone();
+    assert_eq!(next_offer(&so_far, out_at_build).as_ref(), Some(&live));
+    let mut tampered = so_far;
+    tamper(&mut tampered);
+    let other = next_offer(&tampered, tampered_out).expect("a round with an offer");
+    takes_for_whole_hundreds(table, client)
+        .into_iter()
+        .find(|take| {
+            let (Some(ours), Some(theirs)) = (live.at(take.position), other.at(take.position))
+            else {
+                return false;
+            };
+            let (ours, theirs) = (card_row(ours.card), card_row(theirs.card));
+            let dearer = match (ours.cost, theirs.cost) {
+                (CardCost::Gold(ours), CardCost::Gold(theirs)) => theirs > ours,
+                _ => false,
+            };
+            dearer || theirs.asks != ours.asks
+        })
+}
+
+/// The cards of the client's offer that a test can have it take and still
+/// spend everything ([`spend_all`]), in the offer's order: those that cost
+/// whole hundreds of gold or none and ask for nothing, or for a pack alone
+/// when the client placed one in an earlier round, which is then the pack
+/// named.
+pub fn takes_for_whole_hundreds(table: &Table, client: usize) -> Vec<Take> {
+    let (offer, placed) = table.in_match(client, |view| {
+        let placed = view
+            .state
+            .player(view.local_slot)
+            .and_then(|player| player.packs.first())
+            .map(|pack| PackId(pack.first_unit_id.0));
+        (view.state.offer.clone(), placed)
+    });
+    let offer = offer.expect("a round with an offer");
+    (1..=4u8)
+        .filter_map(|position| {
+            let row = card_row(offer.at(position)?.card);
+            if !matches!(row.cost, CardCost::Gold(gold) if gold % 100 == 0) {
+                return None;
+            }
+            let pack = if row.asks == Asks::NONE {
+                None
+            } else if row.asks == Asks::PACK {
+                Some(placed?)
+            } else {
+                return None;
+            };
+            Some(Take { position, pack })
+        })
+        .collect()
+}
+
+/// Of [`takes_for_whole_hundreds`], the card that fewest other cards could
+/// stand in for at its position once the client has spent everything: one
+/// that asks for a pack before one that asks for nothing, then the
+/// cheapest, since another card passes there only if it asks for the same
+/// and costs no more. A card at `avoid`, another client's position, comes
+/// last, so that two clients check two positions of the offer where they
+/// can. `None` when the offer holds no such card.
+pub fn strictest_take(table: &Table, client: usize, avoid: Option<u8>) -> Option<Take> {
+    let offer = table
+        .in_match(client, |view| view.state.offer.clone())
+        .expect("a round with an offer");
+    takes_for_whole_hundreds(table, client)
+        .into_iter()
+        .min_by_key(|take| {
+            let cost = match offer
+                .at(take.position)
+                .map(|dealt| card_row(dealt.card).cost)
+            {
+                Some(CardCost::Gold(gold)) => gold,
+                _ => u32::MAX,
+            };
+            (Some(take.position) == avoid, take.pack.is_none(), cost)
+        })
+}
+
+/// In a build phase with an offer, the client takes `take`, one of
+/// [`takes_for_whole_hundreds`], then spends every piece of gold it has
+/// ([`spend_all`]).
+///
+/// The plan is then valid only while the card at that position asks for
+/// the same and costs no more: that is how a test makes a replayer's offer
+/// matter to what it prints, which holds nothing of an offer.
+pub fn take_card_and_spend_all(table: &mut Table, client: usize, take: Take) {
+    assert!(takes_for_whole_hundreds(table, client).contains(&take));
+    table.ok(
+        client,
+        Command::Draft(DraftEdit::TakeCard {
+            position: take.position,
+            kind: None,
+            tech: None,
+            pack: take.pack,
+        }),
+    );
+    spend_all(table, client);
+}
+
+/// The client spends every piece of gold its draft leaves, which must be
+/// whole hundreds: on techs, of each kind in the order of section 12.1,
+/// while 200 or more is left, then on Sniper packs.
+pub fn spend_all(table: &mut Table, client: usize) {
+    let round = table.in_match(client, |view| view.state.round);
+    'techs: for kind in UnitKind::ALL {
+        for &tech in techs_for(kind) {
+            if gold_left(table, client) < 200 {
+                break 'techs;
+            }
+            // Refused when it costs more than is left, or is owned.
+            let _ = table.clients[client]
+                .session
+                .command(Command::Draft(DraftEdit::BuyTech { kind, tech }));
+        }
+    }
+    let row = 80 + 30 * i32::try_from(round).expect("a low round");
+    for column in 0..3 {
+        if gold_left(table, client) < 100 {
+            break;
+        }
+        table.buy(client, UnitKind::Sniper, 60 + 30 * column, row);
+    }
+    assert_eq!(gold_left(table, client), 0, "client {client} spent it all");
+}
+
 /// A free-for-all of four people in which a player goes out before a round
 /// is fought again, and the match goes on (section 16.9).
 ///
@@ -168,6 +450,13 @@ fn confirmation(table: &Table) -> Confirmation {
 /// nobody buys, and slot 0 gains 100 more. In Build 3 slots 2 and 3
 /// surrender, and slot 0 wins.
 pub fn free_for_all_with_a_leaver() -> Table {
+    free_for_all_with_a_leaver_and(&mut nothing)
+}
+
+/// [`free_for_all_with_a_leaver`], with `at_build` done at the start of
+/// Build 2 and of Build 3. Round 2's offer is worked out after a round of
+/// two attempts, and without slot 1, who is out (R20.4).
+pub fn free_for_all_with_a_leaver_and(at_build: AtBuild<'_>) -> Table {
     let corrupting = SessionConfig {
         game_version: VERSION.to_string(),
         corrupt_tick: Some(CORRUPT_TICK),
@@ -194,6 +483,7 @@ pub fn free_for_all_with_a_leaver() -> Table {
     assert_eq!(confirmation(&table), Confirmation::Verified);
     table.continue_all();
 
+    at_build(&mut table);
     fight(&mut table);
     assert_eq!(confirmation(&table), Confirmation::Verified);
     table.continue_all();
@@ -201,6 +491,85 @@ pub fn free_for_all_with_a_leaver() -> Table {
         assert_eq!(table.end(client), None, "client {client}");
     }
 
+    at_build(&mut table);
+    surrender(&mut table, 2, &[1, 2]);
+    table.ok(3, Command::Surrender);
+    until_game_over(&mut table);
+    table
+}
+
+/// When the only owner of a kind leaves the free-for-all of
+/// [`free_for_all_whose_only_owner_leaves`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum OwnerLeaves {
+    /// During the battle of round 1: they are out when Build 2 starts, so
+    /// its offer is worked out without them (R20.4), and the match file
+    /// names them in round 2's `out_at_build` (section 16.9).
+    BeforeBuild2,
+    /// During Build 2, after its offer was worked out with them in: the
+    /// offer "stands for the round whoever goes out during it" (R20.4),
+    /// and round 2's `out_at_build` is empty.
+    DuringBuild2,
+}
+
+/// A free-for-all of four people in which the only owner of a kind leaves,
+/// so that who is out when an offer is worked out decides its pool (R20.3,
+/// R20.5): a kind is open to a template only while "at least one player who
+/// is not out has placed a pack of it", and a template is in the pool only
+/// while a kind is open to it.
+///
+/// Round 1: slot 1 fields a Sniper, the only ranged kind on the field.
+/// With [`OwnerLeaves::BeforeBuild2`] slot 0 fields Chaff, which fights it,
+/// and slot 1 surrenders during the battle: Build 2's offer is worked out
+/// with Chaff the only kind open, so without Extended, which is open to
+/// ranged kinds alone. With [`OwnerLeaves::DuringBuild2`] nobody else
+/// fields a pack, and slot 1 surrenders in Build 2: its offer was worked
+/// out with the Sniper's kind open, and without slot 1 no template would
+/// be in the pool.
+///
+/// `at_build` is done at the start of Build 2, before a surrender during
+/// it, and of Build 3. In Build 2 slot 0 buys a Sniper if `at_build` left
+/// them the gold; round 2 is fought. In Build 3 slots 2 and 3 surrender,
+/// and slot 0 wins.
+pub fn free_for_all_whose_only_owner_leaves(leaves: OwnerLeaves, at_build: AtBuild<'_>) -> Table {
+    let configs = (0..4).map(|_| config()).collect();
+    let seed = match leaves {
+        OwnerLeaves::BeforeBuild2 => 0x65_01,
+        OwnerLeaves::DuringBuild2 => 0x65_02,
+    };
+    let mut table = started(seed, fixed_delay(0), LayoutId::Ffa4, configs);
+
+    table.buy(1, UnitKind::Sniper, 100, 40);
+    match leaves {
+        OwnerLeaves::BeforeBuild2 => {
+            table.buy(0, UnitKind::Chaff, 150, 100);
+            table.lock_in_all();
+            assert_eq!(table.battle_of(1), Some((1, 0)));
+            assert!(table.result(1).is_none(), "the battle is still running");
+            surrender(&mut table, 1, &[1]);
+            table.until_results_final(400_000);
+        }
+        OwnerLeaves::DuringBuild2 => fight(&mut table),
+    }
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
+
+    at_build(&mut table);
+    if leaves == OwnerLeaves::DuringBuild2 {
+        assert_eq!(out_on(&table, 0), [0u8; 0]);
+        surrender(&mut table, 1, &[1]);
+    }
+    if gold_left(&table, 0) >= 100 {
+        table.buy(0, UnitKind::Sniper, 100, 240);
+    }
+    fight(&mut table);
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
+    for client in 0..4 {
+        assert_eq!(table.end(client), None, "client {client}");
+    }
+
+    at_build(&mut table);
     surrender(&mut table, 2, &[1, 2]);
     table.ok(3, Command::Surrender);
     until_game_over(&mut table);
@@ -217,6 +586,14 @@ pub fn free_for_all_with_a_leaver() -> Table {
 /// battle. Round 4 is fought with what stands. In Build 5 slots 7, 6, 4, 3
 /// and 1 surrender in turn, and slot 0 wins.
 pub fn round_robin_with_leavers() -> Table {
+    round_robin_with_leavers_and(&mut nothing)
+}
+
+/// [`round_robin_with_leavers`], with `at_build` done at the start of
+/// Builds 2 to 5, before anybody surrenders in them. Slot 5 is in when
+/// Build 2's offer is worked out and out from Build 3's on; slot 2 is out
+/// from Build 4's on.
+pub fn round_robin_with_leavers_and(at_build: AtBuild<'_>) -> Table {
     let configs = (0..8).map(|_| config()).collect();
     let mut table = started(0xA135, fixed_delay(0), LayoutId::Rr8, configs);
 
@@ -227,6 +604,7 @@ pub fn round_robin_with_leavers() -> Table {
     assert_eq!(confirmation(&table), Confirmation::Verified);
     table.continue_all();
 
+    at_build(&mut table);
     surrender(&mut table, 5, &[5]);
     for client in [0, 1, 4] {
         table.buy(client, UnitKind::Sniper, 380, 880);
@@ -235,6 +613,7 @@ pub fn round_robin_with_leavers() -> Table {
     assert_eq!(confirmation(&table), Confirmation::Verified);
     table.continue_all();
 
+    at_build(&mut table);
     for client in [0, 1, 2, 3, 4, 6, 7] {
         table.buy(client, UnitKind::Scout, 440, 840);
     }
@@ -246,6 +625,7 @@ pub fn round_robin_with_leavers() -> Table {
     assert_eq!(confirmation(&table), Confirmation::Verified);
     table.continue_all();
 
+    at_build(&mut table);
     fight(&mut table);
     assert_eq!(confirmation(&table), Confirmation::Verified);
     table.continue_all();
@@ -253,6 +633,7 @@ pub fn round_robin_with_leavers() -> Table {
         assert_eq!(table.end(client), None, "client {client}");
     }
 
+    at_build(&mut table);
     let mut out = vec![2, 5];
     for leaver in [7u8, 6, 4, 3] {
         out.push(leaver);

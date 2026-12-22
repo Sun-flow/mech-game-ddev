@@ -87,6 +87,7 @@ fn sample_file() -> MatchFile {
                         out: Vec::new(),
                     },
                 ],
+                out_at_build: Vec::new(),
             },
             FileRound {
                 round: 2,
@@ -97,6 +98,7 @@ fn sample_file() -> MatchFile {
                 }],
                 pairs: Vec::new(),
                 attempts: vec![],
+                out_at_build: Vec::new(),
             },
         ],
         placings: Vec::new(),
@@ -164,7 +166,9 @@ fn section_13_3_minimal_file_bytes() {
         0, // walls
         0, // draft_ban
         60, 0, 0xB8, 0x17, 0xB8, 0x17, 2, 0xC8, 0x01, 3, 90,  // the settings of section 4.4
-        100, // starting_gold, the last of them (R17.13)
+        100, // starting_gold (R17.13)
+        1,   // cards (R20.1)
+        0,   // card_ruleset, the last of them
         0,   // walls_in_use
         0,   // seats
         0,   // bans
@@ -177,12 +181,12 @@ fn section_13_3_minimal_file_bytes() {
         0,   // out_reason
         0,   // out_at_end
     ]);
-    let mut expected = header_bytes(6, 100, payload.len());
+    let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(
         &expected[0..12],
         &[
-            0x4D, 0x47, 0x44, 0x31, 0x06, 0x00, 100, 0x00, 44, 0x00, 0x00, 0x00
+            0x4D, 0x47, 0x44, 0x31, 0x07, 0x00, 100, 0x00, 46, 0x00, 0x00, 0x00
         ]
     );
     assert_eq!(encode_match_file(&minimal_file()), expected);
@@ -215,6 +219,7 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
             status: AttemptStatus::NotConfirmed,
             out: vec![1],
         }],
+        out_at_build: Vec::new(),
     }];
     let mut payload = vec![1, b'v'];
     payload.extend_from_slice(&[0xEE; 16]);
@@ -237,10 +242,12 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
     payload.extend_from_slice(&[1, 0, 0x8C, 0x15]);
     payload.extend_from_slice(&[0xBB; 16]);
     payload.extend_from_slice(&[3, 1, 1]);
+    // out_at_build: none (R20.4).
+    payload.push(0);
     // outcome, placings (none), winner_team, reason, out_slot, out_reason,
     // out_at_end (none).
     payload.extend_from_slice(&[0, 0, 255, 0, 255, 0, 0]);
-    let mut expected = header_bytes(6, 100, payload.len());
+    let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
     assert_eq!(decode_match_file(&expected), Ok(file));
@@ -275,7 +282,7 @@ fn section_13_3_wrong_type_or_version_or_header() {
 
 #[test]
 fn section_13_3_payload_up_to_16_mib() {
-    let mut over = header_bytes(6, 100, MAX_MATCH_FILE_PAYLOAD_LEN + 1);
+    let mut over = header_bytes(7, 100, MAX_MATCH_FILE_PAYLOAD_LEN + 1);
     over.push(0);
     assert_eq!(decode_match_file(&over), Err(DecodeError::TooLong));
 
@@ -291,6 +298,7 @@ fn section_13_3_payload_up_to_16_mib() {
         }],
         pairs: Vec::new(),
         attempts: vec![],
+        out_at_build: Vec::new(),
     }];
     let base = encode_match_file(&file).len() - 12;
     // The plan's length grows from one byte (0) to four bytes for a length
@@ -319,7 +327,7 @@ fn section_13_3_truncated_and_left_over() {
     // A payload with a byte past its last field, and a header that counts it.
     let mut payload = bytes[12..].to_vec();
     payload.push(0);
-    let mut padded = header_bytes(6, 100, payload.len());
+    let mut padded = header_bytes(7, 100, payload.len());
     padded.extend_from_slice(&payload);
     assert_eq!(decode_match_file(&padded), Err(DecodeError::Leftover));
 }
@@ -328,7 +336,7 @@ fn section_13_3_truncated_and_left_over() {
 fn section_13_3_payload_that_does_not_decode() {
     // game_version that is not UTF-8.
     let payload = [2, 0xC3, 0x28];
-    let mut bytes = header_bytes(6, 100, payload.len());
+    let mut bytes = header_bytes(7, 100, payload.len());
     bytes.extend_from_slice(&payload);
     assert_eq!(decode_match_file(&bytes), Err(DecodeError::Payload));
 }
@@ -392,7 +400,7 @@ fn section_13_3_settings_and_walls_ranges() {
 #[test]
 fn section_16_5_a_version_1_match_file_is_another_version() {
     let mut bytes = encode_match_file(&minimal_file());
-    assert_eq!(&bytes[4..6], &[0x06, 0x00]);
+    assert_eq!(&bytes[4..6], &[0x07, 0x00]);
     bytes[4] = 1;
     assert_eq!(
         decode_match_file(&bytes),
@@ -451,7 +459,7 @@ fn section_16_7_placings_bytes_follow_the_outcome() {
     payload.extend_from_slice(&[2, 3, 3, 1]);
     // out_at_end: one slot, 3 (section 16.9).
     payload.extend_from_slice(&[1, 3]);
-    let mut expected = header_bytes(6, 100, payload.len());
+    let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
     assert_eq!(decode_match_file(&expected), Ok(file));
@@ -578,11 +586,11 @@ fn section_10_16_read_game_version_reads_field_1_alone() {
     assert_eq!(read_game_version(&bytes), Some("0.1.0".to_string()));
 
     // Not a match file, a short file, or a text that is not a game version.
-    let mut bytes = header_bytes(6, 1, payload.len());
+    let mut bytes = header_bytes(7, 1, payload.len());
     bytes.extend_from_slice(&payload);
     assert_eq!(read_game_version(&bytes), None);
     assert_eq!(read_game_version(&[0x4D, 0x47]), None);
-    let mut bytes = header_bytes(6, 100, 3);
+    let mut bytes = header_bytes(7, 100, 3);
     bytes.extend_from_slice(&[2, 0xC3, 0xA9]);
     assert_eq!(read_game_version(&bytes), None);
 }
@@ -690,6 +698,7 @@ fn round_robin_file() -> MatchFile {
             status: AttemptStatus::Verified,
             out: vec![2, 5],
         }],
+        out_at_build: vec![6],
     }];
     file.outcome = MatchOutcome::Won;
     file.winner_team = 0;
@@ -701,7 +710,8 @@ fn round_robin_file() -> MatchFile {
 
 /// Section 16.9: a round's `pairs` follow its `plans` as a list of `board`,
 /// `seat0`, `seat1`, `copy`, each one byte; an attempt's `out` follows its
-/// `status` and `out_at_end` follows `out_reason`, each a list of slots.
+/// `status`, a round's `out_at_build` follows its `attempts` (R20.4) and
+/// `out_at_end` follows `out_reason`, each a list of slots.
 #[test]
 fn section_16_9_pairs_and_out_bytes() {
     let file = round_robin_file();
@@ -719,11 +729,13 @@ fn section_16_9_pairs_and_out_bytes() {
     payload.extend_from_slice(&[1, 0, 9]);
     payload.extend_from_slice(&[0xCC; 16]);
     payload.extend_from_slice(&[1, 2, 2, 5]);
+    // out_at_build: one slot, 6 (R20.4).
+    payload.extend_from_slice(&[1, 6]);
     // outcome 1, no placings, winner_team 0, reason 2, out_slot 7,
     // out_reason 0, out_at_end of four slots.
     payload.extend_from_slice(&[1, 0, 0, 2, 7, 0]);
     payload.extend_from_slice(&[4, 2, 3, 5, 7]);
-    let mut expected = header_bytes(6, 100, payload.len());
+    let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
     assert_eq!(decode_match_file(&expected), Ok(file));
@@ -798,6 +810,34 @@ fn section_16_9_out_ranges() {
     assert_round_trips(&file);
 }
 
+/// R20.4: a round's `out_at_build` is read like every list of slots: 0 to
+/// 7 in ascending order, each at most once.
+#[test]
+fn r20_4_out_at_build_is_slots_in_ascending_order() {
+    for bad in [vec![8], vec![3, 3], vec![5, 2]] {
+        let mut file = sample_file();
+        file.rounds[0].out_at_build = bad;
+        assert_out_of_range(&file);
+    }
+    let mut file = sample_file();
+    file.rounds[0].out_at_build = (0..8).collect();
+    assert_round_trips(&file);
+}
+
+/// R20.1: a match file whose settings have a card ruleset other than 0 is
+/// refused, and the two card settings round-trip.
+#[test]
+fn r20_1_the_card_settings_are_in_the_file_and_ruleset_0_is_the_only_one() {
+    let mut file = minimal_file();
+    file.settings.cards = false;
+    assert_round_trips(&file);
+    for ruleset in [1, 2, 255] {
+        let mut file = minimal_file();
+        file.settings.card_ruleset = ruleset;
+        assert_out_of_range(&file);
+    }
+}
+
 proptest! {
     /// CQ9: a match file comes from disk; random bytes never make a panic.
     #[test]
@@ -807,7 +847,7 @@ proptest! {
 
     #[test]
     fn random_payloads_never_panic(payload in proptest::collection::vec(any::<u8>(), 0..600)) {
-        let mut bytes = header_bytes(6, 100, payload.len());
+        let mut bytes = header_bytes(7, 100, payload.len());
         bytes.extend_from_slice(&payload);
         if let Ok(file) = decode_match_file(&bytes) {
             prop_assert_eq!(decode_match_file(&encode_match_file(&file)), Ok(file));

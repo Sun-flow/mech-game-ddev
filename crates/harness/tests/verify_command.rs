@@ -59,6 +59,7 @@ fn true_file() -> MatchFile {
         ],
         pairs: Vec::new(),
         attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
+        out_at_build: Vec::new(),
     }])
 }
 
@@ -140,6 +141,7 @@ fn ai_file(builder: AiLevel, ai_plan: impl FnOnce(&MatchState) -> Vec<u8>) -> Ma
         ],
         pairs: Vec::new(),
         attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
+        out_at_build: Vec::new(),
     }]);
     file.seats = people();
     file.seats[1].kind = SeatKind::Ai;
@@ -189,6 +191,7 @@ fn section_13_5_an_ai_seat_with_another_plan_fails_with_status_1() {
             )],
             techs: Vec::new(),
             levels: Vec::new(),
+            ..sim::RoundPlan::default()
         })
     });
     let verified = verify("verify-ai-other-plan", &file);
@@ -251,6 +254,7 @@ fn section_13_5_a_life_point_decision_the_replay_gives_verifies() {
             ],
             pairs: Vec::new(),
             attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
+            out_at_build: Vec::new(),
         });
         if let sim::rules::MatchDecision::Won(team) = sim::rules::match_decision(&state) {
             break team;
@@ -381,6 +385,7 @@ fn both_out_file() -> MatchFile {
             ],
             pairs: Vec::new(),
             attempts: vec![fought.attempt(0, AttemptStatus::Verified)],
+            out_at_build: Vec::new(),
         });
         if round == 13 {
             assert_eq!(life_points(&state), vec![2, 3]);

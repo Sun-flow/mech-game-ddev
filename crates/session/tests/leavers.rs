@@ -14,10 +14,15 @@ use protocol::match_file::{
 };
 
 use protocol::message::MatchSettings;
+use sim::Card;
+use sim::data::card_row;
+use sim::rules::Offer;
 use support::Table;
 use support::leavers::{
-    NO_PLAN, free_for_all_with_a_leaver, live_end, round_robin_with_an_offender,
-    round_robin_with_leavers, statuses,
+    LiveOffer, NO_PLAN, OwnerLeaves, free_for_all_whose_only_owner_leaves,
+    free_for_all_with_a_leaver, free_for_all_with_a_leaver_and, live_end, live_offer,
+    round_robin_with_an_offender, round_robin_with_leavers, round_robin_with_leavers_and, statuses,
+    stepped_offers,
 };
 
 /// The pairs of every `pairings` event the client wrote, in order, as the
@@ -67,6 +72,15 @@ fn section_16_9_a_free_for_all_records_who_was_out_at_each_attempt() {
     // Slot 1 surrendered during attempt 0's battle of round 1.
     let nobody: &[u8] = &[];
     assert_eq!(out, [vec![nobody, &[1]], vec![&[1]]]);
+    // R20.4, section 16.9: `out_at_build` holds who was out when the
+    // round's build phase started, for whom no offer is worked out: nobody
+    // in round 1, slot 1 in round 2.
+    let at_build: Vec<&[u8]> = file
+        .rounds
+        .iter()
+        .map(|round| round.out_at_build.as_slice())
+        .collect();
+    assert_eq!(at_build, [nobody, &[1]]);
     assert!(file.rounds.iter().all(|round| round.pairs.is_empty()));
     assert_eq!(live.points, [200, 0, 0, 0]);
     assert_eq!(file.outcome, MatchOutcome::Won);
@@ -82,6 +96,7 @@ fn section_16_9_a_free_for_all_records_who_was_out_at_each_attempt() {
             let their_out: Vec<&Vec<u8>> = their_round.attempts.iter().map(|a| &a.out).collect();
             let our_out: Vec<&Vec<u8>> = round.attempts.iter().map(|a| &a.out).collect();
             assert_eq!(their_out, our_out);
+            assert_eq!(their_round.out_at_build, round.out_at_build);
         }
         assert_eq!(theirs.out_at_end, file.out_at_end);
     }
@@ -268,5 +283,211 @@ fn r7_11_a_round_robin_records_the_round_fought_without_the_player_of_an_invalid
     assert_eq!(
         decode_match_file(&encode_match_file(file)).as_ref(),
         Ok(file)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// R20.4 and section 16.9: the offer of a round, live and replayed.
+// ---------------------------------------------------------------------------
+
+/// The offer of `round` among those the clients held or a stepper worked
+/// out.
+fn offer_of(offers: &[(u32, Option<Offer>)], round: u32) -> &Option<Offer> {
+    &offers
+        .iter()
+        .find(|(theirs, _)| *theirs == round)
+        .unwrap_or_else(|| panic!("no offer of round {round}"))
+        .1
+}
+
+/// What the clients held at each build phase of a match, as (round, the one
+/// offer every client still in held): the clients must agree.
+fn agreed(seen: &[LiveOffer]) -> Vec<(u32, Option<Offer>)> {
+    seen.iter()
+        .map(|build| {
+            let offer = build.of_all();
+            let cards = offer.as_ref().map_or(0, |offer| offer.cards.len());
+            assert_eq!(cards, 4, "round {}: an offer of four", build.round);
+            (build.round, offer)
+        })
+        .collect()
+}
+
+/// Whether the offer holds a template card (R20.5): one drawn with a kind.
+fn holds_a_template(offer: &Option<Offer>) -> bool {
+    offer.as_ref().is_some_and(|offer| {
+        offer
+            .cards
+            .iter()
+            .any(|offered| card_row(offered.card).is_template())
+    })
+}
+
+/// R20.4, section 13.3: "the round seed of round n - 1 ...: that of its
+/// last attempt", and the offer is worked out without the players who were
+/// out when the build phase started. Round 1 of this free-for-all was
+/// fought twice and slot 1 went out during it: every client still in holds
+/// the same offer in Build 2 and in Build 3, and the stepper works round
+/// 2's out again from the file. A file that has lost round 1's second
+/// attempt gives another offer: the seed is the last attempt's.
+#[test]
+fn r20_4_the_offer_after_a_round_fought_twice_is_the_same_live_and_replayed() {
+    let mut seen = Vec::new();
+    let table = free_for_all_with_a_leaver_and(&mut |table| seen.push(live_offer(table)));
+    let file = live_end(&table).file;
+    let rounds: Vec<(u32, &[u8], usize)> = seen
+        .iter()
+        .map(|build| (build.round, build.out.as_slice(), build.held.len()))
+        .collect();
+    let slot_1: &[u8] = &[1];
+    assert_eq!(rounds, [(2, slot_1, 3), (3, slot_1, 3)]);
+    let live = agreed(&seen);
+
+    assert_eq!(file.rounds[0].attempts.len(), 2);
+    assert_eq!(file.rounds[1].out_at_build, [1]);
+    let stepped = stepped_offers(&file);
+    assert_eq!(stepped.len(), 2);
+    assert_eq!(offer_of(&stepped, 1), &None, "R20.2: no offer in round 1");
+    assert_eq!(offer_of(&stepped, 2), offer_of(&live, 2));
+
+    // The seed of round 1's first attempt gives another offer.
+    let mut one_attempt = file.clone();
+    one_attempt.rounds[0].attempts.truncate(1);
+    assert_ne!(
+        offer_of(&stepped_offers(&one_attempt), 2),
+        offer_of(&live, 2)
+    );
+}
+
+/// R20.4 in a round robin: "where each board has a seed of its own (R16.6),
+/// it is the value R7.9's formula gives over every player whose plan was
+/// applied". Players go out in Build 2 and during round 3: in every build
+/// phase from the second, every client still in holds the same offer, and
+/// the stepper works the offers of rounds 2 to 4 out again from the file.
+#[test]
+fn r20_4_the_offers_of_a_round_robin_with_leavers_are_the_same_live_and_replayed() {
+    let mut seen = Vec::new();
+    let table = round_robin_with_leavers_and(&mut |table| seen.push(live_offer(table)));
+    let file = live_end(&table).file;
+    let rounds: Vec<(u32, &[u8], usize)> = seen
+        .iter()
+        .map(|build| (build.round, build.out.as_slice(), build.held.len()))
+        .collect();
+    let nobody: &[u8] = &[];
+    assert_eq!(
+        rounds,
+        [
+            (2, nobody, 8),
+            (3, &[5], 7),
+            (4, &[2, 5], 6),
+            (5, &[2, 5], 6)
+        ]
+    );
+    let live = agreed(&seen);
+
+    let at_build: Vec<&[u8]> = file
+        .rounds
+        .iter()
+        .map(|round| round.out_at_build.as_slice())
+        .collect();
+    assert_eq!(at_build, [nobody, nobody, &[5], &[2, 5]]);
+    let stepped = stepped_offers(&file);
+    assert_eq!(stepped.len(), 4);
+    for round in 2..=4 {
+        assert_eq!(
+            offer_of(&stepped, round),
+            offer_of(&live, round),
+            "round {round}"
+        );
+    }
+    // No two rounds were offered the same four.
+    for round in 2..=4 {
+        assert_ne!(offer_of(&live, round), offer_of(&live, round + 1));
+    }
+}
+
+/// R20.4 and section 16.9: "The offer is worked out once, when the build
+/// phase starts, and stands for the round whoever goes out during it"; a
+/// replay puts a player without a plan out "after the round's offer is
+/// worked out, unless the round's `out_at_build` names them". Slot 1, the
+/// only player who has placed a pack, surrenders during Build 2: the offer
+/// was worked out with their Sniper's kind open to the templates, and the
+/// stepper works the same offer out. A file that says they were out when
+/// the build phase started gives another.
+#[test]
+fn r20_4_an_offer_stands_when_the_only_owner_of_a_kind_leaves_during_the_build_phase() {
+    let mut seen = Vec::new();
+    let table = free_for_all_whose_only_owner_leaves(OwnerLeaves::DuringBuild2, &mut |table| {
+        seen.push(live_offer(table));
+    });
+    let file = live_end(&table).file;
+    let rounds: Vec<(u32, &[u8], usize)> = seen
+        .iter()
+        .map(|build| (build.round, build.out.as_slice(), build.held.len()))
+        .collect();
+    let (nobody, slot_1): (&[u8], &[u8]) = (&[], &[1]);
+    assert_eq!(rounds, [(2, nobody, 4), (3, slot_1, 3)]);
+    let live = agreed(&seen);
+
+    // Slot 1 has no plan in round 2 and was not out when it started.
+    let round_2 = &file.rounds[1];
+    assert!(round_2.out_at_build.is_empty());
+    assert!(round_2.plans.iter().all(|plan| plan.slot != 1));
+    assert_eq!(round_2.attempts[0].out, [1]);
+    let stepped = stepped_offers(&file);
+    assert_eq!(offer_of(&stepped, 2), offer_of(&live, 2));
+
+    // Worked out without slot 1, no kind is open and no template is in the
+    // pool: another offer.
+    let mut out_before = file.clone();
+    out_before.rounds[1].out_at_build = vec![1];
+    let without = stepped_offers(&out_before);
+    assert!(!holds_a_template(offer_of(&without, 2)));
+    assert_ne!(offer_of(&without, 2), offer_of(&live, 2));
+}
+
+/// R20.4 and section 16.9: `out_at_build` holds "the players who were out
+/// when the round's build phase started, which is when its offer is worked
+/// out". Slot 1, the only player who has placed a ranged kind, surrenders
+/// during the battle of round 1: Build 2's offer is worked out without
+/// them, so with no kind open to Extended, and the stepper works the same
+/// offer out. A file without round 2's `out_at_build` gives another.
+#[test]
+fn r20_4_an_offer_is_worked_out_without_the_only_owner_of_a_kind_who_was_out_before_it() {
+    let mut seen = Vec::new();
+    let table = free_for_all_whose_only_owner_leaves(OwnerLeaves::BeforeBuild2, &mut |table| {
+        seen.push(live_offer(table));
+    });
+    let file = live_end(&table).file;
+    let rounds: Vec<(u32, &[u8], usize)> = seen
+        .iter()
+        .map(|build| (build.round, build.out.as_slice(), build.held.len()))
+        .collect();
+    let slot_1: &[u8] = &[1];
+    assert_eq!(rounds, [(2, slot_1, 3), (3, slot_1, 3)]);
+    let live = agreed(&seen);
+    let extended_in = |offer: &Option<Offer>| {
+        offer.as_ref().is_some_and(|offer| {
+            offer
+                .cards
+                .iter()
+                .any(|offered| offered.card == Card::Extended)
+        })
+    };
+    assert!(!extended_in(offer_of(&live, 2)));
+
+    let round_2 = &file.rounds[1];
+    assert_eq!(round_2.out_at_build, [1]);
+    assert!(round_2.plans.iter().all(|plan| plan.slot != 1));
+    let stepped = stepped_offers(&file);
+    assert_eq!(offer_of(&stepped, 2), offer_of(&live, 2));
+
+    // Worked out with slot 1 still in, their Sniper's kind is open to
+    // Extended, which is then in the pool: another offer.
+    let mut in_at_build = file.clone();
+    in_at_build.rounds[1].out_at_build.clear();
+    assert_ne!(
+        offer_of(&stepped_offers(&in_at_build), 2),
+        offer_of(&live, 2)
     );
 }

@@ -29,6 +29,7 @@ fn one_pack(slot: u8, kind: UnitKind) -> RoundPlan {
         }],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 

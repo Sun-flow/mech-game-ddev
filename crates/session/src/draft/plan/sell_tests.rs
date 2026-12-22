@@ -176,6 +176,7 @@ fn ac109_a_level_2_bought_over_a_level_1_of_an_earlier_round_is_sold_and_level_1
         packs: vec![planned(UnitKind::Striker, 1, point(400, 480), false)],
         techs: vec![planned_tech(UnitKind::Striker, Tech::HighCaliber)],
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let state = round_two_after(&earlier, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
@@ -202,6 +203,7 @@ fn ac109_a_tech_owned_before_the_phase_cannot_be_sold() {
         packs: vec![planned(UnitKind::Striker, 1, point(400, 480), false)],
         techs: vec![planned_tech(UnitKind::Striker, Tech::ArmourPierce)],
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let state = round_two_after(&earlier, 1_000);
     let mut draft = DraftPlan::new(PLAYER_0);

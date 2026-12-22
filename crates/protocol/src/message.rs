@@ -285,6 +285,10 @@ pub const PACKS_PER_ROUND_CHOICES: [u8; 4] = [2, 3, 4, 5];
 /// Section 4.4: the longest battle in seconds.
 pub const LONGEST_BATTLE_CHOICES_S: [u16; 3] = [90, 120, 180];
 
+/// R20.4: the `card_ruleset` of the random draw, "0 for this draw and any
+/// other value is a protocol error" until another way of drawing is built.
+pub const CARD_RULESET_RANDOM: u8 = 0;
+
 /// Section 4.4: the time the last player to lock in has left, with the last
 /// player timer on (R4.2), in milliseconds.
 pub const LAST_PLAYER_TIMER_MS: u32 = 60_000;
@@ -319,6 +323,11 @@ pub struct MatchSettings {
     /// Gold each player starts the match with, one of
     /// [`STARTING_GOLD_CHOICES`] (R17.13).
     pub starting_gold: u16,
+    /// Whether reinforcement cards are on (R20.1).
+    pub cards: bool,
+    /// The way an offer is drawn (R20.4): [`CARD_RULESET_RANDOM`], the
+    /// only one there is; any other value is a protocol error.
+    pub card_ruleset: u8,
 }
 
 impl MatchSettings {
@@ -337,6 +346,8 @@ impl MatchSettings {
             packs_per_round: 3,
             longest_battle_s: 90,
             starting_gold: 100,
+            cards: true,
+            card_ruleset: CARD_RULESET_RANDOM,
         }
     }
 
@@ -359,6 +370,7 @@ impl MatchSettings {
             longest_battle_ticks: u32::from(self.longest_battle_s).saturating_mul(ticks_per_second),
             points_to_win: u32::from(self.points_to_win),
             starting_gold: u32::from(self.starting_gold),
+            cards: self.cards,
         }
     }
 
@@ -379,6 +391,7 @@ impl MatchSettings {
             && PACKS_PER_ROUND_CHOICES.contains(&self.packs_per_round)
             && LONGEST_BATTLE_CHOICES_S.contains(&self.longest_battle_s)
             && STARTING_GOLD_CHOICES.contains(&self.starting_gold)
+            && self.card_ruleset == CARD_RULESET_RANDOM
     }
 }
 

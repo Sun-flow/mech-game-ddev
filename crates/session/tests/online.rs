@@ -227,6 +227,7 @@ fn no_plan() -> RoundPlan {
         packs: Vec::new(),
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     }
 }
 
@@ -2360,6 +2361,7 @@ fn r7_11_an_invalid_plan_forfeits_and_the_battle_is_not_run() {
         }],
         techs: Vec::new(),
         levels: Vec::new(),
+        ..RoundPlan::default()
     };
     let (_, reveal) = commit_and_reveal(&match_id, 1, 1, &other);
     wire.say(commit);

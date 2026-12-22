@@ -1034,6 +1034,7 @@ impl SampleMatch {
             packs: Vec::new(),
             techs: Vec::new(),
             next_unit_counter: 1,
+            cards: Vec::new(),
         };
         SampleMatch {
             state: sim::MatchState {
@@ -1044,6 +1045,7 @@ impl SampleMatch {
                 players: vec![player(0, 2602), player(1, 2868)],
                 pack_totals: Vec::new(),
                 rules: sim::MatchRules::standard(),
+                offer: None,
             },
         }
     }
@@ -1148,6 +1150,7 @@ impl LargerMatch {
             packs: Vec::new(),
             techs: Vec::new(),
             next_unit_counter: 1,
+            cards: Vec::new(),
         }
     }
 
@@ -1163,6 +1166,7 @@ impl LargerMatch {
             round,
             level: 1,
             xp: 0,
+            paid: sim::data::pack(kind).cost,
         }
     }
 
@@ -1182,6 +1186,7 @@ impl LargerMatch {
                 players,
                 pack_totals: Vec::new(),
                 rules: sim::MatchRules::standard(),
+                offer: None,
             },
             names: vec!["Kestrel", "Halcyon", "Marlin", "Anvil"],
             points: vec![1240, 1580, 980, 1460],
@@ -1228,6 +1233,7 @@ impl LargerMatch {
             players,
             pack_totals: Vec::new(),
             rules: sim::MatchRules::standard(),
+            offer: None,
         };
         let boards = pairs
             .iter()
