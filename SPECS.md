@@ -5380,7 +5380,7 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
   - **0b, recalls (`recall`), then moves (`move`).** R20.24 and R20.23; a pack recalled cannot be moved.
   - **1.** The packs per round are the match's plus those of the player's cards (R20.20); `drops` are not counted.
   - **2 and 3.** These hold for `packs` and `drops` together (`drop` for an entry of `drops`): each list's unit IDs ascend, every one is at or above the player's next free ID at the start of the round, and no two entries of the two lists overlap; the next free ID becomes the highest used plus 1.
-    The entries of `drops` are exactly those the player's cards give this round (R20.14, R20.17).
+    The entries of `drops` are those the player's cards give this round (R20.14, R20.17), or fewer: each one given and not in the list was sold, and adds its `paid` (R20.9) to the player's gold.
   - **4.** Techs and levels as written, at the prices of R20.16.
   - **4b, the beacon (`beacon`).** R20.25.
   - **5.** The cost of the card is added to the packs', the techs' and the levels'; the total is not more than the player's gold, the skip's 50 and a recall's refund included.
@@ -5528,7 +5528,7 @@ No variant is repeatable and none asks for a choice.
 
 ### 20.5 Unit drops
 
-- **R20.14 A drop.** A drop is a pack the player places in the round its card is taken, as an entry of `drops`: it does not count towards the packs per round, it is placed and checked like a bought pack (R8.24), it cannot be sold in the round it arrives (our reading: a free drop sold at once would beat the skip's 50 gold), and from the battle on it is a pack like any other, with the `paid` of R20.9, which Recall returns.
+- **R20.14 A drop.** A drop is a pack the player places in the round its card is taken, as an entry of `drops`: it does not count towards the packs per round, it is placed and checked like a bought pack (R8.24), it can be sold like a bought pack, in the round it arrives too, for the `paid` of R20.9 (treemom, 2026-12-22: "it is fine to sell the units that have been gifted"); a sold drop leaves the plan's `drops`, and the check credits its `paid` (R20.10); from the battle on it is a pack like any other.
   Its level is the card's (1 unless the text says more), with `xp` 0.
   A card that asks for a kind takes one of the tier it names that is not banned; Twin Drop gives two entries of the one kind.
   Heavy Drop's tech is one tech of section 12.3 for the chosen kind, added to the player's techs at its first level without payment; it counts as owned for later costs (R8.22 step 4).
@@ -5662,7 +5662,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   The panel folds to a tab that names the card taken, and opens again with a click or `build.cards`; it folds by itself at the first purchase after a choice.
   Arrow keys move between the cards and Skip; Space or Enter takes; Escape folds the panel.
   After Lock in the panel shows the choice and nothing in it can be changed.
-- **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved like a pack of this round; they have no Sell in that round.
+- **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved and sold like a pack of this round.
 - **Moves, Recall and beacons.** With a move left, a pack of an earlier round can be grabbed and turned as one of this round; with Recall, its info box has "Sell · N" with its `paid`; with a beacon, the button "Beacon" in the top bar starts drawing: a click sets the circle, a second the bend, a third the end, and Escape drops the last point.
 - **Held cards.** Each player's cards show as a row of small tiles beside their name, on the Build, Battle and Round result screens, in the order taken; hovering or focusing a tile opens the card.
   An info box's stats are those after cards, and its tech row gains the kind's variant, when held, as a tile.
@@ -5706,7 +5706,7 @@ Their mark is "Cards".
 | AC119 | Cards | With the setting on, every round from 2 offers the same four cards to every player on every client, and a replay of the match file works out the same offers; with it off no offer shows, and every golden scenario ends on the same tick with the same survivors, HP and statistics as before this section was built. | UN31, UI27 |
 | AC120 | Cards | A plan that takes a card pays its cost; a plan that takes none gains 50 gold; a plan naming a card that cannot be taken is rejected with the reason `card`. | UN31 |
 | AC121 | Cards | A card of every cost step is in no offer before its first round, a card naming a banned kind is in none, and over 1,000 seeds every card of the pool is drawn. | UN31 |
-| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a recalled pack returns the gold paid for it and its levels; a recalled drop returns its kind's cost of section 12.2, and a granted level returns nothing. | UN32 |
+| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a recalled pack returns the gold paid for it and its levels; a drop, sold or recalled, returns its kind's cost of section 12.2, and a granted level returns nothing. | UN32 |
 | AC123 | Cards | A test per card of sections 20.5 to 20.9 against a value worked by hand from this section. | UN33, UN34, UN35 |
 | AC124 | Cards | The data tables hold the 72 rows of section 20.4, and a test compares them. | UN33 |
 | AC125 | Cards | A battle with every status of section 20.9 in play gives the same digest on Windows and Linux. | UN35, HR2 |

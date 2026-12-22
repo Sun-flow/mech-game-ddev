@@ -74,7 +74,8 @@ Where she changed or added:
 | Q448 | Three quarters of a pack's cost for each pack. |
 | Q450 | "as a rule of thumb, break even should occur after around 2.5 rounds, with gains occurring after that"; a low yield may break even during the second round, a high one in the third. |
 
-Our readings of these, for her to confirm in the pull request: a dropped pack cannot be sold in the round it arrives, so that a free drop is not worth more than the skip; Medium and Hard take the costliest card they can use.
+Our readings of these, for her to confirm in the pull request: Medium and Hard take the costliest card they can use.
+On 2026-12-22 she confirmed that a gifted pack can be sold, in the round it arrives too: "it is fine to sell the units that have been gifted".
 
 ## Open questions
 
