@@ -2958,7 +2958,7 @@ fn outside_the_build_phase_the_screen_draws_nothing() {
 /// show range circles, each with its units' attack range counting the
 /// techs the info box counts: Kestrel's Strikers 160 + 40 for
 /// the Range she owns; her Rangers 300 + 40 once she buys Range for them
-/// this round; Halcyon's Artillery 450 with its minimum range 150, under
+/// this round; Halcyon's Artillery 400 with its minimum range 150, under
 /// the pointer, whose Armour leaves both alone.
 #[test]
 fn a128_selected_and_hovered_packs_show_their_range_with_techs() {
@@ -2996,7 +2996,7 @@ fn a128_selected_and_hovered_packs_show_their_range_with_techs() {
         ranges(&harness),
         vec![
             (RANGERS, Fx::from_int(340), Fx::ZERO),
-            (id(1, 1), Fx::from_int(450), Fx::from_int(150)),
+            (id(1, 1), Fx::from_int(400), Fx::from_int(150)),
         ]
     );
     // The world's drawing gets no card in the Build screen.

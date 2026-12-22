@@ -1,0 +1,4 @@
+| # | Decision | Source | Specified in |
+| --- | --- | --- | --- |
+| A223 | The card screens as treemom reviewed them: the offer stays at the top of the field in every mode; nothing is chosen when it opens, and a skip's 50 gold shows once Skip is clicked; held cards show as category icons, the newest eight and a count, with a "Reinforcements" icon per player in matches of more than two; Sell also has a button over the field that shows every pack's value, and the key X; a beacon's path shows its width and direction, stays faintly on the field's lowest layer in battle, and each follower walks the same path from its own place; the statistics say "Reinforcements". | decision 2026-12-22-card-screens-review.md | 20.10, R20.8, R20.25 |
+| A224 | A match setting with three or more values that are not steps of one quantity (Mode, Terrain walls) opens a list of all its values in the lobby. | decision 2026-12-22-card-screens-review.md | 10.3, 20.10 |

@@ -350,8 +350,8 @@ mod tests {
         );
         // Against Sentinels and Chaff the score comes first: the kinds at
         // +2 against both (counter 20), by cost and then by order. The Echo
-        // is one of them since the matrix run with the numbers of A212
-        // (section 12.16), a pack of 200 after the Berserker's.
+        // was one of them with the numbers of A212; with the range of A214
+        // it is 0 against the Sentinel (section 12.16) and comes later.
         let them = Opponent {
             packs: vec![seen(Sentinel, 1, 0), seen(Chaff, 1, 0)],
         };
@@ -362,7 +362,7 @@ mod tests {
         let ordered = scoring.ordered(&UnitKind::ALL);
         assert_eq!(
             &ordered[..6],
-            &[Bruiser, Dragoon, Berserker, Echo, Scout, Striker]
+            &[Bruiser, Dragoon, Berserker, Scout, Striker, Sentinel]
         );
         // Only the kinds given are ordered.
         assert_eq!(
