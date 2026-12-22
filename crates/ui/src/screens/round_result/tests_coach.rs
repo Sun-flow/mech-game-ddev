@@ -51,9 +51,9 @@ fn r11_8_the_round_result_with_the_coach_passes_the_checks() {
         if let Place::Match(in_match) = &mut view.place {
             in_match.mode = PlayMode::AgainstAi;
         }
-        let at_step_8 = || (State::default(), Coach::at_step(MATCH, 7));
-        check_screen_with(&view, &fixture, Checks::STANDARD, at_step_8, tutored_show);
-        let asking = || (State::default(), Coach::asking_at(MATCH, 7));
+        let at_step_9 = || (State::default(), Coach::at_step(MATCH, 8));
+        check_screen_with(&view, &fixture, Checks::STANDARD, at_step_9, tutored_show);
+        let asking = || (State::default(), Coach::asking_at(MATCH, 8));
         check_screen_with(&view, &fixture, Checks::STANDARD, asking, tutored_show);
     }
 }

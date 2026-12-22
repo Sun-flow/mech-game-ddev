@@ -9,6 +9,7 @@ use sim::rules::pack_box;
 
 use super::Build;
 use super::field::Projection;
+pub(super) use crate::base::pieces::coach::Deed;
 use crate::base::pieces::coach::{self, Slot, Target};
 use crate::base::pieces::world_units;
 use crate::frame::UiOutput;
@@ -20,6 +21,12 @@ const VIEW_INSET_POINTS: f32 = coach::HIGHLIGHT_GAP_POINTS + coach::HIGHLIGHT_WI
 /// Whether the tutorial deselects every pack in this frame.
 pub(super) fn deselects(ctx: &egui::Context) -> bool {
     coach::deselects(ctx)
+}
+
+/// Tells the coach what the player did on the field, for the rows of a
+/// step's checklist (section 10.17, "Checklists").
+pub(super) fn note(ctx: &egui::Context, deed: Deed) {
+    coach::note(ctx, deed);
 }
 
 /// Called after the field is drawn and before the info box: marks the

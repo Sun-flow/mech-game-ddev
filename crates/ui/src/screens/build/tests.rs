@@ -48,6 +48,11 @@ mod sell_tests;
 // are.
 #[path = "tests_locked.rs"]
 mod locked;
+// The tests of the right click and the middle click on the field (section
+// 10.5, "Controls" and "Grabbing"), in a file of their own beside this
+// one, a child of this module.
+#[path = "tests_buttons.rs"]
+mod buttons;
 
 // ---------------------------------------------------------------------------
 // The match the tests play: the mockups' match at round 3 (section 15.4,

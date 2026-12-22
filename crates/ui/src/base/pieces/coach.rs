@@ -1,12 +1,12 @@
 //! The tutorial's coach (SPECS.md section 10.17; UI26): the panel in the
-//! upper left corner of the arena view, its twelve steps and the highlight
-//! on what a step is about.
+//! upper left corner of the arena view, its fourteen steps, the checklists
+//! of three of them and the highlight on what a step is about.
 //!
 //! The tutorial is a real match that `game` started
 //! (`AppStatus::tutorial`); nothing here changes the match. The router
 //! keeps one [`Coach`] and calls [`Coach::begin`] before the screen is
 //! drawn and [`Coach::finish`] after it. Between the two the screens do
-//! three small things:
+//! four small things:
 //!
 //! - a screen that shows what a step points at calls [`mark`] with the
 //!   control's rectangle, which paints the highlight there when the step
@@ -14,6 +14,8 @@
 //! - the Build screen calls [`reserve`] after the field and [`panel`]
 //!   after the info box, so the panel is painted over the field and under
 //!   the box, and is a stop after both in the Tab order;
+//! - the Build screen calls [`note`] with what the player does on the
+//!   field, which ticks the rows of a step's checklist;
 //! - the Game over screen asks [`complete`].
 //!
 //! On the Battle and Round result screens the router draws the panel
@@ -26,20 +28,24 @@ use egui::{
 };
 use protocol::MatchId;
 use session::Command;
-use session::draft::gold_left;
+use session::draft::can_buy;
 use session::view::{BuildStage, MatchView, PhaseView, Place, PlayMode};
 use settings::Action;
-use sim::{PackId, UnitId, Vec2};
+use sim::data::packs;
+use sim::{PackId, UnitId};
 
 use super::{
-    COACH_LEAVE, COACH_LEAVE_CONFIRM, COACH_LEAVE_QUESTION, COACH_LEAVE_STAY, COACH_NEXT,
-    COACH_SKIP, COACH_STEP_3_NO_KEY, COACH_STEP_OF, COACH_STEPS, NUMBER, dialog_buttons, fill,
-    key_label, question_over_screen,
+    COACH_KEYS_TWO, COACH_LEAVE, COACH_LEAVE_CONFIRM, COACH_LEAVE_QUESTION, COACH_LEAVE_STAY,
+    COACH_NEXT, COACH_OPTIONAL, COACH_ROW_TURN_NO_KEY, COACH_ROWS_CAMERA, COACH_ROWS_PACKS,
+    COACH_ROWS_SEVERAL, COACH_SKIP, COACH_STEP_OF, COACH_STEPS, COACH_UNBOUND, NUMBER,
+    dialog_buttons, fill, key_label, question_over_screen,
 };
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
+use crate::base::controls::paint_tick;
 use crate::base::focus::{self, GroupAxis};
 use crate::base::scale;
+use crate::base::text::TextEntry;
 use crate::base::theme::{
     BUTTON_PADDING_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS,
     DIVIDER, ITEM_SPACING_POINTS, PANEL_CORNER_RADIUS_POINTS, PANEL_MARGIN_POINTS, colour, font,
@@ -66,35 +72,67 @@ pub(crate) const HIGHLIGHT_WIDTH_POINTS: f32 = 2.0;
 /// How far outside its target the highlight is drawn, in points.
 pub(crate) const HIGHLIGHT_GAP_POINTS: f32 = 3.0;
 
-/// Step 4: how long a pack is selected before the step ends, in
+/// Step 6: how long a pack is selected before the step ends, in
 /// milliseconds.
 pub(crate) const SELECTED_MS: u64 = 3_000;
 
-/// Step 7: how long the step shows before it ends, in milliseconds.
+/// Step 8: how long the step shows before it ends, in milliseconds.
 pub(crate) const BATTLE_MS: u64 = 10_000;
 
-/// Step 5: the gold under which the step ends.
-pub(crate) const GOLD_SPENT_UNDER: u32 = 100;
+/// Step 11: how long an own pack is selected, with its focus line drawn,
+/// before the step ends, in milliseconds.
+pub(crate) const ARROW_MS: u64 = 2_000;
+
+/// Step 2, "drag with the right button": how far the cursor goes during a
+/// drag of the camera before the row is ticked, in logical pixels, so
+/// that a click's small movement does not tick it.
+pub(crate) const PAN_DRAG_PIXELS: f32 = 6.0;
+
+/// The side of a row's box, in points, and the space between it and the
+/// row's text.
+const ROW_BOX_POINTS: f32 = 14.0;
+const ROW_BOX_SPACE_POINTS: f32 = 8.0;
+
+/// The space between two rows of a checklist, in points.
+const ROW_SPACE_POINTS: f32 = 4.0;
+
+/// The most rows a step's checklist has.
+const ROWS_MOST: usize = 6;
+
+/// The steps with a checklist, from 0: the camera, the packs, several
+/// packs.
+const STEP_CAMERA: usize = 1;
+const STEP_BUY: usize = 2;
+const STEP_PACKS: usize = 3;
+const STEP_SEVERAL: usize = 4;
+const STEP_INFO_BOX: usize = 5;
+const STEP_LOCK_IN: usize = 6;
+const STEP_BATTLE: usize = 7;
+const STEP_ENEMY: usize = 9;
+const STEP_ARROW: usize = 10;
+const STEP_TECHS: usize = 11;
+const STEP_LEVELS: usize = 12;
 
 /// The placeholder of the step's number in [`COACH_STEP_OF`].
 const STEP_NUMBER: &str = "K";
 
-/// The placeholder of the rotate key in the third step's text.
+/// The placeholder of a key, or of several, in a row's text, and of the
+/// second key in [`COACH_KEYS_TWO`].
 const KEY: &str = "KEY";
+const OTHER: &str = "OTHER";
 
 /// What a step's highlight is on (section 10.17, "The steps").
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Target {
     /// Every player's life points in the top bar.
     LifePoints,
-    /// The shop's Strikers item.
-    Strikers,
+    /// The shop's Chaff item, and "Packs k / m" in the Build screen's top
+    /// bar.
+    Chaff,
     /// The local player's deploy zone.
     DeployZone,
     /// The info box.
     InfoBox,
-    /// The gold in the Build screen's top bar.
-    Gold,
     /// Lock in.
     LockIn,
     /// The players' life point lines of the Round result.
@@ -139,16 +177,20 @@ const TABLE: [Step; STEPS] = [
         next: true,
         ..step(Screen::Build, 1, Some(Target::LifePoints))
     },
-    step(Screen::Build, 1, Some(Target::Strikers)),
-    // Packs of earlier rounds cannot be moved, so in a later round the
-    // step could have nothing to drag: it ends with the build phase it
-    // showed in (P61.12).
+    step(Screen::Build, 1, None),
+    step(Screen::Build, 1, Some(Target::Chaff)),
+    // Packs of earlier rounds cannot be moved, so in a later round these
+    // two steps could have nothing to grab: each ends with the build
+    // phase it showed in (P61.12).
+    Step {
+        ends_with_screen: true,
+        ..step(Screen::Build, 1, Some(Target::DeployZone))
+    },
     Step {
         ends_with_screen: true,
         ..step(Screen::Build, 1, Some(Target::DeployZone))
     },
     step(Screen::Build, 1, Some(Target::InfoBox)),
-    step(Screen::Build, 1, Some(Target::Gold)),
     Step {
         ends_with_screen: true,
         ..step(Screen::Build, 1, Some(Target::LockIn))
@@ -162,6 +204,7 @@ const TABLE: [Step; STEPS] = [
         ..step(Screen::RoundResult, 1, Some(Target::LifePointLines))
     },
     step(Screen::Build, 2, Some(Target::EnemyZone)),
+    step(Screen::Build, 2, Some(Target::DeployZone)),
     step(Screen::Build, 2, Some(Target::Tiles)),
     Step {
         ends_with_screen: true,
@@ -172,6 +215,173 @@ const TABLE: [Step; STEPS] = [
         ..step(Screen::Build, 3, None)
     },
 ];
+
+/// Something the player did that a row of a checklist counts (section
+/// 10.17, "Checklists"). The camera's are read from what `game` gave the
+/// camera this frame; the Build screen tells the others with [`note`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum Deed {
+    /// A pan action was held.
+    PanKeys,
+    /// The camera was dragged with the right or the middle button.
+    PanDrag,
+    /// The wheel zoomed the camera, or a zoom action did.
+    Zoom,
+    /// A rotate action was held.
+    TurnCamera,
+    /// `camera.recentre` was pressed.
+    WholeField,
+    /// A click selected a pack that was not selected.
+    Select,
+    /// A right click cleared the selection.
+    Deselect,
+    /// A click on a selected pack grabbed it.
+    Grab,
+    /// A click placed what was grabbed.
+    Place,
+    /// A right click or Escape put grabbed packs back.
+    PutBack,
+    /// A pack was dragged with the button held and dropped elsewhere.
+    DragDrop,
+    /// Packs were turned while grabbed or dragged.
+    TurnPack,
+    /// A drag box grabbed at least one pack.
+    BoxGrab,
+}
+
+/// One row of a checklist.
+#[derive(Clone, Copy, Debug)]
+struct Row {
+    /// What ticks it.
+    deed: Deed,
+    /// It does not hold the step, and says "(optional)".
+    optional: bool,
+}
+
+const fn row(deed: Deed) -> Row {
+    Row {
+        deed,
+        optional: false,
+    }
+}
+
+const fn optional(deed: Deed) -> Row {
+    Row {
+        deed,
+        optional: true,
+    }
+}
+
+/// Step 2's rows, with the texts of [`COACH_ROWS_CAMERA`].
+const ROWS_CAMERA: [Row; 5] = [
+    row(Deed::PanKeys),
+    row(Deed::PanDrag),
+    row(Deed::Zoom),
+    row(Deed::TurnCamera),
+    row(Deed::WholeField),
+];
+
+/// Step 4's rows, with the texts of [`COACH_ROWS_PACKS`].
+const ROWS_PACKS: [Row; 6] = [
+    row(Deed::Select),
+    row(Deed::Deselect),
+    row(Deed::Grab),
+    row(Deed::Place),
+    optional(Deed::PutBack),
+    optional(Deed::DragDrop),
+];
+
+/// Step 5's rows, with the texts of [`COACH_ROWS_SEVERAL`].
+const ROWS_SEVERAL: [Row; 2] = [row(Deed::TurnPack), row(Deed::BoxGrab)];
+
+/// The checklist of step `step`, from 0, with its rows' texts; empty for a
+/// step without one.
+fn checklist(step: usize) -> (&'static [Row], &'static [TextEntry]) {
+    match step {
+        STEP_CAMERA => (&ROWS_CAMERA, &COACH_ROWS_CAMERA),
+        STEP_PACKS => (&ROWS_PACKS, &COACH_ROWS_PACKS),
+        STEP_SEVERAL => (&ROWS_SEVERAL, &COACH_ROWS_SEVERAL),
+        _ => (&[], &[]),
+    }
+}
+
+/// A row as the panel shows it.
+#[derive(Clone, PartialEq, Debug)]
+struct RowShown {
+    /// Its text, with "(optional)" where it is.
+    words: String,
+    /// Its box is ticked.
+    ticked: bool,
+}
+
+/// The labels of the first keys bound to `actions`, in their order,
+/// leaving out an action with no key.
+fn keys_of(input: &UiInput<'_>, actions: &[Action]) -> Vec<String> {
+    let bindings = &input.settings.controls.bindings;
+    actions
+        .iter()
+        .filter_map(|&action| bindings.of(action).iter().flatten().next().map(key_label))
+        .collect()
+}
+
+/// The text of a row and whether it holds its step. A row names the keys
+/// bound at this moment; one whose actions have no key reads "unbound"
+/// where the keys would be and does not hold the step, since the player
+/// cannot do it. The row of turning packs has the middle click left and
+/// holds.
+fn row_words(step: usize, at: usize, input: &UiInput<'_>) -> (String, bool) {
+    let (rows, texts) = checklist(step);
+    let (row, entry) = (rows[at], &texts[at]);
+    let (words, bound) = match row.deed {
+        Deed::PanKeys => {
+            let keys = keys_of(
+                input,
+                &[
+                    Action::CameraPanUp,
+                    Action::CameraPanLeft,
+                    Action::CameraPanDown,
+                    Action::CameraPanRight,
+                ],
+            );
+            keyed(entry, &keys.join(" "))
+        }
+        Deed::TurnCamera => {
+            let keys = keys_of(
+                input,
+                &[Action::CameraRotateLeft, Action::CameraRotateRight],
+            );
+            let both = match keys.as_slice() {
+                [first, second] => fill(&COACH_KEYS_TWO, &[(KEY, first), (OTHER, second)]),
+                keys => keys.join(""),
+            };
+            keyed(entry, &both)
+        }
+        Deed::WholeField => {
+            let keys = keys_of(input, &[Action::CameraRecentre]);
+            keyed(entry, &keys.join(""))
+        }
+        Deed::TurnPack => match keys_of(input, &[Action::BuildRotate]).first() {
+            Some(key) => (fill(entry, &[(KEY, key)]), true),
+            None => (text(&COACH_ROW_TURN_NO_KEY).to_string(), true),
+        },
+        _ => (text(entry).to_string(), true),
+    };
+    if row.optional {
+        (format!("{words} {}", text(&COACH_OPTIONAL)), false)
+    } else {
+        (words, bound)
+    }
+}
+
+/// A row's text with `keys` in place of its placeholder, or "unbound"
+/// there when no key is bound, and whether any is.
+fn keyed(entry: &TextEntry, keys: &str) -> (String, bool) {
+    if keys.is_empty() {
+        (fill(entry, &[(KEY, text(&COACH_UNBOUND))]), false)
+    } else {
+        (fill(entry, &[(KEY, keys)]), true)
+    }
+}
 
 /// The coach's state between frames: which step the tutorial's match is
 /// at, and what the steps that count time or moves have seen.
@@ -185,20 +395,21 @@ pub(crate) struct Coach {
     seen: bool,
     /// How long the step has shown with nothing open over the screen.
     shown_ms: u64,
-    /// How long a pack has been selected while the step showed.
+    /// How long a pack has been selected while the step showed: any pack
+    /// in step 6, an own pack with its focus line in step 11.
     selected_ms: u64,
     /// The clock at the last frame the step showed.
     last_ms: Option<u64>,
-    /// Step 3: the round whose packs `bought` lists.
-    bought_round: u32,
-    /// Step 3: where each pack of this round's plan stood, and how it was
-    /// turned, when the plan first held it.
-    bought: Vec<(UnitId, Vec2, bool)>,
+    /// The rows of the step's checklist that are ticked.
+    ticks: [bool; ROWS_MOST],
+    /// Step 2: where the cursor was when the drag of the camera under way
+    /// was first seen.
+    drag_from: Option<camera::ScreenPoint>,
     /// "Leave the tutorial?" is asked.
     asking: bool,
     /// The match was paused for the question, and not yet resumed.
     paused: bool,
-    /// `game` has been told that step 12 was reached.
+    /// `game` has been told that the last step was reached.
     told_seen: bool,
     /// The panel's two buttons, one stop in the Tab order.
     group: focus::Group,
@@ -222,6 +433,10 @@ struct Shared {
     opacity: f32,
     /// The step's text.
     words: String,
+    /// The rows of the step's checklist.
+    rows: Vec<RowShown>,
+    /// What the player did on the field this frame.
+    deeds: Vec<Deed>,
     /// A menu, a dialog or the guide is open over the screen: the panel is
     /// drawn but is no stop.
     covered: bool,
@@ -236,11 +451,12 @@ struct Shared {
     /// Where the panel was drawn in the last frame, while a step still
     /// shows: where it is until this frame draws it.
     last_panel: Option<Rect>,
-    /// Step 3 shows for the first time: the Build screen deselects.
+    /// Step 4 shows for the first time: the Build screen deselects, and
+    /// ends a grab.
     deselect: bool,
     /// The button pressed this frame.
     pressed: Option<Press>,
-    /// Step 12 was reached or passed (section 10.8).
+    /// The last step was reached or passed (section 10.8).
     complete: bool,
 }
 
@@ -262,31 +478,34 @@ fn read<T>(ctx: &Context, read: impl FnOnce(&Shared) -> T) -> Option<T> {
         .map(|shared| read(&shared))
 }
 
-/// Section 10.8: whether the tutorial's match reached or passed step 12,
+/// Section 10.8: whether the tutorial's match reached or passed step 14,
 /// so Game over says "Tutorial complete". False outside the tutorial.
 pub(crate) fn complete(ctx: &Context) -> bool {
     read(ctx, |shared| shared.complete).unwrap_or(false)
 }
 
-/// Where the frame of the last stat card is kept (section 10.17, step 4).
+/// Where the frame of the last stat card is kept (section 10.17, step 6).
 fn stat_card_note_id() -> Id {
     Id::unique("coach::stat_card_shown")
 }
 
 /// The Build screen's info box calls this in a frame in which it shows a
-/// stat's card (section 10.5), so step 4 can end on "a stat card of the
-/// info box was shown". It counts only while step 4 shows with nothing
+/// stat's card (section 10.5), so step 6 can end on "a stat card of the
+/// info box was shown". It counts only while step 6 shows with nothing
 /// open over the screen; at any other step, and outside the tutorial, it
 /// does nothing.
 pub(crate) fn note_stat_card(ctx: &Context) {
-    let counts = read(ctx, |shared| shared.step == Some(3) && !shared.covered).unwrap_or(false);
+    let counts = read(ctx, |shared| {
+        shared.step == Some(STEP_INFO_BOX) && !shared.covered
+    })
+    .unwrap_or(false);
     if counts {
         let frame = ctx.cumulative_frame_nr();
         ctx.data_mut(|data| data.insert_temp(stat_card_note_id(), frame));
     }
 }
 
-/// Step 4's second ending, "a stat card was shown" (section 10.17): whether
+/// Step 6's second ending, "a stat card was shown" (section 10.17): whether
 /// the info box showed a stat's card in this frame or the one before.
 fn stat_card_shown(ctx: &Context) -> bool {
     let frame = ctx.cumulative_frame_nr();
@@ -322,7 +541,6 @@ impl Coach {
                 ..Coach::default()
             };
         }
-        self.follow_plan(in_match);
         while self.step < STEPS && self.met(in_match, base) {
             self.next_step();
         }
@@ -345,14 +563,20 @@ impl Coach {
                 .filter(|_| !covered)
                 .and_then(|step| TABLE[step].target),
             opacity: highlight_opacity(input.now_ms, reduced),
-            words: showing.map(|step| words(step, input)).unwrap_or_default(),
+            words: showing
+                .map(|step| words(step, in_match))
+                .unwrap_or_default(),
+            rows: showing
+                .map(|step| self.rows_shown(step, input))
+                .unwrap_or_default(),
+            deeds: Vec::new(),
             covered,
             group: self.group,
             focused: false,
             marks: Vec::new(),
             panel: None,
             last_panel,
-            deselect: !self.seen && showing == Some(2),
+            deselect: !self.seen && showing == Some(STEP_PACKS),
             pressed: None,
             complete: self.step + 1 >= STEPS,
         };
@@ -396,8 +620,8 @@ impl Coach {
         guide_open: bool,
     ) {
         let ctx = ui.ctx().clone();
-        // Step 12 can be reached while another screen shows, as when step
-        // 11 ends with its build phase: `game` is told now.
+        // The last step can be reached while another screen shows, as when
+        // step 13 ends with its build phase: `game` is told now.
         self.tell_seen(out);
         self.pause_while_asking(input, out);
         let Some((step, covered)) = read(&ctx, |shared| {
@@ -427,7 +651,10 @@ impl Coach {
             .last_ms
             .map_or(0, |last| input.now_ms.saturating_sub(last));
         self.last_ms = Some(input.now_ms);
-        let selected = !out.world.selection.is_empty();
+        let selected = match step {
+            STEP_ARROW => selects_own_pack_with_a_line(input, &out.world.selection),
+            _ => !out.world.selection.is_empty(),
+        };
         if !covered {
             self.shown_ms = self.shown_ms.saturating_add(passed);
             self.selected_ms = if selected {
@@ -435,12 +662,17 @@ impl Coach {
             } else {
                 0
             };
+            self.tick_rows(&ctx, step, input);
+        } else {
+            self.drag_from = None;
         }
 
         let done = match step {
-            3 => self.selected_ms >= SELECTED_MS || (!covered && stat_card_shown(&ctx)),
-            6 => self.shown_ms >= BATTLE_MS,
-            8 => guide_open || selects_enemy_pack(input, &out.world.selection),
+            STEP_CAMERA | STEP_PACKS | STEP_SEVERAL => self.rows_done(step, input),
+            STEP_INFO_BOX => self.selected_ms >= SELECTED_MS || (!covered && stat_card_shown(&ctx)),
+            STEP_BATTLE => self.shown_ms >= BATTLE_MS,
+            STEP_ENEMY => guide_open || selects_enemy_pack(input, &out.world.selection),
+            STEP_ARROW => self.selected_ms >= ARROW_MS,
             _ => false,
         };
         match pressed {
@@ -468,7 +700,7 @@ impl Coach {
         }
     }
 
-    /// Section 10.17, "The setting": once step 12 is reached, whatever
+    /// Section 10.17, "The setting": once the last step is reached, whatever
     /// screen shows, `game` is told, one time for a run of the tutorial.
     fn tell_seen(&mut self, out: &mut UiOutput) {
         if self.match_id.is_some() && self.step + 1 >= STEPS && !self.told_seen {
@@ -479,7 +711,7 @@ impl Coach {
 
     /// Section 10.17, "Keyboard": whether the panel went away this frame
     /// while one of its buttons had focus, as after "Skip step" on a step
-    /// after which the coach waits, or "Next" on step 12. Focus is then
+    /// after which the coach waits, or "Next" on step 14. Focus is then
     /// not left on nothing (section 10.1, A155): the router gives it to
     /// the control the screen names for it. True once for each time.
     pub(crate) fn hands_focus(&mut self) -> bool {
@@ -503,6 +735,16 @@ impl Coach {
         }
     }
 
+    /// A coach at step `step`, from 0, of the match `match_id`, which has
+    /// shown that step before: nothing is deselected as it shows.
+    #[cfg(test)]
+    pub(crate) fn shown_at(match_id: MatchId, step: usize) -> Coach {
+        Coach {
+            seen: true,
+            ..Coach::at_step(match_id, step)
+        }
+    }
+
     /// A coach at step `step`, from 0, of the match `match_id`, with
     /// "Leave the tutorial?" asked.
     #[cfg(test)]
@@ -519,31 +761,61 @@ impl Coach {
         self.shown_ms = 0;
         self.selected_ms = 0;
         self.last_ms = None;
+        self.ticks = [false; ROWS_MOST];
+        self.drag_from = None;
     }
 
-    /// Step 3: notes where each pack of this round's plan stood when the
-    /// plan first held it, and forgets the packs that left the plan.
-    fn follow_plan(&mut self, in_match: &MatchView<'_>) {
-        let PhaseView::Build(build) = &in_match.phase else {
-            return;
-        };
-        if self.bought_round != build.round {
-            self.bought_round = build.round;
-            self.bought.clear();
+    /// The rows of step `step` as the panel shows them.
+    fn rows_shown(&self, step: usize, input: &UiInput<'_>) -> Vec<RowShown> {
+        let (rows, _) = checklist(step);
+        (0..rows.len())
+            .map(|at| RowShown {
+                words: row_words(step, at, input).0,
+                ticked: self.ticks[at],
+            })
+            .collect()
+    }
+
+    /// Section 10.17, "Checklists": ticks the rows of step `step` for what
+    /// the player did this frame, while the step shows with nothing open
+    /// over the screen: the camera's rows from what `game` gave the camera,
+    /// the others from what the Build screen noted.
+    fn tick_rows(&mut self, ctx: &Context, step: usize, input: &UiInput<'_>) {
+        let (rows, _) = checklist(step);
+        let mut deeds = read(ctx, |shared| shared.deeds.clone()).unwrap_or_default();
+        let camera = &input.app.camera_input;
+        if camera.pan_up || camera.pan_down || camera.pan_left || camera.pan_right {
+            deeds.push(Deed::PanKeys);
         }
-        let packs = &build.plan.packs;
-        self.bought
-            .retain(|(id, _, _)| packs.iter().any(|pack| pack.first_unit_id == *id));
-        for pack in packs {
-            if !self
-                .bought
-                .iter()
-                .any(|(id, _, _)| *id == pack.first_unit_id)
-            {
-                self.bought
-                    .push((pack.first_unit_id, pack.centre, pack.rotated));
+        if camera.rotate_left || camera.rotate_right {
+            deeds.push(Deed::TurnCamera);
+        }
+        if camera.zoom_notches != 0.0 || camera.zoom_in || camera.zoom_out {
+            deeds.push(Deed::Zoom);
+        }
+        if camera.recentre {
+            deeds.push(Deed::WholeField);
+        }
+        // A drag of the camera counts once the cursor has gone further
+        // than a click lets it.
+        match camera.drag {
+            Some(at) => {
+                let from = *self.drag_from.get_or_insert(at);
+                if (at.x - from.x).hypot(at.y - from.y) >= PAN_DRAG_PIXELS {
+                    deeds.push(Deed::PanDrag);
+                }
             }
+            None => self.drag_from = None,
         }
+        for (at, row) in rows.iter().enumerate() {
+            self.ticks[at] |= deeds.contains(&row.deed);
+        }
+    }
+
+    /// Whether every row that holds step `step` is ticked.
+    fn rows_done(&self, step: usize, input: &UiInput<'_>) -> bool {
+        let (rows, _) = checklist(step);
+        (0..rows.len()).all(|at| self.ticks[at] || !row_words(step, at, input).1)
     }
 
     /// Whether the step reached has ended by the state of the match: its
@@ -563,21 +835,16 @@ impl Coach {
         let player = in_match.state.player(slot);
         let locked = build.stage != BuildStage::Planning;
         match self.step {
-            1 => !plan.packs.is_empty(),
-            2 => plan.packs.iter().any(|pack| {
-                self.bought.iter().any(|(id, centre, rotated)| {
-                    *id == pack.first_unit_id
-                        && (*centre != pack.centre || *rotated != pack.rotated)
-                })
-            }),
-            4 => {
-                let allowed = usize::try_from(in_match.state.rules.packs_per_round);
-                gold_left(in_match.state, slot, plan) < GOLD_SPENT_UNDER
-                    || allowed.is_ok_and(|allowed| plan.packs.len() >= allowed)
+            // The round's packs are all bought, or no pack can be bought
+            // any more: none is affordable, or none has room.
+            STEP_BUY => packs()
+                .iter()
+                .all(|pack| can_buy(in_match.state, slot, plan, pack.kind).is_err()),
+            STEP_LOCK_IN => locked,
+            STEP_TECHS => {
+                !plan.techs.is_empty() || player.is_some_and(|player| !player.techs.is_empty())
             }
-            5 => locked,
-            9 => !plan.techs.is_empty() || player.is_some_and(|player| !player.techs.is_empty()),
-            10 => {
+            STEP_LEVELS => {
                 locked
                     || !plan.levels.is_empty()
                     || player.is_some_and(|player| player.packs.iter().any(|pack| pack.level > 1))
@@ -598,7 +865,7 @@ fn shows(step: usize, in_match: &MatchView<'_>, base: Screen) -> bool {
     base == row.screen && (row.screen != Screen::Build || round >= row.from_round)
 }
 
-/// Step 9: whether the selection holds a pack of another player.
+/// Step 10: whether the selection holds a pack of another player.
 fn selects_enemy_pack(input: &UiInput<'_>, selection: &[PackId]) -> bool {
     let Place::Match(in_match) = &input.view.place else {
         return false;
@@ -613,18 +880,42 @@ fn selects_enemy_pack(input: &UiInput<'_>, selection: &[PackId]) -> bool {
     })
 }
 
-/// The text of step `step`. The third names the key bound to
-/// `build.rotate` at this moment, or the toolbar's Rotate when it has
-/// none.
-fn words(step: usize, input: &UiInput<'_>) -> String {
-    if step != 2 {
+/// Step 11: whether the selection holds one of the local player's own
+/// packs while a focus line is drawn from it (section 10.5, "Focus
+/// lines"): an enemy pack stands on the field, which every unit of the
+/// pack then has a first target in (R17.16).
+fn selects_own_pack_with_a_line(input: &UiInput<'_>, selection: &[PackId]) -> bool {
+    let Place::Match(in_match) = &input.view.place else {
+        return false;
+    };
+    let PhaseView::Build(build) = &in_match.phase else {
+        return false;
+    };
+    let local = in_match.local_slot;
+    let own = selection.iter().any(|pack| {
+        let id = UnitId(pack.0);
+        build.plan.packs.iter().any(|own| own.first_unit_id == id)
+            || in_match
+                .state
+                .player(local)
+                .is_some_and(|player| player.pack_index(id).is_some())
+    });
+    let enemy = in_match
+        .state
+        .players
+        .iter()
+        .any(|player| player.slot != local && !player.packs.is_empty());
+    own && enemy
+}
+
+/// The text of step `step`. The third names how many packs a round
+/// allows in this match (section 4.4).
+fn words(step: usize, in_match: &MatchView<'_>) -> String {
+    if step != STEP_BUY {
         return text(&COACH_STEPS[step]).to_string();
     }
-    let slots = input.settings.controls.bindings.of(Action::BuildRotate);
-    match slots.iter().flatten().next() {
-        Some(chord) => fill(&COACH_STEPS[step], &[(KEY, &key_label(chord))]),
-        None => text(&COACH_STEP_3_NO_KEY).to_string(),
-    }
+    let allowed = in_match.state.rules.packs_per_round.to_string();
+    fill(&COACH_STEPS[step], &[(NUMBER, &allowed)])
 }
 
 /// The highlight's opacity at `now_ms`: between full and half once a
@@ -686,10 +977,25 @@ pub(crate) fn mark(ui: &Ui, target: Target, rect: Rect) {
     );
 }
 
-/// Section 10.17, "The selection": whether step 3 shows for the first time
-/// in this frame, so the Build screen deselects the pack just bought.
+/// Section 10.17, "The selection": whether step 4 shows for the first time
+/// in this frame, so the Build screen deselects the packs just bought and
+/// ends a grab.
 pub(crate) fn deselects(ctx: &Context) -> bool {
     read(ctx, |shared| shared.deselect).unwrap_or(false)
+}
+
+/// Section 10.17, "Checklists": the Build screen says what the player did
+/// on the field. It counts only while a step shows with nothing open over
+/// the screen; outside the tutorial it does nothing.
+pub(crate) fn note(ctx: &Context, deed: Deed) {
+    let counts = read(ctx, |shared| shared.step.is_some() && !shared.covered).unwrap_or(false);
+    if counts {
+        ctx.data_mut(|data| {
+            data.get_temp_mut_or_default::<Shared>(shared_id())
+                .deeds
+                .push(deed);
+        });
+    }
 }
 
 /// Whether the step showing points at `target`, for a screen that must
@@ -781,10 +1087,16 @@ pub(crate) fn panel(
 ) -> Option<Rect> {
     let index = slot.0?;
     let ctx = ui.ctx().clone();
-    let (step, words, covered, mut group) = read(&ctx, |shared| {
-        shared
-            .step
-            .map(|step| (step, shared.words.clone(), shared.covered, shared.group))
+    let (step, words, rows, covered, mut group) = read(&ctx, |shared| {
+        shared.step.map(|step| {
+            (
+                step,
+                shared.words.clone(),
+                shared.rows.clone(),
+                shared.covered,
+                shared.group,
+            )
+        })
     })
     .flatten()?;
     let width = PANEL_WIDTH_POINTS.min(arena.width() - 2.0 * PANEL_EDGE_POINTS);
@@ -797,7 +1109,7 @@ pub(crate) fn panel(
     let left = origin.x + PANEL_MARGIN_POINTS;
     let mut shapes = Vec::new();
 
-    // The first line: "Tutorial · step 3 of 12".
+    // The first line: "Tutorial · step 3 of 14".
     let number = (step + 1).to_string();
     let count = STEPS.to_string();
     let heading = fill(&COACH_STEP_OF, &[(STEP_NUMBER, &number), (NUMBER, &count)]);
@@ -830,7 +1142,51 @@ pub(crate) fn panel(
         words_galley,
         Color32::PLACEHOLDER,
     ));
-    y = words_rect.bottom() + ITEM_SPACING_POINTS + ITEM_SPACING_POINTS / 2.0;
+    y = words_rect.bottom();
+
+    // The checklist: a box and the row's text, the box ticked once the
+    // row is done.
+    let mut row_rects = Vec::new();
+    let text_left = left + ROW_BOX_POINTS + ROW_BOX_SPACE_POINTS;
+    for (at, row) in rows.iter().enumerate() {
+        y += if at == 0 {
+            ITEM_SPACING_POINTS
+        } else {
+            ROW_SPACE_POINTS
+        };
+        let galley = painter.layout(
+            row.words.clone(),
+            font(&TextStyle::Body),
+            colour(COLOURS.text),
+            inner - ROW_BOX_POINTS - ROW_BOX_SPACE_POINTS,
+        );
+        let line = galley
+            .rows
+            .first()
+            .map_or(galley.size().y, |first| first.height());
+        let mark = Rect::from_min_size(
+            egui::pos2(left, y + (line - ROW_BOX_POINTS) / 2.0),
+            egui::vec2(ROW_BOX_POINTS, ROW_BOX_POINTS),
+        );
+        let row_rect = Rect::from_min_max(
+            egui::pos2(left, y),
+            egui::pos2(left + inner, y + galley.size().y.max(ROW_BOX_POINTS)),
+        );
+        shapes.push(Shape::rect_stroke(
+            mark,
+            CORNER_RADIUS_POINTS,
+            outline_stroke(CONTROL_OUTLINE),
+            StrokeKind::Inside,
+        ));
+        shapes.push(Shape::galley(
+            egui::pos2(text_left, y),
+            galley,
+            Color32::PLACEHOLDER,
+        ));
+        row_rects.push((row_rect, mark));
+        y = row_rect.bottom();
+    }
+    y += ITEM_SPACING_POINTS + ITEM_SPACING_POINTS / 2.0;
 
     let buttons_top = y;
     let bottom = buttons_top + CONTROL_HEIGHT_POINTS + PANEL_MARGIN_POINTS;
@@ -844,6 +1200,12 @@ pub(crate) fn panel(
     }
     label(ui, heading_rect, id.with("heading"), &heading);
     label(ui, words_rect, id.with("words"), &words);
+    // A row is known to a screen reader as a check box with its state; it
+    // is no stop, since nothing is done on it.
+    for (at, (row, (row_rect, _))) in rows.iter().zip(&row_rects).enumerate() {
+        let response = ui.interact(*row_rect, id.with(("row", at)), Sense::hover());
+        response.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, row.ticked, &row.words));
+    }
 
     let first = if TABLE[step].next {
         &COACH_NEXT
@@ -917,6 +1279,13 @@ pub(crate) fn panel(
     ];
     all.append(&mut shapes);
     painter.set(index, Shape::Vec(all));
+    // The ticks are lines, painted over the boxes: the layer's later
+    // shapes are still under the info box, which is drawn after them.
+    for (row, (_, mark)) in rows.iter().zip(&row_rects) {
+        if row.ticked {
+            paint_tick(&painter, *mark, colour(COLOURS.text));
+        }
+    }
 
     out.arena_covers.push(scale::view_rect(rect, zoom));
     ctx.data_mut(|data| {

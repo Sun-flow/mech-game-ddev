@@ -24,9 +24,9 @@ fn tutored_show(context: &mut ScreenContext<'_, '_>, (state, coach): &mut Tutore
     });
 }
 
-/// The coach at step 7, the Battle screen's.
-fn at_step_7() -> Tutored {
-    (State::default(), Coach::at_step(MATCH, 6))
+/// The coach at step 8, the Battle screen's.
+fn at_step_8() -> Tutored {
+    (State::default(), Coach::at_step(MATCH, 7))
 }
 
 /// The tests' fixture in the tutorial's match, or outside it.
@@ -75,7 +75,7 @@ fn section_10_17_the_pointer_over_the_panel_is_not_the_arenas() {
     // Where "Leave tutorial" is, and what the camera shows there.
     let (button, arena) = {
         let view = against_ai(&sample, &battle);
-        let harness = driven_harness_from(&view, fixture_in(true), at_step_7(), tutored_show);
+        let harness = driven_harness_from(&view, fixture_in(true), at_step_8(), tutored_show);
         let button = harness.get_by_label("Leave tutorial").rect().center();
         (button, harness.state().state.arena_view)
     };
@@ -92,8 +92,8 @@ fn section_10_17_the_pointer_over_the_panel_is_not_the_arenas() {
     let striker = on_screen(arena, unit_pos(&battle, 1));
 
     let view = against_ai(&sample, &battle);
-    let mut harness = driven_harness_from(&view, fixture_in(true), at_step_7(), tutored_show);
-    assert!(shows(&harness, "Tutorial · step 7 of 12"));
+    let mut harness = driven_harness_from(&view, fixture_in(true), at_step_8(), tutored_show);
+    assert!(shows(&harness, "Tutorial · step 8 of 14"));
     harness.hover_at(button);
     harness.run_ok();
     assert!(!shows(&harness, "This round"), "no card over the panel");
@@ -107,7 +107,7 @@ fn section_10_17_the_pointer_over_the_panel_is_not_the_arenas() {
     assert_eq!(selected(&harness), Some(UnitId(1)));
 
     // The same point with no coach: the Shield's.
-    let mut plain = driven_harness_from(&view, fixture_in(false), at_step_7(), tutored_show);
+    let mut plain = driven_harness_from(&view, fixture_in(false), at_step_8(), tutored_show);
     assert!(!shows(&plain, "Leave tutorial"));
     plain.hover_at(button);
     plain.run_ok();
@@ -124,7 +124,7 @@ fn r11_8_the_battle_with_the_coach_passes_the_checks() {
     let battle = sample_battle(&sample);
     let view = against_ai(&sample, &battle);
     let fixture = fixture_in(true);
-    check_screen_with(&view, &fixture, Checks::STANDARD, at_step_7, tutored_show);
+    check_screen_with(&view, &fixture, Checks::STANDARD, at_step_8, tutored_show);
     let asking = || (State::default(), Coach::asking_at(MATCH, 6));
     check_screen_with(&view, &fixture, Checks::STANDARD, asking, tutored_show);
 }

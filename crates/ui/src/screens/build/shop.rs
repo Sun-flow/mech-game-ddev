@@ -110,11 +110,11 @@ pub(super) fn show(
                 if response.clicked() {
                     chosen = Some(kind);
                 }
-                if kind == UnitKind::Striker {
-                    // Section 10.17: the tutorial's second step points here.
+                if kind == UnitKind::Chaff {
+                    // Section 10.17: the tutorial's third step points here.
                     crate::base::pieces::coach::mark(
                         ui,
-                        crate::base::pieces::coach::Target::Strikers,
+                        crate::base::pieces::coach::Target::Chaff,
                         response.rect,
                     );
                 }

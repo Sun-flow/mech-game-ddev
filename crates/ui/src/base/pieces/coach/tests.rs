@@ -10,34 +10,97 @@ fn rect(left: f32, top: f32, right: f32, bottom: f32) -> Rect {
     Rect::from_min_max(egui::pos2(left, top), egui::pos2(right, bottom))
 }
 
-/// "The steps": twelve, in the table's order; only the button ends steps
-/// 1 and 12, where it reads "Next"; steps 7 and 12 have no highlight.
+/// "The steps": fourteen, in the table's order; only the button ends steps
+/// 1 and 14, where it reads "Next"; steps 2, 8 and 14 have no highlight.
 #[test]
 fn section_10_17_the_step_table() {
-    assert_eq!(STEPS, 12);
+    assert_eq!(STEPS, 14);
     let next: Vec<usize> = (1..=STEPS).filter(|step| TABLE[step - 1].next).collect();
-    assert_eq!(next, [1, 12]);
+    assert_eq!(next, [1, 14]);
     let no_highlight: Vec<usize> = (1..=STEPS)
         .filter(|step| TABLE[step - 1].target.is_none())
         .collect();
-    assert_eq!(no_highlight, [7, 12]);
+    assert_eq!(no_highlight, [2, 8, 14]);
     let screens: Vec<Screen> = TABLE.iter().map(|step| step.screen).collect();
-    assert_eq!(screens[..6], [Screen::Build; 6]);
-    assert_eq!(screens[6..8], [Screen::Battle, Screen::RoundResult]);
-    assert_eq!(screens[8..], [Screen::Build; 4]);
+    assert_eq!(screens[..7], [Screen::Build; 7]);
+    assert_eq!(screens[7..9], [Screen::Battle, Screen::RoundResult]);
+    assert_eq!(screens[9..], [Screen::Build; 5]);
     let rounds: Vec<u32> = TABLE.iter().map(|step| step.from_round).collect();
-    assert_eq!(rounds, [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3]);
-    // "Only steps 3, 6, 7, 8 and 11 end with their screen."
+    assert_eq!(rounds, [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3]);
+    // "Only steps 4, 5, 7, 8, 9 and 13 end with their screen."
     let with_screen: Vec<usize> = (1..=STEPS)
         .filter(|step| TABLE[step - 1].ends_with_screen)
         .collect();
-    assert_eq!(with_screen, [3, 6, 7, 8, 11]);
-    // The targets are all different: one control or area for each step
-    // that has a highlight.
-    let targets: Vec<Target> = TABLE.iter().filter_map(|step| step.target).collect();
-    assert_eq!(targets.len(), 10);
-    let different: std::collections::HashSet<Target> = targets.iter().copied().collect();
-    assert_eq!(different.len(), targets.len(), "{targets:?}");
+    assert_eq!(with_screen, [4, 5, 7, 8, 9, 13]);
+    // Steps 4, 5 and 11 point at the player's own zone; every other
+    // highlight is on a control or area of its own.
+    let zone: Vec<usize> = (1..=STEPS)
+        .filter(|step| TABLE[step - 1].target == Some(Target::DeployZone))
+        .collect();
+    assert_eq!(zone, [4, 5, 11]);
+    let others: Vec<Target> = TABLE
+        .iter()
+        .filter_map(|step| step.target)
+        .filter(|target| *target != Target::DeployZone)
+        .collect();
+    let different: std::collections::HashSet<Target> = others.iter().copied().collect();
+    assert_eq!(different.len(), others.len(), "{others:?}");
+}
+
+/// "Checklists": steps 2, 4 and 5 have rows, five, six and two; each row
+/// has a text; only step 4's last two are optional; no deed stands in two
+/// rows, so a row is ticked by its own deed alone.
+#[test]
+fn section_10_17_the_checklists() {
+    let with_rows: Vec<(usize, usize)> = (1..=STEPS)
+        .map(|step| (step, checklist(step - 1).0.len()))
+        .filter(|(_, rows)| *rows > 0)
+        .collect();
+    assert_eq!(with_rows, [(2, 5), (4, 6), (5, 2)]);
+    let mut deeds = std::collections::HashSet::new();
+    for step in 0..STEPS {
+        let (rows, texts) = checklist(step);
+        assert_eq!(rows.len(), texts.len(), "step {}", step + 1);
+        assert!(rows.len() <= ROWS_MOST);
+        for row in rows {
+            assert!(deeds.insert(row.deed), "{:?} twice", row.deed);
+        }
+    }
+    let optional: Vec<Deed> = ROWS_PACKS
+        .iter()
+        .filter(|row| row.optional)
+        .map(|row| row.deed)
+        .collect();
+    assert_eq!(optional, [Deed::PutBack, Deed::DragDrop]);
+    assert!(
+        ROWS_CAMERA
+            .iter()
+            .chain(&ROWS_SEVERAL)
+            .all(|row| !row.optional)
+    );
+}
+
+/// "Checklists": what the Build screen notes counts only while a step
+/// shows with nothing open over the screen.
+#[test]
+fn section_10_17_a_deed_counts_only_while_a_step_shows_uncovered() {
+    let noted = |shared: Option<Shared>| {
+        let ctx = Context::default();
+        if let Some(shared) = shared {
+            ctx.data_mut(|data| data.insert_temp(shared_id(), shared));
+        }
+        note(&ctx, Deed::Select);
+        read(&ctx, |shared| shared.deeds.clone()).unwrap_or_default()
+    };
+    let showing = |covered: bool| Shared {
+        step: Some(STEP_PACKS),
+        covered,
+        ..Shared::default()
+    };
+    assert_eq!(noted(Some(showing(false))), [Deed::Select]);
+    assert!(noted(Some(showing(true))).is_empty(), "covered");
+    assert!(noted(Some(Shared::default())).is_empty(), "no step shows");
+    assert!(noted(None).is_empty(), "outside the tutorial");
 }
 
 /// "The info box is drawn over the coach where a small window makes them
@@ -89,11 +152,11 @@ fn the_arena_view_in_points() {
     assert_eq!(points_rect(view, 0.0).min, egui::pos2(420.0, 60.0));
 }
 
-/// Step 4's second ending counts a card of the info box only while step 4
+/// Step 6's second ending counts a card of the info box only while step 6
 /// shows with nothing open over the screen: at another step, under a menu,
 /// a dialog or the guide, and outside the tutorial, the note does nothing.
 #[test]
-fn section_10_17_a_stat_card_counts_only_while_step_4_shows() {
+fn section_10_17_a_stat_card_counts_only_while_step_6_shows() {
     let noted = |shared: Option<Shared>| {
         let ctx = Context::default();
         if let Some(shared) = shared {
@@ -107,10 +170,10 @@ fn section_10_17_a_stat_card_counts_only_while_step_4_shows() {
         covered,
         ..Shared::default()
     };
-    assert!(noted(Some(showing(3, false))), "step 4 shows");
-    assert!(!noted(Some(showing(3, true))), "something is open over it");
-    assert!(!noted(Some(showing(2, false))), "step 3");
+    assert!(noted(Some(showing(5, false))), "step 6 shows");
+    assert!(!noted(Some(showing(5, true))), "something is open over it");
     assert!(!noted(Some(showing(4, false))), "step 5");
+    assert!(!noted(Some(showing(6, false))), "step 7");
     assert!(!noted(Some(Shared::default())), "no step shows");
     assert!(!noted(None), "outside the tutorial");
 }

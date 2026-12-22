@@ -2304,6 +2304,7 @@ fn arrow_keys_that_move_packs_do_not_pan_the_camera() {
     assert_eq!(rig.camera_target(), before, "and the camera did not pan");
 }
 
+mod buttons;
 mod feedback;
 mod online;
 mod replays;

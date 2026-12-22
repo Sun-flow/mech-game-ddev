@@ -137,10 +137,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     }
     let now_ms = context.input.now_ms;
     state.begin_frame(&build, now_ms);
-    // After a pack just bought was selected, so that it goes too (section
-    // 10.17, "The selection").
+    // After a pack just bought was selected, so that it goes too, and
+    // with it whatever is grabbed or dragged (section 10.17, "The
+    // selection").
     if coach::deselects(&ctx) {
         state.selection.clear();
+        state.drag = None;
     }
 
     // `build.sell` is the info box's while a tile or Level up of it still
@@ -149,7 +151,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     state.sale_focus = state.sale_focus.filter(|&(id, _)| focused == Some(id));
     let shift = ctx.input(|input| input.modifiers.shift);
     for &action in context.input.actions {
-        state.act(action, &build, context.out, shift);
+        state.act(&ctx, action, &build, context.out, shift);
     }
     // The box says anew which of its controls has the focus, if it shows.
     state.sale_focus = None;
@@ -230,7 +232,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         now_ms,
     );
     if let Some(press) = press {
-        state.press(press, &build, out, now_ms);
+        state.press(&ctx, press, &build, out, now_ms);
     }
 
     // The pointer over the info box is the box's, not the pack's beneath
@@ -681,13 +683,20 @@ impl State {
     /// One rebindable action of section 12.10. After Lock in the pack
     /// stepping and the grid stay active, and the actions that edit do
     /// nothing and show nothing (A192).
-    fn act(&mut self, action: Action, build: &Build<'_>, out: &mut UiOutput, shift: bool) {
+    fn act(
+        &mut self,
+        ctx: &egui::Context,
+        action: Action,
+        build: &Build<'_>,
+        out: &mut UiOutput,
+        shift: bool,
+    ) {
         match action {
             Action::BuildNextPack => self.step_selection(build, true, shift),
             Action::BuildPreviousPack => self.step_selection(build, false, shift),
             Action::BuildToggleGrid => self.grid = !self.grid,
             _ if !build.planning() => {}
-            Action::BuildRotate => self.rotate(build, out),
+            Action::BuildRotate => self.rotate(ctx, build, out),
             Action::BuildSell => match self.sale_focus {
                 Some((_, sale)) => self.sell_bought(build, out, sale),
                 None => self.sell(build, out),
@@ -701,7 +710,14 @@ impl State {
     /// A button of the toolbar. After Lock in Grid still works, and Undo,
     /// Rotate and Sell change nothing and say "Locked in" (section 10.5,
     /// "Locked in"; A192).
-    fn press(&mut self, press: Press, build: &Build<'_>, out: &mut UiOutput, now_ms: u64) {
+    fn press(
+        &mut self,
+        ctx: &egui::Context,
+        press: Press,
+        build: &Build<'_>,
+        out: &mut UiOutput,
+        now_ms: u64,
+    ) {
         if !build.planning() {
             match press {
                 Press::Grid => self.grid = !self.grid,
@@ -713,18 +729,33 @@ impl State {
         match press {
             Press::Undo => self.undo(build, out),
             Press::Grid => self.grid = !self.grid,
-            Press::Rotate => self.rotate(build, out),
+            Press::Rotate => self.rotate(ctx, build, out),
             Press::Sell => self.sell(build, out),
             Press::LockIn => self.lock_in(out),
         }
     }
 
-    /// `build.rotate`: each selected pack that can be changed.
-    fn rotate(&mut self, build: &Build<'_>, out: &mut UiOutput) {
+    /// `build.rotate`, the toolbar's Rotate, and a middle click while packs
+    /// are grabbed or dragged: each selected pack that can be changed, also
+    /// while it follows the cursor (section 10.5, "Grabbing").
+    fn rotate(&mut self, ctx: &egui::Context, build: &Build<'_>, out: &mut UiOutput) {
         let packs = build.movable(&self.selection);
-        if !packs.is_empty() {
-            self.edit(out, build, DraftEdit::Rotate { packs }).ok();
+        if !packs.is_empty()
+            && self.edit(out, build, DraftEdit::Rotate { packs }).is_ok()
+            && matches!(self.drag, Some(field::Drag::Packs { .. }))
+        {
+            coach::note(ctx, coach::Deed::TurnPack);
         }
+    }
+
+    /// Escape or a right click while packs are grabbed: they go back where
+    /// they were, and the selection stays (section 10.5, "Grabbing").
+    /// Escape does the same to a drag under way.
+    fn put_back(&mut self, ctx: &egui::Context) {
+        if matches!(self.drag, Some(field::Drag::Packs { grabbed: true, .. })) {
+            coach::note(ctx, coach::Deed::PutBack);
+        }
+        self.drag = None;
     }
 
     /// `build.sell`: each selected pack of this round. The techs stay, also
@@ -801,7 +832,7 @@ impl State {
             return;
         }
         if self.drag.is_some() {
-            self.drag = None;
+            self.put_back(ctx);
         } else if !self.selection.is_empty() {
             self.selection.clear();
         } else {

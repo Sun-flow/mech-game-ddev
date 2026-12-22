@@ -105,7 +105,7 @@ fn the_tutorial_is_a_match_against_the_easy_ai_under_its_fixed_match_id() {
         assert_eq!(build.timer_left_ms, None, "the build timer is No limit");
     }
     // The coach is there, on its first step.
-    assert!(rig.shows("Tutorial · step 1 of 12"), "{:?}", rig.texts);
+    assert!(rig.shows("Tutorial · step 1 of 14"), "{:?}", rig.texts);
     assert!(rig.control("Next").is_some() && rig.control("Leave tutorial").is_some());
 
     // Nothing remembered is used or written, and nothing is seen yet.
@@ -182,10 +182,10 @@ fn not_now_dismisses_the_offer_and_the_button_starts_the_tutorial_again() {
         next.frames(2);
         assert_eq!(next.place(), "build", "run {run}");
         assert_eq!(next.match_id(), TUTORIAL_MATCH_ID, "run {run}");
-        assert!(next.shows("Tutorial · step 1 of 12"), "run {run}");
+        assert!(next.shows("Tutorial · step 1 of 14"), "run {run}");
         // The second run does not start where the first stopped.
         next.activate("Next");
-        assert!(next.shows("Tutorial · step 2 of 12"), "run {run}");
+        assert!(next.shows("Tutorial · step 2 of 14"), "run {run}");
         leave_by_the_escape_menu(&mut next);
     }
     remove_folder_of(&path);
@@ -218,7 +218,7 @@ fn leave_tutorial_leads_to_the_main_menu() {
     remove_folder_of(&path);
 }
 
-/// Section 10.17, "The setting": the coach reaching step 12 asks `game` to
+/// Section 10.17, "The setting": the coach reaching step 14 asks `game` to
 /// set `tutorial_seen` while the match goes on; and an Apply of settings
 /// staged before that does not bring the offer back.
 #[test]
@@ -273,7 +273,7 @@ fn game_over_of_the_tutorial_offers_play_against_the_ai() {
     );
     assert!(rig.control("Rematch").is_none());
     assert!(rig.control("Leave tutorial").is_none(), "no coach");
-    assert!(!rig.shows("Tutorial complete"), "step 12 was not reached");
+    assert!(!rig.shows("Tutorial complete"), "step 14 was not reached");
     assert!(!rig.core.settings().interface.tutorial_seen);
 
     rig.activate("Play against the AI");

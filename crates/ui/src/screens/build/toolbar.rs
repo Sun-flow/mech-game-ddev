@@ -53,10 +53,11 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
             ui.label(small_muted(text(&texts::BUILD_TIME)));
             phase_timer(ui, ms, |time| time);
         }
-        let gold_at = labelled(ui, &texts::GOLD, gold);
-        // Section 10.17: the tutorial's fifth step points here.
-        crate::base::pieces::coach::mark(ui, crate::base::pieces::coach::Target::Gold, gold_at);
-        labelled(ui, &texts::PACKS, packs);
+        labelled(ui, &texts::GOLD, gold);
+        let packs_at = labelled(ui, &texts::PACKS, packs);
+        // Section 10.17: the tutorial's third step points here, and at
+        // the shop's Chaff.
+        crate::base::pieces::coach::mark(ui, crate::base::pieces::coach::Target::Chaff, packs_at);
         labelled(ui, &texts::ARMY_VALUE, army);
         if let Some(board) = board {
             ui.add_space(ITEM_SPACING_POINTS * 4.0);
