@@ -233,7 +233,13 @@ And, a minute later:
 
 > allow the checklists to be done in any order, just show the player the checklist and check things off when they're completed. when all required actions are completed, propose a next step button.
 
-[Led to the fourteen steps of SPECS.md section 10.17 and to three mouse controls of section 10.5: a right click deselects, or puts grabbed packs back, and a middle click turns grabbed or dragged packs. Our readings are in the decision note of 2026-12-22 on the tutorial.]
+Told that three Chaff side by side could not be turned together, since each pack turned about its own centre, and that turning a group as one block would be a rule change:
+
+> turn the group as a block
+
+[Answers P61.18; SPECS.md rule R8.25, A230.]
+
+[The words before it led to the fourteen steps of SPECS.md section 10.17 and to three mouse controls of section 10.5: a right click deselects, or puts grabbed packs back, and a middle click turns grabbed or dragged packs. Our readings are in the decision note of 2026-12-22 on the tutorial.]
 B0.22 (2026-12-22 UTC, project thread):
 
 > give techs:

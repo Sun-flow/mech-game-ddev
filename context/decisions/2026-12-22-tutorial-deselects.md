@@ -28,6 +28,7 @@ Hers:
 - "advanced unit interaction": R or middle click turns a grabbed or dragged pack, a selection box grabs the packs in it, and a selected pack draws its arrow to its target.
 - The checklists' rows are done in any order, each checked off when completed, and "when all required actions are completed, propose a next step button".
 - So the game gains three mouse controls, in every match: a right click deselects, a right click while grabbing puts the packs back, and a middle click turns grabbed or dragged packs.
+- "turn the group as a block": several packs turned together turn about the centre of the group and keep their places relative to one another, in every match (A230).
 
 Our readings, for her to confirm or change:
 
@@ -38,6 +39,7 @@ Our readings, for her to confirm or change:
 | Where a right click deselects | Anywhere on the field, on a pack too, and after Lock in; over the info box, a tile or Level up it keeps its meaning | "anywhere in the battle zone", read as the Build screen's field; in a battle a click away from the units or Escape deselects, as before |
 | "its most recent location" | Where the packs were when grabbed, as Escape does; the selection stays | One meaning for both |
 | Middle click | Turns only while packs are grabbed, or dragged with the left button held; nothing otherwise | Her words |
+| How a block turns | A quarter turn clockwise on the screen each time, about the centre of the box around all its packs; the whole block moves the least distance that keeps it in the zone, and it all turns or none of it does | As one pack has turned until now; a block wider than the zone is deep has no room, and the screen says so |
 | Order of the rows | Select, deselect, grab, place, put back, drag | A pack must be selected before it can be deselected |
 | The select row | Ticked by a click on a pack that was not selected; a drag ticks only the drag row | Her rows tell the two apart |
 | The deselect row | Ticked only by a right click, not by Escape or a click on empty ground | The row teaches the right click |
@@ -54,4 +56,4 @@ Our readings, for her to confirm or change:
 ## Decision
 
 Specified in `SPECS.md` sections 10.5, 10.12, 10.17 and 12.10.
-Changes UI26 of the definition of done; answers P61.11 and P61.16 and replaces P61.7.
+Changes UI26 of the definition of done; answers P61.11, P61.16 and P61.18 and replaces P61.7.
