@@ -6446,6 +6446,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
     - Escape first ends a drag, then drops the waiting choice, then folds the panel, and only then clears the selection.
     - While the panel is open in a match of more than two players the folded standings under it are not drawn.
     - A card for which the player has nothing to choose is faded and says "Nothing you can choose for it".
+    - Another card or Skip tried while the draft uses what the card taken gives, a move, a sell or a beacon, is refused with "Undo what the card you have was used for first".
     - A card stops waiting, and the screen says why, once it could no longer be taken, as when its gold was spent on a pack.
     - Undo while a card waits only drops the wait, unless choosing the card unmarked something; then it marks that again.
     - Space takes a card only where section 10.1 lets it activate a control on this screen (Q216); Enter always does.
@@ -6498,6 +6499,15 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   An info box's stats are those after cards, and its tech row gains the kind's variant, when held, as a tile.
   Where the top bar has no room (section 10.13), a duel's rows give way to the same icon, and then the counts of sells and moves are left out, as the Sell button shows its own.
   In the order of Tab, each player's row or icon as one group, then the Beacon button, come after the Units guide's icon.
+  Our readings (P71.14):
+  - On the Build screen the local player's row holds the card taken in the draft too, as the draft leaves them (P71.11); the other players' are those of the rounds before.
+  - A player who holds no card has no row and no icon.
+  - A card opened from its tile has its kind's shape, its name, its cost, its category with the kind chosen for it or that its name leaves unsaid, its text and "Taken in round N"; the cost is the card's own, with no price of the player's in it.
+  - The list has the player's swatch and name and the word "Reinforcements", then the cards in the order taken, each with its tile, and stands in two columns or more where it would be higher than the window.
+  - A duel's rows show where they leave the left of the bar the room its items need; where a larger match has no such room its icons are left out of the top bar, as the standings list has them.
+  - In a free-for-all the standings list has a row of tiles for each player while it is open and takes at most a third of the arena's width with them, and the icon where it would take more; in a round robin it always has the icon.
+  - In a round robin the opponent's icon stands beside their name on the Build screen's top bar, and only in the standings list on the others.
+  - The variant's tile stands under the info box's tech tiles, with the category's icon, the card's name and the word "Card"; it opens the card as a held tile does, and is the last item of the box's group.
 - **Statistics.** The spending shares of the Round result and Game over screens count the gold spent on cards as a part of its own, named "Reinforcements", and the gold from skips and cards as income, "From reinforcements: +N", left out at 0 (A223; treemom: "call them "Reinforcements"").
 - **Lobby (section 10.3).** "Reinforcement cards: On / Off", the last under "More settings"; rulesets (R20.4) may later stand there too.
   A match setting with three or more values that are not steps of one quantity, which are Mode and Terrain walls, opens a list of all its values (A224; treemom: "clicking on the setting bar should open up a dropdown with the available options (so you can see them all rather than having to scroll through them)").
