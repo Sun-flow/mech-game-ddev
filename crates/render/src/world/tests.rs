@@ -220,6 +220,13 @@ pub(super) fn unit(id: UnitId, kind: UnitKind, pos: [f32; 2]) -> Unit {
         frost_ticks: 0,
         frozen_ticks: 0,
         intercepts: 0,
+        intangible_ticks: 0,
+        final_stand_used: false,
+        undying_used: false,
+        revive_ticks: 0,
+        haste_ticks: 0,
+        bulk_used: false,
+        bulk_ticks: 0,
     }
 }
 
