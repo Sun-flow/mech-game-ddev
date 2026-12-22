@@ -41,7 +41,9 @@ use sim::{
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
-use crate::base::pieces::{NUMBER, fill, key_label, pack_name, standings};
+use crate::base::pieces::{
+    NUMBER, fill, key_label, pack_name, standings, timer_alert, timer_alert_shows,
+};
 use crate::base::scale::{self, MATCH_BAR_HEIGHT_POINTS};
 use crate::base::text::TextEntry;
 use crate::frame::{UiOutput, WorldOverlay};
@@ -159,6 +161,16 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         arrows_move_packs: settings.controls.arrows_move_packs,
     };
     let shown = field::show(&mut field_ui, state, &build, projection, keys, out);
+    // Section 10.1, "The timer alert" (UI24): over the field and its marks
+    // and under the info box, painted so that it takes no pointer; not
+    // once the plan is locked in.
+    let timer = build.phase.timer_left_ms.map(u64::from);
+    if let Some(left) = timer
+        && timer_alert_shows(timer, settings.interface.timer_alert, build.planning())
+    {
+        let reduced = settings.interface.reduced_motion;
+        timer_alert(&field_ui, regions.field, left, reduced);
+    }
 
     // The info box floats over the arena's lower right corner, drawn after
     // the field so that it is on top and the pointer over it is its own,
@@ -188,7 +200,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         now_ms,
     );
     if let Some(press) = press {
-        state.press(press, &build, out);
+        state.press(press, &build, out, now_ms);
     }
 
     // The pointer over the info box is the box's, not the pack's beneath
@@ -326,9 +338,9 @@ impl<'v> Build<'v> {
         self.phase.plan
     }
 
-    /// Whether the draft plan can still be edited: every control that
-    /// changes the plan is disabled otherwise, while selecting packs and
-    /// reading the panel still work (section 10.5, "Locked in"; Q130).
+    /// Whether the draft plan can still be edited. Otherwise nothing leaves
+    /// the screen, and no edit can be made: a control that edits is faded
+    /// and says "Locked in" (section 10.5, "Locked in"; Q130, A192).
     fn planning(&self) -> bool {
         self.phase.stage == BuildStage::Planning
     }
@@ -346,14 +358,14 @@ impl<'v> Build<'v> {
     }
 
     /// Section 10.5 (A188): what the label of `pack` on the field carries
-    /// after its name and round.
+    /// after its name and round. The arrow shows while planning and after
+    /// Lock in alike (A192).
     fn level_mark(&self, pack: &FieldPack) -> LevelMark {
         let (level, xp) = self.level_and_xp(pack);
         LevelMark {
             level,
             can_level: pack.owner == self.slot()
                 && !pack.this_round
-                && self.planning()
                 && xp >= level_threshold(pack.kind, level),
         }
     }
@@ -598,6 +610,16 @@ impl State {
         Ok(())
     }
 
+    /// Says "Locked in" in place of the hint line for 5 seconds: a control
+    /// that edits was tried once the plan was locked in (section 10.5,
+    /// "Locked in"; A192).
+    fn say_locked(&mut self, now_ms: u64) {
+        self.notice = Some(Notice {
+            words: text(&texts::LOCKED_IN).to_string(),
+            since_ms: now_ms,
+        });
+    }
+
     /// Says why something cannot be bought, in place of the hint line, for
     /// 5 seconds or until the next edit (section 10.5, "Cannot buy"; Q129).
     fn say(&mut self, refusal: EditRefusal, packs_most: u32, now_ms: u64) {
@@ -609,24 +631,33 @@ impl State {
         }
     }
 
-    /// One rebindable action of section 12.10.
+    /// One rebindable action of section 12.10. After Lock in the pack
+    /// stepping and the grid stay active, and the actions that edit do
+    /// nothing and show nothing (A192).
     fn act(&mut self, action: Action, build: &Build<'_>, out: &mut UiOutput, shift: bool) {
         match action {
             Action::BuildNextPack => self.step_selection(build, true, shift),
             Action::BuildPreviousPack => self.step_selection(build, false, shift),
+            Action::BuildToggleGrid => self.grid = !self.grid,
             _ if !build.planning() => {}
             Action::BuildRotate => self.rotate(build, out),
             Action::BuildSell => self.sell(build, out),
             Action::BuildUndo => self.undo(build, out),
-            Action::BuildToggleGrid => self.grid = !self.grid,
             Action::BuildLockIn => self.lock_in(out),
             _ => {}
         }
     }
 
-    /// A button of the toolbar.
-    fn press(&mut self, press: Press, build: &Build<'_>, out: &mut UiOutput) {
+    /// A button of the toolbar. After Lock in Grid still works, and Undo,
+    /// Rotate and Sell change nothing and say "Locked in" (section 10.5,
+    /// "Locked in"; A192).
+    fn press(&mut self, press: Press, build: &Build<'_>, out: &mut UiOutput, now_ms: u64) {
         if !build.planning() {
+            match press {
+                Press::Grid => self.grid = !self.grid,
+                Press::Undo | Press::Rotate | Press::Sell => self.say_locked(now_ms),
+                Press::LockIn => {}
+            }
             return;
         }
         match press {
@@ -720,6 +751,7 @@ impl State {
     /// bought buys nothing and says why (section 10.5, "Cannot buy"; Q129).
     fn buy(&mut self, build: &Build<'_>, out: &mut UiOutput, kind: UnitKind, now_ms: u64) {
         if !build.planning() {
+            self.say_locked(now_ms);
             return;
         }
         if let Err(refusal) = build.can_buy(kind) {
@@ -747,6 +779,7 @@ impl State {
     /// gold" (section 10.5, "Cannot buy").
     fn buy_level(&mut self, build: &Build<'_>, out: &mut UiOutput, pack: PackId, now_ms: u64) {
         if !build.planning() {
+            self.say_locked(now_ms);
             return;
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::BuyLevel { pack }) {
@@ -768,6 +801,7 @@ impl State {
         now_ms: u64,
     ) {
         if !build.planning() {
+            self.say_locked(now_ms);
             return;
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::BuyTech { kind, tech }) {
@@ -787,7 +821,7 @@ struct LevelMark {
     /// The pack's level, an own pack's with the levels bought this round.
     level: u32,
     /// Whether the label ends in the level-up arrow: an own pack of an
-    /// earlier round that can level (R17.10), while the player plans.
+    /// earlier round that can level (R17.10).
     can_level: bool,
 }
 

@@ -33,7 +33,7 @@ fn the_base_texts_are_sound() {
         .collect::<Vec<_>>();
     assert!(!base.is_empty());
     assert_eq!(text_table_problems(&base), Vec::<String>::new());
-    assert_eq!(TEXT.len(), 54 + 2 * sim::UnitKind::COUNT);
+    assert_eq!(TEXT.len(), 55 + 2 * sim::UnitKind::COUNT);
 }
 
 /// A placeholder is filled only where it is a word of its own, and a value
@@ -94,16 +94,17 @@ fn clock_rounds_up_to_the_second() {
     assert_eq!(clock(125_500), "2:06");
 }
 
-/// Section 10.1, "Times" (Q300): a phase timer warns from the moment it
-/// shows 0:10 until it shows 0:00, by the seconds it shows.
+/// Section 10.1, "Times" (Q300, A198): a phase timer warns from the moment
+/// it shows 0:15 until it shows 0:00, by the seconds it shows.
 #[test]
-fn q300_a_timer_warns_from_0_10() {
-    assert!(!timer_warns(11_000));
-    assert!(!timer_warns(10_001), "shows 0:11");
-    assert!(timer_warns(10_000), "shows 0:10");
+fn q300_a_timer_warns_from_0_15() {
+    assert!(!timer_warns(16_000));
+    assert!(!timer_warns(15_001), "shows 0:16");
+    assert!(timer_warns(15_000), "shows 0:15");
+    assert!(timer_warns(10_000));
     assert!(timer_warns(1));
     assert!(timer_warns(0));
-    assert_eq!(TIMER_WARNING_SECONDS, 10);
+    assert_eq!(TIMER_WARNING_SECONDS, 15);
 }
 
 /// Section 10.1, "Names": control characters removed, at most 24
