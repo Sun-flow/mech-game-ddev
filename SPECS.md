@@ -6479,6 +6479,17 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   In battle every beacon's band stays for the whole battle, fainter, with arrowheads along its middle in place of the line and the chevrons, in the owner's colour, on the lowest layer of the field, under grounds, walls, units and every mark (treemom: "keep the glow active during battle, but reduce it and render it on the most bottom layer of the field so that it doesn't interfere with other information").
   Along the path, from the circle on, a see-through band as wide as the circle shows the shape of the paths the units will follow (A223; treemom: "show a transparent width indicator around the line the radius of the beacon, to show where units will actually travel"); chevrons across the whole band, in the band's own colour, point along each leg the way the units go, and the circles at the start and the bend stay plain; where the two legs overlap, each keeps the side nearer its own line (treemom: "apply a directional chevron texture to the transparent layer, which points in the direction of the line drawing it"); the line itself ends in one arrowhead; a label at the circle counts the units that follow.
   The top bar shows the moves left as "Move 1/1"; a moved pack leaves its old place as a dashed outline until Lock in.
+  Our readings (P71.13):
+  - The button stays pressed while the beacon is drawn; pressing it clears the selection, releases the Sell button, drops a card's wait for a pack and moves the focus to the field, and a second press stops the drawing.
+    Only one of the three takes the next click on the field.
+  - The point to be set follows the pointer, or the arrow keys, by 10 or by 1 with Shift, whatever "Arrow keys move packs" says; `build.next_pack` and `build.previous_pack` bring it to the centres of the player's own packs, and Enter sets it, as a click does.
+    With the grid shown it snaps to the grid, but for the centre of a pack.
+  - The leg that is not set yet is dashed; where it cannot be, it is in the warning colour, and a click there sets nothing and says why: "A beacon starts in your deploy zone", "The path stays inside the arena" or "The path cannot cross a wall".
+  - Escape and a right click drop the last point, and with none set they stop the drawing.
+  - The third point puts the beacon in the draft, in place of one drawn before, which shows until then; Undo takes it back.
+  - The label "N units follow" has a button "Remove" beside it while the plan can still be changed, for a beacon in the draft; both are a stop after the field in the order of Tab.
+  - The band is drawn where the arena is, and nowhere outside it.
+  - After Lock in the beacon shows as it was drawn and the button is faded; the button shows only while the player has a beacon to draw (R20.25).
 - **Held cards.** Each player's cards show as a row of small tiles beside their name, on the Build, Battle and Round result screens, in the order taken; hovering or focusing a tile opens the card with the round it was taken in.
   A tile shows the icon of the card's category, and before it the kind's shape for a card about one kind (A223; treemom, P71.2).
   A row holds the newest eight; a tile before them, as "+4", counts the rest and opens the list of all the player's cards (P71.4).
@@ -6486,7 +6497,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   Hovering or focusing the icon opens the list of that player's cards, each with its icon, name, text, cost and round (treemom: "I'd like to be able to hover over an icon for each player indicating "reinforcements" that, when hovered, will show a list of the reinforcements and their descriptions").
   An info box's stats are those after cards, and its tech row gains the kind's variant, when held, as a tile.
   Where the top bar has no room (section 10.13), a duel's rows give way to the same icon, and then the counts of sells and moves are left out, as the Sell button shows its own.
-  In the order of Tab, the Beacon button, then each player's row or icon as one group, come after the Units guide's icon.
+  In the order of Tab, each player's row or icon as one group, then the Beacon button, come after the Units guide's icon.
 - **Statistics.** The spending shares of the Round result and Game over screens count the gold spent on cards as a part of its own, named "Reinforcements", and the gold from skips and cards as income, "From reinforcements: +N", left out at 0 (A223; treemom: "call them "Reinforcements"").
 - **Lobby (section 10.3).** "Reinforcement cards: On / Off", the last under "More settings"; rulesets (R20.4) may later stand there too.
   A match setting with three or more values that are not steps of one quantity, which are Mode and Terrain walls, opens a list of all its values (A224; treemom: "clicking on the setting bar should open up a dropdown with the available options (so you can see them all rather than having to scroll through them)").
