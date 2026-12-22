@@ -1,8 +1,8 @@
 //! Creating a battle (SPECS.md rules R8.14 and R8.23).
 
 use super::{
-    BattleCard, BattlePlayer, BattleState, LevelledStats, Unit, effective_stats,
-    effective_stats_at_level, tech_levels, techs_of_kind,
+    BattleCard, BattlePlayer, BattleState, LevelledStats, Unit, player_effective_stats,
+    tech_levels, techs_of_kind,
 };
 use crate::data::{UnitKind, layout, pack, wall_layout};
 use crate::field::build_fields;
@@ -11,10 +11,10 @@ use crate::rules::{MatchState, PlacedPack, PlayerState};
 
 /// R8.14: creates the battle state from the match state (the layout, the
 /// wall layout in use, and the slot, team, placed packs from every round so
-/// far, techs and held cards of every player who is not out) and the round seed. Every
-/// placed pack's units are created at the positions of R8.23 with the IDs of
-/// R8.22; the unit list is sorted by ID; the generator is seeded (R6.23);
-/// every team's distance field is built; `tick` is 0.
+/// far, techs and held cards of every player who is not out) and the round
+/// seed. Every placed pack's units are created at the positions of R8.23 with
+/// the IDs of R8.22; the unit list is sorted by ID; the generator is seeded
+/// (R6.23); every team's distance field is built; `tick` is 0.
 ///
 /// A player who is out has no units in the battle and is not one of its
 /// players (Q77): the battle is the one the match would give without them.
@@ -63,12 +63,12 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
     state
 }
 
-/// The header's item for one player: the effective stats (R8.1) and the tech
-/// levels of each kind, from the techs the player owns for it; and, outside
-/// the header, the stats of each kind and level above 1 that the player's
-/// packs have (R17.7). The cards held close the header's item (R20.19).
+/// The header's item for one player: the effective stats of each kind (R8.1),
+/// from the techs the player owns for it and the cards held (R20.19), and its
+/// tech levels; and, outside the header, the stats of each kind and level
+/// above 1 that the player's packs have (R17.7). The cards held close the
+/// header's item.
 fn battle_player(player: &PlayerState) -> BattlePlayer {
-    let techs = UnitKind::ALL.map(|kind| techs_of_kind(&player.techs, kind));
     let mut levels: Vec<(UnitKind, u8)> = player
         .packs
         .iter()
@@ -80,14 +80,14 @@ fn battle_player(player: &PlayerState) -> BattlePlayer {
     BattlePlayer {
         slot: player.slot,
         team: player.team,
-        stats: UnitKind::ALL.map(|kind| effective_stats(kind, &techs[kind as usize])),
-        techs: UnitKind::ALL.map(|kind| tech_levels(&techs[kind as usize])),
+        stats: UnitKind::ALL.map(|kind| player_effective_stats(player, kind, 1)),
+        techs: UnitKind::ALL.map(|kind| tech_levels(&techs_of_kind(&player.techs, kind))),
         levelled: levels
             .into_iter()
             .map(|(kind, level)| LevelledStats {
                 kind,
                 level,
-                stats: effective_stats_at_level(kind, &techs[kind as usize], level),
+                stats: player_effective_stats(player, kind, level),
             })
             .collect(),
         cards: player

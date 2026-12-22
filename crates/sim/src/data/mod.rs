@@ -8,6 +8,7 @@
 //! text table (section 5.5). The names in this folder are the fixed ones of
 //! logs and files (section 13.2).
 
+mod card_effects;
 mod cards;
 mod categories;
 mod chaff_bay;
@@ -21,6 +22,8 @@ mod tech_levels;
 mod techs;
 mod units;
 
+pub(crate) use card_effects::CardEffect;
+pub(crate) use card_effects::card_effect;
 pub use cards::Asks;
 pub use cards::Card;
 pub use cards::CardCategory;

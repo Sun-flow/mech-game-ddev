@@ -93,13 +93,13 @@ pub struct LevelledStats {
     /// The level, 2 or more.
     pub level: u8,
     /// The stats of R8.1 from the kind's row with HP, damage and armour
-    /// multiplied by the level, and the owner's techs then applied.
+    /// multiplied by the level, and the owner's techs and cards then applied.
     pub stats: EffectiveStats,
 }
 
 /// The effective stats of one kind for one player: its row of section 12.1
-/// with the owner's techs applied (R8.1), speeds divided into per-tick
-/// values. The field order is the digest order.
+/// with the owner's techs (R8.1) and held cards (R20.19) applied, speeds
+/// divided into per-tick values. The field order is the digest order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct EffectiveStats {
     /// Maximum HP.

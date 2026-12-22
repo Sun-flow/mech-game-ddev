@@ -39,6 +39,8 @@ pub use events::BattleEvent;
 pub(crate) use grid::UniformGrid;
 pub use stats::effective_stats;
 pub use stats::effective_stats_at_level;
+pub use stats::player_effective_stats;
+pub use stats::player_stats;
 pub use stats::stats_at_level;
 pub use stats::stats_with_techs;
 pub use stats::tech_levels;
@@ -50,3 +52,6 @@ pub use tick::TickPart;
 pub(crate) use tick::fields_step;
 pub use tick::step;
 pub use tick::step_with;
+
+#[cfg(test)]
+mod card_stats_tests;
