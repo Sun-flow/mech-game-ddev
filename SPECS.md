@@ -2058,6 +2058,8 @@ A round that did not count has no statistics and shows as a gap in the army valu
   The parts differ by fill, in the text colour, never by the player's colour: units filled, techs crossed by diagonal lines 2 points wide and 4 apart, levels an outline only; a legend names the three.
   The chart is one stop in the Tab order: Left and Right move from round to round, Up and Down between players, and the focused or hovered bar shows its values as text, as "Round 5 · NAME: units 1,000 (63%), techs 400 (25%), levels 200 (13%)", each share rounded to the nearest whole per cent of that bar's total; a bar of nothing reads "Round 1 · NAME: nothing spent".
   A round that did not count still has its bar, since its plans were bought.
+  The legend's three names are "Units", "Techs" and "Levels".
+  Where the rows of many players would not fit the window, each row is drawn lower, with the name in small text and only 0 and the top of the scale written beside it; the scale's lines stay (P59.4).
   A fourth part, for reinforcement cards, joins when they exist.
 - **Damage by unit kind:** for one player at a time, chosen with a row of player buttons, one stop in the Tab order whose arrow keys move between players, starting on the local player (Q197): a grid with one row per kind that player fielded (in the order of section 12.1) and one column per round; each cell holds a bar whose height is that kind's damage dealt in that round, on one scale for the whole grid.
   Above the grid stands the measure switch of section 10.7 (R18.14), one stop in the Tab order after the player buttons: with "Soaked" or "Kills" chosen the cells hold that measure, scaled by it, and the focused round's text gives its values.
@@ -4862,7 +4864,7 @@ treemom: "make a toggle able setting (default on) to have the "time is running o
 
 ### 18.8 Statistics
 
-**Moved by package 59.** R18.12 now lives in section 10.8, and R18.13 and R18.14 in section 10.7 (the switch of "Damage by unit kind" in section 10.8), with the readings package 59 made while building them (P59.1 to P59.3); where this section and those differ, they hold.
+**Moved by package 59.** R18.12 now lives in section 10.8, and R18.13 and R18.14 in section 10.7 (the switch of "Damage by unit kind" in section 10.8), with the readings package 59 made while building them (P59.1 to P59.4); where this section and those differ, they hold.
 AC113 stays in section 18.12.
 
 treemom: "post round stats and post match stats could be improved. economy share could be split into a graph of how much of spent money share is taken by units, techs, levels, (in the future, reinforcement cards) etc."
