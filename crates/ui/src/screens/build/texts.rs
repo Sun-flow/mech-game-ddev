@@ -83,6 +83,10 @@ texts! {
     pub(crate) const SELL: TextEntry = entry("build.sell", "Sell");
     /// Toolbar.
     pub(crate) const LOCK_IN: TextEntry = entry("build.lock_in", "Lock in");
+    /// Section 10.5, "Locked in": what Lock in reads once the plan is locked
+    /// in, and what a try at a control that edits shows in place of the hint
+    /// line.
+    pub(crate) const LOCKED_IN: TextEntry = entry("build.locked_in", "Locked in");
     /// A toolbar button's tooltip, with the key bound to it.
     pub(crate) const WITH_KEY: TextEntry = entry("build.with_key", "ACTION (KEY)");
 
@@ -120,8 +124,6 @@ texts! {
 
     /// The unit count beside the kind's name, "x3"; N is the count.
     pub(crate) const COUNT: TextEntry = entry("build.box.count", "xN");
-    /// The round the pack was bought, "· R2", in small muted text.
-    pub(crate) const BOUGHT_IN: TextEntry = entry("build.box.bought_in", "· RN");
     /// The pack's level, at the right of the box's first line.
     pub(crate) const LEVEL: TextEntry = entry("build.box.level", "Lv N");
     /// Under the bar: the pack's experience, A, against its threshold, B.

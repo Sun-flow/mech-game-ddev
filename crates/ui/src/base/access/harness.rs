@@ -383,6 +383,11 @@ pub(crate) struct PaintedText {
     /// Whether it was cut short to fit its room: `words` is the whole text
     /// also then.
     pub elided: bool,
+    /// The opacity it was painted at, to one decimal: 1 as written, 0.5 on
+    /// a control drawn as one that cannot be used (section 10.1, "Disabled
+    /// controls"). Every text colour of the theme is opaque, so it is the
+    /// alpha of the glyphs as painted.
+    pub opacity: f32,
 }
 
 /// Every shape the last frame painted, nested ones included.
@@ -418,11 +423,23 @@ pub(crate) fn painted_texts<S>(harness: &Harness<'_, S>) -> Vec<PaintedText> {
                 Some(colour) if colour != egui::Color32::PLACEHOLDER => colour,
                 _ => text.fallback_color,
             });
+            // A faded painter has multiplied the alpha of every colour of
+            // the shape: the glyphs' own, or the colour they take.
+            let glyphs = text
+                .galley
+                .rows
+                .iter()
+                .flat_map(|row| row.visuals.mesh.vertices.iter())
+                .map(|vertex| vertex.color)
+                .find(|&glyph| glyph != egui::Color32::PLACEHOLDER);
+            let alpha = glyphs.unwrap_or(colour).a();
+            let opacity = (f32::from(alpha) / 255.0 * 10.0).round() / 10.0;
             Some(PaintedText {
                 words: text.galley.text().to_string(),
                 colour,
                 rect: shape.visual_bounding_rect(),
                 elided: text.galley.elided,
+                opacity,
             })
         })
         .collect()
@@ -640,10 +657,19 @@ pub(crate) fn tab_cycle<S>(harness: &mut Harness<'_, S>) -> Result<Vec<Stop>, St
         .map(|node| (name_of(node), node.id()))
         .collect();
 
+    // Tab may also stop on a control that names itself disabled and still
+    // takes focus: a shop item that cannot be bought, or a control that
+    // edits once the plan is locked in (section 10.5, "Locked in"). Those
+    // are visited and returned with the others, so the walk is as long as
+    // the controls that take focus are many.
+    let focusable = nodes(harness)
+        .iter()
+        .filter(|node| node.data().supports_action(AccessAction::Focus) && !node.is_hidden())
+        .count();
     let mut visited = Vec::new();
     let mut visited_ids = Vec::new();
     let mut problems = Vec::new();
-    for _ in 0..expected.len() + 2 {
+    for _ in 0..focusable.max(expected.len()) + 2 {
         let current = nodes(harness)
             .into_iter()
             .find(|node| node.is_focused())

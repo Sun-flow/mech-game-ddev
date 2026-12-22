@@ -207,13 +207,23 @@ fn an_action_fires_only_in_the_states_it_is_active_in() {
         fired("Period", InputState::Battle),
         KeyRoute::Interface(Some(Action::BattleInspectNext))
     );
-    // "Build" includes the wait for plans for the camera, not for building.
+    // "Build" includes the wait for plans for the camera, the grid and the
+    // pack stepping, not for the build actions that edit (section 12.10;
+    // A192).
     assert_eq!(
         fired("KeyW", InputState::BuildWait),
         KeyRoute::Interface(Some(Action::CameraPanUp))
     );
     assert_eq!(
         fired("KeyG", InputState::BuildWait),
+        KeyRoute::Interface(Some(Action::BuildToggleGrid))
+    );
+    assert_eq!(
+        fired("Period", InputState::BuildWait),
+        KeyRoute::Interface(Some(Action::BuildNextPack))
+    );
+    assert_eq!(
+        fired("KeyZ", InputState::BuildWait),
         KeyRoute::Interface(None)
     );
     assert_eq!(fired("KeyW", InputState::Ban), KeyRoute::Interface(None));

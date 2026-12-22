@@ -974,6 +974,13 @@ texts! {
     pub(crate) const HEALTH_BARS: TextEntry = entry("settings.health_bars", "Health bars");
     /// Interface.
     pub(crate) const DAMAGE_NUMBERS: TextEntry = entry("settings.damage_numbers", "Damage numbers");
+    /// Interface (section 10.1, "The timer alert").
+    pub(crate) const TIMER_ALERT: TextEntry = entry("settings.timer_alert", "Timer alert");
+    /// Interface: the line under "Timer alert" (section 10.9).
+    pub(crate) const TIMER_ALERT_NOTE: TextEntry = entry(
+        "settings.timer_alert.note",
+        "A large countdown for the last 15 seconds of a timer",
+    );
     /// Team patterns.
     pub(crate) const PATTERNS_NORMAL: TextEntry = entry("settings.team_patterns.normal", "Normal");
     /// Team patterns.
@@ -1205,6 +1212,7 @@ fn page_text(page: Page) -> &'static TextEntry {
 fn row_note(row: Row) -> Option<&'static TextEntry> {
     match row {
         Row::ArrowsMovePacks => Some(&ARROWS_MOVE_PACKS_NOTE),
+        Row::TimerAlert => Some(&TIMER_ALERT_NOTE),
         Row::NetworkDiagnostics => Some(&NETWORK_DIAGNOSTICS_NOTE),
         _ => None,
     }
@@ -1230,6 +1238,7 @@ fn row_text(row: Row) -> &'static TextEntry {
         Row::TeamPatterns => &TEAM_PATTERNS,
         Row::HealthBars => &HEALTH_BARS,
         Row::DamageNumbers => &DAMAGE_NUMBERS,
+        Row::TimerAlert => &TIMER_ALERT,
         Row::DisplayName => &DISPLAY_NAME,
         Row::Relay => &RELAY,
         Row::EventLevel => &EVENT_LEVEL,
