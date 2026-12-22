@@ -195,6 +195,7 @@ const INTERFACE: &[Key<Settings>] = keys! {
     "team_patterns" => interface.team_patterns, "# \"normal\", \"bold\"";
     "health_bars" => interface.health_bars, "# \"always\", \"damaged\", \"never\"";
     "damage_numbers" => interface.damage_numbers;
+    "pack_names" => interface.pack_names, "# the Build screen writes each pack's name above it";
     "timer_alert" => interface.timer_alert, "# the large countdown for a timer's last 15 seconds";
 };
 

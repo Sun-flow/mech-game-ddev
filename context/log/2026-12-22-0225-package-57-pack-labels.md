@@ -1,0 +1,21 @@
+# Package 57: the pack's label in two lines, with tech tiles, without the round, and the Pack names setting
+
+- Date and who: 2026-12-22, an agent session for treemom; written at medium effort and read by a second, lower-tier model at high effort
+- PR and branch: [pull request 176](https://github.com/Sun-flow/mech-game-ddev/pull/176), `claude/project-thread-33g5cb`
+- Input: `SPECS.md` section 18.13, package 57 (section 18.5, R18.6 to R18.8, and the key `pack_names` of section 18.11; decision A196), after treemom's "begin implementation" for packages 54 to 61 in the project thread on 2026-12-22.
+- Changed:
+  - `SPECS.md`, in commits before the code: the label moved from section 18.5 into section 10.5 ("The level line", "The tech line", "Pack names"), the setting into sections 10.9 and 12.11; the label's raise over one it covers (P57.1).
+  - `settings`: `interface.pack_names`, on by default, written after `damage_numbers`; the file's version stays 2, as a missing key takes its default.
+  - `ui`, `screens/build/field.rs`: the label is two lines, placed as one; the level line holds the name, the diamonds or "Lv N" and the arrow, and no round; the tech line holds one tile per tech owned for the kind, with bars for levels 2 and 3; with Pack names off the name shows for the hovered, selected, dragged or grabbed pack; a label is raised to stand over the one it covers, at most twice.
+  - `ui`, `screens/build.rs` and `texts.rs`: `field_label` without the round; the text `build.pack_level`.
+  - `ui`, `screens/settings`: the row "Pack names" with its line on the Interface page.
+  - Tests: `screens/build/tests/label.rs`, a file of its own; `painted_shapes` of the test harness is now shared; the settings' file and screen tests; `render`'s test settings gain the field.
+  - `context/open-questions/P57.md`: three readings.
+- Player-facing: [patch notes](../../patch-notes/2026-12-22-0225-package-57-pack-labels.md): tech tiles above a pack, no round in the label, the Pack names setting.
+- Compatibility: none. The settings file gains a key and keeps its version.
+- Verified: `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` clean; `cargo test --workspace --locked` 3,834 passed, 0 failed, 2 ignored. `python3 context/golden_digests.py`: the 1,122 lines match the base's. `python3 context/check.py` passed. The label was seen on a virtual display against the AI: one and two tiles over a pack's name, an opponent's label raised over its neighbour's. Not run: Windows; a pack with level bars, diamonds and tiles together was not seen on screen, only in tests.
+- Open:
+  - P57.1 to P57.3 wait for treemom.
+  - Package 54 owns what this package left: the round in the info box's first line and in its list of several packs (with `pack_label` and the text `build.pack_label`, which only that list uses now), and the level-up arrow after Lock in (R18.1), which `Build::level_mark` still ties to planning.
+  - Package 54 adds `timer_alert` right after `pack_names` in `settings` and on the settings screen, so the second of the two to merge merges `main` first.
+  - The comment over the pack view's test in `crates/session/tests/interface.rs` still quotes the label with its round; the view keeps the round for the info box until package 54.

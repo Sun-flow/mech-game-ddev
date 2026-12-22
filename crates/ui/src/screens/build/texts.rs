@@ -66,13 +66,13 @@ texts! {
     /// The name of the arena's stop in the Tab order (section 10.5, "Focus and
     /// the field").
     pub(crate) const FIELD: TextEntry = entry("build.field", "Field");
-    /// The label above a pack's box: its pack name and the round it was bought,
-    /// "Strikers · R2" (A99). NAME is the pack's name, N the round.
-    pub(crate) const PACK_LABEL: TextEntry = entry("build.pack_label", "NAME · RN");
-    /// A pack's label on the field from level 6: the label and "Lv N", as
-    /// "Strikers · R2 · Lv 6" (A188). LABEL is the label, LEVEL the level.
+    /// A pack's label on the field from level 6: the pack's name and "Lv N",
+    /// as "Strikers · Lv 6" (A188, A196). LABEL is the name, LEVEL the level.
     pub(crate) const PACK_LABEL_LEVEL: TextEntry =
         entry("build.pack_label_level", "LABEL · Lv LEVEL");
+    /// A pack's label on the field from level 6 where its name does not show
+    /// (Pack names off; A196): "Lv 6". LEVEL is the level.
+    pub(crate) const PACK_LEVEL: TextEntry = entry("build.pack_level", "Lv LEVEL");
     /// Toolbar.
     pub(crate) const UNDO: TextEntry = entry("build.undo", "Undo");
     /// Toolbar.
