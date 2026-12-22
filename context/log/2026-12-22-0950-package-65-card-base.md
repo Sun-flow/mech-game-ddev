@@ -1,7 +1,7 @@
 # Package 65: the base of the reinforcement cards
 
 - Date and who: 2026-12-22, an agent session for treemom; the code written by an agent at medium effort and read by a second, lower-tier model
-- PR and branch: not opened when written, `claude/project-thread-x1acr6`
+- PR and branch: [pull request 191](https://github.com/Sun-flow/mech-game-ddev/pull/191), `claude/project-thread-x1acr6`
 - Input: `SPECS.md` sections 20.1 to 20.4 and the row of package 65 in section 20.14 (A202 to A211), after treemom's "lets go ahead and start building those, with the goal of releasing them in 0.7.0" in the project thread on 2026-12-22.
 - Changed:
   - `SPECS.md`, in commits before the code: R20.1 moved into section 4.4; R20.2 to R20.9 into 8.9, with step 0 and the card's cost in R8.22; the card table with R20.12 and R20.13 into the new section 12.17; the plan's bytes and version 7 into 7.2, budget 9 into 9.3, the events into 13.2, the file into 13.3 and 16.9.
