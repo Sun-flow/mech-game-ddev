@@ -196,6 +196,10 @@ B0.22 (2026-12-22 UTC, project thread, on the tutorial of pull request 184):
 
 > in the tutorial, start with the pack unselected after it's bought (when the next tool tip comes up, automatically de-select the unit)
 
+Told that the selection was also cleared at step 4, because dragging a pack selects it:
+
+> seems like it would be okay for dragging to work as a click here too, right?
+
 [Answers P61.11; SPECS.md section 10.17.]
 
 ## B1. The project
