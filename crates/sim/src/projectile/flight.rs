@@ -3,7 +3,7 @@
 
 use super::delayed_blast::{count_down_delayed_blasts, leave_delayed_blast};
 use super::status::roll_statuses;
-use crate::attack::{Area, Blow, deal_damage, evades, hit_enemies_around, nearest_passing};
+use crate::attack::{Aimed, Area, Blow, deal_damage, dodges, hit_enemies_around, nearest_passing};
 use crate::data::{Tech, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, raw_delta, step_towards, within};
@@ -346,7 +346,7 @@ fn collect_touched(
     touched.sort_unstable_by_key(|unit| (unit.key, unit.index));
 }
 
-/// R8.8 step 3 for one unit the segment touches: the Evasion roll, or the
+/// R8.8 step 3 for one unit the segment touches: the Scout's dodge, or the
 /// hit with its splash, after which the projectile is used up unless it
 /// pierces.
 fn meet_unit(
@@ -362,12 +362,8 @@ fn meet_unit(
     // splashes and uses the projectile or its pierce up.
     let unit = state.units[touched.index].clone();
 
-    if evades(state, &unit) {
+    if dodges(state, frame, unit.id, Aimed::Projectile(projectile.id)) {
         projectile.tested.push(unit.id);
-        frame.events.push(BattleEvent::Dodged {
-            unit: unit.id,
-            projectile: Some(projectile.id),
-        });
         return Fate::FliesOn;
     }
 

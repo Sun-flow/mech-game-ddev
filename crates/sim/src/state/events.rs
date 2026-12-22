@@ -40,12 +40,12 @@ pub enum BattleEvent {
         /// Where the victim stood.
         pos: Vec2,
     },
-    /// An Evasion roll succeeded (R8.8).
+    /// A Scout dodged a shot or a melee blow (R21.8).
     Dodged {
         /// The unit that dodged.
         unit: UnitId,
-        /// The projectile it dodged; `None` for an instant shot, which has
-        /// none (R8.11).
+        /// The projectile it dodged; `None` for an instant shot and for
+        /// a melee blow, which have none (R8.11).
         projectile: Option<ProjectileId>,
     },
     /// R8.12 killed a unit.

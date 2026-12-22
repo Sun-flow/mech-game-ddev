@@ -716,6 +716,8 @@ mod tests {
             frost_ticks: 0,
             frozen_ticks: 0,
             intercepts: 0,
+            elusive: 0,
+            shrouded: false,
         };
         assert_eq!(of(&state, SPAWN_1), chaff_at(SPAWN_1, point(510, 500)));
         assert_eq!(of(&state, SPAWN_2), chaff_at(SPAWN_2, point(490, 500)));

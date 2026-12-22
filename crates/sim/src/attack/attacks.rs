@@ -1,7 +1,9 @@
 //! Tick step 6: attacks (SPECS.md rule R8.11).
 
+use super::evasion::gain_elusive;
 use super::{
-    Area, Blow, create_projectile, deal_damage, hit_enemies_around, pay_cooldown, shoot_instantly,
+    Aimed, Area, Blow, create_projectile, deal_damage, dodges, hit_enemies_around, pay_cooldown,
+    shoot_instantly,
 };
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
@@ -129,6 +131,7 @@ fn attack(
     if attacker.pays_cooldown {
         pay_cooldown(state, index);
     }
+    gain_elusive(state, index);
     // 2. The damage.
     let damage = attack_damage(state, frame, index, nearby);
 
@@ -199,7 +202,8 @@ fn attack_damage(
 }
 
 /// R8.11, sub-step 3: the melee attack of the unit at `index` on its living
-/// target: the blow, the splash around the target's position, and Lifesteal.
+/// target: a Scout with Elusive may dodge it all (R21.8); else the blow, the
+/// splash around the target's position, and Lifesteal.
 fn melee_attack(
     state: &mut BattleState,
     frame: &mut TickFrame,
@@ -208,6 +212,9 @@ fn melee_attack(
     damage: Fx,
     nearby: &mut Vec<usize>,
 ) {
+    if dodges(state, frame, target.id, Aimed::MeleeBlow) {
+        return;
+    }
     let unit = state.units[index].clone();
     let stats = *state.stats_of(&unit);
     // The blow on the target never ignores armour.

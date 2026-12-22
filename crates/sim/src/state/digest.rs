@@ -102,6 +102,8 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         frost_ticks,
         frozen_ticks,
         intercepts,
+        elusive,
+        shrouded,
     } = unit;
     put_u32(out, id.0);
     out.push(owner.0);
@@ -136,6 +138,8 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     put_u16(out, *frost_ticks);
     put_u16(out, *frozen_ticks);
     put_u16(out, *intercepts);
+    out.push(*elusive);
+    out.push(u8::from(*shrouded));
 }
 
 /// Appends the canonical bytes of one projectile to `out`, as
@@ -386,6 +390,8 @@ mod tests {
             frost_ticks: 0x2F30,
             frozen_ticks: 0x3132,
             intercepts: 0x3334,
+            elusive: 0x35,
+            shrouded: true,
         }
     }
 
@@ -429,6 +435,8 @@ mod tests {
         b.extend([0x30, 0x2F]); // 31 frost_ticks, u16
         b.extend([0x32, 0x31]); // 32 frozen_ticks, u16
         b.extend([0x34, 0x33]); // 33 intercepts, u16
+        b.push(0x35); // 34 elusive, u8
+        b.push(1); // 35 shrouded, u8
         b
     }
 
@@ -613,8 +621,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        // 110 with no damagers, and 4 for each of the two.
-        assert_eq!(bytes.len(), 110 + 2 * 4);
+        // 112 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 112 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -879,24 +887,24 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            119 + 2 * 1_427 + 2 * 110 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
+            119 + 2 * 1_427 + 2 * 112 + 56 + 24 + 23 + 2 * (1 + 4 + cells)
         );
         let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_427 + 4;
-        assert_eq!(bytes[units_at..units_at + 110], unit_bytes(&state.units[0]));
+        assert_eq!(bytes[units_at..units_at + 112], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 110..units_at + 220],
+            bytes[units_at + 112..units_at + 224],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 224..units_at + 224 + 56],
+            bytes[units_at + 228..units_at + 228 + 56],
             projectile_bytes(&state.projectiles[0])
         );
         assert_eq!(
-            bytes[units_at + 284..units_at + 284 + 24],
+            bytes[units_at + 288..units_at + 288 + 24],
             blast_bytes(&state.delayed_blasts[0])
         );
         assert_eq!(
-            bytes[units_at + 312..units_at + 312 + 23],
+            bytes[units_at + 316..units_at + 316 + 23],
             ground_bytes(&state.grounds[0])
         );
     }
@@ -909,7 +917,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 34] = [
+        let changes: [fn(&mut Unit); 36] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -944,6 +952,8 @@ mod tests {
             |u| u.frost_ticks += 1,
             |u| u.frozen_ticks += 1,
             |u| u.intercepts += 1,
+            |u| u.elusive += 1,
+            |u| u.shrouded = !u.shrouded,
         ];
         let mut seen = vec![base.clone()];
         for change in changes {

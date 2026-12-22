@@ -232,6 +232,11 @@ pub struct Unit {
     /// Rockets it has shot down in this battle (R8.7, A186); 0 for a kind
     /// that is not an Interceptor.
     pub intercepts: u16,
+    /// Stacks of Elusive, 0 to 6 (R21.7); 0 for a unit that is not a Scout.
+    pub elusive: u8,
+    /// Whether the unit is shrouded: a Scout that dodges the next shot or
+    /// melee blow for certain (R21.7, R21.8).
+    pub shrouded: bool,
 }
 
 impl Unit {
@@ -307,6 +312,8 @@ impl Unit {
             frost_ticks: 0,
             frozen_ticks: 0,
             intercepts: 0,
+            elusive: 0,
+            shrouded: false,
         }
     }
 }

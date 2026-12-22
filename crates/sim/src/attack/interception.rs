@@ -16,10 +16,11 @@ struct Rocket {
     splash_radius: Fx,
 }
 
-/// R8.7 with R6.25: the roll's n, of 16,777,216, for a chance of `points`
-/// in 100, rounded to the nearest whole number: 13,421,773 for 80,
-/// 10,066,330 for 60, 6,710,886 for 40 and 3,355,443 for 20.
-fn roll_of(points: u8) -> u32 {
+/// R6.25: the roll's n, of 16,777,216, for a chance of `points` in 100,
+/// rounded to the nearest whole number: 13,421,773 for 80, 10,066,330 for
+/// 60, 6,710,886 for 40 and 3,355,443 for 20. Interception (R8.7) and the
+/// Scout's dodge (R21.8) roll it.
+pub(super) fn roll_of(points: u8) -> u32 {
     ((1_u32 << 24) * u32::from(points) + 50) / 100
 }
 
