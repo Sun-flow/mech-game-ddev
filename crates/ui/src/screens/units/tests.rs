@@ -9,6 +9,8 @@ use super::*;
 use crate::base::access::harness::{Fixture, check_screen, menu_view, press};
 use crate::base::access::harness::{driven_harness, focused_label, has_text, shows, shows_part};
 
+mod cards;
+
 /// Whether the chosen kind has a stat line of this name: a text of that
 /// name above the group "What the stats mean", which names all twelve
 /// stats whatever the kind (R18.9).

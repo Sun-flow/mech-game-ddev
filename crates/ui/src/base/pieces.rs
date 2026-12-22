@@ -53,6 +53,7 @@ pub(crate) use chat::show_chat;
 pub(crate) use chat::show_docked_chat;
 pub(crate) use held::Style as HeldStyle;
 pub(crate) use held::TILE_HEIGHT as HELD_TILE_HEIGHT;
+pub(crate) use held::cost_of;
 pub(crate) use held::held_icon_of;
 pub(crate) use held::variant_tile;
 pub use standings::copy_of;

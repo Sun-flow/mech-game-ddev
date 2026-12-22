@@ -21,8 +21,8 @@ use super::context::ScreenContext;
 use super::focus;
 use super::pieces;
 use super::theme::{
-    BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, HEADING_POINTS, colour, font,
-    outline_stroke, paint_control_box,
+    BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, HEADING_POINTS,
+    ITEM_SPACING_POINTS, choice_outline, colour, font, outline_stroke, paint_control_box,
 };
 
 /// Which way a value moves.
@@ -139,6 +139,41 @@ fn value_bar(
         paint_stepper(ui.painter(), rect, value, enabled);
     }
     (response, press)
+}
+
+/// One choice of a row of them, one of which is chosen (the measure switch,
+/// section 10.7; the guide's pages, section 10.15), drawn pressed in with a
+/// heavier outline while chosen, as a chooser's button is.
+pub(crate) fn choice_button(
+    ui: &mut Ui,
+    sense: Sense,
+    id: Id,
+    words: &str,
+    chosen: bool,
+) -> Response {
+    let ink = colour(COLOURS.text);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(words.to_string(), font(&TextStyle::Body), ink);
+    let size = egui::vec2(
+        galley.size().x + 3.0 * ITEM_SPACING_POINTS,
+        CONTROL_HEIGHT_POINTS,
+    );
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let response = ui.interact(rect, id, sense);
+    response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, chosen, words));
+    if ui.is_rect_visible(rect) {
+        let fill_colour = if chosen {
+            colour(COLOURS.raised)
+        } else {
+            colour(COLOURS.panel)
+        };
+        let painter = ui.painter();
+        let outline = choice_outline(chosen, response.hovered());
+        paint_control_box(painter, rect, fill_colour, outline);
+        painter.galley(rect.center() - galley.size() / 2.0, galley, ink);
+    }
+    response
 }
 
 /// Paints a stepper: a raised box with the value in the middle and an arrow
