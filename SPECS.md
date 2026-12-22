@@ -2623,13 +2623,15 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 
 **The coach.** A panel 320 points wide in the upper left corner of the arena view, 10 points from its edges, over the field and its marks and under the info box.
 - **Contents.** "Tutorial · step k of 14" in small muted text; the step's text, at normal size, wrapped inside the panel, which is as high as its contents: at 100% the longest texts take four lines, not the three of R18.22 (P61.3); on a checklist step, its rows; the buttons "Skip step" and "Leave tutorial".
-  On steps 1 and 14, which only the button ends, "Skip step" reads "Next".
+  On steps 1 and 14, which only the button ends, and on a checklist step once its rows are done, "Skip step" reads "Next" and is filled in the accent colour, as the primary button is.
 - **Checklists (treemom, brief B0.22).** Steps 2, 4 and 5 list things to try, a row each, under the step's text: a box 14 points square, empty until the row is done and then holding a tick, and the row's text beside it, wrapped.
   A row is done when the player does what it names while the step shows, with no menu, dialog or guide over the screen, and what was done took effect; once done it stays done.
-  A row whose text ends "(optional)" need not be done; the step ends when every other row is.
+  The rows can be done in any order.
+  A row whose text ends "(optional)" need not be done.
   To assistive technology a row is a check box, checked or not, that cannot be operated; it is no stop in the Tab order.
   A checklist step is never passed over as already met.
-  The step ends in the frame its last row is done (P61.16).
+  When every row that is not optional is done the step does not end by itself: the button reads "Next", and the player presses it when ready, so the last tick is seen and the optional rows can still be tried (treemom: "allow the checklists to be done in any order, just show the player the checklist and check things off when they're completed. when all required actions are completed, propose a next step button."; brief B0.22; P61.16).
+  A checklist that is done also ends with its screen: a player who locks in without pressing "Next" is not shown it again.
 - **The highlight.** The control or area the step is about carries an outline 2 points wide in the focus ring colour (section 12.12), drawn 3 points outside it.
   With reduced motion off it fades between full and half opacity once a second; with reduced motion on it stays at full opacity.
   Where the bar or the view the target stands in ends less than 5 points from it, the outline is drawn at that edge, so it shows whole: an area of the field is cut at the arena view's edges.
@@ -2638,10 +2640,11 @@ treemom: "about time for a simple tutorial in the next major build, i think".
   A step whose condition is already met when it is reached is passed over.
   A condition is read as a state of the build phase wherever it can be, as the table says; steps 2, 4, 5, 6, 8, 10 and 11 count only what happens while their step shows, and their seconds do not run while a menu, a dialog or the Units guide is open over the screen (P61.2).
 - **The selection.** Buying a pack selects it; when step 4 first shows, whatever is selected is deselected and a grab or drag under way is dropped, so the step starts with no pack selected (treemom: "when the next tool tip comes up, automatically de-select the unit"; brief B0.22; P61.11).
-  No other step changes the selection: a pack the player selected stays selected when step 6 or step 11 comes up, and counts for it (P61.15).
+  The same happens when step 6 first shows, whose text asks the player to select a pack: a box grab in step 5 leaves packs selected, and the step would end by itself (P61.15).
+  No other step changes the selection: a pack the player selected stays selected when step 11 comes up, and counts for it.
 - **A step waits for its screen.** While the step reached belongs to another screen, or to a later round, neither the panel nor a highlight is shown, and the step stays as it is.
   A round in the table is the first round the step shows in, so a step never lapses: a player who locks in during step 6 sees step 6 again in the next build phase (P61.1).
-  Only steps 4, 5, 7, 8, 9 and 13 end with their screen, once they have shown: the build phase is over, the battle has ended, the Round result has closed.
+  Only steps 4, 5, 7, 8, 9 and 13, and a checklist that is done, end with their screen, once they have shown: the build phase is over, the battle has ended, the Round result has closed.
   Steps 4 and 5 are among them because the packs of an earlier round cannot be moved (R8.27): shown again in a later round they could have no pack to grab, so the build phase after the one they showed in starts at the step after them (P61.12).
 - **Leave tutorial** asks "Leave the tutorial?" with Leave and "Keep playing" (section 10.1, "Dialogs": focus on "Keep playing", which Escape answers), and Leave leads to the main menu as the escape menu's "Leave match" does.
   While the question is asked the match is paused, as it is under the escape menu against the AI (section 10.10); "Keep playing" resumes it (P61.14).
@@ -2658,10 +2661,10 @@ Steps 2 to 5 and 11 are as treemom asked on 2026-12-22 (brief B0.22; our reading
 | # | Screen | Text | Highlight | Ends when |
 | --- | --- | --- | --- | --- |
 | 1 | Build, from round 1 | "Two armies fight on their own. You choose what to field and where it stands. The first to run out of life points loses." | every player's life points in the top bar | "Next" is pressed |
-| 2 | Build | "Try the camera.", and the rows of the camera checklist | none | each of its rows that can be done is done |
+| 2 | Build | "Try the camera.", and the rows of the camera checklist | none | "Next" is pressed, which the button reads once each row that can be done is done |
 | 3 | Build | "Buy 3 packs of Chaff. You can deploy 3 packs each round, and a deployment you do not use is lost, so aim to use them all." | the shop's Chaff item and "Packs k / m" in the toolbar | the player can buy no pack: the round's packs are bought, or no kind is affordable, or none has room (R8.25) |
-| 4 | Build | "Handle your packs.", and the rows of the packs checklist | the local player's deploy zone | each of its rows that is not optional is done, or the build phase the step showed in is over |
-| 5 | Build | "Handle several, and turn them.", and the rows of the second packs checklist | the local player's deploy zone | both rows are done, or the build phase the step showed in is over |
+| 4 | Build | "Handle your packs.", and the rows of the packs checklist | the local player's deploy zone | "Next" is pressed, which the button reads once each row that is not optional is done, or the build phase the step showed in is over |
+| 5 | Build | "Handle several, and turn them.", and the rows of the second packs checklist | the local player's deploy zone | "Next" is pressed, which the button reads once both rows are done, or the build phase the step showed in is over |
 | 6 | Build | "Select a pack. The box shows its stats; point at one to see what it means. The dashed circle is its range." | the info box | while the step shows, a pack has been selected for 3 seconds, or a stat card of the info box was shown (section 10.5) |
 | 7 | Build | "Lock in when you are ready. The battle starts when both sides have." | Lock in | the plan is locked in |
 | 8 | Battle | "The battle runs by itself. The buttons at the lower right set its speed." | none | the step has shown for 10 seconds, or the battle ends |
@@ -2688,7 +2691,7 @@ The step counts packs of any kind, since nothing is blocked.
 
 What ticks a row is what `game` gave the camera that frame (section 10.12), so a key pressed while a text box has the keyboard, or a wheel turned over a panel, ticks nothing.
 The keys named are the ones bound at that moment (section 12.10), the first binding of each action, in the order up, left, down, right and left, right; two keys read "Q and E".
-A row whose actions have no key at all reads "unbound" in place of the keys, and does not hold the step: it ends when every other row is done (P61.7).
+A row whose actions have no key at all reads "unbound" in place of the keys, and does not hold the step: "Next" comes when every other row is done (P61.7).
 The right button and the wheel cannot be rebound.
 
 **The packs checklist (step 4).**
