@@ -142,6 +142,31 @@ B0.17 (2026-12-21 UTC, project thread):
 
 [Recorded in A190.]
 
+B0.19 (2026-12-21 UTC, project chat, after the third playtest; the testers' names are left out):
+
+> - allow players to hover units on board and in shop after locking in. all UI in build phase should exist in waiting phase, the player should just be barred from editing anything or spending money.
+> - unit level up markers aren't working, so we should check them. when a unit has enough exp to purchase an upgrade, show the "upgradeable" icon above it during build phase.
+> - echoes 1 unit per pack, massively improve attack speed (66%), scale stats to be reasonable for 1 unit instead of 2
+> - right click a tech bought during this build phase to sell it (and undo any tech cost increase associated)
+> - submitting feedback files seems to have issues with the "through GitHub" button, which only opens the file explorer but no webpage or submission area. can we use the same sort of server we're using for match files coming from post-game submission for people to submit feedback?
+> - feedback form is very bug-focused, id like to make different form types. the default form type should be about experience, enjoyment, player feel, any specific feedback about game/UI/balance/bugs, and what features they would like to see added / changes in the game
+> - unit "can level" indicator isn't showing up when unit reaches max XP [URGENT: this should be patched in to current build, ahead of all other changes, and re-released with a minor bump]. stars also aren't showing up to indicate level in build phase (for self or opponent)
+> - about time for a simple tutorial in the next major build, i think
+> - hovering over a stat in a card should show text indicating what the stat is (damage, attack speed, HP, armor [with explanation]
+> - hard to tell who has techs units and opponents have, show the tech symbol above the packs during build phase for purchased techs (on both sides)
+> - 2 layers, one for level info one for tech info. techs above level stars, level up icon on same line as level stars.
+> - post round stats and post match stats could be improved. economy share could be split into a graph of how much of spent money share is taken by units, techs, levels, (in the future, reinforcement cards) etc.
+> - make a toggle able setting (default on) to have the "time is running out" warning more obvious in the middle of the screen, for the last 15 seconds
+> - remove placed round indicator from UI (R1, R2, R3), it's useless for the player. also, add a toggleable menu setting (default on) to disable unit names over units during build phase, so that players can just see the rest of the UI elements easier.
+
+[Led to Q426 to Q438: the fourth milestone, SPECS.md section 18. The second and seventh items, the level marks that do not show, are fixed ahead of it by the branch of A188 and released as 0.6.1; section 18 takes only the two layers of the eleventh item from them.]
+
+B0.20 (2026-12-21 UTC, project chat):
+
+> give sentinels a tech that makes them explode into crawlers when they die
+
+[Added to the fourth milestone: Q427, SPECS.md section 18.3.]
+
 B0.18 (2026-12-21 UTC, project thread):
 
 > The AI builder is pretty terrible, so I'd like to spend some time improving it. Ultimately, I'd like it to have a few important features:
