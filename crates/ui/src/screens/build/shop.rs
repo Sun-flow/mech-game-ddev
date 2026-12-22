@@ -3,7 +3,8 @@
 //! tier, as one stop of the Tab order whose items the arrow keys move
 //! between. A click or Enter on an item buys its pack at once; one that
 //! cannot be bought is faded, and says why only when the player tries
-//! (Q129, Q147).
+//! (Q129, Q147). After Lock in every item is faded and a try says "Locked
+//! in"; the items keep their stop and the stat block (A192).
 
 use egui::{
     Align2, Color32, Rect, Response, RichText, Role, ScrollArea, Sense, TextStyle, Ui, WidgetInfo,
@@ -59,7 +60,8 @@ pub(super) fn offered(build: &Build<'_>) -> Vec<UnitKind> {
 
 /// Shows the shop in `ui`, its region, and returns the kind clicked (or
 /// chosen with Enter) this frame, if one was, whether it can be bought or
-/// not: the screen buys it or says why. Locked in, no item can be chosen.
+/// not: the screen buys it or says why, "Locked in" once the plan is locked
+/// in.
 pub(super) fn show(
     ui: &mut Ui,
     state: &mut State,
@@ -93,16 +95,10 @@ pub(super) fn show(
                     tier_shown = row.tier;
                     tier_heading(ui, row.tier);
                 }
-                if !build.planning() {
-                    // Locked in: the items are disabled as every control
-                    // that changes the plan is, and egui's disabled state
-                    // fades them (section 10.5, "Locked in").
-                    ui.add_enabled_ui(false, |ui| {
-                        item(ui, Sense::hover(), kind, false, fill_colour, looks)
-                    });
-                    continue;
-                }
-                let buyable = build.can_buy(kind).is_ok();
+                // Locked in, every item is faded as one that cannot be
+                // bought is, and keeps its place, its stop and its click,
+                // which says "Locked in" (section 10.5, "Locked in"; A192).
+                let buyable = build.planning() && build.can_buy(kind).is_ok();
                 let response =
                     state
                         .shop
@@ -122,19 +118,18 @@ pub(super) fn show(
             }
         });
     // Section 10.5, "The shop's stat block" (Q232): beside the pointer on
-    // an item, or else beside the focused item; never while locked in.
-    if build.planning() {
-        let place = match (hovered, focused) {
-            (Some((kind, pointer)), _) => Some((kind, pointer + egui::vec2(16.0, 16.0))),
-            (None, Some((kind, item))) => Some((
-                kind,
-                egui::pos2(item.right() + ITEM_SPACING_POINTS, item.top()),
-            )),
-            (None, None) => None,
-        };
-        if let Some((kind, at)) = place {
-            stat_block(ui.ctx(), build, looks, fill_colour, kind, at);
-        }
+    // an item, or else beside the focused item, while planning and after
+    // Lock in alike (A192).
+    let place = match (hovered, focused) {
+        (Some((kind, pointer)), _) => Some((kind, pointer + egui::vec2(16.0, 16.0))),
+        (None, Some((kind, item))) => Some((
+            kind,
+            egui::pos2(item.right() + ITEM_SPACING_POINTS, item.top()),
+        )),
+        (None, None) => None,
+    };
+    if let Some((kind, at)) = place {
+        stat_block(ui.ctx(), build, looks, fill_colour, kind, at);
     }
     chosen
 }
@@ -282,7 +277,8 @@ fn tier_heading(ui: &mut Ui, tier: u32) {
 /// One shop item: the tier's stripe down its left edge, the kind's shape,
 /// the pack's name, its unit count and its cost. One that cannot be bought
 /// is drawn whole at 50% opacity, as a disabled control is (section 10.1),
-/// with no reason on it; it still takes a click, to say why (Q129).
+/// with no reason on it; it still takes a click, to say why (Q129). After
+/// Lock in none is `buyable`.
 fn item(
     ui: &mut Ui,
     sense: Sense,
@@ -295,7 +291,7 @@ fn item(
     let width = ui.available_width().max(0.0);
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, ITEM_POINTS), sense);
     let name = pack_name(kind);
-    let enabled = buyable && ui.is_enabled();
+    let enabled = buyable;
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
     if !ui.is_rect_visible(rect) {
         return response;
