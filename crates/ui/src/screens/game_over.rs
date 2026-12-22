@@ -564,8 +564,14 @@ pub(crate) struct Best {
 
 /// Section 10.8: the best pack of the match by `measure`, from the match
 /// totals (R8.16). A tie goes to the lower pack ID; a pack with nothing to
-/// show is never best.
-pub(crate) fn best_pack(state: &MatchState, measure: Measure) -> Option<Best> {
+/// show is never best. A pack sold in a later round keeps its totals
+/// (R20.24) but is no longer the player's, so its kind is read from the
+/// damage rows of `statistics`, the rounds it fought in.
+pub(crate) fn best_pack(
+    state: &MatchState,
+    statistics: &[RoundStatistics],
+    measure: Measure,
+) -> Option<Best> {
     let value = |totals: &sim::StatTotals| match measure {
         Measure::Dealt => totals.damage_dealt,
         Measure::Soaked => totals.damage_soaked,
@@ -587,7 +593,15 @@ pub(crate) fn best_pack(state: &MatchState, measure: Measure) -> Option<Best> {
                 .iter()
                 .find(|placed| placed.first_unit_id.0 == best.pack.0)
         })
-        .map(|placed| placed.kind);
+        .map(|placed| placed.kind)
+        .or_else(|| {
+            statistics
+                .iter()
+                .filter_map(|round| round.damage.as_ref())
+                .flatten()
+                .find(|row| row.packs.iter().any(|part| part.pack == best.pack))
+                .map(|row| row.kind)
+        });
     let amount = value(&best.whole_match);
     Some(Best {
         pack: best.pack,
@@ -1076,7 +1090,7 @@ fn contents(
     if width >= THREE_COLUMNS_POINTS {
         ui.horizontal_top(|ui| {
             panel(ui, 240.0, |ui| rounds_table(ui, parts));
-            panel(ui, 320.0, |ui| best_packs(ui, parts));
+            panel(ui, 320.0, |ui| best_packs(ui, parts, over.statistics));
             let rest = ui.available_width();
             panel(ui, rest, |ui| statistics(ui, parts, over, state, room));
         });
@@ -1084,14 +1098,14 @@ fn contents(
         let half = (width - gap) / 2.0;
         ui.horizontal_top(|ui| {
             panel(ui, half, |ui| rounds_table(ui, parts));
-            panel(ui, half, |ui| best_packs(ui, parts));
+            panel(ui, half, |ui| best_packs(ui, parts, over.statistics));
         });
         ui.add_space(gap);
         panel(ui, width, |ui| statistics(ui, parts, over, state, room));
     } else {
         panel(ui, width, |ui| rounds_table(ui, parts));
         ui.add_space(gap);
-        panel(ui, width, |ui| best_packs(ui, parts));
+        panel(ui, width, |ui| best_packs(ui, parts, over.statistics));
         ui.add_space(gap);
         panel(ui, width, |ui| statistics(ui, parts, over, state, room));
     }
@@ -1126,12 +1140,12 @@ fn larger_contents(
         ui.horizontal_top(|ui| {
             panel(ui, wide, |ui| placings_table(ui, parts, over));
             let rest = ui.available_width();
-            panel(ui, rest, |ui| best_packs(ui, parts));
+            panel(ui, rest, |ui| best_packs(ui, parts, over.statistics));
         });
     } else {
         panel(ui, width, |ui| placings_table(ui, parts, over));
         ui.add_space(gap);
-        panel(ui, width, |ui| best_packs(ui, parts));
+        panel(ui, width, |ui| best_packs(ui, parts, over.statistics));
     }
     if over.rounds.is_empty() && over.statistics.is_empty() {
         return;
@@ -1378,7 +1392,7 @@ fn rounds_table(ui: &mut Ui, parts: Parts<'_, '_>) {
 
 /// Section 10.8: the best packs of the match by damage dealt, damage soaked
 /// and kills.
-fn best_packs(ui: &mut Ui, parts: Parts<'_, '_>) {
+fn best_packs(ui: &mut Ui, parts: Parts<'_, '_>, statistics: &[RoundStatistics]) {
     heading(ui, &BEST_PACKS);
     for (entry, measure) in [
         (&MOST_DEALT, Measure::Dealt),
@@ -1387,7 +1401,7 @@ fn best_packs(ui: &mut Ui, parts: Parts<'_, '_>) {
     ] {
         ui.add_space(ITEM_SPACING_POINTS);
         ui.label(small_muted(text(entry)));
-        let Some(best) = best_pack(parts.in_match.state, measure) else {
+        let Some(best) = best_pack(parts.in_match.state, statistics, measure) else {
             ui.label(muted(text(&NONE)));
             continue;
         };

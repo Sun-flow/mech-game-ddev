@@ -2,7 +2,7 @@
 //! R20.23 to R20.25, with their checks in R8.22; AC122, AC123). What a
 //! beacon does in battle is tested with the movement step.
 
-use super::{has_beacon, moves_per_round, packs_per_round, sells_per_round};
+use super::{has_beacon, moves_per_round, packs_per_round, sells_per_round, wall_for_a_path};
 use crate::data::{Card, LayoutId, UnitKind, WallLayoutId};
 use crate::num::{Fx, PackId, Slot, UnitId, Vec2};
 use crate::rules::match_state::test_support::{placed_pack, planned_pack};
@@ -510,8 +510,36 @@ fn r20_25_neither_leg_may_touch_a_walls_blocked_rectangle() {
         y: point(0, y).y,
     };
     assert_eq!(ask(beside(900), beside(1_600)), Ok(100));
+    // Its right edge is as closed as its left one: at x = 800, raw 1 past
+    // the blocked cells, a path is refused, and raw 1 further it is not.
+    let right_of = |raw: i32, y| Vec2 {
+        x: point(800, 0).x + Fx::from_raw(raw),
+        y: point(0, y).y,
+    };
+    assert_eq!(ask(point(800, 1_000), point(800, 1_600)), meets);
+    assert_eq!(ask(right_of(1, 1_000), right_of(1, 1_600)), Ok(100));
     // Round it.
     assert_eq!(ask(point(720, 1_000), point(1_000, 1_260)), Ok(100));
+}
+
+/// R16.6: a round robin turns the path of the player in board seat 1 a half
+/// turn about the arena's centre. The rectangles a path is checked against
+/// are the same set after the turn, on every wall layout of the duel arena,
+/// so a path that is allowed is clear on either side.
+#[test]
+fn r20_25_a_path_that_is_allowed_is_clear_after_the_half_turn_of_a_round_robin() {
+    let arena = point(1_440, 2_520);
+    for number in 1..=5 {
+        let row = crate::data::wall_layout(WallLayoutId(number)).expect("a wall layout");
+        let rects: Vec<_> = row.walls.iter().map(wall_for_a_path).collect();
+        for rect in &rects {
+            let turned = crate::num::Rect {
+                min: arena - rect.max,
+                max: arena - rect.min,
+            };
+            assert!(rects.contains(&turned), "wall layout {number}: {rect:?}");
+        }
+    }
 }
 
 // ---- R18.12: the gold spent ----

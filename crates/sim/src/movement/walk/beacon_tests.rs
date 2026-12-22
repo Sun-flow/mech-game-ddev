@@ -149,6 +149,19 @@ fn r20_25_a_follower_holds_for_a_target_in_range_and_steps_away_from_one_too_nea
 }
 
 #[test]
+fn r20_25_a_follower_does_not_go_after_a_target_in_range_that_a_wall_hides() {
+    // The Chaff is 100 to the right, within a Striker's 160, behind a wall:
+    // no line of sight, so the follower's wish is to walk, and it walks on.
+    let hiding = wall(point(180, 100), 10, 40);
+    let mut state = aiming_at(following(vec![hiding], point(130, 100), 2), point(230, 100));
+    let expected = one_step(&state, point(130, 800));
+    run(&mut state);
+    // The blocked cells of the wall begin at 150 or more: the way down is
+    // clear.
+    assert_eq!(state.units[0].pos, expected);
+}
+
+#[test]
 fn r20_25_a_frozen_follower_does_not_walk() {
     let mut state = following(Vec::new(), point(130, 100), 2);
     state.units[0].frozen_ticks = 5;
@@ -205,7 +218,45 @@ fn r20_25_a_point_that_falls_in_a_walls_blocked_cells_is_the_beacons_own() {
     assert_eq!(state.units[0].pos, expected);
 }
 
+#[test]
+fn r20_25_the_beacons_own_point_is_brought_inside_too() {
+    // The unit's place (90, 0) lies in a wall round (90, 20); the beacon's
+    // own end (0, 0) is a corner, and becomes (r, r).
+    let mut state = following(vec![wall(point(90, 20), 20, 20)], point(20, 300), 1);
+    if let Some(beacon) = &mut state.players[0].beacon {
+        beacon.end = Vec2::ZERO;
+    }
+    state.units[0].route_offset = point(90, 0);
+    let radius = state.stats_of(&state.units[0]).radius;
+    let corner = Vec2 {
+        x: radius,
+        y: radius,
+    };
+    let expected = one_step(&state, corner);
+    run(&mut state);
+    assert_eq!(state.units[0].pos, expected);
+}
+
 // ---- Reaching a point ----
+
+#[test]
+fn r20_25_a_point_is_reached_by_the_position_after_the_step() {
+    // 22 above its bend it steps 4.67 down, to within 20 of it.
+    let mut state = following(Vec::new(), point(130, 778), 2);
+    run(&mut state);
+    assert_eq!(state.units[0].route_left, 1);
+    // Pushed away by another unit from 20 above to further off it does not
+    // reach it: the frozen follower stands on the edge of the reach, and a
+    // unit just below it pushes it up.
+    let mut state = following(Vec::new(), point(130, 780), 2);
+    state.units[0].frozen_ticks = 5;
+    state
+        .units
+        .push(unit(2, UnitKind::Striker, point(130, 785)));
+    run(&mut state);
+    assert!(state.units[0].pos.y < point(0, 780).y);
+    assert_eq!(state.units[0].route_left, 2);
+}
 
 #[test]
 fn r20_25_a_point_is_reached_within_20_and_one_at_most_a_tick() {

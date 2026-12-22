@@ -20,8 +20,9 @@ mod tests;
 /// without a sentence. It answers as [`super::DraftPlan::apply`] would for
 /// every edit but those that depend on the history: Undo
 /// ([`crate::view::BuildView::can_undo`]), which is always accepted here,
-/// and a sale after a sale of a pack bought this round, which the plan does
-/// not show ([`crate::view::BuildView::sells_left`]).
+/// and, once a pack bought this round was sold, which the plan does not
+/// show, another sale and an edit that takes Recycler out of the draft. For
+/// those, [`crate::view::BuildView::sells_left`] counts every sell made.
 pub fn check_edit(
     state: &MatchState,
     slot: Slot,

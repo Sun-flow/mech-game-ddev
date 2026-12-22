@@ -43,15 +43,15 @@ use session::{
     Command, FLOW_CONSTANTS, Output, PresentationEvent, Refusal, Session, SessionConfig,
     StartBlocked, SurrenderBlocked,
 };
-use sim::data::{Asks, SKIP_GOLD, card_row};
+use sim::data::{Asks, Card, SKIP_GOLD, card_row};
 use sim::rules::{
     MatchDecision, apply_plan, apply_round_result, begin_round, card_cost, deal_offer,
     match_decision, new_match, new_match_with, record_statistics, round_result, validate_plan,
 };
 use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{
-    BattleState, Fx, HeldCard, LayoutId, MatchState, RoundPlan, Slot, TeamId, UnitId, UnitKind,
-    Vec2, WallLayoutId,
+    BattleState, Fx, HeldCard, LayoutId, MatchState, PackId, PlannedBeacon, RoundPlan, Slot,
+    TeamId, UnitId, UnitKind, Vec2, WallLayoutId,
 };
 use support::{
     CountingSource, Solo, VERSION, ai_seat, buy, digest_of, drawn, nonce_at, person_seat,
@@ -114,6 +114,30 @@ impl Run {
             solo: Solo::new(config, 5_000),
             outputs: Vec::new(),
         };
+        run.step(0);
+        run
+    }
+
+    /// A match against the AI with the plain settings, in Build 1, whose
+    /// random source starts at `first` in place of 0: another match ID and
+    /// other nonces, so other offers.
+    fn started_from(first: u8) -> Run {
+        let config = SessionConfig {
+            game_version: VERSION.to_string(),
+            corrupt_tick: None,
+        };
+        let mut solo = Solo::new(config.clone(), 5_000);
+        solo.session = Session::new(config, Box::new(CountingSource(first)));
+        let mut run = Run {
+            solo,
+            outputs: Vec::new(),
+        };
+        run.step(0);
+        run.ok(Command::PlayAgainstAi {
+            name: "Player 1".to_string(),
+        });
+        run.ok(Command::SetReady(true));
+        run.ok(Command::StartMatch);
         run.step(0);
         run
     }
@@ -3379,6 +3403,101 @@ fn r20_4_a_round_from_the_second_has_an_offer_and_a_card_taken_is_held_and_repla
 
     // DV4: the file gives the same match state to `sim` alone and to the
     // stepper, and both are the live match one `begin_round` earlier.
+    let (replayed, seed_of_round_before) = replay(&file);
+    assert_eq!(stepped(&file), replayed);
+    let mut expected = replayed;
+    begin_round(&mut expected);
+    deal_offer_of_round(&mut expected, &file.match_id, seed_of_round_before);
+    assert_eq!(now, expected);
+}
+
+/// A match in Build 2 whose offer holds `card`, with the card's place in it:
+/// in round 1 the player bought one pack of each of `kinds`. The match is the
+/// first, by where its random source starts, that offers the card: what is
+/// dealt also depends on what the players own (R20.4).
+fn in_build_2_with(card: Card, kinds: &[UnitKind]) -> (Run, u8) {
+    (0..=u8::MAX)
+        .find_map(|first| {
+            let mut run = Run::started_from(first);
+            for kind in kinds {
+                run.ok(buy(*kind));
+            }
+            run.ok(Command::LockIn);
+            run.until(100, 10_000, |run| run.phase() == Some(PhaseName::Result));
+            run.ok(Command::Continue);
+            run.step(0);
+            let offer = run.state().offer.expect("round 2 has an offer");
+            let index = offer.cards.iter().position(|dealt| dealt.card == card)?;
+            Some((run, u8::try_from(index + 1).unwrap()))
+        })
+        .expect("a match whose second round offers the card")
+}
+
+/// R20.24 and R20.25 through a whole match: a pack of round 1 is sold in
+/// round 2 and a beacon is drawn about the other one. The battle has the
+/// beacon and its followers, the next build phase has neither, the gold paid
+/// comes back, and the match file gives the same battles and the same match
+/// state again.
+#[test]
+fn r20_24_and_r20_25_a_sale_and_a_beacon_are_played_and_replayed() {
+    let (mut run, position) =
+        in_build_2_with(Card::MobileBeacon, &[UnitKind::Striker, UnitKind::Chaff]);
+    let before = run.state();
+    let [strikers, chaff] = before.players[0].packs[..] else {
+        panic!("two packs: {:?}", before.players[0].packs);
+    };
+    let sold = PackId(chaff.first_unit_id.0);
+    let up = |from: Vec2, dy: i32| Vec2 {
+        x: from.x,
+        y: from.y - Fx::from_int(dy),
+    };
+    // Straight towards the other player, in this plain arena.
+    let beacon = PlannedBeacon {
+        centre: strikers.centre,
+        bend: up(strikers.centre, 100),
+        end: up(strikers.centre, 200),
+    };
+    run.ok(Command::Draft(DraftEdit::TakeCard {
+        position,
+        kind: None,
+        tech: None,
+        pack: None,
+    }));
+    run.ok(Command::Draft(DraftEdit::Sell { pack: sold }));
+    run.ok(Command::Draft(DraftEdit::DrawBeacon { beacon }));
+    run.ok(Command::LockIn);
+    run.step(0);
+
+    let battle = run.battle();
+    assert_eq!(battle.players[0].beacon, Some(beacon));
+    assert_eq!(battle.players[1].beacon, None);
+    let own = |unit: &&sim::state::Unit| unit.owner == Slot(0);
+    assert_eq!(
+        battle.units.iter().filter(own).count(),
+        sim::data::pack(UnitKind::Striker).size as usize,
+        "the Chaff were sold"
+    );
+    assert!(
+        battle
+            .units
+            .iter()
+            .all(|unit| (unit.route_left == 2) == (unit.owner == Slot(0)))
+    );
+
+    run.until(100, 10_000, |run| run.phase() == Some(PhaseName::Result));
+    run.ok(Command::Continue);
+    run.step(0);
+    let now = run.state();
+    assert_eq!(now.players[0].beacon, None);
+    assert_eq!(now.players[0].packs.len(), 1);
+    // The card's 50 paid, the Chaff's price back, and round 3's 3 x 200.
+    assert_eq!(
+        now.players[0].gold,
+        before.players[0].gold - 50 + chaff.paid + 3 * PLAIN.rules().gold_per_round
+    );
+
+    // DV4: the file gives the same battles to `sim` alone and to the stepper.
+    let file = run.files.last().expect("a match file").clone();
     let (replayed, seed_of_round_before) = replay(&file);
     assert_eq!(stepped(&file), replayed);
     let mut expected = replayed;

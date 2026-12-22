@@ -4,9 +4,9 @@
 //! `sells` (R20.24) and `beacon` (R20.25).
 
 use super::{CardChoice, HeldCard, OfferedCard};
-use crate::data::{Card, layout, rule_constants, wall_layout};
+use crate::data::{Card, Wall, layout, rule_constants, wall_layout};
 use crate::field::{blocked_rect, point_in_rect, segment_touches_rect};
-use crate::num::{Rect, Vec2};
+use crate::num::{Fx, Rect, Vec2};
 use crate::rules::plan::{
     BeaconFault, MoveFault, PlanError, PlanFault, PlannedBeacon, RoundPlan, SellFault,
     check_placement_with,
@@ -207,6 +207,23 @@ pub(in crate::rules) fn check_beacon(
     }
 }
 
+/// R20.25: the rectangle of `wall` that a beacon's path may not touch: its
+/// blocked rectangle (R8.2) "with xr and yb each raw 1 larger", its full
+/// width. R8.2 leaves the far edges out, so a half turn would bring a path
+/// along the right edge, which is clear, onto the left edge, which is not
+/// (R16.6).
+fn wall_for_a_path(wall: &Wall) -> Rect {
+    let blocked = blocked_rect(wall);
+    let raw_1 = Fx::from_raw(1);
+    Rect {
+        min: blocked.min,
+        max: Vec2 {
+            x: blocked.max.x + raw_1,
+            y: blocked.max.y + raw_1,
+        },
+    }
+}
+
 /// R20.25: whether `player` may draw a beacon this round, wherever it
 /// lies: "with Mobile Beacon taken this round, or Command Beacon held".
 /// `player` is as for [`packs_per_round`].
@@ -250,7 +267,7 @@ pub fn may_place_beacon(
     }
     let legs = [(beacon.centre, beacon.bend), (beacon.bend, beacon.end)];
     let meets_a_wall = wall_layout(state.wall_layout).is_some_and(|row| {
-        row.walls.iter().map(blocked_rect).any(|blocked| {
+        row.walls.iter().map(wall_for_a_path).any(|blocked| {
             legs.iter()
                 .any(|&(from, to)| segment_touches_rect(from, to, &blocked))
         })

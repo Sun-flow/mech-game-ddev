@@ -137,11 +137,11 @@ pub enum DraftEdit {
     /// Reverts the most recent edit of this build phase that has not been
     /// undone, whatever it was: a buy, a move, a rotation, a refund or a
     /// sale of a pack, a tech purchase, a level, the refund of a tech, a
-    /// level taken back, a card, a beacon drawn or removed. Each Undo returns the plan to the state it was in before
-    /// that edit, so it is never refused while a step is left; it reaches
-    /// back to the first edit of the build phase and never into an earlier
-    /// one (Q143). The counter values of an undone buy are not given out
-    /// again.
+    /// level taken back, a card, a beacon drawn or removed. Each Undo
+    /// returns the plan to the state it was in before that edit, so it is
+    /// never refused while a step is left; it reaches back to the first edit
+    /// of the build phase and never into an earlier one (Q143). The counter
+    /// values of an undone buy are not given out again.
     Undo,
 }
 
