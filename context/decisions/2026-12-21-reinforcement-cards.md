@@ -1,11 +1,11 @@
 ---
-title: treemom's review of the reinforcement cards proposal (A202 to A209)
+title: treemom's review of the reinforcement cards proposal (A202 to A210)
 topic: decision
 sources:
   - treemom, project thread, 2026-12-21 04:20 UTC (brief B0.21)
   - treemom's edits and comments on the design proposal "Reinforcement cards: design proposal", 2026-12-21 18:41 to 19:31 UTC
   - treemom, project thread, 2026-12-21 22:14 and 22:29 UTC
-updated: 2026-12-21
+updated: 2026-12-22
 status: stable
 ---
 
@@ -54,13 +54,31 @@ Numbers she set in the proposal's tables: Surplus Stock costs 100; Mass-Produced
 
 ## What it changes
 
-- `SPECS.md` gains section 20, with decisions A202 to A209 and build packages 65 to 72.
+- `SPECS.md` gains section 20, with decisions A202 to A210 and build packages 65 to 72.
 - The definition of done gains UN31 to UN36, UI27 and UI28.
 - Not specified: the gambits and the ordnance, which wait, and rulesets for the draw other than the random one.
 
+## Answers of 2026-12-22 (A210)
+
+treemom answered the page of Q439 to Q451 on 2026-12-22, and section 20 follows her answers.
+As proposed: Q440, Q442, Q444, Q447, Q451.
+Where she changed or added:
+
+| # | treemom |
+| --- | --- |
+| Q439 | "if a card can only be taken once, and it is taken by one of the players but not the other, it should be unable to come up again regardless. in order for a card to show, all players need to meet the requirements for its choosing." |
+| Q441 | "easy should randomly select, with a 30% chance to skip. decision methods for medium and hard can be proposed, and it's okay if those two difficulties are similar for now." |
+| Q443 | As proposed, and: "selling a unit you bought before you took the mass produced card should refund the full gold you paid, not the current value of the unit. if a unit was gifted (freely given by the game, or given via a card [regardless of card cost]), it should come in believing it was purchased appropriately and be sellable for its normal cost." |
+| Q445 | As proposed, with "radius 10". |
+| Q446 | As proposed, with "route ends when units reach its end". |
+| Q448 | Three quarters of a pack's cost for each pack. |
+| Q450 | "as a rule of thumb, break even should occur after around 2.5 rounds, with gains occurring after that"; a low yield may break even during the second round, a high one in the third. |
+
+Our readings of these, for her to confirm in the pull request: a dropped pack cannot be sold in the round it arrives, so that a free drop is not worth more than the skip; Medium and Hard take the costliest card they can use.
+
 ## Open questions
 
-Q439 to Q451, in [open-questions/reinforcement-cards.md](../open-questions/reinforcement-cards.md): the points the proposal left open, each with the default section 20 holds.
+Q449, in [open-questions/reinforcement-cards.md](../open-questions/reinforcement-cards.md): she asked what the card does before choosing its first round.
 
 ## Related
 
