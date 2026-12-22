@@ -3,6 +3,7 @@
 //! rules R19.10 and R19.16). No battle reads any of it.
 
 use super::{UnitKind, unit_stats};
+use crate::Fx;
 
 /// R19.10: the role of a kind, which gives the row the AI places it in.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -26,28 +27,31 @@ impl Role {
     pub fn row_depth(self) -> Option<i32> {
         match self {
             Role::Screen => Some(40),
-            Role::Front => Some(110),
+            Role::Front => Some(FRONT_DEPTH),
             Role::Support => Some(180),
             Role::Line | Role::Back => None,
         }
     }
 }
 
-/// R19.10: how far behind its range a kind that is not melee stands.
-const RANGED_DEPTH_GAP: i32 = 10;
+/// Section 12.15: the Front row's depth.
+const FRONT_DEPTH: i32 = 110;
+
+/// R19.10: the range that puts a kind that is not melee in the Front row.
+const FRONT_RANGE: i32 = 100;
 
 /// R19.10: the least range of a long-range kind.
 const LONG_RANGE: i32 = 250;
 
-/// R19.10 (A215): the row depth of `kind`, the distance from the front edge
-/// of the AI's deploy zone (R19.7) at which a pack of it is first tried
-/// (R19.14). A melee kind has its role's; a kind that is not melee has its
-/// range of section 12.1 plus 10, whatever its role.
-pub fn row_depth(kind: UnitKind) -> i32 {
-    let stats = unit_stats(kind);
-    match (stats.projectile, role(kind).row_depth()) {
+/// R19.10 (A215, A226): the row depth of `kind`, the least distance from
+/// the front edge of the AI's deploy zone (R19.7) at which a pack of it is
+/// tried (R19.14). A melee kind has its role's; a kind that is not melee has
+/// 110 + (r - 100) x 5/4, rounded down, whatever its role, where r is
+/// `range`, the range the AI reads for the kind.
+pub fn row_depth(kind: UnitKind, range: Fx) -> i32 {
+    match (unit_stats(kind).projectile, role(kind).row_depth()) {
         (None, Some(depth)) => depth,
-        _ => stats.range.floor() + RANGED_DEPTH_GAP,
+        _ => FRONT_DEPTH + (range.floor() - FRONT_RANGE) * 5 / 4,
     }
 }
 

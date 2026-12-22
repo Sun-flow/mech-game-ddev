@@ -5,8 +5,10 @@
 use std::fs;
 use std::path::PathBuf;
 
-use sim::UnitKind;
-use sim::data::{Role, counter, is_fast, is_long_range, role, row_depth, unit_stats};
+use sim::data::{
+    Role, Tech, counter, is_fast, is_long_range, role, row_depth, techs_for, unit_stats,
+};
+use sim::{Fx, UnitKind};
 
 /// The text of the section of `SPECS.md` whose heading line is `heading`, up
 /// to the next heading.
@@ -81,10 +83,10 @@ fn every_kind_has_the_role_and_row_depth_of_section_12_15() {
     let mut seen = Vec::new();
     for row in &rows {
         let wanted = role_named(&row[0]);
-        // A role's cell is a depth, which its melee kinds have, or "range +
-        // 10" for a role of ranged kinds alone (R19.10, A215).
+        // A role's cell is a depth, which its melee kinds have, or "by
+        // range" for a role of ranged kinds alone (R19.10, A215, A226).
         let depth: Option<i32> = match row[2].as_str() {
-            "range + 10" => None,
+            "by range" => None,
             cell => Some(cell.parse().expect("a row depth")),
         };
         assert_eq!(wanted.row_depth(), depth, "{wanted:?}");
@@ -92,11 +94,13 @@ fn every_kind_has_the_role_and_row_depth_of_section_12_15() {
             let kind = kind_named(name);
             assert_eq!(role(kind), wanted, "{kind:?}");
             let stats = unit_stats(kind);
+            // R19.10: "110 + (r - 100) x 5/4, rounded down", here with r
+            // the range of section 12.1.
             let expected = match (stats.projectile, depth) {
                 (None, Some(depth)) => depth,
-                _ => stats.range.floor() + 10,
+                _ => 110 + (stats.range.floor() - 100) * 5 / 4,
             };
-            assert_eq!(row_depth(kind), expected, "{kind:?}");
+            assert_eq!(row_depth(kind, stats.range), expected, "{kind:?}");
             seen.push(kind);
         }
     }
@@ -123,33 +127,50 @@ fn the_fast_and_the_long_range_kinds_are_those_of_section_12_15() {
     }
 }
 
-/// Section 12.15 writes out the row depth of every kind that is not melee.
+/// Section 12.15 writes out the row depth of every kind that is not melee,
+/// for an AI that owns no level of Range: the first level's 40 is counted
+/// for the kinds that can buy it (R19.10, A226).
 #[test]
 fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
     use UnitKind::*;
     let text = section("### 12.15 The AI's roles");
     let named = [
-        (Scout, "the Scout 110"),
-        (Dragoon, "the Dragoon 130"),
-        (Striker, "the Striker and the Skirmisher 170"),
-        (Skirmisher, "the Striker and the Skirmisher 170"),
-        (Echo, "the Echo 210"),
-        (Seeder, "the Seeder 230"),
-        (Interceptor, "the Interceptor 260"),
-        (Ranger, "the Ranger 310"),
-        (Artillery, "the Artillery 410"),
-        (Sniper, "the Sniper 510"),
+        (Scout, "the Scout 160"),
+        (Dragoon, "the Dragoon 185"),
+        (Striker, "the Striker and the Skirmisher 235"),
+        (Skirmisher, "the Striker and the Skirmisher 235"),
+        (Echo, "the Echo 285"),
+        (Seeder, "the Seeder 310"),
+        (Interceptor, "the Interceptor 347"),
+        (Ranger, "the Ranger 410"),
+        (Artillery, "the Artillery 485"),
+        (Sniper, "the Sniper 610"),
     ];
     for (kind, words) in named {
         assert!(text.contains(words), "{words}");
         let depth: i32 = words.rsplit(' ').next().unwrap().parse().unwrap();
-        assert_eq!(row_depth(kind), depth, "{kind:?}");
+        let can_buy_range = techs_for(kind).contains(&Tech::RangeBoost);
+        let read = unit_stats(kind).range + Fx::from_int(if can_buy_range { 40 } else { 0 });
+        assert_eq!(row_depth(kind, read), depth, "{kind:?}");
     }
-    // Every other kind is melee and stands in its role's row.
+    // The eight kinds of the Range tech's row in section 12.3.
+    let with_range = named
+        .iter()
+        .filter(|(kind, _)| techs_for(*kind).contains(&Tech::RangeBoost))
+        .count();
+    assert_eq!(with_range, 8);
+    // Every other kind is melee and stands in its role's row, whatever
+    // range is read.
     for kind in UnitKind::ALL {
         if !named.iter().any(|(ranged, _)| *ranged == kind) {
             assert_eq!(unit_stats(kind).projectile, None, "{kind:?}");
-            assert_eq!(Some(row_depth(kind)), role(kind).row_depth(), "{kind:?}");
+            for range in [0, 100, 500] {
+                assert_eq!(
+                    Some(row_depth(kind, Fx::from_int(range))),
+                    role(kind).row_depth(),
+                    "{kind:?}"
+                );
+            }
         }
     }
 }
