@@ -6120,6 +6120,12 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
     - Escape first ends a drag, then drops the waiting choice, then folds the panel, and only then clears the selection.
     - While the panel is open in a match of more than two players the folded standings under it are not drawn.
     - A card for which the player has nothing to choose is faded and says "Nothing you can choose for it".
+    - A card stops waiting, and the screen says why, once it could no longer be taken, as when its gold was spent on a pack.
+    - Undo while a card waits only drops the wait, unless choosing the card unmarked something; then it marks that again.
+    - Space takes a card only where section 10.1 lets it activate a control on this screen (Q216); Enter always does.
+    - A player who is out sees no panel and no tab (R20.2).
+    - In a small window (section 10.13) the cards stand two by two, the panel leaves the lowest part of the field free and scrolls inside, and while a card waits only that card and its question show.
+      The panel also ends above the info box where it can; where the window is too low for both, the info box is not drawn until the panel folds.
 - **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved and sold like a pack of this round.
 - **Refund and Sell.** The info box of a pack, a tech or a level bought this round has "Refund · N" where it had Sell, with what was paid, and `build.sell` becomes `build.refund`.
   Dragging a pack bought this round back onto the shop refunds it too.
