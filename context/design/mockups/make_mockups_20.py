@@ -307,13 +307,15 @@ def top_bar(S, round_n, gold, packs, army, lp, held, sells=None, moves=None, bea
 
 
 def hud_sell(S, pressed=False, left="1 / 1"):
-    """The Sell button over the field, at the middle of its foot."""
-    x, y, w, h = 1035, 996, 130, 36
+    """The Sell button over the field, in its lower left corner, with stacked coins."""
+    x, y, w, h = 290, 994, 122, 36
     fill = BG if pressed else RAISED
     S.rect(x + .5, y + .5, w - 1, h - 1, fill, stroke=TEXT if pressed else LINE, sw=2 if pressed else 1, rx=5)
-    tw = text_width("Sell", 16) + 10 + text_width(left, 13)
-    S.text(x + (w - tw) / 2, y + 23, "Sell", 16, bg=fill)
-    S.text(x + (w - tw) / 2 + text_width("Sell", 16) + 10, y + 23, left, 13, MUTED, bg=fill)
+    cx, rx, ry = x + 23, 9, 3.6
+    for cy in (y + 24.5, y + 19, y + 13.5):  # three coins, the top one last
+        S.add(f'<ellipse cx="{f(cx)}" cy="{f(cy)}" rx="{rx}" ry="{ry}" fill="{fill}" stroke="{TEXT}" stroke-width="1.6"/>')
+    S.text(x + 42, y + 23, "Sell", 16, bg=fill)
+    S.text(x + 42 + text_width("Sell", 16) + 10, y + 23, left, 13, MUTED, bg=fill)
 
 
 def hint(S, s, warn=False, live=False, selling=False):
@@ -832,7 +834,7 @@ def guide():
     top_bar(S, 5, "200", "2 / 3", "2,400", LP5, HELD5, sells="1 / 1")
     hint(S, HINT)
     folded_tab(S, card("Mobile Command"))
-    for a, b, c, d in ((0, 0, 918, 40), (212, 1040, 706, 40), (285, 45, 370, 40)):
+    for a, b, c, d in ((0, 0, 918, 40), (212, 1040, 706, 40), (285, 45, 370, 40), (289, 993, 124, 38)):
         S.rect(a, b, c, d, "#000000", opacity=0.45)
     S.rect(8, 894, 264, 104, PANEL, opacity=0.5)
     S.add("</g>")

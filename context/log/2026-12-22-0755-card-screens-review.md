@@ -7,4 +7,4 @@
 - Player-facing: none
 - Compatibility: none
 - Verified: `make_mockups_20.py` passes its contrast check; every image was rendered and most were looked at after the last change; `python3 context/check.py` passes. No Rust code changed, so no tests were run. The images are drawn at 1,920 x 1,080 only, not at 1,280 x 720 or 150% scale.
-- Open: P71.7, whether the units that follow a beacon keep their places, written into R20.25 as our default for package 69. Four images are new since her review: the Sell button over the field, the free-for-all's Reinforcements icon, the lobby's list, the beacon's band. The screens are the second half of package 71, on a branch of their own, as packages 65 to 69 merge.
+- Open: P71.7, whether the units that follow a beacon keep their places, written into R20.25 as our default for package 69. Four images are new since her review: the Sell button over the field (moved to the lower left at her word), the free-for-all's Reinforcements icon, the lobby's list, the beacon's band. The screens are the second half of package 71, on a branch of their own, as packages 65 to 69 merge.

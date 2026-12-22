@@ -79,9 +79,12 @@
 <text x="1833" y="157" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1" text-anchor="middle">Skip · +50</text>
 <text x="302" y="244" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Choose a pack: click one of yours on the field.</text>
 <text x="668.5" y="244" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">The keys of next and previous pack step through them, Enter chooses.</text>
-<rect x="1035.5" y="996.5" width="129" height="35" fill="#2A313B" rx="5" stroke="#6B7686" stroke-width="1"/>
-<text x="1070.05" y="1019" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Sell</text>
-<text x="1107.39" y="1019" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">1 / 1</text>
+<rect x="290.5" y="994.5" width="121" height="35" fill="#2A313B" rx="5" stroke="#6B7686" stroke-width="1"/>
+<ellipse cx="313" cy="1018.5" rx="9" ry="3.6" fill="#2A313B" stroke="#E8ECF1" stroke-width="1.6"/>
+<ellipse cx="313" cy="1013" rx="9" ry="3.6" fill="#2A313B" stroke="#E8ECF1" stroke-width="1.6"/>
+<ellipse cx="313" cy="1007.5" rx="9" ry="3.6" fill="#2A313B" stroke="#E8ECF1" stroke-width="1.6"/>
+<text x="332" y="1017" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="16" fill="#E8ECF1">Sell</text>
+<text x="369.34" y="1017" font-family="Ubuntu, 'Ubuntu Light', Inter, 'DejaVu Sans', sans-serif" font-size="13" fill="#A9B4C2">1 / 1</text>
 <rect x="212" y="1040" width="1500" height="40" fill="#1E232B"/>
 <g opacity="0.5">
 <rect x="220.5" y="1044.5" width="75" height="31" fill="#2A313B" rx="4" stroke="#6B7686" stroke-width="1"/>
