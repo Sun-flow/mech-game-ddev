@@ -1090,7 +1090,7 @@ Geometry follows section 6.2 exactly.
 - **R21.13 The Thrall, a spawned kind (Q463).** A spawned kind has a row in section 12.1 and none in section 12.2: it is not in the shop, cannot be banned, placed or named by a plan (R8.22 and R8.29 reject its number as an unknown kind), and has no category or role.
   A Thrall's stats for a player are its row with that player's techs for the **Summoner** applied as R8.1 applies them, in the order the player bought them (treemom: "stat techs like damage, armor, and health apply to the spawns and the summoner"); no tech is bought for the Thrall, and a rule that asks whether a Thrall's owner has a tech for its kind is answered no.
   The owner's held cards then change the row as R20.19 has them: an army-wide card as it changes every unit, and a card held with the Summoner, or Spearhead while the Summoner is the kind it acts on, as it changes the Summoner.
-  So a Thrall whose owner holds Hardened Army and Reinforced for the Summoner has 600 x 11/10 = 660, then 726 HP.
+  So a Thrall whose owner holds Hardened Army and Reinforced for the Summoner has 400 x 11/10 = 440, then 484 HP.
   Extended adds its 30 to whatever range the row has at that place: 170 with Ranged Spawns, and 30 more reach for a Thrall that strikes in melee, as Range does for the Summoner of a player who holds Cross-Training with it (P76.9).
   The battle state's header holds them as the stats of kind 16 (section 6.5).
   Its level is the level of the Summoner that summoned it, at that moment (R17.7), so the level bought for a Summoner's pack doubles its Thralls' HP and damage as it doubles the Summoner's HP.
@@ -3339,9 +3339,9 @@ The ranges of the Dragoon, the Echo and the Artillery were 150, 280 and 450 unti
 | Echo | 1,800 | 280 | 200 | 0 | 1.0 | pulse | 250 | 75 | 12 | 0 | 25 | 0 | 0 |
 | Seeder | 900 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
 | Summoner | 1,200 | 0 | 200 | 0 | 0 | summon | 0 | 60 | 15 | 0 | 0 | 0 | 0 |
-| Thrall | 600 | 150 | 30 | 0 | 1.0 | none | 0 | 130 | 6 | 0 | 0 | 0 | 0 |
+| Thrall | 400 | 120 | 30 | 0 | 1.0 | none | 0 | 130 | 6 | 0 | 0 | 0 | 0 |
 
-The Summoner's and the Thrall's rows (A216) are recorded with their reasons in section 21.7; the Thrall's HP and damage were 300 and 45 until package 79's measurement (A239).
+The Summoner's and the Thrall's rows (A216) are recorded with their reasons in section 21.7; the Thrall's HP and damage were 300 and 45 until treemom set them after package 79's measurement (A239).
 
 ### 12.2 Packs
 
@@ -4044,7 +4044,7 @@ The Thrall has no pack, so its unit value is the 15 of R21.13 and it has no pack
 | Echo | 65,536 | 30 | 1,966,080 | 163,840 | 546,133 | 280 | 200 | 1,800 |
 | Seeder | 16,384 | 120 | 7,864,320 | 152,917 | 546,133 (canister) | 0 | 100 | 1,800 |
 | Summoner | 0 | - | - | 131,072 | - (summon) | 0 | 300 | 1,200 |
-| Thrall | 65,536 | 30 | 1,966,080 | 283,989 | - | 150 | 15 | - |
+| Thrall | 65,536 | 30 | 1,966,080 | 283,989 | - | 120 | 15 | - |
 
 ### 12.14 The data against the domain rules
 
@@ -7003,7 +7003,7 @@ Their rows of section 12.1:
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Summoner | 1,200 | 0 | 200 | 0 | 0 | summon | 0 | 60 | 15 | 0 | 0 | 0 | 0 |
-| Thrall | 600 | 150 | 30 | 0 | 1.0 | none | 0 | 130 | 6 | 0 | 0 | 0 | 0 |
+| Thrall | 400 | 120 | 30 | 0 | 1.0 | none | 0 | 130 | 6 | 0 | 0 | 0 | 0 |
 
 The Summoner's row of section 12.2; the Thrall has none:
 
@@ -7029,7 +7029,7 @@ The Summoner's row of section 12.2; the Thrall has none:
   It summons from the start of the battle, whether or not an enemy is near, the first Thrall in the 210th tick, and without a limit: a battle of 90 seconds is at most 12 Thralls a Summoner.
   The Thrall appears at s's position plus offset number (`summoned` mod 20) + 1 of the Chaff Bay table (section 18.3, in section 12.7 once package 55 has moved it), then moved as Scavenge moves a new position (R8.10); `summoned` then rises by 1.
   It is created as Scavenge creates a unit: the next spawn ID of s's owner (R6.19), s's `owner`, `team` and `pack_id`, the kind Thrall, `level` = s's level, `alive` = 1, full HP at the count of R21.19 that includes it (a copy of R21.16 likewise), `start_pos` and `anchor` = its position, and zero in every other field; a `Spawned` event is produced, and it acts from the next tick, as Scavenge's Chaff do.
-  Since package 79's measurement a Summoner summons 4 Thralls at once, the first group in the battle's first tick, each with 600 HP and 150 damage, where it summoned one of 300 HP and 45 damage at a time and the first in the 210th tick (A239); section 8.7 holds.
+  Since package 79 a Summoner summons 4 Thralls at once, the first group in the battle's first tick, each with 400 HP and 120 damage, where it summoned one of 300 HP and 45 damage at a time and the first in the 210th tick (A239, treemom's numbers after package 79's measurement: "4 thralls, 400 hp, 120 dmg"); section 8.7 holds.
   210 ticks is a number of section 12.4.
   As she answered (Q464): the timer runs from the first tick; there is no limit on living Thralls.
 - **Techs.** The Summoner has eight: Armour, Hardened Frame and High-Caliber, which each gain the Summoner in their "Applies to" column and keep their three levels, and the five of sections 21.8 to 21.11.
