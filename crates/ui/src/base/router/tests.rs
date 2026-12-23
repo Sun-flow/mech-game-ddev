@@ -19,6 +19,12 @@ use crate::base::access::harness::{
 };
 use crate::base::scale::{self, SMALLEST_WINDOW};
 
+// Package 61's tests, of the tutorial's coach through the router (section
+// 10.17), are in a file of their own beside this one: a child of this
+// module, so it uses the driver and the helpers below as they are.
+#[path = "tests_coach.rs"]
+mod coach;
+
 /// What drives the router in a test: the interface, the view and the rest of
 /// the input, what a screen asks this frame, and what each frame returned.
 struct Driver<'a> {

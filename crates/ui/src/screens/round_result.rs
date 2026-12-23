@@ -69,6 +69,9 @@ pub struct State {
     /// A round robin's board tabs, which stay in the top bar (section
     /// 16.8).
     tabs: BoardTabs,
+    /// Focus was asked onto Continue for this frame
+    /// ([`State::focus_continue`]).
+    focus_asked: bool,
 }
 
 impl State {
@@ -79,6 +82,14 @@ impl State {
     /// "Dealt" (R18.14).
     pub(crate) fn opens(&mut self) {
         self.measure_for = None;
+    }
+
+    /// Section 10.17, "Keyboard": the tutorial's coach panel went away
+    /// while it had focus, and on this screen focus goes to Continue. While
+    /// Continue cannot be pressed nothing takes it, and Continue does when
+    /// it can be pressed again, as after the checking.
+    pub(crate) fn focus_continue(&mut self) {
+        self.focus_asked = true;
     }
 }
 
@@ -724,9 +735,11 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     }
     let can_continue =
         matches!(result.clock, ResultClock::Running { .. }) && state.continued != Some(key);
+    let focus_asked = std::mem::take(&mut state.focus_asked);
     let focus_continue = can_continue
-        && (context.opened || !state.continue_was_enabled)
-        && crate::base::focus::focused(context.egui).is_none();
+        && (focus_asked
+            || ((context.opened || !state.continue_was_enabled)
+                && crate::base::focus::focused(context.egui).is_none()));
     state.continue_was_enabled = can_continue;
 
     // Section 16.8: the panel stands beside the standings list when there is
@@ -860,7 +873,13 @@ fn contents(
         ui.label(words);
     }
     ui.add_space(ITEM_SPACING_POINTS);
-    lines_grid(ui, parts, result);
+    let lines = ui.scope(|ui| lines_grid(ui, parts, result)).response.rect;
+    // Section 10.17: the tutorial's eighth step points here.
+    crate::base::pieces::coach::mark(
+        ui,
+        crate::base::pieces::coach::Target::LifePointLines,
+        lines,
+    );
     if let Some(words) = reached_line(parts.in_match, result) {
         ui.add_space(ITEM_SPACING_POINTS);
         ui.label(RichText::new(words).strong());

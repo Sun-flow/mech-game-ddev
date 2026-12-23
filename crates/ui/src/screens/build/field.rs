@@ -18,9 +18,10 @@ use sim::rules::pack_box;
 use sim::{Direction, Fx, PackId, Tech, Vec2};
 
 use super::icons::{self, diamond_row_width, paint_diamond_row, paint_level_arrow};
-use super::{Build, FieldPack, LevelMark, State, field_label, info_box, texts};
+use super::{Build, FieldPack, LevelMark, State, coach, field_label, info_box, texts};
 use crate::base::context::text;
 use crate::base::focus;
+use crate::base::pieces::coach::Deed;
 use crate::base::pieces::world_units;
 use crate::base::scale;
 use crate::base::theme::{COLOURS, CONTROL_OUTLINE, colour, font};
@@ -426,31 +427,100 @@ fn mouse(
     out: &mut UiOutput,
 ) {
     let shift = ctx.input(|input| input.modifiers.shift);
+    // A right or a middle click on the field: the button pressed and
+    // released without a drag, which goes on panning the camera (section
+    // 10.12).
+    let right_click = response.clicked_by(PointerButton::Secondary);
+    let middle_click = response.clicked_by(PointerButton::Middle);
     if matches!(state.drag, Some(Drag::Packs { grabbed: true, .. })) {
         // Grabbed packs follow the cursor wherever it is, and the next
         // left click on the field, or the release that ends a left drag
-        // on it, places them (section 10.5, "Grabbing"; A123).
+        // on it, places them (section 10.5, "Grabbing"; A123). They stay
+        // centred on it also when a turn at the zone's edge moved them.
+        if let Some(Drag::Packs { packs, origin, .. }) = &mut state.drag {
+            let turned = first_turned(build, packs);
+            if turned != state.grab_turned
+                && let Some(centre) = centre_of(build, packs)
+            {
+                *origin = centre;
+                state.grab_turned = turned;
+            }
+        }
         if let Some(pointer) = ctx.input(|input| input.pointer.latest_pos()) {
             follow_drag(state, projection, pointer);
         }
+        // The release is read from the pointer: the interface library ends
+        // its own drag when any button is released, as after a middle
+        // click made while the left button is held.
+        let (pressed, released) = ctx.input(|input| {
+            (
+                input.pointer.button_pressed(PointerButton::Primary),
+                input.pointer.button_released(PointerButton::Primary),
+            )
+        });
+        state.placing |= pressed && response.is_pointer_button_down_on();
         if response.clicked_by(PointerButton::Primary)
             || response.drag_stopped_by(PointerButton::Primary)
+            || (released && state.placing)
         {
-            place_grabbed(state, build, out);
+            place_grabbed(ctx, state, build, out);
+        } else if right_click {
+            // A right click puts them back, as Escape does, and keeps the
+            // selection.
+            state.put_back(ctx);
+        } else if middle_click {
+            // A middle click turns them, as `build.rotate` does.
+            state.rotate(ctx, build, out);
         }
         return;
     }
-    if response.drag_started_by(PointerButton::Primary) {
+    // A drag with the left button held lasts until that button is let go:
+    // the interface library ends its own drag when any button is released,
+    // as after a middle click or a right drag made meanwhile.
+    // When the window loses the focus its release may never be seen, so
+    // the drag is dropped.
+    let left = ctx.input(|input| input.events.contains(&egui::Event::WindowFocused(false)));
+    if left && state.drag.take().is_some() {
+        return;
+    }
+    let held = state.drag.is_some();
+    let (left_down, left_released, middle_clicked) = ctx.input(|input| {
+        (
+            input.pointer.button_down(PointerButton::Primary),
+            input.pointer.button_released(PointerButton::Primary),
+            input.pointer.button_clicked(PointerButton::Middle),
+        )
+    });
+    if !held && response.drag_started_by(PointerButton::Primary) {
         let origin = ctx
             .input(|input| input.pointer.press_origin())
             .or_else(|| response.interact_pointer_pos());
         start_drag(state, build, projection, origin, shift);
     }
-    if let Some(pointer) = response.interact_pointer_pos() {
-        follow_drag(state, projection, pointer);
+    if state.drag.is_some() {
+        let pointer = response
+            .interact_pointer_pos()
+            .or_else(|| ctx.input(|input| input.pointer.latest_pos()));
+        if let Some(pointer) = pointer {
+            follow_drag(state, projection, pointer);
+        }
+        // A middle click while packs are dragged turns them, as
+        // `build.rotate` does, wherever the cursor is.
+        if held && middle_clicked && matches!(state.drag, Some(Drag::Packs { .. })) {
+            state.rotate(ctx, build, out);
+        }
+        if left_released || !left_down {
+            end_drag(ctx, state, build, projection, out);
+        }
+        return;
     }
-    if response.drag_stopped_by(PointerButton::Primary) {
-        end_drag(state, build, projection, out);
+    if right_click {
+        // A right click with nothing grabbed clears the selection, on a
+        // pack as on the ground, also after Lock in.
+        if !state.selection.is_empty() {
+            state.selection.clear();
+            coach::note(ctx, Deed::Deselect);
+        }
     } else if response.clicked_by(PointerButton::Primary) {
         let ground = response
             .interact_pointer_pos()
@@ -464,13 +534,22 @@ fn mouse(
             // selects, as before (section 10.5, "Grabbing"; A123).
             (Some(id), false)
                 if state.selection.contains(&id)
-                    && ground.is_some_and(|origin| grab(state, build, origin)) => {}
-            (Some(id), false) => state.selection = vec![id],
+                    && ground.is_some_and(|origin| grab(state, build, origin)) =>
+            {
+                coach::note(ctx, Deed::Grab);
+            }
+            (Some(id), false) => {
+                if !state.selection.contains(&id) {
+                    coach::note(ctx, Deed::Select);
+                }
+                state.selection = vec![id];
+            }
             (Some(id), true) => {
                 if state.selection.contains(&id) {
                     state.selection.retain(|&selected| selected != id);
                 } else {
                     state.selection.push(id);
+                    coach::note(ctx, Deed::Select);
                 }
             }
             (None, false) => state.selection.clear(),
@@ -543,13 +622,22 @@ fn follow_drag(state: &mut State, projection: Projection, pointer: Pos2) {
 /// The button is released: a move is sent as one edit if the plan accepts
 /// it, and a box selects every own pack of this round whose centre is inside
 /// it (UN16).
-fn end_drag(state: &mut State, build: &Build<'_>, projection: Projection, out: &mut UiOutput) {
+fn end_drag(
+    ctx: &egui::Context,
+    state: &mut State,
+    build: &Build<'_>,
+    projection: Projection,
+    out: &mut UiOutput,
+) {
     match state.drag.take() {
         Some(Drag::Packs { packs, delta, .. }) => {
-            if delta != Vec2::ZERO && !packs.is_empty() {
-                state
+            if delta != Vec2::ZERO
+                && !packs.is_empty()
+                && state
                     .edit(out, build, DraftEdit::Move { packs, delta })
-                    .ok();
+                    .is_ok()
+            {
+                coach::note(ctx, Deed::DragDrop);
             }
         }
         Some(Drag::Box {
@@ -580,8 +668,10 @@ fn end_drag(state: &mut State, build: &Build<'_>, projection: Projection, out: &
             }
             // The box grabs the movable packs of the selection it leaves,
             // Shift held or not (section 10.5, "Grabbing"; A123).
-            if let Some(origin) = projection.to_world(corner) {
-                grab(state, build, origin);
+            if let Some(origin) = projection.to_world(corner)
+                && grab(state, build, origin)
+            {
+                coach::note(ctx, Deed::BoxGrab);
             }
         }
         None => {}
@@ -605,6 +695,8 @@ fn grab(state: &mut State, build: &Build<'_>, cursor: WorldPoint) -> bool {
         },
         state.grid,
     );
+    state.placing = false;
+    state.grab_turned = first_turned(build, &packs);
     state.drag = Some(Drag::Packs {
         packs,
         origin,
@@ -612,6 +704,11 @@ fn grab(state: &mut State, build: &Build<'_>, cursor: WorldPoint) -> bool {
         grabbed: true,
     });
     true
+}
+
+/// Whether the first of `packs` is turned; `None` when it is gone.
+fn first_turned(build: &Build<'_>, packs: &[PackId]) -> Option<bool> {
+    Some(build.pack(*packs.first()?)?.rotated)
 }
 
 /// The centre of the box around the boxes of `packs`, in world units;
@@ -641,13 +738,14 @@ fn centre_of(build: &Build<'_>, packs: &[PackId]) -> Option<WorldPoint> {
 /// where it would be refused nothing is sent and the packs stay where they
 /// were before they were grabbed, as after a refused drag (section 10.5,
 /// "Grabbing"; A123).
-fn place_grabbed(state: &mut State, build: &Build<'_>, out: &mut UiOutput) {
+fn place_grabbed(ctx: &egui::Context, state: &mut State, build: &Build<'_>, out: &mut UiOutput) {
     if let Some(Drag::Packs { packs, delta, .. }) = state.drag.take()
-        && delta != Vec2::ZERO
+        && (delta == Vec2::ZERO
+            || state
+                .edit(out, build, DraftEdit::Move { packs, delta })
+                .is_ok())
     {
-        state
-            .edit(out, build, DraftEdit::Move { packs, delta })
-            .ok();
+        coach::note(ctx, Deed::Place);
     }
 }
 

@@ -118,6 +118,7 @@ pub(super) fn settings() -> InterfaceSettings {
         damage_numbers: false,
         pack_names: true,
         timer_alert: true,
+        tutorial_seen: false,
     }
 }
 

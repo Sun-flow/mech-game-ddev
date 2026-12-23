@@ -33,6 +33,12 @@ use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
 use crate::frame::{DragPreview, UiInput, UiOutput};
 
+// Package 61's tests, of the tutorial's coach on this screen (section
+// 10.17), are in a file of their own beside this one, a child of this
+// module as package 54's are.
+#[path = "tests_coach.rs"]
+mod coach;
+
 /// Package 57's tests: the pack's label (section 10.5; A196).
 mod label;
 mod sell_tests;
@@ -42,6 +48,11 @@ mod sell_tests;
 // are.
 #[path = "tests_locked.rs"]
 mod locked;
+// The tests of the right click and the middle click on the field (section
+// 10.5, "Controls" and "Grabbing"), in a file of their own beside this
+// one, a child of this module.
+#[path = "tests_buttons.rs"]
+mod buttons;
 
 // ---------------------------------------------------------------------------
 // The match the tests play: the mockups' match at round 3 (section 15.4,
@@ -729,12 +740,12 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 84 texts that stand alone, what each of the twelve stats means and
+    // 85 texts that stand alone, what each of the twelve stats means and
     // "Attacks per second" (R18.9), the level of a pack from level 6 whose
     // name does not show new and the label with its round gone (A196), the
     // two lines that offer a sale (A195), three numerals, a name and an
     // effect per tech, 13 effects of a later level and 32 pairs of letters.
-    assert_eq!(TEXT.len(), 84 + 3 + 2 * 47 + 13 + 32);
+    assert_eq!(TEXT.len(), 85 + 3 + 2 * 47 + 13 + 32);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)

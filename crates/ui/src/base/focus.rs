@@ -433,6 +433,11 @@ impl Group {
         self.current = index;
     }
 
+    /// Gives focus to the current item when it is next added.
+    pub(crate) fn focus_current(&mut self) {
+        self.pending_focus = true;
+    }
+
     /// Adds item `index` of `count`. `add` adds the item's control with the
     /// sense it is given: a stop for the current item, clickable only for
     /// the others. Returns the control's response.

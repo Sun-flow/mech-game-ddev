@@ -51,7 +51,10 @@ fn leaked(text: String) -> &'static str {
 /// The screen with what each of its frames gave and asked kept.
 type Rec = Driven<State>;
 
-fn harness<'a>(view: &'a View<'a>, fixture: Fixture, state: State) -> Harness<'a, Shown<Rec>> {
+/// The menu as it is once the tutorial has been seen (section 12.11), so
+/// without its offer line, whose tests are in `tests_tutorial.rs`.
+fn harness<'a>(view: &'a View<'a>, mut fixture: Fixture, state: State) -> Harness<'a, Shown<Rec>> {
+    fixture.settings.interface.tutorial_seen = true;
     driven_harness_from(view, fixture, state, show)
 }
 
@@ -151,6 +154,7 @@ fn section_10_2_the_menu() {
         "Host match",
         "Join match",
         "Play against the AI",
+        "Tutorial",
         "Replays",
         "Settings",
         "Quit",
@@ -253,6 +257,7 @@ fn section_10_2_send_feedback_opens_the_form() {
             "Host match",
             "Join match",
             "Play against the AI",
+            "Tutorial",
             "Replays",
             "Settings",
             "Send feedback",

@@ -39,6 +39,7 @@ use settings::Action;
 use settings::Settings;
 
 use super::context::{ScreenContext, ScreenRequest};
+use super::pieces::coach::Coach;
 use super::pieces::{ChatState, Looks, show_chat, show_docked_chat};
 use super::{focus, scale, theme};
 use crate::Screen;
@@ -75,6 +76,8 @@ pub struct Ui {
     debug_overlay: bool,
     debug_panel: bool,
     chat: ChatState,
+    /// The tutorial's coach (section 10.17).
+    coach: Coach,
     /// The screen that was on top in the last frame.
     top: Option<Screen>,
     /// The screen of the session's place in the last frame, whatever was
@@ -191,6 +194,20 @@ impl Ui {
             actions: &[],
             ..*input
         };
+        // Section 10.17: the coach of the tutorial's match says which step
+        // shows before the screen is drawn.
+        let covered = self.screen_open_over() || self.chat.is_open();
+        let leaving_asked = self.coach.begin(&ctx, input, base, covered);
+        if self.coach.hands_focus() && !covered {
+            // Section 10.17, "Keyboard": the panel went away while it had
+            // focus, which goes to the control the screen names (A155).
+            match base {
+                Screen::Build => screens::build::focus_field(&ctx),
+                Screen::Battle => self.states.battle.focus_speed(),
+                Screen::RoundResult => self.states.round_result.focus_continue(),
+                _ => {}
+            }
+        }
         let mut frame = Frame {
             ctx: &ctx,
             ui,
@@ -247,7 +264,12 @@ impl Ui {
             frame.show(&mut self.states, Screen::EscapeMenu, input, opened);
             frame.close_on_free_escape();
         } else {
-            let under_chat = self.chat.is_open();
+            // The coach's question takes Escape before the screen under it
+            // (section 10.17), which is then drawn as under chat.
+            if leaving_asked {
+                self.coach.ask(&mut frame.context(input, false));
+            }
+            let under_chat = self.chat.is_open() || leaving_asked;
             if start_focus {
                 focus::start_on_first_control(&ctx);
             }
@@ -270,6 +292,8 @@ impl Ui {
                 frame.close_on_free_escape();
             }
         }
+        self.coach
+            .finish(frame.ui, input, frame.out, self.units.is_some());
         if input.app.debug_tools {
             if self.debug_overlay {
                 frame.show_debug_overlay(&mut self.states, input);

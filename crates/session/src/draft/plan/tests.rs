@@ -646,26 +646,171 @@ fn rotating_several_packs_applies_to_all_or_to_none() {
     let mut draft = DraftPlan::new(PLAYER_0);
     place(&mut draft, &state, UnitKind::Striker, 400, 480);
     place(&mut draft, &state, UnitKind::Striker, 200, 480);
-    // Under the second Strikers: it cannot rotate.
-    place(&mut draft, &state, UnitKind::Sniper, 200, 510);
+    // Turned about (300, 480) the Strikers stand at (300, 580) and
+    // (300, 380): the Sniper is in the way of the first only.
+    place(&mut draft, &state, UnitKind::Sniper, 300, 600);
     let both = [pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 4)];
     refuse(&mut draft, &state, rotate(&both), overlaps_pack());
     assert!(!pack_of(&draft, both[0]).is_some_and(|planned| planned.rotated));
 }
 
+/// R8.25 (A230): several packs turn as one block, clockwise, about the
+/// centre of the box around them.
 #[test]
-fn rotating_several_packs_rotates_each() {
+fn r8_25_several_packs_turn_as_one_block() {
     let state = open_round_one(1_000);
     let mut draft = DraftPlan::new(PLAYER_0);
+    // Boxes 70 x 20 about (400, 480) and (200, 480): the block is x 165 to
+    // 435, y 470 to 490, its centre (300, 480).
     place(&mut draft, &state, UnitKind::Striker, 400, 480);
     place(&mut draft, &state, UnitKind::Striker, 200, 480);
+    let both = [pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 4)];
+    let stands = |first: Vec2, second: Vec2, rotated: bool| {
+        vec![
+            planned(UnitKind::Striker, 1, first, rotated),
+            planned(UnitKind::Striker, 4, second, rotated),
+        ]
+    };
+    // Clockwise with y downward: the pack at the right goes below.
+    for expected in [
+        stands(point(300, 580), point(300, 380), true),
+        stands(point(200, 480), point(400, 480), false),
+        stands(point(300, 380), point(300, 580), true),
+        stands(point(400, 480), point(200, 480), false),
+    ] {
+        accept(&mut draft, &state, rotate(&both));
+        assert_eq!(draft.plan().packs, expected);
+    }
+    // One turn is one step for Undo.
+    accept(&mut draft, &state, DraftEdit::Undo);
+    assert_eq!(
+        draft.plan().packs,
+        stands(point(300, 380), point(300, 580), true)
+    );
+}
+
+/// R8.25 (A230): the block turns about the centre of the box around the
+/// packs, not about the mean of their centres; packs of unlike size show
+/// it, and stand on fractions of a unit exactly.
+#[test]
+fn r8_25_a_block_of_unlike_packs_turns_about_its_boxs_centre() {
+    let state = open_round_one(1_000);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    // Boxes x 365 to 435 and x 190 to 210: the block's centre is
+    // (312.5, 480), and the packs stand 87.5 and -112.5 from it.
+    place(&mut draft, &state, UnitKind::Striker, 400, 480);
+    place(&mut draft, &state, UnitKind::Sniper, 200, 480);
+    let both = [pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 4)];
+    let before = draft.plan().packs.clone();
+    let half = |n: i32| Fx::from_int(n).div_int(2);
+    accept(&mut draft, &state, rotate(&both));
+    let centres: Vec<Vec2> = draft.plan().packs.iter().map(|pack| pack.centre).collect();
+    assert_eq!(
+        centres,
+        [
+            Vec2 {
+                x: half(625),
+                y: half(1_135)
+            },
+            Vec2 {
+                x: half(625),
+                y: half(735)
+            }
+        ]
+    );
+    for _ in 0..3 {
+        accept(&mut draft, &state, rotate(&both));
+    }
+    assert_eq!(draft.plan().packs, before, "four turns bring it back");
+}
+
+/// R8.25 (A230): the three packs of Chaff of a first round, side by side as
+/// they are bought, turn together; the example of the rule.
+#[test]
+fn r8_25_three_chaff_as_bought_turn_together() {
+    let state = open_round_one(300);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    for _ in 0..3 {
+        accept(&mut draft, &state, buy(UnitKind::Chaff));
+    }
+    let all: Vec<PackId> = [1, 19, 37].map(|n| pack_id(PLAYER_0, n)).to_vec();
+    let at = |draft: &DraftPlan| -> Vec<(Vec2, bool)> {
+        draft
+            .plan()
+            .packs
+            .iter()
+            .map(|pack| (pack.centre, pack.rotated))
+            .collect()
+    };
+    let bought = at(&draft);
+    assert_eq!(
+        bought,
+        [
+            (point(360, 1_260), true),
+            (point(305, 1_260), true),
+            (point(415, 1_260), true)
+        ]
+    );
+    accept(&mut draft, &state, rotate(&all));
+    assert_eq!(
+        at(&draft),
+        [
+            (point(360, 1_260), false),
+            (point(360, 1_205), false),
+            (point(360, 1_315), false)
+        ]
+    );
+    for _ in 0..3 {
+        accept(&mut draft, &state, rotate(&all));
+    }
+    assert_eq!(at(&draft), bought, "four turns bring it back");
+}
+
+/// R8.25 (A230): at the zone's edge the whole block moves by one offset; a
+/// block longer than the zone is deep does not turn at all.
+#[test]
+fn r8_25_a_block_is_kept_in_the_zone_or_refused() {
+    let state = open_round_one(1_000);
+    let mut draft = DraftPlan::new(PLAYER_0);
+    // The block is y 0 to 220, x 365 to 435, its centre (400, 110). Turned
+    // it is 220 wide and 70 high: y 75 to 145, in the zone. The other way,
+    // at the left edge: x 0 to 20, y 865 to 1,135, turned 270 wide.
+    place(&mut draft, &state, UnitKind::Striker, 400, 10);
+    place(&mut draft, &state, UnitKind::Striker, 400, 210);
     let both = [pack_id(PLAYER_0, 1), pack_id(PLAYER_0, 4)];
     accept(&mut draft, &state, rotate(&both));
     assert_eq!(
         draft.plan().packs,
         vec![
-            planned(UnitKind::Striker, 1, point(400, 480), true),
-            planned(UnitKind::Striker, 4, point(200, 480), true),
+            planned(UnitKind::Striker, 1, point(500, 110), true),
+            planned(UnitKind::Striker, 4, point(300, 110), true),
+        ]
+    );
+
+    let mut draft = DraftPlan::new(PLAYER_0);
+    place_rotated(&mut draft, &state, UnitKind::Striker, 10, 900);
+    place_rotated(&mut draft, &state, UnitKind::Striker, 10, 1_100);
+    // Turned about (10, 1,000): centres (110, 1,000) and (-90, 1,000), the
+    // left box from x = -125, so both move 125 to the right.
+    accept(&mut draft, &state, rotate(&both));
+    assert_eq!(
+        draft.plan().packs,
+        vec![
+            planned(UnitKind::Striker, 1, point(235, 1_000), false),
+            planned(UnitKind::Striker, 4, point(35, 1_000), false),
+        ]
+    );
+
+    let mut draft = DraftPlan::new(PLAYER_0);
+    place_rotated(&mut draft, &state, UnitKind::Striker, 300, 200);
+    place_rotated(&mut draft, &state, UnitKind::Striker, 300, 1_600);
+    let refused = draft.apply(&state, &rotate(&both));
+    assert!(matches!(refused, Err(EditRefusal::Placement(_))));
+    assert_eq!(
+        draft.plan().packs,
+        vec![
+            planned(UnitKind::Striker, 1, point(300, 200), true),
+            planned(UnitKind::Striker, 4, point(300, 1_600), true),
         ]
     );
 }
