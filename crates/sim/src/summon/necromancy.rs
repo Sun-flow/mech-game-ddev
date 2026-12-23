@@ -3,13 +3,16 @@
 
 use super::spawns::{NewSpawn, create_spawn};
 use crate::data::{Card, Tech, UnitKind, rule_constants};
-use crate::num::{Slot, UnitId, within};
+use crate::num::{Fx, Slot, UnitId, within};
 use crate::state::{BattleState, TickFrame, Unit};
 
 /// One Summoner whose owner has Necromancy.
 struct Necromancer {
     /// Its ID.
     id: UnitId,
+    /// Its attack range, which nothing changes during a battle: read once,
+    /// not for every death.
+    range: Fx,
     /// Whether it may still make a copy in this tick: it has made none, and
     /// it did not appear in it (P77.1). Every chain of deaths and copies in
     /// one step 8 ends because of this.
@@ -35,6 +38,7 @@ impl Necromancers {
             .filter(|unit| unit.alive && unit.kind.summons() && has_tech(unit.owner))
             .map(|unit| Necromancer {
                 id: unit.id,
+                range: state.stats_of(unit).attack_range,
                 may_copy: true,
             });
         Necromancers(list.collect())
@@ -63,8 +67,7 @@ impl Necromancers {
             if !summoner.alive || summoner.id == victim.id {
                 continue;
             }
-            let range = state.stats_of(summoner).attack_range;
-            if !within(summoner.pos, victim.pos, range) {
+            if !within(summoner.pos, victim.pos, necromancer.range) {
                 continue;
             }
             if summoner.essence < full {
@@ -88,11 +91,15 @@ impl Necromancers {
         // A copied Summoner gathers from the next death on, and makes no
         // copy and no Thrall in this tick (P77.1, R21.14).
         for &id in &new_summoners {
-            let place = self.0.partition_point(|other| other.id < id);
+            let Some(unit) = state.unit(id) else {
+                continue;
+            };
             let necromancer = Necromancer {
                 id,
+                range: state.stats_of(unit).attack_range,
                 may_copy: false,
             };
+            let place = self.0.partition_point(|other| other.id < id);
             self.0.insert(place, necromancer);
         }
         frame.copied_summoners.extend(new_summoners);

@@ -13,8 +13,8 @@ use crate::state::{
     effective_stats_at_level, step,
 };
 use crate::testing::{
-    SLOT_1, at, battle, count_spawns, frame_of, give_cards, give_techs, of, point, raw_of, unit,
-    whole,
+    SLOT_1, at, battle, battle_of, count_spawns, frame_of, give_cards, give_techs, of, point,
+    raw_of, unit, unit_on_team, whole,
 };
 
 /// The Summoner of player 0, far from everything; its pack is 7.
@@ -311,6 +311,61 @@ fn r8_10_an_explosion_reaches_a_copy_made_earlier_in_the_step() {
     let copy = of(&state, SLOT_1 | (0x0080_0000 + 41));
     assert_eq!((copy.kind, copy.copied), (UnitKind::Striker, true));
     assert_eq!(copy.hp, whole(500));
+}
+
+/// R8.10: the explosion comes before Necromancy for the same death: the copy
+/// it leaves is not hurt by it, and a Summoner that it kills gathers nothing
+/// and makes no copy.
+#[test]
+fn p77_2_the_explosion_comes_before_the_copy_of_the_same_death() {
+    for (hp, copies) in [(1_200, 1), (100, 0)] {
+        let theirs = Unit {
+            essence: 15,
+            hp: whole(hp),
+            ..unit(FOE, UnitKind::Summoner, beside(30))
+        };
+        let units = vec![thrall(SPAWN, beside(0)), theirs];
+        let mut state = scene(&[Tech::AcidicRetort], units);
+        give_techs(&mut state, 1, UnitKind::Summoner, &[Tech::Necromancy]);
+        kill_by(&mut state, SPAWN, FOE);
+        assert_eq!(hp_of(&state, FOE), whole(hp - 100));
+        let made: Vec<Fx> = state
+            .units
+            .iter()
+            .filter(|unit| unit.owner.0 == 1 && unit.copied)
+            .map(|unit| unit.hp)
+            .collect();
+        assert_eq!(made, vec![whole(300); copies]);
+        assert_eq!(of(&state, FOE).essence, if copies == 1 { 0 } else { 15 });
+    }
+}
+
+/// R8.10: enemies and allies go by the team, not by the player: a team mate's
+/// unit is healed and not hurt.
+#[test]
+fn r8_10_a_team_mates_unit_is_healed_and_not_hurt() {
+    const THIRD: u32 = (2 << 24) | 1;
+    let mut state = battle_of(
+        &[0, 0, 1],
+        Vec::new(),
+        vec![
+            thrall(SPAWN, beside(0)),
+            Unit {
+                hp: whole(200),
+                ..unit_on_team(FOE, 0, UnitKind::Striker, beside(30))
+            },
+            Unit {
+                hp: whole(200),
+                ..unit_on_team(THIRD, 1, UnitKind::Striker, beside(-30))
+            },
+        ],
+    );
+    let techs = [Tech::AcidicRetort, Tech::HealingSpawns];
+    give_techs(&mut state, 0, UnitKind::Summoner, &techs);
+    count_spawns(&mut state);
+    kill_by(&mut state, SPAWN, THIRD);
+    assert_eq!(hp_of(&state, FOE), whole(500));
+    assert_eq!(hp_of(&state, THIRD), whole(100));
 }
 
 // ---- Acid ----

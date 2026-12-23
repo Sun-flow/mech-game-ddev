@@ -61,7 +61,8 @@ pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFram
     let mut lookup = Lookup::default();
     let mut necromancers = Necromancers::of(state);
     let mut next = 0;
-    // The list grows while it is read: Death Throes appends its kills.
+    // The list grows while it is read: Death Throes and Acidic Retort append
+    // their kills.
     while let Some(&death) = frame.deaths.get(next) {
         next += 1;
         // Every death in the list is of a unit of the battle (R8.12).

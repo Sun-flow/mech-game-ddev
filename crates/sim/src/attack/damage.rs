@@ -38,8 +38,8 @@ pub(crate) struct Blow {
 
 impl Blow {
     /// A blow that does not strike and is not the damage of Death Throes:
-    /// poison, burn, a ground, Reflective Barrier and a counterattack make
-    /// their blows here.
+    /// poison, burn, a ground, Acidic Retort, Reflective Barrier and a
+    /// counterattack make their blows here.
     pub(crate) fn new(victim: UnitId, attacker: UnitId, amount: Fx, ignores_armour: bool) -> Blow {
         Blow {
             victim,
