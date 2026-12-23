@@ -38,7 +38,7 @@ use crate::base::theme::{
     PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font, panel_frame,
 };
 use crate::screens::build::{
-    stat_meanings, stats, summons_words, tech_effect, tech_name, unit_count,
+    EACH_THRALL, stat_meanings, stats, tech_effect, tech_name, unit_count,
 };
 
 /// What the guide keeps from one frame to the next, and from one opening to
@@ -447,13 +447,22 @@ fn detail_body(
     ui.label(text(&STATS));
     stats(ui, "units_stats", kind, &[]);
     if kind == UnitKind::Summoner {
-        // The Thrall has no page of its own (R21.13).
+        // The Thrall has no page of its own (R21.13): its stats stand in a
+        // box, so that they read as one group (A234).
         ui.add_space(ITEM_SPACING_POINTS);
-        ui.horizontal(|ui| {
-            kind_icon(ui, looks, UnitKind::Thrall, fill_colour);
-            ui.label(summons_words());
-        });
-        stats(ui, "units_stats_thrall", UnitKind::Thrall, &[]);
+        egui::Frame::new()
+            .fill(colour(COLOURS.background))
+            .stroke(Stroke::new(OUTLINE_POINTS, colour(DIVIDER)))
+            .corner_radius(CORNER_RADIUS_POINTS)
+            .inner_margin(PANEL_MARGIN_POINTS / 2.0)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    kind_icon(ui, looks, UnitKind::Thrall, fill_colour);
+                    ui.label(text(&EACH_THRALL));
+                });
+                stats(ui, "units_stats_thrall", UnitKind::Thrall, &[]);
+            });
     }
     divider(ui);
     ui.horizontal_wrapped(|ui| {

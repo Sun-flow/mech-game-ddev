@@ -27,14 +27,14 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::focus::{Group, GroupAxis, scroll_into_view};
 use crate::base::pieces::{
     NUMBER, attack_rate, banner_is_alert, banner_text, faded_painter, fill, kind_name, match_entry,
-    match_name, paint_kind_icon, phase_timer, team_swatch, text_width, thousands, timer_alert,
-    timer_alert_shows, warning_sign, whole,
+    match_name, paint_kind_icon, phase_timer, small_muted, team_swatch, text_width, thousands,
+    timer_alert, timer_alert_shows, warning_sign, whole,
 };
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    BODY_POINTS, COLOURS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font,
-    outline_stroke, paint_control_box,
+    BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
+    PANEL_MARGIN_POINTS, colour, font, outline_stroke, paint_control_box,
 };
 
 use crate::screens::build::summons_words;
@@ -215,10 +215,14 @@ fn card_kinds() -> [UnitKind; UnitKind::COUNT] {
 }
 
 /// The size of a card, in points.
-const CARD_SIZE: Vec2 = egui::vec2(128.0, 96.0);
+const CARD_SIZE: Vec2 = egui::vec2(128.0, 104.0);
+
+/// The cards of the longest row, tier 2's: the block that the cards, the
+/// detail line and the footer share is as wide as they are.
+const LONGEST_ROW: f32 = 9.0;
 
 /// The size of a kind's shape on a card, in points.
-const CARD_ICON_POINTS: f32 = 28.0;
+const CARD_ICON_POINTS: f32 = 36.0;
 
 /// Section 10.4: what a card shows besides the kind.
 struct CardFacts<'v> {
@@ -269,25 +273,37 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.add_space(ITEM_SPACING_POINTS);
-                    let shown = ui
-                        .vertical_centered(|ui| {
-                            ui.heading(fill(&HEADING, &[("M", &most)]));
-                            // Section 10.1, "Times" (Q300, A198): its warning for
-                            // the last 15 seconds.
-                            // R4.1: no timer when the build timer is No limit.
-                            if let Some(left) = ban.timer_left_ms {
-                                phase_timer(ui, u64::from(left), |time| {
-                                    time.heading().color(colour(COLOURS.accent))
-                                });
-                            }
-                            cards(ui, parts, ban, state)
-                        })
-                        .inner;
-                    if let Some(kind) = state.pending.take() {
-                        commands.push(Command::ToggleBan(kind));
-                    }
-                    ui.add_space(ITEM_SPACING_POINTS);
-                    footer(ui, ban, shown, state, &most, commands);
+                    ui.vertical_centered(|ui| {
+                        ui.heading(fill(&HEADING, &[("M", &most)]));
+                        // Section 10.1, "Times" (Q300, A198): its warning for
+                        // the last 15 seconds.
+                        // R4.1: no timer when the build timer is No limit.
+                        if let Some(left) = ban.timer_left_ms {
+                            phase_timer(ui, u64::from(left), |time| {
+                                time.heading().color(colour(COLOURS.accent))
+                            });
+                        }
+                    });
+                    // The block: as wide as tier 2's row where the window
+                    // has room for it, in the middle.
+                    let gaps = ui.spacing().item_spacing.x * (LONGEST_ROW - 1.0);
+                    let widest = CARD_SIZE.x * LONGEST_ROW + gaps;
+                    let room = ui.available_rect_before_wrap();
+                    let width = widest.min(room.width());
+                    let left = room.left() + ((room.width() - width) / 2.0).floor();
+                    let block =
+                        Rect::from_min_size(egui::pos2(left, room.top()), Vec2::new(width, 0.0));
+                    let builder = UiBuilder::new()
+                        .max_rect(block)
+                        .layout(Layout::top_down(Align::Min));
+                    ui.scope_builder(builder, |ui| {
+                        let shown = cards(ui, parts, ban, state);
+                        if let Some(kind) = state.pending.take() {
+                            commands.push(Command::ToggleBan(kind));
+                        }
+                        ui.add_space(ITEM_SPACING_POINTS);
+                        footer(ui, ban, shown, state, &most, commands);
+                    });
                 });
         });
     // Section 10.1, "The timer alert" (UI24): over the cards, painted so
@@ -384,53 +400,61 @@ fn cards(ui: &mut Ui, parts: Parts<'_, '_>, ban: &BanView<'_>, state: &mut State
     let mut toggled = None;
     let mut hovered = None;
     let mut rects = vec![Rect::NOTHING; kinds.len()];
-    {
-        {
-            for tier in 1..=3u32 {
-                ui.add_space(ITEM_SPACING_POINTS);
-                ui.label(
-                    RichText::new(fill(&TIER, &[(NUMBER, &tier.to_string())]))
-                        .color(colour(COLOURS.muted_text)),
-                );
-                ui.horizontal_wrapped(|ui| {
-                    for (index, kind) in kinds.iter().enumerate() {
-                        if pack(*kind).tier != tier {
-                            continue;
+    // A line holds as many cards as the block has room for; a tier that has
+    // more goes on in the next line.
+    let width = ui.available_width();
+    let gap = ui.spacing().item_spacing.x;
+    let room = (((width + gap) / (CARD_SIZE.x + gap)).floor() as usize).max(1);
+    for tier in 1..=3u32 {
+        ui.add_space(ITEM_SPACING_POINTS);
+        ui.vertical_centered(|ui| {
+            ui.label(small_muted(fill(&TIER, &[(NUMBER, &tier.to_string())])));
+        });
+        let row: Vec<(usize, UnitKind)> = kinds
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|&(_, kind)| pack(kind).tier == tier)
+            .collect();
+        for line in row.chunks(room) {
+            let cards = line.len() as f32;
+            let taken = CARD_SIZE.x * cards + gap * (cards - 1.0);
+            ui.horizontal(|ui| {
+                ui.add_space(((width - taken) / 2.0).floor().max(0.0));
+                for &(index, kind) in line {
+                    let facts = card_facts(kind, ban, &parts.in_match.state.banned, choosing);
+                    let response = if facts.enabled {
+                        let response = state.cards.item(
+                            ui,
+                            index,
+                            kinds.len(),
+                            GroupAxis::Horizontal,
+                            |ui, sense| card(ui, sense, kind, &facts, parts),
+                        );
+                        if state.focus_card == Some(index) {
+                            response.request_focus();
+                            state.focus_card = None;
                         }
-                        let facts = card_facts(*kind, ban, &parts.in_match.state.banned, choosing);
-                        let response = if facts.enabled {
-                            let response = state.cards.item(
-                                ui,
-                                index,
-                                kinds.len(),
-                                GroupAxis::Horizontal,
-                                |ui, sense| card(ui, sense, *kind, &facts, parts),
-                            );
-                            if state.focus_card == Some(index) {
-                                response.request_focus();
-                                state.focus_card = None;
-                            }
-                            if response.has_focus() {
-                                rows_by_arrows(ui, &response, index, state);
-                            }
-                            response
-                        } else {
-                            let response = card(ui, Sense::hover(), *kind, &facts, parts);
-                            scroll_into_view(&response);
-                            response
-                        };
-                        if response.clicked() {
-                            toggled = Some(*kind);
+                        if response.has_focus() {
+                            rows_by_arrows(ui, &response, index, state);
                         }
-                        if response.hovered() {
-                            hovered = Some(*kind);
-                        }
-                        if let Some(rect) = rects.get_mut(index) {
-                            *rect = response.rect;
-                        }
+                        response
+                    } else {
+                        let response = card(ui, Sense::hover(), kind, &facts, parts);
+                        scroll_into_view(&response);
+                        response
+                    };
+                    if response.clicked() {
+                        toggled = Some(kind);
                     }
-                });
-            }
+                    if response.hovered() {
+                        hovered = Some(kind);
+                    }
+                    if let Some(rect) = rects.get_mut(index) {
+                        *rect = response.rect;
+                    }
+                }
+            });
         }
     }
     state.card_rects = rects;
@@ -660,14 +684,20 @@ fn footer(
     most: &str,
     commands: &mut Vec<Command>,
 ) {
-    ui.horizontal_wrapped(|ui| {
-        ui.add_space(PANEL_MARGIN_POINTS);
-        ui.label(RichText::new(kind_name(kind)).strong());
-        ui.label(detail(kind));
-    });
+    egui::Frame::new()
+        .fill(colour(COLOURS.panel))
+        .corner_radius(CORNER_RADIUS_POINTS)
+        .inner_margin(ITEM_SPACING_POINTS)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(kind_name(kind)).strong());
+                ui.add_space(ITEM_SPACING_POINTS);
+                ui.label(detail(kind));
+            });
+        });
     let choosing = matches!(ban.stage, BanStage::Choosing);
     ui.horizontal(|ui| {
-        ui.add_space(PANEL_MARGIN_POINTS);
         ui.label(fill(
             &YOUR_BANS,
             &[(NUMBER, &ban.picks.len().to_string()), ("M", most)],
@@ -677,14 +707,13 @@ fn footer(
             let limit = fill(&BAN_LIMIT, &[("M", most)]);
             ui.label(RichText::new(limit).color(colour(COLOURS.warning)));
         }
-    });
-    ui.horizontal(|ui| {
-        ui.add_space(PANEL_MARGIN_POINTS);
-        let confirm = ui.add_enabled(choosing, egui::Button::new(text(&CONFIRM)));
-        scroll_into_view(&confirm);
-        if confirm.clicked() {
-            commands.push(Command::ConfirmBans);
-        }
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let confirm = ui.add_enabled(choosing, egui::Button::new(text(&CONFIRM)));
+            scroll_into_view(&confirm);
+            if confirm.clicked() {
+                commands.push(Command::ConfirmBans);
+            }
+        });
     });
     ui.add_space(ITEM_SPACING_POINTS);
 }

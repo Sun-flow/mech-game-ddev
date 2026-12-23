@@ -96,7 +96,7 @@ fn section_10_15_the_details_of_artillery() {
 fn section_10_15_the_summoners_page_shows_its_thralls() {
     let view = menu_view();
     let mut harness = driven_harness(&view, Fixture::default(), show);
-    assert!(!shows(&harness, "Summons a Thrall every 7 s"));
+    assert!(!shows(&harness, "Each Thrall"));
     for _ in 0..UnitKind::COUNT {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     }
@@ -105,7 +105,7 @@ fn section_10_15_the_summoners_page_shows_its_thralls() {
         &harness,
         "Summoner pack · 1 unit · 300 gold · tier 3"
     ));
-    let line = harness.get_by_label("Summons a Thrall every 7 s").rect();
+    let line = harness.get_by_label("Each Thrall").rect();
     // Damage, attacks per second and DPS.
     let dashes: Vec<f32> = harness
         .query_all_by_label("-")

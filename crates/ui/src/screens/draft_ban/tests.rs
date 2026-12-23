@@ -610,3 +610,43 @@ fn ac112_a_click_at_the_alert_s_place_reaches_the_cards() {
     harness.run_ok();
     assert_eq!(commands(&harness), [Command::ToggleBan(kind)]);
 }
+
+/// Section 10.4, "Layout" (A234): the cards of each tier are centred in the
+/// window under the tier's name, a tier that does not fit in one line goes
+/// on in the next, centred too, and Confirm bans is at the right of the
+/// block, whose left holds the count.
+#[test]
+fn section_10_4_the_rows_are_centred_under_their_tiers() {
+    for (width, lines) in [(1280.0, vec![4, 9, 3]), (860.0, vec![4, 6, 3, 3])] {
+        let sample = SampleMatch::new();
+        let view = sample.view(ban(&[], BanStage::Choosing), OnlineView::default());
+        let mut harness = driven_harness(&view, Fixture::default(), show);
+        harness.set_size(egui::vec2(width, 900.0));
+        harness.run_ok();
+        let cards = harness.state().state.state.card_rects.clone();
+        assert_eq!(cards.len(), UnitKind::COUNT);
+        let mut rows: Vec<Vec<egui::Rect>> = Vec::new();
+        for card in cards {
+            assert_eq!(card.size(), CARD_SIZE);
+            match rows.last_mut() {
+                Some(row) if row[0].top() == card.top() => row.push(card),
+                _ => rows.push(vec![card]),
+            }
+        }
+        assert_eq!(rows.iter().map(Vec::len).collect::<Vec<_>>(), lines);
+        for row in &rows {
+            let middle = (row[0].left() + row[row.len() - 1].right()) / 2.0;
+            assert!((middle - width / 2.0).abs() <= 1.0, "{middle} of {width}");
+        }
+        let widest = rows.iter().map(|row| row[row.len() - 1].right());
+        let right = widest.fold(0.0, f32::max);
+        let count = harness.get_by_label("Your bans: 0 / 2").rect();
+        let confirm = harness.get_by_label("Confirm bans").rect();
+        assert!(count.right() < confirm.left(), "{width}");
+        assert!(confirm.right() >= right - 1.0, "{width}");
+        for tier in ["Tier 1", "Tier 2", "Tier 3"] {
+            let name = harness.get_by_label(tier).rect();
+            assert!((name.center().x - width / 2.0).abs() <= 1.0, "{tier}");
+        }
+    }
+}
