@@ -374,9 +374,9 @@ Everything in this section is a rule of that crate, except the BLAKE3 hashing of
   The simulation never sees real time.
 - **R6.5 One order.** "For each unit" always means ascending unit ID; "for each projectile" ascending projectile ID; "for each player" ascending slot; "for each team" ascending team ID.
   Whenever two candidates are equally good ("nearest", "smallest"), the one with the lower ID wins.
-- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID, none for an instant shot); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position); `Shot` (attacker ID, end position); `InterceptionMissed` (interceptor ID, projectile ID, position), for an Interceptor's shot at a rocket that missed (A186).
+- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID, none for an instant shot and for a melee blow); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position); `Shot` (attacker ID, end position); `InterceptionMissed` (interceptor ID, projectile ID, position), for an Interceptor's shot at a rocket that missed (A186).
   Rendering, logging and (later) sound read them.
-  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, a delayed blast going off (R8.8), Flak Burst, Death Throes); `RocketIntercepted` for a rocket shot down and `InterceptionMissed` for a miss, both in R8.7 with the rocket's position; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
+  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` when a Scout dodges (R21.8); `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, a delayed blast going off (R8.8), Flak Burst, Death Throes); `RocketIntercepted` for a rocket shot down and `InterceptionMissed` for a miss, both in R8.7 with the rocket's position; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
   The events of one hit come in the order: the `Hit` (and `Died`) of the unit hit, then `Splash`, then the splash hits in ID order.
   `BarrierHit` is placed at the point of the segment nearest the barrier unit's centre, and `BarrierBroken` follows it, before the `Hit` of a reflected shot.
   Events never feed back into the state and are not part of the digest.
@@ -449,6 +449,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   The Seeder's pick uses a next value whole, not a chance roll: index = (next value) % (the number of units to pick from).
   The fading interception adds the roll of an Interceptor's shot at a rocket (R8.7; A186).
   The techs of section 21 add the rolls of Retribution (R21.5) and of Toxic Skin (R21.9), both in section 8.5; a battle in which nobody owns either draws exactly as before.
+  Elusive adds to the Evasion roll, which becomes the Scout's dodge (R21.8; A216), and draws in one new place: when a melee blow is aimed at a Scout whose owner has it and that has a stack and no shroud.
   All arithmetic below wraps at 64 bits.
 - **R6.23 Seeding.** The generator is seeded from the 64-bit round seed (rule R7.9) with SplitMix64: set z to the seed; four times, do `z += 0x9E3779B97F4A7C15`, then `x = z`, `x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9`, `x = (x ^ (x >> 27)) * 0x94D049BB133111EB`, and output `x ^ (x >> 31)`.
   The four outputs are `s0`, `s1`, `s2`, `s3`.
@@ -458,6 +459,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   Toxin's roll uses n = 8,388,608 (50%) and Incendiary Rounds' n = 5,033,165 (30%: 16,777,216 x 3/10, rounded to the nearest whole number).
   An Interceptor's roll (R8.7) uses, rounded the same way, n = 13,421,773 (80%), 10,066,330 (60%), 6,710,886 (40%) or 3,355,443 (20%).
   Retribution's roll uses n = 5,033,165 (30%) and Toxic Skin's n = 8,388,608 (50%).
+  The Scout's dodge (R21.8) uses, for a chance of p points of 100, n = 16,777,216 x p / 100, rounded the same way: 335,544 (2%) to 2,013,266 (12%) with Elusive alone, 4,194,304 (25%) with Evasion alone, and up to 6,207,570 (37%) with both.
 - **Test vectors** (computed by hand from R6.23 and R6.24, not from game code).
   Seed 1 gives the state `0x910A2DEC89025CC1`, `0xBEEB8DA1658EEC67`, `0xF893A2EEFB32555E`, `0x71C18690EE42C90B`; the first three values are `0xCFC5D07F6F03C29B`, `0xBF424132963FE08D`, `0x19A37D5757AAF520`; their top 24 bits are 13,616,592, 12,534,337 and 1,680,253, so three 25% rolls give fail, fail, succeed.
   Seed 0 gives first value `0x53175D61490B23DF`.
@@ -532,6 +534,8 @@ Dead units stay in the list until the battle ends.
 | 38 | `haste_ticks` | `u16` | Remaining ticks of doubled move speed (R21.6) |
 | 39 | `bulk_used` | `u8` | 1 once Bulk Up has fired for it (R21.10) |
 | 40 | `bulk_ticks` | `u16` | Remaining ticks of being bulked up (R21.10) |
+| 41 | `elusive` | `u8` | Stacks of Elusive, 0 to 6 (R21.7; A216); 0 for a unit that is not a Scout |
+| 42 | `shrouded` | `u8` | 1 while the unit is shrouded, else 0 (R21.7) |
 
 The pending counters of R21.5 are no field of the state: the list is empty at the end of every tick and is in no canonical bytes.
 A unit with `revive_ticks` above 0 is alive with 0 HP or more (R21.6).
@@ -600,7 +604,7 @@ The steps run in this order; the rule for each is in section 8.
 2. **Targets.** Every living unit chooses its target (R8.3).
 3. **Movement.** Every living unit's new position is computed from one snapshot of all positions: its own move, the pushes of separation, then walls and bounds.
    Then the holding counter is updated (R8.4 to R8.6).
-4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn and freeze it (R17.19); then its timers of section 21 count down: intangible, reviving with its HP, haste, Bulk Up with its healing (R21.1, R21.6, R21.10).
+4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn and freeze it (R17.19); then its timers of section 21 count down: intangible, reviving with its HP, haste, Bulk Up with its healing (R21.1, R21.6, R21.10); then Regeneration heals it (R21.11).
 5. **Interception.** Interceptors shoot at rockets, and shoot them down or miss (R8.7).
    Then the pending counters are made (R21.5).
 6. **Attacks.** Units attack: melee damage lands now, ranged attacks create projectiles (R8.11), and a Seeder's launch creates grounds (R17.17).
@@ -1166,7 +1170,7 @@ Geometry follows section 6.2 exactly.
     `revive_ticks` decreases by 1, the unit's HP becomes maximum HP x 3/10 x (60 - `revive_ticks`) / 60 (two R6.10 ratios in that order), and when it has reached 0 `haste_ticks` becomes 180 (R21.6);
     `haste_ticks` decreases by 1, but not in the tick that set it;
     `bulk_ticks` decreases by 1, and when it is then a multiple of 15, 0 included, the unit's HP rises by 10, up to maximum HP (R21.10).
-    Package 74's Regeneration follows them (R21.11).
+    **Regeneration (A216).** Then, for the same unit if it is still alive, Regeneration heals it (R21.11).
   - Step 6 of the tick: first make the list of attackers: every living unit u, in ID order, with `cooldown <= 0`, a living target t, distance d to t with minimum range <= d <= attack range (R6.12), and line of sight to t (R8.13), both taken from the positions after this tick's movement; an Interceptor that shot at a rocket in step 5 of this tick, whether it shot it down or missed (R8.7), is not in the list.
     A frozen unit (R17.20) is not in the list, and a Seeder is in it by the test of R17.17, not by this one.
     A reviving unit (R21.6) is frozen, and a unit whose target is intangible (R21.1) has no living target for this test.
@@ -1175,11 +1179,13 @@ Geometry follows section 6.2 exactly.
     A wall can still stop a shot whose target moved behind it after it was fired (R8.8).
     Then, for each attacker in that order, even if it has died since the list was made; but a Berserker that has fallen since (R21.6) makes no attack, and its cooldown is not spent:
     1. `cooldown = cooldown + interval`. (The cooldown was between -1 and 0, so the fraction of a tick carries over and the long-run rate is exact.)
+       A Scout whose owner has Elusive gains a stack or its shroud (R21.7).
     2. The damage x = u's damage stat.
        Overwhelm (Chaff whose owner has it): x increases by 3 for each other living Chaff of the same owner within 50 of u, counting at most 6 (A167).
        Bulk Up (u's `bulk_ticks` is above 0, R21.10): x increases by 30, before Charge doubles it.
        Charge (Bruiser whose owner has it, `charge_used` = 0, and u is at least 100 from its `start_pos`): x = x x 2 and `charge_used` becomes 1.
-    3. **Melee:** let h be u's HP before this attack. t takes x from u (R8.12).
+    3. **Melee:** if t is a Scout whose owner has Elusive, it may dodge the blow (R21.8); on a dodge nothing more happens.
+       Otherwise let h be u's HP before this attack. t takes x from u (R8.12).
        If u's splash radius is above 0: every living enemy of u other than t that is within the splash radius of t's position takes x x 7/10 (R6.10) from u, in ID order; with Cleave these splash hits ignore armour (the hit on t never does), and otherwise armour applies to that amount (A145, Q353).
        So a Bruiser's swing of 160 removes 160 from the Chaff it is aimed at and 112 from each Chaff around it.
        Lifesteal (Berserker whose owner has it, and u is still alive): u's HP increases by (the total `removed` of this attack) x 3/10 x (maximum HP - h) / maximum HP, computed as two R6.10 ratios in that order on raw HP values, up to maximum HP.
@@ -1189,7 +1195,7 @@ Geometry follows section 6.2 exactly.
        If t died earlier in this step, nothing more happens (the cooldown is spent).
        Otherwise let S be the segment from u's position to t's position:
        1. **Barrier.** If S touches the barrier disc (R8.8) of any enemy unit of u that has a barrier, t's own included, the barrier whose unit is nearest to u (lower ID on a tie) absorbs x as R8.9 says, Reflective Barrier included, and nothing more happens.
-       2. **Evasion.** Otherwise, if t is a Scout whose owner has Evasion, make the 25% roll of R8.8; on success nothing more happens.
+       2. **Dodge.** Otherwise, if t is a Scout, it may dodge the shot (R21.8); on a dodge nothing more happens.
        3. **Hit.** Otherwise t takes x from u (R8.12), ignoring armour if u's owner has Armour Pierce for u's kind.
        Units between u and t are not touched, and no wall test is made: the attack already needed line of sight to t.
        The `Shot` event (R6.6) ends at t's position, or at the centre of the barrier unit that absorbed it.
@@ -1206,9 +1212,23 @@ Geometry follows section 6.2 exactly.
   A canister is created for that unit (R17.18).
   With Twin Launch, if C holds another unit, a second is picked the same way from C without the first, and a second canister is created for it.
   A Seeder's attack damages nothing, so sub-steps 2 to 4 of R8.11 do not apply to it.
-  This is the second use of the generator after the Evasion roll (R6.22), and the status rolls of R8.8 are the third.
+  This is the second use of the generator after the Scout's dodge (R6.22), and the status rolls of R8.8 are the third.
   C is made when the list of attackers is made, with the rest of that list, so a unit of C that has died earlier in the step can still be picked, and its canister lands where it lies, as a projectile is still created for a target that has died (sub-step 4).
   An `Attacked` event (R6.6) is emitted for each canister, with the unit picked as its target.
+- **R21.7 Elusive's stacks (A216; treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% increased dodge chance. at 7 stacks, become *shrouded*", "cannot gain elusive while shrouded").** Each unit has `elusive` and `shrouded` (`u8` each), 0 at the start of a battle.
+  When a Scout whose owner has Elusive makes an attack (sub-step 1 of R8.11) and `shrouded` is 0, `elusive` rises by 1; when it reaches 7, `shrouded` becomes 1 and `elusive` 0.
+- **R21.8 The Scout's dodge (A216; treemom: "when shrouded, gain 100% chance to dodge the next hit recieved").** It is asked for a Scout t when a projectile would hit it directly (R8.8), when an instant shot would hit it, and, only if t's owner has Elusive, when a melee blow is aimed at it (sub-step 3, before the damage).
+  If `shrouded` is 1: t dodges, without a roll, and `shrouded` becomes 0.
+  Otherwise let p = 25 if t's owner has Evasion and the hit is a shot, plus 2 x `elusive` if t's owner has Elusive.
+  If p is 0 there is no roll and no dodge; otherwise make a roll of n in 16,777,216 (R6.25), n being 16,777,216 x p / 100 rounded to the nearest whole number, and on success t dodges.
+  A dodge produces `Dodged` (R6.6) and is not a hit: a dodged projectile does what R8.8 says of a dodge, and a dodged instant shot or blow does nothing more, no splash and no Lifesteal, its cooldown spent.
+  Splash, bursts, damage over time and grounds are never dodged.
+  So a Scout with Elusive alone dodges 2% to 12% between its attacks, one with Evasion too 27% to 37% of shots, and at 1.5 attacks per second it is shrouded every 4.7 seconds of firing.
+  A dodged blow lands no splash on the units beside the Scout either, a blow can be dodged by Elusive though Evasion's own 25% stays for shots, the chances add, and the stacks start again from 0 when the shroud forms (Q458).
+- **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100 (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
+  It heals at all times, in a fight and while frozen too.
+  So a Sentinel regains 88 HP a second and a Bruiser 60, and it cancels two stacks of poison.
+  The 4% is treemom's number, kept in her answer to Q461.
 - **R8.7 Interception** (step 5; A186, Q407).
   For each living Interceptor i in ID order with `cooldown <= 0` that is not frozen (R17.20): find the nearest rocket of another team whose `missed` is 0, whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
   If there is one, i shoots at it: `i.cooldown = i.cooldown + interval`, and i is marked as having intercepted this tick (a note that lives only until the end of step 6 and is not part of the state), whether the shot succeeds or misses.
@@ -1244,14 +1264,14 @@ Geometry follows section 6.2 exactly.
     3. **Units.** Otherwise collect every living enemy unit that is not intangible (R21.1), is not in `tested` and whose hit disc (centre: the unit; radius: its radius + 3) the segment touches.
        Handle them in ascending order of their key (below; the unit the segment reaches first comes first), lower ID first on a tie, stopping when the projectile is removed:
        - Add the unit to `tested`.
-       - Evasion (the unit is a Scout whose owner has it): make a 25% roll (R6.25).
-         On success nothing more happens for this unit.
+       - Dodge: if the unit is a Scout, it may dodge the projectile (R21.8: Evasion's 25%, Elusive's stacks and its shroud).
+         On a dodge nothing more happens for this unit.
        - Otherwise it is a hit.
          Let c be the point of the segment nearest to the unit's centre.
          The unit takes `damage` from the attacker, ignoring armour if `armour_pierce`.
          If `slows`, its `slow_ticks` becomes 60 (even if armour brought the damage down to 1; not if it died, and not if the hit made it intangible, R21.1).
          **Poison and Burn (A152, Q350, Q356).** Then, only if the unit hit is still alive and not intangible: if `poisons`, make a roll of 8,388,608 in 16,777,216 (R6.25), and on success its `poison_stacks` becomes min(5, stacks + 1), its `poison_ticks` 120 and its `poison_by` the attacker's ID; then, if `burns`, make a roll of 5,033,165 in 16,777,216, and on success its `burn_ticks` becomes 90 and its `burn_by` the attacker's ID.
-         The rolls are made in that order, after the Evasion roll where there was one, and for each unit a passing shot hits; a unit that dodged, or that the hit killed, felled (R21.6) or made intangible (R21.4), gets no roll.
+         The rolls are made in that order, after the roll of the dodge where there was one, and for each unit a passing shot hits; a unit that dodged, or that the hit killed, felled (R21.6) or made intangible (R21.4), gets no roll.
          Then Toxic Skin's roll, if the unit hit is a Bruiser whose owner has it (R21.9 in section 8.5).
          If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order; splash applies neither poison nor burn and makes no roll.
          The unit that was hit is damaged once, not again by the splash.
@@ -1261,7 +1281,7 @@ Geometry follows section 6.2 exactly.
        - **Intangible units (R21.1).** No splash, burst, delayed blast, Flak Burst (R8.7), melee splash (R8.11) or Death Throes (R8.10) reaches an intangible unit: "every living enemy within" a radius leaves it out, in every rule.
     4. **Move on.** If it still exists: `pos` = b and `travel_left` decreases by m.
        If `travel_left` is now 0 or less, its flight is over.
-       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll, no poison and no burn.
+       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no dodge (R21.8), no poison and no burn.
        Then the projectile is removed.
        A shot without splash that hits nothing does nothing.
        A projectile stopped by a wall (1) or absorbed by a barrier (2) does not burst.
@@ -2996,7 +3016,7 @@ Every other tech has one level.
 | 13 | `fortify` | Fortify | stat | Dragoon | Maximum HP +250 and armour +15. |
 | 14 | `fortress_mode` | Fortress Mode | stat | Shield | Barrier HP +1,500; move speed becomes 0. |
 | 15 | `pierce` | Pierce | behaviour | Ranger | Each shot can pass through two more units (R8.8). |
-| 16 | `evasion` | Evasion | behaviour | Scout | 25% chance to dodge each projectile that would hit it directly (R8.8). |
+| 16 | `evasion` | Evasion | behaviour | Scout | 25% chance to dodge each projectile that would hit it directly (R21.8). |
 | 17 | `cleave` | Cleave | behaviour | Bruiser | Its splash damage ignores armour (the main target still uses armour). |
 | 18 | `slow_shells` | Slow Shells | behaviour | Artillery, Echo | Every unit its shell hits, directly or by splash, is slowed for 60 ticks (R8.5). |
 | 19 | `overwhelm` | Overwhelm | behaviour | Chaff | Damage +3 for each other living Chaff of the same owner within 50, counting at most 6. |
@@ -3087,7 +3107,8 @@ Every number below lives once and is read from there by rules and interface alik
 | Lifesteal | 3/10 of HP removed x missing-HP fraction | R8.11 |
 | Berserker rage | rate x (1 + 3/2 x missing-HP fraction) | R8.11 |
 | Unstoppable | below half HP: no slow, speed x 6/5 | R8.4 |
-| Evasion | 4,194,304 in 16,777,216 (25%) | R8.8 |
+| Evasion | 25 points of chance in 100, for a shot; rolled as 4,194,304 in 16,777,216 | R21.8 |
+| Elusive | 2 points of chance in 100 per stack, for a shot or a melee blow; shrouded at 7 stacks; the roll is of the points of both techs together | R21.7, R21.8 (A216) |
 | Reflective Barrier | 3/20 of the projectile's damage | R8.9 |
 | Interception | 100 points of chance in 100, less 20 for each rocket the Interceptor has shot down in this battle, never under 20; rolled as 13,421,773 (80%), 10,066,330 (60%), 6,710,886 (40%) or 3,355,443 (20%) in 16,777,216, with no roll at 100 | R8.7 (A186) |
 | Aftershock | a delayed blast 30 ticks after the pulse's splash, with 1/2 of the pulse's damage | R8.8 (A148) |
@@ -3095,6 +3116,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
 | Incendiary Rounds | 5,033,165 in 16,777,216 (30%) for each hit | R8.8 (A152) |
 | Burn | 90 ticks from the newest; each 15 ticks, 10, ignoring armour | R8.11 (A152) |
+| Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP | R21.11 (A216) |
 | Ground | lies 60 ticks; a unit standing on it has `slow_ticks` of at least 2 | R17.18, R17.19 (A159) |
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
 | Burning ground | each 15 ticks of standing on it, 20, ignoring armour | R17.19 (A159) |
@@ -6458,6 +6480,8 @@ Package 73's own readings, for treemom to confirm, are in `context/open-question
 
 ### 21.3 The Scout: Elusive
 
+**Moved by package 74.** R21.7 and R21.8 now live in section 8.5, the dodge's places in R8.8 and R8.11, its rolls in section 6.4, the unit's two fields in section 6.5 and the numbers in section 12.4; where this section and those differ, they hold.
+
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 44 | `elusive` | Elusive | behaviour | Scout | Each attack gives a stack: +2% chance to dodge a shot or a blow aimed at it. At 7 stacks it is shrouded: it dodges the next one for certain, and the stacks start again. |
@@ -6492,6 +6516,8 @@ treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% incre
   As she answered (Q460): resistance applies after armour; the 30 is doubled by Charge.
 
 ### 21.5 Regeneration
+
+**Moved by package 74.** R21.11 now lives in section 8.5, its place in the tick in section 6.6 and R8.11, and its number in section 12.4; where this section and those differ, they hold.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |

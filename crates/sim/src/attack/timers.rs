@@ -2,6 +2,7 @@
 //! stands on, and the timers of section 21 (SPECS.md rules R8.11, R17.19,
 //! R21.1, R21.6 and R21.10).
 
+use super::regeneration::regenerate;
 use super::{Blow, deal_damage};
 use crate::data::rule_constants;
 use crate::ground::{mark_units_on_grounds, stand_on_grounds};
@@ -11,8 +12,8 @@ use crate::state::{BattleState, TickFrame, Unit};
 /// Step 4, timers: every living unit's cooldown and Expendable timer count
 /// down, then its poison and its burn count down and do their damage, unit
 /// after unit in ID order (R8.11); then, for the same unit if it is still
-/// alive, the grounds it stands on act on it (R17.19), and then its timers
-/// of section 21 count down (R8.11).
+/// alive, the grounds it stands on act on it (R17.19), then its timers of
+/// section 21 count down (R8.11), and last Regeneration heals it (R21.11).
 pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) {
     mark_units_on_grounds(state, frame);
     // No unit is added in step 4, so the places stay as they are.
@@ -38,6 +39,7 @@ pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) 
         }
         stand_on_grounds(state, frame, index);
         count_down_tech_timers(state, index, before);
+        regenerate(state, index);
     }
 }
 
