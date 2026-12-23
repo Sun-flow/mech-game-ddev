@@ -1508,13 +1508,14 @@ Geometry follows section 6.2 exactly.
 
 - **R8.10 Kill effects** (step 8).
   Go through this tick's death list in order; effects that kill append to the same list, and the loop continues until the list is exhausted.
-  A fall under Undying (R21.6 in section 8.5) is in the list and is handled as a death for every effect below, though v is alive: its Death Throes fires at its position unless Death Throes felled it, a Chaff with Scavenge that felled it leaves Chaff, a copied Berserker's explodes and heals (effects 6 and 7), and it gives essence and can be copied (effect 8) while it revives itself.
+  A fall under Undying (R21.6 in section 8.5) is in the list and is handled as a death for every effect below, though v is alive: its Death Throes fires at its position, a Chaff with Scavenge that felled it leaves Chaff, a copied Berserker's explodes and heals (effects 6 and 7), and it gives essence and can be copied (effect 8) while it revives itself.
   Each entry of the list keeps v's maximum HP as it was when R8.12 killed or felled it, with the count of Soul Link (R21.19) before v left it; effects 4 and 7 read it (P77.4).
   When v later dies, the effects happen a second time.
   For each death (victim v, killer k):
-  1. **Death Throes** (v is a Berserker whose owner has it, and v was not itself killed by Death Throes): every living enemy of v within 60 of v's position takes 250 from v, armour applying, in ID order.
+  1. **Death Throes** (v is a Berserker whose owner has it, whatever killed it, another Berserker's Death Throes included; A242): every living enemy of v within 60 of v's position takes 250 from v, armour applying, in ID order.
+     So explosions can follow one another in one step 8, from one side to the other, since each hurts enemies only; the chain ends, as a unit falls at most once and dies once.
   2. **Expendable** (v is a Chaff whose owner has it): every living Chaff of the same owner within 40 of v's position gets `expendable_stacks` = min(3, stacks + 1) and `expendable_ticks` = 90.
-  3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k, and v was not killed by Death Throes): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2), and 1 for a Thrall (R21.13).
+  3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2), and 1 for a Thrall (R21.13).
      The i-th appears at v's position plus the i-th offset for n in section 12.7, then moved as steps 4 to 6 of R8.4 move a new position: out of a blocked cell, clear of every wall by a Chaff's radius, and inside the bounds.
      Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, the poison, burn and ground fields, and `shield_hp`: a shield is given when a battle is created, P67.4, and in a battle to a copy only, R21.16).
      They are inserted so the unit list stays in ID order, and act from the next tick.
@@ -6895,7 +6896,7 @@ Package 75's own readings, for treemom to confirm, are in `context/open-question
   In step 4, for a reviving unit: `revive_ticks` falls by 1 and its HP becomes maximum HP x 3/10 x (60 - `revive_ticks`) / 60 (two R6.10 ratios in that order), so it rises in a straight line and is exactly 3/10 of maximum HP when `revive_ticks` reaches 0; at that moment `haste_ticks` becomes 180.
   `haste_ticks` falls by 1 in step 4, from the tick after the one that set it, so the unit moves at the doubled speed in 180 ticks; while it is above 0 its move speed is doubled, before a slow halves it (R8.5) and on top of Unstoppable.
   The second time its HP reaches 0 it dies as any unit does: the kill effects happen a second time, the killer has a second kill, and R17.8 gives the experience, once.
-  A fall caused by Death Throes does not fire v's own Death Throes, as R8.10 has it for a death.
+  A fall caused by Death Throes fires v's own Death Throes, as R8.10 has it for a death (A242).
   A Berserker that has not used Final Stand when it revives uses it the next time damage reaches it, since its HP is then at or below 3/10 (R21.3).
   A team whose only living units are reviving has not lost (R8.15).
   Ours, and small: the killer's `kills` counts the fall as well as the death, being a kill effect; poison and burn are cleared, or a poisoned Berserker would die again the moment it returns; a slow still halves the doubled speed.
