@@ -61,8 +61,8 @@ fn ac139_the_summoners_row_is_that_of_section_12_1() {
 #[test]
 fn ac139_the_thralls_row_is_that_of_section_12_1() {
     let row = unit_stats(UnitKind::Thrall);
-    assert_eq!(row.hp, whole(600));
-    assert_eq!(row.damage, whole(150));
+    assert_eq!(row.hp, whole(400));
+    assert_eq!(row.damage, whole(120));
     assert_eq!(row.range, whole(30));
     assert_eq!(row.min_range, whole(0));
     assert_eq!(row.attacks_per_second, Fx::from_decimal(10, 10));
@@ -83,7 +83,7 @@ fn the_thralls_derived_values_are_those_of_section_12_13() {
     assert_eq!(row.attacks_per_second.raw(), 65_536);
     assert_eq!((Fx::from_int(30) / row.attacks_per_second).raw(), 1_966_080);
     assert_eq!(row.move_speed.div_int(30).raw(), 283_989);
-    assert_eq!(row.damage * row.attacks_per_second, whole(150));
+    assert_eq!(row.damage * row.attacks_per_second, whole(120));
     assert_eq!(unit_value_of(UnitKind::Thrall), 15);
 }
 

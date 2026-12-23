@@ -288,8 +288,8 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         barrier_hp: whole(0),
     }, // Summoner
     UnitStats {
-        hp: whole(600),
-        damage: whole(150),
+        hp: whole(400),
+        damage: whole(120),
         range: whole(30),
         min_range: whole(0),
         attacks_per_second: Fx::from_decimal(1, 1),
@@ -351,7 +351,7 @@ mod tests {
             row(UnitKind::Echo, 1800, 280, 200, 0, (1, 1), Some(Pulse), 250, 75, 12, 0, 25, 0, 0),
             row(UnitKind::Seeder, 900, 0, 220, 0, (1, 4), Some(Canister), 250, 70, 12, 0, 40, 0, 0),
             row(UnitKind::Summoner, 1200, 0, 200, 0, (0, 1), Some(Summon), 0, 60, 15, 0, 0, 0, 0),
-            row(UnitKind::Thrall, 600, 150, 30, 0, (1, 1), None, 0, 130, 6, 0, 0, 0, 0),
+            row(UnitKind::Thrall, 400, 120, 30, 0, (1, 1), None, 0, 130, 6, 0, 0, 0, 0),
         ]
     }
 

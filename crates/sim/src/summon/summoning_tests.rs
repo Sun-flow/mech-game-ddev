@@ -177,7 +177,8 @@ fn r21_14_a_battle_of_2700_ticks_is_thirteen_groups_a_summoner() {
     assert_eq!(seen.len(), 52);
     assert_eq!(seen[48].0, 12 * 210);
     assert_eq!(seen[51].0, 12 * 210);
-    assert_eq!(of(&state, SUMMONER).summoned, 52);
+    // 52 = 2 x 20 + 12: the count has gone round twice (A241).
+    assert_eq!(of(&state, SUMMONER).summoned, 12);
     let thralls = state.units.iter().filter(|u| u.kind == UnitKind::Thrall);
     assert_eq!(thralls.count(), 52);
     assert!(state.units.is_sorted_by_key(|unit| unit.id));
@@ -186,7 +187,7 @@ fn r21_14_a_battle_of_2700_ticks_is_thirteen_groups_a_summoner() {
 /// R21.14: the four of a group come one after another: each with the next
 /// spawn ID and the next offset, and under Soul Link each at full HP at the
 /// count that includes it, the earlier ones rising with it (R21.19): all
-/// four end at 600 x 23/20 = 690.
+/// four end at 400 x 23/20 = 460.
 #[test]
 fn r21_14_the_four_of_a_group_come_one_after_another() {
     let mut state = lone_summoner();
@@ -205,7 +206,7 @@ fn r21_14_the_four_of_a_group_come_one_after_another() {
     assert_eq!(events, expected);
     assert_eq!(state.spawns[0], 4);
     for n in 0..4 {
-        assert_eq!(of(&state, SPAWN_1 + n).hp, whole(690), "Thrall {n}");
+        assert_eq!(of(&state, SPAWN_1 + n).hp, whole(460), "Thrall {n}");
     }
     assert_eq!(of(&state, SUMMONER).summoned, 4);
     assert_eq!(of(&state, SUMMONER).summon_ticks, 210);
@@ -247,7 +248,7 @@ fn ac140_a_thrall_has_its_summoners_pack_and_level_and_zero_elsewhere() {
                 team: TeamId(0),
                 pack_id: PackId(PACK),
                 level,
-                hp: whole(600 * i32::from(level)),
+                hp: whole(400 * i32::from(level)),
                 ..unit(id, UnitKind::Thrall, pos)
             };
             assert_eq!(of(&state, id), expected);
@@ -277,8 +278,8 @@ fn r21_13_a_thrall_has_full_hp_with_its_owners_techs_for_the_summoner() {
     about_to_summon(&mut state, 0);
     summon(&mut state);
     let thrall = of(&state, SPAWN_1);
-    // 600 x 6/5, and the Armour tech's 30.
-    assert_eq!(thrall.hp, whole(720));
+    // 400 x 6/5, and the Armour tech's 30.
+    assert_eq!(thrall.hp, whole(480));
     assert_eq!(state.stats_of(&thrall).armour, whole(30));
 }
 

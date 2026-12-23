@@ -291,11 +291,11 @@ fn r21_16_a_copy_of_a_spent_unit_is_unspent() {
 
 /// R21.16 and R21.19: a copy counts for Soul Link and has it: beside three
 /// Thralls a copied Striker (600 HP) has 23/20, 690, and appears with them;
-/// each Thrall rises from 22/20 to 23/20 of its 600.
+/// each Thrall rises from 22/20 to 23/20 of its 400.
 #[test]
 fn r21_16_a_copy_appears_with_the_hp_of_its_link() {
     let thralls = (0..3).map(|n| Unit {
-        hp: whole(660),
+        hp: whole(440),
         ..unit(
             SPAWN_1 + n,
             UnitKind::Thrall,
@@ -316,7 +316,7 @@ fn r21_16_a_copy_appears_with_the_hp_of_its_link() {
     assert_eq!(copy.shield_hp, whole(69));
     assert_eq!(state.spawns[0], 4);
     for n in 0..3 {
-        assert_eq!(of(&state, SPAWN_1 + n).hp, whole(690));
+        assert_eq!(of(&state, SPAWN_1 + n).hp, whole(460));
         assert_eq!(of(&state, SPAWN_1 + n).shield_hp, Fx::ZERO);
     }
 }

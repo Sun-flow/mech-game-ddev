@@ -3674,16 +3674,16 @@ fn r21_13_the_summoners_box_shows_its_thralls() {
         line.map(|line| line.value.clone()).expect("the stat")
     };
     let plain = info_box::thrall_box_stats(&state(&[]), UnitKind::Summoner, 1).expect("a card");
-    assert_eq!(value(&plain, "HP"), "300");
-    assert_eq!(value(&plain, "Damage"), "45");
+    assert_eq!(value(&plain, "HP"), "400");
+    assert_eq!(value(&plain, "Damage"), "120");
     let grown = info_box::thrall_box_stats(
         &state(&[Tech::HardenedFrame, Tech::RangedSpawns]),
         UnitKind::Summoner,
         2,
     )
     .expect("a card");
-    // 300 x 2 x 6/5, and the range of Ranged Spawns.
-    assert_eq!(value(&grown, "HP"), "720");
+    // 400 x 2 x 6/5, and the range of Ranged Spawns.
+    assert_eq!(value(&grown, "HP"), "960");
     assert_eq!(value(&grown, "Range"), "140");
     assert!(info_box::thrall_box_stats(&state(&[]), UnitKind::Seeder, 1).is_none());
 
@@ -3696,7 +3696,7 @@ fn r21_13_the_summoners_box_shows_its_thralls() {
     hover(&mut harness, line.center());
     let card = harness.get_by_label("Thrall").rect();
     assert!(card.right() < line.left(), "beside the box: {card:?}");
-    for value in ["45", "1.0", "45.0", "300", "130", "30"] {
+    for value in ["120", "1.0", "120.0", "400", "130", "30"] {
         assert!(harness.query_all_by_label(value).count() >= 1, "{value}");
     }
 
@@ -3730,7 +3730,7 @@ fn r21_13_the_shops_stat_block_of_the_summoner() {
     let summons = painted.iter().filter(|text| text.words.contains("ummons"));
     assert_eq!(summons.count(), 1, "{painted:?}");
     assert!(last("1,200").bottom() <= line.top());
-    for value in ["45", "1.0", "45.0", "300", "130", "30"] {
+    for value in ["120", "1.0", "120.0", "400", "130", "30"] {
         assert!(last(value).top() >= line.bottom() - 1.0, "{value}");
     }
     let dashes = painted.iter().filter(|text| text.words == "-").count();
