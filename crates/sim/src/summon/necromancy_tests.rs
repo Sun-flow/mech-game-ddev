@@ -1,6 +1,6 @@
 //! AC141, Necromancy (SPECS.md rule R21.16): the soul essence of the deaths
-//! near a Summoner, the copy at 15, what a copy is, who makes it, and that
-//! one step 8 always ends (P77.1).
+//! near a Summoner, the copy at 15, what a copy is, who makes it, and that a
+//! raised unit rises only once (A232).
 
 use super::necromancy::Necromancers;
 use crate::attack::{Blow, deal_damage};
@@ -92,24 +92,38 @@ fn ac141_a_death_within_200_gives_one_essence_and_one_at_201_none() {
     }
 }
 
-/// AC141: an ally's death counts, and so does that of the Summoner's own
-/// Thrall and of a copy.
+/// AC141 and A232: an ally's death counts, and so does that of the
+/// Summoner's own Thrall, but not a copy's, whoever's it is: that gives no
+/// essence, and at 15 it leaves no copy.
 #[test]
-fn ac141_an_allys_death_and_its_own_spawns_count_too() {
+fn ac141_an_allys_and_a_thralls_death_count_and_a_copys_does_not() {
     let near = point(520, 500);
     let foe = || unit(FOE, UnitKind::Striker, point(900, 900));
     let spawned = |kind, copied| Unit {
         copied,
         ..unit(SPAWN_1, kind, near)
     };
-    for (id, dead) in [
-        (ALLY, unit(ALLY, UnitKind::Ranger, near)),
-        (SPAWN_1, spawned(UnitKind::Thrall, false)),
-        (SPAWN_1, spawned(UnitKind::Bruiser, true)),
+    let their_copy = Unit {
+        copied: true,
+        ..unit(FOE_SPAWN_1, UnitKind::Bruiser, near)
+    };
+    for (id, dead, counts) in [
+        (ALLY, unit(ALLY, UnitKind::Ranger, near), true),
+        (SPAWN_1, spawned(UnitKind::Thrall, false), true),
+        (SPAWN_1, spawned(UnitKind::Thrall, true), false),
+        (SPAWN_1, spawned(UnitKind::Bruiser, true), false),
+        (FOE_SPAWN_1, their_copy, false),
     ] {
-        let mut state = scene(3, &[Tech::Necromancy], vec![dead, foe()]);
-        kill_all(&mut state, &[id]);
-        assert_eq!(essence_of(&state, SUMMONER), 4);
+        for (essence, after) in [(3, 4), (15, 0)] {
+            let others = vec![dead.clone(), foe()];
+            let mut state = scene(essence, &[Tech::Necromancy], others);
+            state.spawn_count = [1, 1, 0, 0, 0, 0, 0, 0];
+            kill_all(&mut state, &[id]);
+            let expected = if counts { after } else { essence };
+            assert_eq!(essence_of(&state, SUMMONER), expected, "{id:#x}");
+            let raised = state.unit(UnitId(SPAWN_1 + 1)).is_some();
+            assert_eq!(raised, counts && essence == 15);
+        }
     }
 }
 
@@ -435,29 +449,25 @@ fn r21_16_two_players_each_make_a_copy_of_the_same_death() {
     }
 }
 
-/// P77.1: a Summoner makes at most one copy in a tick: with 32 deaths around
-/// it, from 15, it copies the first, fills up with the next 15 and keeps its
-/// 15 for the last 16; it copies again in the next tick.
+/// R21.16: a Summoner copies every sixteenth death, also within one tick:
+/// from 15, of 33 deaths around it the first, the 17th and the 33rd.
 #[test]
-fn p77_1_a_summoner_makes_one_copy_in_a_tick() {
+fn r21_16_of_33_deaths_in_a_tick_three_are_copied() {
     let foes = (1..=33).map(|n| unit(SLOT_1 | n, UnitKind::Chaff, point(520, 500)));
     let mut state = scene(15, &[Tech::Necromancy], foes.collect());
-    let first: Vec<u32> = (1..=32).map(|n| SLOT_1 | n).collect();
-    kill_all(&mut state, &first);
-    assert_eq!(copies(&state).len(), 1);
-    assert_eq!(essence_of(&state, SUMMONER), 15);
-
-    kill_all(&mut state, &[SLOT_1 | 33]);
-    assert_eq!(copies(&state).len(), 2);
+    let victims: Vec<u32> = (1..=33).map(|n| SLOT_1 | n).collect();
+    kill_all(&mut state, &victims);
+    assert_eq!(copies(&state).len(), 3);
     assert_eq!(essence_of(&state, SUMMONER), 0);
 }
 
-/// P77.1: the case the rule is for. Twenty Summoners a side, all at 15 and
-/// all within reach of each other, with Acidic Retort on both sides and
-/// Thralls of 1 HP between them: every death leaves a copy that the next
-/// explosions hurt. The step ends, with at most one copy a Summoner.
+/// A232: twenty Summoners a side, all at 15 and all within reach of each
+/// other, with Acidic Retort on both sides and Thralls of 1 HP between them:
+/// every copy is hurt by the next explosions and leaves none itself, so the
+/// step ends, with at most one copy a player for each unit that died and was
+/// no copy.
 #[test]
-fn p77_1_a_step_full_of_summoners_copies_and_explosions_ends() {
+fn a232_a_step_full_of_summoners_copies_and_explosions_ends() {
     let mut units = Vec::new();
     for side in [0, SLOT_1] {
         for n in 1..=20 {
@@ -479,10 +489,13 @@ fn p77_1_a_step_full_of_summoners_copies_and_explosions_ends() {
         give_techs(&mut state, slot, UnitKind::Summoner, &techs);
     }
     kill_all(&mut state, &[SPAWN_1]);
+    let first_deaths = state.units.iter().filter(|u| !u.alive && !u.copied);
+    let first_deaths = first_deaths.count();
+    assert!(first_deaths > 1);
     for slot in [0, 1] {
         let made = copies(&state);
-        let made = made.iter().filter(|copy| copy.owner == Slot(slot));
-        assert!((1..=20).contains(&made.count()), "player {slot}");
+        let made = made.iter().filter(|copy| copy.owner == Slot(slot)).count();
+        assert!((1..=first_deaths).contains(&made), "player {slot}: {made}");
     }
 }
 
@@ -533,27 +546,23 @@ fn ac141_a_copied_summoner_summons_210_ticks_later() {
 }
 
 /// R21.16: a copied Summoner gathers essence from the next death on, also in
-/// the tick it appeared in, but makes no copy in it (P77.1).
+/// the tick it appeared in, and copies at 15 as any other: of the 17 Chaff
+/// that die after it, the first 15 fill both Summoners, the one of the lower
+/// ID copies the 16th and the copied one the 17th.
 #[test]
-fn p77_1_a_copied_summoner_gathers_at_once_and_copies_from_the_next_tick() {
+fn r21_16_a_copied_summoner_gathers_and_copies_at_once() {
     let mut others = vec![summoner(FOE, point(520, 500), 0)];
-    others.extend((2..=19).map(|n| unit(SLOT_1 | n, UnitKind::Chaff, point(520, 500))));
+    others.extend((2..=18).map(|n| unit(SLOT_1 | n, UnitKind::Chaff, point(520, 500))));
     let mut state = scene(15, &[Tech::Necromancy], others);
-    // The Summoner of player 1, then 17 Chaff.
     let victims: Vec<u32> = (1..=18).map(|n| SLOT_1 | n).collect();
     kill_all(&mut state, &victims);
-    let made = copies(&state);
-    assert_eq!(made.len(), 1);
-    assert_eq!(made[0].kind, UnitKind::Summoner);
-    assert_eq!(made[0].essence, 15);
-    assert_eq!(essence_of(&state, SUMMONER), 15);
-
-    // In the next tick each may copy; the lower ID is the one that was
-    // placed, and it does.
-    kill_all(&mut state, &[SLOT_1 | 19]);
-    assert_eq!(copies(&state).len(), 2);
-    assert_eq!(essence_of(&state, SUMMONER), 0);
-    assert_eq!(essence_of(&state, SPAWN_1), 15);
+    let kinds: Vec<_> = copies(&state).iter().map(|copy| copy.kind).collect();
+    assert_eq!(
+        kinds,
+        [UnitKind::Summoner, UnitKind::Chaff, UnitKind::Chaff]
+    );
+    assert_eq!(essence_of(&state, SUMMONER), 1);
+    assert_eq!(essence_of(&state, SPAWN_1), 0);
 }
 
 // ---- A fall under Undying ----
@@ -582,6 +591,23 @@ fn r21_16_a_fall_under_undying_gives_essence_and_is_copied() {
             assert!(!copy.undying_used && !copy.is_reviving());
         }
     }
+}
+
+/// A232: the fall of a copy gives nothing either.
+#[test]
+fn a232_the_fall_of_a_copied_berserker_gives_no_essence() {
+    let foe = Unit {
+        copied: true,
+        ..unit(FOE_SPAWN_1, UnitKind::Berserker, point(560, 500))
+    };
+    let mut state = scene(4, &[Tech::Necromancy], vec![foe]);
+    give_techs(&mut state, 1, UnitKind::Berserker, &[Tech::Undying]);
+    let mut frame = frame_of(&state);
+    let blow = Blow::new(UnitId(FOE_SPAWN_1), UnitId(SUMMONER), whole(9_000), true);
+    deal_damage(&mut state, &mut frame, blow);
+    assert!(frame.deaths[0].fall);
+    process_kill_effects(&mut state, &mut frame);
+    assert_eq!(essence_of(&state, SUMMONER), 4);
 }
 
 // ---- The list ----

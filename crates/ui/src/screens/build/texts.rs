@@ -632,7 +632,7 @@ texts! {
         ),
         entry(
             "build.effect.necromancy",
-            "Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side.",
+            "Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side. A risen unit rises only once.",
         ),
         entry(
             "build.effect.acidic_retort",
