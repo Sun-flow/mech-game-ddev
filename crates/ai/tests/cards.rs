@@ -257,7 +257,7 @@ fn r20_31_veterans_cost_is_that_of_the_ais_packs() {
 #[test]
 fn r20_31_a_round_without_an_offer_draws_nothing_for_a_card() {
     // The first value goes to Easy's first pack, as in a match without
-    // cards: with all 15 kinds affordable and frontline wanted first, one
+    // cards: with all 16 kinds affordable and frontline wanted first, one
     // of the frontline kinds.
     let state = duel(3, 5_000);
     assert_eq!(state.offer, None);

@@ -47,6 +47,23 @@ fn r17_10_on_the_first_of_two_the_ai_buys_the_level() {
     assert!(plan.packs.is_empty());
 }
 
+/// AC145, "levelled": a Summoner (tier 3, cost 300) levels like any pack.
+/// Its threshold is 720 x 3 = 2,160 (R17.10).
+#[test]
+fn r17_10_the_ai_levels_a_summoner() {
+    let n = match_with_first_pick(0);
+    let summoner = |xp| PlacedPack {
+        xp,
+        ..placed(UnitKind::Summoner, 1, 900, 900)
+    };
+    let plan = random_plan(&round_two(300, &[summoner(2_160)]), n);
+    assert_eq!(plan.levels, vec![id(1)]);
+    assert!(plan.techs.is_empty() && plan.packs.is_empty());
+    // One experience short it cannot, and the 300 gold go elsewhere.
+    let plan = random_plan(&round_two(300, &[summoner(2_159)]), n);
+    assert!(plan.levels.is_empty());
+}
+
 #[test]
 fn r17_10_on_the_second_of_two_the_ai_does_not_buy_it() {
     let n = match_with_first_pick(1);

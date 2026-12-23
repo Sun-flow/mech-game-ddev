@@ -5,7 +5,7 @@
 //! R8.34, rounded up (section 12.2): Sentinels 45 x 20, Rangers, Strikers
 //! and Interceptors 35 x 10, Scouts 28 x 18, Skirmishers 24 x 18, Dragoons
 //! 72 x 15, Bruisers and Shields 34 x 15, Sniper 10 x 10, Seeders 27 x 12,
-//! an Echo 12 x 12.
+//! an Echo 12 x 12, a Summoner 15 x 15.
 //! The AI's zone runs from x 720 to 1,440 and from y 0 to 2,520 (section
 //! 12.5): the random x is 1,080 +
 //! `next value % 101` - 50 and the random y is y0 + hh +
@@ -39,49 +39,51 @@ fn r8_33_random_banned_kinds_are_not_in_the_list() {
 
 #[test]
 fn r8_33_random_at_most_3_packs_however_much_gold_is_left() {
-    // Match 2, round 1, gold 5,000; all 15 packs stay affordable.
-    // Pack 1: d0 % 15 = 0, Strikers (70 x 20, hh = 10): x = 1,080 + 91 -
-    //   50 = 1,121, y = 10 + d2 % 2,501 = 10 + 2,495 = 2,505 (box x 1,086
-    //   to 1,156, y 2,495 to 2,515). Units 1 to 3.
-    // Pack 2: d3 % 15 = 1, Sentinels (90 x 40, hh = 20): x = 1,080 + 24 -
-    //   50 = 1,054, y = 20 + d5 % 2,481 = 20 + 875 = 895 (y 875 to 915).
-    //   Units 4 and 5.
-    // Pack 3: d6 % 15 = 10, Berserkers (105 x 30, hh = 15): x = 1,080 + 36
-    //   - 50 = 1,066, y = 15 + d8 % 2,491 = 15 + 1,346 = 1,361 (y 1,346 to
-    //   1,376). Units 6 to 8.
-    // Then 4,400 gold is left, but 3 packs is the most.
+    // Match 2, round 1, gold 5,000; all 16 packs stay affordable, the
+    // Summoner's among them.
+    // Pack 1: d0 % 16 = 3, Scouts (56 x 36, hh = 18): x = 1,080 + 91 -
+    //   50 = 1,121, y = 18 + d2 % 2,485 = 18 + 626 = 644 (box x 1,093 to
+    //   1,149, y 626 to 662). Units 1 to 6.
+    // Pack 2: d3 % 16 = 12, Interceptors (70 x 20, hh = 10): x = 1,080 +
+    //   24 - 50 = 1,054, y = 10 + d5 % 2,501 = 10 + 2,329 = 2,339 (y 2,329
+    //   to 2,349). Units 7 to 9.
+    // Pack 3: d6 % 16 = 6, Chaff (72.5 x 35, hh = 18): x = 1,080 + 36 - 50
+    //   = 1,066, y = 18 + d8 % 2,485 = 18 + 1,778 = 1,796 (y 1,778.5 to
+    //   1,813.5). Units 10 to 27.
+    // Then 4,600 gold is left, but 3 packs is the most.
     let d = draws(2, 1, AI, 9);
-    assert_eq!((d[0] % 15, d[1] % 101, d[2] % 2_501), (0, 91, 2_495));
-    assert_eq!((d[3] % 15, d[4] % 101, d[5] % 2_481), (1, 24, 875));
-    assert_eq!((d[6] % 15, d[7] % 101, d[8] % 2_491), (10, 36, 1_346));
+    assert_eq!((d[0] % 16, d[1] % 101, d[2] % 2_485), (3, 91, 626));
+    assert_eq!((d[3] % 16, d[4] % 101, d[5] % 2_501), (12, 24, 2_329));
+    assert_eq!((d[6] % 16, d[7] % 101, d[8] % 2_485), (6, 36, 1_778));
     let plan = random_plan(&duel(1, 5_000), 2);
     assert_eq!(
         plan.packs,
         vec![
-            planned(UnitKind::Striker, 1, 1_121, 2_505),
-            planned(UnitKind::Sentinel, 4, 1_054, 895),
-            planned(UnitKind::Berserker, 6, 1_066, 1_361),
+            planned(UnitKind::Scout, 1, 1_121, 644),
+            planned(UnitKind::Interceptor, 7, 1_054, 2_339),
+            planned(UnitKind::Chaff, 10, 1_066, 1_796),
         ]
     );
 }
 
 #[test]
 fn r8_33_random_only_packs_the_remaining_gold_affords_and_stop_when_none() {
-    // Match 2, round 1, gold 300: all 15 packs cost no more.
-    // Pack 1: d0 % 15 = 0, Strikers at (1,121, 2,505) as above; 100 left.
-    // Pack 2: affordable [Scout, Chaff, Sniper, Skirmisher]; d3 % 4 = 0,
-    //   Scouts (56 x 36, hh = 18): x = 1,080 + 24 - 50 = 1,054,
-    //   y = 18 + d5 % 2,485 = 18 + 302 = 320 (y 302 to 338, clear of the
-    //   Strikers' 2,495 to 2,515). 0 left: nothing is affordable, stop.
+    // Match 2, round 1, gold 300: all 16 packs cost no more.
+    // Pack 1: d0 % 16 = 3, Scouts at (1,121, 644) as above; 200 left.
+    // Pack 2: the three packs of 300, Artillery, Shields and the Summoner,
+    //   are no longer affordable: 13 are. d3 % 13 = 12, the last of them,
+    //   Seeders (54 x 24, hh = 12): x = 1,080 + 24 - 50 = 1,054,
+    //   y = 12 + d5 % 2,497 = 12 + 773 = 785 (y 773 to 797, clear of the
+    //   Scouts' 626 to 662). 0 left: nothing is affordable, stop.
     let d = draws(2, 1, AI, 6);
-    assert_eq!(d[3] % 4, 0);
-    assert_eq!((d[4] % 101, d[5] % 2_485), (24, 302));
+    assert_eq!((d[0] % 16, d[3] % 13), (3, 12));
+    assert_eq!((d[4] % 101, d[5] % 2_497), (24, 773));
     let plan = random_plan(&duel(1, 300), 2);
     assert_eq!(
         plan.packs,
         vec![
-            planned(UnitKind::Striker, 1, 1_121, 2_505),
-            planned(UnitKind::Scout, 4, 1_054, 320),
+            planned(UnitKind::Scout, 1, 1_121, 644),
+            planned(UnitKind::Seeder, 7, 1_054, 785),
         ]
     );
 }
@@ -109,9 +111,9 @@ fn r8_33_unit_ids_continue_from_the_players_next_free_counter() {
     assert_eq!(
         plan.packs,
         vec![
-            planned(UnitKind::Striker, 40, 1_121, 2_505),
-            planned(UnitKind::Sentinel, 43, 1_054, 895),
-            planned(UnitKind::Berserker, 45, 1_066, 1_361),
+            planned(UnitKind::Scout, 40, 1_121, 644),
+            planned(UnitKind::Interceptor, 46, 1_054, 2_339),
+            planned(UnitKind::Chaff, 49, 1_066, 1_796),
         ]
     );
 }
@@ -218,7 +220,7 @@ fn r19_18_easy_buys_echoes_as_a_ranged_kind() {
     //   Dragoons). Unit 5; 200 left.
     // Pack 3: d7 % 4 = 1. Frontline and ranged 1,000, support and swarm
     //   9,000: support wins the tie. Affordable support: [Interceptor,
-    //   Seeder] (Shields cost 300); d8 % 2 = 1, Seeders: x = 1,080 + 40 -
+    //   Seeder] (Shields and a Summoner cost 300); d8 % 2 = 1, Seeders: x = 1,080 + 40 -
     //   50 = 1,070, y = 27 + d10 % 2,467 = 27 + 192 = 219. Units 6 and 7.
     let d = draws(3, 1, AI, 11);
     assert_eq!((d[5] % 101, d[6] % 2_497), (70, 1_217));
@@ -272,9 +274,10 @@ fn r19_18_easy_scores_with_the_gold_it_has_when_the_pack_buying_starts() {
     //   31,500. d10 % 5 = 1, Rangers: x = 1,080 + 95 - 50 = 1,125,
     //   y = 35 + d12 % 2,451 = 35 + 2,000 = 2,035. Units 6 to 8; 500 left.
     // Pack 3: d13 % 4 = 3. Frontline 11,500, ranged 11,500, support 15 x
-    //   900 = 13,500, swarm 13,500: support. [Shield, Interceptor, Seeder];
-    //   d14 % 3 = 2, Seeders: x = 1,080 + 71 - 50 = 1,101,
-    //   y = 27 + d16 % 2,467 = 27 + 1,478 = 1,505.
+    //   900 = 13,500, swarm 13,500: support. [Shield, Interceptor, Seeder,
+    //   Summoner]; d14 % 4 = 3, a Summoner, whose box of 30 x 30 is square
+    //   and not rotated (hh = 15): x = 1,080 + 71 - 50 = 1,101,
+    //   y = 15 + d16 % 2,491 = 15 + 1,632 = 1,647. Unit 9.
     // (With B = 1,100, frontline's 18,500 would beat support's 16,500.)
     let d = draws(7, 2, AI, 17);
     assert_eq!(d[1] % 6, 3);
@@ -284,8 +287,8 @@ fn r19_18_easy_scores_with_the_gold_it_has_when_the_pack_buying_starts() {
         (3, 1, 95, 2_000)
     );
     assert_eq!(
-        (d[13] % 4, d[14] % 3, d[15] % 101, d[16] % 2_467),
-        (3, 2, 71, 1_478)
+        (d[13] % 4, d[14] % 4, d[15] % 101, d[16] % 2_491),
+        (3, 3, 71, 1_632)
     );
     let mut state = duel(2, 1_100);
     give_packs(&mut state, &[placed(UnitKind::Striker, 1, 900, 900)]);
@@ -296,7 +299,7 @@ fn r19_18_easy_scores_with_the_gold_it_has_when_the_pack_buying_starts() {
         vec![
             planned_wide(UnitKind::Sentinel, 4, 1_127, 875),
             planned_wide(UnitKind::Ranger, 6, 1_125, 2_035),
-            planned_wide(UnitKind::Seeder, 9, 1_101, 1_505),
+            planned(UnitKind::Summoner, 9, 1_101, 1_647),
         ]
     );
 }
