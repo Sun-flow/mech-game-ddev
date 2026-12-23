@@ -6,8 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use sim::data::{
-    ProjectileKind, Role, Tech, counter, is_fast, is_long_range, role, row_depth, techs_for,
-    unit_stats,
+    Role, Tech, counter, is_fast, is_long_range, role, row_depth, techs_for, unit_stats,
 };
 use sim::{Fx, UnitKind};
 
@@ -105,15 +104,12 @@ fn every_kind_has_the_role_and_row_depth_of_section_12_15() {
             seen.push(kind);
         }
     }
-    // Section 21.12 gives the Summoner the role Support; package 79 writes
-    // it into the table of section 12.15, and until then it stands in that
-    // role's row, having no range to stand by (P76.3).
-    assert!(!seen.contains(&UnitKind::Summoner), "package 79's row");
+    // The Summoner's role is Support, and it is not melee (R21.12): it
+    // stands by its range of 200, not in its role's row.
     assert_eq!(role(UnitKind::Summoner), Role::Support);
-    for range in [0, 100, 500] {
-        assert_eq!(row_depth(UnitKind::Summoner, Fx::from_int(range)), 180);
-    }
-    seen.push(UnitKind::Summoner);
+    let range = unit_stats(UnitKind::Summoner).range;
+    assert_eq!(range, Fx::from_int(200));
+    assert_eq!(row_depth(UnitKind::Summoner, range), 235);
     seen.sort();
     assert_eq!(seen, UnitKind::ALL, "every kind has one role");
 }
@@ -149,6 +145,7 @@ fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
         (Dragoon, "the Dragoon 185"),
         (Striker, "the Striker and the Skirmisher 235"),
         (Skirmisher, "the Striker and the Skirmisher 235"),
+        (Summoner, "the Summoner 235"),
         (Echo, "the Echo 285"),
         (Seeder, "the Seeder 310"),
         (Interceptor, "the Interceptor 347"),
@@ -163,7 +160,8 @@ fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
         let read = unit_stats(kind).range + Fx::from_int(if can_buy_range { 40 } else { 0 });
         assert_eq!(row_depth(kind, read), depth, "{kind:?}");
     }
-    // The eight kinds of the Range tech's row in section 12.3.
+    // The eight kinds of the Range tech's row in section 12.3; the
+    // Summoner, the Echo and the Seeder cannot buy it.
     let with_range = named
         .iter()
         .filter(|(kind, _)| techs_for(*kind).contains(&Tech::RangeBoost))
@@ -173,12 +171,7 @@ fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
     // range is read.
     for kind in UnitKind::ALL {
         if !named.iter().any(|(ranged, _)| *ranged == kind) {
-            // The Summoner's "projectile" is its summoning: it attacks
-            // nothing (R21.12).
-            let attack = unit_stats(kind).projectile;
-            let summons = attack == Some(ProjectileKind::Summon);
-            assert!(attack.is_none() || summons, "{kind:?}");
-            assert_eq!(summons, kind == UnitKind::Summoner);
+            assert_eq!(unit_stats(kind).projectile, None, "{kind:?}");
             for range in [0, 100, 500] {
                 assert_eq!(
                     Some(row_depth(kind, Fx::from_int(range))),
@@ -193,16 +186,15 @@ fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
 #[test]
 fn every_number_of_the_counter_table_is_that_of_section_12_16() {
     let rows = table_rows(&section("### 12.16 The AI's counter table"));
-    // The fifteen kinds the table was run with: package 79 runs it again
-    // with the Summoner (section 21.12), whose row and column are 0 until
-    // then, as the Thrall's, which has none, always are (R21.13).
-    const RUN: usize = 15;
+    // The sixteen kinds that can be bought; the Thrall, a spawned kind,
+    // has no row and no column, and reads 0 (R21.13).
+    const RUN: usize = UnitKind::COUNT;
+    assert_eq!(RUN, 16);
     assert_eq!(rows.len(), RUN, "{rows:?}");
     for kind in UnitKind::EVERY {
-        for other in [UnitKind::Summoner, UnitKind::Thrall] {
-            assert_eq!(counter(kind, other), 0, "{kind:?} against {other:?}");
-            assert_eq!(counter(other, kind), 0, "{other:?} against {kind:?}");
-        }
+        let thrall = UnitKind::Thrall;
+        assert_eq!(counter(kind, thrall), 0, "{kind:?} against the Thrall");
+        assert_eq!(counter(thrall, kind), 0, "the Thrall against {kind:?}");
     }
     for (row, kind) in rows.iter().zip(UnitKind::ALL) {
         assert_eq!(

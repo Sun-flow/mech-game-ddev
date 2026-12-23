@@ -47,13 +47,13 @@ const LONG_RANGE: i32 = 250;
 /// the front edge of the AI's deploy zone (R19.7) at which a pack of it is
 /// tried (R19.14). A melee kind has its role's; a kind that is not melee has
 /// 110 + (r - 100) x 5/4, rounded down, whatever its role, where r is
-/// `range`, the range the AI reads for the kind. The Summoner, which attacks
-/// nothing and has no range, stands in its role's row until package 79
-/// writes its row of section 12.15 (P76.3).
+/// `range`, the range the AI reads for the kind. The Summoner, which is
+/// not melee though it attacks nothing (R21.12), stands by the range it
+/// holds at as every such kind does: at 235, not in the row of its role.
 pub fn row_depth(kind: UnitKind, range: Fx) -> i32 {
-    let attacks_from_range = unit_stats(kind).projectile.is_some() && !kind.summons();
-    match (attacks_from_range, role(kind).row_depth()) {
-        (false, Some(depth)) => depth,
+    let melee = unit_stats(kind).projectile.is_none();
+    match (melee, role(kind).row_depth()) {
+        (true, Some(depth)) => depth,
         _ => FRONT_DEPTH + ((range.floor() - FRONT_RANGE) * 5).div_euclid(4),
     }
 }
@@ -109,25 +109,26 @@ pub fn counter(kind: UnitKind, against: UnitKind) -> i8 {
 /// The table of section 12.16: a row per kind and a column per kind, both
 /// in the order of section 12.1. It is banded from `mech-harness balance
 /// matrix --seeds 2`, and a balance change runs the matrix again (R19.16).
-///
-/// The Summoner's row and column are 0 until package 79 runs the matrix
-/// with it (section 21.12): the AI reads no counter for or against it.
+/// The Summoner's row and column are those of the run with the numbers of
+/// A239.
 static COUNTERS: [[i8; UnitKind::COUNT]; UnitKind::COUNT] = [
     // Str Sen Ran Sco Bru Art Cha Sni Ski Dra Ber Shi Int Ech See Sum
-    [0, 2, 0, -2, 2, -2, -2, -2, -2, 0, -2, 2, 2, 2, 2, 0],
-    [-2, 0, -2, -2, -2, 2, 2, 0, 2, -2, -2, 2, 2, 0, 2, 0],
-    [0, 2, 0, -2, 2, -2, -2, 2, -2, -2, -2, 2, 2, 2, 2, 0],
-    [2, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 0],
-    [-2, 2, -2, -2, 0, 2, 2, 2, 2, -2, -2, 2, 2, 2, 2, 0],
-    [2, -2, 2, -2, -2, 0, -2, -2, 0, -2, -2, -2, -2, 2, 2, 0],
-    [2, -2, 2, -2, -2, 2, 0, 2, 2, -2, -2, 2, 2, -2, 2, 0],
-    [2, 0, -2, -2, -2, 2, -2, 0, -2, -2, -2, 2, 2, 2, 2, 0],
-    [2, -2, 2, 0, -2, 0, -2, 2, 0, -2, -2, 2, 2, -2, 2, 0],
-    [0, 2, 2, -2, 2, 2, 2, 2, 2, 0, -2, 2, 2, 2, 2, 0],
-    [2, 2, 2, -2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 0],
-    [-2, -2, -2, -2, -2, 2, -2, -2, -2, -2, -2, 0, -2, -2, 2, 0],
-    [-2, -2, -2, -2, -2, 2, -2, -2, -2, -2, -2, 2, 0, 2, 2, 0],
-    [-2, 0, -2, -2, -2, -2, 2, -2, 2, -2, -2, 2, -2, 0, 2, 0],
-    [-2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 2, 0, -2, 2, -2, -2, -2, -2, 0, -2, 2, 2, 2, 2, 2],
+    [-2, 0, -2, -2, -2, 2, 2, 0, 2, -2, -2, 2, 2, 0, 2, -2],
+    [0, 2, 0, -2, 2, -2, -2, 2, -2, -2, -2, 2, 2, 2, 2, 2],
+    [2, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2],
+    [-2, 2, -2, -2, 0, 2, 2, 2, 2, -2, -2, 2, 2, 2, 2, 2],
+    [2, -2, 2, -2, -2, 0, -2, -2, 0, -2, -2, -2, -2, 2, 2, -2],
+    [2, -2, 2, -2, -2, 2, 0, 2, 2, -2, -2, 2, 2, -2, 2, 2],
+    [2, 0, -2, -2, -2, 2, -2, 0, -2, -2, -2, 2, 2, 2, 2, 2],
+    [2, -2, 2, 0, -2, 0, -2, 2, 0, -2, -2, 2, 2, -2, 2, 2],
+    [0, 2, 2, -2, 2, 2, 2, 2, 2, 0, -2, 2, 2, 2, 2, -2],
+    [2, 2, 2, -2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2],
+    [-2, -2, -2, -2, -2, 2, -2, -2, -2, -2, -2, 0, -2, -2, 2, -2],
+    [-2, -2, -2, -2, -2, 2, -2, -2, -2, -2, -2, 2, 0, 2, 2, -2],
+    [-2, 0, -2, -2, -2, -2, 2, -2, 2, -2, -2, 2, -2, 0, 2, 2],
+    [
+        -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, 0, -2,
+    ],
+    [-2, 2, -2, -2, -2, 2, -2, -2, -2, 2, -2, 2, 2, -2, 2, 0],
 ];

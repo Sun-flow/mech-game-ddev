@@ -59,7 +59,8 @@ fn with_kind_card(card: Card) -> UnitStats {
     player_stats(&holder(&[held(card, Some(Summoner))], &[]), Thrall, 1)
 }
 
-/// Player 0's Summoner summons one Thrall, which is returned.
+/// Player 0's Summoner summons a group of four Thralls; the first is
+/// returned.
 fn summon(state: &mut BattleState) -> Unit {
     let id = UnitId::from_parts(Slot(0), 1);
     state.unit_mut(id).expect("the Summoner").summon_ticks = 1;
@@ -69,8 +70,8 @@ fn summon(state: &mut BattleState) -> Unit {
     thrall.expect("a Thrall").clone()
 }
 
-/// R21.13: each card held for the Summoner makes on the Thrall's row, 300 HP,
-/// 45 damage, range 30, 1 attack a second, speed 130 and armour 0, the
+/// R21.13: each card held for the Summoner makes on the Thrall's row, 600 HP,
+/// 150 damage, range 30, 1 attack a second, speed 130 and armour 0, the
 /// change it makes on a row, and no other.
 #[test]
 fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
@@ -79,7 +80,7 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
         (
             Card::Reinforced,
             UnitStats {
-                hp: whole(330),
+                hp: whole(660),
                 ..row
             },
         ),
@@ -93,7 +94,7 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
         (
             Card::Sharpened,
             UnitStats {
-                damage: Fx::from_decimal(495, 10),
+                damage: whole(165),
                 ..row
             },
         ),
@@ -115,8 +116,8 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
         (
             Card::Improved,
             UnitStats {
-                hp: whole(360),
-                damage: Fx::from_decimal(495, 10),
+                hp: whole(720),
+                damage: whole(165),
                 ..row
             },
         ),
@@ -130,8 +131,8 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
         (
             Card::MassProduced,
             UnitStats {
-                hp: whole(210),
-                damage: Fx::from_decimal(315, 10),
+                hp: whole(420),
+                damage: whole(105),
                 ..row
             },
         ),
@@ -150,16 +151,16 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
 fn r21_13_the_army_wide_cards_change_the_thralls_row() {
     let row = *unit_stats(Thrall);
     let with = |card: Card| player_stats(&holder(&[held(card, None)], &[]), Thrall, 1);
-    assert_eq!(with(Card::HardenedArmy).hp, whole(330));
+    assert_eq!(with(Card::HardenedArmy).hp, whole(660));
     assert_eq!(with(Card::ForcedMarch).move_speed, whole(143));
-    assert_eq!(with(Card::Munitions).damage, Fx::from_decimal(495, 10));
+    assert_eq!(with(Card::Munitions).damage, whole(165));
     // One kind placed, the Summoner: x 103/100.
-    assert_eq!(with(Card::CombinedArms).hp, whole(309));
-    // 300 x 5/4 and 45 x 5/4.
+    assert_eq!(with(Card::CombinedArms).hp, whole(618));
+    // 600 x 5/4 and 150 x 5/4.
     let spearhead = with(Card::Spearhead);
     assert_eq!(
         (spearhead.hp, spearhead.damage),
-        (whole(375), Fx::from_decimal(5_625, 100))
+        (whole(750), Fx::from_decimal(1_875, 10))
     );
     // Two packs of Chaff beside the one Summoner: Spearhead is the Chaff's.
     let mut player = holder(&[held(Card::Spearhead, None)], &[]);
@@ -180,13 +181,13 @@ fn r21_13_the_cards_come_after_the_level_and_the_techs() {
         held(Card::Reinforced, Some(Summoner)),
         held(Card::Extended, Some(Summoner)),
     ];
-    // The rule's own example: 300, 330, 363.
+    // The rule's own example: 600, 660, 726.
     let thrall = player_stats(&holder(&cards, &[]), Thrall, 1);
-    assert_eq!((thrall.hp, thrall.range), (whole(363), whole(60)));
+    assert_eq!((thrall.hp, thrall.range), (whole(726), whole(60)));
     let techs = [Tech::RangedSpawns, Tech::HardenedFrame];
     let thrall = player_stats(&holder(&cards, &techs), Thrall, 2);
-    // 600 x 6/5 = 720, 792, 871.2: raw 51,904,512 x 11/10, cut.
-    assert_eq!(thrall.hp, Fx::from_raw(57_094_963));
+    // 1,200 x 6/5 = 1,440, 1,584, 1,742.4: raw 103,809,024 x 11/10, cut.
+    assert_eq!(thrall.hp, Fx::from_raw(114_189_926));
     assert_eq!(thrall.range, whole(170));
     // The Summoner's own row has the same cards: 200 + 30, and
     // 1,200 x 6/5 x 121/100.
@@ -217,18 +218,20 @@ fn r21_13_a_summoned_thrall_has_the_cards_of_its_owner() {
         unit_stats(Thrall).hp
     );
     let thrall = summon(&mut battle);
-    assert_eq!((thrall.level, thrall.hp), (2, whole(660)));
+    // 600 x 2 x 11/10.
+    assert_eq!((thrall.level, thrall.hp), (2, whole(1_320)));
     assert_eq!(battle.armour_of(&thrall), whole(20));
 
     // Armour lost to Corrosive Darts comes off the linked armour: beside
-    // one other spawn 20 x 21/20 = 21, less 6.
+    // the three others of its group 20 x 23/20 = 23, less 6; and its
+    // maximum HP is 660 x 23/20.
     let mut linked = create_battle(&duel(&cards, &[Tech::SoulLink], 1), 1);
     let first = summon(&mut linked).id;
-    summon(&mut linked);
+    assert_eq!(linked.spawns[0], 4);
     linked.unit_mut(first).expect("the first").armour_lost = whole(6);
     let first = of(&linked, first.0);
-    assert_eq!(linked.stats_of(&first).max_hp, Fx::from_decimal(3_465, 10));
-    assert_eq!(linked.armour_of(&first), whole(15));
+    assert_eq!(linked.stats_of(&first).max_hp, whole(759));
+    assert_eq!(linked.armour_of(&first), whole(17));
 }
 
 /// P67.4: a shield is given when a battle is created only, so the Summoner
@@ -257,5 +260,6 @@ fn r21_13_a_killed_thrall_is_worth_15_salvage() {
     );
     assert!(!of(&battle, thrall.0).alive);
     assert_eq!(battle.players[1].salvage, 15);
-    assert_eq!(battle.spawns[0], 0);
+    // The three others of its group live.
+    assert_eq!(battle.spawns[0], 3);
 }

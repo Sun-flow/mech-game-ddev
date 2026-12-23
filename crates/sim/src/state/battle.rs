@@ -442,7 +442,7 @@ impl Unit {
     /// R8.14: a unit at full strength, as a battle creates it: alive, at
     /// `pos` with `start_pos` and `anchor` there too, with the full HP and
     /// the barrier HP of `stats`, at level 1, a Summoner's `summon_ticks` at
-    /// 210 (R21.14), and zero in every other field.
+    /// 1 (R21.14), and zero in every other field.
     pub fn at_full_strength(
         id: UnitId,
         owner: Slot,
@@ -509,7 +509,7 @@ impl Unit {
             route_left: 0,
             route_offset: Vec2::ZERO,
             summon_ticks: if kind.summons() {
-                rule_constants().summon_ticks
+                rule_constants().summon_first_ticks
             } else {
                 0
             },
@@ -669,11 +669,17 @@ pub(crate) fn teams_left(mut teams: impl Iterator<Item = TeamId>) -> TeamsLeft {
 /// link of a spawn that has `others` other living spawns beside it: each
 /// x (20 + others) / 20, one R6.10 ratio.
 fn link_stats(stats: &mut EffectiveStats, others: u32) {
+    stats.max_hp = with_link(stats.max_hp, others);
+    stats.armour = with_link(stats.armour, others);
+    stats.damage = with_link(stats.damage, others);
+}
+
+/// R21.19: `value` x (20 + `others`) / 20, one R6.10 ratio, which cuts
+/// towards zero: for a value that is not negative it never falls as
+/// `others` rises.
+fn with_link(value: Fx, others: u32) -> Fx {
     let Ratio { n, d } = rule_constants().soul_link_per_spawn;
-    let with_link = |value: Fx| value.ratio(d + n * i64::from(others), d);
-    stats.max_hp = with_link(stats.max_hp);
-    stats.armour = with_link(stats.armour);
-    stats.damage = with_link(stats.damage);
+    value.ratio(d + n * i64::from(others), d)
 }
 
 impl BattlePlayer {
@@ -749,6 +755,20 @@ impl BattleState {
             link_stats(&mut stats, others);
         }
         stats
+    }
+
+    /// R21.19: the maximum HP that `unit`, a living spawn whose owner has
+    /// Soul Link, has while the header's `spawns` of its owner is `spawns`:
+    /// what [`BattleState::stats_of`] gives for it at that count. The
+    /// places that create many spawns or end many at once ask it, so as not
+    /// to work out every stat of every spawn for each of them.
+    pub(crate) fn linked_max_hp(&self, unit: &Unit, spawns: u16) -> Fx {
+        let owner = self
+            .player(unit.owner)
+            .expect("the owner of a unit is a player of the battle");
+        let max_hp = owner.stats_at(unit.kind, unit.level).max_hp;
+        // The count holds the unit itself.
+        with_link(max_hp, u32::from(spawns.saturating_sub(1)))
     }
 
     /// R21.19: n for `unit`, the number of its owner's other living spawns,

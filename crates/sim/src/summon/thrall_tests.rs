@@ -49,19 +49,19 @@ fn attack(state: &mut BattleState) {
 
 // ---- The stats worked by hand ----
 
-/// AC140. The Thrall's row: 300 HP, 45 damage, armour 0. Armour adds 30;
-/// Hardened Frame gives 300 x 6/5 = 360; High-Caliber 45 x 23/20 = 51.75,
-/// which is raw 51.75 x 65,536 = 3,391,488.
+/// AC140. The Thrall's row: 600 HP, 150 damage, armour 0. Armour adds 30;
+/// Hardened Frame gives 600 x 6/5 = 720; High-Caliber 150 x 23/20 = 172.5,
+/// which is raw 172.5 x 65,536 = 11,304,960.
 #[test]
 fn ac140_a_thrall_with_armour_hardened_frame_and_high_caliber_has_the_stats_worked_by_hand() {
     let thrall = effective_stats(UnitKind::Thrall, &STAT_TECHS);
     assert_eq!(thrall.armour, whole(30));
-    assert_eq!(thrall.max_hp, whole(360));
-    assert_eq!(thrall.damage, Fx::from_raw(3_391_488));
+    assert_eq!(thrall.max_hp, whole(720));
+    assert_eq!(thrall.damage, Fx::from_raw(11_304_960));
     // The rest is its row: melee at 30, one attack a second, speed 130.
     let plain = effective_stats(UnitKind::Thrall, &[]);
-    assert_eq!(plain.max_hp, whole(300));
-    assert_eq!(plain.damage, whole(45));
+    assert_eq!(plain.max_hp, whole(600));
+    assert_eq!(plain.damage, whole(150));
     assert_eq!(plain.armour, whole(0));
     assert_eq!(thrall.attack_range, whole(30));
     assert_eq!(thrall.attacks_per_second, whole(1));
@@ -74,15 +74,15 @@ fn ac140_a_thrall_with_armour_hardened_frame_and_high_caliber_has_the_stats_work
     );
 }
 
-/// The second level of each: armour 30 + 15 = 45; HP 360 x 11/10 = 396;
-/// damage raw 3,391,488 x 43/40 = 3,645,849.6, rounded down.
+/// The second level of each: armour 30 + 15 = 45; HP 720 x 11/10 = 792;
+/// damage 172.5 x 43/40 = 185.4375, raw 11,304,960 x 43/40 = 12,152,832.
 #[test]
 fn ac140_the_second_levels_of_the_three_stat_techs_are_worked_by_hand() {
     let twice = [STAT_TECHS, STAT_TECHS].concat();
     let thrall = effective_stats(UnitKind::Thrall, &twice);
     assert_eq!(thrall.armour, whole(45));
-    assert_eq!(thrall.max_hp, whole(396));
-    assert_eq!(thrall.damage, Fx::from_raw(3_645_849));
+    assert_eq!(thrall.max_hp, whole(792));
+    assert_eq!(thrall.damage, Fx::from_raw(12_152_832));
 }
 
 /// R21.12: Armour and Hardened Frame change the Summoner too; High-Caliber
@@ -97,15 +97,15 @@ fn r21_12_the_same_techs_give_the_summoner_1440_hp_armour_30_and_no_damage() {
 }
 
 /// R21.13, R17.7: a level doubles the row's HP and damage before the techs:
-/// 600 x 6/5 = 720 HP and 90 x 23/20 = 103.5 damage; armour 0 x 2 + 30.
+/// 1,200 x 6/5 = 1,440 HP and 300 x 23/20 = 345 damage; armour 0 x 2 + 30.
 #[test]
 fn r21_13_a_level_2_thrall_has_twice_the_hp_and_damage() {
     let thrall = effective_stats_at_level(UnitKind::Thrall, &STAT_TECHS, 2);
-    assert_eq!(thrall.max_hp, whole(720));
-    assert_eq!(thrall.damage, Fx::from_raw(6_782_976));
+    assert_eq!(thrall.max_hp, whole(1_440));
+    assert_eq!(thrall.damage, whole(345));
     assert_eq!(thrall.armour, whole(30));
     let plain = effective_stats_at_level(UnitKind::Thrall, &[], 2);
-    assert_eq!((plain.max_hp, plain.damage), (whole(600), whole(90)));
+    assert_eq!((plain.max_hp, plain.damage), (whole(1_200), whole(300)));
 }
 
 /// R21.13: the battle's header holds the Thrall's stats as those of kind 16,
@@ -156,18 +156,18 @@ fn r21_13_a_battle_holds_the_thralls_stats_from_the_summoners_techs_and_levels()
         *owner.stats_at(UnitKind::Thrall, 2),
         effective_stats_at_level(UnitKind::Thrall, &STAT_TECHS, 2)
     );
-    assert_eq!(owner.stats_at(UnitKind::Thrall, 2).max_hp, whole(720));
+    assert_eq!(owner.stats_at(UnitKind::Thrall, 2).max_hp, whole(1_440));
     assert_eq!(owner.stats_at(UnitKind::Summoner, 2).max_hp, whole(2_880));
     // The other player bought nothing: the rows.
     let other = &battle.players[1];
     assert_eq!(other.stats[thrall], effective_stats(UnitKind::Thrall, &[]));
     assert!(other.levelled.is_empty());
 
-    // R21.14: a Summoner starts a battle with 210 ticks to its first Thrall.
+    // R21.14: a Summoner starts a battle one tick from its first group.
     assert_eq!(battle.units.len(), 2);
     for unit in &battle.units {
         assert_eq!(unit.kind, UnitKind::Summoner);
-        assert_eq!(unit.summon_ticks, 210);
+        assert_eq!(unit.summon_ticks, 1);
         assert_eq!((unit.summoned, unit.copied), (0, false));
     }
     assert_eq!(battle.units[0].hp, whole(2_880));
@@ -269,7 +269,7 @@ fn r21_15_ranged_spawns_changes_the_thralls_row_and_nothing_of_the_summoners() {
     assert_eq!(ranged.projectile_speed_per_tick, Fx::from_raw(764_586));
     assert_eq!(
         (ranged.max_hp, ranged.damage, ranged.attacks_per_second),
-        (whole(300), whole(45), whole(1))
+        (whole(600), whole(150), whole(1))
     );
     assert_eq!(
         (ranged.armour, ranged.radius, ranged.move_speed_per_tick),
@@ -285,7 +285,7 @@ fn r21_15_ranged_spawns_changes_the_thralls_row_and_nothing_of_the_summoners() {
         [Tech::HighCaliber, Tech::RangedSpawns],
     ] {
         let both = effective_stats(UnitKind::Thrall, &order);
-        assert_eq!(both.damage, Fx::from_raw(3_391_488));
+        assert_eq!(both.damage, Fx::from_raw(11_304_960));
         assert_eq!(both.attack_range, whole(140));
     }
 }
@@ -296,10 +296,10 @@ fn ac140_a_melee_thrall_strikes_from_30_and_no_farther() {
     let mut state = thrall_and_striker(30);
     assert_eq!(state.projectile_of(&of(&state, THRALL)), None);
     attack(&mut state);
-    // 45 damage on a Striker's 600 HP, which has no armour.
-    assert_eq!(of(&state, FOE).hp, whole(555));
+    // 150 damage on a Striker's 600 HP, which has no armour.
+    assert_eq!(of(&state, FOE).hp, whole(450));
     assert!(state.projectiles.is_empty());
-    assert_eq!(of(&state, THRALL).damage_dealt, raw_of(45));
+    assert_eq!(of(&state, THRALL).damage_dealt, raw_of(150));
     // One attack a second: 30 ticks.
     assert_eq!(of(&state, THRALL).cooldown, whole(30));
 
@@ -340,7 +340,7 @@ fn ac140_with_ranged_spawns_a_thrall_shoots_a_bullet_from_140() {
     assert_eq!(bullet.attacker, UnitId(THRALL));
     assert_eq!(bullet.team, TeamId(0));
     assert_eq!(bullet.pos, point(500, 500));
-    assert_eq!(bullet.damage, whole(45));
+    assert_eq!(bullet.damage, whole(150));
     assert_eq!(bullet.splash_radius, whole(0));
     assert_eq!(bullet.pierce_left, 0);
     assert!(!bullet.armour_pierce && !bullet.slows && !bullet.poisons && !bullet.burns);

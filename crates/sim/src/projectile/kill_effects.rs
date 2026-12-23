@@ -12,12 +12,17 @@ use crate::state::{
 use crate::summon::{Necromancers, acidic_retort, healing_spawns};
 
 /// The neighbour lookups of step 8. Scavenge, Chaff Bay and Necromancy add
-/// units, which the grid does not hold until it is rebuilt, so the grid is
-/// rebuilt before the first lookup that follows a spawn.
+/// units, which the grid does not hold until it is told of them, so they
+/// are handed to the grid before the first lookup that follows a spawn. No
+/// unit moves in step 8, so the grid answers for the others as it did.
 #[derive(Default)]
 pub(crate) struct Lookup {
-    /// Whether units were added since the grid was last rebuilt.
-    pub(crate) grid_is_stale: bool,
+    /// The units added since the grid last held every living unit, in the
+    /// order they were created.
+    pub(crate) new_units: Vec<UnitId>,
+    /// Whether a unit was added in this step: the grid is rebuilt at its
+    /// end.
+    any_new: bool,
     /// The result of the last lookup: places in `state.units`, in ascending
     /// ID order.
     pub(crate) found: Vec<usize>,
@@ -39,14 +44,42 @@ impl Lookup {
             .units_within(state, centre, radius, &mut self.found);
     }
 
-    /// Rebuilds the grid if units were added since its last rebuild.
+    /// Hands the grid the units added since it last held every living
+    /// unit. The grid reads its added units one by one at every lookup, so
+    /// it is rebuilt instead once they are more than [`MOST_ADDED`]: either
+    /// way it then finds the same units.
     pub(crate) fn refresh(&mut self, state: &BattleState, frame: &mut TickFrame) {
-        if self.grid_is_stale {
+        if self.new_units.is_empty() {
+            return;
+        }
+        self.any_new = true;
+        if frame.grid.added() + self.new_units.len() > MOST_ADDED {
             frame.grid.rebuild(state);
-            self.grid_is_stale = false;
+        } else {
+            for unit in self.new_units.iter().filter_map(|id| state.unit(*id)) {
+                // A dead unit is in no lookup, as after a rebuild.
+                if unit.alive {
+                    frame.grid.add(unit);
+                }
+            }
+        }
+        self.new_units.clear();
+    }
+
+    /// The end of step 8: the frame's grid is left as a rebuild leaves it,
+    /// holding every living unit, if a unit was added in this step.
+    fn settle(&mut self, state: &BattleState, frame: &mut TickFrame) {
+        if self.any_new || !self.new_units.is_empty() {
+            frame.grid.rebuild(state);
+            self.new_units.clear();
+            self.any_new = false;
         }
     }
 }
+
+/// The most units the grid holds beside its cells before step 8 rebuilds
+/// it: an implementation value that changes no result, as the cell size.
+const MOST_ADDED: usize = 48;
 
 /// Step 8, kill effects: `frame.deaths` is processed in the order the deaths
 /// happened, a fall under Undying as a death, though its victim is alive
@@ -93,10 +126,10 @@ pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFram
         // 7. Healing Spawns.
         healing_spawns(state, frame, &victim, &death, &mut lookup);
         // 8. Necromancy.
-        lookup.grid_is_stale |= necromancers.gather(state, frame, &victim);
+        necromancers.gather(state, frame, &victim, &mut lookup.new_units);
     }
     // The frame's grid is left holding every living unit, the new ones too.
-    lookup.refresh(state, frame);
+    lookup.settle(state, frame);
 }
 
 /// R8.10, Death Throes: every living enemy of `victim` within 60 of its
@@ -253,7 +286,7 @@ fn spawn_chaff(
     // The unit list stays in ID order.
     let place = state.units.partition_point(|unit| unit.id < id);
     state.units.insert(place, chaff);
-    lookup.grid_is_stale = true;
+    lookup.new_units.push(id);
     frame.events.push(BattleEvent::Spawned { unit: id, pos });
     true
 }
@@ -319,6 +352,71 @@ mod tests {
             unit: UnitId(id),
             pos,
         }
+    }
+
+    // ---- The lookups ----
+
+    /// R8.10, "from the moment they appear they are living units like any
+    /// other": a lookup of step 8 finds every living unit within its radius,
+    /// those added since the grid was rebuilt too, whether the grid was
+    /// handed them one by one or, past [`MOST_ADDED`], rebuilt; and the step
+    /// leaves the grid as a rebuild does.
+    #[test]
+    fn r8_10_a_lookup_finds_the_units_added_earlier_in_the_step() {
+        let parent = unit(1, UnitKind::Sentinel, point(500, 500));
+        let mut state = battle(
+            Vec::new(),
+            vec![parent.clone(), unit(FOE, UnitKind::Chaff, point(520, 500))],
+        );
+        let mut frame = frame_of(&state);
+        let mut lookup = Lookup::default();
+        let stats = *state.players[0].stats_at(UnitKind::Chaff, 1);
+        let centre = point(500, 500);
+        let within_60 = |state: &BattleState| -> Vec<usize> {
+            (0..state.units.len())
+                .filter(|&index| {
+                    let unit = &state.units[index];
+                    unit.alive && crate::num::within(unit.pos, centre, whole(60))
+                })
+                .collect()
+        };
+        let mut rebuilds = 0;
+        for n in 0..3 * MOST_ADDED as u32 {
+            // Chaff in rows across the circle of radius 60, some outside it.
+            let near = point(
+                430 + 7 * (n % 20).cast_signed(),
+                450 + 10 * (n / 20).cast_signed(),
+            );
+            assert!(spawn_chaff(
+                &mut state,
+                &mut frame,
+                &mut lookup,
+                &parent,
+                near,
+                &stats
+            ));
+            // Every fourth Chaff dies before the next lookup.
+            if n % 4 == 3 {
+                state.unit_mut(UnitId(SPAWN_1 + n)).unwrap().alive = false;
+            }
+            // A lookup after every second one, so that two are handed over
+            // at a time.
+            if n % 2 == 1 {
+                let before = frame.grid.added();
+                lookup.units_within(&state, &mut frame, centre, whole(60));
+                assert_eq!(lookup.found, within_60(&state), "after {n}");
+                assert!(frame.grid.added() <= MOST_ADDED);
+                rebuilds += u32::from(frame.grid.added() < before);
+            }
+        }
+        // It was rebuilt on the way, and held added units in between.
+        assert!(rebuilds >= 2);
+        assert!(frame.grid.added() > 0);
+        assert!(within_60(&state).len() > MOST_ADDED);
+        lookup.settle(&state, &mut frame);
+        assert_eq!(frame.grid.added(), 0);
+        lookup.units_within(&state, &mut frame, centre, whole(60));
+        assert_eq!(lookup.found, within_60(&state));
     }
 
     // ---- Death Throes ----
