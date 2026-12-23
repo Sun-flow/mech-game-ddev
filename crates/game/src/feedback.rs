@@ -78,7 +78,7 @@ pub enum Save {
     Sent(Box<SavedFeedback>),
     /// Written; the upload failed.
     NotSent(Box<SavedFeedback>),
-    /// Written, but over the upload limit: not uploaded.
+    /// Written, but over the upload limit once packed: not uploaded.
     TooLarge(Box<SavedFeedback>),
     /// It could not be written.
     NotSaved,

@@ -1,14 +1,17 @@
 //! The feedback upload (SPECS.md section 13.10, R18.15 and R18.16): one
 //! HTTPS `POST` of a saved feedback file to the game's own service, made on
 //! the worker thread (section 5.3) for a press of Send or "Try again" and
-//! never otherwise (R18.19).
+//! never otherwise (R18.19). The file travels packed with gzip (A246).
 //!
 //! The client is given its address by its caller, so a test hands it a
 //! server on the test's own machine; the game's own address is
 //! [`SERVICE_ADDRESS`], which no setting changes.
 
+use std::io::Write as _;
 use std::time::Duration;
 
+use flate2::Compression;
+use flate2::write::GzEncoder;
 use reqwest::blocking::Client;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::redirect::Policy;
@@ -40,8 +43,8 @@ pub const SERVICE_ADDRESS: &str = "https://mech-game-uploads.botmech.workers.dev
 /// R18.15: the path the feedback file is posted to.
 pub const FEEDBACK_PATH: &str = "/v1/feedback";
 
-/// R18.15: the upload limit, 8 MiB, the size of the file as saved. A larger
-/// file is not sent.
+/// R18.15: the upload limit, 8 MiB, the size of the packed body. A file that
+/// packs to more is not sent.
 pub const UPLOAD_LIMIT_BYTES: u64 = 8 * 1024 * 1024;
 
 /// R18.15: the limit for the whole exchange, from the start of connecting
@@ -50,6 +53,9 @@ pub const TIME_LIMIT: Duration = Duration::from_secs(30);
 
 /// R18.15: the header that holds the game version.
 pub const VERSION_HEADER: &str = "X-Game-Version";
+
+/// R18.15: the type of the body, a packed file.
+pub const PACKED_TYPE: &str = "application/gzip";
 
 /// The status that means the service stored the file.
 const STORED: u16 = 201;
@@ -103,8 +109,10 @@ impl Service {
 /// address (R18.15).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Failure {
-    /// The file is over [`UPLOAD_LIMIT_BYTES`]: nothing was sent.
+    /// The packed file is over [`UPLOAD_LIMIT_BYTES`]: nothing was sent.
     TooLarge,
+    /// The file could not be packed: nothing was sent.
+    Pack,
     /// The service answered with this status, which is not 201. A redirect
     /// is not followed, so its status is here too.
     Status(u16),
@@ -124,6 +132,7 @@ impl Failure {
     pub fn code(self) -> String {
         match self {
             Failure::TooLarge => "too_large".to_string(),
+            Failure::Pack => "pack_failed".to_string(),
             Failure::Status(status) => format!("status {status}"),
             Failure::TimedOut => "timed_out".to_string(),
             Failure::Connect => "connect_failed".to_string(),
@@ -133,17 +142,25 @@ impl Failure {
     }
 }
 
-/// R18.15: posts `body`, a saved feedback file's bytes, to the service's
-/// `/v1/feedback` with `Content-Type: application/json` and the game
-/// version in `X-Game-Version`. One request: no redirect is followed and
-/// nothing is tried again. Status 201 is success. A body over the upload
-/// limit is not sent.
+/// R18.15: the bytes of a file, packed with gzip.
+fn pack(file: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut packer = GzEncoder::new(Vec::new(), Compression::default());
+    packer.write_all(file)?;
+    packer.finish()
+}
+
+/// R18.15: packs `file`, a saved feedback file's bytes, and posts it to the
+/// service's `/v1/feedback` with `Content-Type: application/gzip` and the
+/// game version in `X-Game-Version`. One request: no redirect is followed and
+/// nothing is tried again. Status 201 is success. A file that packs to more
+/// than the upload limit is not sent.
 ///
 /// The server's certificate is checked by the client's own verifier
 /// against the system's roots (section 2.2); the client reads no proxy.
-/// It blocks for at most the service's time limit: call it on the worker
-/// thread.
-pub fn post_feedback(service: &Service, body: Vec<u8>, game_version: &str) -> Result<(), Failure> {
+/// It blocks for the packing and then at most the service's time limit: call
+/// it on the worker thread.
+pub fn post_feedback(service: &Service, file: &[u8], game_version: &str) -> Result<(), Failure> {
+    let body = pack(file).map_err(|_| Failure::Pack)?;
     if u64::try_from(body.len()).unwrap_or(u64::MAX) > UPLOAD_LIMIT_BYTES {
         return Err(Failure::TooLarge);
     }
@@ -163,7 +180,7 @@ pub fn post_feedback(service: &Service, body: Vec<u8>, game_version: &str) -> Re
         .map_err(|_| Failure::Client)?;
     let answer = client
         .post(format!("{}{FEEDBACK_PATH}", service.address))
-        .header(CONTENT_TYPE, "application/json")
+        .header(CONTENT_TYPE, PACKED_TYPE)
         .header(VERSION_HEADER, game_version)
         .body(body)
         .send();

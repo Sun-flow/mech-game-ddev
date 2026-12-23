@@ -316,8 +316,8 @@ fn ac114_send_posts_the_saved_experience_file_and_shows_sent() {
     assert_eq!(requests.len(), 1, "one press, one request");
     assert_eq!(requests[0].method, "POST");
     assert_eq!(requests[0].path, "/v1/feedback");
-    assert_eq!(&requests[0].body, bytes, "exactly the saved file's bytes");
-    assert_eq!(requests[0].header("content-type"), Some("application/json"));
+    assert_eq!(&requests[0].file(), bytes, "exactly the saved file's bytes");
+    assert_eq!(requests[0].header("content-type"), Some("application/gzip"));
     assert_eq!(
         requests[0].header("x-game-version"),
         Some(env!("CARGO_PKG_VERSION"))
@@ -392,7 +392,7 @@ fn ac114_not_sent_on_500_and_on_no_answer_and_try_again() {
     assert_eq!(file.too_strong, [UnitKind::Sniper, UnitKind::Echo]);
     assert_eq!(file.too_weak, [UnitKind::Chaff, UnitKind::Echo]);
     assert_eq!(server.requests().len(), 1);
-    assert_eq!(server.requests()[0].body, bytes);
+    assert_eq!(server.requests()[0].file(), bytes);
 
     // "Try again", and no answer: through Sending, then not sent again.
     rig.activate("Try again");
@@ -408,19 +408,19 @@ fn ac114_not_sent_on_500_and_on_no_answer_and_try_again() {
     rig.wait_for_text("Sent. Thank you. A copy is saved as feedback-");
     let requests = server.requests();
     assert_eq!(requests.len(), 3);
-    assert!(requests.iter().all(|request| request.body == bytes));
+    assert!(requests.iter().all(|request| request.file() == bytes));
     assert_eq!(feedback_files(&data), [(name, bytes)], "still the one file");
     let _ = std::fs::remove_dir_all(&data);
 }
 
-/// AC114 and section 10.14, Too large: a saved file over 8 MiB is not
-/// posted; the screen says so and keeps Send, and after a log is unticked
+/// AC114 and section 10.14, Too large: a saved file that packs to more
+/// than 8 MiB is not posted; the screen says so and keeps Send, and after a log is unticked
 /// Send saves a new file and sends that (P60.5).
 #[test]
-fn ac114_a_saved_file_over_8_mib_is_not_posted() {
+fn ac114_a_saved_file_that_packs_to_over_8_mib_is_not_posted() {
     let (mut rig, log, data) = rig_on_disk("feedback-too-large");
-    // A match of the last day with a mismatch report of 9 MiB, which a
-    // feedback file holds whole.
+    // A match of the last day with a mismatch report of 12 MiB that
+    // hardly packs, which a feedback file holds whole.
     let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
     std::fs::write(
         data.join("matches")
@@ -431,7 +431,7 @@ fn ac114_a_saved_file_over_8_mib_is_not_posted() {
     std::fs::create_dir_all(data.join("reports")).unwrap();
     std::fs::write(
         data.join("reports").join("mismatch-0a010203-r1-a0.json"),
-        vec![b'x'; 9 * 1024 * 1024],
+        crate::upload::test_support::noise(12 * 1024 * 1024),
     )
     .unwrap();
     let server = TestServer::start(vec![Answer::Status(201)]);
@@ -465,7 +465,7 @@ fn ac114_a_saved_file_over_8_mib_is_not_posted() {
     assert!(rig.control("Cancel").is_none());
     assert!(
         server.requests().is_empty(),
-        "a file over 8 MiB is not posted"
+        "a file that packs to over 8 MiB is not posted"
     );
     let files = feedback_files(&data);
     assert_eq!(files.len(), 1);
@@ -491,7 +491,7 @@ fn ac114_a_saved_file_over_8_mib_is_not_posted() {
         .iter()
         .find(|(_, bytes)| bytes.len() < 8 * 1024 * 1024)
         .expect("the new file");
-    assert_eq!(requests[0].body, small.1);
+    assert_eq!(requests[0].file(), small.1);
     assert_eq!(file_of(&small.1).kind, FeedbackKind::Bug);
     let _ = std::fs::remove_dir_all(&data);
 }

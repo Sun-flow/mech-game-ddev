@@ -4,8 +4,8 @@
     python3 server/fetch.py --since YYYY-MM-DD --out FOLDER
 
 Lists the index rows received on or after that UTC date, prints them as a
-table, and writes each row's object to FOLDER as ID.json, skipping files that
-are already there. `mech-harness feedback FOLDER/ID.json DIR` then reads one.
+table, and writes each row's object to FOLDER as ID.json, unpacked when the
+game sent it packed (R18.15), skipping files that are already there. `mech-harness feedback FOLDER/ID.json DIR` then reads one.
 
 It holds no token: it runs Wrangler (`npx wrangler`, from this folder), which
 must be logged in to the account that owns the service (`npx wrangler login`).
@@ -16,15 +16,25 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import gzip
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import zlib
 
 NAME = "mech-game-uploads"  # the bucket and the database, as in wrangler.toml
 SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# The first two bytes of a packed file; no JSON text starts with them.
+PACKED = b"\x1f\x8b"
+
+# The most a packed file may unpack to. The service checks only its start, so
+# what follows is whatever a sender made it.
+UNPACKED_LIMIT = 256 * 1024 * 1024
+CHUNK = 1024 * 1024
 
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 ID = re.compile(r"[0-9a-f]{16}")
@@ -124,6 +134,25 @@ def get_command(row: dict, path: str) -> list[str]:
     return ["wrangler", "r2", "object", "get", NAME + "/" + object_key(row), "--remote", "--file", path]
 
 
+def unpack(source: str, target: str, limit: int = UNPACKED_LIMIT) -> None:
+    """Write the file at `source` to `target`, unpacked when it is packed."""
+    with open(source, "rb") as sent:
+        packed = sent.read(len(PACKED)) == PACKED
+    if not packed:
+        shutil.copyfile(source, target)
+        return
+    size = 0
+    try:
+        with gzip.open(source, "rb") as sent, open(target, "wb") as out:
+            while chunk := sent.read(CHUNK):
+                size += len(chunk)
+                if size > limit:
+                    raise Refused("unpacks to more than " + str(limit) + " bytes")
+                out.write(chunk)
+    except (EOFError, zlib.error, gzip.BadGzipFile):
+        raise Refused("does not unpack") from None
+
+
 def cell(value: object) -> str:
     """One value of the table: `-` for none, and no control characters.
 
@@ -207,10 +236,18 @@ def main(argv: list[str]) -> int:
             if os.path.exists(path):
                 skipped += 1
                 continue
-            # Written under another name first, so that a download cut short
-            # is not taken for a file already fetched.
-            part = path + ".part"
-            wrangler(get_command(row, part), capture=False)
+            # Written under other names first, so that a download cut short or
+            # a file that does not unpack is not taken for one already fetched.
+            part, sent = path + ".part", path + ".sent"
+            wrangler(get_command(row, sent), capture=False)
+            try:
+                unpack(sent, part)
+            except Refused as refused:
+                if os.path.exists(part):
+                    os.remove(part)
+                raise Refused("row " + row["id"] + ": " + str(refused)) from None
+            finally:
+                os.remove(sent)
             os.replace(part, path)
             written += 1
         except (Refused, OSError) as refused:
