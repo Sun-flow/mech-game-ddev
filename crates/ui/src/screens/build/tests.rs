@@ -3657,7 +3657,7 @@ fn r21_12_the_summoners_stats() {
 /// kind's box has the line.
 #[test]
 fn r21_13_the_summoners_box_shows_its_thralls() {
-    let words = "Summons a Thrall every 7 s";
+    let words = "Summons 4 Thralls every 7 s";
     let state = |techs: &[Tech]| {
         let mut player = Driver::new().match_state.players[0].clone();
         player.techs = techs

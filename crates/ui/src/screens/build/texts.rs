@@ -301,7 +301,7 @@ texts! {
     pub(crate) const NO_DAMAGE: TextEntry = entry("build.stat.no_damage", "-");
     /// Section 10.5, "Summoning": the line under the Summoner's stats; N is
     /// the time between two Thralls in seconds (R21.14).
-    pub(crate) const SUMMONS: TextEntry = entry("build.summons", "Summons a Thrall every N s");
+    pub(crate) const SUMMONS: TextEntry = entry("build.summons", "Summons COUNT Thralls every N s");
     /// The heading of the Thrall's stats under the Summoner's in the shop's
     /// stat block (section 10.5; A233) and the Units guide (10.15; A238).
     pub(crate) const EACH_THRALL: TextEntry = entry("build.each_thrall", "Each Thrall");

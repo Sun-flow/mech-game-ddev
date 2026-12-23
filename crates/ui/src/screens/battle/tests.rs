@@ -697,7 +697,7 @@ fn section_10_6_the_card_shows_what_soul_link_adds() {
             });
         }
         let mut battle = sim::state::create_battle(&state, 7);
-        // Until each Summoner has its first Thrall (R21.14).
+        // Until each Summoner has its first group of Thralls (R21.14).
         let mut frame = sim::state::TickFrame::default();
         while !battle.units.iter().any(Unit::is_spawn) {
             sim::state::step(&mut battle, &mut frame);
@@ -708,13 +708,22 @@ fn section_10_6_the_card_shows_what_soul_link_adds() {
         let thrall = battle.units.iter().find(|unit| unit.is_spawn());
         soul_link(battle, thrall.expect("a Thrall"))
     };
-    assert_eq!(of_first_thrall(&fought(true, 1)), None, "it is alone");
+    // A Summoner's first group is 4 Thralls (R21.14): three others.
+    let mut battle = fought(true, 1);
+    assert_eq!(
+        of_first_thrall(&battle).as_deref(),
+        Some("Soul Link +15%"),
+        "three others"
+    );
+    // As when the three others of its group have died.
+    battle.spawns[0] = 1;
+    assert_eq!(of_first_thrall(&battle), None, "it is alone");
     assert_eq!(of_first_thrall(&fought(false, 3)), None, "no tech");
     let battle = fought(true, 3);
     assert_eq!(
         of_first_thrall(&battle).as_deref(),
-        Some("Soul Link +10%"),
-        "two others"
+        Some("Soul Link +55%"),
+        "eleven others"
     );
     assert_eq!(soul_link(&battle, &battle.units[0]), None, "a Summoner");
     assert!(TEXT.contains(&CARD_SOUL_LINK));
@@ -730,7 +739,7 @@ fn section_10_6_the_card_shows_what_soul_link_adds() {
     harness.hover_at(on_screen(arena, pos));
     harness.run_ok();
     assert!(shows(&harness, "Thrall"));
-    assert!(shows(&harness, "Poison x2 · Soul Link +10%"));
+    assert!(shows(&harness, "Poison x2 · Soul Link +55%"));
 }
 
 /// Section 10.6 (UI29, AC138): after "Frozen" the card names the states of

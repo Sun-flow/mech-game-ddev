@@ -720,7 +720,7 @@ fn stat_words(ui: &mut Ui, stat: &StatLine, gains: bool) {
     }
 }
 
-/// The line "Summons a Thrall every 7 s" in `at`, after the Thrall's shape
+/// The line "Summons 4 Thralls every 7 s" in `at`, after the Thrall's shape
 /// in `team`, the owner's colour (section 10.5, "Summoning").
 fn summons_line(ui: &mut Ui, at: Rect, looks: &Looks, team: egui::Color32) {
     let mut ui = part(ui, "summons", at, Layout::left_to_right(Align::Center));
@@ -728,14 +728,19 @@ fn summons_line(ui: &mut Ui, at: Rect, looks: &Looks, team: egui::Color32) {
     ui.label(summons_words());
 }
 
-/// "Summons a Thrall every 7 s": the time of R21.14 in seconds.
+/// "Summons 4 Thralls every 7 s": the group and the time of R21.14, the
+/// time in seconds.
 pub(crate) fn summons_words() -> String {
     let constants = rule_constants();
     let seconds = u32::from(constants.summon_ticks) / constants.ticks_per_second.max(1);
-    fill(&texts::SUMMONS, &[(NUMBER, &seconds.to_string())])
+    let group = constants.summon_group.to_string();
+    fill(
+        &texts::SUMMONS,
+        &[("COUNT", &group), (NUMBER, &seconds.to_string())],
+    )
 }
 
-/// The card of the line "Summons a Thrall every 7 s": the stats `lines` of
+/// The card of the line "Summons 4 Thralls every 7 s": the stats `lines` of
 /// the Thralls a pack of level `level` summons, in the box's grid, framed
 /// and placed as a stat's card, its lower right corner at `foot`
 /// (section 10.5, "Summoning"; P78.1).

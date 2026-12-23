@@ -103,7 +103,7 @@ fn r21_12_the_summoners_detail_line() {
     assert_eq!(
         detail(UnitKind::Summoner),
         "Support, summons   ·   HP 1,200   ·   Damage -   ·   Range 200   ·   \
-         Summons a Thrall every 7 s   ·   Pack of 1   ·   300 gold"
+         Summons 4 Thralls every 7 s   ·   Pack of 1   ·   300 gold"
     );
 }
 

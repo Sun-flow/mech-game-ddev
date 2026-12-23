@@ -162,8 +162,8 @@ impl Tallies {
 
     /// The tally of `kind` on the side of the player in `slot`. A Thrall,
     /// which has no pack and no row, counts for the Summoner, as its
-    /// statistics count for its Summoner's pack (R21.13): a stand-in of
-    /// package 76, until package 79 says how the suites count spawns.
+    /// statistics count for its Summoner's pack (R21.13; section 13.5,
+    /// P79.4).
     fn kind_mut(&mut self, slot: u8, kind: UnitKind) -> &mut KindTally {
         let side = self.side_of(slot);
         &mut self.sides[side].kinds[kind.tech_kind() as usize]

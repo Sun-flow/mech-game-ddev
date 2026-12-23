@@ -499,14 +499,15 @@ fn beacon_1() -> Scenario {
 }
 
 /// `summoners-1` (section 13.8): no walls; each player has a front of a
-/// Berserker, two packs of Chaff, a Bruiser pack of level 2 and a Sentinel
-/// pack, and three Summoners behind it, slot 1 the mirror image of slot 0,
+/// Berserker, a Bruiser pack and a Sentinel pack, each of level 2, and two
+/// packs of Chaff, and three Summoners behind it, slot 1 the mirror image of slot 0,
 /// near enough that the front's dead lie within a Summoner's range. Both
 /// own Necromancy, Acidic Retort, Healing Spawns and Soul Link for the
 /// Summoner, so that Thralls and copies die on both sides, and not Ranged
 /// Spawns, so that they die among the enemy. Round seed 207.
 fn summoners_1() -> Scenario {
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    const LEVEL_2: [UnitKind; 3] = [Berserker, Bruiser, Sentinel];
     let front = [Chaff, Berserker, Bruiser, Sentinel, Chaff];
     let techs = [
         Tech::Necromancy,
@@ -527,7 +528,11 @@ fn summoners_1() -> Scenario {
         );
         own_techs(&mut state, slot, Summoner, &techs);
         if let Some(player) = state.player_mut(slot) {
-            for placed in player.packs.iter_mut().filter(|p| p.kind == Bruiser) {
+            for placed in player
+                .packs
+                .iter_mut()
+                .filter(|p| LEVEL_2.contains(&p.kind))
+            {
                 placed.level = 2;
             }
         }

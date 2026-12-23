@@ -236,8 +236,8 @@ pub fn line_of(kind: UnitKind) -> usize {
         | UnitKind::Interceptor
         | UnitKind::Shield
         | UnitKind::Seeder
-        // A stand-in of package 76: the Summoner stands with the Shield, as
-        // its role says (section 21.12), until package 79 gives it a line.
+        // The Summoner stands in the middle line, with the Shield, as its
+        // role says (section 13.5).
         | UnitKind::Summoner => 1,
         // No side places a Thrall (R21.13); its row is the front's.
         UnitKind::Thrall => 0,
