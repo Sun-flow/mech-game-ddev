@@ -2889,7 +2889,7 @@ On the problem form every box starts ticked, except a diagnostics log that holds
 On the experience and balance forms the match file and the settings box start ticked, and every log and mismatch report unticked.
 Until the player changes a tick, the ticks are those the form shown starts with; from the first change on they stay as they are, whichever form is shown (P60.4).
 
-**Which files are offered.** The match is the one the form was opened in (from a match screen, its escape menu or its Game over) or the one being replayed; from the main menu it is the newest match file in `matches/` and `matches/kept/` whose start time (section 13.3) is less than 24 hours old, and otherwise none.
+**Which files are offered.** The match is the one the form was opened in (from a match screen, its escape menu or its Game over) or the one being replayed; from the main menu it is the newest match file in `matches/`, `matches/kept/` and the player's folders in it (section 10.16) whose start time (section 13.3) is less than 24 hours old, and otherwise none.
 A match's file is found by the match ID it holds, whatever its name.
 Offered are: that match file as it stands; the mismatch reports in `reports/` whose names carry the match's 8 digits; and this instance's event and diagnostics files for each UTC day from the match's start to today, or with no match for today and the day before.
 From the crash offer the instance and the first day are those of the run that did not close (section 13.1).
@@ -2998,7 +2998,7 @@ Closing returns focus to the icon that opened the guide (R11.6).
 The recorded matches, to watch in the game (A133).
 Opened with Replays on the main menu.
 
-**Contents.** The heading "Replays"; under it the line "Matches you saved stay until you delete them; the 20 newest of the others are kept."; a list in two groups, "Saved" (the match files in `matches/kept/`) and then "Recent" (those in `matches/`), each newest first by start time (section 13.3), equal ones by file name, each group with the column headings Played, Mode, Players, Rounds and Result; a message line under the list, empty unless an action failed; the buttons Watch, Save, Open data folder and Back.
+**Contents.** The heading "Replays"; under it the line "Matches you saved stay until you delete them; the 20 newest of the others are kept."; a list in two groups, "Saved" (the match files in `matches/kept/`) and then "Recent" (those in `matches/`), each newest first by start time (section 13.3), equal ones by file name, each group with the column headings Played, Mode, Players, Rounds and Result, and in Saved the player's folders (below); a message line under the list, empty unless an action failed; the buttons Watch, Save, Open data folder and Back.
 A group with no files shows "No saved matches yet." or "No recent matches yet." in place of its rows.
 The files are read on `game`'s worker thread (section 5.3) when the screen opens and after Save; until they are read the list shows "Reading matches...".
 
@@ -3013,8 +3013,16 @@ Each row is one match file, whatever its name: a file the player renamed stays i
   A file that cannot be read at all is a disabled row with Played and the Result "Cannot be read".
   Disabled rows cannot be chosen.
 
+**The player's folders (A246).** A player may sort saved matches into folders made inside `matches/kept/`.
+Each folder there that holds a match file is a part of the group Saved, after the files that are in no folder: the folder's name in small strong text, on one line, cut with an ellipsis where it does not fit, then its rows, ordered as in any group.
+The folders are in the order of their names, letter case aside.
+A folder inside such a folder is not looked into, nor is a link to a folder, nor a folder in `matches/` other than `kept/`; a folder whose name is not text is left out.
+A row's name for assistive technology ends with its folder's name.
+"No saved matches yet." shows only when no folder holds a match file either; when only folders do, they follow the column headings.
+Watch works on these rows as on any; Save is disabled, as for every Saved match.
+
 **States.**
-- Default: the newest row that can be chosen is chosen, Saved before Recent, and focus is on the list.
+- Default: the first row from the top that can be chosen is chosen, so Saved comes before Recent, and focus is on the list.
   With no row that can be chosen, Watch and Save are disabled and focus is on Back.
 - Back from a replay started here: the match watched is chosen and focus is on the list.
 - A Saved match chosen: Save is disabled.
@@ -3022,7 +3030,7 @@ Each row is one match file, whatever its name: a file the player renamed stays i
   A replay that stops on an unreadable part (section 13.3) returns here with the same line.
 - Save failed, or a file of that name is already in `matches/kept/`: the message line reads "That match could not be saved." and nothing is overwritten.
 - The message line is cleared when the screen is opened from the main menu, and by Watch and Save.
-  The list is read again when the screen is opened from the main menu, after a Watch that failed and after Save, not on the way back from a replay; the chosen match is kept by file name.
+  The list is read again when the screen is opened from the main menu, after a Watch that failed and after Save, not on the way back from a replay; the chosen match is kept by its folder and file name, or by its file name alone when it is no longer in that folder.
 
 **Controls.**
 
@@ -4258,11 +4266,11 @@ Every match is recorded as it is played, in a file of `matches/` whose name says
 - **MODE:** `duel`, `duel-vs-ai` (a duel with an AI seat), `free-for-all` or `round-robin`, from the file's `layout`.
 - **DATE:** the day the match started, `YYYY-MM-DD`, in the computer's local time, as the Replays screen shows it.
 - **VERSION:** the version of the game that recorded the match, the file's `game_version`: a match is replayed only by that version (section 10.16).
-- **A name that is taken.** When `matches/` or `matches/kept/` already holds a file of that name, the local start time is added after the date, `_HHMM`, as `rikuriku-Zob_duel_2026-12-21_0448_v0.7.0.mgm`; when that is taken too, `-2`, `-3` and so on follow the time.
+- **A name that is taken.** When `matches/`, `matches/kept/` or a player's folder in it (section 10.16) already holds a file of that name, the local start time is added after the date, `_HHMM`, as `rikuriku-Zob_duel_2026-12-21_0448_v0.7.0.mgm`; when that is taken too, `-2`, `-3` and so on follow the time.
   The name is chosen at the match's first write and stays the same for its later ones.
   "Save match file" moves the file under its name, and under the next free name by the same rule should `matches/kept/` have gained a file of that name since.
 
-**What is a match file.** A file in `matches/` or `matches/kept/` is taken for a match file when its name ends in `.mgm`, in either letter case; what match it holds is read from its contents, never from its name.
+**What is a match file.** A file in `matches/`, in `matches/kept/` or in a player's folder in it (section 10.16) is taken for a match file when its name ends in `.mgm`, in either letter case; what match it holds is read from its contents, never from its name.
 The Replays screen (section 10.16), the files a feedback form offers (section 13.10) and "Save match file" all go by this, so a player may give a file any name.
 Only of a file that cannot be read do the 8 digits in a name of the older form (below) still say which match it is of.
 The clean-up of `matches/` alone looks at the rest of the name: it deletes only files named as the game names them, in the form above or in the older form, which builds up to 0.6.1 gave, `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` (UTC start time and the first 8 hexadecimal digits of the match ID, in either letter case), so a file the player gave a name of their own is never deleted.
@@ -4692,7 +4700,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC83 | Playtest | Automated: a lobby's match settings of section 4.4 reach every client in `Lobby` and `Start` and the match file; with each non-starting value the match uses it (the build timer and No limit, the ban timer following it, the last player timer, starting life points including a custom value, points to win, bans per player, gold, packs and the longest battle), a replay of its match file gives the same digests, and at the starting values the golden digests are unchanged. | UI15 |
 | AC84 | Playtest | In the lobby the host changes each setting of section 4.4, the others see it disabled, "More settings" opens and closes, and a match started with changed settings is remembered: the next lobby of that mode, online or against the AI, opens with them. | UI15 |
 | AC82 | Playtest | From the main menu, Replays lists the saved and the recent match files, a renamed one too, with the players' names; Watch plays the chosen one in the game and returns to the list; Save moves a recent one to Saved; a file from another version is listed, disabled. | UI14 |
-| AC148 | Playtest | Automated: a match's file is named by the people who played, the mode, the local date and the game's version; a second match of the same people, mode, day and version gets its start time too, and neither file is written over; characters a file name cannot hold are left out, and eight long names stay within 100 bytes; a renamed file is listed, watched, saved and offered with feedback; the clean-up deletes no file with a name of the player's own; no log line and no feedback file holds a match file's name. | UI14, HR7 |
+| AC148 | Playtest | Automated: a match's file is named by the people who played, the mode, the local date and the game's version; a second match of the same people, mode, day and version gets its start time too, and neither file is written over; characters a file name cannot hold are left out, and eight long names stay within 100 bytes; a renamed file is listed, watched, saved and offered with feedback; so is a file in a folder the player made in `matches/kept/`, under the folder's name (A246); the clean-up deletes no file with a name of the player's own; no log line and no feedback file holds a match file's name. | UI14, HR7 |
 
 ## 15. Milestones and out of scope
 
