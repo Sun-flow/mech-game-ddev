@@ -23,7 +23,7 @@ use protocol::message::{BattleSpeed, SeatKind};
 use session::view::{BattleView, MatchView, PhaseView, Place, PlayMode, RoundBoard, SyncLine};
 use session::{Command, PresentationEvent};
 use settings::{Action, Bindings};
-use sim::{BattleEvent, BattleState, Fx, Unit, UnitId, UnitKind};
+use sim::{BattleEvent, BattleState, Fx, Tech, Unit, UnitId, UnitKind};
 
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::paint_tick;
@@ -205,6 +205,14 @@ texts! {
     /// Section 10.6: a unit's card, a frozen unit's status (A159).
     pub(crate) const CARD_FROZEN: TextEntry = entry("battle.card.frozen", "Frozen");
 
+    /// Section 10.6: a unit's card, the status of a unit on acid (R21.17).
+    pub(crate) const CARD_ON_ACID: TextEntry = entry("battle.card.on_acid", "On acid");
+
+    /// Section 10.6: a unit's card, the soul essence of a Summoner whose
+    /// owner has Necromancy (R21.16).
+    pub(crate) const CARD_ESSENCE: TextEntry =
+        entry("battle.card.essence", "Soul essence N / MAX");
+
     /// Section 10.6: a unit's card, what Soul Link adds to a spawn's HP,
     /// armour and damage, N in percent (R21.19).
     pub(crate) const CARD_SOUL_LINK: TextEntry = entry("battle.card.soul_link", "Soul Link +N%");
@@ -249,7 +257,8 @@ pub(crate) const SPEEDS: [BattleSpeed; 3] = [BattleSpeed::X1, BattleSpeed::X2, B
 /// Section 10.6: the line of a unit's card "naming its statuses when it has
 /// any, in this order and separated by " · ": "Poison xN" with N its
 /// `poison_stacks` when that is above 0, "Burning" when its `burn_ticks` is
-/// above 0, "Frozen" when its `frozen_ticks` is above 0" (A152, A159);
+/// above 0, "Frozen" when its `frozen_ticks` is above 0" (A152, A159), "On
+/// acid" when its `acid_ticks` is above 0 (R21.17);
 /// `None` for a unit with none of them, whose card has no such line.
 pub(crate) fn statuses(unit: &Unit) -> Option<String> {
     let mut names = Vec::new();
@@ -264,6 +273,9 @@ pub(crate) fn statuses(unit: &Unit) -> Option<String> {
     if unit.frozen_ticks > 0 {
         names.push(text(&CARD_FROZEN).to_owned());
     }
+    if unit.is_on_acid() {
+        names.push(text(&CARD_ON_ACID).to_owned());
+    }
     (!names.is_empty()).then(|| names.join(" · "))
 }
 
@@ -275,6 +287,25 @@ pub(crate) fn soul_link(battle: &BattleState, unit: &Unit) -> Option<String> {
     let share = sim::data::rule_constants().soul_link_per_spawn;
     let percent = format!("{}%", i64::from(others) * 100 * share.n / share.d);
     Some(fill(&CARD_SOUL_LINK, &[(CHANCE, &percent)]))
+}
+
+/// Section 10.6: "for a Summoner whose owner has Necromancy the line "Soul
+/// essence N / 15" with N its `essence` and 15 the essence of a copy"
+/// (R21.16). `None` for any other unit, whose card has no such line.
+pub(crate) fn soul_essence(battle: &BattleState, unit: &Unit) -> Option<String> {
+    let owner = battle.player(unit.owner)?;
+    let collects = unit.kind == UnitKind::Summoner
+        && owner.techs[UnitKind::Summoner as usize].has(Tech::Necromancy);
+    collects.then(|| {
+        let most = sim::data::rule_constants().necromancy_essence;
+        fill(
+            &CARD_ESSENCE,
+            &[
+                (NUMBER, &unit.essence.to_string()),
+                (MAX, &most.to_string()),
+            ],
+        )
+    })
 }
 
 /// Section 10.6: "for an Interceptor the line "Interception N%" with N its
@@ -1222,6 +1253,9 @@ fn unit_card(
                     let states: Vec<String> = statuses(unit).into_iter().chain(link).collect();
                     if !states.is_empty() {
                         ui.label(states.join(" · "));
+                    }
+                    if let Some(essence) = soul_essence(world.battle.battle, unit) {
+                        ui.label(essence);
                     }
                     if let Some(interception) = interception(unit) {
                         ui.label(interception);

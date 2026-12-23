@@ -601,7 +601,13 @@ fn section_10_6_the_card_names_the_units_statuses() {
     unit.poison_stacks = 0;
     unit.frozen_ticks = 0;
     assert_eq!(statuses(&unit).as_deref(), Some("Burning"));
-    for entry in [&CARD_POISON, &CARD_BURNING, &CARD_FROZEN] {
+    unit.frozen_ticks = 3;
+    unit.acid_ticks = 1;
+    assert_eq!(
+        statuses(&unit).as_deref(),
+        Some("Burning · Frozen · On acid")
+    );
+    for entry in [&CARD_POISON, &CARD_BURNING, &CARD_FROZEN, &CARD_ON_ACID] {
         assert!(TEXT.contains(entry), "{}", entry.key);
     }
 
@@ -623,6 +629,45 @@ fn section_10_6_the_card_names_the_units_statuses() {
     assert!(shows(&harness, "Shield"));
     assert!(!shows_part(&harness, "Poison"));
     assert!(!shows_part(&harness, "Frozen"));
+}
+
+/// Section 10.6 (R21.16): the card of a Summoner whose owner has Necromancy
+/// has the line "Soul essence N / 15", also at 0; without the tech, and for
+/// any other kind, there is none.
+#[test]
+fn section_10_6_the_card_shows_a_summoners_soul_essence() {
+    let sample = SampleMatch::new();
+    let battle_with = |techs: Vec<sim::OwnedTech>| {
+        let mut state = sample.state.clone();
+        state.players[0].packs = vec![
+            placed(UnitKind::Summoner, at(300, 800), 0, 1),
+            placed(UnitKind::Shield, at(300, 900), 0, 2),
+        ];
+        state.players[0].techs = techs;
+        state.players[1].packs = vec![placed(UnitKind::Summoner, at(660, 200), 1, 1)];
+        state.players[1].techs = Vec::new();
+        sim::state::create_battle(&state, 7)
+    };
+    let necromancy = sim::OwnedTech {
+        kind: UnitKind::Summoner,
+        tech: sim::Tech::Necromancy,
+    };
+    let mut battle = battle_with(vec![necromancy]);
+    let line = |battle: &BattleState, id: u32| {
+        soul_essence(battle, battle.unit(UnitId(id)).expect("a unit"))
+    };
+    assert_eq!(line(&battle, 1).as_deref(), Some("Soul essence 0 / 15"));
+    assert_eq!(line(&battle, 2), None, "a Shield");
+    assert_eq!(line(&battle, HALCYON_FIRST), None, "without the tech");
+    battle.unit_mut(UnitId(1)).expect("a Summoner").essence = 9;
+    assert!(TEXT.contains(&CARD_ESSENCE));
+
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    let arena = harness.state().state.arena_view;
+    harness.hover_at(on_screen(arena, unit_pos(&battle, 1)));
+    harness.run_ok();
+    assert!(shows(&harness, "Soul essence 9 / 15"));
 }
 
 /// Section 10.6 (R21.19): the card of a spawn whose owner has Soul Link says
