@@ -20,6 +20,8 @@ use crate::base::context::ScreenRequest;
 use crate::base::scale::SMALLEST_WINDOW;
 use crate::base::text::{TextOwner, TextPart};
 
+mod lists;
+
 fn person(slot: u8, name: &str, colour: u8, ready: bool) -> Seat {
     Seat {
         slot,

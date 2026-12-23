@@ -265,16 +265,22 @@ fn rr8_4000_boards_run_the_same_twice() {
 
 /// Section 16.9: "Golden scenarios (13.8) gain one battle of each mode:
 /// `ffa4-1`, a free-for-all round 1 with one fixed plan per seat and no
-/// walls". It is in the list after the first milestone's scenarios, and
-/// every seat's three packs stand inside its own deploy zone.
+/// walls". It is in the list after the first milestone's scenarios and
+/// before the `variants-1` of the cards, and every seat's three packs stand inside its own deploy zone.
 #[test]
 fn section_16_9_ffa4_1_is_a_free_for_all_with_a_plan_per_seat() {
     let names = scenario::names();
-    // Section 13.8: the techs of section 21 have theirs after it.
-    let at = names.iter().position(|name| *name == "ffa4-1");
-    let at = at.expect("ffa4-1 is listed");
-    assert_eq!(names[at - 1], "walls-5");
-    assert!(names[at + 1..].iter().all(|name| name.starts_with("tech-")));
+    // Section 13.8: `cards-1`, `variants-1` and `beacon-1` stand around it,
+    // and the techs of section 21 have theirs after them.
+    let before_the_techs = names.split(|name| name.starts_with("tech-")).next();
+    let before_the_techs = before_the_techs.expect("the list is not empty");
+    assert!(before_the_techs.ends_with(&[
+        "walls-5",
+        "cards-1",
+        "ffa4-1",
+        "variants-1",
+        "beacon-1"
+    ]));
     assert!(scenario::build_boards("ffa4-1").is_none());
 
     let Scenario { name, ticks, state } = scenario::build("ffa4-1").expect("ffa4-1");

@@ -4,11 +4,12 @@
 use super::delayed_blast::{count_down_delayed_blasts, leave_delayed_blast};
 use super::status::roll_statuses;
 use crate::attack::{
-    Aimed, Area, Blow, deal_blow, deal_damage, dodges, hit_enemies_around, make_counters,
-    nearest_passing, roll_toxic_skin,
+    Aimed, Area, Blow, Reached, deal_blow, deal_damage, dodges, give_variant_status,
+    hit_enemies_around, make_counters, nearest_passing, roll_toxic_skin,
 };
 use crate::data::{Tech, rule_constants};
 use crate::field::has_line_of_sight;
+use crate::ground::leave_splash_ground;
 use crate::num::{Fx, TeamId, UnitId, Vec2, dist_sq, len, raw_delta, step_towards, within};
 use crate::state::{BattleEvent, BattleState, Projectile, TickFrame, UniformGrid, Unit};
 
@@ -388,6 +389,7 @@ fn meet_unit(
     if struck {
         roll_toxic_skin(state, unit.id, projectile.attacker);
     }
+    give_variant_status(state, projectile.attacker, unit.id, Reached::ByHit);
     if projectile.splash_radius > Fx::ZERO {
         // The unit that was hit is damaged once, not again by the splash.
         splash(
@@ -450,7 +452,8 @@ pub(super) fn strike(
 /// The splash of a hit or of a burst: every living enemy within the
 /// projectile's splash radius of `centre`, except `spared` (the unit the hit
 /// has already damaged), takes its damage, in ID order. A pulse whose owner
-/// has Aftershock leaves a delayed blast at `centre` (R8.8).
+/// has Aftershock leaves a delayed blast at `centre` (R8.8), and a pulse or
+/// a shell whose owner holds its variant card a ground (R20.29, R20.30).
 fn splash(
     state: &mut BattleState,
     frame: &mut TickFrame,
@@ -474,10 +477,13 @@ fn splash(
             if strike(state, frame, blow_of(projectile, victim), projectile.slows) {
                 roll_toxic_skin(state, victim, projectile.attacker);
             }
+            give_variant_status(state, projectile.attacker, victim, Reached::BySplash);
         },
     );
     // Aftershock: a pulse that lands its splash leaves a delayed blast there.
     leave_delayed_blast(state, projectile, centre);
+    // Toxic Pulse and Incendiary Shells leave a ground there.
+    leave_splash_ground(state, projectile, centre);
 }
 
 /// Builders only the tests of this folder need; the rest are in

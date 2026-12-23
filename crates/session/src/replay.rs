@@ -59,8 +59,8 @@ pub use crate::match_flow::counted;
 /// pair or, with none, by every player.
 pub use crate::match_flow::result_on;
 use crate::match_flow::{
-    boards_of_round, confirmation_of, create_round_battle, deal_round_offer, is_round_robin,
-    match_bans, match_status, points_gained, scores_points, seed_for_next_offer,
+    boards_of_round, confirmation_of, create_round_battle, deal_round_offer, give_gold_of_cards,
+    is_round_robin, match_bans, match_status, points_gained, scores_points, seed_for_next_offer,
 };
 use crate::view::Confirmation;
 
@@ -478,6 +478,7 @@ impl Stepper {
                     apply_round_result(&mut self.state, result);
                 }
             }
+            give_gold_of_cards(&mut self.state, boards.iter().copied().zip(&results));
         }
         let points = scores_points.then(|| {
             points_before
@@ -554,14 +555,13 @@ impl Stepper {
     /// it has one, is run again to its end, with the fault injection, and
     /// counted.
     ///
-    /// Nothing is run where no result shapes a later battle: a free-for-all
-    /// "has no life points and puts nobody out after a round" (R16.3), and
-    /// a round robin's board needs "no earlier round's pairs ... and no
-    /// earlier board" (section 16.9). Nor where the round has no battle.
+    /// Section 16.9: "What a later plan may buy depends on the battles
+    /// before it, on their experience (R17.9) and on the gold of cards
+    /// (R20.11), so in every mode the verified attempt of each earlier round
+    /// is run again first and counted", in a round robin on the boards of
+    /// the round's pairs in the file. Nothing is run where the round has no
+    /// battle.
     pub(crate) fn count_round(&mut self, begun: &RoundBegun, file_round: &FileRound) {
-        if scores_points(self.state.layout) || self.is_round_robin() {
-            return;
-        }
         let verified = file_round
             .attempts
             .iter()

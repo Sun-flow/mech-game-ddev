@@ -29,13 +29,14 @@ fn field(harness: &egui_kittest::Harness<'_, Driver>) -> Rect {
 }
 
 /// The words the last frame painted on the field: the labels, and not the
-/// shop's items, which carry the same names.
+/// shop's items, which carry the same names, nor the Sell button's.
 fn words(harness: &egui_kittest::Harness<'_, Driver>) -> Vec<String> {
     let field = field(harness);
     painted_texts(harness)
         .into_iter()
         .filter(|text| field.contains(text.rect.center()))
         .map(|text| text.words)
+        .filter(|words| !["Sell", "1 / 1"].contains(&words.as_str()))
         .collect()
 }
 
@@ -273,15 +274,15 @@ fn a196_the_tiles_stand_over_the_level_line() {
 /// them on the line, and the first thing on a line stands at its start".
 #[test]
 fn a196_the_size_of_a_label() {
-    assert_eq!(level_line_width(0.0, 0, false), 0.0);
-    assert_eq!(level_line_width(40.0, 0, false), 40.0);
+    assert_eq!(level_line_width(false, 0.0, 0, false), 0.0);
+    assert_eq!(level_line_width(false, 40.0, 0, false), 40.0);
     // Three diamonds of 6 points, a quarter of one apart: 21 points.
-    assert_eq!(level_line_width(0.0, 3, false), 21.0);
-    assert_eq!(level_line_width(40.0, 3, false), 40.0 + 4.0 + 21.0);
-    assert_eq!(level_line_width(0.0, 0, true), 9.0);
-    assert_eq!(level_line_width(0.0, 3, true), 21.0 + 4.0 + 9.0);
+    assert_eq!(level_line_width(false, 0.0, 3, false), 21.0);
+    assert_eq!(level_line_width(false, 40.0, 3, false), 40.0 + 4.0 + 21.0);
+    assert_eq!(level_line_width(false, 0.0, 0, true), 9.0);
+    assert_eq!(level_line_width(false, 0.0, 3, true), 21.0 + 4.0 + 9.0);
     assert_eq!(
-        level_line_width(40.0, 3, true),
+        level_line_width(false, 40.0, 3, true),
         40.0 + 4.0 + 21.0 + 4.0 + 9.0
     );
     assert_eq!(tech_line_width(0), 0.0);

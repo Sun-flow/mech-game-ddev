@@ -7,7 +7,8 @@
 
 use camera::{Camera, ViewRect};
 use render::frame::{
-    BattleScene, DebugViews, Drag, FrameInput, PlanningColours, PlanningScene, Scene, World,
+    BattleScene, BeaconPreview, DebugViews, Drag, FrameInput, PlanningColours, PlanningScene,
+    Scene, World,
 };
 use render::look::{LookRow, Proportions, Rgb, Shape, Triangle, WorldColours};
 use render::team::{Pattern, PatternProportions, TEAM_ENTRY_COUNT, TeamRow};
@@ -379,6 +380,13 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
             packs: &[PackId(1)],
             delta: Vec2::ZERO,
             valid: false,
+        }),
+        // Section 20.10: the beacon being drawn, its end not set yet.
+        beacon: Some(BeaconPreview {
+            centre: Vec2::ZERO,
+            bend: Some(Vec2::ZERO),
+            end: None,
+            valid: true,
         }),
         grid: true,
         // Section 12.12: the success, the warning and the focus ring colour

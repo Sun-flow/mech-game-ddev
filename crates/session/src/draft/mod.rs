@@ -14,6 +14,7 @@
 mod edit;
 mod plan;
 mod preview;
+mod shown;
 
 pub use edit::DraftEdit;
 pub use edit::EditRefusal;
@@ -22,3 +23,4 @@ pub use preview::can_buy;
 pub use preview::check_edit;
 pub use preview::gold_back;
 pub use preview::gold_left;
+pub use shown::DraftShown;

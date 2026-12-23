@@ -279,6 +279,38 @@ fn section_10_17_the_panel_stands_in_the_arena_views_corner() {
     );
 }
 
+/// Section 20.10 (P71.10): "In the tutorial the coach panel (section 10.17)
+/// stands below the panel, and below its tab while it is folded." Every step
+/// of a round with an offer is whole in the arena view, and its button works.
+#[test]
+fn section_20_10_the_coach_stands_below_the_offer() {
+    for step in [10, 11, 12, 13, 14] {
+        let mut harness = tutored(step, |driver| {
+            driver.match_state.offer = Some(super::offer::plain_offer());
+        });
+        let mut tops = Vec::new();
+        for open in [true, false] {
+            assert_eq!(shows(&harness, "Skip · +50"), open, "{step}");
+            // The offer or its tab is the first thing over the field.
+            let cover = harness.state().driver.out.arena_covers[0];
+            let offer = egui::Rect::from_min_size(
+                egui::pos2(cover.x, cover.y),
+                egui::vec2(cover.width, cover.height),
+            );
+            let panel = the_coach::panel_rect(&harness.ctx).expect("the panel");
+            assert!(panel.top() >= offer.bottom(), "{step}: {panel:?} {offer:?}");
+            assert!(arena(&harness).contains_rect(panel), "{step}: {panel:?}");
+            tops.push(panel.top());
+            act_on(&mut harness, &[Action::BuildCards]);
+        }
+        assert!(tops[0] > tops[1], "{step}: {tops:?}");
+        // Open again: no card lies over the coach, so its button is pressed.
+        let button = if step == 14 { "Next" } else { "Skip step" };
+        click_label(&mut harness, button);
+        assert_ne!(step_shown(&harness), Some(step));
+    }
+}
+
 /// Outside the tutorial the screen has no coach and no highlight.
 #[test]
 fn section_10_17_no_coach_outside_the_tutorial() {
@@ -309,7 +341,8 @@ fn section_10_17_the_panel_is_one_stop_after_the_field_and_the_info_box() {
             .unwrap_or_else(|| panic!("{label} is a stop of {stops:?}"))
     };
     let coach = at("Skip step");
-    assert_eq!(stops[coach - 2], "Field", "{stops:?}");
+    assert_eq!(stops[coach - 3], "Field", "{stops:?}");
+    assert_eq!(stops[coach - 2], "Sell 1 / 1", "{stops:?}");
     assert_eq!(
         stops[coach - 1],
         "Level up · 200",

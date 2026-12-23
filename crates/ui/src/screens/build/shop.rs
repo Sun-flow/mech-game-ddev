@@ -11,6 +11,7 @@ use egui::{
 };
 use sim::UnitKind;
 use sim::data::pack;
+use sim::rules::bought_level;
 use sim::rules::is_banned;
 
 use super::{Build, State, texts, unit_count};
@@ -103,7 +104,14 @@ pub(super) fn show(
                     state
                         .shop
                         .item(ui, index, kinds.len(), GroupAxis::Vertical, |ui, sense| {
-                            item(ui, sense, kind, buyable, fill_colour, looks)
+                            item(
+                                ui,
+                                sense,
+                                (kind, build.pack_price(kind)),
+                                buyable,
+                                fill_colour,
+                                looks,
+                            )
                         });
                 // Focus stays on the item, which the group gives a clicked
                 // one (section 10.5, "Buying").
@@ -163,9 +171,11 @@ fn stat_block(
     kind: UnitKind,
     at: egui::Pos2,
 ) {
-    let row = pack(kind);
-    let techs = super::info_box::player_techs(build, build.slot(), kind);
-    let lines = super::info_box::box_stats(kind, &techs, 1);
+    let price = build.pack_price(kind);
+    let lines = build
+        .player(build.slot())
+        .map(|player| super::info_box::player_box_stats(player, kind, bought_level(player, kind)))
+        .unwrap_or_default();
     let stat_rows = lines.len().div_ceil(STAT_COLUMNS);
     let window = ctx.content_rect();
     let text_colour = colour(COLOURS.text);
@@ -213,7 +223,7 @@ fn stat_block(
                 body.clone(),
                 text_colour,
             );
-            let cost = fill(&texts::COST, &[(NUMBER, &thousands(row.cost.into()))]);
+            let cost = fill(&texts::COST, &[(NUMBER, &thousands(price.into()))]);
             painter.text(
                 egui::pos2(rect.right() - margin, y + 2.0),
                 Align2::RIGHT_TOP,
@@ -283,14 +293,14 @@ fn tier_heading(ui: &mut Ui, tier: u32) {
 }
 
 /// One shop item: the tier's stripe down its left edge, the kind's shape,
-/// the pack's name, its unit count and its cost. One that cannot be bought
+/// the pack's name, its unit count and its `price`. One that cannot be bought
 /// is drawn whole at 50% opacity, as a disabled control is (section 10.1),
 /// with no reason on it; it still takes a click, to say why (Q129). After
 /// Lock in none is `buyable`.
 fn item(
     ui: &mut Ui,
     sense: Sense,
-    kind: UnitKind,
+    (kind, price): (UnitKind, u32),
     buyable: bool,
     icon_fill: Color32,
     looks: &Looks,
@@ -326,7 +336,7 @@ fn item(
     );
     paint_kind_icon(&painter, icon, &(looks.kind)(kind), icon_fill);
     let text_left = rect.left() + 52.0;
-    let cost = thousands(row.cost.into());
+    let cost = thousands(price.into());
     let cost_galley = painter.layout_no_wrap(cost, font(&TextStyle::Body), text_colour);
     let cost_left = rect.right() - 10.0 - cost_galley.size().x;
     painter.galley(

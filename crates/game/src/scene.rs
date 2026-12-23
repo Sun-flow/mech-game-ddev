@@ -6,7 +6,8 @@
 
 use camera::{CameraInput, CameraSettings, WorldPoint, WorldRect};
 use render::frame::{
-    BattleScene, DebugViews, Drag, PlanningBoard, PlanningColours, PlanningScene, World,
+    BattleScene, BeaconPreview, DebugViews, Drag, PlanningBoard, PlanningColours, PlanningScene,
+    World,
 };
 use session::view::{
     BuildStage, BuildView, MatchView, PhaseView, Place, PlayMode, RoundBoard, TickFraction, View,
@@ -363,6 +364,12 @@ fn planning_scene<'a>(
             delta: drag.delta,
             valid: drag.valid,
         }),
+        beacon: overlay.beacon.map(|beacon| BeaconPreview {
+            centre: beacon.centre,
+            bend: beacon.bend,
+            end: beacon.end,
+            valid: beacon.valid,
+        }),
         grid: overlay.grid,
         colours: PlanningColours {
             movable: COLOURS.success,
@@ -553,6 +560,10 @@ mod round_robin_tests {
                     techs: Vec::new(),
                     next_unit_counter: 1,
                     cards: Vec::new(),
+                    bulk_count: 0,
+                    beacon: None,
+                    spent: sim::GoldSpent::default(),
+                    gold_from_cards: 0,
                 })
                 .collect(),
             pack_totals: Vec::new(),

@@ -31,6 +31,7 @@ fn build_frame_through(camera: &Camera, grid: bool) -> DrawList {
         ranges: &[],
         board: None,
         drag: None,
+        beacon: None,
         grid,
         colours: PlanningColours {
             movable: Rgb::hex(0x7BD88F),

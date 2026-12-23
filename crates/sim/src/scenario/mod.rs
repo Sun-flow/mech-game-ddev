@@ -12,10 +12,12 @@
 //! - `techs-KIND`: every tech of one kind in use against a mixed army;
 //! - `walls-N`: one pack of every kind on each side of wall layout N;
 //! - `ffa-8`: eight teams on `test-8`, run to the end (TC4);
+//! - `cards-1`: the kind upgrades and army-wide cards in battle;
 //! - `tech-NAME`: one of the techs of section 21 at work ([`new_techs`]).
 //!
 //! Section 16.9 adds two benchmarks for the second milestone, `ffa4-3000`
-//! and `rr8-4000`, and the golden scenario `ffa4-1`. The two benchmarks are
+//! and `rr8-4000`, and the golden scenario `ffa4-1`; section 13.8 adds
+//! `variants-1`, every variant card in one battle, after it. The two benchmarks are
 //! built by name ([`build`], [`build_boards`]) and are not in [`names`]:
 //! the harness lists them after these, with `rr8-1`, which it builds itself
 //! from the rules of `session` (section 16.9).

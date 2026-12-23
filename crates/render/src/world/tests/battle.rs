@@ -1146,6 +1146,8 @@ fn ground(delay: u16, burns: bool, freezes: bool) -> sim::Ground {
         ticks_left: 60,
         burns,
         freezes,
+        toxic: false,
+        slows: true,
     }
 }
 

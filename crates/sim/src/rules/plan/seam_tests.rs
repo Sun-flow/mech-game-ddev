@@ -3,10 +3,9 @@
 //! steps read what they set", and steps 2 and 3 "hold for `packs` and
 //! `drops` together".
 //!
-//! No card gives a drop, a sell or a move until packages 66 and 69, so a
-//! whole plan cannot reach these paths yet: the steps are called here with
-//! a player and with drops made by hand, as those packages will hand them
-//! over.
+//! The steps are called here with a player and with drops made by hand, so
+//! each is seen alone. Whole plans are tested in `rules/cards/tests/drops.rs`
+//! (drops) and `rules/cards/deployment/tests.rs` (sells, moves, beacons).
 
 use super::{
     PlacementFault, PlanError, PlanFault, PlannedPack, RoundPlan, check_placement,
@@ -18,7 +17,7 @@ use crate::num::{Slot, UnitId, Vec2};
 use crate::rules::cards::deployment::check_sells;
 use crate::rules::match_state::test_support::{placed_pack, planned_pack};
 use crate::rules::{
-    MatchState, Offer, OfferedCard, PlacedPack, apply_plan, new_match, packs_per_round,
+    MatchState, Offer, OfferedCard, PlacedPack, SellFault, apply_plan, new_match, packs_per_round,
     sells_per_round,
 };
 use crate::testing::point;
@@ -291,10 +290,10 @@ fn r20_10_the_player_for_a_plan_is_the_player_as_step_0_leaves_them() {
     };
     assert_eq!(fault_of(&no_such_card), PlanFault::Card);
     let selling = RoundPlan {
-        sells: vec![UnitId::from_parts(Slot(0), 1)],
+        sells: vec![UnitId::from_parts(Slot(0), 99)],
         ..RoundPlan::default()
     };
-    assert_eq!(fault_of(&selling), PlanFault::Sell);
+    assert_eq!(fault_of(&selling), PlanFault::Sell(SellFault::NoSuchPack));
     assert_eq!(
         player_for_plan(&state, Slot(7), &RoundPlan::default()).map_err(|error| error.fault),
         Err(PlanFault::UnitId)
@@ -316,14 +315,21 @@ fn r20_10_the_player_for_a_plan_is_the_player_as_step_0_leaves_them() {
 }
 
 #[test]
-fn r20_24_until_selling_is_built_a_player_has_no_sell() {
+fn r20_10_step_0b_hands_on_the_sells_that_are_left() {
+    // The drops sold count against them together with the plan's `sells`.
     let state = duel();
     let mut player = state.players[0].clone();
-    assert_eq!(sells_per_round(&state, &player), 0);
-    // Step 0b hands on what is left of them, and changes nothing yet.
+    assert_eq!(sells_per_round(&state, &player), 1);
     assert_eq!(
         check_sells(&state, &mut player, &RoundPlan::default()),
-        Ok(0)
+        Ok(1)
     );
     assert_eq!(player, state.players[0]);
+    let sold = player.packs[0];
+    let plan = RoundPlan {
+        sells: vec![sold.first_unit_id],
+        ..RoundPlan::default()
+    };
+    assert_eq!(check_sells(&state, &mut player, &plan), Ok(0));
+    assert_eq!(player.gold, state.players[0].gold + sold.paid);
 }

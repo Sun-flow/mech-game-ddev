@@ -1,7 +1,10 @@
 //! The match state (SPECS.md rule R8.17).
 
 use super::cards::{HeldCard, Offer};
-use crate::data::{self, LayoutId, SeatRow, Tech, UnitKind, WallLayoutId, pack, rule_constants};
+use super::plan::PlannedBeacon;
+use crate::data::{
+    self, Card, LayoutId, SeatRow, Tech, UnitKind, WallLayoutId, pack, rule_constants,
+};
 use crate::num::{PackId, Slot, TeamId, UnitId, Vec2};
 
 /// R6.19: the counter of the first unit a player buys in a match.
@@ -107,10 +110,71 @@ pub struct PlayerState {
     pub next_unit_counter: u32,
     /// The cards held, in the order taken (R20.7).
     pub cards: Vec<HeldCard>,
+    /// R20.17: the tier 1 packs bought since Bulk Order was taken, those of
+    /// the plan that takes it included; 0 without the card.
+    pub bulk_count: u32,
+    /// The beacon of the round's plan (R20.25), kept for the battle of its
+    /// round; "the next build phase starts without one".
+    pub beacon: Option<PlannedBeacon>,
+    /// The gold spent since the match began (R18.12).
+    pub spent: GoldSpent,
+    /// The gold skips and cards have given since the match began (R20.6,
+    /// R20.11): what the statistics show as "From reinforcements". It is in
+    /// `gold` too, where nothing tells it apart.
+    pub gold_from_cards: u32,
 }
 
-/// A pack a player has placed (R8.17). It takes part in every later battle
-/// and cannot be changed once its round's battle has started (R8.27).
+/// R18.12: the gold a player's plans spent since the match began, as four
+/// sums over the plans applied: what the statistics show as Spending. They
+/// are kept as they grow because a pack sold (R20.24) leaves `packs`, so
+/// what was spent cannot be worked out from what is held.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct GoldSpent {
+    /// On packs: the price of every pack bought.
+    pub units: u32,
+    /// On techs: the price of every tech bought, each level counting.
+    pub techs: u32,
+    /// On pack levels.
+    pub levels: u32,
+    /// On cards.
+    pub cards: u32,
+}
+
+impl PlayerState {
+    /// Gives the player `gold` from a skip or from cards (R20.6, R20.11).
+    pub(super) fn give_card_gold(&mut self, gold: u32) {
+        self.gold = self.gold.saturating_add(gold);
+        self.gold_from_cards = self.gold_from_cards.saturating_add(gold);
+    }
+}
+
+impl GoldSpent {
+    /// Adds what one plan spent.
+    pub(super) fn add(&mut self, plan: GoldSpent) {
+        let GoldSpent {
+            units,
+            techs,
+            levels,
+            cards,
+        } = plan;
+        self.units = self.units.saturating_add(units);
+        self.techs = self.techs.saturating_add(techs);
+        self.levels = self.levels.saturating_add(levels);
+        self.cards = self.cards.saturating_add(cards);
+    }
+
+    /// The four sums together, or `None` when they do not fit.
+    pub(super) fn total(&self) -> Option<u32> {
+        self.units
+            .checked_add(self.techs)?
+            .checked_add(self.levels)?
+            .checked_add(self.cards)
+    }
+}
+
+/// A pack a player has placed (R8.17). It takes part in every later battle;
+/// once its round's battle has started only a card moves it (R20.23) and
+/// only a sell takes it away (R8.27, R20.24).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PlacedPack {
     /// The kind of its units.
@@ -123,7 +187,7 @@ pub struct PlacedPack {
     pub first_unit_id: UnitId,
     /// The round it was bought in.
     pub round: u32,
-    /// Its level: 1 when it is bought (R17.6).
+    /// Its level: 1 when it is bought, or more with a card (R17.6).
     pub level: u32,
     /// Its experience: 0 when it is bought (R17.6).
     pub xp: u32,
@@ -147,6 +211,32 @@ impl PlayerState {
     pub fn placed_pack(&self, first_unit_id: UnitId) -> Option<&PlacedPack> {
         self.pack_index(first_unit_id)
             .and_then(|index| self.packs.get(index))
+    }
+
+    /// R20.7: whether the player holds `card`, whatever its kind.
+    pub fn holds(&self, card: Card) -> bool {
+        self.cards.iter().any(|held| held.card == card)
+    }
+
+    /// R20.7: whether the player holds `card` with `kind`: a template drawn
+    /// with it, or a card it was chosen for.
+    pub fn holds_for(&self, card: Card, kind: UnitKind) -> bool {
+        self.cards
+            .iter()
+            .any(|held| held.card == card && held.kind == Some(kind))
+    }
+
+    /// R8.1, R8.22 step 4: how many techs and tech levels the player owns
+    /// for `kind`.
+    pub fn techs_owned_for(&self, kind: UnitKind) -> usize {
+        self.techs.iter().filter(|owned| owned.kind == kind).count()
+    }
+
+    /// R8.1: the level at which the player owns `tech` for `kind`: how
+    /// often it stands among the techs; 0 when it is not owned.
+    pub fn tech_level_of(&self, kind: UnitKind, tech: Tech) -> usize {
+        let wanted = OwnedTech { kind, tech };
+        self.techs.iter().filter(|&&owned| owned == wanted).count()
     }
 }
 
@@ -249,6 +339,10 @@ fn starting_player(seat: &SeatRow, rules: &MatchRules) -> PlayerState {
         techs: Vec::new(),
         next_unit_counter: FIRST_UNIT_COUNTER,
         cards: Vec::new(),
+        bulk_count: 0,
+        beacon: None,
+        spent: GoldSpent::default(),
+        gold_from_cards: 0,
     }
 }
 
@@ -291,7 +385,7 @@ impl PackTotals {
 /// Builders shared by the tests of this folder.
 #[cfg(test)]
 pub(super) mod test_support {
-    use super::{PlacedPack, PlayerState};
+    use super::{GoldSpent, PlacedPack, PlayerState};
     use crate::data::{Tech, UnitKind};
     use crate::num::{Fx, PackId, Slot, TeamId, UnitId, Vec2};
     use crate::rules::{PlannedPack, PlannedTech, RoundPlan};
@@ -311,6 +405,10 @@ pub(super) mod test_support {
             techs: Vec::new(),
             next_unit_counter: 1,
             cards: Vec::new(),
+            bulk_count: 0,
+            beacon: None,
+            spent: GoldSpent::default(),
+            gold_from_cards: 0,
         }
     }
 

@@ -6,6 +6,7 @@
 //! `base/pieces.rs`, and each screen of section 10 has a `TEXT` in its own
 //! module. The debug screens are not in the table (section 13.7).
 
+use super::{card_texts, pieces};
 use crate::Screen;
 use crate::screens;
 
@@ -149,6 +150,21 @@ pub struct TextPart {
     pub entries: &'static [TextEntry],
 }
 
+/// The base's part: the texts several screens share, then the cards'.
+const BASE: [TextEntry; pieces::TEXT.len() + card_texts::TEXT.len()] = {
+    let mut all = [entry("", ""); pieces::TEXT.len() + card_texts::TEXT.len()];
+    let mut at = 0;
+    while at < all.len() {
+        all[at] = if at < pieces::TEXT.len() {
+            pieces::TEXT[at]
+        } else {
+            card_texts::TEXT[at - pieces::TEXT.len()]
+        };
+        at += 1;
+    }
+    all
+};
+
 /// The whole text table: the base's part, then the part of each screen of
 /// section 10 in the order of [`Screen::SECTION_10`].
 pub fn parts() -> [TextPart; 13] {
@@ -159,7 +175,7 @@ pub fn parts() -> [TextPart; 13] {
     [
         TextPart {
             owner: TextOwner::Base,
-            entries: super::pieces::TEXT,
+            entries: &BASE,
         },
         screen(Screen::MainMenu, screens::main_menu::TEXT),
         screen(Screen::Lobby, screens::lobby::TEXT),

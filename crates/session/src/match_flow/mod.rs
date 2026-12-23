@@ -52,6 +52,7 @@ pub use flow::create_board;
 pub use flow::create_round_battle;
 pub use flow::damage_rows;
 pub use flow::deal_round_offer;
+pub(crate) use flow::give_gold_of_cards;
 pub use flow::half_turned;
 pub use flow::is_round_robin;
 pub use flow::match_bans;

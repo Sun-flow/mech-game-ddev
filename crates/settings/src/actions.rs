@@ -54,12 +54,19 @@ actions! {
     CameraRecentre = "camera.recentre", "Space", Field;
     CameraResetRotation = "camera.reset_rotation", "End", Field;
     BuildRotate = "build.rotate", "KeyR", Build;
-    BuildSell = "build.sell", "KeyZ", Build;
+    /// Gives back what was bought this round (R20.24): the selected packs,
+    /// or what the focused tile or Level up of the info box holds.
+    BuildRefund = "build.refund", "KeyZ", Build;
+    /// Sells the selected pack, or presses the Sell button over the field
+    /// (section 20.10).
+    BuildSellPack = "build.sell_pack", "KeyX", Build;
     BuildUndo = "build.undo", "Ctrl+KeyZ", Build;
     BuildToggleGrid = "build.toggle_grid", "KeyG", BuildAndWait;
     BuildNextPack = "build.next_pack", "Period", BuildAndWait;
     BuildPreviousPack = "build.previous_pack", "Comma", BuildAndWait;
     BuildLockIn = "build.lock_in", "Ctrl+Enter", Build;
+    /// Folds and opens the offer of reinforcement cards (section 20.10).
+    BuildCards = "build.cards", "KeyC", BuildAndWait;
     BattleSpeedUp = "battle.speed_up", "BracketRight", Battle;
     BattleSpeedDown = "battle.speed_down", "BracketLeft", Battle;
     BattleInspectNext = "battle.inspect_next", "Period", Battle;

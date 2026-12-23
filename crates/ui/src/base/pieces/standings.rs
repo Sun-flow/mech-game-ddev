@@ -10,11 +10,11 @@ use egui::accesskit::Role;
 use egui::{Align, Align2, Id, Layout, Order, Rect, Sense, Stroke, Ui, WidgetInfo};
 use protocol::MatchId;
 use session::view::{MatchView, Place, own_pair};
-use sim::Slot;
+use sim::{HeldCard, Slot};
 
 use super::{
-    BOARD, COPY_OF, LOCKED_IN, NAME, NUMBER, OUT, STANDINGS, YOU, fill, match_name, small_muted,
-    team_swatch, thousands,
+    BOARD, COPY_OF, LOCKED_IN, NAME, NUMBER, OUT, REINFORCEMENTS, STANDINGS, YOU, fill, held,
+    match_name, small_muted, team_swatch, thousands,
 };
 use crate::base::context::{ScreenContext, text};
 use crate::base::focus;
@@ -135,8 +135,16 @@ fn rows(view: &MatchView<'_>, locked_in: &[bool; Slot::COUNT]) -> Vec<Row> {
 /// open on the others (Q323). On the Build screen of an online match a
 /// person who has locked in is marked "locked in" (Q321). It leaves the
 /// arena view as it is; the wheel over it is the interface's (section
-/// 10.12). Returns where the list stands, in points, when it is shown.
-pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect, on_build: bool) -> Option<Rect> {
+/// 10.12). Each row ends in the player's reinforcement cards, the local
+/// player's as `own_cards` where that says them (section 20.10, "Held
+/// cards"; P71.14). Returns where the list stands, in points, when it is
+/// shown.
+pub fn standings(
+    context: &mut ScreenContext<'_, '_>,
+    arena: Rect,
+    on_build: bool,
+    own_cards: Option<&[HeldCard]>,
+) -> Option<Rect> {
     let Place::Match(in_match) = &context.input.view.place else {
         return None;
     };
@@ -159,7 +167,8 @@ pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect, on_build: boo
     let round_robin = in_match.is_round_robin();
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
-    let width = LIST_POINTS
+    let cards = CardColumn::of(in_match, own_cards, arena.width() / 3.0);
+    let width = (LIST_POINTS + if folded { 0.0 } else { cards.width })
         .min(arena.width() - 2.0 * PANEL_MARGIN_POINTS)
         .max(CONTROL_HEIGHT_POINTS * 3.0);
     let at = egui::pos2(
@@ -178,14 +187,23 @@ pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect, on_build: boo
                 .inner_margin(egui::Margin::symmetric(12, 6))
                 .show(ui, |ui| {
                     ui.set_width(width);
-                    if heading(ui, folded).clicked() {
+                    if heading(ui, folded, &cards).clicked() {
                         folded = !folded;
                     }
                     if folded {
                         return;
                     }
                     for row in &rows {
-                        row_line(ui, &looks, weight, row, round_robin);
+                        let held = held::cards_of(in_match, row.slot, own_cards);
+                        ui.horizontal(|ui| {
+                            let left = ui.available_width() - cards.width;
+                            let height = ui.spacing().interact_size.y;
+                            ui.allocate_ui(egui::vec2(left, height), |ui| {
+                                ui.set_width(left);
+                                row_line(ui, &looks, weight, row, round_robin);
+                            });
+                            cards.show(ui, &looks, weight, row, held);
+                        });
                     }
                 });
         });
@@ -198,9 +216,67 @@ pub fn standings(context: &mut ScreenContext<'_, '_>, arena: Rect, on_build: boo
     Some(shown.response.rect)
 }
 
+/// The column of the players' reinforcement cards at the right of the list.
+struct CardColumn {
+    /// Its width with the space before it; 0 where nobody holds a card.
+    width: f32,
+    /// Whether it has a row of tiles for each player, not the icon.
+    tiles: bool,
+}
+
+impl CardColumn {
+    /// The column for the cards held in `view`: tiles in a free-for-all
+    /// whose list then takes no more than `most`, and otherwise the icon.
+    fn of(view: &MatchView<'_>, own: Option<&[HeldCard]>, most: f32) -> CardColumn {
+        let widest = view
+            .players
+            .iter()
+            .map(|player| held::row_width(held::cards_of(view, player.slot, own)))
+            .fold(0.0, f32::max);
+        if widest == 0.0 {
+            return CardColumn {
+                width: 0.0,
+                tiles: false,
+            };
+        }
+        let gap = ITEM_SPACING_POINTS * 2.0;
+        let tiles = !view.is_round_robin() && LIST_POINTS + gap + widest <= most;
+        CardColumn {
+            width: gap + if tiles { widest } else { held::ICON_WIDTH },
+            tiles,
+        }
+    }
+
+    /// The cards of the player of `row`, at the column's left.
+    fn show(
+        &self,
+        ui: &mut Ui,
+        looks: &super::Looks,
+        weight: settings::TeamPatterns,
+        row: &Row,
+        cards: &[HeldCard],
+    ) {
+        if self.width == 0.0 {
+            return;
+        }
+        let style = held::Style { looks, weight };
+        let holder = held::Holder {
+            name: &row.name,
+            entry: row.entry,
+            cards,
+        };
+        if self.tiles {
+            let salt = Id::unique("standings_held").with(row.slot.0);
+            held::held_row(ui, style, holder, salt);
+        } else {
+            held::held_icon(ui, style, holder);
+        }
+    }
+}
+
 /// The heading, "Standings" with a chevron: a button that folds the list
 /// and opens it again (Enter or a click).
-fn heading(ui: &mut Ui, folded: bool) -> egui::Response {
+fn heading(ui: &mut Ui, folded: bool, cards: &CardColumn) -> egui::Response {
     let width = ui.available_width();
     let (rect, _) =
         ui.allocate_exact_size(egui::vec2(width, CONTROL_HEIGHT_POINTS), Sense::hover());
@@ -217,6 +293,18 @@ fn heading(ui: &mut Ui, folded: bool) -> egui::Response {
             egui::FontId::proportional(super::BODY_POINTS),
             colour(COLOURS.text),
         );
+        let column = rect.right() - cards.width + ITEM_SPACING_POINTS * 2.0;
+        let small = egui::FontId::proportional(crate::base::theme::SMALL_POINTS);
+        let title = painter.layout_no_wrap(
+            text(&REINFORCEMENTS).to_string(),
+            small,
+            colour(COLOURS.muted_text),
+        );
+        // Over the tiles, where it fits before the chevron.
+        if !folded && cards.tiles && column + title.size().x <= rect.right() - 20.0 {
+            let at = egui::pos2(column, rect.center().y - title.size().y / 2.0);
+            painter.galley(at, title, colour(COLOURS.muted_text));
+        }
         // A chevron: down while open, right while folded.
         let centre = egui::pos2(rect.right() - 10.0, rect.center().y);
         let stroke = Stroke::new(2.0, colour(COLOURS.text));

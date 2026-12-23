@@ -408,26 +408,61 @@ fn bad_binding_entries_are_ignored_and_the_action_keeps_its_defaults() {
 #[test]
 fn a_bad_entry_does_not_spoil_its_neighbours() {
     let bindings =
-        bindings_of("\"build.rotate\" = [\"KeyF\"]\n\"build.sell\" = [\"KeyX\", \"\"]\n");
+        bindings_of("\"build.rotate\" = [\"KeyF\"]\n\"build.refund\" = [\"KeyX\", \"\"]\n");
     assert_eq!(bindings.of(Action::BuildRotate)[0], Some(chord("KeyR")));
-    assert_eq!(bindings.of(Action::BuildSell)[0], Some(chord("KeyX")));
+    assert_eq!(bindings.of(Action::BuildRefund)[0], Some(chord("KeyX")));
+}
+
+/// Section 12.10: "A settings file that names it `build.sell`, as it was
+/// called until package 71, is read as naming it"; with both names the new
+/// one counts.
+#[test]
+fn the_old_name_of_the_refund_action_is_read() {
+    let bindings = bindings_of("\"build.sell\" = [\"KeyX\", \"\"]\n");
+    assert_eq!(bindings.of(Action::BuildRefund)[0], Some(chord("KeyX")));
+    // The new sell action's default is X too, and gives way.
+    assert_eq!(bindings.of(Action::BuildSellPack), &[None, None]);
+
+    let bindings =
+        bindings_of("\"build.refund\" = [\"KeyJ\", \"\"]\n\"build.sell\" = [\"KeyL\", \"\"]\n");
+    assert_eq!(bindings.of(Action::BuildRefund)[0], Some(chord("KeyJ")));
+    assert_eq!(bindings.of(Action::BuildSellPack)[0], Some(chord("KeyX")));
+}
+
+/// Section 12.10, `build.sell_pack`: a file "that does not name it and gives
+/// its default key to another action leaves it unbound", also where that
+/// action comes later in the table; a file that names it keeps the order.
+#[test]
+fn the_new_sell_action_takes_no_key_from_an_older_file() {
+    for later in [Action::BuildUndo, Action::BuildLockIn] {
+        let bindings = bindings_of(&format!("\"{}\" = [\"KeyX\", \"\"]\n", later.name()));
+        assert_eq!(bindings.of(later)[0], Some(chord("KeyX")));
+        assert_eq!(bindings.of(Action::BuildSellPack), &[None, None]);
+    }
+    let named = "\"build.sell_pack\" = [\"KeyX\", \"\"]\n\"build.undo\" = [\"KeyX\", \"\"]\n";
+    let bindings = bindings_of(named);
+    assert_eq!(bindings.of(Action::BuildSellPack)[0], Some(chord("KeyX")));
+    assert_eq!(bindings.of(Action::BuildUndo)[0], None);
 }
 
 #[test]
 fn a_fixed_key_alone_is_emptied() {
-    let bindings = bindings_of("\"build.sell\" = [\"Escape\", \"Ctrl+Tab\"]\n");
+    let bindings = bindings_of("\"build.refund\" = [\"Escape\", \"Ctrl+Tab\"]\n");
     assert_eq!(
-        bindings.of(Action::BuildSell),
+        bindings.of(Action::BuildRefund),
         &[None, Some(chord("Ctrl+Tab"))]
     );
 }
 
 #[test]
 fn a_conflicting_slot_is_emptied_in_table_order() {
-    // build.sell comes after camera.pan_up, so it loses KeyW; pan_up keeps it.
-    let bindings = bindings_of("\"build.sell\" = [\"KeyW\", \"KeyX\"]\n");
+    // build.refund comes after camera.pan_up, so it loses KeyW; pan_up keeps it.
+    let bindings = bindings_of("\"build.refund\" = [\"KeyW\", \"KeyX\"]\n");
     assert_eq!(bindings.of(Action::CameraPanUp)[0], Some(chord("KeyW")));
-    assert_eq!(bindings.of(Action::BuildSell), &[None, Some(chord("KeyX"))]);
+    assert_eq!(
+        bindings.of(Action::BuildRefund),
+        &[None, Some(chord("KeyX"))]
+    );
 
     // A later action that gives its key away to an earlier one is emptied too:
     // build.rotate takes KeyG, which build.toggle_grid (later) also holds.
@@ -455,9 +490,9 @@ fn the_same_key_in_actions_that_share_no_state_is_kept() {
 /// action and another action both hold is kept by both.
 #[test]
 fn loading_leaves_the_keys_of_the_debug_actions_free() {
-    let bindings = bindings_of("\"build.sell\" = [\"F3\", \"F4\"]\n");
+    let bindings = bindings_of("\"build.refund\" = [\"F3\", \"F4\"]\n");
     assert_eq!(
-        bindings.of(Action::BuildSell),
+        bindings.of(Action::BuildRefund),
         &[Some(chord("F3")), Some(chord("F4"))]
     );
     assert_eq!(bindings.of(Action::DebugOverlay)[0], Some(chord("F3")));
@@ -489,9 +524,9 @@ fn loading_leaves_the_keys_of_the_debug_actions_free() {
 #[test]
 fn switching_debug_tools_on_after_loading_empties_the_debug_slots() {
     let mut bindings =
-        bindings_of("\"build.sell\" = [\"F3\", \"\"]\n\"debug.panel\" = [\"F11\", \"F4\"]\n");
+        bindings_of("\"build.refund\" = [\"F3\", \"\"]\n\"debug.panel\" = [\"F11\", \"F4\"]\n");
     bindings.debug_tools_switched_on();
-    assert_eq!(bindings.of(Action::BuildSell)[0], Some(chord("F3")));
+    assert_eq!(bindings.of(Action::BuildRefund)[0], Some(chord("F3")));
     assert_eq!(bindings.of(Action::DebugOverlay), &[None, None]);
     assert_eq!(bindings.of(Action::DebugPanel), &[None, Some(chord("F4"))]);
     assert_eq!(
@@ -508,7 +543,7 @@ fn a_shared_debug_key_survives_the_file() {
     settings
         .controls
         .bindings
-        .set(Action::BuildSell, 1, Some(chord("F3")), false)
+        .set(Action::BuildRefund, 1, Some(chord("F3")), false)
         .unwrap();
     settings
         .controls

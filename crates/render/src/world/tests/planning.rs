@@ -5,15 +5,20 @@
 use sim::data::{layout, pack};
 use sim::rules::pack_box;
 use sim::state::pack_unit_positions;
-use sim::{MatchState, PlacedPack, PlannedPack, PlayerState, RoundPlan};
+use sim::{MatchState, PlacedPack, PlannedMove, PlannedPack, PlayerState, RoundPlan};
 
 use super::*;
 use crate::frame::{Drag, PlanningBoard, PlanningColours, PlanningScene};
 use crate::look::{Rgb, world_colours};
 use crate::world::canvas::{Bounds, Canvas, ClipRect, ScreenBox, ScreenTransform, point};
 use crate::world::planning::{
-    box_edge_towards, focus_of, paint_focus_line, planned_facing, with_draft,
+    box_edge_towards, focus_of, owner_after, paint_focus_line, planned_facing,
 };
+
+/// The match state the scene's packs give a battle.
+fn with_draft(scene: &PlanningScene<'_>) -> MatchState {
+    crate::world::planning::with_draft(scene, owner_after(scene).as_ref())
+}
 
 const COLOURS: PlanningColours = PlanningColours {
     movable: Rgb::hex(0x7BD88F),
@@ -32,12 +37,16 @@ fn player_with(slot: u8, packs: Vec<PlacedPack>) -> PlayerState {
         slot: Slot(slot),
         team: TeamId(slot),
         lp: 3_000,
-        gold: 0,
+        gold: 9_000,
         out: false,
         packs,
         techs: Vec::new(),
-        next_unit_counter: 10,
+        next_unit_counter: 4,
         cards: Vec::new(),
+        bulk_count: 0,
+        beacon: None,
+        spent: sim::GoldSpent::default(),
+        gold_from_cards: 0,
     }
 }
 
@@ -117,6 +126,7 @@ impl Build {
             ranges: &[],
             board: None,
             drag: None,
+            beacon: None,
             grid: false,
             colours: COLOURS,
         }
@@ -315,6 +325,35 @@ fn section_10_5_a_selected_pack_draws_arrowed_focus_lines() {
 
     // No line without a selection, nor from a pack with no enemy in front.
     assert!(!painted(&frame_of(build.scene(&[])), colour));
+}
+
+/// Section 20.10: "a moved pack leaves its old place as a dashed outline
+/// until Lock in".
+#[test]
+fn section_20_10_a_moved_pack_leaves_its_old_place_outlined() {
+    let mut build = Build::new();
+    let outlined = |build: &Build, movable: bool| {
+        let list = frame_of(PlanningScene {
+            draft_movable: movable,
+            ..build.scene(&[])
+        });
+        // Along the upper edge of the mark around the box the pack had.
+        let old = box_of(UnitKind::Striker, STRIKERS);
+        let y = old.min[1] - 5.0;
+        let along = |x: i32| painted_at(&list, [old.min[0] + x as f32, y], light());
+        let steps = 0..(old.max[0] - old.min[0]) as i32;
+        let on = steps.clone().filter(|&x| along(x)).count();
+        (on, steps.len())
+    };
+    assert_eq!(outlined(&build, true).0, 0);
+    build.draft.moves = vec![PlannedMove {
+        first_unit_id: id(0, 1),
+        centre: at(400.0, 560.0),
+        rotated: false,
+    }];
+    let (on, all) = outlined(&build, true);
+    assert!(0 < on && on < all, "dashed: {on} of {all}");
+    assert_eq!(outlined(&build, false).0, 0);
 }
 
 /// A world box as the identity camera shows it.
@@ -596,19 +635,13 @@ fn section_10_5_a_focus_line_ends_on_the_box_edge() {
 }
 
 /// R17.16: the Build screen's battle holds the draft's packs and the techs
-/// it buys, and leaves out an entry with no kind.
+/// it buys.
 #[test]
 fn r17_16_the_draft_is_placed_in_the_match_state() {
     let mut build = Build::new();
     build.draft.techs.push(sim::PlannedTech {
         kind: UnitKind::Bruiser as u8,
-        tech: sim::Tech::HardenedFrame as u8,
-    });
-    build.draft.packs.push(PlannedPack {
-        kind: 200,
-        centre: at(600.0, 600.0),
-        rotated: false,
-        first_unit_id: id(0, 20),
+        tech: sim::Tech::ArmourBoost as u8,
     });
     let state = with_draft(&build.scene(&[]));
     let owner = &state.players[0];
@@ -620,7 +653,7 @@ fn r17_16_the_draft_is_placed_in_the_match_state() {
         owner.techs,
         vec![sim::OwnedTech {
             kind: UnitKind::Bruiser,
-            tech: sim::Tech::HardenedFrame,
+            tech: sim::Tech::ArmourBoost,
         }]
     );
     assert_eq!(state.players[1], build.match_state.players[1]);
@@ -631,20 +664,20 @@ fn r17_16_the_draft_is_placed_in_the_match_state() {
 /// again keeps every purchase: each entry is one level.
 #[test]
 fn r17_16_a_draft_keeps_every_level_of_a_tech() {
-    let range = sim::OwnedTech {
+    let armour = sim::OwnedTech {
         kind: UnitKind::Bruiser,
-        tech: sim::Tech::RangeBoost,
+        tech: sim::Tech::ArmourBoost,
     };
     let mut build = Build::new();
-    build.match_state.players[0].techs.push(range);
+    build.match_state.players[0].techs.push(armour);
     for _ in 0..2 {
         build.draft.techs.push(sim::PlannedTech {
             kind: UnitKind::Bruiser as u8,
-            tech: sim::Tech::RangeBoost as u8,
+            tech: sim::Tech::ArmourBoost as u8,
         });
     }
     let state = with_draft(&build.scene(&[]));
-    assert_eq!(state.players[0].techs, vec![range; 3]);
+    assert_eq!(state.players[0].techs, vec![armour; 3]);
 }
 
 /// Section 10.5 and R11.4: this round's own packs, while they can be moved,

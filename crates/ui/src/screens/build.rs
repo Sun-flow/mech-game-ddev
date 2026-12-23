@@ -8,10 +8,13 @@
 //!
 //! The table of the hint line, [`HINT_LINE`], belongs to the interface.
 
+mod beacon;
 mod coach;
 mod field;
 mod icons;
 mod info_box;
+mod offer;
+mod sell;
 mod shop;
 mod texts;
 mod toolbar;
@@ -33,16 +36,20 @@ mod tests;
 mod tests_stat_cards;
 
 use egui::{Rect, UiBuilder};
-use session::draft::{can_buy, check_edit, gold_back, gold_left};
+use session::draft::{DraftShown, can_buy, check_edit, gold_back, gold_left};
 use session::match_flow::half_turned;
 use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, own_pair};
 use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack};
-use sim::rules::{after_levels, army_value, level_threshold};
-use sim::state::stats_with_techs;
+use sim::rules::{
+    army_value, level_price, level_threshold, moves_per_round, next_tech_price, pack_price,
+    packs_per_round, player_after_plan, player_for_plan, sells_per_round,
+};
+use sim::state::player_stats;
 use sim::{
-    Direction, Fx, MatchState, PackId, RoundPlan, SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
+    Direction, Fx, MatchState, Offer, OwnedTech, PackId, PlacedPack, PlayerState, RoundPlan,
+    SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
 };
 
 use crate::base::context::{ScreenContext, text};
@@ -67,6 +74,8 @@ pub struct State {
     /// Whether the grid is shown. It lasts until the game closes and is not
     /// saved (section 10.5).
     grid: bool,
+    /// The offer of reinforcement cards (section 20.10).
+    offer: offer::Panel,
     /// The shop's items, one stop in the Tab order.
     shop: focus::Group,
     /// The round this state is of; a new round starts afresh.
@@ -97,9 +106,14 @@ pub struct State {
     /// left Level up and come back (A171).
     gains_hidden: bool,
     /// The tile or Level up of the info box that had the keyboard focus
-    /// when the box was last shown, and the sale `build.sell` makes there
-    /// in place of the selected packs' (section 10.5; A195).
-    sale_focus: Option<(egui::Id, info_box::Asked)>,
+    /// when the box was last shown, and the refund `build.refund` makes
+    /// there in place of the selected packs' (section 10.5; A195).
+    refund_focus: Option<(egui::Id, info_box::Asked)>,
+    /// The Sell button over the field (section 20.10).
+    selling: sell::Selling,
+    /// The beacon being drawn, while the button "Beacon" is pressed
+    /// (section 20.10).
+    beacon: Option<beacon::Drawing>,
     /// How many edits of the plan were sent this frame. Every edit asked
     /// for is sent, in order (section 10.5; Q133); only the first of a
     /// frame meets the plan this frame's view shows, so only it is held
@@ -154,30 +168,51 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         state.drag = None;
     }
 
-    // `build.sell` is the info box's while a tile or Level up of it still
+    // `build.refund` is the info box's while a tile or Level up of it still
     // has the keyboard focus (section 10.5; A195).
     let focused = focus::focused(&ctx);
-    state.sale_focus = state.sale_focus.filter(|&(id, _)| focused == Some(id));
+    state.refund_focus = state.refund_focus.filter(|&(id, _)| focused == Some(id));
     let shift = ctx.input(|input| input.modifiers.shift);
     for &action in context.input.actions {
         state.act(&ctx, action, &build, context.out, shift);
     }
     // The box says anew which of its controls has the focus, if it shows.
-    state.sale_focus = None;
-    state.take_escape(&ctx);
+    state.refund_focus = None;
+    state.take_escape(&ctx, &build);
 
     let full = context.ui.max_rect();
-    let top = toolbar::top_bar(context, &build).rect.bottom();
+    let drawing = state.beacon.is_some();
+    let (bar, beacon_pressed) = toolbar::top_bar(context, &build, drawing);
+    let top = bar.rect.bottom();
     let regions = Regions::new(full, top);
     // Section 16.8: in a larger battle the standings float at the upper
     // left of the field.
-    let _ = standings(context, regions.field, true);
+    // The open offer covers the folded list, which is then not drawn
+    // (section 20.10).
+    let list = if state.offer_open(&build) {
+        None
+    } else {
+        let own_cards = build.after.as_ref().map(|player| player.cards.as_slice());
+        standings(context, regions.field, true, own_cards)
+    };
     let zoom = scale::zoom(context.input.settings.display.interface_scale);
     let settings = context.input.settings;
     let looks = context.looks;
 
     let ui = &mut *context.ui;
     let out = &mut *context.out;
+
+    // Section 20.10: the offer lies over the top of the field and comes
+    // before the shop in the Tab order.
+    let room = offer::Room {
+        field: regions.field,
+        standings: list,
+        info_box: info_box::place(state, &build, regions.field),
+    };
+    let offer = offer::show(&ctx, state, &build, &room, &looks, out, now_ms);
+    if let Some(offer) = &offer {
+        out.arena_covers.push(scale::view_rect(offer.rect, zoom));
+    }
 
     // Whether the field had focus as the frame began.
     let field_focused = ctx.memory(|memory| memory.has_focus(field::field_id()));
@@ -193,7 +228,40 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         arrows_move_packs: settings.controls.arrows_move_packs,
         pack_names: settings.interface.pack_names,
     };
-    let shown = field::show(&mut field_ui, state, &build, projection, keys, out);
+    // Section 20.10: letting go of packs bought this round over the shop
+    // refunds them; until then the shop says what for.
+    let refunded = state.refunded_over(&ctx, &build, regions.shop);
+    if !refunded.is_empty() {
+        sell::paint_shop_refund(shop_ui.painter(), regions.shop, &build, &refunded);
+    }
+    let shown = field::show(
+        &mut field_ui,
+        state,
+        &build,
+        projection,
+        keys,
+        &refunded,
+        out,
+    );
+    // Once the field has been shown, so that the press of Enter that begins
+    // the drawing does not also set its first point.
+    if beacon_pressed {
+        state.toggle_beacon(&ctx, &build);
+    }
+    // Section 20.10: the label at a beacon's circle, with its button, is a
+    // stop after the field.
+    let mut beacon_ui = region(ui, "build_beacon", regions.field);
+    let beacon_label = projection.and_then(|projection| {
+        beacon::label(&mut beacon_ui, regions.field, state, &build, projection)
+    });
+    let beacon_rect = beacon_label.map(|(rect, _)| rect);
+    if let Some((rect, removed)) = beacon_label {
+        out.arena_covers.push(scale::view_rect(rect, zoom));
+        if removed {
+            state.edit(out, &build, DraftEdit::RemoveBeacon).ok();
+            focus::start_on(&ctx, field::field_id());
+        }
+    }
     // Section 10.1, "The timer alert" (UI24): over the field and its marks
     // and under the info box, painted so that it takes no pointer; not
     // once the plan is locked in.
@@ -202,18 +270,43 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         && timer_alert_shows(timer, settings.interface.timer_alert, build.planning())
     {
         let reduced = settings.interface.reduced_motion;
-        timer_alert(&field_ui, regions.field, left, reduced);
+        // "While the panel is open the timer alert shows below it"
+        // (section 20.10).
+        let open = offer.as_ref().filter(|offer| offer.open);
+        timer_alert(&field_ui, below(regions.field, open), left, reduced);
     }
 
     // Section 10.17: in the tutorial the coach panel is over the field and
     // under the info box.
     let coach_slot = coach::after_field(&field_ui, &build, projection, regions.field);
 
+    // Section 20.10: the Sell button floats over the field's lower left
+    // corner, after the field in the Tab order.
+    let mut sell_ui = region(ui, "build_sell", regions.field);
+    let sell_tip = toolbar::tooltip_text(
+        &texts::SELL,
+        &settings.controls.bindings,
+        Action::BuildSellPack,
+    );
+    let (sell_rect, sell_pressed) =
+        sell::button(&mut sell_ui, regions.field, state, &build, &sell_tip);
+    if sell_pressed {
+        state.toggle_selling(&ctx, &build);
+    }
+
     // The info box floats over the arena's lower right corner, drawn after
     // the field so that it is on top and the pointer over it is its own,
     // and before the toolbar, as it comes after the field in the Tab
     // order; it never changes the arena view (section 10.5; Q146, UI16).
-    let box_rect = info_box::place(state, &build, regions.field);
+    // Where the window is too low for the open offer and the box, the box
+    // waits until the offer folds (section 20.10, P71.9).
+    let under_the_offer = |rect: &Rect| {
+        offer
+            .as_ref()
+            .is_some_and(|offer| offer.rect.intersects(*rect))
+    };
+    let box_rect =
+        info_box::place(state, &build, regions.field).filter(|rect| !under_the_offer(rect));
     if let Some(box_rect) = box_rect {
         // Over the box the camera neither zooms nor drags (section 10.12,
         // "Whose the mouse is"; A123).
@@ -224,13 +317,28 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 state.buy_tech(&build, out, kind, tech, now_ms);
             }
             Some(info_box::Asked::Level(pack)) => state.buy_level(&build, out, pack, now_ms),
-            Some(sale) => state.sell_bought(&build, out, sale),
+            Some(info_box::Asked::Refund(pack)) => {
+                let sent = state.edits_sent;
+                state.refund(&build, out, &[pack]);
+                state.focus_after_the_box(&ctx, sent);
+            }
+            Some(info_box::Asked::Sell(pack)) => {
+                let sent = state.edits_sent;
+                state.sell(&build, out, pack);
+                state.focus_after_the_box(&ctx, sent);
+            }
+            Some(given) => state.refund_bought(&build, out, given),
             None => {}
         }
     }
 
-    // The coach panel is a stop after the field and the info box.
-    let coach_rect = coach::after_info_box(ui, out, coach_slot, regions.field, box_rect, zoom);
+    // The coach panel is a stop after the field and the info box. It stands
+    // below the offer, or below its tab (section 20.10, P71.10).
+    let coach_room = below(regions.field, offer.as_ref());
+    let coach_rect = coach::after_info_box(ui, out, coach_slot, coach_room, box_rect, zoom);
+
+    // The field's covers end with the Sell button, which always shows.
+    out.arena_covers.push(scale::view_rect(sell_rect, zoom));
 
     let mut toolbar_ui = region(ui, "build_toolbar", regions.toolbar);
     let press = toolbar::show(
@@ -248,7 +356,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     // it (Q146), and so it is over the coach panel.
     let hovered = shown.hovered.filter(|_| {
         !ctx.pointer_hover_pos().is_some_and(|at| {
-            [box_rect, coach_rect]
+            [box_rect, coach_rect, beacon_rect, Some(sell_rect)]
                 .into_iter()
                 .flatten()
                 .any(|rect| rect.contains(at))
@@ -257,11 +365,18 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     out.world = WorldOverlay {
         selection: state.selection.clone(),
         drag: shown.drag,
+        beacon: state.beacon_drawn(&build),
         grid: state.grid,
         ranges: build.ranges(&state.selection, hovered),
         carded_units: Vec::new(),
     };
     out.arena_view = scale::view_rect(regions.field, zoom);
+}
+
+/// The part of `field` below the offer or its tab, all of it without one.
+fn below(field: Rect, offer: Option<&offer::Shown>) -> Rect {
+    let top = offer.map_or(field.top(), |offer| offer.rect.bottom());
+    Rect::from_min_max(egui::pos2(field.left(), top.min(field.bottom())), field.max)
 }
 
 /// A child region of the screen, drawn and clipped inside `rect`.
@@ -321,7 +436,20 @@ impl Regions {
 // What a frame of the Build screen knows.
 // ---------------------------------------------------------------------------
 
-/// A pack on the field, from the match state or from the draft plan.
+/// Where a pack on the field comes from, which says what can be done to it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Origin {
+    /// Placed in an earlier round, by any player.
+    Earlier,
+    /// Bought this round by the local player: it can be refunded.
+    Bought,
+    /// Dropped this round for the local player (R20.14): it can be sold,
+    /// not refunded.
+    Dropped,
+}
+
+/// A pack on the field: the local player's as the draft plan leaves them,
+/// the other players' as the match state has them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct FieldPack {
     /// Its ID: its first unit's ID (R6.20).
@@ -334,15 +462,22 @@ struct FieldPack {
     centre: Vec2,
     /// Whether it is turned a quarter.
     rotated: bool,
-    /// The round it was bought in.
-    round: u32,
-    /// Whether it is a pack of the local player's draft plan: an own pack of
-    /// this round.
-    this_round: bool,
-    /// Its level in the match state (R17.6); 1 for a pack of this round.
+    /// Where it comes from.
+    origin: Origin,
+    /// Its level (R17.6), for an own pack with what this round's plan makes
+    /// of it: the levels bought (Q139) and those the card taken gives.
     level: u32,
-    /// Its experience in the match state; 0 for a pack of this round.
+    /// Its experience, after the levels bought.
     xp: u32,
+    /// The gold paid for it (R20.9), which selling it returns.
+    paid: u32,
+}
+
+impl FieldPack {
+    /// Whether it is a pack of this round.
+    fn this_round(&self) -> bool {
+        self.origin != Origin::Earlier
+    }
 }
 
 /// The facts of one frame of the screen, from the view.
@@ -354,6 +489,13 @@ struct Build<'v> {
     phase: &'v BuildView<'v>,
     /// The local player's seat, if the layout has one.
     seat: Option<&'static SeatRow>,
+    /// The local player as step 0 of R8.22 leaves them for the draft: with
+    /// the card taken, and the gold and packs of its sells and moves. Prices
+    /// and limits are asked of it. `None` when they have no seat.
+    buyer: Option<PlayerState>,
+    /// The local player as the whole draft leaves them (section 20.10, "The
+    /// board as the draft leaves it"): what the screen shows and counts.
+    after: Option<PlayerState>,
     /// Every pack on the field, in the order `build.next_pack` steps
     /// through them: the local player's in purchase order, then the other
     /// players' by slot and purchase order (section 10.5).
@@ -363,16 +505,82 @@ struct Build<'v> {
 impl<'v> Build<'v> {
     fn new(view: &'v MatchView<'v>, phase: &'v BuildView<'v>) -> Build<'v> {
         let seat = layout(view.state.layout).seat(view.local_slot);
+        // The draft is valid after every edit (R8.25); a plan that is not
+        // changes nothing here.
+        let as_it_was = || view.state.player(view.local_slot).cloned();
+        let buyer = player_for_plan(view.state, view.local_slot, phase.plan)
+            .ok()
+            .or_else(as_it_was);
+        let after = player_after_plan(view.state, view.local_slot, phase.plan)
+            .ok()
+            .or_else(as_it_was);
+        let packs = field_packs(view, phase, after.as_ref());
         Build {
             view,
             phase,
             seat,
-            packs: field_packs(view, phase),
+            buyer,
+            after,
+            packs,
         }
+    }
+
+    /// The player in `slot` as the screen shows them: the local player as
+    /// the draft leaves them, another as the match state has them.
+    fn player(&self, slot: Slot) -> Option<&PlayerState> {
+        if slot == self.slot() {
+            self.after.as_ref()
+        } else {
+            self.view.state.player(slot)
+        }
+    }
+
+    /// What a pack of `kind` costs the local player now (R20.16).
+    fn pack_price(&self, kind: UnitKind) -> u32 {
+        let buyer = self.buyer.as_ref();
+        buyer.map_or_else(|| pack(kind).cost, |player| pack_price(player, kind))
+    }
+
+    /// What the next level of a pack of `kind` costs them (R20.16).
+    fn level_price(&self, kind: UnitKind) -> u32 {
+        let buyer = self.buyer.as_ref();
+        buyer.map_or_else(|| pack(kind).cost, |player| level_price(player, kind))
+    }
+
+    /// What the next tech for `kind` costs them after those the draft buys
+    /// (R20.16).
+    fn tech_price(&self, kind: UnitKind) -> u32 {
+        let bought: Vec<OwnedTech> = self
+            .plan()
+            .techs
+            .iter()
+            .filter_map(|planned| {
+                Some(OwnedTech {
+                    kind: UnitKind::from_number(planned.kind)?,
+                    tech: Tech::from_number(planned.tech)?,
+                })
+            })
+            .collect();
+        let buyer = self.buyer.as_ref();
+        buyer.map_or(0, |player| next_tech_price(player, &bought, kind))
+    }
+
+    /// The packs the local player can buy this round (R20.20).
+    fn packs_most(&self) -> u32 {
+        self.buyer
+            .as_ref()
+            .map_or(0, |player| packs_per_round(self.state(), player))
     }
 
     fn state(&self) -> &'v MatchState {
         self.view.state
+    }
+
+    /// The round's offer of reinforcement cards; none for a player who is
+    /// out (R20.2).
+    fn offer(&self) -> Option<&'v Offer> {
+        let offer = self.state().offer.as_ref();
+        offer.filter(|_| !self.view.is_out(self.slot()))
     }
 
     fn slot(&self) -> Slot {
@@ -390,28 +598,24 @@ impl<'v> Build<'v> {
         self.phase.stage == BuildStage::Planning
     }
 
-    /// A pack's level and experience as the screen shows them: the match
-    /// state's, and for an own pack after the levels this round's plan
-    /// buys for it, each taking its threshold (R8.22; Q139).
-    fn level_and_xp(&self, pack: &FieldPack) -> (u32, u64) {
-        let bought: &[UnitId] = if pack.owner == self.slot() {
-            &self.plan().levels
-        } else {
-            &[]
-        };
-        after_levels(pack.kind, pack.level, pack.xp, UnitId(pack.id.0), bought)
+    /// The level `pack` has in the match state, before this round's plan.
+    fn level_before(&self, pack: &FieldPack) -> u32 {
+        self.state()
+            .player(pack.owner)
+            .and_then(|player| player.placed_pack(UnitId(pack.id.0)))
+            .map_or(pack.level, |placed| placed.level)
     }
 
     /// Section 10.5 (A188): what the level line of the label of `pack` on
     /// the field carries after its name. The arrow shows while planning
     /// and after Lock in alike (A192).
     fn level_mark(&self, pack: &FieldPack) -> LevelMark {
-        let (level, xp) = self.level_and_xp(pack);
         LevelMark {
-            level,
+            level: pack.level,
             can_level: pack.owner == self.slot()
-                && !pack.this_round
-                && xp >= level_threshold(pack.kind, level),
+                && !pack.this_round()
+                && u64::from(pack.xp) >= level_threshold(pack.kind, pack.level),
+            dropped: sell::is_drop(pack),
         }
     }
 
@@ -425,9 +629,10 @@ impl<'v> Build<'v> {
             if ranges.iter().any(|&(listed, _, _)| listed == id) {
                 continue;
             }
-            if let Some(pack) = self.pack(id) {
-                let techs = info_box::player_techs(self, pack.owner, pack.kind);
-                let stats = stats_with_techs(pack.kind, &techs);
+            if let Some(pack) = self.pack(id)
+                && let Some(player) = self.player(pack.owner)
+            {
+                let stats = player_stats(player, pack.kind, info_box::unit_level(pack.level));
                 ranges.push((id, stats.range, stats.min_range));
             }
         }
@@ -438,51 +643,95 @@ impl<'v> Build<'v> {
         self.packs.iter().find(|pack| pack.id == id)
     }
 
-    /// Of `selection`, the packs that can be moved, rotated or sold: the
-    /// local player's own packs of this round, while planning (section
-    /// 10.5; R8.27: packs from earlier rounds are locked).
+    /// Whether `pack` can be moved and rotated now: one of the local
+    /// player's of this round; one of an earlier round that the draft moves
+    /// already, or while a move is left (R20.23).
+    fn can_move(&self, pack: &FieldPack) -> bool {
+        self.planning()
+            && pack.owner == self.slot()
+            && (pack.this_round() || self.is_moved(pack.id) || self.phase.moves_left > 0)
+    }
+
+    /// Whether the draft moves the pack `id` of an earlier round.
+    fn is_moved(&self, id: PackId) -> bool {
+        let mut moves = self.plan().moves.iter();
+        moves.any(|moved| moved.first_unit_id.0 == id.0)
+    }
+
+    /// Of `selection`, the packs that can be moved and rotated, in the
+    /// field's order (section 10.5).
     fn movable(&self, selection: &[PackId]) -> Vec<PackId> {
+        self.packs
+            .iter()
+            .filter(|pack| self.can_move(pack) && selection.contains(&pack.id))
+            .map(|pack| pack.id)
+            .collect()
+    }
+
+    /// Of `selection`, the packs a refund gives back: those bought this
+    /// round, while planning (R20.24).
+    fn refundable(&self, selection: &[PackId]) -> Vec<PackId> {
         if !self.planning() {
             return Vec::new();
         }
         self.packs
             .iter()
-            .filter(|pack| pack.this_round && selection.contains(&pack.id))
+            .filter(|pack| pack.origin == Origin::Bought && selection.contains(&pack.id))
             .map(|pack| pack.id)
             .collect()
     }
 
+    /// The draft plan with whether Skip counts as clicked: once the plan
+    /// is locked in a skip is one whether it was clicked or not (R20.8).
+    fn draft(&self) -> DraftShown<'v> {
+        let draft = self.phase.draft();
+        DraftShown {
+            skip_clicked: draft.skip_clicked || !self.planning(),
+            ..draft
+        }
+    }
+
     /// Whether `edit` would be accepted now, and why not.
     fn check(&self, edit: &DraftEdit) -> Result<(), EditRefusal> {
-        check_edit(self.state(), self.slot(), self.plan(), edit)
+        check_edit(self.state(), self.slot(), self.draft(), edit)
     }
 
     /// Whether a pack of `kind` can be bought now, and why not.
     fn can_buy(&self, kind: UnitKind) -> Result<(), EditRefusal> {
-        can_buy(self.state(), self.slot(), self.plan(), kind)
+        can_buy(self.state(), self.slot(), self.draft(), kind)
     }
 
     /// The gold `edit` would give back now, if it would be accepted: what
     /// the sale of a tech or a level taken back returns (R8.25).
     fn gold_back(&self, edit: &DraftEdit) -> Option<u32> {
-        gold_back(self.state(), self.slot(), self.plan(), edit)
+        gold_back(self.state(), self.slot(), self.draft(), edit)
     }
 
     /// The player's gold after the plan (R8.22, step 5).
     fn gold(&self) -> u32 {
-        gold_left(self.state(), self.slot(), self.plan())
+        gold_left(self.state(), self.slot(), self.draft())
     }
 
-    /// The army value (R8.26): the packs placed in earlier rounds and this
-    /// round's.
+    /// The sells left of the round's, as "1 / 1" (R20.24).
+    fn sells_shown(&self) -> String {
+        let most = self
+            .buyer
+            .as_ref()
+            .map_or(0, |player| sells_per_round(self.state(), player));
+        count_of(self.phase.sells_left, most)
+    }
+
+    /// The moves left of the round's, as "1 / 1" (R20.23); `None` in a
+    /// round without any.
+    fn moves_shown(&self) -> Option<String> {
+        let player = self.buyer.as_ref()?;
+        let most = moves_per_round(self.state(), player);
+        (most > 0).then(|| count_of(self.phase.moves_left, most))
+    }
+
+    /// The army value (R8.26) of the packs as the draft leaves them.
     fn army_value(&self) -> u32 {
-        let earlier = self.state().player(self.slot()).map_or(0, army_value);
-        self.plan()
-            .packs
-            .iter()
-            .filter_map(|planned| UnitKind::from_number(planned.kind))
-            .map(|kind| pack(kind).cost)
-            .fold(earlier, u32::saturating_add)
+        self.after.as_ref().map_or(0, army_value)
     }
 
     /// The world direction that points up the local player's screen at the
@@ -542,48 +791,56 @@ pub fn planning_state(view: &MatchView<'_>) -> Option<MatchState> {
     Some(state)
 }
 
-/// Every pack on the field in the order of [`Build::packs`]. Another
+/// Every pack on the field in the order of [`Build::packs`]: the local
+/// player's as `after`, the player the draft leaves, has them. Another
 /// player's packs of this round are not in the match state, so they are not
 /// shown. In a round robin the field is the player's own board
 /// ([`planning_state`]).
-fn field_packs(view: &MatchView<'_>, phase: &BuildView<'_>) -> Vec<FieldPack> {
+fn field_packs(
+    view: &MatchView<'_>,
+    phase: &BuildView<'_>,
+    after: Option<&PlayerState>,
+) -> Vec<FieldPack> {
     let planning = planning_state(view);
     let state = planning.as_ref().unwrap_or(view.state);
-    let mut slots: Vec<Slot> = state.players.iter().map(|player| player.slot).collect();
-    slots.sort_by_key(|&slot| (slot != view.local_slot, slot));
-    let mut packs = Vec::new();
-    for slot in slots {
-        let Some(player) = state.player(slot) else {
-            continue;
-        };
-        packs.extend(player.packs.iter().map(|placed| FieldPack {
-            id: PackId(placed.first_unit_id.0),
-            owner: slot,
-            kind: placed.kind,
-            centre: placed.centre,
-            rotated: placed.rotated,
-            round: placed.round,
-            this_round: false,
-            level: placed.level,
-            xp: placed.xp,
-        }));
-        if slot == view.local_slot {
-            packs.extend(phase.plan.packs.iter().filter_map(|planned| {
-                Some(FieldPack {
-                    id: PackId(planned.first_unit_id.0),
-                    owner: slot,
-                    kind: UnitKind::from_number(planned.kind)?,
-                    centre: planned.centre,
-                    rotated: planned.rotated,
-                    round: phase.round,
-                    this_round: true,
-                    level: 1,
-                    xp: 0,
-                })
-            }));
+    let mut players: Vec<&PlayerState> = state
+        .players
+        .iter()
+        .filter(|player| player.slot != view.local_slot)
+        .collect();
+    players.sort_by_key(|player| player.slot);
+    let plan = phase.plan;
+    let own = |placed: &PlacedPack| {
+        let id = placed.first_unit_id;
+        if plan.packs.iter().any(|bought| bought.first_unit_id == id) {
+            Origin::Bought
+        } else if plan.drops.iter().any(|drop| drop.pack.first_unit_id == id) {
+            Origin::Dropped
+        } else {
+            Origin::Earlier
         }
-    }
-    packs
+    };
+    after
+        .into_iter()
+        .chain(players)
+        .flat_map(|player| {
+            player.packs.iter().map(|placed| FieldPack {
+                id: PackId(placed.first_unit_id.0),
+                owner: player.slot,
+                kind: placed.kind,
+                centre: placed.centre,
+                rotated: placed.rotated,
+                origin: if player.slot == view.local_slot {
+                    own(placed)
+                } else {
+                    Origin::Earlier
+                },
+                level: placed.level,
+                xp: placed.xp,
+                paid: placed.paid,
+            })
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -596,7 +853,7 @@ enum Press {
     Undo,
     Grid,
     Rotate,
-    Sell,
+    Refund,
     LockIn,
 }
 
@@ -613,7 +870,12 @@ impl State {
             self.drag = None;
             self.awaiting_new_pack = None;
             self.notice = None;
+            self.offer = offer::Panel::default();
+            self.selling = sell::Selling::default();
+            self.beacon = None;
         }
+        self.begin_selling(build);
+        self.begin_beacon(build);
         if let Some(before) = self.awaiting_new_pack.take()
             && let Some(new) = build.plan().packs.last()
         {
@@ -632,7 +894,7 @@ impl State {
         // drag or a grab, which ends when no pack is left in it (section
         // 10.5, "Grabbing"; A123).
         if let Some(field::Drag::Packs { packs, .. }) = &mut self.drag {
-            packs.retain(|&id| build.pack(id).is_some_and(|pack| pack.this_round));
+            packs.retain(|&id| build.pack(id).is_some_and(|pack| build.can_move(pack)));
             if packs.is_empty() {
                 self.drag = None;
             }
@@ -662,6 +924,7 @@ impl State {
         if self.edits_sent == 0 {
             build.check(&edit)?;
         }
+        self.offer.after_edit(build, &edit);
         out.commands.push(Command::Draft(edit));
         self.edits_sent += 1;
         // A notice lasts until the next edit (section 10.5, "Cannot buy").
@@ -673,20 +936,27 @@ impl State {
     /// that edits was tried once the plan was locked in (section 10.5,
     /// "Locked in"; A192).
     fn say_locked(&mut self, now_ms: u64) {
+        self.say_words(text(&texts::LOCKED_IN).to_string(), now_ms);
+    }
+
+    /// Says `words` in place of the hint line for 5 seconds.
+    fn say_words(&mut self, words: String, now_ms: u64) {
         self.notice = Some(Notice {
-            words: text(&texts::LOCKED_IN).to_string(),
+            words,
             since_ms: now_ms,
         });
+    }
+
+    /// Whether the offer's panel lies over the field.
+    fn offer_open(&self, build: &Build<'_>) -> bool {
+        self.offer.is_open(build)
     }
 
     /// Says why something cannot be bought, in place of the hint line, for
     /// 5 seconds or until the next edit (section 10.5, "Cannot buy"; Q129).
     fn say(&mut self, refusal: EditRefusal, packs_most: u32, now_ms: u64) {
         if let Some(words) = refusal_words(refusal, packs_most) {
-            self.notice = Some(Notice {
-                words,
-                since_ms: now_ms,
-            });
+            self.say_words(words, now_ms);
         }
     }
 
@@ -701,16 +971,27 @@ impl State {
         out: &mut UiOutput,
         shift: bool,
     ) {
+        // While a card waits for a pack the keys step through the packs it
+        // can be given (section 20.10).
+        let stepping = self.offer.waits_for_pack(build);
         match action {
+            Action::BuildNextPack if stepping => self.offer.step(build, true),
+            Action::BuildPreviousPack if stepping => self.offer.step(build, false),
+            Action::BuildNextPack if self.beacon.is_some() => self.step_beacon(build, true),
+            Action::BuildPreviousPack if self.beacon.is_some() => self.step_beacon(build, false),
+            Action::BuildNextPack if self.selling.on => self.step_sale(build, true),
+            Action::BuildPreviousPack if self.selling.on => self.step_sale(build, false),
             Action::BuildNextPack => self.step_selection(build, true, shift),
             Action::BuildPreviousPack => self.step_selection(build, false, shift),
             Action::BuildToggleGrid => self.grid = !self.grid,
+            Action::BuildCards => self.offer.toggle(),
             _ if !build.planning() => {}
             Action::BuildRotate => self.rotate(ctx, build, out),
-            Action::BuildSell => match self.sale_focus {
-                Some((_, sale)) => self.sell_bought(build, out, sale),
-                None => self.sell(build, out),
+            Action::BuildRefund => match self.refund_focus {
+                Some((_, given)) => self.refund_bought(build, out, given),
+                None => self.refund(build, out, &self.selection.clone()),
             },
+            Action::BuildSellPack => self.sell_key(ctx, build, out),
             Action::BuildUndo => self.undo(build, out),
             Action::BuildLockIn => self.lock_in(out),
             _ => {}
@@ -718,7 +999,7 @@ impl State {
     }
 
     /// A button of the toolbar. After Lock in Grid still works, and Undo,
-    /// Rotate and Sell change nothing and say "Locked in" (section 10.5,
+    /// Rotate and Refund change nothing and say "Locked in" (section 10.5,
     /// "Locked in"; A192).
     fn press(
         &mut self,
@@ -731,7 +1012,7 @@ impl State {
         if !build.planning() {
             match press {
                 Press::Grid => self.grid = !self.grid,
-                Press::Undo | Press::Rotate | Press::Sell => self.say_locked(now_ms),
+                Press::Undo | Press::Rotate | Press::Refund => self.say_locked(now_ms),
                 Press::LockIn => {}
             }
             return;
@@ -740,7 +1021,7 @@ impl State {
             Press::Undo => self.undo(build, out),
             Press::Grid => self.grid = !self.grid,
             Press::Rotate => self.rotate(ctx, build, out),
-            Press::Sell => self.sell(build, out),
+            Press::Refund => self.refund(build, out, &self.selection.clone()),
             Press::LockIn => self.lock_in(out),
         }
     }
@@ -754,11 +1035,13 @@ impl State {
         if packs.is_empty() {
             return;
         }
-        if self.edit(out, build, DraftEdit::Rotate { packs }).is_err() {
-            self.notice = Some(Notice {
-                words: text(&texts::NO_ROOM_TO_TURN).to_string(),
-                since_ms: self.now_ms,
-            });
+        let turned = self.edit(out, build, DraftEdit::Rotate { packs });
+        if let Err(refusal) = turned {
+            if refusal == EditRefusal::NoMoveLeft {
+                self.say(refusal, build.packs_most(), self.now_ms);
+            } else {
+                self.say_words(text(&texts::NO_ROOM_TO_TURN).to_string(), self.now_ms);
+            }
         } else if matches!(self.drag, Some(field::Drag::Packs { .. })) {
             coach::note(ctx, coach::Deed::TurnPack);
         }
@@ -774,31 +1057,51 @@ impl State {
         self.drag = None;
     }
 
-    /// `build.sell`: each selected pack of this round. The techs stay, also
-    /// when a pack sold is the last of its kind (R8.25, Q151).
-    fn sell(&mut self, build: &Build<'_>, out: &mut UiOutput) {
-        let packs = build.movable(&self.selection);
-        if !packs.is_empty() {
-            self.edit(out, build, DraftEdit::Sell { packs }).ok();
+    /// `build.refund`, the toolbar's Refund and the info box's: each of
+    /// `packs` that was bought this round. The techs stay, also when a pack
+    /// given back is the last of its kind (R8.25, Q151). Refused for want of
+    /// room for Bulk Order's copy of another pack (R20.17), it says so.
+    fn refund(&mut self, build: &Build<'_>, out: &mut UiOutput, packs: &[PackId]) {
+        if !build.planning() {
+            self.say_locked(self.now_ms);
+            return;
+        }
+        let packs = build.refundable(packs);
+        if packs.is_empty() {
+            return;
+        }
+        if let Err(refusal) = self.edit(out, build, DraftEdit::Refund { packs }) {
+            self.say(refusal, build.packs_most(), self.now_ms);
+        }
+    }
+
+    /// The focus goes to the field when the box's pack went, which more
+    /// edits than the `sent` before tell: the box goes with it (P71.12).
+    fn focus_after_the_box(&self, ctx: &egui::Context, sent: usize) {
+        if self.edits_sent > sent {
+            focus::start_on(ctx, field::field_id());
         }
     }
 
     /// A right click on a tile or on Level up of the info box, or
-    /// `build.sell` with one of them focused: the tech's last level bought
-    /// this build phase is sold, or the pack's last level bought in it
-    /// taken back (R8.25; A195, Q428). With nothing there to sell, and once
+    /// `build.refund` with one of them focused: the tech's last level bought
+    /// this build phase is refunded, or the pack's last level bought in it
+    /// taken back (R8.25; A195, Q428). With nothing there to give back, and once
     /// locked in, nothing happens, and nothing is said.
-    fn sell_bought(&mut self, build: &Build<'_>, out: &mut UiOutput, sale: info_box::Asked) {
+    fn refund_bought(&mut self, build: &Build<'_>, out: &mut UiOutput, given: info_box::Asked) {
         if !build.planning() {
             return;
         }
-        if let Some(edit) = sale.sale() {
+        if let Some(edit) = given.given_back() {
             self.edit(out, build, edit).ok();
         }
     }
 
     /// `build.undo`.
     fn undo(&mut self, build: &Build<'_>, out: &mut UiOutput) {
+        if self.offer.undo_wait() {
+            return;
+        }
         if build.phase.can_undo {
             self.edit(out, build, DraftEdit::Undo).ok();
         }
@@ -828,9 +1131,9 @@ impl State {
             (None, false) => count - 1,
         };
         let id = build.packs[next].id;
-        // The box will show another pack: `build.sell` asked for in this
+        // The box will show another pack: `build.refund` asked for in this
         // frame is not the old box's tile's.
-        self.sale_focus = None;
+        self.refund_focus = None;
         if extend {
             self.selection.retain(|&selected| selected != id);
             self.selection.push(id);
@@ -839,20 +1142,27 @@ impl State {
         }
     }
 
-    /// Escape: cancels a drag or puts grabbed packs back, or else clears the
-    /// selection; with neither it
-    /// is left for the escape menu
-    /// (section 10.5, "Focus and the field").
-    fn take_escape(&mut self, ctx: &egui::Context) {
+    /// Escape: cancels a drag or puts grabbed packs back, or else releases
+    /// the Sell button over the field, or else drops the last point of a
+    /// beacon being drawn, or else drops the
+    /// choice a card waits for, or else folds the offer, or else clears the
+    /// selection; with none of them it is left for the escape menu (section
+    /// 10.5, "Focus and the field"; section 20.10).
+    fn take_escape(&mut self, ctx: &egui::Context, build: &Build<'_>) {
         if !focus::escape_pressed(ctx) {
             return;
         }
         if self.drag.is_some() {
             self.put_back(ctx);
-        } else if !self.selection.is_empty() {
+        } else if self.selling.on {
+            self.selling = sell::Selling::default();
+        } else if self.beacon.is_some() {
+            self.drop_beacon_point();
+        } else if !self.offer.take_escape(ctx, build) {
+            if self.selection.is_empty() {
+                return;
+            }
             self.selection.clear();
-        } else {
-            return;
         }
         focus::take_escape(ctx);
     }
@@ -869,21 +1179,24 @@ impl State {
             return;
         }
         if let Err(refusal) = build.can_buy(kind) {
-            self.say(refusal, build.state().rules.packs_per_round, now_ms);
+            self.say(refusal, build.packs_most(), now_ms);
             return;
         }
         let before: Vec<PackId> = build
             .packs
             .iter()
-            .filter(|pack| pack.this_round)
+            .filter(|pack| pack.this_round())
             .map(|pack| pack.id)
             .collect();
         match self.edit(out, build, DraftEdit::Buy { kind }) {
             Ok(()) => {
                 self.drag = None;
+                // The new pack becomes the selection.
+                self.selling = sell::Selling::default();
+                self.beacon = None;
                 self.awaiting_new_pack = Some(before);
             }
-            Err(refusal) => self.say(refusal, build.state().rules.packs_per_round, now_ms),
+            Err(refusal) => self.say(refusal, build.packs_most(), now_ms),
         }
     }
 
@@ -897,7 +1210,7 @@ impl State {
             return;
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::BuyLevel { pack }) {
-            self.say(refusal, build.state().rules.packs_per_round, now_ms);
+            self.say(refusal, build.packs_most(), now_ms);
         }
     }
 
@@ -919,7 +1232,7 @@ impl State {
             return;
         }
         if let Err(refusal) = self.edit(out, build, DraftEdit::BuyTech { kind, tech }) {
-            self.say(refusal, build.state().rules.packs_per_round, now_ms);
+            self.say(refusal, build.packs_most(), now_ms);
         }
     }
 }
@@ -937,6 +1250,9 @@ struct LevelMark {
     /// Whether the label ends in the level-up arrow: an own pack of an
     /// earlier round that can level (R17.10).
     can_level: bool,
+    /// Whether the label starts with the mark of a pack dropped this round
+    /// (section 20.10).
+    dropped: bool,
 }
 
 impl LevelMark {
@@ -969,6 +1285,12 @@ fn field_label(kind: UnitKind, level: u32, named: bool) -> String {
         (false, true) => put(text(&texts::PACK_LEVEL), &[("LEVEL", &level)]),
         (false, false) => String::new(),
     }
+}
+
+/// "N / M", as the top bar counts packs, sells and moves.
+fn count_of(number: u32, most: u32) -> String {
+    let (number, most) = (number.to_string(), most.to_string());
+    fill(&texts::PACK_COUNT, &[(NUMBER, &number), ("M", &most)])
 }
 
 /// `template` with each placeholder replaced by its value, scanning it once
@@ -1015,6 +1337,9 @@ fn refusal_words(refusal: EditRefusal, packs_most: u32) -> Option<String> {
         EditRefusal::NotEnoughGold => text(&texts::NOT_ENOUGH_GOLD).to_string(),
         EditRefusal::PackLimit => fill(&texts::PACK_LIMIT, &[(NUMBER, &packs_most.to_string())]),
         EditRefusal::NoRoom => text(&texts::NO_ROOM).to_string(),
+        EditRefusal::NoSellLeft => text(&texts::NO_SELL_LEFT).to_string(),
+        EditRefusal::NoMoveLeft => text(&texts::NO_MOVE_LEFT).to_string(),
+        EditRefusal::Beacon(fault) => text(beacon::fault_words(fault)?).to_string(),
         EditRefusal::Level(_) => text(&texts::NOT_ENOUGH_XP).to_string(),
         _ => return None,
     };
@@ -1072,6 +1397,8 @@ pub enum HintEffect {
     Move,
     /// "rotate".
     Rotate,
+    /// "refund".
+    Refund,
     /// "sell".
     Sell,
     /// "grid".
@@ -1096,9 +1423,9 @@ pub struct Hint {
 
 /// Section 10.5, the toolbar: the hints of the hint line, in the order they
 /// are shown. With the default keys the line reads "Click twice or drag:
-/// move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan ·
+/// move · R: rotate · Z: refund · X: sell · G: grid · Ctrl+Z: undo · Right drag: pan ·
 /// Wheel: zoom" (Q241).
-pub const HINT_LINE: [Hint; 7] = [
+pub const HINT_LINE: [Hint; 8] = [
     Hint {
         key: HintKey::Drag,
         effect: HintEffect::Move,
@@ -1108,7 +1435,11 @@ pub const HINT_LINE: [Hint; 7] = [
         effect: HintEffect::Rotate,
     },
     Hint {
-        key: HintKey::Bound(Action::BuildSell),
+        key: HintKey::Bound(Action::BuildRefund),
+        effect: HintEffect::Refund,
+    },
+    Hint {
+        key: HintKey::Bound(Action::BuildSellPack),
         effect: HintEffect::Sell,
     },
     Hint {
@@ -1132,7 +1463,7 @@ pub const HINT_LINE: [Hint; 7] = [
 /// Section 10.5, the toolbar: the text of the hint line, built from
 /// [`HINT_LINE`] with the keys bound at that moment (the bindings of the
 /// settings in effect) and the words of the text table. It is one line of
-/// small muted text between Sell and Lock in, cut at the end and never
+/// small muted text between Refund and Lock in, cut at the end and never
 /// wrapped where the toolbar is too narrow. An action with no key keeps its
 /// place, with "unbound" where the key would be, as "unbound: rotate"
 /// (Q125).
@@ -1150,6 +1481,7 @@ pub fn hint_line(bindings: &Bindings) -> String {
             let effect = text(match hint.effect {
                 HintEffect::Move => &texts::HINT_MOVE,
                 HintEffect::Rotate => &texts::HINT_ROTATE,
+                HintEffect::Refund => &texts::HINT_REFUND,
                 HintEffect::Sell => &texts::HINT_SELL,
                 HintEffect::Grid => &texts::HINT_GRID,
                 HintEffect::Undo => &texts::HINT_UNDO,

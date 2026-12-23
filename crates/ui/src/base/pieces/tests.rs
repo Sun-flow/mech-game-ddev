@@ -20,6 +20,8 @@ use crate::base::context::ScreenContext;
 use crate::base::scale::SMALLEST_WINDOW;
 use crate::base::text::{TextOwner, parts};
 
+mod held;
+
 // ---------------------------------------------------------------------------
 // Texts.
 // ---------------------------------------------------------------------------
@@ -33,7 +35,7 @@ fn the_base_texts_are_sound() {
         .collect::<Vec<_>>();
     assert!(!base.is_empty());
     assert_eq!(text_table_problems(&base), Vec::<String>::new());
-    assert_eq!(TEXT.len(), 93 + 2 * sim::UnitKind::COUNT);
+    assert_eq!(TEXT.len(), 101 + 2 * sim::UnitKind::COUNT);
 }
 
 /// A placeholder is filled only where it is a word of its own, and a value
@@ -423,7 +425,7 @@ fn bar_and_standings(context: &mut ScreenContext<'_, '_>, _: &mut ()) {
         egui::pos2(0.0, bar.rect.bottom()),
         context.ui.max_rect().max,
     );
-    let _ = standings(context, arena, false);
+    let _ = standings(context, arena, false, None);
 }
 
 /// The same with the standings as the Build screen draws them (Q323).
@@ -435,7 +437,7 @@ fn bar_and_build_standings(context: &mut ScreenContext<'_, '_>, _: &mut ()) {
         egui::pos2(0.0, bar.rect.bottom()),
         context.ui.max_rect().max,
     );
-    let _ = standings(context, arena, true);
+    let _ = standings(context, arena, true, None);
 }
 
 fn larger_harness<'a>(

@@ -6,15 +6,17 @@
 
 use settings::TeamPatterns;
 use sim::data::layout;
-use sim::rules::pack_box;
+use sim::rules::{pack_box, player_after_plan};
 use sim::state::pack_unit_positions;
 use sim::{
-    FirstTarget, MatchState, OwnedTech, PackId, PlacedPack, Slot, Tech, UnitId, UnitKind, Vec2,
+    FirstTarget, MatchState, PackId, PlacedPack, PlayerState, RoundPlan, Slot, UnitId, UnitKind,
+    Vec2,
 };
 
 use super::canvas::fx;
 
 use super::arena::ArenaPlan;
+use super::beacon;
 use super::canvas::{Bounds, Canvas, Dash, Rgba, ScreenBox, add, direction, point, sub};
 use super::memory::Memory;
 use super::unit_look::{UnitAt, UnitLooks, UnitPaint, paint_unit, team_paint};
@@ -35,6 +37,11 @@ const INVALID_TINT: f32 = 0.14;
 const INVALID_DASH: Dash = Dash { on: 6.0, off: 4.0 };
 /// The opacity of the units of a pack on an invalid spot.
 const INVALID_OPACITY: f32 = 0.8;
+/// The outline of the place a moved pack left, and the dots of the line
+/// from it, in logical pixels, and their opacity.
+const OLD_PLACE_WIDTH: f32 = 1.5;
+const OLD_PLACE_DOTS: Dash = Dash { on: 2.0, off: 4.0 };
+const OLD_PLACE_OPACITY: f32 = 0.6;
 /// How far the selection's brackets stand outside the mark, the length of
 /// their arms and their width, in logical pixels.
 const BRACKET_GAP: f32 = 5.0;
@@ -121,58 +128,73 @@ impl PackDraw {
     }
 }
 
-/// Every pack of the scene, in the order they are drawn: the locked ones
-/// of earlier rounds by slot, then the draft's.
-fn packs_of(scene: &PlanningScene<'_>) -> Vec<PackDraw> {
-    let locked = scene.match_state.players.iter().flat_map(|player| {
-        player.packs.iter().map(|pack| PackDraw {
-            id: PackId(pack.first_unit_id.0),
-            owner: player.slot,
-            kind: pack.kind,
-            centre: pack.centre,
-            rotated: pack.rotated,
-            offset: [0.0, 0.0],
-            style: PackStyle::Plain,
-            turned: scene
-                .board
-                .is_some_and(|board| board.opponent == player.slot),
+/// The scene's owner as their draft leaves them (section 20.10, "The board
+/// as the draft leaves it"), or as the match state has them where the draft
+/// is no valid plan, which `session` never makes (R8.25).
+pub(super) fn owner_after(scene: &PlanningScene<'_>) -> Option<PlayerState> {
+    player_after_plan(scene.match_state, scene.owner, scene.draft)
+        .ok()
+        .or_else(|| scene.match_state.player(scene.owner).cloned())
+}
+
+/// Every pack of the scene, in the order they are drawn: the other
+/// players' by slot, then those of `owner`, the scene's owner as the draft
+/// leaves them, with a pack of this round last.
+fn packs_of(scene: &PlanningScene<'_>, owner: Option<&PlayerState>) -> Vec<PackDraw> {
+    let others = scene
+        .match_state
+        .players
+        .iter()
+        .filter(|player| player.slot != scene.owner);
+    others
+        .chain(owner)
+        .flat_map(|player| {
+            player.packs.iter().map(|pack| {
+                let id = PackId(pack.first_unit_id.0);
+                let own = player.slot == scene.owner;
+                let drag = scene.drag.filter(|drag| own && drag.packs.contains(&id));
+                let style = match drag {
+                    Some(drag) if !drag.valid => PackStyle::Invalid,
+                    _ if own && scene.draft_movable && in_draft(scene.draft, pack) => {
+                        PackStyle::Movable
+                    }
+                    _ => PackStyle::Plain,
+                };
+                PackDraw {
+                    id,
+                    owner: player.slot,
+                    kind: pack.kind,
+                    centre: pack.centre,
+                    rotated: pack.rotated,
+                    offset: drag.map_or([0.0, 0.0], |drag| point(drag.delta)),
+                    style,
+                    turned: scene
+                        .board
+                        .is_some_and(|board| board.opponent == player.slot),
+                }
+            })
         })
-    });
-    let draft = scene.draft.packs.iter().filter_map(|pack| {
-        let kind = UnitKind::from_number(pack.kind)?;
-        let id = PackId(pack.first_unit_id.0);
-        let drag = scene.drag.filter(|drag| drag.packs.contains(&id));
-        let style = match drag {
-            Some(drag) if !drag.valid => PackStyle::Invalid,
-            _ if scene.draft_movable => PackStyle::Movable,
-            _ => PackStyle::Plain,
-        };
-        Some(PackDraw {
-            id,
-            owner: scene.owner,
-            kind,
-            centre: pack.centre,
-            rotated: pack.rotated,
-            offset: drag.map_or([0.0, 0.0], |drag| point(drag.delta)),
-            style,
-            turned: false,
-        })
-    });
-    locked.chain(draft).collect()
+        .collect()
+}
+
+/// Whether `draft` places `pack`: bought, dropped or moved this round.
+fn in_draft(draft: &RoundPlan, pack: &PlacedPack) -> bool {
+    let id = pack.first_unit_id;
+    draft.packs.iter().any(|bought| bought.first_unit_id == id)
+        || draft.drops.iter().any(|drop| drop.pack.first_unit_id == id)
+        || draft.moves.iter().any(|moved| moved.first_unit_id == id)
 }
 
 /// R17.16: the match state the Build screen's packs give a battle: the
-/// scene's match state, with the draft plan's packs placed for its owner
-/// and the techs it buys owned, as they stand. An entry of the draft with no
-/// kind or tech is left out, as the plan check would refuse it.
+/// scene's match state with `owner`, the scene's owner as the draft leaves
+/// them, in place of the player it holds.
 ///
 /// On a round robin's board (R16.6) the opponent's packs go back to where
 /// their plans put them, since the battle turns units, not packs, and the
 /// opponent is in the battle: a copy of a player who is out still fights,
 /// and one who is out and no copy has no pack in the scene.
-pub(super) fn with_draft(scene: &PlanningScene<'_>) -> MatchState {
+pub(super) fn with_draft(scene: &PlanningScene<'_>, owner: Option<&PlayerState>) -> MatchState {
     let mut state = scene.match_state.clone();
-    let round = state.round;
     if let Some(board) = scene.board {
         let row = layout(state.layout);
         for player in &mut state.players {
@@ -187,39 +209,44 @@ pub(super) fn with_draft(scene: &PlanningScene<'_>) -> MatchState {
             }
         }
     }
-    let Some(owner) = state
-        .players
-        .iter_mut()
-        .find(|player| player.slot == scene.owner)
-    else {
-        return state;
-    };
-    owner
-        .packs
-        .extend(scene.draft.packs.iter().filter_map(|pack| {
-            Some(PlacedPack {
-                kind: UnitKind::from_number(pack.kind)?,
-                centre: pack.centre,
-                rotated: pack.rotated,
-                first_unit_id: pack.first_unit_id,
-                round,
-                level: 1,
-                xp: 0,
-                paid: sim::data::pack(UnitKind::from_number(pack.kind)?).cost,
-            })
-        }));
-    for planned in &scene.draft.techs {
-        let (Some(kind), Some(tech)) = (
-            UnitKind::from_number(planned.kind),
-            Tech::from_number(planned.tech),
-        ) else {
-            continue;
-        };
-        // One entry per purchase: a tech named again is its next level
-        // (R8.1), so a draft entry is never dropped as already owned.
-        owner.techs.push(OwnedTech { kind, tech });
+    for player in &mut state.players {
+        if let Some(owner) = owner.filter(|owner| owner.slot == player.slot) {
+            player.clone_from(owner);
+        }
     }
     state
+}
+
+/// Section 20.10, "Moves": where each pack the draft moves stood when the
+/// build phase began, a dashed outline of its box, and a dotted line to
+/// where it stands now; until Lock in.
+fn paint_old_places(canvas: &mut Canvas, scene: &PlanningScene<'_>, packs: &[PackDraw]) {
+    if !scene.draft_movable {
+        return;
+    }
+    let placed = scene.match_state.player(scene.owner).into_iter();
+    for old in placed.flat_map(|player| &player.packs) {
+        let id = PackId(old.first_unit_id.0);
+        let Some(now) = packs.iter().find(|pack| pack.id == id) else {
+            continue;
+        };
+        if !(scene.draft.moves.iter()).any(|moved| moved.first_unit_id == old.first_unit_id) {
+            continue;
+        }
+        let from = canvas.screen_box(&Bounds::of_rect(&old.pack_box()));
+        let to = canvas.screen_box(&now.bounds());
+        let colour = Rgba::translucent(world_colours().light, OLD_PLACE_OPACITY);
+        let (pad, width) = (canvas.exact_px(MARK_PAD), canvas.px(OLD_PLACE_WIDTH));
+        let dash = canvas.dash(INVALID_DASH);
+        canvas.box_dashed_outline(&from, pad, width, dash, colour);
+        if let (Some(start), Some(end)) = (
+            box_edge_towards(&from, to.centre),
+            box_edge_towards(&to, from.centre),
+        ) {
+            let dots = canvas.dash(OLD_PLACE_DOTS);
+            canvas.dashed_line(start, end, width, dots, colour);
+        }
+    }
 }
 
 /// The first target of `unit` in `targets` (ascending unit ID), if it has
@@ -285,7 +312,8 @@ pub(super) fn paint(
     scene: &PlanningScene<'_>,
     arena: &ArenaPlan,
 ) {
-    let packs = packs_of(scene);
+    let owner = owner_after(scene);
+    let packs = packs_of(scene, owner.as_ref());
     // R16.6: on a round robin's board the army of board seat 1 is turned.
     let seat_1 = scene.board.map(|board| {
         if board.local_seat_1 {
@@ -295,7 +323,9 @@ pub(super) fn paint(
         }
     });
     let local_turned = scene.board.is_some_and(|board| board.local_seat_1);
-    let targets = memory.first_targets(with_draft(scene), seat_1).to_vec();
+    let targets = memory
+        .first_targets(with_draft(scene, owner.as_ref()), seat_1)
+        .to_vec();
     let centres = drawn_centres(&packs);
     let centre_of = |unit: UnitId| {
         centres
@@ -307,6 +337,18 @@ pub(super) fn paint(
         if let Some(circles) = circles_around(canvas, &packs, id, min_range) {
             paint_min_range(canvas, &circles);
         }
+    }
+    paint_old_places(canvas, scene, &packs);
+    let beacons: Vec<beacon::Path> = scene
+        .draft
+        .beacon
+        .iter()
+        .map(beacon::Path::drawn)
+        .chain(scene.beacon.as_ref().map(beacon::Path::being_drawn))
+        .collect();
+    let beacon_colour = team_paint(&world.team_entries, scene.owner, 1.0).fill.rgb();
+    for path in &beacons {
+        beacon::paint_planned_band(canvas, path, beacon_colour, arena);
     }
     for pack in &packs {
         let screen_box = canvas.screen_box(&pack.bounds());
@@ -336,6 +378,9 @@ pub(super) fn paint(
         if pack.style == PackStyle::Invalid {
             paint_cross(canvas, screen_box.centre);
         }
+    }
+    for path in &beacons {
+        beacon::paint_planned_path(canvas, path, beacon_colour, &scene.colours);
     }
     for &(id, range, _) in scene.ranges {
         if let Some(circles) = circles_around(canvas, &packs, id, range) {

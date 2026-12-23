@@ -8,11 +8,13 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use session::DraftEdit;
 use session::view::BuildStage;
 use settings::Action;
+use sim::data::Card;
+use sim::rules::HeldCard;
 use sim::{OwnedTech, PackId, Tech, UnitId, UnitKind};
 
 use super::{
-    Driver, FIRST_NEW, RANGERS, STRIKERS, act, card_shown, click_at, edits, hover, key, selection,
-    started, strikers_xp, tile,
+    Driver, FIRST_NEW, RANGERS, STRIKERS, act, card_shown, click_at, edits, hover, key, placed,
+    point, selection, started, strikers_xp, tile,
 };
 use crate::base::access::harness::{focused_label, painted_dots, press, shows};
 use crate::base::focus;
@@ -25,7 +27,7 @@ fn scouts() -> PackId {
 
 /// The card's line for a sale that gives `gold` back.
 fn sell_line(gold: &str) -> String {
-    format!("Bought this round. Right click to sell: +{gold} gold")
+    format!("Bought this round. Right click to refund: +{gold} gold")
 }
 
 /// Level up's tooltip line for a level that gives `gold` back.
@@ -38,7 +40,7 @@ fn buy_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
 }
 
 fn sell_tech(kind: UnitKind, tech: Tech) -> DraftEdit {
-    DraftEdit::SellTech { kind, tech }
+    DraftEdit::RefundTech { kind, tech }
 }
 
 /// Selects the pack `pack` alone, as a click on it does.
@@ -87,6 +89,8 @@ fn hover_tile(harness: &mut egui_kittest::Harness<'_, Driver>, name: &str) {
 /// `name`: Tab to the box, then along it with the arrow keys.
 fn focus_in_box(harness: &mut egui_kittest::Harness<'_, Driver>, name: &str) {
     assert_eq!(focused_label(harness).as_deref(), Some("Field"));
+    // Past the Sell button over the field.
+    key(harness, Modifiers::NONE, Key::Tab);
     key(harness, Modifiers::NONE, Key::Tab);
     for _ in 0..20 {
         if focused_label(harness).as_deref() == Some(name) {
@@ -287,20 +291,20 @@ fn p56_3_the_dot_shows_on_every_own_pack_of_the_kind_and_on_no_other_players() {
     assert!(!has_dot(&harness, "High-Caliber I"));
 
     // Halcyon's Scouts show Range as Halcyon owns it: no dot, no line, and
-    // neither a right click nor `build.sell` on the tile sells Kestrel's.
+    // neither a right click nor `build.refund` on the tile sells Kestrel's.
     select(&mut harness, scouts());
     assert!(!has_dot(&harness, "Range I"));
     hover_tile(&mut harness, "Range I");
     assert!(!shows(&harness, &sell_line("200")));
     focus_in_box(&mut harness, "Range I");
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     right_click(&mut harness, "Range I");
     assert!(edits(&harness).is_empty());
     assert_eq!(plan_techs(&harness).len(), 2);
 }
 
 /// Section 10.5, "Controls" (A195): while a tile has the keyboard focus,
-/// `build.sell` sells its last level bought this build phase and not the
+/// `build.refund` sells its last level bought this build phase and not the
 /// selected packs; with nothing there to sell it does nothing; with the
 /// focus back on the field it sells the selected packs again.
 #[test]
@@ -310,13 +314,13 @@ fn a195_build_sell_on_a_focused_tile_sells_the_tech_and_not_the_selected_packs()
         driver.place(UnitKind::Striker, 100, 300, false);
         driver.edit(buy_tech(UnitKind::Striker, Tech::HighCaliber));
     });
-    // A pack of this round, which `build.sell` would sell.
+    // A pack of this round, which `build.refund` would sell.
     select(&mut harness, FIRST_NEW);
     focus_in_box(&mut harness, "High-Caliber II");
     // The focused tile shows its card, with the line.
     assert!(card_shown(&harness));
     assert!(shows(&harness, &sell_line("400")));
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert_eq!(
         edits(&harness),
         vec![sell_tech(UnitKind::Striker, Tech::HighCaliber)]
@@ -328,17 +332,18 @@ fn a195_build_sell_on_a_focused_tile_sells_the_tech_and_not_the_selected_packs()
     // Nothing is left to sell on the tile: the key does nothing, and the
     // selected pack stays.
     assert_eq!(focused_label(&harness).as_deref(), Some("High-Caliber I"));
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert_eq!(edits(&harness).len(), 1);
     assert_eq!(harness.state().draft.plan().packs.len(), 1);
 
     // Back on the field, the key is the selected packs' again.
     key(&mut harness, Modifiers::SHIFT, Key::Tab);
+    key(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert_eq!(
         edits(&harness).last(),
-        Some(&DraftEdit::Sell {
+        Some(&DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         })
     );
@@ -356,16 +361,68 @@ fn a195_the_toolbars_sell_button_sells_the_selected_packs() {
     });
     select(&mut harness, FIRST_NEW);
     focus_in_box(&mut harness, "High-Caliber II");
-    harness.get_by_label("Sell").click();
+    harness.get_by_label("Refund").click();
     harness.run_ok();
     assert_eq!(
         edits(&harness),
-        vec![DraftEdit::Sell {
+        vec![DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         }]
     );
     // The tech stays (Q151).
     assert_eq!(plan_techs(&harness).len(), 1);
+}
+
+/// R20.17 with section 10.5: a refund that would bring a copy there is no
+/// room for changes nothing, and the button and the key both say why. The
+/// zone is full of Strikers but for one place for a Chaff pack; the Sniper
+/// is Bulk Order's third, and without it the Chaff is.
+#[test]
+fn r20_17_a_refund_with_no_room_for_a_copy_says_so() {
+    let mut harness = started(|driver| {
+        let player = &mut driver.match_state.players[0];
+        // Strikers (70 by 20) with gaps of 34 between them: a Sniper (20 by
+        // 20) fits there and a Chaff pack (35 by 72.5) does not, but for the
+        // 68 beside the one moved aside.
+        let grid = (0..47).flat_map(|row| (0..7).map(move |column| (row, column)));
+        player.packs = (0u32..)
+            .zip(grid)
+            .map(|(n, (row, column))| {
+                let aside = if (row, column) == (23, 3) { 34 } else { 0 };
+                let centre = point(35 + 104 * column + aside, 10 + 54 * row);
+                placed(UnitKind::Striker, 0, 1 + 3 * n, centre, 1)
+            })
+            .collect();
+        player.next_unit_counter = 1_000;
+        player.cards = vec![HeldCard {
+            card: Card::BulkOrder,
+            kind: None,
+            tech: None,
+            round: 1,
+            used: false,
+        }];
+        player.bulk_count = 2;
+        driver.place(UnitKind::Sniper, 87, 10, false);
+        let copy = driver.draft.plan().drops[0].pack;
+        driver.edit(DraftEdit::Move {
+            packs: vec![PackId(copy.first_unit_id.0)],
+            delta: point(191, 10) - copy.centre,
+        });
+        driver.edit(DraftEdit::Buy {
+            kind: UnitKind::Chaff,
+        });
+    });
+    let sniper = PackId(harness.state().draft.plan().packs[0].first_unit_id.0);
+    select(&mut harness, sniper);
+    let words = "No room in the deploy zone";
+    assert!(!shows(&harness, words));
+    harness.get_by_label("Refund").click();
+    harness.run_ok();
+    assert!(shows(&harness, words));
+    act(&mut harness, &[Action::BuildRefund]);
+    assert!(shows(&harness, words));
+    assert!(edits(&harness).is_empty());
+    assert_eq!(harness.state().draft.plan().packs.len(), 2);
 }
 
 /// Q428: for a pack levelled this build phase Level up has the tooltip
@@ -417,7 +474,7 @@ fn q428_a_right_click_on_level_up_takes_the_level_back() {
     assert!(shows(&harness, "Lv 2"));
 }
 
-/// Section 10.5, "Controls" (A195): with Level up focused, `build.sell`
+/// Section 10.5, "Controls" (A195): with Level up focused, `build.refund`
 /// takes back the pack's last level bought this build phase, and does
 /// nothing once there is none; the line shows to the keyboard focus too.
 #[test]
@@ -429,19 +486,19 @@ fn q428_build_sell_on_a_focused_level_up_takes_the_level_back() {
     select(&mut harness, STRIKERS);
     focus_in_box(&mut harness, "Level up · 200");
     assert!(shows(&harness, &take_back_line("200")));
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert_eq!(
         edits(&harness),
         vec![DraftEdit::TakeBackLevel { pack: STRIKERS }]
     );
     assert!(harness.state().draft.plan().levels.is_empty());
     assert!(!shows(&harness, &take_back_line("200")));
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert_eq!(edits(&harness).len(), 1);
 }
 
 /// P56.1: after Lock in the dot stays, the two lines that offer a sale are
-/// not shown, and neither a right click nor `build.sell` changes anything.
+/// not shown, and neither a right click nor `build.refund` changes anything.
 #[test]
 fn p56_1_locked_in_the_dot_stays_and_nothing_is_sold() {
     let mut harness = started(|driver| {
@@ -460,14 +517,14 @@ fn p56_1_locked_in_the_dot_stays_and_nothing_is_sold() {
     hover(&mut harness, level_up);
     assert!(!shows(&harness, &take_back_line("200")));
     right_click(&mut harness, "Level up · 200");
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert!(edits(&harness).is_empty());
     assert_eq!(plan_techs(&harness).len(), 1);
     assert_eq!(harness.state().draft.plan().levels.len(), 1);
 }
 
 /// Locked in with the focus on a tile that has a level bought this build
-/// phase: `build.sell` changes nothing (P56.1).
+/// phase: `build.refund` changes nothing (P56.1).
 #[test]
 fn p56_1_build_sell_on_a_tile_changes_nothing_once_locked_in() {
     let mut harness = started(|driver| {
@@ -478,13 +535,13 @@ fn p56_1_build_sell_on_a_tile_changes_nothing_once_locked_in() {
     focus_in_box(&mut harness, "High-Caliber II");
     harness.state_mut().stage = BuildStage::LockedIn;
     harness.run_ok();
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert!(edits(&harness).is_empty());
     assert_eq!(plan_techs(&harness).len(), 1);
 }
 
 /// P56.4: a click on a tile buys and leaves the focus there without its
-/// ring, so `build.sell` right after is still the selected packs'.
+/// ring, so `build.refund` right after is still the selected packs'.
 #[test]
 fn p56_4_build_sell_after_a_click_on_a_tile_sells_the_selected_packs() {
     let mut harness = started(|driver| {
@@ -495,17 +552,17 @@ fn p56_4_build_sell_after_a_click_on_a_tile_sells_the_selected_packs() {
     harness.get_by_label("High-Caliber I").click();
     harness.run_ok();
     assert_eq!(plan_techs(&harness).len(), 1);
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert_eq!(
         edits(&harness).last(),
-        Some(&DraftEdit::Sell {
+        Some(&DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         })
     );
     assert_eq!(plan_techs(&harness).len(), 1);
 }
 
-/// `build.next_pack` and `build.sell` in one frame, with a tile focused:
+/// `build.next_pack` and `build.refund` in one frame, with a tile focused:
 /// the sale is not the old box's tile's.
 #[test]
 fn a195_build_sell_after_a_step_to_another_pack_in_one_frame_sells_no_tech() {
@@ -515,11 +572,11 @@ fn a195_build_sell_after_a_step_to_another_pack_in_one_frame_sells_no_tech() {
     });
     select(&mut harness, STRIKERS);
     focus_in_box(&mut harness, "High-Caliber II");
-    act(&mut harness, &[Action::BuildNextPack, Action::BuildSell]);
+    act(&mut harness, &[Action::BuildNextPack, Action::BuildRefund]);
     assert_eq!(plan_techs(&harness).len(), 1);
 }
 
-/// P56.2: `build.sell` with the focus on a faded tile sells from it.
+/// P56.2: `build.refund` with the focus on a faded tile sells from it.
 #[test]
 fn p56_2_build_sell_on_a_focused_faded_tile_sells_from_it() {
     let mut harness = started(|driver| {
@@ -528,6 +585,6 @@ fn p56_2_build_sell_on_a_focused_faded_tile_sells_from_it() {
     });
     select(&mut harness, STRIKERS);
     focus_in_box(&mut harness, "High-Caliber II");
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert!(plan_techs(&harness).is_empty());
 }

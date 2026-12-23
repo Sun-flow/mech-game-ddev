@@ -3,7 +3,7 @@
 //! live match's does, worked out with the same function of `session`.
 
 use session::Command;
-use session::view::{PhaseView, RoundSpending, RoundStatistics};
+use session::view::{PhaseView, PlayerRoundStatistics, RoundSpending, RoundStatistics};
 
 use super::{in_match, phase, played_to_the_end, watch_battle};
 use crate::tools::replay::Replay;
@@ -24,16 +24,15 @@ fn added(before: Option<&RoundStatistics>, now: &RoundStatistics) -> Vec<RoundSp
     now.players
         .iter()
         .map(|point| {
-            let was = before
-                .and_then(|entry| entry.players.iter().find(|was| was.slot == point.slot))
-                .map_or((0, 0, 0), |was| {
-                    (was.army_value, was.tech_gold, was.level_gold)
-                });
+            let was = before.and_then(|entry| entry.of(point.slot));
+            let was = |gold: fn(&PlayerRoundStatistics) -> u32| was.map_or(0, gold);
             RoundSpending {
                 slot: point.slot,
-                units: point.army_value - was.0,
-                techs: point.tech_gold - was.1,
-                levels: point.level_gold - was.2,
+                units: point.army_value - was(|was| was.army_value),
+                techs: point.tech_gold - was(|was| was.tech_gold),
+                levels: point.level_gold - was(|was| was.level_gold),
+                cards: point.card_gold - was(|was| was.card_gold),
+                from_cards: point.gold_from_cards - was(|was| was.gold_from_cards),
             }
         })
         .collect()

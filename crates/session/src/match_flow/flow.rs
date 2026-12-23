@@ -48,6 +48,7 @@ pub use self::round_boards::boards_of_round;
 pub use self::round_boards::counted;
 pub use self::round_boards::create_round_battle;
 pub use self::round_boards::deal_round_offer;
+pub(crate) use self::round_boards::give_gold_of_cards;
 pub use self::round_boards::result_on;
 pub use self::round_boards::seed_for_next_offer;
 pub use self::round_boards::starting_board;

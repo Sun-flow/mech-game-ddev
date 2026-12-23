@@ -1,14 +1,14 @@
 //! Answers for the Build screen that change nothing (SPECS.md section 10.5).
 //!
 //! Each function is a pure function of the match state, the player's slot and
-//! the round plan as it stands, which is what the view hands the screen
+//! the draft as it stands, which is what the view hands the screen
 //! ([`crate::view::BuildView`]).
 
-use sim::rules::validate_plan;
-use sim::{MatchState, RoundPlan, Slot, UnitKind};
+use sim::{MatchState, Slot, UnitKind};
 
 use super::edit::{DraftEdit, EditRefusal};
-use super::plan::edits::{check_on_plan, plan_after};
+use super::plan::edits::{check_on_draft, draft_after};
+use super::shown::DraftShown;
 
 #[cfg(test)]
 mod tests;
@@ -20,15 +20,15 @@ mod tests;
 /// without a sentence. It answers as [`super::DraftPlan::apply`] would for
 /// every edit but Undo, which depends on the history
 /// ([`crate::view::BuildView::can_undo`]) and is always accepted here.
-pub fn check_edit(
+pub fn check_edit<'a>(
     state: &MatchState,
     slot: Slot,
-    plan: &RoundPlan,
+    draft: impl Into<DraftShown<'a>>,
     edit: &DraftEdit,
 ) -> Result<(), EditRefusal> {
     match edit {
         DraftEdit::Undo => Ok(()),
-        _ => check_on_plan(state, slot, plan, edit),
+        _ => check_on_draft(state, slot, draft.into(), edit),
     }
 }
 
@@ -40,39 +40,46 @@ pub fn check_edit(
 /// gold"), then the room ("No room in the deploy zone": no spot at which
 /// the pack would be validly placed). It never answers with a placement
 /// fault, and answers as [`check_edit`] does for [`DraftEdit::Buy`].
-pub fn can_buy(
+pub fn can_buy<'a>(
     state: &MatchState,
     slot: Slot,
-    plan: &RoundPlan,
+    draft: impl Into<DraftShown<'a>>,
     kind: UnitKind,
 ) -> Result<(), EditRefusal> {
-    check_on_plan(state, slot, plan, &DraftEdit::Buy { kind })
+    check_on_draft(state, slot, draft.into(), &DraftEdit::Buy { kind })
 }
 
 /// The gold `edit` would give back now: the gold left after it less the
 /// gold left before it. It is the N of "Right click to sell: +N gold" for
-/// the sale of a tech, the cost of the plan before the sale less its cost
-/// after it, and of "Right click to take the level back: +N gold" for a
+/// the refund of a tech, the cost of the plan before the refund less its
+/// cost after it, what a sale would bring (R20.24), and of "Right click to take the level back: +N gold" for a
 /// level, the pack's cost (R8.25; section 10.5). `None` for an edit that
-/// would be refused, as one with nothing to sell is, and for Undo, which
+/// would be refused, as one with nothing to refund is, and for Undo, which
 /// depends on the history; 0 for an accepted edit that gives nothing back.
-pub fn gold_back(
+pub fn gold_back<'a>(
     state: &MatchState,
     slot: Slot,
-    plan: &RoundPlan,
+    draft: impl Into<DraftShown<'a>>,
     edit: &DraftEdit,
 ) -> Option<u32> {
     if matches!(edit, DraftEdit::Undo) {
         return None;
     }
-    let after = plan_after(state, slot, plan, edit).ok()?;
-    Some(gold_left(state, slot, &after).saturating_sub(gold_left(state, slot, plan)))
+    let draft = draft.into();
+    let (plan, skip_clicked) = draft_after(state, slot, draft, edit).ok()?;
+    let after = DraftShown {
+        plan: &plan,
+        skip_clicked,
+        ..draft
+    };
+    Some(gold_left(state, slot, after).saturating_sub(gold_left(state, slot, draft)))
 }
 
 /// The player's gold after everything in the plan is paid for: the gold the
-/// Build screen's top bar shows (R8.22, step 5).
-pub fn gold_left(state: &MatchState, slot: Slot, plan: &RoundPlan) -> u32 {
+/// Build screen's top bar shows (R8.22, step 5). The 50 gold of a skip is
+/// left out until Skip is clicked (R20.8; A223).
+pub fn gold_left<'a>(state: &MatchState, slot: Slot, draft: impl Into<DraftShown<'a>>) -> u32 {
     // The plan is valid after every edit (R8.25); one `sim` rejects leaves
     // nothing to spend.
-    validate_plan(state, slot, plan).unwrap_or(0)
+    draft.into().gold_to_spend(state, slot).unwrap_or(0)
 }
