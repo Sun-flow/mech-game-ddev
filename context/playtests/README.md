@@ -9,7 +9,7 @@ Entries are the evidence that balance changes, fixes and questions cite.
   A seat in a match is named as the logs name it, by slot (`slot 0`).
 - **Never committed:** a tester's data folder or anything from it (event and diagnostics logs, match files, mismatch reports).
   Where it lives is in `SPECS.md` 13.1.
-  The entry names those files by file name only.
+  The entry names those files by file name only, and a match file by its match ID, because its name holds the players' names (`SPECS.md` 13.3).
 - **Edited after merge only in the Status column,** in the pull request that fixes or answers the finding.
   Everything else is a record of what was seen.
 - A `BAL` finding leads to an entry in [../balance/](../balance/README.md), which cites it.

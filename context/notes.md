@@ -66,7 +66,7 @@ A preference stated a second time is marked "(repeated)", and the session propos
   Playtest entries therefore write severities as `sev1` to `sev4` and testers as `tester-1`; new codes follow that pattern. (2026-12-11)
   A package's open question has a dot and a second number (`P52.1`), which a definition-of-done `P` item never has; written outside a code span it needs its row ([open-questions/](open-questions/README.md)). (2026-12-20)
 - **A tester's data folder** (`logs/`, `matches/`, `reports/`) and settings file (`SPECS.md` 13.1) are never committed: the settings file holds the display name, the diagnostics file holds network addresses when network diagnostics are on, and a bug can leak more than the spec allows.
-  A playtest entry names files by file name only. (2026-12-11)
+  A playtest entry names files by file name only, but a match file by its match ID: its name holds players' names (A236). (2026-12-23)
 - **Pushing for treemom.** GitHub declines a push whose commits carry a private author address.
   Commits made for treemom use the GitHub no-reply identity; never work around the block any other way. (2026-12-09)
 - **Decompiling the reference game.** treemom's answer to Q13 allows it, but it has not been used.
