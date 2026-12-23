@@ -1,7 +1,7 @@
 # Package 72: the reinforcement cards measured
 
 - Date and who: 2026-12-23, an agent session for treemom
-- PR and branch: PRLINK, `claude/project-thread-phlwir`
+- PR and branch: [pull request 208](https://github.com/Sun-flow/mech-game-ddev/pull/208), `claude/project-thread-phlwir`
 - Input: the row of package 72 in `SPECS.md` 20.14, and [the decision](../decisions/2026-12-23-card-balance-next-build.md) that card numbers change after 0.7.0.
 - Changed:
   - `context/design/balance-testing.md`: how a card's worth in gold is measured, and the worth of every card that changes a battle by being held (all but Elite and Veteran).
