@@ -1905,6 +1905,8 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
      For Hard it is cost x level x (2 + the tech levels the opponent owns for its kind) / 2.
   2. **Need.** Plus 6 if the kind's category (R8.33) is below its share: 100 x the cost of the AI's packs of that category is less than the share x (the cost of all the AI's packs + this kind's cost), counting packs placed and bought this round.
   3. **Repeat.** Less 4 for each pack of this kind bought earlier this round.
+  4. **Cards.** Plus 4 for each card the AI holds that strengthens this kind (A247): a kind upgrade (section 12.17) it holds with this kind, and this kind's variant.
+     The card taken this round counts when packs are bought (R20.34), and one from an earlier round also when a card asks for a kind (R20.32).
 - **R19.18 Choosing (Q422).** While the AI has bought fewer than its packs per round (R20.20): list the kinds that are not banned and cost no more than its remaining gold, in the order of section 12.1; if there is none, stop.
   - **Easy:** after the round's first pack, the pick of R19.19 comes here.
     Then the category with the largest value of (share x B - 100 x gold spent on packs of that category this round; techs do not count), B being its gold when the pack buying starts, preferring frontline, ranged, support, swarm in that order on a tie; then one of the affordable kinds of that category at random, or of all affordable kinds if it has none.
@@ -4127,7 +4129,7 @@ Every worth is a whole number, a division rounded down.
 - **Gold N:** N.
 - **Rounds N:** N for each round from the next one up to round 7, so N x (7 - the round's number), and 0 from round 7 on: most matches end about then.
 - **Army P:** P in 100 of the **army's gold**: the sum over the AI's packs of the pack's cost (section 12.2) x its level, plus 100 x the round's number for the packs it is about to buy.
-- **Army by kinds P:** Army P, times the number of different kinds the AI has packs of, 6 at most.
+- **Army by kinds P:** Army P, rounded down, times the number of different kinds the AI has packs of, 6 at most.
 - **Kind P:** P in 100 of the **kind's gold**: the same sum over its packs of the card's kind, plus 50 x the round's number.
 - **Price:** four thirds of the card's cost.
 
@@ -4170,7 +4172,7 @@ Every worth is a whole number, a division rounded down.
 | Kind 2 | Hunter's Mark, Static Barrier |
 | Kind 1 | Concussive Blows, Shock Hammer, Cryo Rounds |
 | Price | Veteran |
-| Gold 0 | every other card: Swift, Mass-Produced, Forced March, Attrition Doctrine, Toxic Swarm, Incendiary Shells, Cross-Training, and the five the AI never takes (R20.31) |
+| Gold 0 | every other card: Swift, Mass-Produced, Interest, Forced March, Attrition Doctrine, Toxic Swarm, Incendiary Shells, Cross-Training, and the five the AI never takes (R20.31) |
 
 The worth of the kind upgrades but Elite and Veteran, the army-wide cards but Drilled Crews, and the variants is what package 72 measured in battles (`context/design/balance-testing.md`, "What a card is worth in gold"); that of a drop is what its packs cost; the others are from what the AI buys and keeps in its matches.
 A change to what a card does measures it again and changes this table with it.
