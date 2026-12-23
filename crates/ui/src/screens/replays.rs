@@ -29,8 +29,8 @@ use crate::base::theme::{
     outline_stroke, paint_control_box, panel_frame,
 };
 use crate::frame::{
-    AppRequest, LocalTime, ReplayMode, ReplayName, ReplayPlayers, ReplayResult, ReplayRow,
-    ReplaySummary, ReplaysMessage,
+    AppRequest, LocalTime, ReplayMode, ReplayName, ReplayPlace, ReplayPlayers, ReplayResult,
+    ReplayRow, ReplaySummary, ReplaysMessage,
 };
 
 /// What the screen keeps from one frame to the next, and while a replay
@@ -40,10 +40,10 @@ pub struct State {
     /// Whether the list was asked of `game` since the screen opened from
     /// the main menu.
     asked: bool,
-    /// The chosen match: its file name and whether it is listed under
-    /// Saved. `None` until the list is read: then the newest row that can
-    /// be chosen.
-    chosen: Option<(String, bool)>,
+    /// The chosen match: its file name and which part of the list it is in.
+    /// `None` until the list is read: then the first row that can be
+    /// chosen.
+    chosen: Option<(String, ReplayPlace)>,
     /// The list's rows that can be chosen, as one group: its current item
     /// is the chosen match.
     list: Group,
@@ -53,11 +53,11 @@ pub struct State {
 }
 
 impl State {
-    /// The chosen match's file name and whether it is listed under Saved.
-    pub fn chosen(&self) -> Option<(&str, bool)> {
+    /// The chosen match's file name and which part of the list it is in.
+    pub fn chosen(&self) -> Option<(&str, &ReplayPlace)> {
         self.chosen
             .as_ref()
-            .map(|(name, saved)| (name.as_str(), *saved))
+            .map(|(name, place)| (name.as_str(), place))
     }
 }
 
@@ -115,7 +115,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             .and_then(|index| rows.get(*index))
     });
     let can_watch = chosen_row.is_some();
-    let can_save = chosen_row.is_some_and(|row| !row.saved);
+    let can_save = chosen_row.is_some_and(|row| !row.place.is_saved());
     let focus_now = state.focus_pending && rows.is_some();
     let back_takes_focus = focus_now && !can_watch;
 
@@ -242,19 +242,19 @@ fn carry_out(
                 if let Some(row) = chosen_row {
                     context.out.requests.push(AppRequest::WatchReplay {
                         name: row.name.clone(),
-                        saved: row.saved,
+                        place: row.place.clone(),
                     });
                 }
             }
             Pressed::Save => {
-                if let Some(row) = chosen_row.filter(|row| !row.saved) {
+                if let Some(row) = chosen_row.filter(|row| !row.place.is_saved()) {
                     context.out.requests.push(AppRequest::SaveReplay {
                         name: row.name.clone(),
                     });
                     // Section 10.16: "the match moves to Saved and stays
                     // chosen"; if the move fails it is found again under
                     // Recent by its name.
-                    state.chosen = Some((row.name.clone(), true));
+                    state.chosen = Some((row.name.clone(), ReplayPlace::Saved));
                 }
             }
             Pressed::OpenFolder => context.out.requests.push(AppRequest::OpenDataFolder),
@@ -269,15 +269,15 @@ fn can_be_chosen(row: &ReplayRow) -> bool {
 }
 
 /// Puts the list's group on the chosen match, found by its file name and
-/// group, else by its name alone (it may have moved to Saved, or a Save
-/// failed), else the newest row that can be chosen, Saved before Recent
+/// place, else by its name alone (it may have moved to Saved or to another
+/// folder, or a Save failed), else the first row that can be chosen
 /// (section 10.16, "Default").
 fn follow_rows(state: &mut State, rows: &[ReplayRow], choosable: &[usize]) {
-    let found = state.chosen.as_ref().and_then(|(name, saved)| {
+    let found = state.chosen.as_ref().and_then(|(name, place)| {
         let at = |exact: bool| {
             choosable.iter().position(|index| {
                 rows.get(*index)
-                    .is_some_and(|row| row.name == *name && (!exact || row.saved == *saved))
+                    .is_some_and(|row| row.name == *name && (!exact || row.place == *place))
             })
         };
         at(true).or_else(|| at(false))
@@ -287,11 +287,12 @@ fn follow_rows(state: &mut State, rows: &[ReplayRow], choosable: &[usize]) {
     state.chosen = choosable
         .get(current)
         .and_then(|index| rows.get(*index))
-        .map(|row| (row.name.clone(), row.saved));
+        .map(|row| (row.name.clone(), row.place.clone()));
 }
 
 /// The list: the group Saved, then Recent, each with its heading, the
-/// column headings and its rows, scrolling where they do not fit. Returns
+/// column headings and its rows, those of each of the player's folders
+/// under the folder's name, scrolling where they do not fit. Returns
 /// whether a row asked to be watched: Enter on it, or a double click.
 fn list(
     ui: &mut Ui,
@@ -315,7 +316,7 @@ fn list(
                 let in_group: Vec<Shown> = rows
                     .iter()
                     .enumerate()
-                    .filter(|(_, row)| row.saved == saved)
+                    .filter(|(_, row)| row.place.is_saved() == saved)
                     .map(|(row, _)| Shown {
                         row,
                         choosable: choosable.iter().position(|index| *index == row),
@@ -324,10 +325,15 @@ fn list(
                 if in_group.is_empty() {
                     ui.label(small_muted(text(empty)));
                 }
+                let mut folder = None;
                 for shown in in_group {
                     let Some(row) = rows.get(shown.row) else {
                         continue;
                     };
+                    if row.place.folder() != folder {
+                        folder = row.place.folder();
+                        folder_heading(ui, folder.unwrap_or_default());
+                    }
                     let Some(place) = shown.choosable else {
                         disabled_row(ui, row);
                         continue;
@@ -356,9 +362,16 @@ fn list(
     if let Some(index) = choosable.get(state.list.current())
         && let Some(row) = rows.get(*index)
     {
-        state.chosen = Some((row.name.clone(), row.saved));
+        state.chosen = Some((row.name.clone(), row.place.clone()));
     }
     watch
+}
+
+/// The name of one of the player's folders, above its rows: strong text on
+/// one line, cut short where it does not fit.
+fn folder_heading(ui: &mut Ui, name: &str) {
+    ui.add_space(ITEM_SPACING_POINTS);
+    ui.add(egui::Label::new(RichText::new(name).strong()).truncate());
 }
 
 /// The column headings of a group, in small muted text.
@@ -410,8 +423,9 @@ fn row_control(ui: &mut Ui, sense: Sense, row: &ReplayRow, chosen: bool) -> Resp
     let words = cells(row);
     let label = words
         .iter()
+        .map(String::as_str)
+        .chain(row.place.folder())
         .filter(|word| !word.is_empty())
-        .cloned()
         .collect::<Vec<_>>()
         .join(", ");
     response.widget_info(|| WidgetInfo::selected(Role::ListItem, true, chosen, &label));

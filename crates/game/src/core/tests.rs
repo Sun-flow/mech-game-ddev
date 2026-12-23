@@ -935,6 +935,10 @@ fn the_match_is_written_to_the_event_file_and_its_match_file_is_saved_and_kept()
     };
     let file_name = file_name.clone();
     assert!(file_name.starts_with("Player 1_duel-vs-ai_"), "{file_name}");
+    assert!(
+        file_name.ends_with(concat!("_v", env!("CARGO_PKG_VERSION"), ".mgm")),
+        "{file_name}"
+    );
     let bytes = std::fs::read(data.join("matches").join(&file_name)).expect("the match file");
     let file = decode_match_file(&bytes).expect("a match file");
     assert_eq!(file.match_id, match_id);

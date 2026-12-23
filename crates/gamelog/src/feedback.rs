@@ -281,11 +281,12 @@ fn file_name_of(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// The match files in `matches/` and `matches/kept/`.
+/// The match files in `matches/`, `matches/kept/` and the player's folders in
+/// it.
 fn match_files(folders: &DataFolders) -> impl Iterator<Item = Found> {
-    [&folders.matches, &folders.kept]
-        .into_iter()
-        .flat_map(|folder| matches::found_in(folder))
+    std::iter::once(folders.matches.clone())
+        .chain(matches::saved_folders(&folders.kept))
+        .flat_map(|folder| matches::found_in(&folder))
 }
 
 /// The newest of some match files, by start time and then by name.
