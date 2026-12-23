@@ -75,8 +75,8 @@ fn ac139_a_session_buys_the_summoner_and_refuses_the_thrall() {
 #[test]
 fn r21_14_two_sessions_fight_a_duel_with_a_summoner_and_agree() {
     let mut table = Table::duel(77, fixed_delay(0), PLAIN);
-    // The two armies start in opposite corners, so the first Thrall, 210
-    // ticks in, comes before they meet.
+    // The two armies start in opposite corners, so Thralls are summoned
+    // before and while they meet.
     table.buy(KESTREL, UnitKind::Summoner, 60, 60);
     table.buy_far(HALCYON, UnitKind::Chaff, 80, 60);
     table.buy_far(HALCYON, UnitKind::Scout, 80, 160);

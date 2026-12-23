@@ -347,9 +347,9 @@ fn ac101_every_plan_of_eight_ais_in_test_8_is_valid_and_repeatable() {
 
 /// What the plans of `played` do with the Summoner: the packs of it
 /// bought and the techs bought for it.
-fn summoner_purchases(played: &[(MatchState, Vec<RoundPlan>)]) -> (usize, usize) {
+fn summoner_purchases(played: &[(MatchState, Vec<RoundPlan>)], slot: Slot) -> (usize, usize) {
     let summoner = UnitKind::Summoner as u8;
-    let plans = played.iter().flat_map(|(_, plans)| plans);
+    let plans = played.iter().map(|(_, plans)| &plans[usize::from(slot.0)]);
     plans.fold((0, 0), |(packs, techs), plan| {
         (
             packs + plan.packs.iter().filter(|p| p.kind == summoner).count(),
@@ -361,17 +361,28 @@ fn summoner_purchases(played: &[(MatchState, Vec<RoundPlan>)]) -> (usize, usize)
 /// AC145: "every plan of an AI at each level in a 15-round match with the
 /// Summoner allowed passes validation", and the Summoner is among what the
 /// AI buys (UN40): no kind is banned in these matches, so all 16 are on
-/// offer (R21.13), and `play` checks every plan against R8.22.
+/// offer (R21.13), and `play` checks every plan against R8.22. The level
+/// plays a random builder, whose armies are of every kind: Medium and Hard
+/// buy a Summoner only against what the counter table gives it (section
+/// 12.16: the Sentinel, the Shield and the Seeder), which a match against
+/// their own level seldom fields.
 #[test]
 fn ac145_every_level_buys_the_summoner_in_15_rounds_and_its_plans_are_valid() {
     let mut techs = 0;
     for level in LEVELS {
-        // Two matches: the random builder and Easy draw their kinds
-        // (R8.33, R19.18), so one match of theirs can go without one.
+        // Several matches: the random builder and Easy draw their kinds
+        // (R8.33, R19.18), and Medium and Hard answer what they meet, so one
+        // match can go without a Summoner.
         let mut packs = 0;
-        for id in [1, 2] {
-            let played = play(id, LayoutId::Duel, WallLayoutId::NONE, 15, |_| level);
-            let (of_it, for_it) = summoner_purchases(&played);
+        for id in [3, 6, 9] {
+            let played = play(id, LayoutId::Duel, WallLayoutId::NONE, 15, |slot| {
+                if slot == Slot(0) {
+                    level
+                } else {
+                    AiLevel::Random
+                }
+            });
+            let (of_it, for_it) = summoner_purchases(&played, Slot(0));
             packs += of_it;
             techs += for_it;
         }

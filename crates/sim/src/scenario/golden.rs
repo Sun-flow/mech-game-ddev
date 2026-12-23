@@ -178,8 +178,9 @@ const CHAFF_BAY_DUEL: &str = "kinds-striker-vs-sentinel";
 /// Where the two columns of a scenario with the Summoner are centred, for
 /// slot 0 and for slot 1: in opposite corners of the duel arena, about
 /// 2,300 apart, so that Thralls are summoned before and while the armies
-/// meet (section 13.8, "in which Thralls are summoned"; a first Thrall takes
-/// 210 ticks, and armies that start 200 apart have fought it out by then).
+/// meet (section 13.8, "in which Thralls are summoned"; a group comes each
+/// 210 ticks, and armies that start 200 apart have fought it out by the
+/// second).
 const FAR_COLUMNS: [(i32, i32); 2] = [(100, 300), (1_340, 2_220)];
 
 /// The gold each side of a `kinds-A-vs-B` scenario spends on packs.

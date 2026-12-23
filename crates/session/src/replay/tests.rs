@@ -342,7 +342,7 @@ fn r17_9_a_replayed_duel_holds_the_live_matchs_levels_and_experience() {
         corrupt_tick: None,
         ..config()
     };
-    let mut session = Session::new(config, Box::new(Seeded(7)));
+    let mut session = Session::new(config, Box::new(Seeded(1)));
     session
         .start_ai_only_match([AiLevel::Random, AiLevel::Hard])
         .expect("a session at the main menu");
