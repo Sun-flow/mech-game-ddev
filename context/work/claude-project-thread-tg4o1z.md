@@ -1,8 +1,8 @@
 # Package 76: the Summoner and the Thrall
 
 - Branch: `claude/project-thread-tg4o1z`. PR: https://github.com/Sun-flow/mech-game-ddev/pull/192 (draft).
-- State: built in `sim`, `protocol` and `session` (R21.12 to R21.15, R21.19); read by a second agent, its findings fixed; `main` merged in up to packages 61, 66 to 69, 71 and 74 (2026-12-23); the cards on the Summoner change its Thralls.
-- Next action: once 0.7.0 is tagged, merge `main` in, make the closing commit and mark the pull request ready.
+- State: built in `sim`, `protocol` and `session` (R21.12 to R21.15, R21.19); read by a second agent, its findings fixed; `main` merged in up to a7dd9b49, packages 70 and 75 with it (2026-12-23); the cards on the Summoner change its Thralls.
+- Next action: none here; package 78's pull request (200) carries 76, 77 and 78 into `main` for 0.7.0, and its thread writes the closing commit.
 - Sim: yes
 - Numbers: none.
 - Stopgaps for package 78: `render` look rows for the Summoner and the Thrall are stand-ins (`UNWRITTEN_ROWS`), `look_table` stays at 15; `ui` offers fifteen kinds (`OFFERED_KINDS` in `base/pieces.rs`: Draft/ban, shop, guide, feedback form), has names for both kinds, tile texts for techs 48 and 52 from section 12.3, letters "SL", the role word "summons"; no guide texts.
