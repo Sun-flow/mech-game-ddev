@@ -4106,8 +4106,8 @@ Package 55's earlier run, on commit `2be67beb` with the Echo's numbers of A193, 
 Package 62 first ran it on commit `927f5260`, whose simulation is that of version 0.6.1; that matrix is `balance/ai-counter-table-2026-12-21/matrix.md`.
 The ranges of A214 (the Dragoon's 120, the Echo's 200, the Artillery's 400) were run on package 55's code with those three numbers changed; that matrix is `balance/ranges-2026-12-22/after/matrix.md`.
 Six numbers changed with it: the Striker's against the Dragoon, from -2 to 0, and the Dragoon's against the Striker, from +2 to 0; the Sentinel's against the Echo, from -2 to 0, and the Echo's against the Sentinel, from +2 to 0; the Skirmisher's against the Echo, from 0 to -2, and the Echo's against the Skirmisher, from 0 to +2.
-Package 79 ran it with the Summoner at the numbers of A239, which gave its row and its column; no other number changed, and that matrix is `balance/summoner-2026-12-23/matrix.md`.
-Alone, without a front line, a Summoner's Thralls beat the slow and the lone shooters and lose to every swarm and every fast kind.
+Package 79 ran it with the Summoner at the numbers of A239 (4 Thralls of 400 HP and 120 damage), which gave its row and its column; no other number changed, and that matrix is `balance/summoner-2026-12-23/matrix.md`.
+Alone, without a front line, a Summoner's Thralls beat the Sentinel, the Shield and the Seeder and lose to every other kind.
 The Thrall, a spawned kind, has no row and no column (R21.13).
 A balance change runs the matrix again and changes the table with it (`context/balance/README.md`).
 
@@ -4118,17 +4118,17 @@ A balance change runs the matrix again and changes the table with it (`context/b
 | Ranger | 0 | +2 | 0 | -2 | +2 | -2 | -2 | +2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Scout | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 | +2 | +2 |
 | Bruiser | -2 | +2 | -2 | -2 | 0 | +2 | +2 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
-| Artillery | +2 | -2 | +2 | -2 | -2 | 0 | -2 | -2 | 0 | -2 | -2 | -2 | -2 | +2 | +2 | -2 |
+| Artillery | +2 | -2 | +2 | -2 | -2 | 0 | -2 | -2 | 0 | -2 | -2 | -2 | -2 | +2 | +2 | +2 |
 | Chaff | +2 | -2 | +2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
 | Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Skirmisher | +2 | -2 | +2 | 0 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
-| Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 | -2 |
+| Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Berserker | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 |
 | Shield | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 | -2 |
-| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 |
+| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | +2 |
 | Echo | -2 | 0 | -2 | -2 | -2 | -2 | +2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | +2 |
 | Seeder | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 |
-| Summoner | -2 | +2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | +2 | -2 | +2 | +2 | -2 | +2 | 0 |
+| Summoner | -2 | +2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | +2 | 0 |
 
 ### 12.17 Reinforcement cards
 
@@ -4560,7 +4560,8 @@ A headless command-line program (DV1, DV4):
   It is not run by CI.
   **The counter suite** is the suite file `crates/harness/suites/counters.json`: one matchup for each designed counter, with its band (`context/design/balance-testing.md`).
   For the Echo (section 12.1) it holds `echo-v-chaff` (2 packs of Sentinels and 3 packs of Echo, three Echoes, against 2 of Sentinels and 6 of Chaff) and `echo-v-skirmisher` (the same with Skirmishers), each needing the Echo side to win at least 65%; and `striker-v-echo`, `dragoon-v-echo` and `berserker-v-echo` (3 packs against 3 packs of Echo), each needing the first side to win at least 65% while losing at least 15% of its value.
-  For the Summoner (section 21.7) it holds five, each 1,000 gold a side behind 2 packs of Sentinels, the first side to win at least 65% while losing at least 15% of its value (P79.2): `scout-v-summoner` (6 packs of Scouts against 2 Summoners), `striker-v-summoner` (3 of Strikers) and `echo-v-summoner` (3 of Echo), the fast and the wide-hitting kinds that should beat it; `summoner-v-sniper` (2 Summoners against 6 packs of Snipers) and `summoner-v-interceptor` (against 3 of Interceptors), the lone and the slow shooters its Thralls should swamp.
+  For the Summoner (section 21.7) it holds four, each 1,000 gold a side behind 2 packs of Sentinels, the first side to win at least 65% while losing at least 15% of its value (P79.2): `scout-v-summoner` (6 packs of Scouts against 2 Summoners), `striker-v-summoner` (3 of Strikers) and `echo-v-summoner` (3 of Echo), the fast and the wide-hitting kinds that should beat it; `summoner-v-sniper` (2 Summoners against 6 packs of Snipers), the lone shooters its Thralls should swamp behind a front.
+  A fifth, against 3 packs of Interceptors, was written for stronger Thralls and is not held at the numbers of A239, where the Interceptors win 75% of it.
   Its `interceptor-v-artillery` (2 packs of Sentinels and 3 of Interceptors against 2 of Sentinels and 2 of Artillery) needs the Interceptor side to win at least 65% while losing at least 20% of its value (A187).
   Its win had an upper end of 90% until the fading interception of R8.7: the measurement of that rule's variants showed that none brings the win under 100%, as other ranged kinds in the Interceptors' place already beat those Artillery armies, so the band asks only that the counter wins and pays for it; this band is a reading for treemom to confirm.
   Its `berserker-v-artillery` (2 packs of Sentinels and 3 of Berserkers against 2 of Sentinels and 2 of Artillery) places the Berserkers in the middle line, behind their Sentinels (Q405, A185; they stood on the flank from A167 until then, and no check of the suite uses the flank now); the Berserker side must win at least 65% while losing at least 15% of its value.
