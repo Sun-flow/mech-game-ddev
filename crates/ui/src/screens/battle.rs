@@ -205,6 +205,10 @@ texts! {
     /// Section 10.6: a unit's card, a frozen unit's status (A159).
     pub(crate) const CARD_FROZEN: TextEntry = entry("battle.card.frozen", "Frozen");
 
+    /// Section 10.6: a unit's card, what Soul Link adds to a spawn's HP,
+    /// armour and damage, N in percent (R21.19).
+    pub(crate) const CARD_SOUL_LINK: TextEntry = entry("battle.card.soul_link", "Soul Link +N%");
+
     /// Section 10.6: a unit's card, an Interceptor's chance to shoot down
     /// the next rocket it shoots at (R8.7, A186).
     pub(crate) const CARD_INTERCEPTION: TextEntry =
@@ -228,7 +232,8 @@ const SPEED_PLACEHOLDER: &str = "SPEED";
 /// The placeholder of a poisoned unit's stacks: "Poison xN".
 const STACKS: &str = "xN";
 
-/// The placeholder of an Interceptor's chance: "Interception N%".
+/// The placeholder of an Interceptor's chance, "Interception N%", and of
+/// what Soul Link adds.
 const CHANCE: &str = "N%";
 
 /// The placeholder of a maximum: "HP N of MAX".
@@ -260,6 +265,16 @@ pub(crate) fn statuses(unit: &Unit) -> Option<String> {
         names.push(text(&CARD_FROZEN).to_owned());
     }
     (!names.is_empty()).then(|| names.join(" · "))
+}
+
+/// Section 10.6: ""Soul Link +N%" for a spawn whose owner has Soul Link, N
+/// being 5 for each other living spawn of its owner and the words left out
+/// while there is none" (R21.19).
+pub(crate) fn soul_link(battle: &BattleState, unit: &Unit) -> Option<String> {
+    let others = battle.soul_link_of(unit).filter(|others| *others > 0)?;
+    let share = sim::data::rule_constants().soul_link_per_spawn;
+    let percent = format!("{}%", i64::from(others) * 100 * share.n / share.d);
+    Some(fill(&CARD_SOUL_LINK, &[(CHANCE, &percent)]))
 }
 
 /// Section 10.6: "for an Interceptor the line "Interception N%" with N its
@@ -1203,8 +1218,10 @@ fn unit_card(
                             ));
                         }
                     });
-                    if let Some(statuses) = statuses(unit) {
-                        ui.label(statuses);
+                    let link = soul_link(world.battle.battle, unit);
+                    let states: Vec<String> = statuses(unit).into_iter().chain(link).collect();
+                    if !states.is_empty() {
+                        ui.label(states.join(" · "));
                     }
                     if let Some(interception) = interception(unit) {
                         ui.label(interception);

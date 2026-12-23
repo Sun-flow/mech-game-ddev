@@ -625,6 +625,66 @@ fn section_10_6_the_card_names_the_units_statuses() {
     assert!(!shows_part(&harness, "Frozen"));
 }
 
+/// Section 10.6 (R21.19): the card of a spawn whose owner has Soul Link says
+/// what the link adds, 5% for each other living spawn of the owner, after
+/// its statuses; with no other spawn, without the tech and for a unit that
+/// is no spawn the words are left out.
+#[test]
+fn section_10_6_the_card_shows_what_soul_link_adds() {
+    let sample = SampleMatch::new();
+    let fought = |tech: bool, summoners: i32| {
+        let mut state = sample.state.clone();
+        state.players[0].packs = (0..summoners)
+            .map(|index| {
+                let id = index.unsigned_abs() + 1;
+                placed(UnitKind::Summoner, at(300 + 100 * index, 1000), 0, id)
+            })
+            .collect();
+        state.players[1].packs = vec![placed(UnitKind::Shield, at(660, 200), 1, 1)];
+        state.players[0].techs = Vec::new();
+        if tech {
+            state.players[0].techs.push(sim::OwnedTech {
+                kind: UnitKind::Summoner,
+                tech: sim::Tech::SoulLink,
+            });
+        }
+        let mut battle = sim::state::create_battle(&state, 7);
+        // Until each Summoner has its first Thrall (R21.14).
+        let mut frame = sim::state::TickFrame::default();
+        while !battle.units.iter().any(Unit::is_spawn) {
+            sim::state::step(&mut battle, &mut frame);
+        }
+        battle
+    };
+    let of_first_thrall = |battle: &BattleState| {
+        let thrall = battle.units.iter().find(|unit| unit.is_spawn());
+        soul_link(battle, thrall.expect("a Thrall"))
+    };
+    assert_eq!(of_first_thrall(&fought(true, 1)), None, "it is alone");
+    assert_eq!(of_first_thrall(&fought(false, 3)), None, "no tech");
+    let battle = fought(true, 3);
+    assert_eq!(
+        of_first_thrall(&battle).as_deref(),
+        Some("Soul Link +10%"),
+        "two others"
+    );
+    assert_eq!(soul_link(&battle, &battle.units[0]), None, "a Summoner");
+    assert!(TEXT.contains(&CARD_SOUL_LINK));
+
+    // On screen, after the statuses.
+    let mut battle = battle;
+    let thrall = battle.units.iter().find(|unit| unit.is_spawn());
+    let (id, pos) = thrall.map(|unit| (unit.id, unit.pos)).expect("a Thrall");
+    battle.unit_mut(id).expect("the Thrall").poison_stacks = 2;
+    let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+    let mut harness = driven_harness(&view, fixture(), show);
+    let arena = harness.state().state.arena_view;
+    harness.hover_at(on_screen(arena, pos));
+    harness.run_ok();
+    assert!(shows(&harness, "Thrall"));
+    assert!(shows(&harness, "Poison x2 · Soul Link +10%"));
+}
+
 /// Section 10.6 (R8.7, A186): "for an Interceptor the line "Interception
 /// N%" with N its chance to shoot down the next rocket it shoots at ... so
 /// "Interception 100%" at the start of a battle and "Interception 60%"

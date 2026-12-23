@@ -20,7 +20,7 @@ use egui::{
 };
 use session::Command;
 use session::view::{BanStage, BanView, Banner, MatchView, PhaseView, Place, RevealedBan};
-use sim::data::{Category, ProjectileKind, UnitKind, category, pack, unit_stats};
+use sim::data::{Category, ProjectileKind, UnitKind, category, pack, packs, unit_stats};
 use sim::{Fx, Slot};
 
 use crate::base::context::{ScreenContext, text};
@@ -36,6 +36,8 @@ use crate::base::theme::{
     BODY_POINTS, COLOURS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font,
     outline_stroke, paint_control_box,
 };
+
+use crate::screens::build::summons_words;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -126,8 +128,7 @@ texts! {
         entry("draft_ban.role.canister", "canister"),
     ];
 
-    /// The role: a kind that attacks nothing and summons (R21.12). A
-    /// stand-in of package 76; package 78 owns the Summoner's texts.
+    /// The role: a kind that attacks nothing and summons (R21.12).
     pub(crate) const ROLE_SUMMONS: TextEntry = entry("draft_ban.role.summons", "summons");
 
     /// The role: a kind with a splash radius.
@@ -178,8 +179,9 @@ pub(crate) fn role(kind: UnitKind) -> String {
 
 /// Section 10.4: the detail line of a card after the kind's name: its role,
 /// HP, damage, range, attacks per second, pack size and cost, before techs.
-/// "A kind whose damage is 0, the Seeder, shows a dash, "-", where its
-/// damage would stand" (A159).
+/// "A kind whose damage is 0, the Seeder and the Summoner, shows a dash, "-",
+/// where its damage would stand" (A159), and the Summoner the line "Summons
+/// a Thrall every 7 s" where its attacks per second would (R21.12).
 pub(crate) fn detail(kind: UnitKind) -> String {
     let stats = unit_stats(kind);
     let row = pack(kind);
@@ -188,25 +190,28 @@ pub(crate) fn detail(kind: UnitKind) -> String {
     } else {
         fill(&DETAIL_DAMAGE, &[(NUMBER, &whole(stats.damage))])
     };
+    // The Summoner attacks nothing: what it does stands there (R21.12).
+    let attacks = if kind == UnitKind::Summoner {
+        summons_words()
+    } else {
+        let rate = attack_rate(stats.attacks_per_second);
+        fill(&DETAIL_ATTACKS, &[(NUMBER, &rate)])
+    };
     [
         role(kind),
         fill(&DETAIL_HP, &[(NUMBER, &whole(stats.hp))]),
         damage,
         fill(&DETAIL_RANGE, &[(NUMBER, &whole(stats.range))]),
-        fill(
-            &DETAIL_ATTACKS,
-            &[(NUMBER, &attack_rate(stats.attacks_per_second))],
-        ),
+        attacks,
         fill(&DETAIL_PACK, &[(NUMBER, &row.size.to_string())]),
         fill(&DETAIL_COST, &[(NUMBER, &thousands(i64::from(row.cost)))]),
     ]
     .join("   ·   ")
 }
 
-/// The kinds in the order of the cards: section 12.2. The Summoner has no
-/// card yet ([`crate::base::pieces::OFFERED_KINDS`]).
-fn card_kinds() -> [UnitKind; crate::base::pieces::OFFERED_KINDS] {
-    crate::base::pieces::offered_pack_kinds()
+/// The kinds in the order of the cards: section 12.2.
+fn card_kinds() -> [UnitKind; UnitKind::COUNT] {
+    packs().map(|row| row.kind)
 }
 
 /// The size of a card, in points.

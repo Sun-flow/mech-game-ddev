@@ -84,11 +84,15 @@ pub enum Shape {
     /// A semicircle, its flat side at the back: the front half of a disc
     /// (Seeder).
     Semicircle,
+    /// A hollow square with a filled circle at its centre (Summoner).
+    FramedDot,
+    /// A teardrop, its point the way the unit faces (Thrall).
+    Teardrop,
 }
 
 impl Shape {
     /// The number of shapes: one per unit kind.
-    pub const COUNT: usize = 15;
+    pub const COUNT: usize = 17;
 
     /// Every shape in the order of the rows of section 12.9.
     pub const ALL: [Shape; Shape::COUNT] = [
@@ -107,6 +111,8 @@ impl Shape {
         Shape::ThreeArms,
         Shape::RingedDot,
         Shape::Semicircle,
+        Shape::FramedDot,
+        Shape::Teardrop,
     ];
 }
 
@@ -141,6 +147,14 @@ pub struct Proportions {
     pub ringed_dot_centre: f32,
     /// The width of the ring round it, whose outer radius is r, in r: 1/6.
     pub ringed_dot_ring_width: f32,
+    /// The radius of the filled circle at the Summoner's centre, in r: 1/3.
+    pub framed_dot_centre: f32,
+    /// The width of the square frame round it, whose corners are on the
+    /// circle of radius r, in r: 1/6.
+    pub framed_dot_frame_width: f32,
+    /// The radius of the Thrall's round body, in r: 3/5. Its back touches
+    /// the circle of radius r, and its point is on that circle at the front.
+    pub teardrop_body: f32,
     /// The width of the arms of the plus sign and of the three-armed shape,
     /// in r: 1/3. Each arm reaches from the centre to the circle.
     pub arm_width: f32,

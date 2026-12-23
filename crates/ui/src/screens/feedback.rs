@@ -29,9 +29,7 @@ use sim::UnitKind;
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{alert_line, dialog, primary_button, success_line};
 use crate::base::focus::{self, Group, GroupAxis};
-use crate::base::pieces::{
-    CANCEL, Looks, OFFERED_KINDS, fill, kind_name, offered_kinds, paint_kind_icon, small_muted,
-};
+use crate::base::pieces::{CANCEL, Looks, fill, kind_name, paint_kind_icon, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
@@ -126,8 +124,8 @@ struct Experience {
 /// the order of section 12.1.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 struct Balance {
-    too_strong: [bool; OFFERED_KINDS],
-    too_weak: [bool; OFFERED_KINDS],
+    too_strong: [bool; UnitKind::COUNT],
+    too_weak: [bool; UnitKind::COUNT],
     details: String,
     wanted: String,
 }
@@ -316,8 +314,8 @@ impl State {
             attach: ticks.files,
             settings: ticks.settings,
         };
-        let ticked = |boxes: &[bool; OFFERED_KINDS]| -> Vec<UnitKind> {
-            offered_kinds()
+        let ticked = |boxes: &[bool; UnitKind::COUNT]| -> Vec<UnitKind> {
+            UnitKind::ALL
                 .into_iter()
                 .zip(boxes)
                 .filter_map(|(kind, ticked)| ticked.then_some(kind))
@@ -835,16 +833,16 @@ fn kinds_group(
     ui: &mut Ui,
     (looks, fill_colour): (&Looks, Color32),
     group: &mut KindGroup,
-    ticked: &mut [bool; OFFERED_KINDS],
+    ticked: &mut [bool; UnitKind::COUNT],
     box_name: &TextEntry,
 ) {
-    let count = OFFERED_KINDS;
+    let count = UnitKind::COUNT;
     let gap = ui.spacing().item_spacing.x;
     let width = ((ui.available_width() - gap * (KIND_COLUMNS_WIDE - 1.0)) / KIND_COLUMNS_WIDE)
         .floor()
         .max(CONTROL_HEIGHT_POINTS);
     let mut focused = None;
-    for row in offered_kinds().chunks(KIND_COLUMNS) {
+    for row in UnitKind::ALL.chunks(KIND_COLUMNS) {
         ui.horizontal(|ui| {
             for &kind in row {
                 let index = kind as usize;

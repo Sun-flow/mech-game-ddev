@@ -77,6 +77,8 @@ fn section_10_4_the_role_is_put_together_from_data() {
     assert_eq!(role(UnitKind::Seeder), "Support, canister, splash");
     assert_eq!(role(UnitKind::Sniper), "Ranged, instant");
     assert_eq!(role(UnitKind::Echo), "Ranged, pulse, splash");
+    // R21.12: it attacks nothing.
+    assert_eq!(role(UnitKind::Summoner), "Support, summons");
 }
 
 /// Section 10.4: the detail line holds the role, HP, damage, range, attacks
@@ -94,21 +96,32 @@ fn section_10_4_the_detail_line() {
     assert!(detail(UnitKind::Chaff).contains("Pack of 18   ·   100 gold"));
 }
 
-/// Section 10.4 (A159): "A kind whose damage is 0, the Seeder, shows a
-/// dash, "-", where its damage would stand, as in the info box"; every
-/// other kind's damage is its number.
+/// Section 10.4 (R21.12): the Summoner has a dash for its damage and, where
+/// its attacks per second would stand, what it does.
 #[test]
-fn a159_the_seeders_damage_is_a_dash_in_the_detail_line() {
+fn r21_12_the_summoners_detail_line() {
+    assert_eq!(
+        detail(UnitKind::Summoner),
+        "Support, summons   ·   HP 1,200   ·   Damage -   ·   Range 200   ·   \
+         Summons a Thrall every 7 s   ·   Pack of 1   ·   300 gold"
+    );
+}
+
+/// Section 10.4 (A159): a kind whose damage is 0, the Seeder and the
+/// Summoner, shows a dash, "-", where its damage would stand, as in the
+/// info box; every other kind's damage is its number.
+#[test]
+fn a159_a_damage_of_0_is_a_dash_in_the_detail_line() {
     assert_eq!(
         detail(UnitKind::Seeder),
         "Support, canister, splash   ·   HP 900   ·   Damage -   ·   Range 220   ·   \
          0.25 attacks per second   ·   Pack of 2   ·   200 gold"
     );
     assert!(TEXT.contains(&DETAIL_NO_DAMAGE));
-    // The fifteen kinds the screen offers until package 78 (section 21.12).
     for kind in card_kinds() {
         let dash = detail(kind).contains("Damage -");
-        assert_eq!(dash, kind == UnitKind::Seeder, "{}", kind.name());
+        let none = matches!(kind, UnitKind::Seeder | UnitKind::Summoner);
+        assert_eq!(dash, none, "{}", kind.name());
         assert!(!detail(kind).contains("Damage 0"), "{}", kind.name());
     }
 }
@@ -156,17 +169,18 @@ fn r11_8_the_screen_passes_the_checks() {
     }
 }
 
-/// Section 10.4: 15 cards in the order of section 12.2; the cards are one
+/// Section 10.4 (AC145): 16 cards in the order of section 12.2; the cards are one
 /// stop, then Confirm bans; focus starts on the first card (section 10.1).
 #[test]
-fn section_10_4_fifteen_cards_in_order_as_one_stop() {
+fn section_10_4_sixteen_cards_in_order_as_one_stop() {
     let sample = SampleMatch::new();
     let view = sample.view(ban(&[], BanStage::Choosing), OnlineView::default());
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert_eq!(focused_label(&harness).as_deref(), Some("Chaff, Tier 1"));
-    assert_eq!(card_kinds().len(), 15);
+    assert_eq!(card_kinds().len(), 16);
     assert!(shows(&harness, "Echo, Tier 2"));
     assert!(shows(&harness, "Seeder, Tier 2"));
+    assert!(shows(&harness, "Summoner, Tier 3"));
     for row in card_kinds().map(pack) {
         let label = format!("{}, Tier {}", kind_name(row.kind), row.tier);
         assert!(shows(&harness, &label), "no card `{label}`");
@@ -207,10 +221,10 @@ fn section_10_4_the_arrow_keys_move_between_cards() {
     for _ in 0..20 {
         press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     }
-    assert_eq!(focused_label(&harness).as_deref(), Some("Shield, Tier 3"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Summoner, Tier 3"));
 }
 
-/// R11.8 (b) with section 10.1: Left and Right reach all 14 cards, in the
+/// R11.8 (b) with section 10.1: Left and Right reach every card, in the
 /// order of section 12.2, and stop at the first and the last; a banned card
 /// is reached like any other.
 #[test]
@@ -265,7 +279,7 @@ fn section_10_1_locked_cards_are_drawn_at_half_opacity() {
         let view = sample.view(ban(&TWO_PICKED, stage), OnlineView::default());
         let harness = driven_harness(&view, Fixture::default(), show);
         let fills = card_fills(&harness);
-        assert_eq!(fills.len(), 15, "{stage:?}: {fills:?}");
+        assert_eq!(fills.len(), UnitKind::COUNT, "{stage:?}: {fills:?}");
         for fill in fills {
             assert!(
                 fill.a().abs_diff(alpha) <= 1,

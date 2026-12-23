@@ -21,7 +21,7 @@ use egui::{
     UiBuilder, UiKind, Vec2, WidgetInfo,
 };
 use session::view::Place;
-use sim::data::{CardCategory, pack, techs_for, unit_stats};
+use sim::data::{CardCategory, pack, packs, techs_for, unit_stats};
 use sim::{Fx, UnitKind};
 
 use crate::base::card_texts::category_name;
@@ -29,15 +29,17 @@ use crate::base::context::{ScreenContext, text};
 use crate::base::controls::choice_button;
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
-    ICON_BUTTON_POINTS, NAME, NUMBER, OFFERED_KINDS, divider, fill, kind_icon, kind_name, number,
-    offered_pack_kinds, pack_name, small_muted, units_icon_button,
+    ICON_BUTTON_POINTS, NAME, NUMBER, divider, fill, kind_icon, kind_name, number, pack_name,
+    small_muted, units_icon_button,
 };
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
     PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font, panel_frame,
 };
-use crate::screens::build::{stat_meanings, stats, tech_effect, tech_name, unit_count};
+use crate::screens::build::{
+    stat_meanings, stats, summons_words, tech_effect, tech_name, unit_count,
+};
 
 /// What the guide keeps from one frame to the next, and from one opening to
 /// the next until the game closes: the page shown, the chosen kind
@@ -88,7 +90,7 @@ impl State {
 
     /// The chosen kind.
     pub(crate) fn chosen(&self) -> UnitKind {
-        offered_pack_kinds().map(pack)[self.list.current().min(OFFERED_KINDS - 1)].kind
+        packs()[self.list.current().min(UnitKind::COUNT - 1)].kind
     }
 }
 
@@ -266,7 +268,7 @@ fn list(
 ) {
     list_box(ui, "units_list", |ui| {
         let mut tier_shown = 0;
-        for (index, row) in offered_pack_kinds().map(pack).into_iter().enumerate() {
+        for (index, row) in packs().iter().enumerate() {
             if row.tier != tier_shown {
                 tier_shown = row.tier;
                 ui.add_space(ITEM_SPACING_POINTS / 2.0);
@@ -276,7 +278,7 @@ fn list(
             let response = state.list.item(
                 ui,
                 index,
-                OFFERED_KINDS,
+                UnitKind::COUNT,
                 GroupAxis::Vertical,
                 |ui, sense| list_item(ui, sense, row.kind, chosen, looks, fill_colour),
             );
@@ -444,6 +446,15 @@ fn detail_body(
     divider(ui);
     ui.label(text(&STATS));
     stats(ui, "units_stats", kind, &[]);
+    if kind == UnitKind::Summoner {
+        // The Thrall has no page of its own (R21.13).
+        ui.add_space(ITEM_SPACING_POINTS);
+        ui.horizontal(|ui| {
+            kind_icon(ui, looks, UnitKind::Thrall, fill_colour);
+            ui.label(summons_words());
+        });
+        stats(ui, "units_stats_thrall", UnitKind::Thrall, &[]);
+    }
     divider(ui);
     ui.horizontal_wrapped(|ui| {
         ui.label(text(&RANGE));
@@ -473,9 +484,8 @@ fn detail_body(
 /// The kinds in the order of the range chart: by range, then in the order
 /// of section 12.2.
 pub(crate) fn range_order() -> Vec<UnitKind> {
-    let mut kinds: Vec<(usize, UnitKind)> = offered_pack_kinds()
-        .map(pack)
-        .into_iter()
+    let mut kinds: Vec<(usize, UnitKind)> = packs()
+        .iter()
         .enumerate()
         .map(|(index, row)| (index, row.kind))
         .collect();
@@ -571,19 +581,13 @@ fn range_chart(ui: &mut Ui, chosen: UnitKind) {
 /// A kind's one-line summary (section 10.15), also shown in the shop's
 /// stat block (section 10.5).
 pub(crate) fn summary(kind: UnitKind) -> &'static str {
-    let row = offered_pack_kinds()
-        .map(pack)
-        .iter()
-        .position(|row| row.kind == kind);
+    let row = packs().iter().position(|row| row.kind == kind);
     row.map_or("", |row| text(&SUMMARIES[row]))
 }
 
 /// A kind's playstyle (section 10.15).
 fn playstyle(kind: UnitKind) -> &'static str {
-    let row = offered_pack_kinds()
-        .map(pack)
-        .iter()
-        .position(|row| row.kind == kind);
+    let row = packs().iter().position(|row| row.kind == kind);
     row.map_or("", |row| text(&PLAYSTYLES[row]))
 }
 
@@ -661,7 +665,7 @@ texts! {
         entry("units.stat_meanings", "What the stats mean");
 
     /// Each kind's one-line summary, in the order of section 12.2.
-    pub(crate) const SUMMARIES: [TextEntry; OFFERED_KINDS] = [
+    pub(crate) const SUMMARIES: [TextEntry; UnitKind::COUNT] = [
         entry(
             "units.summary.chaff",
             "A cheap melee swarm: bodies that soak the enemy's big hits.",
@@ -719,10 +723,14 @@ texts! {
             "units.summary.shield",
             "Projects a barrier that stops shots aimed at the units inside it.",
         ),
+        entry(
+            "units.summary.summoner",
+            "Summons a fighter every seven seconds.",
+        ),
     ];
 
     /// Each kind's playstyle, in the order of section 12.2.
-    pub(crate) const PLAYSTYLES: [TextEntry; OFFERED_KINDS] = [
+    pub(crate) const PLAYSTYLES: [TextEntry; UnitKind::COUNT] = [
         entry(
             "units.play.chaff",
             "Eighteen units for 100 gold. A heavy shot that kills one Chaff is mostly wasted, so Chaff in front protect your expensive units. Armour stops their small hits, and splash melts them.",
@@ -782,6 +790,10 @@ texts! {
         entry(
             "units.play.shield",
             "A Shield's barrier absorbs bullets, lasers, rockets and Sniper shots until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves.",
+        ),
+        entry(
+            "units.play.summoner",
+            "Stands behind the line and grows an army the longer the battle lasts. It cannot fight for itself, so anything that reaches it kills it. Its techs choose what its Thralls are for.",
         ),
     ];
 }

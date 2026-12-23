@@ -14,7 +14,7 @@ use egui::{
 };
 use session::DraftEdit;
 use session::EditRefusal;
-use sim::data::{pack, techs_for, unit_stats};
+use sim::data::{pack, rule_constants, techs_for, unit_stats};
 use sim::rules::{level_threshold, tech_applies_for};
 use sim::state::{player_stats, stats_at_level};
 use sim::{
@@ -201,6 +201,8 @@ struct OnePack<'a> {
     tiles: Vec<Tile>,
     /// The variant its owner holds for its kind (section 20.10).
     variant: Option<HeldCard>,
+    /// The stats of the Thralls the pack summons, for a Summoner's.
+    thrall: Option<Vec<StatLine>>,
 }
 
 impl<'a> OnePack<'a> {
@@ -233,6 +235,9 @@ impl<'a> OnePack<'a> {
                 .player(pack.owner)
                 .map(|player| player_box_stats(player, pack.kind, level))
                 .unwrap_or_default(),
+            thrall: build
+                .player(pack.owner)
+                .and_then(|player| thrall_box_stats(player, pack.kind, level)),
             tiles,
             variant: build.player(pack.owner).and_then(|player| {
                 let mut cards = player.cards.iter();
@@ -282,7 +287,7 @@ impl<'a> OnePack<'a> {
             + GAP
             + XP_ROW
             + GAP
-            + STAT_ROW * stat_rows as f32
+            + STAT_ROW * (stat_rows + usize::from(self.thrall.is_some())) as f32
             + DIVIDER_HEIGHT
             + TABLE_ROW * 3.0;
         if self.own {
@@ -546,15 +551,7 @@ fn one_pack(
     // shows its stat's card (R18.9).
     let mut meant: Option<Stat> = None;
     for (index, stat) in one.stats.iter().enumerate() {
-        let column = index % STAT_COLUMNS;
-        let (from, to) = (STAT_COLUMN_EDGES[column], STAT_COLUMN_EDGES[column + 1]);
-        let cell = Rect::from_min_size(
-            egui::pos2(
-                inner.left() + inner.width() * from,
-                y + STAT_ROW * (index / STAT_COLUMNS) as f32,
-            ),
-            egui::vec2(inner.width() * (to - from), STAT_ROW),
-        );
+        let cell = stat_cell(inner, y, index);
         let mut ui = part(
             ui,
             ("stat", index),
@@ -564,21 +561,7 @@ fn one_pack(
         if ui.rect_contains_pointer(cell) {
             meant = Some(stat.stat);
         }
-        stat_icon(&mut ui, stat.stat, stat.name);
-        ui.label(&stat.value);
-        // A level's gain stands where the base value stands.
-        match (&stat.gain, &stat.base) {
-            (Some(gain), _) if gains => {
-                let words = RichText::new(gain)
-                    .text_style(TextStyle::Small)
-                    .color(colour(COLOURS.success));
-                ui.label(words);
-            }
-            (_, Some(base)) if !gains => {
-                ui.label(small_muted(base));
-            }
-            _ => {}
-        }
+        stat_words(&mut ui, stat, gains);
     }
     y += STAT_ROW * one.stats.len().div_ceil(STAT_COLUMNS) as f32;
     if let Some(stat) = meant {
@@ -589,6 +572,16 @@ fn one_pack(
         // Section 10.17: a card of the info box ends the tutorial's step
         // 4; the Units guide's and the shop's cards do not.
         crate::base::pieces::coach::note_stat_card(ui.ctx());
+    }
+    if let Some(thrall) = &one.thrall {
+        let at = row(inner, &mut y, STAT_ROW);
+        let team = team_colour(looks, build.view, selected.owner);
+        summons_line(ui, at, looks, team);
+        if ui.rect_contains_pointer(at) {
+            // The Thralls' stats, where a stat's card stands (P78.1).
+            let foot = egui::pos2(inner.left() - MARGIN - ITEM_SPACING_POINTS, y);
+            thrall_card(ui.ctx(), foot, one.level, thrall);
+        }
     }
     line(ui, inner, &mut y);
 
@@ -705,6 +698,96 @@ fn one_pack(
     }
     variant(ui, inner, y + tile_step * down, state, build, looks, one);
     asked
+}
+
+/// One stat in its cell: its icon, its value and, beside it, the base value
+/// of a changed stat or, with `gains`, what a level would add.
+fn stat_words(ui: &mut Ui, stat: &StatLine, gains: bool) {
+    stat_icon(ui, stat.stat, stat.name);
+    ui.label(&stat.value);
+    // A level's gain stands where the base value stands.
+    match (&stat.gain, &stat.base) {
+        (Some(gain), _) if gains => {
+            let words = RichText::new(gain)
+                .text_style(TextStyle::Small)
+                .color(colour(COLOURS.success));
+            ui.label(words);
+        }
+        (_, Some(base)) if !gains => {
+            ui.label(small_muted(base));
+        }
+        _ => {}
+    }
+}
+
+/// The line "Summons a Thrall every 7 s" in `at`, after the Thrall's shape
+/// in `team`, the owner's colour (section 10.5, "Summoning").
+fn summons_line(ui: &mut Ui, at: Rect, looks: &Looks, team: egui::Color32) {
+    let mut ui = part(ui, "summons", at, Layout::left_to_right(Align::Center));
+    kind_icon(&mut ui, looks, UnitKind::Thrall, team);
+    ui.label(summons_words());
+}
+
+/// "Summons a Thrall every 7 s": the time of R21.14 in seconds.
+pub(crate) fn summons_words() -> String {
+    let constants = rule_constants();
+    let seconds = u32::from(constants.summon_ticks) / constants.ticks_per_second.max(1);
+    fill(&texts::SUMMONS, &[(NUMBER, &seconds.to_string())])
+}
+
+/// The card of the line "Summons a Thrall every 7 s": the stats `lines` of
+/// the Thralls a pack of level `level` summons, in the box's grid, framed
+/// and placed as a stat's card, its lower right corner at `foot`
+/// (section 10.5, "Summoning"; P78.1).
+fn thrall_card(ctx: &egui::Context, foot: egui::Pos2, level: u32, lines: &[StatLine]) {
+    egui::Area::new(stat_card_id())
+        .order(Order::Tooltip)
+        .pivot(Align2::RIGHT_BOTTOM)
+        .fixed_pos(foot)
+        .constrain_to(ctx.content_rect())
+        .interactable(false)
+        .show(ctx, |ui| {
+            card_frame().show(ui, |ui| {
+                let width = BOX_POINTS - 2.0 * MARGIN;
+                let rows = lines.len().div_ceil(STAT_COLUMNS) as f32;
+                let size = egui::vec2(width, HEADER + STAT_ROW * rows);
+                let (inner, _) = ui.allocate_exact_size(size, Sense::hover());
+                let mut y = inner.top();
+                let header = row(inner, &mut y, HEADER);
+                let mut head = part(ui, "thrall", header, Layout::left_to_right(Align::Center));
+                head.label(RichText::new(kind_name(UnitKind::Thrall)).strong());
+                let level = thousands(level.into());
+                head.label(fill(&texts::LEVEL, &[(NUMBER, &level)]));
+                for (index, stat) in lines.iter().enumerate() {
+                    let cell = stat_cell(inner, y, index);
+                    let layout = Layout::left_to_right(Align::Center);
+                    stat_words(&mut part(ui, ("thrall", index), cell, layout), stat, false);
+                }
+            });
+        });
+}
+
+/// The frame of a card the box opens at its left.
+fn card_frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(colour(COLOURS.panel))
+        .stroke(Stroke::new(1.0, colour(CONTROL_OUTLINE)))
+        .inner_margin(ITEM_SPACING_POINTS)
+        .corner_radius(CORNER_RADIUS_POINTS)
+}
+
+/// The cell of stat number `index` in the grid of three columns whose top is
+/// at `top`, as wide as `inner`.
+fn stat_cell(inner: Rect, top: f32, index: usize) -> Rect {
+    let column = index % STAT_COLUMNS;
+    let (from, to) = (STAT_COLUMN_EDGES[column], STAT_COLUMN_EDGES[column + 1]);
+    Rect::from_min_size(
+        egui::pos2(
+            inner.left() + inner.width() * from,
+            top + STAT_ROW * (index / STAT_COLUMNS) as f32,
+        ),
+        egui::vec2(inner.width() * (to - from), STAT_ROW),
+    )
 }
 
 /// The tile of the variant the pack's owner holds for its kind, under the
@@ -1029,16 +1112,11 @@ fn stat_card(ctx: &egui::Context, pivot: Align2, at: egui::Pos2, stat: Stat) {
         .constrain_to(ctx.content_rect())
         .interactable(false)
         .show(ctx, |ui| {
-            egui::Frame::new()
-                .fill(colour(COLOURS.panel))
-                .stroke(Stroke::new(1.0, colour(CONTROL_OUTLINE)))
-                .inner_margin(ITEM_SPACING_POINTS)
-                .corner_radius(CORNER_RADIUS_POINTS)
-                .show(ui, |ui| {
-                    ui.set_width(CARD_POINTS - 2.0 * ITEM_SPACING_POINTS);
-                    ui.label(RichText::new(name).strong());
-                    ui.add(egui::Label::new(small_muted(means)).wrap());
-                });
+            card_frame().show(ui, |ui| {
+                ui.set_width(CARD_POINTS - 2.0 * ITEM_SPACING_POINTS);
+                ui.label(RichText::new(name).strong());
+                ui.add(egui::Label::new(small_muted(means)).wrap());
+            });
         });
 }
 
@@ -1322,15 +1400,18 @@ fn lines_of(base: &UnitStats, now: &UnitStats, next: &UnitStats) -> Vec<StatLine
             let hidden = match shown {
                 Shown::Always => false,
                 Shown::NotZero => before == 0 && after == 0,
-                Shown::Ranged => now.projectile.is_none(),
+                // The Summoner summons where others shoot (R21.12).
+                Shown::Ranged => matches!(now.projectile, None | Some(ProjectileKind::Summon)),
             };
             if hidden {
                 return None;
             }
             // Section 10.5: "A kind whose damage is 0, the Seeder, shows a
             // dash, "-", where its damage would stand and where its DPS
-            // would" (A159); no level raises a damage of 0.
-            if matches!(stat, Stat::Damage | Stat::Dps) && after == 0 {
+            // would" (A159), and the Summoner, which never attacks, one for
+            // its attacks per second too; no level raises any of the three
+            // from 0.
+            if matches!(stat, Stat::Damage | Stat::Dps | Stat::Attacks) && after == 0 {
                 return Some(StatLine {
                     stat,
                     name: text(name),
@@ -1380,6 +1461,18 @@ pub(super) fn player_box_stats(player: &PlayerState, kind: UnitKind, level: u32)
         &player_stats(player, kind, unit_level(level)),
         &player_stats(player, kind, unit_level(level.saturating_add(1))),
     ))
+}
+
+/// The stats of the Thralls a pack of `kind` at `level` summons for
+/// `player`: with the techs and cards they have for the Summoner and at the
+/// pack's level (R21.13), in the box's order; `None` for a kind that does
+/// not summon.
+pub(super) fn thrall_box_stats(
+    player: &PlayerState,
+    kind: UnitKind,
+    level: u32,
+) -> Option<Vec<StatLine>> {
+    (kind == UnitKind::Summoner).then(|| player_box_stats(player, UnitKind::Thrall, level))
 }
 
 /// `lines` in the order [`box_stats`] names.
