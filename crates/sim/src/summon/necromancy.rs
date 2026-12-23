@@ -3,7 +3,7 @@
 
 use super::spawns::{NewSpawn, create_spawn};
 use crate::data::{Card, Tech, UnitKind, rule_constants};
-use crate::num::{Fx, Slot, UnitId, within};
+use crate::num::{Fx, Slot, UnitId, Vec2, within};
 use crate::state::{BattleState, TickFrame, Unit};
 
 /// One Summoner whose owner has Necromancy.
@@ -13,6 +13,20 @@ struct Necromancer {
     /// Its attack range, which nothing changes during a battle: read once,
     /// not for every death.
     range: Fx,
+    /// Where it stands: no unit moves in step 8, so most deaths, which are
+    /// out of its range, are passed over without looking the Summoner up.
+    pos: Vec2,
+}
+
+impl Necromancer {
+    /// The Summoner `unit` as the list holds it.
+    fn of(state: &BattleState, unit: &Unit) -> Necromancer {
+        Necromancer {
+            id: unit.id,
+            range: state.stats_of(unit).attack_range,
+            pos: unit.pos,
+        }
+    }
 }
 
 /// The Summoners that gather essence in one step 8, in ID order. A dead one
@@ -32,10 +46,7 @@ impl Necromancers {
             .units
             .iter()
             .filter(|unit| unit.alive && unit.kind.summons() && has_tech(unit.owner))
-            .map(|unit| Necromancer {
-                id: unit.id,
-                range: state.stats_of(unit).attack_range,
-            });
+            .map(|unit| Necromancer::of(state, unit));
         Necromancers(list.collect())
     }
 
@@ -45,29 +56,32 @@ impl Necromancers {
     /// victim and starts again from 0. One death gives each player at most
     /// one copy; a Summoner at 15 that makes none stays at 15. A copy's own
     /// death gives nothing (A232), so the copies of one step 8 come to an
-    /// end. Returns whether a unit was added, which the frame's grid does not
-    /// hold yet.
+    /// end. The IDs of the copies, which the frame's grid does not hold yet,
+    /// are added to `new_units`.
     pub(crate) fn gather(
         &mut self,
         state: &mut BattleState,
         frame: &mut TickFrame,
         victim: &Unit,
-    ) -> bool {
+        new_units: &mut Vec<UnitId>,
+    ) {
         if victim.copied {
-            return false;
+            return;
         }
         let full = rule_constants().necromancy_essence;
         let mut copy_made = [false; Slot::COUNT];
         let mut new_summoners = Vec::new();
         for necromancer in &self.0 {
+            if necromancer.id == victim.id
+                || !within(necromancer.pos, victim.pos, necromancer.range)
+            {
+                continue;
+            }
             let Some(index) = state.unit_index(necromancer.id) else {
                 continue;
             };
             let summoner = &state.units[index];
-            if !summoner.alive || summoner.id == victim.id {
-                continue;
-            }
-            if !within(summoner.pos, victim.pos, necromancer.range) {
+            if !summoner.alive {
                 continue;
             }
             if summoner.essence < full {
@@ -83,6 +97,7 @@ impl Necromancers {
             state.units[index].essence = 0;
             copy_made[slot] = true;
             let copy = raise_copy(state, frame, &summoner, victim);
+            new_units.extend(copy);
             if victim.kind.summons() {
                 new_summoners.extend(copy);
             }
@@ -93,15 +108,11 @@ impl Necromancers {
             let Some(unit) = state.unit(id) else {
                 continue;
             };
-            let necromancer = Necromancer {
-                id,
-                range: state.stats_of(unit).attack_range,
-            };
+            let necromancer = Necromancer::of(state, unit);
             let place = self.0.partition_point(|other| other.id < id);
             self.0.insert(place, necromancer);
         }
         frame.copied_summoners.extend(new_summoners);
-        copy_made.contains(&true)
     }
 }
 

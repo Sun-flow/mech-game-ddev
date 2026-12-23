@@ -4,7 +4,7 @@
 //! each spawn that is created and each that dies, and HP rises and falls
 //! with n.
 
-use super::spawns::{NewSpawn, create_spawn};
+use super::spawns::{NewSpawn, Spawning, create_spawn};
 use crate::attack::{Blow, count_down_timers, deal_damage, make_attacks};
 use crate::data::{Tech, UnitKind};
 use crate::field::build_fields;
@@ -419,6 +419,174 @@ fn r21_19_the_link_is_on_the_stats_with_techs_and_level() {
     let summoner = state.stats_of(&of(&state, SUMMONER));
     assert_eq!(summoner.max_hp, whole(1_440));
     assert_eq!(summoner.armour, whole(30));
+}
+
+// ---- Many spawns at once ----
+
+/// A battle for [`a_batch_leaves_the_battle_as_one_spawn_at_a_time_does`]:
+/// players 0 and 1 each with a Summoner, units of pack IDs and spawns among
+/// them: a full Thrall, a wounded one, a level 2 one, a dead one, a copied
+/// Sentinel, a copied Berserker that is reviving, and a Chaff with a spawn
+/// ID, which is no spawn. Player 0 has Soul Link, and player 1 too if
+/// `both`.
+fn crowd(both: bool) -> BattleState {
+    let techs = [Tech::SoulLink, Tech::HardenedFrame];
+    let mut units = Vec::new();
+    for slot in [0u32, 1] {
+        let id = |n: u32| (slot << 24) | n;
+        let spawn = |n: u32| (slot << 24) | (THRALL + n);
+        let place = |n: u32| point(100 + 40 * n.cast_signed(), 300 + 600 * slot.cast_signed());
+        let on = |id: u32, kind, n| unit_on_team(id, slot as u8, kind, place(n));
+        units.push(on(id(1), UnitKind::Summoner, 0));
+        units.push(on(id(2), UnitKind::Striker, 1));
+        units.push(on(spawn(0), UnitKind::Thrall, 2));
+        units.push(Unit {
+            hp: whole(77),
+            ..on(spawn(1), UnitKind::Thrall, 3)
+        });
+        units.push(Unit {
+            level: 2,
+            ..on(spawn(2), UnitKind::Thrall, 4)
+        });
+        units.push(Unit {
+            alive: false,
+            hp: whole(0),
+            ..on(spawn(3), UnitKind::Thrall, 5)
+        });
+        units.push(Unit {
+            copied: true,
+            ..on(spawn(4), UnitKind::Sentinel, 6)
+        });
+        units.push(Unit {
+            copied: true,
+            hp: whole(5),
+            revive_ticks: 30,
+            ..on(spawn(5), UnitKind::Berserker, 7)
+        });
+        units.push(on(spawn(6), UnitKind::Chaff, 8));
+    }
+    units.sort_by_key(|unit| unit.id);
+    let mut state = battle(Vec::new(), units);
+    for slot in 0..=u8::from(both) {
+        give_techs(&mut state, slot, UnitKind::Summoner, &techs);
+    }
+    for player in &mut state.players {
+        player.levelled = vec![LevelledStats {
+            kind: UnitKind::Thrall,
+            level: 2,
+            stats: effective_stats_at_level(UnitKind::Thrall, &techs, 2),
+        }];
+    }
+    count_spawns(&mut state);
+    state.spawn_count = [7, 7, 0, 0, 0, 0, 0, 0];
+    // Full HP at the count for the units written at their row's.
+    for index in 0..state.units.len() {
+        let unit = &state.units[index];
+        if unit.alive && unit.is_spawn() && unit.hp == effective_stats(unit.kind, &[]).max_hp {
+            state.units[index].hp = state.stats_of(unit).max_hp;
+        }
+    }
+    state
+}
+
+/// R21.14 and R21.19: spawns created together ([`Spawning`]) leave the
+/// battle, the events and the unit order exactly as creating them one at a
+/// time does: each new one at full HP at its count and raised by those
+/// after it, each older one raised by all, a reviving one by none; with
+/// and without Soul Link, for one owner after another as the Summoners
+/// summon, and for owners in turn, where the new IDs do not rise.
+#[test]
+fn a_batch_leaves_the_battle_as_one_spawn_at_a_time_does() {
+    let thrall = |level: u8, x: i32| NewSpawn {
+        kind: UnitKind::Thrall,
+        level,
+        near: point(x, 700),
+        copied: false,
+    };
+    let sentinel = NewSpawn {
+        kind: UnitKind::Sentinel,
+        level: 1,
+        near: point(5, 5),
+        copied: true,
+    };
+    let summoner_0 = 1;
+    let summoner_1 = SLOT_1 | 1;
+    // Rising IDs: every spawn of player 0, then player 1's.
+    let in_id_order = vec![
+        (summoner_0, thrall(1, 100)),
+        (summoner_0, thrall(1, 110)),
+        (summoner_0, thrall(2, 120)),
+        (summoner_0, sentinel),
+        (summoner_0, thrall(1, 130)),
+        (summoner_1, thrall(1, 500)),
+        (summoner_1, thrall(2, 510)),
+        (summoner_1, sentinel),
+    ];
+    // The owners in turn: the IDs do not rise.
+    let in_turn = vec![
+        (summoner_1, thrall(1, 500)),
+        (summoner_0, thrall(1, 100)),
+        (summoner_1, sentinel),
+        (summoner_0, thrall(2, 120)),
+    ];
+    let one = vec![(summoner_0, thrall(1, 100))];
+    for both in [false, true] {
+        for new in [&in_id_order, &in_turn, &one, &Vec::new()] {
+            let mut one_by_one = crowd(both);
+            let mut frame_a = frame_of(&one_by_one);
+            let mut ids_a = Vec::new();
+            for &(parent, spawn) in new {
+                let parent = of(&one_by_one, parent);
+                ids_a.push(create_spawn(&mut one_by_one, &mut frame_a, &parent, spawn));
+            }
+
+            let mut together = crowd(both);
+            let mut frame_b = frame_of(&together);
+            let mut ids_b = Vec::new();
+            let mut spawning = Spawning::begin(&together);
+            for &(parent, spawn) in new {
+                let parent = of(&together, parent);
+                ids_b.push(spawning.add(&mut together, &mut frame_b, &parent, spawn));
+            }
+            // Until the end the list is as it was.
+            assert_eq!(together.units.len(), 18);
+            spawning.finish(&mut together);
+
+            assert_eq!(ids_a, ids_b);
+            assert!(ids_a.iter().all(Option::is_some));
+            assert_eq!(frame_a.events, frame_b.events);
+            assert_eq!(one_by_one.units, together.units, "both {both}, {new:?}");
+            assert!(one_by_one == together);
+            assert!(together.units.is_sorted_by_key(|unit| unit.id));
+            assert_eq!(together.units.len(), 18 + new.len());
+        }
+    }
+
+    // What the batch must not lose: with Soul Link the old spawns rose, and
+    // the reviving one did not.
+    let before = crowd(true);
+    let mut after = crowd(true);
+    let mut frame = frame_of(&after);
+    let mut spawning = Spawning::begin(&after);
+    for &(parent, spawn) in &in_id_order {
+        let parent = of(&after, parent);
+        spawning.add(&mut after, &mut frame, &parent, spawn);
+    }
+    spawning.finish(&mut after);
+    // Player 0 had five living spawns, the reviving one among them, and
+    // has ten: a Thrall with Hardened Frame, 720 HP, went from 24/20 to
+    // 29/20, the wounded one by the same 180, and the new level 1 Thralls
+    // have 720 x 29/20 = 1,044.
+    assert_eq!((before.spawns[0], after.spawns[0]), (5, 10));
+    assert_eq!(of(&before, THRALL).hp, whole(864));
+    assert_eq!(of(&after, THRALL).hp, whole(1_044));
+    assert_eq!(of(&after, THRALL + 1).hp, whole(77 + 180));
+    assert_eq!(of(&after, THRALL + 5).hp, whole(5));
+    assert_eq!(of(&after, THRALL + 7).hp, whole(1_044));
+    assert_eq!(of(&after, THRALL + 11).hp, whole(1_044));
+    // The Chaff with a spawn ID is no spawn, and a dead Thrall stays dead.
+    assert_eq!(of(&after, THRALL + 6).hp, of(&before, THRALL + 6).hp);
+    assert_eq!(of(&after, THRALL + 3).hp, whole(0));
 }
 
 // ---- Where the rules read them ----

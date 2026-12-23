@@ -640,7 +640,9 @@ fn the_list_holds_the_living_summoners_whose_owners_have_the_tech() {
         let victim = of(&state, FOE);
         let mut frame = frame_of(&state);
         let mut list = Necromancers::of(&state);
-        assert!(!list.gather(&mut state, &mut frame, &victim));
+        let mut copies = Vec::new();
+        list.gather(&mut state, &mut frame, &victim, &mut copies);
+        assert!(copies.is_empty());
         state
             .units
             .iter()
