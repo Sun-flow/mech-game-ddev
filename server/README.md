@@ -15,26 +15,32 @@ The deployed service's address is `https://mech-game-uploads.botmech.workers.dev
 
 ## What it does
 
-It answers one request: `POST /v1/feedback`, with a feedback file of format 2 as the body.
+It answers one request: `POST /v1/feedback`, with a feedback file of format 2 as the body, packed with gzip as the game sends it, or plain.
 
 | Case | Answer |
 | --- | --- |
 | The file is stored and indexed | 201 |
-| The body is not UTF-8 JSON, not a JSON object, its `format` is not 2, or its `game_version` is not a version text such as `0.7.0` | 400 |
-| The body is larger than 8 MiB (8,388,608 bytes) | 413 |
+| The start of the body does not unpack, or the body is not UTF-8 JSON, not a JSON object, its `format` is not 2, or its `game_version` is not a version text such as `0.7.0` | 400 |
+| The body is larger than 8 MiB (8,388,608 bytes) as sent | 413 |
 | More than 5 requests in 60 seconds came from one address | 429 |
 | The storage or the index failed | 500 |
 | Any other method or path | 404 |
 
 Every answer has an empty body.
+
+A packed file can unpack to far more than 8 MiB, and the free plan gives a request 10 ms of processor time.
+So the program unpacks only the start of it, at most 64 KiB, up to the key `files`, and checks and indexes that.
+A file that is damaged further in is stored like any other; `fetch.py` says so when it is fetched.
+
 The path `/v1/match` is kept for a later stage (R18.18) and is answered 404 until then.
 Nothing can be read through the service: it has no request that returns a file, a list or a count.
 
 ## What it keeps, and what it does not
 
 It keeps each file exactly as it was sent, as one object named `feedback/YYYY/MM/DD/ID.json`.
+A packed file has that name too: it is known by its first two bytes, `1F 8B`, and its content type in the bucket is `application/gzip`.
 The date is the UTC date it arrived, and ID is 16 random hexadecimal digits.
-It keeps one index row for each file: the time it arrived, the ID, `game_version`, `form`, `kind`, `screen`, the six ratings and the size in bytes.
+It keeps one index row for each file: the time it arrived, the ID, `game_version`, `form`, `kind`, `screen`, the six ratings and the size in bytes, as sent.
 Those index values are copied from the file; one that is not a short text, or not a whole number from 1 to 5 for a rating, is left empty.
 
 It does not keep the sender's network address.
@@ -49,7 +55,7 @@ What a feedback file itself may contain is set by `SPECS.md` section 13.10.
 The limit is 5 requests in 60 seconds for one address, enforced by the host's rate limiting binding (`[[ratelimits]]` in `wrangler.toml`).
 That is what `SPECS.md` R18.17 (section 13.10) says today.
 Section 18.9 first asked for 30 requests an hour, but the binding offers periods of 10 or 60 seconds only.
-Whether 5 in 60 seconds stays is open question `P60.1` for treemom; until she answers, it is what runs.
+treemom kept 5 in 60 seconds on 2026-12-23 (P60.1).
 The binding counts in each of the host's locations on its own and is not exact, so it slows a flood and is not a hard cap.
 
 ## Deploying it from a fresh Cloudflare account
@@ -116,7 +122,7 @@ The first line of the answer is `HTTP/2 201`.
 The same command with `"format":1` answers 400, and `curl -i https://mech-game-uploads.SUBDOMAIN.workers.dev/` answers 404.
 The test file is stored like any other: `fetch.py` lists it with version `0.0.0`.
 
-Then send one valid file of nearly 8 MiB, the largest the game sends.
+Then send one valid plain file of nearly 8 MiB, which costs the service more than any packed file the game sends.
 The Worker decodes and parses the whole body, which for a file of 5 to 8 MiB took about 7 to 12 ms of processor time in Node on a developer's machine, and the free plan limits a request's processor time.
 Make the file in a folder outside the repository and post it:
 
@@ -127,7 +133,7 @@ curl -i -X POST -H "Content-Type: application/json" --data-binary @../big.json h
 
 The file is 8,380,053 bytes, just under the limit, and the first line of the answer is `HTTP/2 201`.
 If the answer is another status, or the connection breaks off, the Worker ran out of processor time.
-treemom then chooses between the paid Workers plan and a lower upload limit (open question `P60.8`); until she does, the limit stays 8 MiB.
+treemom then chooses between the paid Workers plan and a lower upload limit; on 2026-12-23 she kept the free plan and 8 MiB (P60.8).
 Delete `../big.json` afterwards.
 
 ### Measured at the deployment of 2026-12-22
@@ -144,7 +150,7 @@ On the free plan, with Wrangler 4.176.2, against `https://mech-game-uploads.botm
 | Quick posts in a row from one address | 27 accepted, the 28th answered 429 |
 | `fetch.py` on Windows | listed and downloaded every stored file |
 
-The rate limit let 27 posts through, not 5, because the binding counts in each location on its own and is not exact ("The rate limit" above; open question `P60.1`).
+The rate limit let 27 posts through, not 5, because the binding counts in each location on its own and is not exact ("The rate limit" above; P60.1).
 
 These checks use `curl`, so they do not check how the game verifies the service's certificate.
 The repository's tests post over plain HTTP to the test's own machine, so the first real Send from a release build is the check of the certificate path, and nothing else is.
@@ -182,7 +188,8 @@ From the repository's root:
 python3 server/fetch.py --since 2026-12-01 --out ../mech-game-uploads
 ```
 
-It prints one line for each file received on or after that UTC date, then writes each file to the folder as `ID.json`.
+It prints one line for each file received on or after that UTC date, then writes each file to the folder as `ID.json`, unpacked.
+It refuses, with a line that names the row, a file that does not unpack or unpacks to more than 256 MiB.
 A file that is already in the folder is not fetched again, so the same command can be run every day.
 The folder is outside the repository, here beside it, because a tester's file is never committed: keep it that way.
 Read a file with the harness:
@@ -192,7 +199,7 @@ cargo run -p harness -- feedback ../mech-game-uploads/ID.json ../mech-game-uploa
 ```
 
 If an upload was answered 500 because the index failed, its object is in the bucket without an index row and `fetch.py` does not list it.
-Such an object can be seen and downloaded in the Cloudflare dashboard, under the bucket `mech-game-uploads`.
+Such an object can be seen and downloaded in the Cloudflare dashboard, under the bucket `mech-game-uploads`; a packed one is opened with `gzip -dc FILE`.
 
 ## Tests
 

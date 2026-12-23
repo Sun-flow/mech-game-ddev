@@ -15,13 +15,18 @@ use std::sync::{Arc, PoisonError, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::SystemTime;
 
+use chrono::Local;
+use protocol::match_file::encode_match_file;
 use protocol::report::report_file_name;
-use protocol::{EventContext, EventKind, EventLevel, GameEvent, MatchId, MismatchReport};
+use protocol::{
+    EventContext, EventKind, EventLevel, GameEvent, MatchFile, MatchId, MismatchReport,
+};
 use serde_json::Value;
 
 use crate::folders::DataFolders;
 
 use crate::json::{event_to_json, report_to_json};
+use crate::matches;
 /// The target this crate's own diagnostics lines are written with.
 pub(crate) use diagnostics::OWN_TARGET;
 
@@ -124,7 +129,7 @@ impl GameLog {
         let (instance, instance_lock) = lock_instance(&folders.logs, &config.instance)?;
         let now = SystemTime::now();
         files::delete_old_log_files(&folders.logs, clock::days_since_epoch(now));
-        files::keep_newest_match_files(&folders.matches, None);
+        matches::keep_newest_match_files(&folders.matches, None);
 
         let levels = Arc::new(RwLock::new(config.levels));
         let writer = Writer::open(&folders, &instance, Arc::clone(&levels), now)?;
@@ -186,20 +191,26 @@ impl GameLog {
     }
 
     /// Writes the match file of a match: the whole file again, to a
-    /// temporary file that then replaces it. `bytes` is the file as
-    /// `protocol::match_file::encode_match_file` gives it. The file's name is
-    /// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`: the UTC start time of the match,
-    /// which is when this log was handed that match's `match_started` event,
-    /// and the first 8 hexadecimal digits of the match ID. A
-    /// `match_file_saved` event follows each write.
-    pub fn save_match_file(&self, match_id: MatchId, bytes: Vec<u8>) {
-        self.send(Job::SaveMatch { match_id, bytes });
+    /// temporary file that then replaces it. Its name says who played, the
+    /// mode and the local date (section 13.3), and its field `started` is
+    /// filled in: the match started when this log was handed its
+    /// `match_started` event. A `match_file_saved` event follows each write.
+    pub fn save_match_file(&self, file: MatchFile) {
+        self.send(Job::SaveMatch {
+            file: Box::new(file),
+        });
     }
 
-    /// "Save match file": moves the file of a match to `matches/kept/`. A
-    /// `match_file_saved` event follows.
-    pub fn keep_match_file(&self, match_id: MatchId) {
-        self.send(Job::KeepMatch { match_id });
+    /// "Save match file": moves the file of a match to `matches/kept/` and
+    /// gives its name, once it is there; a `match_file_saved` event follows.
+    /// A file already kept gives its name again; `None` when there is no
+    /// file or it could not be moved. The name holds display names: it is
+    /// for the player's own screen, never for a log (HR7).
+    pub fn keep_match_file(&self, match_id: MatchId) -> Option<String> {
+        let (done, wait) = mpsc::channel();
+        self.send(Job::KeepMatch { match_id, done });
+        // An error means the writer has stopped: nothing was kept.
+        wait.recv().ok().flatten()
     }
 
     /// Writes a mismatch report as
@@ -382,11 +393,12 @@ enum Job {
         line: String,
     },
     SaveMatch {
-        match_id: MatchId,
-        bytes: Vec<u8>,
+        file: Box<MatchFile>,
     },
+    /// Answers on `done` with the name of the file in `matches/kept/`.
     KeepMatch {
         match_id: MatchId,
+        done: Sender<Option<String>>,
     },
     SaveReport {
         report: MismatchReport,
@@ -400,10 +412,24 @@ enum Job {
 
 /// The match file of one match.
 struct MatchRecord {
-    /// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`.
-    name: String,
+    /// When the match started.
+    start: SystemTime,
+    /// The file's name, chosen at its first write. It holds display names:
+    /// no line of a log may carry it.
+    name: Option<String>,
     /// Whether it has been moved to `matches/kept/`.
     kept: bool,
+}
+
+impl MatchRecord {
+    /// A match that started at `start`, with no file yet.
+    fn new(start: SystemTime) -> MatchRecord {
+        MatchRecord {
+            start,
+            name: None,
+            kept: false,
+        }
+    }
 }
 
 /// The writer thread's state: the two dated files and the names of the
@@ -463,8 +489,10 @@ impl Writer {
                 self.write_event(time, &event);
             }
             Job::Diag { time, line } => self.write_diag(time, &line),
-            Job::SaveMatch { match_id, bytes } => self.save_match_file(match_id, &bytes),
-            Job::KeepMatch { match_id } => self.keep_match_file(match_id),
+            Job::SaveMatch { file } => self.save_match_file(*file),
+            Job::KeepMatch { match_id, done } => {
+                let _ = done.send(self.keep_match_file(match_id));
+            }
             Job::SaveReport { report } => self.save_report(&report),
             Job::Flush { done } => {
                 self.flush_files();
@@ -480,8 +508,8 @@ impl Writer {
         self.diag.flush();
     }
 
-    /// A match's file is named by the time its `match_started` event was
-    /// handed to the log. Each such event begins a file of its own, also
+    /// A match started when its `match_started` event was handed to the
+    /// log. Each such event begins a file of its own, also
     /// for a match ID this log has met: every run of the tutorial has the
     /// same one (SPECS.md section 10.17), and a later run is not written
     /// over an earlier one's file, kept or not.
@@ -489,21 +517,8 @@ impl Writer {
         if let (EventKind::MatchStarted { .. }, Some(match_id)) =
             (&event.kind, event.context.match_id)
         {
-            let record = MatchRecord {
-                name: names::match_file_name(time, &match_id),
-                kept: false,
-            };
-            self.matches.insert(match_id, record);
+            self.matches.insert(match_id, MatchRecord::new(time));
         }
-    }
-
-    /// The record of a match's file; a match this log has not met yet gets
-    /// one whose name carries the start time `start`.
-    fn match_record(&mut self, match_id: MatchId, start: SystemTime) -> &mut MatchRecord {
-        self.matches.entry(match_id).or_insert_with(|| MatchRecord {
-            name: names::match_file_name(start, &match_id),
-            kept: false,
-        })
     }
 
     fn write_event(&mut self, time: SystemTime, event: &GameEvent) {
@@ -527,57 +542,93 @@ impl Writer {
         }
     }
 
-    /// Writes `match_file_saved` for a match file.
-    fn write_match_file_saved(&mut self, match_id: MatchId, file: String) {
+    /// Writes `match_file_saved` for a match file, which the event names by
+    /// its match only: the file's name holds display names (HR7).
+    fn write_match_file_saved(&mut self, match_id: MatchId, kept: bool) {
         let event = GameEvent {
             context: EventContext {
                 match_id: Some(match_id),
                 ..EventContext::default()
             },
-            kind: EventKind::MatchFileSaved { file },
+            kind: EventKind::MatchFileSaved { kept },
         };
         self.write_event(SystemTime::now(), &event);
     }
 
-    fn save_match_file(&mut self, match_id: MatchId, bytes: &[u8]) {
-        let record = self.match_record(match_id, SystemTime::now());
-        let name = record.name.clone();
-        let folder = if record.kept {
+    /// A match this log has not met yet starts now.
+    fn save_match_file(&mut self, mut file: MatchFile) {
+        let match_id = file.match_id;
+        let record = self
+            .matches
+            .entry(match_id)
+            .or_insert_with(|| MatchRecord::new(SystemTime::now()));
+        file.started = clock::millis_since_epoch(record.start);
+        if record.name.is_none() {
+            let mut folders = matches::saved_folders(&self.folders.kept);
+            folders.push(self.folders.matches.clone());
+            record.name = matches::free_name(&file, file.started, &Local, |name| {
+                folders.iter().any(|folder| folder.join(name).exists())
+            });
+        }
+        let (name, kept) = (record.name.clone(), record.kept);
+        let folder = if kept {
             &self.folders.kept
         } else {
             &self.folders.matches
         };
-        match files::write_replacing(&folder.join(&name), bytes) {
-            Ok(()) => {
-                self.write_match_file_saved(match_id, name.clone());
-                files::keep_newest_match_files(&self.folders.matches, Some(&name));
+        let written = name.filter(|name| {
+            files::write_replacing(&folder.join(name), &encode_match_file(&file)).is_ok()
+        });
+        match written {
+            Some(name) => {
+                self.write_match_file_saved(match_id, kept);
+                matches::keep_newest_match_files(&self.folders.matches, Some(&name));
             }
-            Err(_) => self.note_problem("a match file could not be written"),
+            None => self.note_problem("a match file could not be written"),
         }
     }
 
-    fn keep_match_file(&mut self, match_id: MatchId) {
-        let Some(record) = self.matches.get_mut(&match_id) else {
+    /// Gives the name of the file in `matches/kept/`.
+    fn keep_match_file(&mut self, match_id: MatchId) -> Option<String> {
+        let folders = &self.folders;
+        let record = self.matches.get_mut(&match_id);
+        let Some((record, name)) = record.and_then(|record| {
+            let name = record.name.clone()?;
+            Some((record, name))
+        }) else {
             self.note_problem("a match file to keep was never written");
-            return;
+            return None;
         };
         if record.kept {
-            return;
+            return Some(name);
         }
-        let name = record.name.clone();
-        let moved = fs::create_dir_all(&self.folders.kept).and_then(|()| {
-            fs::rename(
-                self.folders.matches.join(&name),
-                self.folders.kept.join(&name),
-            )
+        let from = folders.matches.join(&name);
+        // The name was free in every folder when the match began to be
+        // written; should a file of that name have come to `matches/kept/`
+        // since, it is not written over.
+        let saved = matches::saved_folders(&folders.kept);
+        let free = if folders.kept.join(&name).exists() {
+            matches::read(&from).and_then(|file| {
+                matches::free_name(&file, file.started, &Local, |name| {
+                    saved.iter().any(|folder| folder.join(name).exists())
+                })
+            })
+        } else {
+            Some(name)
+        };
+        let moved = free.filter(|name| {
+            fs::create_dir_all(&folders.kept)
+                .and_then(|()| fs::rename(&from, folders.kept.join(name)))
+                .is_ok()
         });
-        match moved {
-            Ok(()) => {
-                record.kept = true;
-                self.write_match_file_saved(match_id, name);
-            }
-            Err(_) => self.note_problem("a match file could not be moved to kept"),
+        if moved.is_some() {
+            record.kept = true;
+            record.name.clone_from(&moved);
+            self.write_match_file_saved(match_id, true);
+        } else {
+            self.note_problem("a match file could not be moved to kept");
         }
+        moved
     }
 
     fn save_report(&mut self, report: &MismatchReport) {
@@ -713,7 +764,11 @@ pub(crate) mod clock {
 
     /// The UTC date and time of a moment.
     pub(crate) fn utc(time: SystemTime) -> UtcTime {
-        let millis = millis_since_epoch(time);
+        utc_of(millis_since_epoch(time))
+    }
+
+    /// The UTC date and time of a number of milliseconds since 1970.
+    fn utc_of(millis: u64) -> UtcTime {
         let days = i64::try_from(millis / MILLIS_PER_DAY).unwrap_or(i64::MAX);
         let millis_of_day = millis % MILLIS_PER_DAY;
         let (year, month, day) = civil_from_days(days);
@@ -736,7 +791,12 @@ pub(crate) mod clock {
 
     /// `YYYYMMDD-HHMMSS` in UTC.
     pub(crate) fn compact_date_time(time: SystemTime) -> String {
-        let utc = utc(time);
+        compact_date_time_of(millis_since_epoch(time))
+    }
+
+    /// `YYYYMMDD-HHMMSS` in UTC of a number of milliseconds since 1970.
+    pub(crate) fn compact_date_time_of(millis: u64) -> String {
+        let utc = utc_of(millis);
         format!(
             "{:04}{:02}{:02}-{:02}{:02}{:02}",
             utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second
@@ -766,9 +826,6 @@ pub(crate) mod clock {
 /// The names of instances and files.
 pub(crate) mod names {
     use std::io;
-    use std::time::SystemTime;
-
-    use protocol::MatchId;
 
     use super::clock;
 
@@ -866,24 +923,13 @@ pub(crate) mod names {
         EVENTS.day_of(name).or_else(|| DIAG.day_of(name))
     }
 
-    /// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`: the UTC start time and the first
-    /// 8 hexadecimal digits of the match ID.
-    pub(crate) fn match_file_name(start: SystemTime, match_id: &MatchId) -> String {
-        format!(
-            "match-{}-{}.mgm",
-            clock::compact_date_time(start),
-            match_id.short_hex()
-        )
-    }
-
-    /// A match file's name taken apart (SPECS.md section 13.3, Q390). This
-    /// is the one rule for which names are a match file's: `match-`, the 8
-    /// digits of a date, `-`, the 6 digits of a time of day, `-`, 8
-    /// hexadecimal digits in either letter case, and `.mgm`. The clean-up
-    /// of `matches/`, the Replays screen, the feedback form's offer and
-    /// "Save match file" all read a name through it.
+    /// A match file's name of the older form, taken apart (SPECS.md section
+    /// 13.3, Q390): `match-`, the 8 digits of a date, `-`, the 6 digits of a
+    /// time of day, `-`, 8 hexadecimal digits in either letter case, and
+    /// `.mgm`. Builds up to 0.6.1 named match files so, and a match file
+    /// inside a feedback file still is (section 13.10).
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-    pub struct MatchFileName<'a> {
+    pub(crate) struct MatchFileName<'a> {
         date: &'a str,
         time: &'a str,
         id: &'a str,
@@ -891,7 +937,7 @@ pub(crate) mod names {
 
     impl<'a> MatchFileName<'a> {
         /// The parts of `name`; `None` for a name of any other form.
-        pub fn parse(name: &'a str) -> Option<MatchFileName<'a>> {
+        pub(crate) fn parse(name: &'a str) -> Option<MatchFileName<'a>> {
             let stem = name.strip_prefix("match-")?.strip_suffix(".mgm")?;
             let mut parts = stem.split('-');
             let (date, time, id) = (parts.next()?, parts.next()?, parts.next()?);
@@ -907,7 +953,7 @@ pub(crate) mod names {
 
         /// The UTC start time the name gives: year, month, day, hour,
         /// minute and second, a real date and time of day.
-        pub fn start(&self) -> [u32; 6] {
+        pub(crate) fn start(&self) -> [u32; 6] {
             let number = |text: &str, from: usize, to: usize| {
                 text.get(from..to)
                     .and_then(|digits| digits.parse().ok())
@@ -924,31 +970,18 @@ pub(crate) mod names {
             ]
         }
 
-        /// The `YYYYMMDD` of the name.
-        pub(crate) fn date(&self) -> &'a str {
-            self.date
+        /// The start time the name gives, in milliseconds since 1970.
+        pub(crate) fn start_ms(&self) -> Option<u64> {
+            let day = u64::try_from(clock::parse_compact_date(self.date)?).ok()?;
+            let [_, _, _, hour, minute, second] = self.start().map(u64::from);
+            let seconds = hour * 3_600 + minute * 60 + second;
+            Some((day * 86_400 + seconds) * 1_000)
         }
 
         /// The 8 digits of the match ID, as the name has them.
-        pub fn short_id(&self) -> &'a str {
+        pub(crate) fn short_id(&self) -> &'a str {
             self.id
         }
-
-        /// Whether the name's 8 digits are `digits`, the first 8
-        /// hexadecimal digits of a match ID, in either letter case.
-        pub fn has_short_id(&self, digits: &str) -> bool {
-            self.id.eq_ignore_ascii_case(digits)
-        }
-
-        /// Whether the name is one of the match `match_id`.
-        pub fn is_of(&self, match_id: &MatchId) -> bool {
-            self.has_short_id(&match_id.short_hex())
-        }
-    }
-
-    /// Whether a name has the form of a match file's name.
-    pub(crate) fn is_match_file_name(name: &str) -> bool {
-        MatchFileName::parse(name).is_some()
     }
 }
 
@@ -963,8 +996,6 @@ pub(crate) mod files {
 
     /// Log files are kept while their date is at most this many days old.
     pub(crate) const LOG_FILE_DAYS: i64 = 14;
-    /// The number of match files kept in `matches/`.
-    pub(crate) const MATCH_FILES_KEPT: usize = 20;
 
     /// A file named by the UTC date, which starts a new file at each UTC
     /// midnight: `PREFIX-YYYYMMDD-INSTANCE.EXTENSION`, appended to.
@@ -1073,14 +1104,6 @@ pub(crate) mod files {
         {
             let _ = fs::remove_file(folder.join(name));
         }
-    }
-
-    /// Deletes all but the 20 newest match files in `matches/`, newest by the
-    /// start time in their name. `written` is never deleted: it is the file
-    /// just written. Other files, and `matches/kept/`, are left alone.
-    pub(crate) fn keep_newest_match_files(matches: &Path, written: Option<&str>) {
-        let by_name = |name: &str| names::is_match_file_name(name).then_some(());
-        keep_newest(matches, MATCH_FILES_KEPT, written, by_name);
     }
 
     /// Writes a whole file to a temporary file beside it, which then
@@ -1441,14 +1464,29 @@ mod tests {
         }
     }
 
+    /// Section 13.3 (Q390): the older form of a match file's name, with the
+    /// 8 digits of the match ID in either letter case.
     #[test]
-    fn match_file_names_carry_the_start_time_and_eight_digits() {
-        let mut id = [0x77; 16];
-        id[..4].copy_from_slice(&[0xab, 0xcd, 0x01, 0x23]);
-        let start = at_millis(DECEMBER_10_2026 * 1_000 + 45_296_789);
-        let name = names::match_file_name(start, &MatchId(id));
-        assert_eq!(name, "match-20261210-123456-abcd0123.mgm");
-        assert!(names::is_match_file_name(&name));
+    fn section_13_3_the_older_form_of_a_match_file_name() {
+        for name in [
+            "match-20261210-123456-abcd0123.mgm",
+            "match-20261210-123456-ABCD0123.mgm",
+            "match-20261210-123456-aBcD0123.mgm",
+        ] {
+            let parsed = names::MatchFileName::parse(name).expect(name);
+            assert_eq!(parsed.start(), [2026, 12, 10, 12, 34, 56], "{name}");
+            assert_eq!(
+                parsed.start_ms(),
+                Some((DECEMBER_10_2026 + 45_296) * 1_000),
+                "{name}"
+            );
+            assert!(parsed.short_id().eq_ignore_ascii_case("abcd0123"));
+        }
+        let last = names::MatchFileName::parse("match-20240229-235959-00000000.mgm");
+        assert_eq!(
+            last.map(|name| name.start()),
+            Some([2024, 2, 29, 23, 59, 59])
+        );
         for other in [
             "match-20261210-123456-abcd0123.mgm.tmp",
             "match-20261210-123456-abcd012.mgm",
@@ -1468,34 +1506,8 @@ mod tests {
             "../match-20261210-123456-abcd0123.mgm",
             "notes.mgm",
         ] {
-            assert!(!names::is_match_file_name(other), "{other}");
+            assert_eq!(names::MatchFileName::parse(other), None, "{other}");
         }
-    }
-
-    /// Section 13.3 (Q390): one rule for a match file's name, with the 8
-    /// digits of the match ID in either letter case.
-    #[test]
-    fn section_13_3_a_match_file_name_is_read_in_either_letter_case() {
-        let mut id = [0x77; 16];
-        id[..4].copy_from_slice(&[0xab, 0xcd, 0x01, 0x23]);
-        let id = MatchId(id);
-        for name in [
-            "match-20261210-123456-abcd0123.mgm",
-            "match-20261210-123456-ABCD0123.mgm",
-            "match-20261210-123456-aBcD0123.mgm",
-        ] {
-            let parsed = names::MatchFileName::parse(name).expect(name);
-            assert_eq!(parsed.start(), [2026, 12, 10, 12, 34, 56], "{name}");
-            assert!(parsed.is_of(&id), "{name}");
-            assert!(parsed.has_short_id("ABCD0123"), "{name}");
-            assert!(!parsed.has_short_id("abcd0124"), "{name}");
-            assert!(!parsed.is_of(&MatchId([0x77; 16])), "{name}");
-        }
-        let last = names::MatchFileName::parse("match-20240229-235959-00000000.mgm");
-        assert_eq!(
-            last.map(|name| name.start()),
-            Some([2024, 2, 29, 23, 59, 59])
-        );
     }
 
     #[test]
@@ -1589,7 +1601,7 @@ mod tests {
         fs::write(folder.join("other.txt"), b"").unwrap();
         // The file just written is the oldest by name: it stays, and one
         // more of the others goes instead.
-        files::keep_newest_match_files(&folder, Some("match-20200101-000000-00000000.mgm"));
+        matches::keep_newest_match_files(&folder, Some("match-20200101-000000-00000000.mgm"));
         let names = sorted_names(&folder);
         assert_eq!(names.len(), 21);
         assert!(names.contains(&"match-20200101-000000-00000000.mgm".to_string()));

@@ -23,6 +23,7 @@ use sim::UnitKind;
 
 use crate::folders::DataFolders;
 use crate::log::{OWN_TARGET, clock, files, names};
+use crate::matches::{self, Found};
 
 /// The number of feedback files kept in `feedback/`, checked after each
 /// save.
@@ -35,9 +36,12 @@ pub const LOG_TAIL_BYTES: usize = 4 * 1024 * 1024;
 /// that holds network addresses (section 13.2).
 pub(crate) const NETWORK_DIAGNOSTICS_MESSAGE: &str = "network_diagnostics on";
 
+/// The milliseconds of a day.
+const DAY_MS: u64 = 24 * 60 * 60 * 1_000;
+
 /// How long a match file found from the main menu is offered: its start
 /// time must be less than 24 hours old, in milliseconds.
-pub(crate) const RECENT_MATCH_MS: u64 = 24 * 60 * 60 * 1_000;
+pub(crate) const RECENT_MATCH_MS: u64 = DAY_MS;
 
 /// Which match the files are offered for (section 10.14, "Which files are
 /// offered").
@@ -46,7 +50,7 @@ pub enum OfferScope {
     /// The match the form was opened in, or the one being replayed. `file`
     /// is the replayed file; for a match being played it is `None` and the
     /// file is looked for in `matches/` and `matches/kept/` by the match
-    /// ID's first 8 digits.
+    /// ID the files hold.
     Match {
         /// The match.
         match_id: MatchId,
@@ -190,14 +194,18 @@ pub fn offer(folders: &DataFolders, instance: &str, scope: &OfferScope, now: Sys
     let first_day = match scope {
         OfferScope::Match { match_id, file } => {
             let digits = match_id.short_hex();
-            let path = file.clone().or_else(|| find_match_file(folders, &digits));
-            let start = offer_match(&mut offered, folders, path, &digits);
+            let found = match file {
+                Some(path) => Found::at(path.clone()),
+                None => newest(match_files(folders).filter(|found| found.is_of(&digits))),
+            };
+            let start = offer_match(&mut offered, folders, found, &digits);
             offered.match_id = Some(*match_id);
             start.unwrap_or(today)
         }
         OfferScope::Recent => match newest_recent_match(folders, now) {
-            Some((path, digits)) => {
-                offer_match(&mut offered, folders, Some(path), &digits).unwrap_or(today)
+            Some(found) => {
+                let digits = found.short_id.clone().unwrap_or_default();
+                offer_match(&mut offered, folders, Some(found), &digits).unwrap_or(today)
             }
             None => today - 1,
         },
@@ -212,17 +220,16 @@ pub fn offer(folders: &DataFolders, instance: &str, scope: &OfferScope, now: Sys
 
 /// Adds a match to the offer: its file, if it has one, with the match ID
 /// and the last round the file records, then its mismatch reports, found by
-/// the 8 digits of their names. Gives the UTC day the file's name says the
-/// match started on.
+/// the 8 digits of their names. Gives the UTC day the match started on.
 fn offer_match(
     offered: &mut Offer,
     folders: &DataFolders,
-    path: Option<PathBuf>,
+    found: Option<Found>,
     digits: &str,
 ) -> Option<i64> {
     let mut start = None;
-    if let Some(path) = path {
-        start = start_day_of(&path);
+    if let Some(Found { path, start_ms, .. }) = found {
+        start = i64::try_from(start_ms / DAY_MS).ok();
         let recorded = read_match(&path);
         offered.match_id = recorded.map(|(match_id, _)| match_id);
         offered.last_round = recorded.and_then(|(_, round)| round);
@@ -274,46 +281,17 @@ fn file_name_of(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// The match files in `matches/` and `matches/kept/`, with their folders.
-fn match_files(folders: &DataFolders) -> Vec<(String, PathBuf)> {
-    [&folders.matches, &folders.kept]
-        .into_iter()
-        .flat_map(|folder| {
-            files::entry_names(folder)
-                .into_iter()
-                .filter(|name| names::is_match_file_name(name))
-                .map(move |name| {
-                    let path = folder.join(&name);
-                    (name, path)
-                })
-        })
-        .collect()
+/// The match files in `matches/`, `matches/kept/` and the player's folders in
+/// it.
+fn match_files(folders: &DataFolders) -> impl Iterator<Item = Found> {
+    std::iter::once(folders.matches.clone())
+        .chain(matches::saved_folders(&folders.kept))
+        .flat_map(|folder| matches::found_in(&folder))
 }
 
-/// The newest file of a match, by name, in `matches/` or `matches/kept/`.
-fn find_match_file(folders: &DataFolders, digits: &str) -> Option<PathBuf> {
-    match_files(folders)
-        .into_iter()
-        .filter(|(name, _)| {
-            names::MatchFileName::parse(name).is_some_and(|parsed| parsed.has_short_id(digits))
-        })
-        .max_by(|a, b| a.0.cmp(&b.0))
-        .map(|(_, path)| path)
-}
-
-/// The start time in a match file's name, in milliseconds since 1970.
-fn start_millis_of(name: &str) -> Option<u64> {
-    let parsed = names::MatchFileName::parse(name)?;
-    let day = u64::try_from(clock::parse_compact_date(parsed.date())?).ok()?;
-    let [_, _, _, hour, minute, second] = parsed.start().map(u64::from);
-    let seconds = hour * 3_600 + minute * 60 + second;
-    Some((day * 86_400 + seconds) * 1_000)
-}
-
-/// The UTC day a match file's name says the match started on.
-fn start_day_of(path: &Path) -> Option<i64> {
-    let millis = start_millis_of(&file_name_of(path))?;
-    i64::try_from(millis / 86_400_000).ok()
+/// The newest of some match files, by start time and then by name.
+fn newest(found: impl Iterator<Item = Found>) -> Option<Found> {
+    found.max_by(|a, b| a.order().cmp(&b.order()))
 }
 
 /// The day of a time in the format of section 13.2,
@@ -339,27 +317,20 @@ pub(crate) fn is_log_time(text: &str) -> bool {
         })
 }
 
-/// From the main menu: the newest match file whose start time, read from
-/// its name, is less than 24 hours old, and the 8 digits in its name.
-fn newest_recent_match(folders: &DataFolders, now: SystemTime) -> Option<(PathBuf, String)> {
+/// From the main menu: the newest match file whose start time is less than
+/// 24 hours old.
+fn newest_recent_match(folders: &DataFolders, now: SystemTime) -> Option<Found> {
     let now_ms = clock::millis_since_epoch(now);
-    match_files(folders)
-        .into_iter()
-        .filter(|(name, _)| {
-            start_millis_of(name)
-                .is_some_and(|start| now_ms.saturating_sub(start) < RECENT_MATCH_MS)
-        })
-        .max_by(|a, b| a.0.cmp(&b.0))
-        .and_then(|(name, path)| {
-            let digits = names::MatchFileName::parse(&name)?.short_id().to_string();
-            Some((path, digits))
-        })
+    newest(
+        match_files(folders)
+            .filter(|found| now_ms.saturating_sub(found.start_ms) < RECENT_MATCH_MS),
+    )
 }
 
 /// The match ID of a match file and the last round it records, if it
 /// records one; `None` when the file cannot be read.
 fn read_match(path: &Path) -> Option<(MatchId, Option<u32>)> {
-    let file = decode_match_file(&fs::read(path).ok()?).ok()?;
+    let file = matches::read(path)?;
     Some((file.match_id, file.rounds.last().map(|round| round.round)))
 }
 
@@ -443,7 +414,7 @@ pub fn log_tail(bytes: &[u8]) -> (&[u8], bool) {
 /// hold: an event log, a diagnostics log, a match file or a mismatch report.
 pub fn is_attachable_name(name: &str) -> bool {
     names::log_file_day(name).is_some()
-        || names::is_match_file_name(name)
+        || names::MatchFileName::parse(name).is_some()
         || report_parts(name).is_some()
 }
 
@@ -501,7 +472,8 @@ pub fn clean_text(text: &str) -> String {
 /// ratings, `enjoyed` and `frustrated` only for the experience form,
 /// `too_strong` and `too_weak` only for the balance form), and the chosen
 /// files read now. A file that cannot be read is left out, with a warn line
-/// naming its file name only.
+/// naming its file name only, or a match file as "a match file", because
+/// its name holds display names (HR7).
 pub fn build_feedback(request: &FeedbackRequest, created: SystemTime) -> FeedbackFile {
     let (file, unreadable) = build_feedback_noting(request, created);
     for name in unreadable {
@@ -549,6 +521,9 @@ pub(crate) fn build_feedback_noting(
     for chosen in &request.files {
         match attachment(chosen) {
             Some(file) => attached.push(file),
+            None if chosen.kind == AttachmentType::Match => {
+                unreadable.push("a match file".to_string());
+            }
             None => unreadable.push(file_name_of(&chosen.path)),
         }
     }
@@ -588,12 +563,16 @@ pub(crate) fn build_feedback_noting(
 fn attachment(chosen: &FeedbackSource) -> Option<Attachment> {
     let bytes = fs::read(&chosen.path).ok()?;
     let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    let mut name = file_name_of(&chosen.path);
     let (encoding, content, truncated) = match chosen.kind {
         // Section 13.10: a match file is written with every seat's name
         // emptied (A133). One that does not decode cannot be emptied, so it
-        // is left out like a file that cannot be read.
+        // is left out like a file that cannot be read. The file's own name
+        // holds them too, so it goes in under another (A236).
         AttachmentType::Match => {
             let file = decode_match_file(&bytes).ok()?.without_names();
+            let start_ms = matches::start_ms(&chosen.path, Some(&file)).unwrap_or(0);
+            name = matches::nameless(start_ms, &file.match_id);
             (Encoding::Hex, to_hex(&encode_match_file(&file)), false)
         }
         AttachmentType::Report => (
@@ -611,7 +590,7 @@ fn attachment(chosen: &FeedbackSource) -> Option<Attachment> {
         }
     };
     Some(Attachment {
-        name: file_name_of(&chosen.path),
+        name,
         kind: chosen.kind,
         bytes: size,
         truncated,

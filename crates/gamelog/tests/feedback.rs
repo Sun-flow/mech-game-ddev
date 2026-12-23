@@ -82,6 +82,7 @@ fn match_file(id: MatchId, rounds: &[u32]) -> Vec<u8> {
         out_slot: 255,
         out_reason: OutReason::None,
         out_at_end: Vec::new(),
+        started: 0,
     })
 }
 
@@ -415,36 +416,65 @@ fn section_10_14_the_files_of_a_match() {
     remove_folders(&folders);
 }
 
-/// Sections 10.14 and 13.3 (Q390): a match file whose name has the 8 digits
-/// in capital letters, as a renamed file can, is that match's file to the
-/// feedback form as it is to the Replays screen and the clean-up; a name
-/// that only begins and ends like one is not.
+/// Sections 10.14 and 13.3 (A236): a match's file is found by the match it
+/// holds, whatever its name, and the newest one is told by when the match
+/// started; of a file that cannot be read, the 8 digits of an older name
+/// count, in either letter case.
 #[test]
-fn section_13_3_the_offer_reads_a_match_file_name_in_either_letter_case() {
-    let folders = temp_folders("offer-letter-case");
+fn section_13_3_the_offer_finds_a_match_file_by_what_it_holds() {
+    let folders = temp_folders("offer-by-contents");
     create(&folders);
-    let today = today_days();
+    let now = SystemTime::now();
+    let now_ms = u64::try_from(now.duration_since(UNIX_EPOCH).unwrap().as_millis()).unwrap();
     let scope = OfferScope::Match {
         match_id: match_id(),
         file: None,
     };
-    let loose = format!("match-{}-junk-0a010203.mgm", compact_date(today));
-    fs::write(folders.matches.join(&loose), match_file(match_id(), &[2])).unwrap();
-    let offered = offer(&folders, "main", &scope, SystemTime::now());
-    assert_eq!(names(&offered), Vec::<String>::new());
+    let write = |name: &str, id: MatchId, started: u64| {
+        let mut file = decode_match_file(&match_file(id, &[2])).unwrap();
+        file.started = started;
+        fs::write(folders.matches.join(name), encode_match_file(&file)).unwrap();
+    };
+    let capitals = format!("match-{}-000000-0A010203.mgm", compact_date(today_days()));
+    fs::write(folders.matches.join(&capitals), "not a match file").unwrap();
+    let offered = offer(&folders, "main", &scope, now);
+    assert_eq!(names(&offered), [capitals.as_str()]);
+    fs::remove_file(folders.matches.join(&capitals)).unwrap();
 
-    let capitals = format!("match-{}-000000-0A010203.mgm", compact_date(today));
-    fs::write(
-        folders.matches.join(&capitals),
-        match_file(match_id(), &[2]),
-    )
-    .unwrap();
-    let offered = offer(&folders, "main", &scope, SystemTime::now());
-    assert_eq!(names(&offered), vec![capitals.clone()]);
+    let other = MatchId([0xff; 16]);
+    write("the lost one.mgm", match_id(), now_ms - 3_600_000);
+    write(
+        "Kestrel_duel-vs-ai_2026-12-21_v0.7.0.mgm",
+        other,
+        now_ms - 7_200_000,
+    );
+    let offered = offer(&folders, "main", &scope, now);
+    assert_eq!(names(&offered), ["the lost one.mgm"]);
     assert_eq!(offered.last_round, Some(2));
-    let recent = offer(&folders, "main", &OfferScope::Recent, SystemTime::now());
-    assert_eq!(names(&recent), vec![capitals]);
+    let recent = offer(&folders, "main", &OfferScope::Recent, now);
+    assert_eq!(names(&recent), ["the lost one.mgm"]);
     assert_eq!(recent.match_id, Some(match_id()));
+
+    // In a folder the player made among the saved ones (section 10.16).
+    let own = folders.kept.join("Playtest 3");
+    fs::create_dir_all(&own).unwrap();
+    let (loose, sorted) = ("the lost one.mgm", "the sorted one.mgm");
+    fs::rename(folders.matches.join(loose), own.join(sorted)).unwrap();
+    for scope in [&scope, &OfferScope::Recent] {
+        assert_eq!(names(&offer(&folders, "main", scope, now)), [sorted]);
+    }
+    fs::rename(own.join(sorted), folders.matches.join(loose)).unwrap();
+
+    // A match of two days ago is not recent, though its file was changed
+    // just now.
+    write("the lost one.mgm", match_id(), now_ms - 2 * DAY * 1_000);
+    write(
+        "Kestrel_duel-vs-ai_2026-12-21_v0.7.0.mgm",
+        other,
+        now_ms - 2 * DAY * 1_000,
+    );
+    let recent = offer(&folders, "main", &OfferScope::Recent, now);
+    assert_eq!(names(&recent), Vec::<String>::new());
     remove_folders(&folders);
 }
 
@@ -500,7 +530,7 @@ fn section_10_14_from_the_main_menu_the_newest_match_of_the_last_24_hours() {
     write_logs(&folders, &[today - 2, today - 1, today], "main");
     // 25 hours old: too old.
     fs::write(
-        folders.matches.join("match-20261210-110000-0b000000.mgm"),
+        folders.matches.join("match-20261210-110000-0b0b0b0b.mgm"),
         match_file(MatchId([0x0b; 16]), &[1]),
     )
     .unwrap();
@@ -511,20 +541,20 @@ fn section_10_14_from_the_main_menu_the_newest_match_of_the_last_24_hours() {
 
     // 23 hours old, in `kept/`, and an older one in `matches/`.
     fs::write(
-        folders.kept.join("match-20261210-130000-0c000000.mgm"),
+        folders.kept.join("match-20261210-130000-0c0c0c0c.mgm"),
         match_file(MatchId([0x0c; 16]), &[1, 2, 3]),
     )
     .unwrap();
     fs::write(
-        folders.matches.join("match-20261210-125959-0d000000.mgm"),
+        folders.matches.join("match-20261210-125959-0d0d0d0d.mgm"),
         match_file(MatchId([0x0d; 16]), &[1]),
     )
     .unwrap();
-    fs::write(folders.reports.join("mismatch-0c000000-r3-a0.json"), "{}").unwrap();
+    fs::write(folders.reports.join("mismatch-0c0c0c0c-r3-a0.json"), "{}").unwrap();
     let offered = offer(&folders, "main", &OfferScope::Recent, now);
     let mut expected = vec![
-        "match-20261210-130000-0c000000.mgm".to_string(),
-        "mismatch-0c000000-r3-a0.json".to_string(),
+        "match-20261210-130000-0c0c0c0c.mgm".to_string(),
+        "mismatch-0c0c0c0c-r3-a0.json".to_string(),
     ];
     expected.extend(log_names(&[today - 1, today], "main"));
     assert_eq!(names(&offered), expected);
@@ -714,8 +744,12 @@ fn a133_a_feedback_file_holds_no_display_name() {
             name: format!("Kestrel{slot}"),
         })
         .collect();
+    named.started = seconds_of(2026, 12, 11, 10, 15, 0) * 1_000;
     let named_bytes = encode_match_file(&named);
-    let named_path = folders.matches.join("match-20261211-101500-0a010203.mgm");
+    // The file's own name holds the names too (A236).
+    let named_path = folders
+        .matches
+        .join("Kestrel0-Kestrel1_duel_2026-12-11_v0.7.0.mgm");
     fs::write(&named_path, &named_bytes).unwrap();
     let broken_path = folders.matches.join("match-20261211-111500-0b010203.mgm");
     fs::write(&broken_path, &named_bytes[..named_bytes.len() - 3]).unwrap();
@@ -737,6 +771,8 @@ fn a133_a_feedback_file_holds_no_display_name() {
         "the file that does not decode is left out"
     );
     let attached = &file.files[0];
+    assert_eq!(attached.name, "match-20261211-101500-0a010203.mgm");
+    assert!(is_attachable_name(&attached.name));
     assert_eq!(attached.bytes, u64::try_from(named_bytes.len()).unwrap());
     assert_eq!(
         attached.content,
@@ -949,6 +985,10 @@ fn section_13_2_feedback_saved_is_written_with_the_file() {
                 kind: AttachmentType::Report,
                 path: PathBuf::from("no-such-report.json"),
             },
+            FeedbackSource {
+                kind: AttachmentType::Match,
+                path: PathBuf::from("Kestrel-Halcyon_duel_2026-12-11_v0.7.0.mgm"),
+            },
         ]))
         .unwrap();
     log.flush();
@@ -968,6 +1008,9 @@ fn section_13_2_feedback_saved_is_written_with_the_file() {
     // The unreadable file is named in a warn line, by its file name only.
     let diag = fs::read_to_string(diag_path(&folders, "main")).unwrap();
     assert!(diag.contains("no-such-report.json"), "{diag}");
+    // A match file's name holds display names, so its line has none (A236).
+    assert!(diag.contains("could not be read: a match file"), "{diag}");
+    assert!(!diag.contains("Kestrel"), "{diag}");
     drop(log);
     remove_folders(&folders);
 }

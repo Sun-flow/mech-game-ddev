@@ -10,6 +10,7 @@
 //! | [`folders`] | Where the files live (section 13.1) |
 //! | [`json`] | The JSON form of events and mismatch reports (sections 13.2, 13.4) |
 //! | [`log`] | The running log: events, diagnostics, match files, reports, the clean-close marker |
+//! | [`matches`] | Match files on disk: their names, which files are match files, when a match started (section 13.3) |
 //! | [`feedback`] | The feedback file: which files are offered, building and writing it (sections 10.14 and 13.10) |
 //!
 //! This crate reads the wall clock, for time stamps and file names only
@@ -25,6 +26,7 @@ pub mod feedback;
 pub(crate) mod folders;
 pub(crate) mod json;
 pub(crate) mod log;
+pub mod matches;
 
 pub use folders::DataFolders;
 pub use folders::data_folders;
@@ -37,4 +39,3 @@ pub use log::GameLog;
 pub use log::Levels;
 pub use log::LogConfig;
 pub use log::files::write_replacing;
-pub use log::names::MatchFileName;

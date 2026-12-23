@@ -142,12 +142,40 @@ pub enum ReplaysMessage {
 pub struct ReplayRow {
     /// Its file name, never its path.
     pub name: String,
-    /// Whether it is in `matches/kept/`: the group Saved.
-    pub saved: bool,
+    /// Which part of the list it is in.
+    pub place: ReplayPlace,
     /// The start time in its name, in the computer's local time.
     pub played: Option<LocalTime>,
     /// What the file holds.
     pub summary: ReplaySummary,
+}
+
+/// Where a listed match file is, which is the part of the list it stands in
+/// (section 10.16).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ReplayPlace {
+    /// In `matches/kept/`: the group Saved.
+    Saved,
+    /// In the folder of this name that the player made in `matches/kept/`:
+    /// the group Saved, under the folder's name.
+    SavedFolder(String),
+    /// In `matches/`: the group Recent.
+    Recent,
+}
+
+impl ReplayPlace {
+    /// Whether it is a part of the group Saved.
+    pub fn is_saved(&self) -> bool {
+        *self != ReplayPlace::Recent
+    }
+
+    /// The name of the player's folder, if the file is in one.
+    pub fn folder(&self) -> Option<&str> {
+        match self {
+            ReplayPlace::SavedFolder(name) => Some(name),
+            ReplayPlace::Saved | ReplayPlace::Recent => None,
+        }
+    }
 }
 
 /// A date and time on the computer's clock, to the minute: `game` reads the
@@ -297,7 +325,7 @@ pub enum FeedbackSave<'a> {
         /// Its size on disk.
         bytes: u64,
     },
-    /// Written, but larger than the upload limit, so not uploaded.
+    /// Written, but larger than the upload limit once packed, so not uploaded.
     TooLarge {
         /// The file name only.
         file: &'a str,
@@ -618,8 +646,8 @@ pub enum AppRequest {
     WatchReplay {
         /// Its file name, as listed.
         name: String,
-        /// Whether it is listed under Saved.
-        saved: bool,
+        /// Which part of the list it is in.
+        place: ReplayPlace,
     },
     /// Section 10.16, Save: move a Recent file to `matches/kept/` under the
     /// same name, then read the list again.

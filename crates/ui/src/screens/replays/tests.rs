@@ -41,7 +41,11 @@ fn duel(mode: ReplayMode, a: &str, b: &str, rounds: u32, result: ReplayResult) -
 fn row(name: &str, saved: bool, played: Option<LocalTime>, summary: ReplaySummary) -> ReplayRow {
     ReplayRow {
         name: name.to_string(),
-        saved,
+        place: if saved {
+            ReplayPlace::Saved
+        } else {
+            ReplayPlace::Recent
+        },
         played,
         summary,
     }
@@ -168,7 +172,7 @@ fn section_10_16_opens_on_the_newest_saved_match() {
     assert_eq!(focused_label(&harness).as_deref(), Some(FIRST));
     assert_eq!(
         harness.state().state.state.chosen(),
-        Some(("match-20261213-130500-0a000001.mgm", true))
+        Some(("match-20261213-130500-0a000001.mgm", &ReplayPlace::Saved))
     );
     assert!(harness.get_by_label("Save").accesskit_node().is_disabled());
     assert_eq!(
@@ -215,7 +219,7 @@ fn section_10_16_up_and_down_pass_over_disabled_rows() {
     assert_eq!(focused_label(&harness).as_deref(), Some(FIRST_RECENT));
     assert_eq!(
         harness.state().state.state.chosen(),
-        Some(("match-20261213-143000-0a000004.mgm", false))
+        Some(("match-20261213-143000-0a000004.mgm", &ReplayPlace::Recent))
     );
     assert_eq!(
         stops(&mut harness),
@@ -233,7 +237,7 @@ fn section_10_16_enter_on_a_row_and_watch_watch_it() {
     press(&mut harness, Modifiers::NONE, Key::Enter);
     let watch_first = AppRequest::WatchReplay {
         name: "match-20261213-130500-0a000001.mgm".to_string(),
-        saved: true,
+        place: ReplayPlace::Saved,
     };
     assert_eq!(
         requests(&harness),
@@ -254,7 +258,7 @@ fn section_10_16_a_click_chooses_and_a_double_click_watches() {
     click(&mut harness, SECOND);
     assert_eq!(
         harness.state().state.state.chosen(),
-        Some(("match-20261212-204000-0a000002.mgm", true))
+        Some(("match-20261212-204000-0a000002.mgm", &ReplayPlace::Saved))
     );
     assert_eq!(requests(&harness), [AppRequest::ListReplays]);
     // A fresh harness: a third click soon after would count as a triple.
@@ -270,7 +274,7 @@ fn section_10_16_a_click_chooses_and_a_double_click_watches() {
         requests(&harness).last(),
         Some(&AppRequest::WatchReplay {
             name: "match-20261213-143000-0a000004.mgm".to_string(),
-            saved: false,
+            place: ReplayPlace::Recent,
         })
     );
 }
@@ -304,22 +308,25 @@ fn section_10_16_the_chosen_match_is_found_again_by_its_name() {
         .filter(|index| can_be_chosen(&rows[*index]))
         .collect();
     let mut state = State {
-        chosen: Some(("match-20261213-122200-0a000005.mgm".to_string(), true)),
+        chosen: Some((
+            "match-20261213-122200-0a000005.mgm".to_string(),
+            ReplayPlace::Saved,
+        )),
         ..State::default()
     };
     follow_rows(&mut state, &rows, &choosable);
     assert_eq!(
         state.chosen(),
-        Some(("match-20261213-122200-0a000005.mgm", false))
+        Some(("match-20261213-122200-0a000005.mgm", &ReplayPlace::Recent))
     );
     assert_eq!(state.list.current(), 3);
     let mut moved = rows.clone();
-    moved[4].saved = true;
+    moved[4].place = ReplayPlace::Saved;
     follow_rows(&mut state, &moved, &choosable);
     assert_eq!(state.list.current(), 3);
     // A match no longer listed: the newest row that can be chosen.
     let mut state = State {
-        chosen: Some(("match-gone.mgm".to_string(), false)),
+        chosen: Some(("match-gone.mgm".to_string(), ReplayPlace::Recent)),
         ..State::default()
     };
     follow_rows(&mut state, &rows, &choosable);
@@ -391,4 +398,64 @@ fn section_10_16_the_words_of_the_cells() {
     );
     assert_eq!(text(mode_entry(ReplayMode::FreeForAll)), "Free-for-all");
     assert_eq!(text(mode_entry(ReplayMode::RoundRobin)), "Round robin");
+}
+
+/// Section 10.16 (A246): the rows of the player's folders stand in Saved,
+/// under the folder's name and after the files in no folder; such a row
+/// names its folder, is watched from there and cannot be saved again.
+#[test]
+fn section_10_16_the_players_folders() {
+    let mut rows = mockup_rows();
+    let in_folder = |folder: &str, day: u8| ReplayRow {
+        place: ReplayPlace::SavedFolder(folder.to_string()),
+        ..row(
+            "same name.mgm",
+            true,
+            at(day, 9, 0),
+            duel(ReplayMode::Duel, "Marlin", "Wren", 2, ReplayResult::Draw),
+        )
+    };
+    rows.splice(
+        3..3,
+        [
+            in_folder("Finals", 9),
+            in_folder("Finals", 8),
+            in_folder("Playtest 3", 7),
+        ],
+    );
+    let view = menu_view();
+    let check = fixture_with(rows.clone());
+    check_screen_with(&view, &check, Checks::STANDARD, State::default, show);
+    let mut harness = driven_harness(&view, fixture_with(rows.clone()), show);
+    let top = |label: &str| harness.get_by_label(label).rect().top();
+    let label = |day: u8, folder: &str| {
+        format!("{day} Dec 2026, 09:00, Duel, Marlin vs Wren, 2 rounds, Draw, {folder}")
+    };
+    let last = label(7, "Playtest 3");
+    let tops = [
+        top("Saved"),
+        top(SECOND),
+        top("Finals"),
+        top(&label(9, "Finals")),
+        top(&label(8, "Finals")),
+        top("Playtest 3"),
+        top(&last),
+        top("Recent"),
+    ];
+    assert!(tops.is_sorted(), "{tops:?}");
+    click(&mut harness, &last);
+    assert!(harness.get_by_label("Save").accesskit_node().is_disabled());
+    click(&mut harness, "Watch");
+    assert_eq!(
+        requests(&harness).last(),
+        Some(&AppRequest::WatchReplay {
+            name: "same name.mgm".to_string(),
+            place: ReplayPlace::SavedFolder("Playtest 3".to_string()),
+        })
+    );
+
+    // Only folders: Saved is not empty.
+    let harness = driven_harness(&view, fixture_with(vec![in_folder("Finals", 9)]), show);
+    assert!(shows(&harness, "Finals"));
+    assert!(!shows(&harness, "No saved matches yet."));
 }

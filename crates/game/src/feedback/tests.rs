@@ -447,30 +447,6 @@ fn section_13_10_how_the_file_manager_is_started() {
     );
 }
 
-/// R18.25 (P60.2): "Send on GitHub" on Windows starts `rundll32` with the
-/// two arguments `url.dll,FileProtocolHandler` and the address, never
-/// `explorer`; on Linux `xdg-open` with the address. The address is one
-/// argument, whole, with its query.
-#[test]
-fn r18_25_how_the_issue_page_is_opened() {
-    let address = issue_address(&experience(), NAME);
-    assert!(address.contains("?title=") && address.contains("&body="));
-    assert_eq!(
-        launch_command(&Launch::Browser(address.clone()), true),
-        (
-            "rundll32",
-            vec![
-                OsString::from("url.dll,FileProtocolHandler"),
-                OsString::from(&address)
-            ]
-        )
-    );
-    assert_eq!(
-        launch_command(&Launch::Browser(address.clone()), false),
-        ("xdg-open", vec![OsString::from(&address)])
-    );
-}
-
 /// "Open data folder" (section 13.1): the file manager with the folder as
 /// its one argument.
 #[test]

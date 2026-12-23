@@ -1504,7 +1504,7 @@ texts! {
     );
     /// Uploads the same file again.
     pub(crate) const TRY_AGAIN: TextEntry = entry("feedback.try_again", "Try again");
-    /// The message line for a saved file over the upload limit. FILE is the
+    /// The message line for a saved file too large to send. FILE is the
     /// file name only.
     pub(crate) const TOO_LARGE_TO_SEND: TextEntry = entry(
         "feedback.too_large_to_send",

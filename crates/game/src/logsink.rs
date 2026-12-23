@@ -3,11 +3,10 @@
 //! `gamelog`'s; a game whose log could not start carries on without one.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use gamelog::feedback::{FeedbackRequest, SavedFeedback};
 use gamelog::{DataFolders, Levels};
-use protocol::match_file::encode_match_file;
 use protocol::{EventLevel, GameEvent, MatchFile, MatchId, MismatchReport};
 use settings::LoggingSettings;
 
@@ -18,8 +17,8 @@ mod tests;
 pub trait LogSink: Send + Sync {
     /// Writes one game event.
     fn event(&self, event: GameEvent);
-    /// Writes a match's file again.
-    fn save_match_file(&self, match_id: MatchId, bytes: Vec<u8>);
+    /// Writes a match's file again, under a name the log gives it.
+    fn save_match_file(&self, file: MatchFile);
     /// "Save match file": moves a match's file to `matches/kept/` and gives
     /// the file's name, never its path.
     fn keep_match_file(&self, match_id: MatchId) -> Option<String>;
@@ -55,17 +54,17 @@ pub struct FileLog(gamelog::GameLog);
 
 /// Section 5.4, step 2: hands the game events and the match files of one
 /// update to the log: the events first, in order, then the files. A match's
-/// `match_started` therefore reaches the log before its first file, which
-/// the log names by the time it was handed that event (section 13.3).
+/// `match_started` therefore reaches the log before its first file, whose
+/// start time is when the log was handed that event (section 13.3).
 ///
 /// The `match_file_saved` event of section 13.2 is written by the log
-/// itself after each write, with the name it gave the file.
+/// itself after each write.
 pub fn hand_to_log(log: &dyn LogSink, game_events: Vec<GameEvent>, match_files: Vec<MatchFile>) {
     for event in game_events {
         log.event(event);
     }
     for file in match_files {
-        log.save_match_file(file.match_id, encode_match_file(&file));
+        log.save_match_file(file);
     }
 }
 
@@ -93,23 +92,6 @@ pub fn log_dir_of(option: Option<&PathBuf>, logging: &LoggingSettings) -> Option
     option.cloned().or_else(from_settings)
 }
 
-/// The name of the kept file of a match in the `kept` folder:
-/// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` with the first 8 hexadecimal digits
-/// of the match ID (section 13.3), in either letter case by `gamelog`'s
-/// one rule for a match file's name (Q390); the newest, should there be
-/// several.
-/// The folder's entries are outside input: a name that is not text is
-/// passed over.
-pub fn kept_file_name(kept: &Path, match_id: &MatchId) -> Option<String> {
-    std::fs::read_dir(kept)
-        .ok()?
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| {
-            gamelog::MatchFileName::parse(name).is_some_and(|parsed| parsed.is_of(match_id))
-        })
-        .max()
-}
-
 impl FileLog {
     /// Wraps a running log.
     pub fn new(log: gamelog::GameLog) -> FileLog {
@@ -119,7 +101,7 @@ impl FileLog {
 
 impl LogSink for NoLog {
     fn event(&self, _event: GameEvent) {}
-    fn save_match_file(&self, _match_id: MatchId, _bytes: Vec<u8>) {}
+    fn save_match_file(&self, _file: MatchFile) {}
     fn keep_match_file(&self, _match_id: MatchId) -> Option<String> {
         None
     }
@@ -149,15 +131,11 @@ impl LogSink for FileLog {
     fn event(&self, event: GameEvent) {
         self.0.event(event);
     }
-    fn save_match_file(&self, match_id: MatchId, bytes: Vec<u8>) {
-        self.0.save_match_file(match_id, bytes);
+    fn save_match_file(&self, file: MatchFile) {
+        self.0.save_match_file(file);
     }
-    /// The log moves the file on its own thread and does not say what it
-    /// is called, so this waits for the move and then looks the name up.
     fn keep_match_file(&self, match_id: MatchId) -> Option<String> {
-        self.0.keep_match_file(match_id);
-        self.0.flush();
-        kept_file_name(&self.0.folders().kept, &match_id)
+        self.0.keep_match_file(match_id)
     }
     fn save_report(&self, report: MismatchReport) {
         self.0.save_report(report);
@@ -199,7 +177,7 @@ pub mod test_support {
 
     use gamelog::feedback::{FeedbackRequest, SavedFeedback, build_feedback, feedback_to_json};
     use gamelog::{DataFolders, GameLog, Levels, LogConfig};
-    use protocol::match_file::{FileEndReason, MatchOutcome, OutReason};
+    use protocol::match_file::{FileEndReason, MatchOutcome, OutReason, encode_match_file};
     use protocol::message::MatchSettings;
     use protocol::{EventLevel, GameEvent, MatchFile, MatchId, MismatchReport};
 
@@ -229,6 +207,7 @@ pub mod test_support {
             out_slot: 255,
             out_reason: OutReason::None,
             out_at_end: Vec::new(),
+            started: 0,
         }
     }
 
@@ -284,12 +263,12 @@ pub mod test_support {
         fn event(&self, event: GameEvent) {
             self.push(Entry::Event(event));
         }
-        fn save_match_file(&self, match_id: MatchId, bytes: Vec<u8>) {
-            self.push(Entry::MatchFile(match_id, bytes));
+        fn save_match_file(&self, file: MatchFile) {
+            self.push(Entry::MatchFile(file.match_id, encode_match_file(&file)));
         }
         fn keep_match_file(&self, match_id: MatchId) -> Option<String> {
             self.push(Entry::Kept(match_id));
-            Some("match-20261211-101500-00000000.mgm".to_string())
+            Some("Kestrel_duel-vs-ai_2026-12-11_v0.7.0.mgm".to_string())
         }
         fn save_report(&self, report: MismatchReport) {
             self.push(Entry::Report(report));

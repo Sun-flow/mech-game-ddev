@@ -255,8 +255,8 @@ fn r18_15_send_posts_exactly_the_saved_file() {
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].method, "POST");
     assert_eq!(requests[0].path, "/v1/feedback");
-    assert_eq!(requests[0].body, on_disk, "the saved file's bytes");
-    assert_eq!(requests[0].header("content-type"), Some("application/json"));
+    assert_eq!(requests[0].file(), on_disk, "the saved file's bytes");
+    assert_eq!(requests[0].header("content-type"), Some("application/gzip"));
     assert_eq!(requests[0].header("x-game-version"), Some("0.7.0"));
     // What was posted is what the service takes: a format 2 object.
     let posted = gamelog::feedback::feedback_from_json(&String::from_utf8_lossy(&on_disk))
@@ -310,7 +310,7 @@ fn r18_15_not_sent_keeps_the_file_and_try_again_sends_it_again() {
     assert_eq!(done.upload, Some(Upload::Sent));
     let requests = server.requests();
     assert_eq!(requests.len(), 3);
-    assert!(requests.iter().all(|request| request.body == on_disk));
+    assert!(requests.iter().all(|request| request.file() == on_disk));
 
     // No connection at all.
     let nowhere = Sending {
@@ -463,7 +463,7 @@ fn r18_15_a_failed_upload_writes_one_line_with_no_path_and_no_address() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// R18.15 and AC114: a saved file over 8 MiB is not posted, and no event is
+/// R18.15 and AC114: a saved file that packs to more than 8 MiB is not posted, and no event is
 /// written for it.
 #[test]
 fn r18_15_a_saved_file_over_the_limit_is_not_posted() {
@@ -472,12 +472,12 @@ fn r18_15_a_saved_file_over_the_limit_is_not_posted() {
     let worker = Worker::start(log.clone(), report_of);
     let folder = temp_folder("worker-too-large");
     let path = folder.join("feedback-20261211-101500.json");
-    let limit = usize::try_from(crate::upload::UPLOAD_LIMIT_BYTES).unwrap();
-    std::fs::write(&path, vec![b' '; limit + 1]).unwrap();
+    let bytes = crate::upload::test_support::noise(12 * 1024 * 1024);
+    std::fs::write(&path, &bytes).unwrap();
     let saved = SavedFeedback {
         name: "feedback-20261211-101500.json".to_string(),
         path,
-        bytes: u64::try_from(limit + 1).unwrap(),
+        bytes: u64::try_from(bytes.len()).unwrap(),
         file: gamelog::feedback::build_feedback(
             &feedback_request(),
             std::time::SystemTime::UNIX_EPOCH,
