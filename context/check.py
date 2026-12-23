@@ -24,7 +24,9 @@ Added later:
        open branches are not claimed or written twice, and a claimed one is
        not already used on the default branch; prints the next free numbers.
        An open branch whose tip is an ancestor of HEAD is this branch's own
-       copy, or one it is built on, and is not another branch
+       copy, or one it is built on, and is not another branch; the numbers
+       that two branches of a stack already shared where they parted are the
+       same rows, not two claims
   (16) files this branch shares with other open branches (warnings)
   (17) this branch and another open branch both change the simulation:
        `Sim: yes` in the work file, or a change under crates/sim/src/
@@ -784,6 +786,17 @@ def other_open_branches(open_branches, here, merged_here):
             if branch != here and branch not in merged_here}
 
 
+def without_shared(others, shared):
+    """Check 15: `others` ({branch: numbers it claims or writes}) without the
+    numbers each branch has from the history it shares with this one.
+
+    `shared`: {branch: numbers with a row where that branch and this one
+    parted}. A branch built on this one carries this one's rows: they are one
+    claim, also once this branch has moved on or the other has.
+    """
+    return {branch: numbers - shared.get(branch, set()) for branch, numbers in others.items()}
+
+
 def branch_name(abbreviated, environment):
     """The branch being checked. On a pull request, CI checks out a merge
     commit with no branch, and GITHUB_HEAD_REF names the pull request's own."""
@@ -1416,7 +1429,14 @@ def check_claims(default_branch, default_remote, failures, warnings):
     added = numbered_rows_at(None) - on_main
     if here == default_branch:
         added = set()
-    found_failures, found_warnings = claim_findings(own, others, on_main, added)
+    # Read only for a branch that would fail: most share nothing but `main`.
+    shared = {}
+    for branch, theirs in others.items():
+        if (own | added) & theirs:
+            parted = git("merge-base", "HEAD", open_branches[branch][0], check=False).strip()
+            if parted:
+                shared[branch] = numbered_rows_at(parted)
+    found_failures, found_warnings = claim_findings(own, without_shared(others, shared), on_main, added)
     failures.extend("(15) " + item for item in found_failures)
     warnings.extend("(15) " + item for item in found_warnings)
     every = on_main | own | added
