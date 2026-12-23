@@ -1025,17 +1025,14 @@ fn r20_10_step_0a_the_choices_hold_what_the_cards_row_asks_for_and_none_otherwis
     assert!(!check(3, striker, 255, 0));
     assert!(!check(3, 255, range, 0));
     assert!(!check(3, striker, 0, 0));
-    // Tech 47 is the Bruiser's last, 48 and 52 are the Summoner's, 52 is the
-    // last of all, and 49 to 51 are kept for techs that are not built
-    // (section 12.3, P76.8).
+    // Tech 47 is the Bruiser's last, 48 to 52 are the Summoner's, and 52 is
+    // the last of all (section 12.3).
     let (bruiser, summoner) = (UnitKind::Bruiser as u8, UnitKind::Summoner as u8);
     assert!(check(3, bruiser, 47, 0));
     assert!(!check(3, bruiser, 48, 0));
-    assert!(check(3, summoner, 48, 0));
-    for kept in 49..=51 {
-        assert!(!check(3, summoner, kept, 0), "{kept}");
+    for own in 48..=52 {
+        assert!(check(3, summoner, own, 0), "{own}");
     }
-    assert!(check(3, summoner, 52, 0));
     assert!(!check(3, summoner, 53, 0));
     // A pack: one the player placed in an earlier round.
     assert!(check(4, 255, 255, 1));

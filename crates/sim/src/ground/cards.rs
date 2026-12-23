@@ -1,4 +1,5 @@
-//! The grounds that cards create (SPECS.md rules R20.29 and R20.30).
+//! The grounds that cards create (SPECS.md rules R20.29 and R20.30), and the
+//! acid that Acidic Retort leaves (R21.17).
 
 use crate::data::{Card, ProjectileKind, UnitKind, rule_constants};
 use crate::num::Vec2;
@@ -33,6 +34,7 @@ pub(crate) fn leave_splash_ground(state: &mut BattleState, projectile: &Projecti
         freezes: false,
         toxic: card == Card::ToxicPulse,
         slows: false,
+        acid: false,
     });
 }
 
@@ -55,6 +57,26 @@ pub(crate) fn leave_toxic_pool(state: &mut BattleState, victim: &Unit) {
         freezes: false,
         toxic: true,
         slows: false,
+        acid: false,
+    });
+}
+
+/// R8.10, effect 6 (R21.17): `victim`, a spawn that has died or fallen,
+/// leaves acid where it was from now on.
+pub(crate) fn leave_acid(state: &mut BattleState, victim: &Unit) {
+    let constants = rule_constants();
+    state.grounds.push(Ground {
+        team: victim.team,
+        attacker: victim.id,
+        pos: victim.pos,
+        radius: constants.acidic_retort_radius,
+        delay: 0,
+        ticks_left: constants.acid_ground_ticks,
+        burns: false,
+        freezes: false,
+        toxic: false,
+        slows: false,
+        acid: true,
     });
 }
 

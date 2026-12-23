@@ -2,9 +2,10 @@
 //! each kind against three others, every tech in use, each wall layout, and
 //! eight teams on `test-8`; `ffa4-1`, the free-for-all battle section 16.9
 //! adds; `cards-1`, the cards that act on a whole army or change a kind's
-//! stats; `variants-1`, every variant card; and `beacon-1`, a duel with
-//! beacons (R20.25). Every one of them runs until its battle ends:
-//! at the latest the longest battle of section 12.4.
+//! stats; `variants-1`, every variant card; `beacon-1`, a duel with beacons
+//! (R20.25); and `summoners-1`, Summoners that copy the dead (R21.16). Every
+//! one of them runs until its battle ends: at the latest the longest battle
+//! of section 12.4.
 //!
 //! The packs are placed as a player's are (R8.22, R8.23), but without the
 //! checks of placement (section 9.3); every one stands well inside its own
@@ -165,6 +166,10 @@ const VARIANTS_1: &str = "variants-1";
 /// Section 13.8 with R20.25: a duel in which both players have a beacon.
 const BEACON_1: &str = "beacon-1";
 
+/// Section 13.8: Necromancy, Acidic Retort and Healing Spawns in play (AC141
+/// and AC142).
+const SUMMONERS_1: &str = "summoners-1";
+
 /// Section 13.8: the `kinds` scenario whose Sentinel player owns Chaff Bay,
 /// the one tech owned in a `kinds` scenario. Its Sentinels die, so the spawn
 /// is seen to fire; in `techs-sentinel` none does.
@@ -190,6 +195,7 @@ pub(super) fn names() -> Vec<&'static str> {
     names.push(FFA4_1);
     names.push(VARIANTS_1);
     names.push(BEACON_1);
+    names.push(SUMMONERS_1);
     names
 }
 
@@ -209,6 +215,9 @@ pub(super) fn build(name: &str) -> Option<Scenario> {
     }
     if name == BEACON_1 {
         return Some(beacon_1());
+    }
+    if name == SUMMONERS_1 {
+        return Some(summoners_1());
     }
     if let Some((n, duel)) = (1u64..).zip(&KIND_DUELS).find(|(_, d)| d.name == name) {
         return Some(kind_duel(duel, n));
@@ -483,4 +492,41 @@ fn beacon_1() -> Scenario {
         }
     }
     to_the_end(BEACON_1, &state, 206)
+}
+
+/// `summoners-1` (section 13.8): no walls; each player has a front of a
+/// Berserker, two packs of Chaff, a Bruiser pack of level 2 and a Sentinel
+/// pack, and three Summoners behind it, slot 1 the mirror image of slot 0,
+/// near enough that the front's dead lie within a Summoner's range. Both
+/// own Necromancy, Acidic Retort, Healing Spawns and Soul Link for the
+/// Summoner, so that Thralls and copies die on both sides, and not Ranged
+/// Spawns, so that they die among the enemy. Round seed 207.
+fn summoners_1() -> Scenario {
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    let front = [Chaff, Berserker, Bruiser, Sentinel, Chaff];
+    let techs = [
+        Tech::Necromancy,
+        Tech::AcidicRetort,
+        Tech::HealingSpawns,
+        Tech::SoulLink,
+    ];
+    for slot in [Slot(0), Slot(1)] {
+        let x = |x: i32| if slot == Slot(0) { x } else { 1_440 - x };
+        place_column(&mut state, slot, &front, (x(620), MIDDLE_Y), 130, false);
+        place_column(
+            &mut state,
+            slot,
+            &[Summoner; 3],
+            (x(540), MIDDLE_Y),
+            150,
+            false,
+        );
+        own_techs(&mut state, slot, Summoner, &techs);
+        if let Some(player) = state.player_mut(slot) {
+            for placed in player.packs.iter_mut().filter(|p| p.kind == Bruiser) {
+                placed.level = 2;
+            }
+        }
+    }
+    to_the_end(SUMMONERS_1, &state, 207)
 }

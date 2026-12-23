@@ -197,10 +197,10 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_700_bytes() {
         validate_plan(&state, slot, &plan)
     );
 
-    // 100 pairs of a kind and a tech, 58 of them with three levels: the 216
-    // purchases of section 9.3, the Summoner's five techs among them.
-    assert_eq!(plan.techs.len(), 100 + 2 * 58);
-    assert_eq!(plan.techs.len(), 216);
+    // 103 pairs of a kind and a tech, 58 of them with three levels: the 219
+    // purchases of section 9.3, the Summoner's eight techs among them.
+    assert_eq!(plan.techs.len(), 103 + 2 * 58);
+    assert_eq!(plan.techs.len(), 219);
 
     // Nothing can be added to it: a fourth pack and one more level of a tech
     // are both refused, and the plan already holds every level of every tech
@@ -256,11 +256,11 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_700_bytes() {
 
     // Section 9.3: with the five packs a host can allow (section 4.4), the
     // largest plan is built, accepted and encoded as well. No plan of five
-    // packs and 216 techs is longer than 5 x 16 + 216 x 2 + 4 = 516 bytes,
+    // packs and 219 techs is longer than 5 x 16 + 219 x 2 + 4 = 522 bytes,
     // the three counts and the count of its `levels` included, before the
-    // fields of R20.8, whose 149 bytes make it at most 665.
+    // fields of R20.8, whose 149 bytes make it at most 671.
     let (state, slot, five) = largest_plan(5);
-    assert_eq!((five.packs.len(), five.techs.len()), (5, 216));
+    assert_eq!((five.packs.len(), five.techs.len()), (5, 219));
     assert!(
         validate_plan(&state, slot, &five).is_ok(),
         "the plan of five packs is legal: {:?}",
@@ -282,14 +282,14 @@ fn budget_9_the_largest_round_plan_the_rules_allow_is_under_700_bytes() {
         five_bytes.len()
     );
     let without_card_fields = 1 + 5 * (1 + 5 + 5 + 1 + 4) + 2 + five.techs.len() * 2 + 1;
-    assert_eq!(without_card_fields, 516);
+    assert_eq!(without_card_fields, 522);
     let with_five_packs = without_card_fields + CARD_FIELDS;
-    assert_eq!(with_five_packs, 665);
+    assert_eq!(with_five_packs, 671);
     assert!(five_bytes.len() <= with_five_packs);
-    // This one is 522 bytes: 511 for its packs and techs, and 11 for the
+    // This one is 528 bytes: 517 for its packs and techs, and 11 for the
     // card, its pack's ID and the four empty lists; two packs of 15 bytes
     // more than the plan of three above.
-    assert_eq!(five_bytes.len(), 511 + 11);
+    assert_eq!(five_bytes.len(), 517 + 11);
     assert_eq!(five_bytes.len(), bytes.len() + 2 * 15);
     assert!(five_bytes.len() < PLAN_LIMIT);
     assert!(with_five_packs < PLAN_LIMIT);

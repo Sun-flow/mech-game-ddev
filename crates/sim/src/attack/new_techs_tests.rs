@@ -246,6 +246,7 @@ fn r21_1_poison_and_burn_run_on_and_do_nothing_and_no_ground_holds_it() {
         freezes: true,
         toxic: false,
         slows: true,
+        acid: false,
     });
 
     timers(&mut state, 15);
@@ -437,6 +438,7 @@ fn r21_6_the_first_time_its_hp_reaches_0_it_falls_and_does_not_die() {
             killer: UnitId(FOE),
             by_death_throes: false,
             fall: true,
+            max_hp: Fx::from_int(1000),
         }]
     );
     assert!(
@@ -1169,6 +1171,7 @@ fn r17_21_the_fire_of_its_own_sides_ground_fells_it_with_nothing_for_the_seeder(
         freezes: true,
         toxic: true,
         slows: true,
+        acid: false,
     });
     let mut frame = frame_of(&state);
     count_down_timers(&mut state, &mut frame);
@@ -1317,6 +1320,7 @@ fn r21_2_poison_burn_ground_death_throes_reflection_and_a_counter_do_not_strike(
             freezes: false,
             toxic: false,
             slows: true,
+            acid: false,
         });
         count_down_timers(state, frame);
     });

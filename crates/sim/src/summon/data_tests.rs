@@ -1,5 +1,5 @@
 //! AC139: the data tables hold the Summoner's and the Thrall's rows, the
-//! Summoner's pack and techs 48 and 52 as SPECS.md sections 12.1 to 12.4
+//! Summoner's pack and techs 48 to 52 as SPECS.md sections 12.1 to 12.4
 //! give them, and a plan or a ban naming the Thrall is rejected.
 
 use crate::data::{
@@ -40,9 +40,6 @@ fn plan(packs: &[PlannedPack], techs: &[PlannedTech]) -> RoundPlan {
         ..RoundPlan::default()
     }
 }
-
-/// The numbers section 12.3 keeps for techs it does not hold yet.
-const KEPT: [u8; 3] = [49, 50, 51];
 
 #[test]
 fn ac139_the_summoners_row_is_that_of_section_12_1() {
@@ -179,9 +176,9 @@ fn ac139_tech_52_is_soul_link_a_behaviour_tech_of_the_summoner() {
 }
 
 /// Section 12.3: the Summoner has Armour, Hardened Frame and High-Caliber,
-/// with their three levels, and its two own; the Thrall has none.
+/// with their three levels, and its five own; the Thrall has none.
 #[test]
-fn ac139_the_summoner_has_five_techs_and_the_thrall_none() {
+fn ac139_the_summoner_has_eight_techs_and_the_thrall_none() {
     assert_eq!(
         techs_for(UnitKind::Summoner),
         [
@@ -189,6 +186,9 @@ fn ac139_the_summoner_has_five_techs_and_the_thrall_none() {
             Tech::HardenedFrame,
             Tech::HighCaliber,
             Tech::RangedSpawns,
+            Tech::Necromancy,
+            Tech::AcidicRetort,
+            Tech::HealingSpawns,
             Tech::SoulLink,
         ]
     );
@@ -201,29 +201,28 @@ fn ac139_the_summoner_has_five_techs_and_the_thrall_none() {
     }
 }
 
-/// Section 12.3: the numbers 49 to 51 are kept: no kind can
-/// buy one, and every other number is a tech of the table.
+/// Section 12.3, rows 49 to 51: behaviour techs of the Summoner alone, of one
+/// level, that change no number.
 #[test]
-fn the_numbers_section_12_3_keeps_can_be_bought_for_no_kind() {
-    assert_eq!(Tech::COUNT, 52);
-    for tech in Tech::ALL {
-        let kept = KEPT.contains(&(tech as u8));
-        assert_eq!(tech.is_reserved(), kept, "{tech:?}");
-        if kept {
-            assert_eq!(tech.identifier(), format!("reserved_{}", tech as u8));
-            assert_eq!(tech.levels(), 1);
-            for kind in UnitKind::EVERY {
-                assert!(!tech.applies_to(kind), "{tech:?} for {kind:?}");
-            }
-        }
+fn section_12_3_techs_49_to_51_are_behaviour_techs_of_the_summoner() {
+    let rows = [
+        (Tech::Necromancy, 49, "necromancy"),
+        (Tech::AcidicRetort, 50, "acidic_retort"),
+        (Tech::HealingSpawns, 51, "healing_spawns"),
+    ];
+    for (tech, number, identifier) in rows {
+        assert_eq!(tech as u8, number);
+        assert_eq!(tech.identifier(), identifier);
+        assert_eq!(Tech::from_number(number), Some(tech));
+        assert_eq!(tech.levels(), 1);
+        let row = tech_row(tech);
+        assert_eq!(row.tech, tech);
+        assert_eq!(row.tech_type, TechType::Behaviour);
+        assert_eq!(row.applies_to, [UnitKind::Summoner]);
+        assert!(row.stat_changes.is_empty());
+        assert!(row.kind_changes.is_empty());
     }
-    assert_eq!(
-        Tech::ALL.iter().filter(|tech| !tech.is_reserved()).count(),
-        49
-    );
-    for (index, tech) in Tech::ALL.into_iter().enumerate() {
-        assert_eq!(tech as usize, index + 1);
-    }
+    assert_eq!(Tech::from_number(53), None);
 }
 
 fn rejected(fault: PlanFault, index: u32) -> Result<u32, PlanError> {
@@ -267,10 +266,10 @@ fn ac139_a_plan_that_names_the_thrall_is_rejected_and_one_that_names_the_summone
     );
 }
 
-/// R8.22 step 4: no tech is bought for the Thrall, a kept number is bought
-/// for no kind, and the Summoner's own two are bought once.
+/// R8.22 step 4: no tech is bought for the Thrall, and the Summoner's own
+/// five are bought once, for it alone.
 #[test]
-fn ac139_a_plan_cannot_buy_a_tech_for_the_thrall_or_a_kept_number() {
+fn ac139_a_plan_cannot_buy_a_tech_for_the_thrall_and_buys_the_summoners_five_once() {
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
     state.round = 1;
     state.players[0].gold = 10_000;
@@ -285,37 +284,40 @@ fn ac139_a_plan_cannot_buy_a_tech_for_the_thrall_or_a_kept_number() {
             "{tech:?}"
         );
     }
-    for number in KEPT {
+
+    // The Summoner's own five: 200 gold for the first and 200 more for each
+    // after it (R8.22), 3,000 in all.
+    let own = [
+        Tech::RangedSpawns,
+        Tech::Necromancy,
+        Tech::AcidicRetort,
+        Tech::HealingSpawns,
+        Tech::SoulLink,
+    ];
+    let bought = own.map(|tech| planned_tech(UnitKind::Summoner, tech));
+    assert_eq!(bought.map(|entry| entry.tech), [48, 49, 50, 51, 52]);
+    assert!(bought.iter().all(|entry| entry.kind == 15));
+    assert_eq!(
+        validate_plan(&state, Slot(0), &plan(&[], &bought)),
+        Ok(7_000)
+    );
+    for (entry, tech) in bought.into_iter().zip(own) {
+        assert_eq!(
+            validate_plan(&state, Slot(0), &plan(&[], &[entry, entry])),
+            rejected(PlanFault::Tech(TechFault::AlreadyOwned), 1),
+            "{tech:?}"
+        );
+        // It is a tech of no other kind.
         for kind in UnitKind::ALL {
-            let mut kept = planned_tech(kind, Tech::RangeBoost);
-            kept.tech = number;
-            assert_eq!(
-                validate_plan(&state, Slot(0), &plan(&[], &[kept])),
-                not_for_kind,
-                "tech {number} for {kind:?}"
-            );
+            if kind != UnitKind::Summoner {
+                assert_eq!(
+                    validate_plan(&state, Slot(0), &plan(&[], &[planned_tech(kind, tech)])),
+                    not_for_kind,
+                    "{tech:?} for {kind:?}"
+                );
+            }
         }
     }
-
-    // Ranged Spawns and Soul Link: 200 and 400 gold, each once.
-    let ranged = planned_tech(UnitKind::Summoner, Tech::RangedSpawns);
-    let link = planned_tech(UnitKind::Summoner, Tech::SoulLink);
-    assert_eq!((ranged.kind, ranged.tech), (15, 48));
-    assert_eq!((link.kind, link.tech), (15, 52));
-    assert_eq!(
-        validate_plan(&state, Slot(0), &plan(&[], &[ranged, link])),
-        Ok(9_400)
-    );
-    assert_eq!(
-        validate_plan(&state, Slot(0), &plan(&[], &[ranged, ranged])),
-        rejected(PlanFault::Tech(TechFault::AlreadyOwned), 1)
-    );
-    // Neither is a tech of another kind.
-    let for_a_striker = planned_tech(UnitKind::Striker, Tech::SoulLink);
-    assert_eq!(
-        validate_plan(&state, Slot(0), &plan(&[], &[for_a_striker])),
-        not_for_kind
-    );
 }
 
 /// AC139, R8.29: a ban list may name kinds 0 to 15; the Thrall's 16 is an

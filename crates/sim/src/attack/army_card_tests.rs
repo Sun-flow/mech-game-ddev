@@ -282,6 +282,7 @@ fn r20_21_damage_that_is_no_attack_of_step_6_gains_from_neither_card() {
         freezes: false,
         toxic: false,
         slows: true,
+        acid: false,
     });
     timers(&mut state, 1);
     assert_eq!(of(&state, FOE).hp, whole(2_200 - 22 - 10 - 20));
@@ -300,6 +301,7 @@ fn r20_21_damage_that_is_no_attack_of_step_6_gains_from_neither_card() {
         killer: UnitId(FOE),
         by_death_throes: false,
         fall: false,
+        max_hp: Fx::from_int(1000),
     });
     process_kill_effects(&mut state, &mut frame);
     assert_eq!(of(&state, FOE).hp, whole(2_200 - 190));
@@ -388,6 +390,7 @@ fn r8_10_a_unit_spawned_in_battle_has_no_shield() {
         killer: UnitId(FOE),
         by_death_throes: false,
         fall: false,
+        max_hp: Fx::from_int(2200),
     });
     process_kill_effects(&mut state, &mut frame);
     let spawned: Vec<&Unit> = state
@@ -582,6 +585,30 @@ fn ac147_the_amount_is_armour_then_last_stand_then_bulk_up_then_the_shield() {
     );
 }
 
+#[test]
+fn ac147_one_hit_through_the_whole_order_of_r21_2() {
+    let cards = [Card::LastStand, Card::DeploymentShields];
+    let mut state = holder(UnitKind::Bruiser, &cards);
+    set(&mut state, |bruiser| {
+        bruiser.hp = whole(449);
+        bruiser.shield_hp = whole(50);
+        bruiser.bulk_used = true;
+        bruiser.bulk_ticks = 100;
+        bruiser.mark_ticks = 100;
+        bruiser.mark_pct = 25;
+        bruiser.acid_ticks = 2;
+        bruiser.armour_lost = whole(5);
+    });
+    // 200 marked is x 5/4 = 250; on acid x 6/5 = 300; the armour of 25 less
+    // 5 is 20, halved 10: 290; Last Stand x 3/4 = 217.5; Bulk Up x 7/10 =
+    // 152.25; the shield takes 50, and 102.25 is removed.
+    let removed = whole(102) + part(1, 4);
+    assert_eq!(take(&mut state, whole(200)), removed);
+    let bruiser = of(&state, OURS);
+    assert_eq!(bruiser.shield_hp, Fx::ZERO);
+    assert_eq!(bruiser.hp, whole(449) - removed);
+}
+
 // ---------------------------------------------------------------------
 // Field Repairs.
 // ---------------------------------------------------------------------
@@ -654,6 +681,7 @@ fn p67_1_damage_of_step_4_itself_counts_from_its_own_tick() {
         freezes: false,
         toxic: false,
         slows: true,
+        acid: false,
     });
     timers(&mut state, 15);
     assert_eq!(of(&state, OURS).unhit_ticks, 0);

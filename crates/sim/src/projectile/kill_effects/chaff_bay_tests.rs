@@ -24,19 +24,28 @@ const FOE: u32 = SLOT_1 | 1;
 /// The counter of the first unit spawned for a player (R6.19).
 const SPAWN_1: u32 = 0x0080_0001;
 
+/// The Sentinel's death: its maximum HP is 2,200.
 fn death(victim: u32, killer: u32) -> Death {
     Death {
         victim: UnitId(victim),
         killer: UnitId(killer),
         by_death_throes: false,
         fall: false,
+        max_hp: Fx::from_int(2200),
     }
 }
 
 /// Step 8 with `deaths` as the tick's death list.
 fn run(state: &mut BattleState, deaths: Vec<Death>) -> TickFrame {
     let mut frame = frame_of(state);
-    frame.deaths = deaths;
+    // Each death keeps the maximum HP its victim had (R8.10).
+    let with_max_hp = |death: Death| Death {
+        max_hp: state
+            .unit(death.victim)
+            .map_or(Fx::ZERO, |victim| state.stats_of(victim).max_hp),
+        ..death
+    };
+    frame.deaths = deaths.into_iter().map(with_max_hp).collect();
     process_kill_effects(state, &mut frame);
     frame
 }
@@ -188,6 +197,7 @@ fn killed_by_ground_fire(with_tech: bool) -> BattleState {
         freezes: false,
         toxic: false,
         slows: true,
+        acid: false,
     }];
     state
 }
@@ -286,6 +296,7 @@ fn r8_10_killed_by_its_own_sides_burning_ground_it_leaves_5_living_chaff() {
             freezes: false,
             toxic: false,
             slows: true,
+            acid: false,
         }];
         state
     };
@@ -329,7 +340,11 @@ fn r8_10_killed_in_step_8_by_a_berserkers_death_throes_it_leaves_5_living_chaff(
     assert_eq!(
         frame.deaths,
         [
-            death(FOE, SENTINEL),
+            // A Berserker's 1,000.
+            Death {
+                max_hp: Fx::from_int(1_000),
+                ..death(FOE, SENTINEL)
+            },
             Death {
                 by_death_throes: true,
                 fall: false,

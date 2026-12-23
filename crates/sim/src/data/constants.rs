@@ -296,6 +296,24 @@ pub struct RuleConstants {
     /// The experience a Thrall's death gives, for each of its levels: 30
     /// (R21.13, R17.8).
     pub thrall_experience: u32,
+    /// Necromancy: the soul essence at which a Summoner makes a copy: 15
+    /// (R21.16).
+    pub necromancy_essence: u8,
+    /// Acidic Retort: the damage of a dead spawn's explosion: 100 (R8.10).
+    pub acidic_retort_damage: Fx,
+    /// Acidic Retort: the radius of the explosion and of the acid it leaves:
+    /// 60 (R8.10).
+    pub acidic_retort_radius: Fx,
+    /// Acidic Retort: how long the acid lies: 180 ticks (R8.10).
+    pub acid_ground_ticks: u16,
+    /// Standing on acid: `acid_ticks` is at least this: 2 (R21.17).
+    pub ground_acid_ticks: u16,
+    /// On acid: what is left of the armour: 1/2 (R21.17, R8.12).
+    pub acid_armour: Ratio,
+    /// On acid: the share of each amount taken: 6/5 (R21.17, R8.12).
+    pub acid_taken: Ratio,
+    /// Healing Spawns: within 60 of the dead spawn (R8.10).
+    pub healing_spawns_radius: Fx,
     /// Soul Link: the share of its maximum HP, armour and damage a spawn
     /// gains for each other living spawn of its owner: 1/20 (R21.19).
     pub soul_link_per_spawn: Ratio,
@@ -464,6 +482,14 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     thrall_unit_value: 15,
     thrall_tier: 1,
     thrall_experience: 30,
+    necromancy_essence: 15,
+    acidic_retort_damage: Fx::from_int(100),
+    acidic_retort_radius: Fx::from_int(60),
+    acid_ground_ticks: 180,
+    ground_acid_ticks: 2,
+    acid_armour: ratio(1, 2),
+    acid_taken: ratio(6, 5),
+    healing_spawns_radius: Fx::from_int(60),
     soul_link_per_spawn: ratio(1, 20),
     least_damage: Fx::ONE,
     xp_given_per_tier: 360,
@@ -666,6 +692,22 @@ mod tests {
         assert_eq!(constants.recycler_sells, 2);
         assert_eq!(constants.beacon_radius, Fx::from_int(80));
         assert_eq!(constants.beacon_reach, Fx::from_int(20));
+    }
+
+    /// Section 12.4, the rows of Necromancy, Acidic Retort, acid and Healing
+    /// Spawns (R21.16 to R21.18).
+    #[test]
+    fn spawn_tech_constants_match_section_12_4() {
+        let constants = rule_constants();
+        assert_eq!(constants.necromancy_essence, 15);
+        assert_eq!(constants.acidic_retort_damage, Fx::from_int(100));
+        assert_eq!(constants.acidic_retort_radius, Fx::from_int(60));
+        assert_eq!(constants.acid_ground_ticks, 180);
+        assert_eq!(constants.ground_acid_ticks, 2);
+        let (armour, taken) = (constants.acid_armour, constants.acid_taken);
+        assert_eq!((armour.n, armour.d), (1, 2));
+        assert_eq!((taken.n, taken.d), (6, 5));
+        assert_eq!(constants.healing_spawns_radius, Fx::from_int(60));
     }
 
     /// Section 12.4, the experience numbers (A149).

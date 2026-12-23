@@ -246,6 +246,8 @@ pub(super) fn unit(id: UnitId, kind: UnitKind, pos: [f32; 2]) -> Unit {
         route_offset: Vec2::ZERO,
         summon_ticks: 0,
         summoned: 0,
+        essence: 0,
+        acid_ticks: 0,
         copied: false,
     }
 }

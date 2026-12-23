@@ -4,7 +4,7 @@ use super::{
     BattleCard, BattlePlayer, BattleState, LevelledStats, Unit, player_effective_stats,
     tech_levels, techs_of_kind,
 };
-use crate::data::{Card, UnitKind, layout, pack, rule_constants, wall_layout};
+use crate::data::{Card, Tech, UnitKind, layout, pack, rule_constants, wall_layout};
 use crate::field::build_fields;
 use crate::num::{Fx, PackId, Rng, Slot, UnitId, Vec2, within};
 use crate::rules::{MatchState, PlacedPack, PlannedBeacon, PlayerState};
@@ -33,7 +33,11 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
         .filter(|player| !player.out)
         .collect();
     match_players.sort_by_key(|player| player.slot);
-    let players: Vec<BattlePlayer> = match_players.iter().map(|p| battle_player(p)).collect();
+    let fielded = levels_of(match_players.iter().flat_map(|player| &player.packs));
+    let players: Vec<BattlePlayer> = match_players
+        .iter()
+        .map(|player| battle_player(player, &fielded))
+        .collect();
 
     let mut units = Vec::new();
     for (player, in_battle) in match_players.iter().zip(&players) {
@@ -68,21 +72,20 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
 /// from the techs the player owns for it and the cards held (R20.19), and its
 /// tech levels; and, outside the header, the stats of each kind and level
 /// above 1 that the player's packs have (R17.7). A Thrall has a row for every
-/// level a Summoner of the player has (R21.13). The cards held close the
-/// header's item.
-fn battle_player(player: &PlayerState) -> BattlePlayer {
-    let mut levels: Vec<(UnitKind, u8)> = Vec::new();
-    for placed in &player.packs {
-        let level = unit_level(placed);
-        if level > 1 {
-            levels.push((placed.kind, level));
-            if placed.kind == UnitKind::Summoner {
-                levels.push((UnitKind::Thrall, level));
-            }
-        }
-    }
-    levels.sort_by_key(|&(kind, level)| (kind as u8, level));
-    levels.dedup();
+/// level a Summoner of the player has (R21.13). A player with Necromancy can
+/// be given a copy of any unit of the battle at that unit's level (R21.16),
+/// so has a row for each of `fielded`, the kinds and levels of every player.
+/// The cards held close the header's item.
+fn battle_player(player: &PlayerState, fielded: &[(UnitKind, u8)]) -> BattlePlayer {
+    let copies = player
+        .techs
+        .iter()
+        .any(|owned| (owned.kind, owned.tech) == (UnitKind::Summoner, Tech::Necromancy));
+    let levels = if copies {
+        fielded.to_vec()
+    } else {
+        levels_of(&player.packs)
+    };
     BattlePlayer {
         slot: player.slot,
         team: player.team,
@@ -108,6 +111,25 @@ fn battle_player(player: &PlayerState) -> BattlePlayer {
         beacon: player.beacon,
         salvage: 0,
     }
+}
+
+/// The kinds and levels above 1 of the units of `packs`, and of the Thralls
+/// their Summoners summon (R21.13), each once, in ascending order of kind,
+/// then level.
+fn levels_of<'a>(packs: impl IntoIterator<Item = &'a PlacedPack>) -> Vec<(UnitKind, u8)> {
+    let mut levels: Vec<(UnitKind, u8)> = Vec::new();
+    for placed in packs {
+        let level = unit_level(placed);
+        if level > 1 {
+            levels.push((placed.kind, level));
+            if placed.kind == UnitKind::Summoner {
+                levels.push((UnitKind::Thrall, level));
+            }
+        }
+    }
+    levels.sort_by_key(|&(kind, level)| (kind as u8, level));
+    levels.dedup();
+    levels
 }
 
 /// R8.14 with R20.25: "a unit that starts the battle within 80 of the

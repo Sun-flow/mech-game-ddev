@@ -132,6 +132,8 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
         route_offset,
         summon_ticks,
         summoned,
+        essence,
+        acid_ticks,
         copied,
     } = unit;
     put_u32(out, id.0);
@@ -191,6 +193,8 @@ pub fn write_unit_bytes(unit: &Unit, out: &mut Vec<u8>) {
     put_vec2(out, *route_offset);
     put_u16(out, *summon_ticks);
     put_u16(out, *summoned);
+    out.push(*essence);
+    put_u16(out, *acid_ticks);
     out.push(u8::from(*copied));
 }
 
@@ -268,6 +272,7 @@ pub fn write_ground_bytes(ground: &Ground, out: &mut Vec<u8>) {
         freezes,
         toxic,
         slows,
+        acid,
     } = ground;
     out.push(team.0);
     put_u32(out, attacker.0);
@@ -279,6 +284,7 @@ pub fn write_ground_bytes(ground: &Ground, out: &mut Vec<u8>) {
     out.push(u8::from(*freezes));
     out.push(u8::from(*toxic));
     out.push(u8::from(*slows));
+    out.push(u8::from(*acid));
 }
 
 /// A wall: centre x, centre y, half width, half height.
@@ -501,6 +507,8 @@ mod tests {
             },
             summon_ticks: 0x5C5D,
             summoned: 0x5E5F,
+            essence: 0x60,
+            acid_ticks: 0x6162,
             copied: true,
         }
     }
@@ -569,7 +577,9 @@ mod tests {
         b.extend([0x57, 0x56, 0x55, 0x54, 0x5B, 0x5A, 0x59, 0x58]); // 55 route_offset
         b.extend([0x5D, 0x5C]); // 56 summon_ticks, u16
         b.extend([0x5F, 0x5E]); // 57 summoned, u16
-        b.push(1); // 58 copied, u8
+        b.push(0x60); // 58 essence, u8
+        b.extend([0x62, 0x61]); // 59 acid_ticks, u16
+        b.push(1); // 60 copied, u8
         b
     }
 
@@ -685,6 +695,7 @@ mod tests {
             freezes: false,
             toxic: true,
             slows: false,
+            acid: true,
         }
     }
 
@@ -702,6 +713,7 @@ mod tests {
         b.push(0); // 8 freezes, u8
         b.push(1); // 9 toxic, u8
         b.push(0); // 10 slows, u8
+        b.push(1); // 11 acid, u8
         b
     }
 
@@ -776,8 +788,8 @@ mod tests {
     #[test]
     fn r6_26_a_units_bytes_are_its_fields_in_table_order() {
         let bytes = unit_bytes(&sample_unit());
-        // 159 with no damagers, and 4 for each of the two.
-        assert_eq!(bytes.len(), 159 + 2 * 4);
+        // 162 with no damagers, and 4 for each of the two.
+        assert_eq!(bytes.len(), 162 + 2 * 4);
         assert_eq!(bytes, sample_unit_bytes());
     }
 
@@ -829,7 +841,7 @@ mod tests {
     #[test]
     fn r6_26_a_grounds_bytes_are_its_fields_in_table_order() {
         let bytes = ground_bytes(&sample_ground());
-        assert_eq!(bytes.len(), 25);
+        assert_eq!(bytes.len(), 26);
         assert_eq!(bytes, sample_ground_bytes());
 
         let mut other = sample_ground();
@@ -837,11 +849,13 @@ mod tests {
         other.freezes = true;
         other.toxic = false;
         other.slows = true;
+        other.acid = false;
         let mut expected = sample_ground_bytes();
         expected[21] = 0;
         expected[22] = 1;
         expected[23] = 0;
         expected[24] = 1;
+        expected[25] = 0;
         assert_eq!(ground_bytes(&other), expected);
     }
 
@@ -1085,25 +1099,25 @@ mod tests {
         let cells = 96 * 168 * 6;
         assert_eq!(
             bytes.len(),
-            135 + 2 * 1_662 + 2 * 159 + 56 + 24 + 25 + 2 * (1 + 4 + cells)
+            135 + 2 * 1_662 + 2 * 162 + 56 + 24 + 26 + 2 * (1 + 4 + cells)
         );
         // The eight `spawns` stand between the players and the units.
         let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_662 + 16 + 4;
-        assert_eq!(bytes[units_at..units_at + 159], unit_bytes(&state.units[0]));
+        assert_eq!(bytes[units_at..units_at + 162], unit_bytes(&state.units[0]));
         assert_eq!(
-            bytes[units_at + 159..units_at + 318],
+            bytes[units_at + 162..units_at + 324],
             unit_bytes(&state.units[1])
         );
         assert_eq!(
-            bytes[units_at + 322..units_at + 322 + 56],
+            bytes[units_at + 328..units_at + 328 + 56],
             projectile_bytes(&state.projectiles[0])
         );
         assert_eq!(
-            bytes[units_at + 382..units_at + 382 + 24],
+            bytes[units_at + 388..units_at + 388 + 24],
             blast_bytes(&state.delayed_blasts[0])
         );
         assert_eq!(
-            bytes[units_at + 410..units_at + 410 + 25],
+            bytes[units_at + 416..units_at + 416 + 26],
             ground_bytes(&state.grounds[0])
         );
     }
@@ -1116,7 +1130,7 @@ mod tests {
     fn hr9_changing_any_field_changes_the_bytes() {
         let unit = sample_unit();
         let base = unit_bytes(&unit);
-        let changes: [fn(&mut Unit); 60] = [
+        let changes: [fn(&mut Unit); 62] = [
             |u| u.id.0 += 1,
             |u| u.owner.0 += 1,
             |u| u.team.0 += 1,
@@ -1176,6 +1190,8 @@ mod tests {
             |u| u.route_offset.y += Fx::from_raw(1),
             |u| u.summon_ticks += 1,
             |u| u.summoned += 1,
+            |u| u.essence += 1,
+            |u| u.acid_ticks += 1,
             |u| u.copied = !u.copied,
         ];
         let mut seen = vec![base.clone()];
@@ -1260,7 +1276,7 @@ mod tests {
 
         let ground = sample_ground();
         let base = ground_bytes(&ground);
-        let changes: [fn(&mut Ground); 11] = [
+        let changes: [fn(&mut Ground); 12] = [
             |g| g.team.0 += 1,
             |g| g.attacker.0 += 1,
             |g| g.pos.x += Fx::from_raw(1),
@@ -1272,6 +1288,7 @@ mod tests {
             |g| g.freezes = !g.freezes,
             |g| g.toxic = !g.toxic,
             |g| g.slows = !g.slows,
+            |g| g.acid = !g.acid,
         ];
         let mut seen = vec![base.clone()];
         for change in changes {

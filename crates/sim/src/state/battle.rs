@@ -71,7 +71,8 @@ pub struct BattlePlayer {
     /// order. The Thrall has none.
     pub techs: [TechLevels; UnitKind::COUNT],
     /// The stats of the player's units above level 1 (R17.7), one row per
-    /// kind and level the player fields, in ascending order of kind, then
+    /// kind and level the player fields, and with Necromancy one per kind
+    /// and level any player fields (R21.16), in ascending order of kind, then
     /// level. Not one of the fields of section 6.5, whose header keeps the
     /// stats at level 1: the rows follow from the match's inputs as `stats`
     /// does, and are in no canonical bytes and no digest.
@@ -318,6 +319,11 @@ pub struct Unit {
     pub summon_ticks: u16,
     /// The Thralls a Summoner has summoned in this battle (R21.14).
     pub summoned: u16,
+    /// The soul essence of a Summoner whose owner has Necromancy, 0 to 15
+    /// (R21.16); 0 for every other unit.
+    pub essence: u8,
+    /// Remaining ticks of being on acid (R21.17).
+    pub acid_ticks: u16,
     /// Whether it is a copy made by Necromancy (R21.16, R21.19).
     pub copied: bool,
 }
@@ -395,6 +401,12 @@ impl Unit {
     /// Chill itself does not slow; Frost Bolts slows beside it.
     pub fn is_chilled(&self) -> bool {
         self.chill > 0
+    }
+
+    /// R21.17: whether the unit is on acid: its `acid_ticks` is above 0. Its
+    /// armour is halved and every amount it takes is a fifth higher (R8.12).
+    pub fn is_on_acid(&self) -> bool {
+        self.acid_ticks > 0
     }
 
     /// R21.19: whether the unit is a spawn: a Thrall, or a copy of any
@@ -490,6 +502,8 @@ impl Unit {
                 0
             },
             summoned: 0,
+            essence: 0,
+            acid_ticks: 0,
             copied: false,
         }
     }
@@ -555,8 +569,8 @@ pub struct DelayedBlast {
 }
 
 /// One ground (section 6.5): a Seeder's canister from the moment it is
-/// fired, or a ground that a card leaves (R20.29). It flies while `delay` is
-/// above 0 and lies after that (R17.18).
+/// fired, a ground that a card leaves (R20.29), or the acid of a dead spawn
+/// (R21.17). It flies while `delay` is above 0 and lies after that (R17.18).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Ground {
     /// The team of the unit that made it: the Seeder that fired the
@@ -581,8 +595,10 @@ pub struct Ground {
     /// Whether it poisons what stands on it: a toxic ground (R20.29).
     pub toxic: bool,
     /// Whether it slows the units on it: a Seeder's does, a card's does not
-    /// (R20.29).
+    /// (R20.29), nor does acid.
     pub slows: bool,
+    /// Whether it is acid: the ground of Acidic Retort (R21.17).
+    pub acid: bool,
 }
 
 impl Ground {
@@ -753,10 +769,15 @@ impl BattleState {
     }
 
     /// R8.12: the armour that counts for `unit`: that of its effective stats
-    /// less what it has lost (R20.26), never under 0. The damage rule and
-    /// the unit card both ask here.
+    /// less what it has lost (R20.26), never under 0, and half of that on
+    /// acid (R21.17). The damage rule and the unit card both ask here.
     pub fn armour_of(&self, unit: &Unit) -> Fx {
-        (self.stats_of(unit).armour - unit.armour_lost).max(Fx::ZERO)
+        let armour = (self.stats_of(unit).armour - unit.armour_lost).max(Fx::ZERO);
+        if unit.is_on_acid() {
+            armour.scaled(rule_constants().acid_armour)
+        } else {
+            armour
+        }
     }
 
     /// The largest radius any unit of the battle can have: that of the

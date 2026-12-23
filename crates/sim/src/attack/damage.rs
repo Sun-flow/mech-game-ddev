@@ -134,17 +134,21 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
 
     // R20.27: a mark raises every amount, before armour and also when armour
     // is ignored.
-    let marked = if victim.is_marked() {
+    let mut raised = if victim.is_marked() {
         blow.amount.ratio(100 + i64::from(victim.mark_pct), 100)
     } else {
         blow.amount
     };
+    // R21.17: then acid does the same; `armour_of` has halved the armour.
+    if victim.is_on_acid() {
+        raised = raised.scaled(constants.acid_taken);
+    }
     // R8.12: armour reduces a hit, but never below the least damage of a
     // hit (1), nor above the hit itself: max(x - armour, min(1, x)).
     let mut amount = if blow.ignores_armour {
-        marked
+        raised
     } else {
-        (marked - armour).max(constants.least_damage.min(marked))
+        (raised - armour).max(constants.least_damage.min(raised))
     }
     .max(Fx::ZERO);
     // R21.2, the order of the amount: after armour, also when armour is
@@ -272,6 +276,7 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
             killer: blow.attacker,
             by_death_throes: blow.death_throes,
             fall: falls,
+            max_hp,
         });
     }
     Dealt { removed, struck }
@@ -594,6 +599,7 @@ mod tests {
                 killer: UnitId(STRIKER),
                 by_death_throes: false,
                 fall: false,
+                max_hp: Fx::from_int(110),
             }]
         );
         // Dead units stay in the list.
@@ -632,6 +638,7 @@ mod tests {
                 killer: UnitId(STRIKER),
                 by_death_throes: true,
                 fall: false,
+                max_hp: Fx::from_int(110),
             }]
         );
     }
