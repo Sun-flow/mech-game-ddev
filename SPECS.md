@@ -3335,6 +3335,7 @@ The states that techs 41 to 47 give (section 21.6; UI29) are read from the unit'
 - A shrouded unit (`shrouded` 1) has a dotted ring just outside its own shape, at 3/2 of its radius, in its team's colour.
 - A bulked-up unit (`bulk_ticks` above 0) has a second outline of its own shape just outside its own, 3/2 as large, in its team's colour: for a Bruiser a second hexagon.
 - A unit with haste (`haste_ticks` above 0) shows two small open chevrons behind it, one after the other, pointing the way it faces, in the light marks colour; they drift back from it, and with reduced motion they stand still.
+  The first starts 5/4 of the unit's radius from its centre, never less than 4 pixels outside the shape, and each is 4/5 of the radius across, never less than 6 pixels.
 - The dotted ring and the second outline are never less than 4 pixels outside the shape, so they stay clear of a level outline at a far zoom, and are 1.5 pixels wide.
 - They are drawn whatever the Health bars setting is, and change nothing of when a health bar is drawn.
 An instant shot (R8.11) is a line 2 pixels wide from the attacker to the point where the shot ended, in the attacker's team colour, drawn for 150 ms and fading out over that time; with reduced motion on it is drawn for the same time without fading (A146).
