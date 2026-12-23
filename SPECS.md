@@ -554,7 +554,7 @@ Dead units stay in the list until the battle ends.
 | 54 | `route_left` | `u8` | The points of its beacon's path it has still to reach: 2, 1 or 0 (R20.25); 0 for a unit that follows no beacon |
 | 55 | `route_offset` | 2 x `Fx` | Where it started less the centre of its beacon's circle (R20.25); 0 for a unit that follows no beacon |
 | 56 | `summon_ticks` | `u16` | Ticks until a Summoner summons its next Thrall (R21.14); 0 for a kind that is not a Summoner |
-| 57 | `summoned` | `u16` | The Thralls a Summoner has summoned in this battle (R21.14) |
+| 57 | `summoned` | `u16` | The place of a Summoner's next Thrall in the Chaff Bay table, 0 to 19: the Thralls it has summoned in this battle, 0 again after 19 (R21.14) |
 | 58 | `essence` | `u8` | Soul essence, 0 to 15 (R21.16); 0 for a unit that is not a Summoner whose owner has Necromancy |
 | 59 | `acid_ticks` | `u16` | Remaining ticks of being on acid (R21.17 in section 8.6) |
 | 60 | `copied` | `u8` | 1 for a copy made by Necromancy (R21.16), 0 for every other unit (R21.19) |
@@ -1106,7 +1106,8 @@ Geometry follows section 6.2 exactly.
   For a spawn whose owner has Soul Link for the Summoner let n be the number of the owner's other living spawns: `spawns` less 1 while the spawn lives.
   Its maximum HP, its armour and its damage are each its value of R17.7 x (20 + n) / 20 (one R6.10 ratio), read whenever a rule reads them: the armour of R8.12, the damage of R8.11 sub-step 2, and the maximum HP of rage, Lifesteal, Unstoppable, poison, Chaff Bay, the shares of Final Stand and Bulk Up (R21.3), Bulk Up's healing and Undying's rise.
   When n rises by one, the spawn's HP rises by what its maximum HP rose by; when n falls, its HP is brought down to its new maximum HP if it is above it.
-  A Berserker copy that falls under Undying is still a living spawn: it counts, and while it revives its HP follows R21.6 alone and does not rise with n (P76.7).
+  A Berserker copy that falls under Undying is still a living spawn: it counts, and while it revives its HP is that of the line of R21.6 at its maximum HP of the moment (A240; P76.7).
+  So when n changes its HP changes at once, to maximum HP x 3/10 x (60 - `revive_ticks`) / 60, and not by what its maximum HP rose by.
   A new spawn is created with full HP at the count that includes it.
   The spawns of all of a player's Summoners count together ("any summoner" is any Summoner of the same player); another player's never do, an ally's neither; there is no upper limit, so twelve living spawns have +55% each.
   A copy has the bonus on its kind's stats with its owner's techs, so a copied Sentinel beside eleven Thralls has 3,410 HP and armour 93, and a copied Summoner, which counts and gains, has more HP and summons as before.
@@ -1161,7 +1162,7 @@ Geometry follows section 6.2 exactly.
   A frozen unit (R17.20) chooses its target as any other.
 - **Intangible units (R21.1).** An intangible unit is no unit of S in step 1 and no candidate in step 3; a target that is intangible counts as not alive in steps 2 and 3, and so does a `label` that names one in step 4.
   An intangible unit chooses its own target as any other, and so does a reviving one (R21.6), which is frozen.
-  It stays a living unit for everything else: it counts for the end of the battle (R8.15), the separation of R8.4 moves it and others round it, it can be healed, and its own barrier still absorbs; but while a unit is reviving nothing changes its HP except the rise of R21.6.
+  It stays a living unit for everything else: it counts for the end of the battle (R8.15), the separation of R8.4 moves it and others round it, it can be healed, and its own barrier still absorbs; but while a unit is reviving nothing changes its HP except the rise of R21.6, which follows its maximum HP (R21.19).
 - **R17.16 First targets (A153).** `sim` gives a function that takes what R8.14 takes and returns, for every unit, the target it holds after step 2 of the first tick (R8.3), without advancing the battle; it draws no random number.
   The Build screen calls it with the packs it shows: every player's packs of earlier rounds, with the techs and levels they had in the last battle, and the local player's draft plan with their techs and levels as they stand (section 10.5).
   It is worked out again after an edit of the draft plan, at most once a frame.
@@ -1556,7 +1557,7 @@ Geometry follows section 6.2 exactly.
   A frozen Summoner's timer stands still.
   It summons from the start of the battle, whether or not an enemy is near, the first Thrall in the 210th tick, and without a limit: a battle of 90 seconds is at most 12 Thralls a Summoner.
   A copied Summoner's timer is first lowered in the tick after the one it appeared in, so its first Thrall comes 210 ticks after it did.
-  The Thrall appears at s's position plus offset number (`summoned` mod 20) + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position (R8.10), by a Thrall's radius; `summoned` then rises by 1, and stays at 65,535 once there.
+  The Thrall appears at s's position plus offset number `summoned` + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position (R8.10), by a Thrall's radius; `summoned` then rises by 1, and becomes 0 instead of 20, so it has no largest count to run into (A241; P76.5).
   It is created as Scavenge creates a unit: the next spawn ID of s's owner (R6.19), s's `owner`, `team` and `pack_id`, the kind Thrall, `level` = s's level, `alive` = 1, full HP at the count of R21.19 that includes it, `start_pos` and `anchor` = its position, and zero in every other field; `spawns` of its owner rises by 1 (R21.19); it is inserted so the unit list stays in ID order, a `Spawned` event is produced, and it acts from the next tick, as Scavenge's Chaff do.
   A Summoner that died in the tick, in any step, does not summon in it.
   210 ticks is a number of section 12.4.
@@ -3662,7 +3663,7 @@ These are the points at distance 10 at 0, 120 and 240 degrees (10 x 0.8660254 = 
 
 463,410 is 10 / √2 = 7.07106781 as a raw value, and 1,135,117 is 20 x √3 / 2 = 17.3205081.
 
-**Summoning.** A Summoner's Thralls appear at its position plus an offset of the Chaff Bay table: offset number (`summoned` mod 20) + 1 for each, so its first Thrall takes offset 1 and its 21st offset 1 again (R21.14).
+**Summoning.** A Summoner's Thralls appear at its position plus an offset of the Chaff Bay table: offset number `summoned` + 1 for each, `summoned` going from 0 to 19 and round again, so its first Thrall takes offset 1 and its 21st offset 1 again (R21.14).
 
 ### 12.8 A match ledger
 
