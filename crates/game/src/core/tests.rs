@@ -914,7 +914,7 @@ fn the_match_is_written_to_the_event_file_and_its_match_file_is_saved_and_kept()
     let position = |name: &str| names.iter().position(|n| *n == name);
     let started = position("match_started").expect("match_started");
     let first_saved = position("match_file_saved").expect("match_file_saved");
-    // The file is named by the start of the match, so the log must have
+    // The file is dated by the start of the match, so the log must have
     // seen `match_started` first.
     assert!(started < first_saved);
     let saved: Vec<&serde_line::Line> = written
@@ -924,14 +924,17 @@ fn the_match_is_written_to_the_event_file_and_its_match_file_is_saved_and_kept()
     // One write after every Result screen, each followed by one event:
     // nothing writes `match_file_saved` twice.
     assert_eq!(saved.len(), rounds);
-    let file_name = saved[0].file.clone().expect("the file's name");
-    assert!(file_name.starts_with("match-") && file_name.ends_with(".mgm"));
-    assert!(!file_name.contains('/') && !file_name.contains('\\'));
-    assert!(
-        saved
-            .iter()
-            .all(|line| line.file.as_deref() == Some(&file_name))
-    );
+    assert!(saved.iter().all(|line| line.file.is_none()));
+    let in_matches: Vec<String> = std::fs::read_dir(data.join("matches"))
+        .expect("the matches folder")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.ends_with(".mgm"))
+        .collect();
+    let [file_name] = in_matches.as_slice() else {
+        panic!("one match file: {in_matches:?}");
+    };
+    let file_name = file_name.clone();
+    assert!(file_name.starts_with("Player 1_duel-vs-ai_"), "{file_name}");
     let bytes = std::fs::read(data.join("matches").join(&file_name)).expect("the match file");
     let file = decode_match_file(&bytes).expect("a match file");
     assert_eq!(file.match_id, match_id);

@@ -154,7 +154,7 @@ If the game crashed or was closed by the system, the next start says "The game c
 | Settings | `%APPDATA%\mech-game\config\settings.toml` | `~/.config/mech-game/settings.toml` |
 | Logs, match files, reports | `%APPDATA%\mech-game\data\` | `~/.local/share/mech-game/` |
 
-The data folder holds `logs` (kept for 14 days), `matches` (recent matches, which the game can replay), `reports` (written when the two computers did not agree) and `feedback` (the 20 newest feedback files).
+The data folder holds `logs` (kept for 14 days), `matches` (recent matches, which the game can replay, named by who played, the mode and the date; you can rename them, as long as the name still ends in `.mgm`), `reports` (written when the two computers did not agree) and `feedback` (the 20 newest feedback files).
 
 ## Options for testers
 

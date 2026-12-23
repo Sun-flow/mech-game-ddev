@@ -1475,6 +1475,7 @@ dependencies = [
 name = "gamelog"
 version = "0.6.1"
 dependencies = [
+ "chrono",
  "directories",
  "protocol",
  "serde_json",

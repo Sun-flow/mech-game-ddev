@@ -58,7 +58,7 @@ A version changes only together with this table.
 | `toml` | 1.2.3 | Settings file | D12 |
 | `directories` | 6.0.0 | Per-user folders | D12 |
 | `arboard` | 3.7.0 | Clipboard, for the invite | D7 |
-| `chrono` | 0.4.45 | The local date and time of a recorded match on the Replays screen (in `game` only; default features off, `clock` on) | A133 |
+| `chrono` | 0.4.45 | The local date and time of a recorded match, on the Replays screen and in a match file's name (in `game` and `gamelog` only; default features off, `clock` on) | A133, A236 |
 | `tracing` | 0.1.44 | Diagnostics | D14 |
 | `tracing-subscriber` | 0.3.23 | Diagnostics output | D14 |
 | `tracing-log` | 0.2.0 | Capturing dependencies' `log` output | D14 |
@@ -260,7 +260,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `net` | The `Transport` interface; the iroh transport; the in-memory transport for tests | `protocol` | `iroh`, `tokio` |
 | `ai` | The AI's levels and the random builder of section 8.12 | `sim`, `protocol` | none |
 | `session` | The lobby and the match state machine of section 4 for one client, headless: it takes messages, the current time and a random source as input, steps the battle, and produces messages, game events, presentation events, the match file's contents, and a view of the match for the interface; it also holds the stepper that rebuilds a match from its match file, which the game's replay drives (section 13.3), and the re-run function that builds a mismatch report (section 13.4), which drives the same stepper (Q287) | `sim`, `protocol`, `net` (the types of the `Transport` interface only), `ai` | none |
-| `gamelog` | Everything written to the data folder: game events as JSON lines, diagnostics through `tracing`, match files, mismatch reports, feedback files; the folders and file names of section 13.1 | `sim` (read-only types: the events and reports of `protocol` are made of them), `protocol` | `serde`, `serde_json`, `tracing-subscriber`, `tracing-log`, `directories` |
+| `gamelog` | Everything written to the data folder: game events as JSON lines, diagnostics through `tracing`, match files, mismatch reports, feedback files; the folders and file names of section 13.1 | `sim` (read-only types: the events and reports of `protocol` are made of them), `protocol` | `serde`, `serde_json`, `tracing-subscriber`, `tracing-log`, `directories`, `chrono` |
 | `settings` | Client settings, the input-action table and key bindings; the TOML file | none | `serde`, `toml`, `directories` |
 | `camera` | The camera value and its maths (section 10.12), with no window | none | none |
 | `render` | The wgpu renderer, and the two tables that say how things look: the look table (section 12.9) and the team table (section 12.6). It creates the graphics device and surface for the window `game` hands it. It draws everything that lives in the world: ground, grid, centre and deploy-zone lines, walls, units with their patterns, health bars, barrier rings, projectiles, splash and death marks, hit flashes, pack outlines and the ground tint of this round's packs, the selection, range circles, the packs being dragged, and the debug views | `sim` (read-only types), `camera`, `settings` | `wgpu` |
@@ -1330,10 +1330,10 @@ Geometry follows section 6.2 exactly.
   Splash, bursts, damage over time and grounds are never dodged.
   So a Scout with Elusive alone dodges 2% to 12% between its attacks, one with Evasion too 27% to 37% of shots, and at 1.5 attacks per second it is shrouded every 4.7 seconds of firing.
   A dodged blow lands no splash on the units beside the Scout either, a blow can be dodged by Elusive though Evasion's own 25% stays for shots, the chances add, and the stacks start again from 0 when the shroud forms (Q458).
-- **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100 (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
+- **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100, a Sentinel maximum HP x 1/100 (A234) (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
   It heals at all times, in a fight and while frozen too.
-  So a Sentinel regains 88 HP a second and a Bruiser 60, and it cancels two stacks of poison.
-  The 4% is treemom's number, kept in her answer to Q461.
+  So a Bruiser regains 60 HP a second, and it cancels two stacks of poison; a Sentinel regains 44, and it cancels one.
+  The 4% is treemom's number, kept in her answer to Q461; the Sentinel's 2% is her answer to P75.6, after package 75 measured that at 4% it gained more from this tech than any kind gains from any other.
 - **R8.7 Interception** (step 5; A186, Q407).
   For each living Interceptor i in ID order with `cooldown <= 0` that is not frozen (R17.20): find the nearest rocket of another team whose `missed` is 0, whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
   If there is one, i shoots at it: `i.cooldown = i.cooldown + interval`, and i is marked as having intercepted this tick (a note that lives only until the end of step 6 and is not part of the state), whether the shot succeeds or misses.
@@ -2407,7 +2407,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
        A tile shows the tech's icon and, in its lower right corner, the cost of its next level, or the level it is owned at as I, II or III once no further level can be bought.
        A tile of a tech the player owns has its outline in the success colour, and shows the level reached, in its lower left corner, beside the cost while another level can be bought.
        Hovering or focusing a tile opens a card to the left of the box with the tech's name and next level, as "High-Caliber II" (a tech with one level shows its name alone), that level's effect text and its cost, or, once no further level can be bought, the level reached, its effect text and "Owned" with the tick of section 10.1 (Q294).
-       The effect text of a level 1 is the tech's text of section 12.3; that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1, in the same words, as "Attack range +20.".
+       The effect text of a level 1 is the tech's text of section 12.3 for the pack's kind (A234); that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1 for that kind, in the same words, as "Attack range +20.".
        A click, or Enter, buys the next level; a tile the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
        - **Bought this round (A195).** A tile of an own pack with a level bought this build phase carries a small dot in the success colour in its upper right corner, and while planning its card ends with the line "Bought this round. Right click to refund: +N gold", N being what the refund gives back (R8.25).
          A right click on the tile refunds that level; with nothing to refund it does nothing.
@@ -2649,7 +2649,7 @@ A round that did not count has no statistics and shows as a gap in the army valu
 | Control | Keys | Leads to |
 | --- | --- | --- |
 | Rematch | `gameover.rematch`, or Enter on the button | Sends the request; the lobby when everyone has asked. Once asked, the button reads "Cancel rematch" and takes the request back (R7.16; Q199) |
-| Save match file | Enter | Keeps this match's file (section 13.3) and shows its file name, never its full path; focus stays on it (A155) |
+| Save match file | Enter | Keeps this match's file (section 13.3) and shows its file name, never its full path, on one line, cut with an ellipsis where it does not fit and whole in a tooltip (A236); focus stays on it (A155) |
 | Send feedback | Enter | The Feedback screen with this match's files (section 10.14); Cancel or Done returns here |
 | Settings | Enter | Settings; Back returns here |
 | Main menu | Escape, or Enter on the button | The main menu, at once; leaves the session |
@@ -2892,7 +2892,8 @@ On the problem form every box starts ticked, except a diagnostics log that holds
 On the experience and balance forms the match file and the settings box start ticked, and every log and mismatch report unticked.
 Until the player changes a tick, the ticks are those the form shown starts with; from the first change on they stay as they are, whichever form is shown (P60.4).
 
-**Which files are offered.** The match is the one the form was opened in (from a match screen, its escape menu or its Game over) or the one being replayed; from the main menu it is the newest match file in `matches/` and `matches/kept/` (by name) whose start time, read from its name, is less than 24 hours old, and otherwise none.
+**Which files are offered.** The match is the one the form was opened in (from a match screen, its escape menu or its Game over) or the one being replayed; from the main menu it is the newest match file in `matches/` and `matches/kept/` whose start time (section 13.3) is less than 24 hours old, and otherwise none.
+A match's file is found by the match ID it holds, whatever its name.
 Offered are: that match file as it stands; the mismatch reports in `reports/` whose names carry the match's 8 digits; and this instance's event and diagnostics files for each UTC day from the match's start to today, or with no match for today and the day before.
 From the crash offer the instance and the first day are those of the run that did not close (section 13.1).
 Files are listed in that order, logs by date.
@@ -3000,12 +3001,12 @@ Closing returns focus to the icon that opened the guide (R11.6).
 The recorded matches, to watch in the game (A133).
 Opened with Replays on the main menu.
 
-**Contents.** The heading "Replays"; under it the line "Matches you saved stay until you delete them; the 20 newest of the others are kept."; a list in two groups, "Saved" (the match files in `matches/kept/`) and then "Recent" (those in `matches/`), each newest first by file name, each group with the column headings Played, Mode, Players, Rounds and Result; a message line under the list, empty unless an action failed; the buttons Watch, Save, Open data folder and Back.
+**Contents.** The heading "Replays"; under it the line "Matches you saved stay until you delete them; the 20 newest of the others are kept."; a list in two groups, "Saved" (the match files in `matches/kept/`) and then "Recent" (those in `matches/`), each newest first by start time (section 13.3), equal ones by file name, each group with the column headings Played, Mode, Players, Rounds and Result; a message line under the list, empty unless an action failed; the buttons Watch, Save, Open data folder and Back.
 A group with no files shows "No saved matches yet." or "No recent matches yet." in place of its rows.
 The files are read on `game`'s worker thread (section 5.3) when the screen opens and after Save; until they are read the list shows "Reading matches...".
 
-Each row is one match file:
-- **Played:** the start time in the file's name, in the computer's local time, as "13 Dec 2026, 14:05" (English month abbreviation, 24-hour clock).
+Each row is one match file, whatever its name: a file the player renamed stays in the list as long as its name ends in `.mgm` (section 13.3; A236).
+- **Played:** the match's start time (section 13.3), in the computer's local time, as "13 Dec 2026, 14:05" (English month abbreviation, 24-hour clock).
 - **Mode:** "Duel", "Duel against the AI" (a duel with an AI seat), "Free-for-all" or "Round robin", from the file's `layout`.
 - **Players:** in a duel the two seats' names in slot order, as "Kestrel vs Halcyon"; a seat whose name is empty reads "Player" and its slot number plus 1 (section 10.1).
   In a larger match, "4 players" or "8 players".
@@ -3261,13 +3262,16 @@ Multipliers are exact fractions (R6.10).
 Twelve stat techs have three levels, bought one at a time (R8.1; A150): Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius, Fortify and Wide Canisters.
 One behaviour tech has three levels too, Lingering Ground (R8.1; A159): its first level adds 60 ticks to a ground's time and each later level 30, so a ground lasts 2, 4, 5 or 6 seconds.
 The "Effect" column is a tech's first level; the table of R8.1 has what each later level adds.
+**A tech may differ by kind (A234).** Its values, and how it works, may be other for one kind than for another.
+Where they are, the "Effect" cell gives the effect most of its kinds have, and then each other kind's, after the kind's name and a colon.
+A player reads one kind's techs at a time, so what the game shows for a tech is the effect it has for that kind alone, without the kind's name before it: it never tells what the tech does for another kind.
 Every other tech has one level.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `range_boost` | Range | stat | Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor, Echo, Seeder | Attack range +40. |
 | 2 | `armour_boost` | Armour | stat | every kind except Chaff | Armour +30. |
-| 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +10 for the Sentinel and the Bruiser, +15 for the Artillery; the Berserker's becomes 12. |
+| 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +10. Artillery: Splash radius +15. Berserker: Splash radius becomes 12. |
 | 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery, Echo, Seeder | Maximum HP x 6/5. |
 | 5 | `overdrive` | Overdrive | stat | Chaff, Sentinel, Bruiser, Dragoon, Artillery, Shield | Move speed x 6/5. |
 | 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser, Echo | Damage x 23/20. |
@@ -3311,7 +3315,7 @@ Every other tech has one level.
 | 44 | `elusive` | Elusive | behaviour | Scout | Each attack gives a stack: +2% chance to dodge a shot or a blow aimed at it. At 7 stacks it is shrouded: it dodges the next one for certain, and the stacks start again (R21.7, R21.8). |
 | 45 | `toxic_skin` | Toxic Skin | behaviour | Bruiser | Each enemy that strikes it has a 50% chance to gain a stack of poison (R21.9). |
 | 46 | `bulk_up` | Bulk Up | behaviour | Bruiser | The first time it falls to 50% of its HP, for 10 seconds it takes 30% less damage, heals 20 HP a second and deals 30 more damage (R21.10). |
-| 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second (R21.11). |
+| 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second (R21.11). Sentinel: It heals 2% of its maximum HP a second. |
 
 "Chaff Bay" was a working name (section 18.3) until treemom kept it, with its effect text (A213).
 Techs 41 to 47 came with section 21 (A216, A227); each package moves its techs' rules from there into section 8, under their own numbers.
@@ -3384,7 +3388,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
 | Incendiary Rounds | 5,033,165 in 16,777,216 (30%) for each hit | R8.8 (A152) |
 | Burn | 90 ticks from the newest; each 15 ticks, 10, ignoring armour | R8.11 (A152) |
-| Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP | R21.11 (A216) |
+| Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP; the Sentinel 1/100 | R21.11 (A216, A234) |
 | Ground | lies 60 ticks; a unit standing on it has `slow_ticks` of at least 2 | R17.18, R17.19 (A159) |
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
 | Burning ground | each 15 ticks of standing on it, 20, ignoring armour | R17.19 (A159) |
@@ -4234,7 +4238,7 @@ A status or outcome of an attempt or match that has not finished is written "not
 | `forfeit` | `player`, `reason` ("left", "connection_lost", "overdue", "protocol_error", "invalid_plan") | section 4.1 |
 | `rematch` | `player`, `wanted` | a `Rematch` is sent or received |
 | `match_ended` | `outcome` ("win", "draw", "not_verified"), `winner_team`, `reason` ("lp", "surrender", "forfeit", "both_out", "both_invalid", "not_verified"), `rounds` (how many reached a battle, Q94) | Game over |
-| `match_file_saved` | `file` (name only) | a match file is written or kept; written by `gamelog`, which writes the file (section 13.3) and writes this event after each write and each "Save match file", with the name it gave the file (Q92, Q221) |
+| `match_file_saved` | `kept` (`true` or `false`) | a match file is written (`false`, or `true` for a file already in `matches/kept/`) or moved to `matches/kept/` (`true`); written by `gamelog`, which writes the file (section 13.3) and writes this event after each write and each "Save match file" (Q92, Q221). The event's `match` says which file it is: the file's name holds display names, so no log holds it (A236) |
 | `feedback_saved` | `file` (name only), `kind`, `severity`, `screen`, `attachments` (how many files it holds) | a feedback file is written (section 13.10) |
 | `feedback_sent` | `file` (name only), `bytes` (the file's size), `ok` (`true` or `false`) | an upload of a feedback file has ended, sent or not, once for each attempt (R18.15) |
 | `unclean_exit` | `started` (the start time the file `INSTANCE.running` held) | the start finds that the previous run did not close cleanly (section 13.1) |
@@ -4247,14 +4251,31 @@ A replay, the bench scene and the sandbox write `app_started` and display events
 
 ### 13.3 The match file
 
-Every match is recorded as it is played, in `matches/match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` (UTC start time and the first 8 hexadecimal digits of the match ID).
-A file is taken for a match file by its name alone, and one rule says which names are: the clean-up of `matches/`, the Replays screen (section 10.16), the files a feedback form offers (section 13.10) and "Save match file" all use it (Q390).
-The rule is that form and nothing else: `match-`, the 8 digits of a date, `-`, the 6 digits of a time of day, `-`, 8 hexadecimal digits in either letter case, and `.mgm`; the game writes those digits in lower case, and a name's digits and a match ID's are compared without regard to letter case.
+Every match is recorded as it is played, in a file of `matches/` whose name says who played, what and when (A236): `PLAYERS_MODE_DATE.mgm`, as `rikuriku-Zob_duel_2026-12-21.mgm`.
+
+- **PLAYERS:** the display names of the people in the match, in slot order, joined by `-`.
+  AI seats are left out.
+  A name is written as the match shows it, without the characters a file name cannot hold on Windows or Linux (control characters and `< > : " / \ | ? *`) and without spaces and full stops at its ends; a name with nothing left is "Player" and its slot number plus 1.
+  This part is at most 100 bytes of UTF-8: when the names are longer, as many as fit are written, in order, and then `+` and the number left out, as `gromb-Zob+6`.
+  A match with no person in it has `AI` here.
+- **MODE:** `duel`, `duel-vs-ai` (a duel with an AI seat), `free-for-all` or `round-robin`, from the file's `layout`.
+- **DATE:** the day the match started, `YYYY-MM-DD`, in the computer's local time, as the Replays screen shows it.
+- **A name that is taken.** When `matches/` or `matches/kept/` already holds a file of that name, the local start time is added, `_HHMM`, as `rikuriku-Zob_duel_2026-12-21_0448.mgm`; when that is taken too, `-2`, `-3` and so on follow it.
+  The name is chosen at the match's first write and stays the same for its later ones.
+  "Save match file" moves the file under its name, and under the next free name by the same rule should `matches/kept/` have gained a file of that name since.
+
+**What is a match file.** A file in `matches/` or `matches/kept/` is taken for a match file when its name ends in `.mgm`, in either letter case; what match it holds is read from its contents, never from its name.
+The Replays screen (section 10.16), the files a feedback form offers (section 13.10) and "Save match file" all go by this, so a player may give a file any name.
+Only of a file that cannot be read do the 8 digits in a name of the older form (below) still say which match it is of.
+The clean-up of `matches/` alone looks at the rest of the name: it deletes only files named as the game names them, in the form above or in the older form, which builds up to 0.6.1 gave, `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` (UTC start time and the first 8 hexadecimal digits of the match ID, in either letter case), so a file the player gave a name of their own is never deleted.
+
+**When a match started** is the first of these that is there: the file's field `started` (below), when the file can be read and the field is neither 0 nor past the year 9999; the time in a name of the older form; the time the file was last changed.
+
 `session` produces the file's contents and `gamelog` writes them: the whole file is written again (to a temporary file that then replaces it) after every Result screen and at Game over; a Result screen that ends in Game over gives one write, holding the outcome (Q92).
 The 20 newest are kept, checked at start and after every write of a match file (Q85); "Save match file" on the Game over screen moves the file to `matches/kept/`, where it is never deleted automatically.
-"Newest" is by file name, which sorts by start time, and the file just written is never deleted.
+"Newest" is by start time, equal ones by file name, and the file just written is never deleted; the 20 are counted among the files the clean-up may delete.
 The temporary file is `NAME.tmp` beside the real one, renamed over it (mismatch reports are written the same way); one left by a crash is not cleaned up.
-A match kept and then saved again is written in `kept/`; a save for a match whose `match_started` this log never saw is named by the time of the save; keeping a match that is unknown or already kept writes no event.
+A match kept and then saved again is written in `kept/`; a save for a match whose `match_started` this log never saw takes the time of the save as its start; keeping a match that is unknown or already kept writes no event.
 Each `match_started` event the log is handed begins a new file name, from its own time, also for a match ID the log has met: every run of the tutorial has the same match ID (section 10.17), and a later run is never written over an earlier run's file, kept or not (P61.10).
 A match file or report that cannot be written gives a warn line in the diagnostics file, with no path in it.
 
@@ -4278,11 +4299,15 @@ Its fields, in order, with the encodings of section 7.2:
 9. `outcome`: `u8` (0 not finished, 1 won, 2 draw, 3 could not be verified); `winner_team`: `u8` (255 for none); `reason`: `u8` (0 none, 1 life points, 2 surrender, 3 forfeit, 4 both out, 5 both plans invalid); `out_slot`: `u8`, the player who surrendered or forfeited (255 for none); `out_reason`: `u8`, why that player forfeited (0 none or a surrender, 1 left, 2 connection lost, 3 overdue, 4 protocol error, 5 invalid plan).
    With `outcome` 0 or 3, `winner_team` is 255 and `reason` is 0.
    With `reason` 5 (both plans invalid), `out_slot` is 255 and `out_reason` 0.
+10. `started`: `u64`, when the match started, in milliseconds since 1970-01-01 UTC, or 0 when that is not known (A236).
+    `gamelog` fills it in as it writes the file, from the time it was handed `match_started`; `session`, which reads no clock, and `mech-harness play` write 0.
+    It is the last field, after `out_at_end` (section 16.9).
 
 A match file contains every input of the match, so replaying it reproduces every battle (DV4); section 16.9 adds each round's `pairs` and `out_at_build`, each attempt's `out` and `out_at_end`, which a file of any mode holds (A134).
 The offers of a match are not stored: a replay works each round's offer out again from the match ID, the nonces and the attempts the file holds, and from the round's `out_at_build` (R20.4, section 16.9).
 An AI seat's nonces and plans are stored like a person's; a replay also produces them again from R8.31, at the level of the seat's `builder` and with the opponent that level reads (R19.5), and compares.
 Of personal information it holds only each seat's display name (A133): no chat and no addresses.
+Its file name holds the names of the people who played, so the name is shown on the player's own screen and written in no log, mismatch report or feedback file (HR7, A236).
 A copy of a match file inside a mismatch report (section 13.4) or a feedback file (section 13.10) has every seat's `name` emptied.
 Reading a match file refuses one that breaks a range or a rule of the list above: an empty seat, a builder for a person, a builder of 4 or above, bans or plans out of slot order, an attempt above 1, a `card_ruleset` other than 0, a `digest` that is not zero with `status` 4, or a break of the rules of field 9; an `outcome` of 1 with `winner_team` 255 is not refused.
 
@@ -4527,13 +4552,13 @@ Fields, in this order:
 | `enjoyed`, `frustrated` | the experience form's first two texts, treated the same way; `""` when empty and on the other forms |
 | `too_strong`, `too_weak` | the balance form's ticked kinds, each a list of kind identifiers (section 12.1's, as `echo`) in that section's order; `[]` on the other forms |
 | `settings` | when "Settings" is ticked, the settings in effect as one object of objects, by the sections and keys of the settings file (section 12.11), without `display_name`, `relay` and `log_dir`; otherwise `null` |
-| `files` | a list, in the order shown on the form, of the ticked files, each an object: `name` (the file name only), `type` (`events`, `diagnostics`, `match` or `report`), `bytes` (its size on disk), `truncated` (`true` or `false`), `encoding` (`text`, or `hex` for a match file) and `content`; a match file is written with every seat's `name` emptied (section 13.3) |
+| `files` | a list, in the order shown on the form, of the ticked files, each an object: `name` (the file name only; a match file's is written `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`, with its UTC start time and the first 8 hexadecimal digits of its match ID, because its own name holds display names; A236), `type` (`events`, `diagnostics`, `match` or `report`), `bytes` (its size on disk), `truncated` (`true` or `false`), `encoding` (`text`, or `hex` for a match file) and `content`; a match file is written with every seat's `name` emptied (section 13.3) |
 
 A file of format 1, written by a build before 0.7.0, has no `form`, `enjoyed`, `frustrated`, `too_strong` or `too_weak`, and its `kind` may be one of `BAL`, `FEEL`, `UX`, `IDEA` and `GEN` with ratings.
 The game writes format 2 only.
 
 An event or diagnostics log longer than 4 MiB is cut to its last 4 MiB, starting after the first line break of what is kept, and gets `truncated` `true`; match files and reports are never cut.
-A file that cannot be read when the feedback file is saved is left out, with a warn line in the diagnostics file that names the file by file name only.
+A file that cannot be read when the feedback file is saved is left out, with a warn line in the diagnostics file that names the file by file name only, or a match file as "a match file" (A236).
 
 **What it may contain (HR7, LG6; Q227).** The codes, the texts as the player typed them, and files that already follow the rules of section 13.2.
 Never the display name, chat text, the relay address, the log folder or any full path.
@@ -4670,7 +4695,8 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC72 | Playtest | On the main menu, in the escape menu of a match and on the Build screen, the Units icon opens the Units guide and pressing it again or Escape closes it, focus returning to the icon; choosing each of the 15 kinds shows its stats as section 12.1 lists them, its range in the chart and its techs; with the Range tech bought for Strikers, resting the pointer on the Strikers shop item shows range 200 beside its base 160. | UI12 |
 | AC83 | Playtest | Automated: a lobby's match settings of section 4.4 reach every client in `Lobby` and `Start` and the match file; with each non-starting value the match uses it (the build timer and No limit, the ban timer following it, the last player timer, starting life points including a custom value, points to win, bans per player, gold, packs and the longest battle), a replay of its match file gives the same digests, and at the starting values the golden digests are unchanged. | UI15 |
 | AC84 | Playtest | In the lobby the host changes each setting of section 4.4, the others see it disabled, "More settings" opens and closes, and a match started with changed settings is remembered: the next lobby of that mode, online or against the AI, opens with them. | UI15 |
-| AC82 | Playtest | From the main menu, Replays lists the saved and the recent match files with the players' names; Watch plays the chosen one in the game and returns to the list; Save moves a recent one to Saved; a file from another version is listed, disabled. | UI14 |
+| AC82 | Playtest | From the main menu, Replays lists the saved and the recent match files, a renamed one too, with the players' names; Watch plays the chosen one in the game and returns to the list; Save moves a recent one to Saved; a file from another version is listed, disabled. | UI14 |
+| AC148 | Playtest | Automated: a match's file is named by the people who played, the mode and the local date; a second match of the same people, mode and day gets its start time too, and neither file is written over; characters a file name cannot hold are left out, and eight long names stay within 100 bytes; a renamed file is listed, watched, saved and offered with feedback; the clean-up deletes no file with a name of the player's own; no log line and no feedback file holds a match file's name. | UI14, HR7 |
 
 ## 15. Milestones and out of scope
 
@@ -6809,6 +6835,8 @@ treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% incre
 | --- | --- | --- | --- | --- | --- |
 | 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second. |
 
+**Changed by A234.** The Sentinel heals 2% a second, 1/100 of its maximum HP each time; the numbers for it below are the ones package 75 measured.
+
 - **R21.11 (treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100 (one R6.10 ratio), up to maximum HP.
   It heals at all times, in a fight too; it has one level.
   So a Sentinel regains 88 HP a second and a Bruiser 60, and it cancels two stacks of poison.
@@ -6971,7 +6999,7 @@ Their mark is "Techs" for the first part and "Summoner" for the second.
 | AC133 | Techs | A Scout with Elusive has 1 to 6 stacks after as many attacks and is shrouded after the seventh with 0 stacks; shrouded, it dodges the next shot or melee blow aimed at it without a roll and gains no stack until then; with a fixed round seed its dodges at 2% to 12%, and at 27% to 37% with Evasion, are those of the rolls of section 6.4; a splash is never dodged. | UN37 |
 | AC134 | Techs | With a fixed round seed, the enemies that strike a Bruiser with Toxic Skin, by a blow, a shot or a splash, from any distance, gain a stack of poison naming the Bruiser on the rolls section 6.4 gives at 50% and on no other, up to five; poison damage, a ground and a counterattack cause no roll. | UN37 |
 | AC135 | Techs | A Bruiser with Bulk Up brought to half its HP takes, for 300 ticks, 7/10 of each amount after armour, heals 10 HP twenty times, 15 ticks apart, and deals 30 more damage, 60 more on a Charge; it does so once a battle. | UN37 |
-| AC136 | Techs | A Sentinel, a Bruiser, a Dragoon and a Seeder with Regeneration each gain 2% of their maximum HP in every tick T with T % 15 = 0, never above it, a level 2 unit twice a level 1 unit's amount; no other kind can buy it. | UN37 |
+| AC136 | Techs | A Bruiser, a Dragoon and a Seeder with Regeneration each gain 2% of their maximum HP, and a Sentinel 1% (A234), in every tick T with T % 15 = 0, never above it, a level 2 unit twice a level 1 unit's amount; no other kind can buy it. | UN37 |
 | AC137 | Techs | A battle with every tech of sections 21.2 to 21.5 in play gives the same digest on Windows and Linux, and every golden scenario in which none is owned ends on the same tick with the same survivors, HP and statistics as before. | UN37, HR2 |
 | AC138 | Techs | Each state of section 21.6 is drawn with its mark and named on the unit card, none told apart by colour alone; `mech-harness balance techs` has a row for each of the seven, and its reports are in package 75's pull request. | UI29, UN40 |
 | AC139 | Summoner | The data tables hold the Summoner's and the Thrall's rows, the Summoner's pack and techs 48 to 52, and a test compares them; a plan or a ban naming the Thrall is rejected. | UN38 |

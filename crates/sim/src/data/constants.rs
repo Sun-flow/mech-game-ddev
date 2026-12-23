@@ -1,6 +1,6 @@
 //! Match, economy and rule constants (SPECS.md section 12.4).
 
-use super::ratio;
+use super::{PerKind, UnitKind, ratio};
 use crate::num::{Fx, Ratio};
 
 /// The game's own constants of section 12.4, from "Starting life points" down
@@ -115,8 +115,9 @@ pub struct RuleConstants {
     /// Regeneration: it heals in each tick that is a multiple of this: 15
     /// (R21.11, A216).
     pub regeneration_ticks: u32,
-    /// Regeneration: the fraction of maximum HP healed each time: 2/100.
-    pub regeneration: Ratio,
+    /// Regeneration: the fraction of maximum HP healed each time: 2/100,
+    /// and 1/100 for a Sentinel (A234).
+    pub regeneration: PerKind<Ratio>,
     /// Reflective Barrier: the fraction of the projectile's damage returned:
     /// 3/20 (R8.9).
     pub reflective_barrier: Ratio,
@@ -374,7 +375,7 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     elusive_chance_per_stack: 2,
     elusive_stacks_to_shroud: 7,
     regeneration_ticks: 15,
-    regeneration: ratio(2, 100),
+    regeneration: PerKind::new(ratio(2, 100), &[(UnitKind::Sentinel, ratio(1, 100))]),
     reflective_barrier: ratio(3, 20),
     interception_chance_step: 20,
     interception_chance_floor: 20,
@@ -551,7 +552,14 @@ mod tests {
         assert_eq!(constants.elusive_chance_per_stack, 2);
         assert_eq!(constants.elusive_stacks_to_shroud, 7);
         assert_eq!(constants.regeneration_ticks, 15);
-        assert_eq!(constants.regeneration, ratio(2, 100));
+        // 2/100, and the Sentinel's 1/100 (A234).
+        for kind in UnitKind::ALL {
+            let healed = match kind {
+                UnitKind::Sentinel => ratio(1, 100),
+                _ => ratio(2, 100),
+            };
+            assert_eq!(constants.regeneration.of(kind), healed, "{kind:?}");
+        }
         assert_eq!(constants.reflective_barrier, ratio(3, 20));
         assert_eq!(constants.interception_chance_step, 20);
         assert_eq!(constants.interception_chance_floor, 20);

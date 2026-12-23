@@ -4,16 +4,19 @@
 //! list's rows, and Save, which moves a Recent file to `matches/kept/`.
 //!
 //! Every file and every name in the folders is outside input (R5.5): a
-//! file that does not decode is a row that says so, and a name that is not
-//! a match file's is not listed.
+//! file that does not decode is a row that says so, and a name that does not
+//! end in `.mgm` is not listed. Any other name is a match file's, so one the
+//! player renamed stays in the list (section 13.3).
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use chrono::{Datelike, Local, NaiveDate, NaiveDateTime, TimeZone, Timelike};
+use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
 use gamelog::DataFolders;
-use protocol::match_file::{MatchOutcome, read_game_version};
+use gamelog::matches::{is_match_file_name, match_file_names, start_ms};
+use protocol::match_file::{MatchOutcome, decode_match_file, read_game_version};
 use protocol::message::SeatKind;
 use protocol::{EventContext, EventKind, GameEvent, MatchFile, MatchId};
 use sim::LayoutId;
@@ -108,7 +111,7 @@ pub fn work(job: &Job, log: &dyn LogSink) -> Read {
                     match_id,
                     ..EventContext::default()
                 },
-                kind: EventKind::MatchFileSaved { file: name.clone() },
+                kind: EventKind::MatchFileSaved { kept: true },
             });
             true
         }
@@ -125,60 +128,52 @@ pub fn work(job: &Job, log: &dyn LogSink) -> Read {
 
 /// Section 10.16: the rows of the list: the match files of `matches/kept/`
 /// (Saved) and then those of `matches/` (Recent), each group newest first
-/// by file name, their start times in the time zone `zone`.
+/// by start time, given in the time zone `zone`.
 pub fn list<Z: TimeZone>(folders: &DataFolders, game_version: &str, zone: Z) -> Vec<ReplayRow> {
     let mut rows = group(&folders.kept, true, game_version, &zone);
     rows.extend(group(&folders.matches, false, game_version, &zone));
     rows
 }
 
-/// The rows of one folder, newest first.
+/// The rows of one folder, newest first by start time, equal ones by name.
 fn group<Z: TimeZone>(folder: &Path, saved: bool, game_version: &str, zone: &Z) -> Vec<ReplayRow> {
-    let mut names: Vec<String> = fs::read_dir(folder)
-        .map(|entries| {
-            entries
-                .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-                .filter(|name| start_of(name).is_some())
-                .collect()
-        })
-        .unwrap_or_default();
-    names.sort_unstable_by(|a, b| b.cmp(a));
-    names
+    let mut rows: Vec<(Option<u64>, ReplayRow)> = match_file_names(folder)
         .into_iter()
         .map(|name| {
-            let summary = fs::read(folder.join(&name)).map_or(ReplaySummary::Unreadable, |bytes| {
-                summary_of(&bytes, game_version)
-            });
-            ReplayRow {
-                played: start_of(&name).map(|start| local_time(start, zone)),
+            let path = folder.join(&name);
+            let bytes = fs::read(&path).ok();
+            let file = bytes
+                .as_deref()
+                .and_then(|bytes| decode_match_file(bytes).ok());
+            let start = start_ms(&path, file.as_ref());
+            let row = ReplayRow {
+                played: start.and_then(|start| local_time(start, zone)),
                 name,
                 saved,
-                summary,
-            }
+                summary: bytes.map_or(ReplaySummary::Unreadable, |bytes| {
+                    summary_of(&bytes, game_version)
+                }),
+            };
+            (start, row)
         })
-        .collect()
+        .collect();
+    rows.sort_unstable_by(|(a_start, a), (b_start, b)| (b_start, &b.name).cmp(&(a_start, &a.name)));
+    rows.into_iter().map(|(_, row)| row).collect()
 }
 
-/// The start time a match file's name gives, in UTC: the name is
-/// `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` (section 13.3). `None` for any
-/// other name, by `gamelog`'s one rule for a match file's name (Q390).
-pub fn start_of(name: &str) -> Option<NaiveDateTime> {
-    let [year, month, day, hour, minute, second] = gamelog::MatchFileName::parse(name)?.start();
-    NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month, day)?
-        .and_hms_opt(hour, minute, second)
-}
-
-/// A UTC time in the time zone `zone`, to the minute.
-pub fn local_time<Z: TimeZone>(utc: NaiveDateTime, zone: &Z) -> LocalTime {
-    let local = zone.from_utc_datetime(&utc).naive_local();
+/// A time in milliseconds since 1970 in the time zone `zone`, to the minute;
+/// `None` for one no calendar reaches.
+pub fn local_time<Z: TimeZone>(start_ms: u64, zone: &Z) -> Option<LocalTime> {
+    let utc = DateTime::from_timestamp_millis(i64::try_from(start_ms).ok()?)?;
+    let local = utc.with_timezone(zone).naive_local();
     let small = |n: u32| u8::try_from(n).unwrap_or(u8::MAX);
-    LocalTime {
+    Some(LocalTime {
         year: local.year(),
         month: small(local.month()),
         day: small(local.day()),
         hour: small(local.hour()),
         minute: small(local.minute()),
-    }
+    })
 }
 
 /// What a match file's bytes hold, as its row shows it: a file of this
@@ -268,9 +263,13 @@ fn summed_up(file: &MatchFile) -> ReplaySummary {
 
 /// The path of a listed file: in `matches/kept/` when it is listed under
 /// Saved, otherwise in `matches/`. `None` for a name that is not a match
-/// file's, so the interface's text never names another file.
+/// file's or that holds a path, so the interface's text never names a file
+/// elsewhere.
 pub fn path_of(folders: &DataFolders, name: &str, saved: bool) -> Option<PathBuf> {
-    start_of(name)?;
+    let plain = Path::new(name).file_name() == Some(OsStr::new(name));
+    if !plain || !is_match_file_name(name) {
+        return None;
+    }
     let folder = if saved {
         &folders.kept
     } else {

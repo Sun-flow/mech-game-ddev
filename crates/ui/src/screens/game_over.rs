@@ -1013,7 +1013,8 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     });
     if let Some(file) = kept {
         ui.scope_builder(UiBuilder::new().max_rect(inner), |ui| {
-            ui.label(fill(&SAVED_AS, &[(FILE, file)]));
+            // One line: a name can hold four players' names (section 13.3).
+            ui.add(egui::Label::new(fill(&SAVED_AS, &[(FILE, file)])).truncate());
         });
     }
 

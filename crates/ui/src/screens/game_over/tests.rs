@@ -956,11 +956,11 @@ fn section_10_8_save_settings_and_main_menu() {
     assert_eq!(commands(&harness), vec![Command::Leave]);
 
     let mut fixture = Fixture::default();
-    fixture.app.kept_match_file = Some("match-20261210-101500-07070707.mgm");
+    fixture.app.kept_match_file = Some("Kestrel_duel-vs-ai_2026-12-10.mgm");
     let harness = driven_harness(&view, fixture, show);
     assert!(shows(
         &harness,
-        "Saved as match-20261210-101500-07070707.mgm"
+        "Saved as Kestrel_duel-vs-ai_2026-12-10.mgm"
     ));
     // Section 10.8 (A155): the "Saved as" line does not change the buttons'
     // ids, so Save match file keeps focus after it is pressed.
@@ -973,6 +973,32 @@ fn section_10_8_save_settings_and_main_menu() {
         before.get_by_label("Save match file").accesskit_node().id(),
         saved_id
     );
+}
+
+/// Section 10.8 (A236): the longest name a match file can have stays on one
+/// line above the buttons, in the smallest window too.
+#[test]
+fn section_10_8_a_long_file_name_stays_above_the_buttons() {
+    let sample = sample();
+    let (all_rounds, all_statistics) = (rounds(), statistics());
+    let view = sample.view(
+        over(kestrel_wins(), &all_rounds, &all_statistics, true),
+        OnlineView::default(),
+    );
+    const NAME: &str = concat!(
+        "WWWWWWWWWWWWWWWWWWWWWWWW-WWWWWWWWWWWWWWWWWWWWWWWW-",
+        "WWWWWWWWWWWWWWWWWWWWWWWW-WWWWWWWWWWWWWWWWWWWWWWWW",
+        "_free-for-all_2026-12-10_1015.mgm"
+    );
+    let mut fixture = Fixture::default();
+    fixture.app.kept_match_file = Some(NAME);
+    let mut harness = driven_harness(&view, fixture, show);
+    harness.set_size(egui::vec2(640.0, 480.0));
+    harness.run_steps(3);
+    let line = harness.get_by_label(&format!("Saved as {NAME}")).rect();
+    let button = harness.get_by_label("Save match file").rect();
+    assert!(line.bottom() <= button.top(), "{line:?} {button:?}");
+    assert!(line.right() <= 640.0, "{line:?}");
 }
 
 /// Section 13.4: after a replay Game over has Main menu as its only button,
