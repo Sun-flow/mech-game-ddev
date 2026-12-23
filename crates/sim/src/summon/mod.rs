@@ -12,6 +12,8 @@ pub(crate) use spawns::spawn_died;
 pub(crate) use thralls::summon_thralls;
 
 #[cfg(test)]
+mod card_tests;
+#[cfg(test)]
 mod data_tests;
 #[cfg(test)]
 mod soul_link_tests;
