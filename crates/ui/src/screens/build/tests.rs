@@ -15,7 +15,7 @@ use session::view::{
 };
 use session::{Command, DraftEdit, DraftPlan};
 use settings::{Action, Bindings};
-use sim::data::{LayoutId, layout};
+use sim::data::{LayoutId, layout, rule_constants, techs_for};
 use sim::{
     Direction, Fx, MatchState, OwnedTech, PackId, PackTotals, PlacedPack, PlayerState, Slot,
     StatTotals, TeamId, Tech, UnitId, UnitKind, Vec2, WallLayoutId,
@@ -28,7 +28,7 @@ use crate::base::access::harness::{
     shows_warning, tab_cycle, warning_signs,
 };
 use crate::base::access::text_table_problems;
-use crate::base::pieces::number;
+use crate::base::pieces::{kind_name, number};
 use crate::base::text::{TextOwner, parts};
 use crate::base::{focus, scale};
 use crate::frame::{DragPreview, UiInput, UiOutput};
@@ -705,13 +705,16 @@ fn section_10_5_the_screens_texts() {
     assert_eq!(texts::tech_name(Tech::FlakBurst), "Flak Burst");
     assert_eq!(texts::tech_name(Tech::Aftershock), "Aftershock");
     assert_eq!(
-        texts::tech_effect(Tech::Aftershock),
+        texts::tech_effect(Tech::Aftershock, UnitKind::Echo),
         "One second after its shot bursts, a second blast in the same area deals half the shot's damage."
     );
-    assert_eq!(texts::tech_effect(Tech::HighCaliber), "Damage x 23/20.");
+    assert_eq!(
+        texts::tech_effect(Tech::HighCaliber, UnitKind::Ranger),
+        "Damage x 23/20."
+    );
     assert_eq!(texts::tech_name(Tech::Toxin), "Toxin");
     assert_eq!(
-        texts::tech_effect(Tech::Toxin),
+        texts::tech_effect(Tech::Toxin, UnitKind::Ranger),
         "Each unit its shot hits has a 50% chance to gain a stack of poison: 2% of its maximum HP a second for 4 s, up to 5 stacks."
     );
     assert_eq!(
@@ -719,7 +722,7 @@ fn section_10_5_the_screens_texts() {
         "Incendiary Rounds"
     );
     assert_eq!(
-        texts::tech_effect(Tech::IncendiaryRounds),
+        texts::tech_effect(Tech::IncendiaryRounds, UnitKind::Skirmisher),
         "Each hit has a 30% chance to set the unit burning: 20 damage a second for 3 s."
     );
     // Section 12.3, techs 35 to 39: the Seeder's five (A159).
@@ -751,16 +754,16 @@ fn section_10_5_the_screens_texts() {
         ),
     ] {
         assert_eq!(texts::tech_name(tech), name);
-        assert_eq!(texts::tech_effect(tech), effect);
+        assert_eq!(texts::tech_effect(tech, UnitKind::Seeder), effect);
     }
     // R8.1: each further level of Wide Canisters adds 5 and of Lingering
     // Ground 30 ticks, a second.
     assert_eq!(
-        texts::tech_level_effect(Tech::WideCanisters, 2),
+        texts::tech_level_effect(Tech::WideCanisters, UnitKind::Seeder, 2),
         "Splash radius +5."
     );
     assert_eq!(
-        texts::tech_level_effect(Tech::LingeringGround, 3),
+        texts::tech_level_effect(Tech::LingeringGround, UnitKind::Seeder, 3),
         "Its ground lasts 1 second longer."
     );
     // Section 10.5, "Icons": Wide Canisters changes the splash radius, and
@@ -787,8 +790,9 @@ fn section_10_5_the_screens_texts() {
     // what a Summoner summons (R21.12) and the shop's heading of its
     // Thralls (A233), three numerals, a name and an
     // effect per tech (52, the Summoner's five of its own among them), 13
-    // effects of a later level and 36 pairs of letters.
-    assert_eq!(TEXT.len(), 105 + 20 + 4 + 2 * 52 + 13 + 36);
+    // effects of a later level, the four effects that differ by kind (A234)
+    // and 36 pairs of letters.
+    assert_eq!(TEXT.len(), 105 + 20 + 4 + 2 * 52 + 13 + 4 + 36);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -2593,6 +2597,62 @@ fn section_10_5_locked_in_the_info_box_buys_nothing() {
     assert!(card_shown(&harness));
 }
 
+/// Section 12.3 (A234): a tech's text is its effect for the kind the player
+/// reads, and names no other kind. Chaff are named where a tech makes them.
+#[test]
+fn section_12_3_a_techs_text_speaks_of_its_own_kind_only() {
+    for kind in UnitKind::ALL {
+        for &tech in techs_for(kind) {
+            for level in 1..=tech.levels() {
+                let effect = texts::tech_level_effect(tech, kind, level);
+                for other in UnitKind::ALL {
+                    let own = other == kind || (tech, other) == (Tech::ChaffBay, UnitKind::Chaff);
+                    assert!(
+                        own || !effect.contains(kind_name(other)),
+                        "{tech:?} for {kind:?}: {effect}"
+                    );
+                }
+            }
+        }
+    }
+    // The techs whose numbers differ by kind, as their cells give them.
+    for (kind, first, later) in [
+        (
+            UnitKind::Sentinel,
+            "Splash radius +10.",
+            "Splash radius +5.",
+        ),
+        (UnitKind::Bruiser, "Splash radius +10.", "Splash radius +5."),
+        (
+            UnitKind::Artillery,
+            "Splash radius +15.",
+            "Splash radius +7.5.",
+        ),
+        (
+            UnitKind::Berserker,
+            "Splash radius becomes 12.",
+            "Splash radius +5.",
+        ),
+    ] {
+        let of_level = |level| texts::tech_level_effect(Tech::SplashBoost, kind, level);
+        assert_eq!([of_level(1), of_level(2)], [first, later], "{kind:?}");
+    }
+    for (kind, percent) in [
+        (UnitKind::Sentinel, "2%"),
+        (UnitKind::Bruiser, "4%"),
+        (UnitKind::Dragoon, "4%"),
+        (UnitKind::Seeder, "4%"),
+    ] {
+        assert_eq!(
+            texts::tech_effect(Tech::Regeneration, kind),
+            format!("It heals {percent} of its maximum HP a second.")
+        );
+        // Two healings a second, as the rule's table has them (R21.11).
+        let healed = rule_constants().regeneration.of(kind);
+        assert_eq!(format!("{}%", 200 * healed.n / healed.d), percent);
+    }
+}
+
 /// Section 10.5, "Icons": every tech's tile has an icon or two letters,
 /// never both and never neither; a tech with levels has an effect text for
 /// its later levels that differs from its first, and a tech with one level
@@ -2613,17 +2673,16 @@ fn section_10_5_every_tech_has_a_tile_and_every_level_an_effect() {
             with_letters += 1;
             assert_eq!(letters.chars().count(), 2, "{tech:?}");
         }
-        let first = texts::tech_level_effect(tech, 1);
-        assert_eq!(first, texts::tech_effect(tech));
-        if tech.levels() > 1 {
-            with_levels += 1;
-            assert_ne!(texts::tech_level_effect(tech, 2), first, "{tech:?}");
-            assert_eq!(
-                texts::tech_level_effect(tech, 2),
-                texts::tech_level_effect(tech, 3)
-            );
-        } else {
-            assert_eq!(texts::tech_level_effect(tech, 2), first, "{tech:?}");
+        with_levels += usize::from(tech.levels() > 1);
+        for kind in UnitKind::ALL {
+            if !techs_for(kind).contains(&tech) {
+                continue;
+            }
+            let [first, second, third] =
+                [1, 2, 3].map(|level| texts::tech_level_effect(tech, kind, level));
+            assert_eq!(first, texts::tech_effect(tech, kind));
+            assert_eq!(second, third);
+            assert_eq!(second != first, tech.levels() > 1, "{tech:?} {kind:?}");
         }
     }
     assert_eq!(with_levels, texts::LATER_LEVEL_EFFECTS.len());
@@ -2639,11 +2698,11 @@ fn section_10_5_every_tech_has_a_tile_and_every_level_an_effect() {
         Some(icons::Stat::BarrierHp)
     );
     assert_eq!(
-        texts::tech_level_effect(Tech::HighCaliber, 2),
+        texts::tech_level_effect(Tech::HighCaliber, UnitKind::Ranger, 2),
         "Damage x 43/40."
     );
     assert_eq!(
-        texts::tech_level_effect(Tech::Fortify, 3),
+        texts::tech_level_effect(Tech::Fortify, UnitKind::Dragoon, 3),
         "Maximum HP +125 and armour +7.5."
     );
     assert_eq!(texts::numeral(1), "I");
