@@ -18,7 +18,7 @@ pub const LAST_ROUND: u32 = 5;
 /// The host's random source: with it the offer of round 3 holds both cards.
 /// Where a change to the card table or to the drawing of offers changes
 /// that, try others from 0 on; about 1 in 60 does.
-const SOURCE: u64 = 19;
+const SOURCE: u64 = 94;
 
 /// Plays a duel of two people through [`LAST_ROUND`], each round of which
 /// slot 0 wins, to the build phase after it, and calls `at_build` whenever a

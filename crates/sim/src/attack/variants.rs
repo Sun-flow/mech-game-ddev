@@ -64,7 +64,15 @@ pub(crate) fn give_variant_status(
     }
     // R21.1: no status reaches a unit the hit has killed, felled or made
     // intangible.
-    let Some(unit) = state.unit_mut(victim).filter(|unit| unit.can_be_reached()) else {
+    if !state.unit(victim).is_some_and(Unit::can_be_reached) {
+        return;
+    }
+    // R20.26 (A246): Corrosive Darts takes armour by chance, and its roll is
+    // "made when the card's status would be given": no other hit draws.
+    if card == Card::CorrosiveDarts && !state.rng.chance(constants.corrosive_darts_chance) {
+        return;
+    }
+    let Some(unit) = state.unit_mut(victim) else {
         return;
     };
     match card {

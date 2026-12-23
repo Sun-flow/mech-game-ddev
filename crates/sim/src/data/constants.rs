@@ -171,7 +171,10 @@ pub struct RuleConstants {
     pub ground_frost_ticks: u16,
     /// Freezing ground: how long a unit stays frozen: 22 ticks (R17.20).
     pub ground_frozen_ticks: u16,
-    /// Corrosive Darts: the armour a hit takes away: 2 (R20.26).
+    /// Corrosive Darts: the chance out of 16,777,216 that a hit takes armour
+    /// away: 3,355,443, which is 20% (R20.26, R6.25; A246).
+    pub corrosive_darts_chance: u32,
+    /// Corrosive Darts: the armour such a hit takes away: 2.
     pub corrosive_darts_armour: Fx,
     /// Rending Blades: the armour a blow takes away: 5.
     pub rending_blades_armour: Fx,
@@ -397,6 +400,7 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     ground_fire_damage: Fx::from_int(20),
     ground_frost_ticks: 45,
     ground_frozen_ticks: 22,
+    corrosive_darts_chance: 3_355_443,
     corrosive_darts_armour: Fx::from_int(2),
     rending_blades_armour: Fx::from_int(5),
     tracer_rounds_ticks: 90,
@@ -621,6 +625,7 @@ mod tests {
     #[test]
     fn variant_constants_match_section_12_4() {
         let constants = rule_constants();
+        assert_eq!(constants.corrosive_darts_chance, 3_355_443);
         assert_eq!(constants.corrosive_darts_armour, Fx::from_int(2));
         assert_eq!(constants.rending_blades_armour, Fx::from_int(5));
         assert_eq!(constants.tracer_rounds_ticks, 90);
@@ -674,5 +679,15 @@ mod tests {
         // 16,777,216 x 3/10 = 5,033,164.8, to the nearest whole number.
         assert_eq!((16_777_216_u64 * 3 + 5) / 10, 5_033_165);
         assert_eq!(u64::from(constants.incendiary_chance), 5_033_165);
+    }
+
+    #[test]
+    fn corrosive_darts_is_a_fifth_of_two_to_the_24th() {
+        // 16,777,216 / 5 = 3,355,443.2, to the nearest whole number.
+        assert_eq!((16_777_216_u64 * 2 + 5) / 10, 3_355_443);
+        assert_eq!(
+            u64::from(rule_constants().corrosive_darts_chance),
+            3_355_443
+        );
     }
 }
