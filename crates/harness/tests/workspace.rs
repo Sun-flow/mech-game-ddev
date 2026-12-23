@@ -155,6 +155,7 @@ const CRATES: [Row; 13] = [
             "chrono",
             "reqwest",
             "rustls",
+            "webbrowser",
         ],
         windows: &["win-msgbox"],
         development: &[],
@@ -177,7 +178,7 @@ const CRATES: [Row; 13] = [
 
 /// Section 2.2: the outside crates and their exact versions. `kira` is
 /// marked [Later] and is not in the manifest until its milestone.
-const VERSIONS: [(&str, &str); 25] = [
+const VERSIONS: [(&str, &str); 26] = [
     ("wgpu", "30.0.2"),
     ("winit", "0.30.13"),
     ("egui", "0.38.0"),
@@ -202,6 +203,7 @@ const VERSIONS: [(&str, &str); 25] = [
     ("win-msgbox", "0.2.2"),
     ("reqwest", "0.13.5"),
     ("rustls", "0.23.48"),
+    ("webbrowser", "1.2.8"),
     ("proptest", "1.12.0"),
 ];
 

@@ -5,6 +5,7 @@
 // Other systems ignore the attribute.
 #![windows_subsystem = "windows"]
 
+mod browser;
 mod cannot_start;
 mod cli;
 mod clock;
