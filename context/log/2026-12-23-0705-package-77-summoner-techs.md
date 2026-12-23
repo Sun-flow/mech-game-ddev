@@ -13,4 +13,4 @@
   Golden results against package 76's branch: 85 of 86 lines equal; `techs-summoner`, whose player owns the new techs, ends differently, as it should.
   With 20 Summoners a side, copies of copies reached 25,148 units before A232, and 229 after it.
   Not run: Windows by hand; budgets 1 to 4 with 100 Summoners a side (package 79).
-- Open: the defaults of P77.2 to P77.6 are built and wait on treemom.
+- Open: nothing; P77.2 to P77.6 were answered before the merge ([entry](2026-12-23-0820-summoner-open-points.md)).
