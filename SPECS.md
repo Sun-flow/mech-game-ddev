@@ -2645,7 +2645,7 @@ A round that did not count has no statistics and shows as a gap in the army valu
 | Control | Keys | Leads to |
 | --- | --- | --- |
 | Rematch | `gameover.rematch`, or Enter on the button | Sends the request; the lobby when everyone has asked. Once asked, the button reads "Cancel rematch" and takes the request back (R7.16; Q199) |
-| Save match file | Enter | Keeps this match's file (section 13.3) and shows its file name, never its full path; focus stays on it (A155) |
+| Save match file | Enter | Keeps this match's file (section 13.3) and shows its file name, never its full path, on one line, cut with an ellipsis where it does not fit and whole in a tooltip (A236); focus stays on it (A155) |
 | Send feedback | Enter | The Feedback screen with this match's files (section 10.14); Cancel or Done returns here |
 | Settings | Enter | Settings; Back returns here |
 | Main menu | Escape, or Enter on the button | The main menu, at once; leaves the session |
@@ -4259,9 +4259,10 @@ Every match is recorded as it is played, in a file of `matches/` whose name says
 
 **What is a match file.** A file in `matches/` or `matches/kept/` is taken for a match file when its name ends in `.mgm`, in either letter case; what match it holds is read from its contents, never from its name.
 The Replays screen (section 10.16), the files a feedback form offers (section 13.10) and "Save match file" all go by this, so a player may give a file any name.
+Only of a file that cannot be read do the 8 digits in a name of the older form (below) still say which match it is of.
 The clean-up of `matches/` alone looks at the rest of the name: it deletes only files named as the game names them, in the form above or in the older form, which builds up to 0.6.1 gave, `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` (UTC start time and the first 8 hexadecimal digits of the match ID, in either letter case), so a file the player gave a name of their own is never deleted.
 
-**When a match started** is the first of these that is there: the file's field `started` (below), when the file can be read and the field is not 0; the time in a name of the older form; the time the file was last changed.
+**When a match started** is the first of these that is there: the file's field `started` (below), when the file can be read and the field is neither 0 nor past the year 9999; the time in a name of the older form; the time the file was last changed.
 
 `session` produces the file's contents and `gamelog` writes them: the whole file is written again (to a temporary file that then replaces it) after every Result screen and at Game over; a Result screen that ends in Game over gives one write, holding the outcome (Q92).
 The 20 newest are kept, checked at start and after every write of a match file (Q85); "Save match file" on the Game over screen moves the file to `matches/kept/`, where it is never deleted automatically.
