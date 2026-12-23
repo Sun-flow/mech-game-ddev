@@ -91,12 +91,13 @@ fn techs_are_numbered_as_in_section_12_3() {
         (Tech::BulkUp, 46),
         (Tech::Regeneration, 47),
         (Tech::RangedSpawns, 48),
+        (Tech::Necromancy, 49),
+        (Tech::AcidicRetort, 50),
+        (Tech::HealingSpawns, 51),
         (Tech::SoulLink, 52),
     ];
-    // 49 techs; the numbers run to 52, and 49 to 51 are kept
-    // for techs that are not built yet (section 12.3).
     assert_eq!(Tech::COUNT, 52);
-    assert_eq!(table.len(), 49);
+    assert_eq!(table.len(), 52);
     for (tech, number) in table {
         assert_eq!(tech as u8, number, "{tech:?}");
         assert_eq!(
@@ -105,13 +106,7 @@ fn techs_are_numbered_as_in_section_12_3() {
             "ALL[{number} - 1]"
         );
         assert_eq!(Tech::from_number(number), Some(tech));
-        assert!(!tech.is_reserved(), "{tech:?}");
     }
-    let kept = Tech::ALL.iter().filter(|tech| tech.is_reserved());
-    assert_eq!(
-        kept.map(|tech| *tech as u8).collect::<Vec<_>>(),
-        [49, 50, 51]
-    );
 }
 
 #[test]
@@ -195,9 +190,9 @@ fn techs_have_the_identifiers_of_section_12_3() {
         "bulk_up",
         "regeneration",
         "ranged_spawns",
-        "reserved_49",
-        "reserved_50",
-        "reserved_51",
+        "necromancy",
+        "acidic_retort",
+        "healing_spawns",
         "soul_link",
     ];
     assert_eq!(Tech::IDENTIFIERS, identifiers);

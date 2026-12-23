@@ -415,10 +415,9 @@ texts! {
     // Names and effects.
     // ---------------------------------------------------------------------------
 
-    /// The tech names of section 12.3, in the order of the table: a row for
-    /// each tech it holds ([`tech_row`]), none for a number it keeps for a
-    /// tech that is not built.
-    pub(crate) const TECH_NAMES: [TextEntry; TECH_ROWS] = [
+    /// The tech names of section 12.3, in the order of the table (`tech as
+    /// usize - 1`).
+    pub(crate) const TECH_NAMES: [TextEntry; Tech::COUNT] = [
         entry("build.tech.range_boost", "Range"),
         entry("build.tech.armour_boost", "Armour"),
         entry("build.tech.splash_boost", "Splash"),
@@ -467,12 +466,15 @@ texts! {
         entry("build.tech.bulk_up", "Bulk Up"),
         entry("build.tech.regeneration", "Regeneration"),
         entry("build.tech.ranged_spawns", "Ranged Spawns"),
+        entry("build.tech.necromancy", "Necromancy"),
+        entry("build.tech.acidic_retort", "Acidic Retort"),
+        entry("build.tech.healing_spawns", "Healing Spawns"),
         entry("build.tech.soul_link", "Soul Link"),
     ];
 
     /// The effects of section 12.3, in the order of the table, without the
     /// numbers of the rules they cite.
-    pub(crate) const TECH_EFFECTS: [TextEntry; TECH_ROWS] = [
+    pub(crate) const TECH_EFFECTS: [TextEntry; Tech::COUNT] = [
         entry("build.effect.range_boost", "Attack range +40."),
         entry("build.effect.armour_boost", "Armour +30."),
         entry(
@@ -633,6 +635,18 @@ texts! {
             "Its Thralls shoot: attack range 140.",
         ),
         entry(
+            "build.effect.necromancy",
+            "Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side.",
+        ),
+        entry(
+            "build.effect.acidic_retort",
+            "A Thrall or a Necromancy copy that dies explodes: 100 damage within 60, and acid on the ground there for 6 seconds that halves armour and adds 20% to damage taken.",
+        ),
+        entry(
+            "build.effect.healing_spawns",
+            "A Thrall or a Necromancy copy that dies heals allies within 60 by its maximum HP.",
+        ),
+        entry(
             "build.effect.soul_link",
             "Each of your Thralls and Necromancy copies has +5% HP, armour and damage for every other one of yours alive.",
         ),
@@ -668,7 +682,7 @@ texts! {
 
     /// The two letters a behaviour tech's tile shows in place of an icon
     /// (section 10.5, "Icons"), each with the tech's name in the data.
-    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 33] = [
+    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 36] = [
         ("pierce", entry("build.letters.pierce", "Pi")),
         ("evasion", entry("build.letters.evasion", "Ev")),
         ("cleave", entry("build.letters.cleave", "Cl")),
@@ -701,6 +715,9 @@ texts! {
         ("toxic_skin", entry("build.letters.toxic_skin", "TS")),
         ("bulk_up", entry("build.letters.bulk_up", "BU")),
         ("regeneration", entry("build.letters.regeneration", "Rg")),
+        ("necromancy", entry("build.letters.necromancy", "Ne")),
+        ("acidic_retort", entry("build.letters.acidic_retort", "AR")),
+        ("healing_spawns", entry("build.letters.healing_spawns", "HS")),
         ("soul_link", entry("build.letters.soul_link", "SL")),
     ];
 }
@@ -710,35 +727,14 @@ texts! {
 /// the base's, which every screen shares. An array, as `build.rs` takes it.
 pub(crate) const ALL: [TextEntry; LIST.len()] = *LIST.first_chunk().expect("the whole list");
 
-/// The techs section 12.3 holds: 49, numbered 1 to 48 and 52.
-pub(crate) const TECH_ROWS: usize = 49;
-
-/// The row of `tech` in the tables of this file, which follow section 12.3:
-/// the techs it holds before `tech`. `None` for a number the section keeps
-/// for a tech that is not built, which no kind has and no screen shows.
-pub(crate) fn tech_row(tech: Tech) -> Option<usize> {
-    if tech.is_reserved() {
-        return None;
-    }
-    let earlier = Tech::ALL
-        .iter()
-        .take_while(|other| **other != tech)
-        .filter(|other| !other.is_reserved());
-    Some(earlier.count())
-}
-
 /// A tech's name.
 pub(crate) fn tech_name(tech: Tech) -> &'static str {
-    tech_row(tech)
-        .and_then(|row| TECH_NAMES.get(row))
-        .map_or("", text)
+    text(&TECH_NAMES[tech as usize - 1])
 }
 
 /// A tech's effect.
 pub(crate) fn tech_effect(tech: Tech) -> &'static str {
-    tech_row(tech)
-        .and_then(|row| TECH_EFFECTS.get(row))
-        .map_or("", text)
+    text(&TECH_EFFECTS[tech as usize - 1])
 }
 
 /// The name of `tech` in the data, the last part of its keys in the text

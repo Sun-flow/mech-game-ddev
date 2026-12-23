@@ -9,23 +9,24 @@ use crate::num::{Fx, UnitId, Vec2};
 use crate::state::{
     BattleEvent, BattleState, Death, EffectiveStats, TickFrame, Unit, confine_position,
 };
+use crate::summon::{Necromancers, acidic_retort, healing_spawns};
 
-/// The neighbour lookups of step 8. Scavenge and Chaff Bay add units, which
-/// the grid does not hold until it is rebuilt, so the grid is rebuilt before
-/// the first lookup that follows a spawn.
+/// The neighbour lookups of step 8. Scavenge, Chaff Bay and Necromancy add
+/// units, which the grid does not hold until it is rebuilt, so the grid is
+/// rebuilt before the first lookup that follows a spawn.
 #[derive(Default)]
-struct Lookup {
+pub(crate) struct Lookup {
     /// Whether units were added since the grid was last rebuilt.
-    grid_is_stale: bool,
+    pub(crate) grid_is_stale: bool,
     /// The result of the last lookup: places in `state.units`, in ascending
     /// ID order.
-    found: Vec<usize>,
+    pub(crate) found: Vec<usize>,
 }
 
 impl Lookup {
     /// Fills `found` with the living units within `radius` of `centre`,
     /// those spawned earlier in this step included.
-    fn units_within(
+    pub(crate) fn units_within(
         &mut self,
         state: &BattleState,
         frame: &mut TickFrame,
@@ -39,7 +40,7 @@ impl Lookup {
     }
 
     /// Rebuilds the grid if units were added since its last rebuild.
-    fn refresh(&mut self, state: &BattleState, frame: &mut TickFrame) {
+    pub(crate) fn refresh(&mut self, state: &BattleState, frame: &mut TickFrame) {
         if self.grid_is_stale {
             frame.grid.rebuild(state);
             self.grid_is_stale = false;
@@ -51,12 +52,17 @@ impl Lookup {
 /// happened, a fall under Undying as a death, though its victim is alive
 /// (R21.6); effects that kill append to it, and the loop continues until the
 /// list is exhausted (R8.10: Death Throes, Expendable, Scavenge, Chaff Bay,
-/// Toxic Swarm).
+/// Toxic Swarm, Acidic Retort, Healing Spawns, Necromancy).
 /// A spawned unit is placed with [`crate::state::confine_position`].
 pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFrame) {
+    if frame.deaths.is_empty() {
+        return;
+    }
     let mut lookup = Lookup::default();
+    let mut necromancers = Necromancers::of(state);
     let mut next = 0;
-    // The list grows while it is read: Death Throes appends its kills.
+    // The list grows while it is read: Death Throes and Acidic Retort append
+    // their kills.
     while let Some(&death) = frame.deaths.get(next) {
         next += 1;
         // Every death in the list is of a unit of the battle (R8.12).
@@ -80,9 +86,15 @@ pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFram
         // 3. Scavenge.
         scavenge(state, frame, &victim, &death, &mut lookup);
         // 4. Chaff Bay.
-        chaff_bay(state, frame, &victim, &mut lookup);
+        chaff_bay(state, frame, &victim, &death, &mut lookup);
         // 5. Toxic Swarm.
         leave_toxic_pool(state, &victim);
+        // 6. Acidic Retort.
+        acidic_retort(state, frame, &victim, &mut lookup);
+        // 7. Healing Spawns.
+        healing_spawns(state, frame, &victim, &death, &mut lookup);
+        // 8. Necromancy.
+        lookup.grid_is_stale |= necromancers.gather(state, frame, &victim);
     }
     // The frame's grid is left holding every living unit, the new ones too.
     lookup.refresh(state, frame);
@@ -177,7 +189,13 @@ fn scavenge(
 /// Bay, whatever killed it, new Chaff appear around its position for its
 /// owner: 5 at the maximum HP of the Sentinel's row of section 12.1, and in
 /// proportion to the victim's own maximum HP, the remainder dropped.
-fn chaff_bay(state: &mut BattleState, frame: &mut TickFrame, victim: &Unit, lookup: &mut Lookup) {
+fn chaff_bay(
+    state: &mut BattleState,
+    frame: &mut TickFrame,
+    victim: &Unit,
+    death: &Death,
+    lookup: &mut Lookup,
+) {
     if victim.kind != UnitKind::Sentinel || !state.unit_has_tech(victim, Tech::ChaffBay) {
         return;
     }
@@ -188,9 +206,10 @@ fn chaff_bay(state: &mut BattleState, frame: &mut TickFrame, victim: &Unit, look
     // whatever the Sentinel's (R17.7).
     let stats = *owner.stats_at(UnitKind::Chaff, 1);
     // The Sentinel's own maximum HP, with its owner's techs and its level
-    // (and a copy's Soul Link, R21.19), against the HP of its kind's row:
-    // raw values, the remainder dropped.
-    let max_hp = i64::from(state.stats_of(victim).max_hp.raw());
+    // (and a copy's Soul Link, R21.19), as it was when it was killed
+    // (P77.4), against the HP of its kind's row: raw values, the remainder
+    // dropped.
+    let max_hp = i64::from(death.max_hp.raw());
     let row_hp = i64::from(unit_stats(UnitKind::Sentinel).hp.raw());
     let count = max_hp * i64::from(rule_constants().chaff_bay_count) / row_hp;
     // A count beyond `u32` is far beyond any HP an `Fx` holds.
@@ -270,13 +289,17 @@ mod tests {
             killer: UnitId(killer),
             by_death_throes: false,
             fall: false,
+            max_hp: Fx::ZERO,
         }
     }
 
-    fn by_death_throes(victim: u32, killer: u32) -> Death {
+    /// A death that Death Throes caused, of a unit whose maximum HP was
+    /// `max_hp`.
+    fn by_death_throes(victim: u32, killer: u32, max_hp: i32) -> Death {
         Death {
             by_death_throes: true,
             fall: false,
+            max_hp: whole(max_hp),
             ..death(victim, killer)
         }
     }
@@ -371,7 +394,7 @@ mod tests {
         assert_eq!(of(&state, 1).damage_dealt, raw_of(110));
         assert_eq!(
             frame.deaths,
-            vec![death(1, FOE), by_death_throes(FOE + 1, 1)]
+            vec![death(1, FOE), by_death_throes(FOE + 1, 1, 110)]
         );
         assert_eq!(
             frame.events,
@@ -451,7 +474,10 @@ mod tests {
                 died(FOE, 1, point(520, 500)),
             ]
         );
-        assert_eq!(frame.deaths, vec![death(1, FOE), by_death_throes(FOE, 1)]);
+        assert_eq!(
+            frame.deaths,
+            vec![death(1, FOE), by_death_throes(FOE, 1, 1_000)]
+        );
 
         // Killed any other way, the second explodes: the Striker takes 250.
         let mut state = scene();
@@ -484,7 +510,7 @@ mod tests {
         assert_eq!(survivor.expendable_ticks, 90);
         assert_eq!(
             frame.deaths,
-            vec![death(1, FOE + 1), by_death_throes(FOE, 1)]
+            vec![death(1, FOE + 1), by_death_throes(FOE, 1, 110)]
         );
     }
 
@@ -518,8 +544,8 @@ mod tests {
             vec![
                 death(FOE, 1),
                 death(1, FOE),
-                by_death_throes(2, FOE),
-                by_death_throes(FOE + 1, 1),
+                by_death_throes(2, FOE, 110),
+                by_death_throes(FOE + 1, 1, 110),
             ]
         );
     }
@@ -745,6 +771,8 @@ mod tests {
             route_offset: Vec2::ZERO,
             summon_ticks: 0,
             summoned: 0,
+            essence: 0,
+            acid_ticks: 0,
             copied: false,
         };
         assert_eq!(of(&state, SPAWN_1), chaff_at(SPAWN_1, point(510, 500)));
@@ -886,7 +914,7 @@ mod tests {
 
         // The victim was killed by Death Throes.
         let by_throes = scavenged(UnitKind::Striker, Vec::new());
-        nothing_spawns(by_throes, vec![by_death_throes(FOE, SCAVENGER)]);
+        nothing_spawns(by_throes, vec![by_death_throes(FOE, SCAVENGER, 110)]);
 
         // The killer is not a unit of the battle.
         let unknown = scavenged(UnitKind::Striker, Vec::new());
@@ -1026,8 +1054,8 @@ mod tests {
         assert_eq!(
             frame.deaths[2..],
             [
-                by_death_throes(SPAWN_1, FOE + 1),
-                by_death_throes(SPAWN_2, FOE + 1),
+                by_death_throes(SPAWN_1, FOE + 1, 110),
+                by_death_throes(SPAWN_2, FOE + 1, 110),
             ]
         );
         assert_eq!(
@@ -1121,7 +1149,7 @@ mod tests {
         );
         assert_eq!(
             frame.deaths,
-            vec![death(FOE, SCAVENGER), by_death_throes(SCAVENGER, FOE)]
+            vec![death(FOE, SCAVENGER), by_death_throes(SCAVENGER, FOE, 110)]
         );
     }
 

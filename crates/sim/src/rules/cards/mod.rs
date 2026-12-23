@@ -270,8 +270,7 @@ fn read_choice(player: &PlayerState, card: Card, plan: &RoundPlan) -> Option<Car
         return None;
     };
     let tech = if asks.tech {
-        // A number section 12.3 keeps is no tech's (P76.8).
-        Some(Tech::from_number(plan.card_tech).filter(|tech| !tech.is_reserved())?)
+        Some(Tech::from_number(plan.card_tech)?)
     } else if plan.card_tech == RoundPlan::NO_TECH {
         None
     } else {

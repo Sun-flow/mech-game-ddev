@@ -41,6 +41,7 @@ fn toxic(radius: i32, ticks_left: u16) -> Ground {
         freezes: false,
         toxic: true,
         slows: false,
+        acid: false,
     }
 }
 
@@ -208,6 +209,7 @@ fn ac123_a_dead_chaff_of_toxic_swarm_leaves_a_pool_for_300_ticks() {
         killer: UnitId(FOE),
         by_death_throes: false,
         fall: false,
+        max_hp: Fx::from_int(110),
     };
     let left = |cards: &[Card], dead: Unit| {
         let mut state = battle(
@@ -265,6 +267,7 @@ fn r20_29_a_spawned_chaff_leaves_a_pool_too() {
         killer: UnitId(FOE),
         by_death_throes: false,
         fall: false,
+        max_hp: Fx::from_int(110),
     });
     process_kill_effects(&mut state, &mut frame);
     let pool = Ground {

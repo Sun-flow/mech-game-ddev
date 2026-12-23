@@ -1,5 +1,6 @@
 //! Standing on ground: slow, fire, frost and poison in step 4, and ground
-//! damage to one's own side (SPECS.md rules R17.19 to R17.21 and R20.29).
+//! damage to one's own side (SPECS.md rules R17.19 to R17.21, R20.29 and
+//! R21.17).
 
 use crate::attack::{Blow, deal_damage};
 use crate::data::rule_constants;
@@ -19,6 +20,8 @@ pub(crate) struct OnGround {
     freezes: bool,
     /// The `attacker` of the first toxic ground of G, in list order.
     toxic: Option<UnitId>,
+    /// Whether a ground of G is acid (R21.17).
+    acid: bool,
 }
 
 impl OnGround {
@@ -28,6 +31,7 @@ impl OnGround {
         fire: None,
         freezes: false,
         toxic: None,
+        acid: false,
     };
 }
 
@@ -60,6 +64,7 @@ pub(crate) fn mark_units_on_grounds(state: &BattleState, frame: &mut TickFrame) 
                 mark.fire = Some((ground.attacker, ground.team));
             }
             mark.freezes |= ground.freezes;
+            mark.acid |= ground.acid;
             if ground.toxic && mark.toxic.is_none() {
                 mark.toxic = Some(ground.attacker);
             }
@@ -143,6 +148,23 @@ pub(crate) fn stand_on_grounds(state: &mut BattleState, frame: &mut TickFrame, i
     }
 }
 
+/// R21.17, the last of step 4 for the unit at `index`, only if it is still
+/// alive: its `acid_ticks` falls by 1 while it is above 0, and then becomes
+/// at least 2 if an acid ground holds the unit. No ground holds an
+/// intangible unit (R21.1); one whose intangible time has just run out is
+/// held (P77.5).
+pub(crate) fn stand_on_acid(state: &mut BattleState, frame: &TickFrame, index: usize) {
+    let on_acid = frame.on_ground.get(index).is_some_and(|on| on.acid);
+    let unit = &mut state.units[index];
+    if !unit.alive {
+        return;
+    }
+    unit.acid_ticks = unit.acid_ticks.saturating_sub(1);
+    if on_acid && !unit.is_intangible() {
+        unit.acid_ticks = unit.acid_ticks.max(rule_constants().ground_acid_ticks);
+    }
+}
+
 /// R17.19: one more tick on a ground that burns, freezes or poisons: `ticks`
 /// goes up by 1, and when it reaches `full` it starts again at 0 and the
 /// ground acts now: the answer is true.
@@ -214,6 +236,7 @@ mod tests {
             freezes,
             toxic: false,
             slows: true,
+            acid: false,
         }
     }
 
@@ -606,6 +629,7 @@ mod tests {
                 killer: UnitId(SEEDER),
                 by_death_throes: false,
                 fall: false,
+                max_hp: Fx::from_int(110),
             }]
         );
     }
@@ -686,6 +710,7 @@ mod tests {
                 killer: UnitId(SEEDER),
                 by_death_throes: false,
                 fall: false,
+                max_hp: Fx::from_int(110),
             }]
         );
     }

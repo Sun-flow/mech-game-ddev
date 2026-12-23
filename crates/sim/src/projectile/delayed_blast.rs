@@ -579,6 +579,7 @@ mod tests {
                 killer: UnitId(GUN),
                 by_death_throes: false,
                 fall: false,
+                max_hp: Fx::from_int(110),
             }]
         );
     }

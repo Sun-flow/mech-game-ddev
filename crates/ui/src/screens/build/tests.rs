@@ -785,9 +785,9 @@ fn section_10_5_the_screens_texts() {
     // two lines that offer a sale (A195), the two reasons for no sell and
     // no move left (R20.23, R20.24), eleven of the beacon (20.10),
     // what a Summoner summons (R21.12), three numerals, a name and an
-    // effect per tech (49: Ranged Spawns and Soul Link with the 47), 13
-    // effects of a later level and 33 pairs of letters.
-    assert_eq!(TEXT.len(), 105 + 20 + 3 + 2 * 49 + 13 + 33);
+    // effect per tech (52, the Summoner's five of its own among them), 13
+    // effects of a later level and 36 pairs of letters.
+    assert_eq!(TEXT.len(), 105 + 20 + 3 + 2 * 52 + 13 + 36);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -2602,10 +2602,6 @@ fn section_10_5_every_tech_has_a_tile_and_every_level_an_effect() {
     let mut with_letters = 0;
     for number in 1..=u8::try_from(Tech::COUNT).expect("few techs") {
         let tech = Tech::from_number(number).expect("a tech");
-        if tech.is_reserved() {
-            // A number kept for a tech not built yet (section 12.3).
-            continue;
-        }
         let letters = texts::tech_letters(tech);
         assert_ne!(
             icons::tech_stat(tech).is_some(),

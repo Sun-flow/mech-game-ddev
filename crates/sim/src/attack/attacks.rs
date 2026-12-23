@@ -620,12 +620,14 @@ mod tests {
                     killer: UnitId(1),
                     by_death_throes: false,
                     fall: false,
+                    max_hp: Fx::from_int(1000),
                 },
                 Death {
                     victim: UnitId(1),
                     killer: UnitId(FOE),
                     by_death_throes: false,
                     fall: false,
+                    max_hp: Fx::from_int(1000),
                 },
             ]
         );

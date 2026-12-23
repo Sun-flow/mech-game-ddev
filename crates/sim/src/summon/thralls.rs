@@ -7,15 +7,18 @@ use crate::state::{BattleState, TickFrame};
 
 /// R21.14, at the end of step 8, after every kill effect: for each living
 /// Summoner that is not frozen, in ID order, the list being the Summoners
-/// alive at this moment: `summon_ticks` falls by 1, and at 0 it becomes 210
-/// and the Summoner summons one Thrall. A frozen Summoner's timer stands
-/// still. The frame's grid is left holding the new units too.
+/// alive at this moment but for the copies this step has made (R21.16),
+/// whose timers first fall in the next tick: `summon_ticks` falls by 1, and
+/// at 0 it becomes 210 and the Summoner summons one Thrall. A frozen
+/// Summoner's timer stands still. The frame's grid is left holding the new
+/// units too.
 pub(crate) fn summon_thralls(state: &mut BattleState, frame: &mut TickFrame) {
     let summoners: Vec<UnitId> = state
         .units
         .iter()
         .filter(|unit| unit.alive && unit.kind.summons())
         .map(|unit| unit.id)
+        .filter(|id| !frame.copied_summoners.contains(id))
         .collect();
     let mut summoned_any = false;
     for id in summoners {

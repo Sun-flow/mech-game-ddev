@@ -23,7 +23,7 @@ pub(crate) struct Area {
 /// reused.
 ///
 /// The splash of a melee blow and of a projectile, Flak Burst, a delayed
-/// blast and Death Throes all come here; each says in `hit` what a unit
+/// blast, Death Throes and Acidic Retort all come here; each says in `hit` what a unit
 /// inside takes.
 pub(crate) fn hit_enemies_around(
     state: &mut BattleState,

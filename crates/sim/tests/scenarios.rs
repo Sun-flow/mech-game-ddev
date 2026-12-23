@@ -316,10 +316,9 @@ fn section_13_8_every_tech_is_owned_by_a_player_with_units_of_its_kind() {
             }
         }
     }
-    // A number section 12.3 keeps for a tech that is not built is no tech.
     let missing: Vec<Tech> = Tech::ALL
         .into_iter()
-        .filter(|tech| !tech.is_reserved() && !in_use.contains(tech))
+        .filter(|tech| !in_use.contains(tech))
         .collect();
     assert!(missing.is_empty(), "techs not in use: {missing:?}");
 }

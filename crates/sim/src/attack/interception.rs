@@ -512,6 +512,7 @@ mod tests {
                 killer: UnitId(GUARD),
                 by_death_throes: false,
                 fall: false,
+                max_hp: Fx::from_int(110),
             }]
         );
         assert_eq!(

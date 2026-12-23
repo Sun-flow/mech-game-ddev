@@ -143,6 +143,8 @@ pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit
         route_offset: Vec2::ZERO,
         summon_ticks: if kind == UnitKind::Summoner { 210 } else { 0 },
         summoned: 0,
+        essence: 0,
+        acid_ticks: 0,
         copied: false,
     }
 }

@@ -7,12 +7,6 @@ use crate::num::{Fx, Ratio};
 /// number is what plans and files carry, and its place in the tech levels of
 /// the state. It is
 /// the enum's value: `tech as u8`.
-///
-/// Section 12.3 keeps the numbers 49 to 51 for techs of section 21 that
-/// package 77 adds: each is a `Reserved` item here,
-/// which no kind can buy ([`Tech::is_reserved`]), so that the numbers after
-/// them are the table's and the tech levels of the state have their 52
-/// places.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[repr(u8)]
 pub enum Tech {
@@ -112,19 +106,18 @@ pub enum Tech {
     Regeneration = 47,
     /// Tech 48, `ranged_spawns` (A216).
     RangedSpawns = 48,
-    /// Number 49, kept for a tech of section 21 (section 12.3).
-    Reserved49 = 49,
-    /// Number 50, kept for a tech of section 21 (section 12.3).
-    Reserved50 = 50,
-    /// Number 51, kept for a tech of section 21 (section 12.3).
-    Reserved51 = 51,
+    /// Tech 49, `necromancy` (A216).
+    Necromancy = 49,
+    /// Tech 50, `acidic_retort` (A216, A229).
+    AcidicRetort = 50,
+    /// Tech 51, `healing_spawns` (A216).
+    HealingSpawns = 51,
     /// Tech 52, `soul_link` (A216).
     SoulLink = 52,
 }
 
 impl Tech {
-    /// The number of tech numbers, 1 to 52: the techs of section 12.3 and
-    /// the numbers it keeps ([`Tech::is_reserved`]).
+    /// The number of techs in section 12.3.
     pub const COUNT: usize = 52;
 
     /// Every tech in the order of section 12.3, so `ALL[n - 1]` has number
@@ -178,9 +171,9 @@ impl Tech {
         Tech::BulkUp,
         Tech::Regeneration,
         Tech::RangedSpawns,
-        Tech::Reserved49,
-        Tech::Reserved50,
-        Tech::Reserved51,
+        Tech::Necromancy,
+        Tech::AcidicRetort,
+        Tech::HealingSpawns,
         Tech::SoulLink,
     ];
 
@@ -237,9 +230,9 @@ impl Tech {
         "bulk_up",
         "regeneration",
         "ranged_spawns",
-        "reserved_49",
-        "reserved_50",
-        "reserved_51",
+        "necromancy",
+        "acidic_retort",
+        "healing_spawns",
         "soul_link",
     ];
 
@@ -252,14 +245,6 @@ impl Tech {
     /// Whether the tech can be bought for `kind`: the "Applies to" column.
     pub(crate) fn applies_to(self, kind: UnitKind) -> bool {
         tech_row(self).applies_to.contains(&kind)
-    }
-
-    /// Whether the number is one section 12.3 keeps for a tech it does not
-    /// hold yet: no kind can buy it, a plan that names it is refused (R8.22
-    /// step 4) and its level is 0 in every state. A list of the techs of the
-    /// table leaves these out.
-    pub fn is_reserved(self) -> bool {
-        tech_row(self).applies_to.is_empty()
     }
 
     /// The tech's identifier from section 12.3: its row of
@@ -823,9 +808,27 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             ],
         )],
     },
-    reserved(Tech::Reserved49),
-    reserved(Tech::Reserved50),
-    reserved(Tech::Reserved51),
+    TechRow {
+        tech: Tech::Necromancy,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Summoner],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::AcidicRetort,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Summoner],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
+    TechRow {
+        tech: Tech::HealingSpawns,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Summoner],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
     TechRow {
         tech: Tech::SoulLink,
         tech_type: TechType::Behaviour,
@@ -834,17 +837,6 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
         kind_changes: &[],
     },
 ];
-
-/// The row of a number section 12.3 keeps: no kind, no change.
-const fn reserved(tech: Tech) -> TechRow {
-    TechRow {
-        tech,
-        tech_type: TechType::Behaviour,
-        applies_to: &[],
-        stat_changes: &[],
-        kind_changes: &[],
-    }
-}
 
 /// The techs available to `kind`, in the order of the table of section 12.3
 /// (the second table of that section): every tech whose row names the kind,
@@ -1413,11 +1405,14 @@ mod tests {
                     Tech::HardenedFrame,
                     Tech::HighCaliber,
                     Tech::RangedSpawns,
+                    Tech::Necromancy,
+                    Tech::AcidicRetort,
+                    Tech::HealingSpawns,
                     Tech::SoulLink,
                 ],
             ),
         ];
-        let counts = [6, 7, 7, 5, 9, 6, 6, 4, 4, 6, 9, 5, 6, 6, 9, 5];
+        let counts = [6, 7, 7, 5, 9, 6, 6, 4, 4, 6, 9, 5, 6, 6, 9, 8];
         for ((kind, techs), count) in expected.into_iter().zip(counts) {
             assert_eq!(techs.len(), count, "{kind:?} literal count");
             assert_eq!(techs_for(kind), techs.as_slice(), "{kind:?}");

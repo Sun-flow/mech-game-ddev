@@ -174,6 +174,72 @@ fn r21_13_a_battle_holds_the_thralls_stats_from_the_summoners_techs_and_levels()
     assert_eq!(battle.spawns, [0; 8]);
 }
 
+/// R21.16: a player with Necromancy can be given a copy of any unit of the
+/// battle at that unit's level, so its header has a row for every kind and
+/// level above 1 that any player fields, and for the Thralls of every
+/// player's Summoners, all with its own techs; a player without it has rows
+/// for its own packs only.
+#[test]
+fn r21_16_with_necromancy_the_header_has_a_row_for_every_level_in_the_battle() {
+    let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
+    state.round = 1;
+    let pack = |slot: u8, kind, level: u32, y: i32, counter: u32| PlacedPack {
+        kind,
+        centre: point(if slot == 0 { 400 } else { 1_040 }, y),
+        rotated: false,
+        first_unit_id: UnitId::from_parts(Slot(slot), counter),
+        round: 1,
+        level,
+        xp: 0,
+        paid: 300,
+    };
+    state.players[0].packs = vec![
+        pack(0, UnitKind::Summoner, 1, 480, 1),
+        pack(0, UnitKind::Sentinel, 3, 900, 2),
+    ];
+    state.players[1].packs = vec![
+        pack(1, UnitKind::Summoner, 2, 480, 1),
+        pack(1, UnitKind::Striker, 2, 900, 2),
+    ];
+    let own = |kind, tech| OwnedTech { kind, tech };
+    state.players[0].techs = vec![
+        own(UnitKind::Summoner, Tech::Necromancy),
+        own(UnitKind::Striker, Tech::HardenedFrame),
+    ];
+    state.players[1].techs = vec![own(UnitKind::Striker, Tech::HighCaliber)];
+    let battle = create_battle(&state, 1);
+    let rows = |slot: usize| {
+        let levelled = &battle.players[slot].levelled;
+        let rows = levelled.iter().map(|row| (row.kind, row.level));
+        rows.collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rows(0),
+        [
+            (UnitKind::Striker, 2),
+            (UnitKind::Sentinel, 3),
+            (UnitKind::Summoner, 2),
+            (UnitKind::Thrall, 2),
+        ]
+    );
+    assert_eq!(
+        rows(1),
+        [
+            (UnitKind::Striker, 2),
+            (UnitKind::Summoner, 2),
+            (UnitKind::Thrall, 2),
+        ]
+    );
+    // 600 x 2 x 6/5 with its own Hardened Frame; 1,200 for the other.
+    let hp = |slot: usize| battle.players[slot].stats_at(UnitKind::Striker, 2).max_hp;
+    assert_eq!(
+        hp(0),
+        effective_stats_at_level(UnitKind::Striker, &[Tech::HardenedFrame], 2).max_hp
+    );
+    assert!(hp(0) > whole(1_439) && hp(0) <= whole(1_440));
+    assert_eq!(hp(1), whole(1_200));
+}
+
 /// R21.13: a rule that asks whether a Thrall's owner has a tech for its
 /// kind is answered no, whatever the owner bought for the Summoner.
 #[test]
