@@ -127,6 +127,11 @@ impl Outline {
         self.mesh_on(&self.loops)
     }
 
+    /// The loops that bound the shape, its outside edge first.
+    pub(crate) fn into_loops(self) -> Vec<Vec<[f32; 2]>> {
+        self.loops
+    }
+
     /// The triangles laid on `loops`, which have the corners of the
     /// outline's own.
     fn mesh_on(&self, loops: &[Vec<[f32; 2]>]) -> Vec<Triangle> {

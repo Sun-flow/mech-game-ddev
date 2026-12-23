@@ -167,6 +167,8 @@ fn section_12_9_the_proportions_and_times_are_part_of_the_table() {
         canister_min_px: 3.0,
         // "a ring around it, at 5/4 of its radius".
         frozen_ring: 1.25,
+        state_outline: 1.5,
+        state_outline_min_px: 4.0,
         // R8.11: "a line 2 pixels wide ... drawn for 150 ms".
         shot_line_px: 2.0,
         shot_line_ms: 150,

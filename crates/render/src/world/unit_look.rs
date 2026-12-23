@@ -13,7 +13,9 @@ use sim::{Slot, UnitKind};
 
 use super::canvas::{Canvas, Placement, Rgba};
 use super::clip::clip_mesh;
-use crate::look::{Rgb, Triangle, inside_rim_mesh, kind_mesh, look, proportions, world_colours};
+use crate::look::{
+    Rgb, Triangle, inside_rim_mesh, kind_edges, kind_mesh, look, proportions, world_colours,
+};
 use crate::team::{Pattern, pattern_mesh, pattern_proportions, team};
 
 /// Sizes are kept in steps of a quarter of a pixel.
@@ -36,6 +38,8 @@ struct InkKey {
 pub(super) struct UnitLooks {
     /// The shape of each kind, in the order of the kinds' numbers.
     fills: Vec<Vec<Triangle>>,
+    /// The edges of each kind's shape, in the same order.
+    edges: Vec<Vec<Vec<[f32; 2]>>>,
     inks: HashMap<InkKey, Vec<Triangle>>,
 }
 
@@ -43,6 +47,7 @@ impl Default for UnitLooks {
     fn default() -> UnitLooks {
         UnitLooks {
             fills: UnitKind::ALL.iter().map(|kind| kind_mesh(*kind)).collect(),
+            edges: UnitKind::ALL.iter().map(|kind| kind_edges(*kind)).collect(),
             inks: HashMap::new(),
         }
     }
@@ -52,6 +57,12 @@ impl UnitLooks {
     /// The shape of `kind` in its own frame (section 12.9).
     fn fill(&self, kind: UnitKind) -> &[Triangle] {
         &self.fills[kind as usize]
+    }
+
+    /// The edges of `kind`'s shape as closed loops in its own frame, the
+    /// outside edge first.
+    pub(super) fn edges(&self, kind: UnitKind) -> &[Vec<[f32; 2]>] {
+        &self.edges[kind as usize]
     }
 
     /// The ink of `pattern` on a unit of `kind` `radius_px` pixels in
@@ -156,7 +167,7 @@ const MIN_RADIUS_LOGICAL_PX: f32 = 3.0;
 /// The radius a unit of `kind` is drawn with, in world units and in pixels:
 /// its true size (section 10.13), or 3 pixels where that would be smaller
 /// (A189).
-fn drawn_radius(canvas: &Canvas, kind: UnitKind) -> (f32, f32) {
+pub(super) fn drawn_radius(canvas: &Canvas, kind: UnitKind) -> (f32, f32) {
     let true_radius = look(kind).radius;
     let pixels_per_unit = canvas.pixels_per_unit();
     let radius_px = (true_radius * pixels_per_unit).max(canvas.exact_px(MIN_RADIUS_LOGICAL_PX));
@@ -194,7 +205,7 @@ pub(super) fn paint_unit(
 
 /// Where the unit's own frame lands: its +x along the facing, its +y a
 /// quarter turn on (the way of growing angles), scaled by the radius.
-fn placement(canvas: &Canvas, unit: &UnitAt, radius: f32) -> Placement {
+pub(super) fn placement(canvas: &Canvas, unit: &UnitAt, radius: f32) -> Placement {
     let [fx, fy] = unit.facing;
     let transform = canvas.transform();
     Placement {
