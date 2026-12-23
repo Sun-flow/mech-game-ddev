@@ -172,7 +172,7 @@ pub struct RuleConstants {
     /// Freezing ground: how long a unit stays frozen: 22 ticks (R17.20).
     pub ground_frozen_ticks: u16,
     /// Corrosive Darts: the chance out of 16,777,216 that a hit takes armour
-    /// away: 3,355,443, which is 20% (R20.26, R6.25; A246).
+    /// away: 3,355,443, which is 20% (R20.26, R6.25; A249).
     pub corrosive_darts_chance: u32,
     /// Corrosive Darts: the armour such a hit takes away: 2.
     pub corrosive_darts_armour: Fx,

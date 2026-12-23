@@ -1294,7 +1294,7 @@ Geometry follows section 6.2 exactly.
   The card is read when the hit lands, from the slot in the attacker's ID, and counts also when the attacker has died.
   A status a variant gives counts for the statistics and the experience of the unit that gave it, as R17.15 has it: `poison_by` and `burn_by` name that unit.
 - **R20.26 Armour loss.** Each unit has `armour_lost`, 0 at the start of a battle; its armour in R8.12 is its stat less `armour_lost`, never below 0.
-  A hit by a Skirmisher with Corrosive Darts adds 2 to it by chance (A246, treemom: "change it from being guaranteed to being a percent chance"): a roll of 3,355,443 in 16,777,216, which is 20% (R6.25), made when the card's status would be given, so only for a unit that is then alive and not intangible.
+  A hit by a Skirmisher with Corrosive Darts adds 2 to it by chance (A249, treemom: "change it from being guaranteed to being a percent chance"): a roll of 3,355,443 in 16,777,216, which is 20% (R6.25), made when the card's status would be given, so only for a unit that is then alive and not intangible.
   A blow by a Berserker with Rending Blades adds 5 for its target, not for the units its splash reaches (treemom: "should have armor shred instead, 5 per hit").
   It lasts for the battle and is counted also for a unit that has no armour left.
 - **R20.27 Mark.** Each unit has `mark_ticks` and `mark_pct`, 0 at the start.
@@ -3411,7 +3411,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
 | Burning ground | each 15 ticks of standing on it, 20, ignoring armour | R17.19 (A159) |
 | Freezing ground | after 45 ticks of standing on it, frozen for 22 ticks | R17.19, R17.20 (A159) |
-| Corrosive Darts | 3,355,443 in 16,777,216 (20%) for each hit: 2 armour lost | R20.26 (section 8.5; A246) |
+| Corrosive Darts | 3,355,443 in 16,777,216 (20%) for each hit: 2 armour lost | R20.26 (section 8.5; A249) |
 | Rending Blades | 5 armour lost with each hit | R20.26 (section 8.5) |
 | Tracer Rounds, Hunter's Mark | a mark of + 15 in 100 for 90 ticks, and of + 25 in 100 for 150 ticks | R20.27 |
 | Chill | Cryo Rounds 3 points and 90 ticks, Frost Bolts 5 points and 120 ticks; at 15 points frozen for 22 ticks, then no chill for 90 ticks | R20.28 |

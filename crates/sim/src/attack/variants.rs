@@ -67,7 +67,7 @@ pub(crate) fn give_variant_status(
     if !state.unit(victim).is_some_and(Unit::can_be_reached) {
         return;
     }
-    // R20.26 (A246): Corrosive Darts takes armour by chance, and its roll is
+    // R20.26 (A249): Corrosive Darts takes armour by chance, and its roll is
     // "made when the card's status would be given": no other hit draws.
     if card == Card::CorrosiveDarts && !state.rng.chance(constants.corrosive_darts_chance) {
         return;

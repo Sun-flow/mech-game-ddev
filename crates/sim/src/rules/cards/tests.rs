@@ -248,7 +248,7 @@ fn r20_3_the_pool_of_round_2_with_no_packs_placed_holds_no_template() {
         .filter(|&card| card != Card::Drill)
         .collect();
     assert_eq!(pool, expected);
-    // Corrosive Darts left it for round 5 (A246).
+    // Corrosive Darts left it for round 5 (A249).
     assert_eq!(pool.len(), 13);
 }
 

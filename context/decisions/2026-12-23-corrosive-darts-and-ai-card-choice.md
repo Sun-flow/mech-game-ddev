@@ -1,5 +1,5 @@
 ---
-title: Corrosive Darts by chance, and an AI that is efficient with cards (A246, A247)
+title: Corrosive Darts by chance, and an AI that is efficient with cards (A249, A247)
 topic: decision
 sources:
   - treemom in the project thread, 2026-12-23 09:11 UTC
@@ -20,7 +20,7 @@ The other proposals of [../open-questions/P72.md](../open-questions/P72.md) stil
 
 ## What it changes
 
-- **A246, Corrosive Darts (P72.7).** Cost 200 and first round 5, the round of every card of 200 gold (R20.12); a hit takes 2 armour by chance.
+- **A249, Corrosive Darts (P72.7).** Cost 200 and first round 5, the round of every card of 200 gold (R20.12); a hit takes 2 armour by chance.
   She left the chance to us: 20%, from the table below, as the target of a card of 200 gold is a worth of 500 two rounds after it is first offered.
 - **A247, the AI (P72.20).** Medium and Hard take the card with the most worth for its cost and skip when none beats the skip's 50 gold (R20.31, section 12.18).
   A level or experience from a card goes to the dearest pack (R20.32).

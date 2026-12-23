@@ -100,7 +100,7 @@ fn rng_after(seed: u64, draws: u32) -> Rng {
 }
 
 #[test]
-fn a246_a_skirmishers_hit_with_corrosive_darts_takes_2_armour_on_a_passed_roll() {
+fn a249_a_skirmishers_hit_with_corrosive_darts_takes_2_armour_on_a_passed_roll() {
     // A Bruiser (1,500 HP, armour 25) beside the scene: a Skirmisher's 30
     // removes 5 from it while it has all its armour.
     let mut state = duel(
@@ -136,7 +136,7 @@ fn a246_a_skirmishers_hit_with_corrosive_darts_takes_2_armour_on_a_passed_roll()
 }
 
 #[test]
-fn a246_corrosive_darts_rolls_only_when_its_status_would_be_given() {
+fn a249_corrosive_darts_rolls_only_when_its_status_would_be_given() {
     let foe = || unit(FOE, UnitKind::Sentinel, point(550, 500));
     // The generator after the hit of a `kind` of player 0 on `victim`, when
     // player `holder` holds the card.
