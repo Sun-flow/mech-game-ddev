@@ -16,8 +16,11 @@ const OUTLINE_DASH: Dash = Dash { on: 3.0, off: 2.0 };
 const SHROUD_DOTS: Dash = Dash { on: 1.5, off: 3.0 };
 /// A haste chevron: how far each arm reaches to the side, in the unit's
 /// radius and at least in logical pixels.
-const CHEVRON_HALF: f32 = 1.0 / 3.0;
+const CHEVRON_HALF: f32 = 2.0 / 5.0;
 const CHEVRON_HALF_MIN: f32 = 3.0;
+/// How far behind the unit's centre the first chevron starts, in the unit's
+/// radius.
+const CHEVRON_START: f32 = 5.0 / 4.0;
 /// How far a chevron's arms reach back, and how far the second chevron
 /// stands behind the first, in the reach of an arm to the side.
 const CHEVRON_DEPTH: f32 = 3.0 / 4.0;
@@ -68,8 +71,8 @@ pub(super) fn paint_state_marks(
     let outside_px =
         (p.state_outline * radius_px).max(radius_px + canvas.exact_px(p.state_outline_min_px));
     let centre = canvas.to_screen(drawn.centre);
-    // The chevrons reach farthest: half as far again.
-    if radius_px <= 0.0 || !canvas.is_visible(centre, 2.0 * outside_px) {
+    // The chevrons reach farthest: less than three times as far.
+    if radius_px <= 0.0 || !canvas.is_visible(centre, 3.0 * outside_px) {
         return;
     }
     let width = canvas.px(LINE_WIDTH);
@@ -90,7 +93,7 @@ pub(super) fn paint_state_marks(
         canvas.closed_line(&points, width, team);
     }
     if hasted {
-        paint_haste(canvas, drawn, radius_px, outside_px, now_ms);
+        paint_haste(canvas, drawn, radius_px, now_ms);
     }
 }
 
@@ -98,13 +101,7 @@ pub(super) fn paint_state_marks(
 /// one after the other, pointing the way it faces, in the light marks
 /// colour; they drift back from it, and with reduced motion they stand
 /// still."
-fn paint_haste(
-    canvas: &mut Canvas,
-    drawn: &DrawnUnit<'_>,
-    radius_px: f32,
-    outside_px: f32,
-    now_ms: Option<u64>,
-) {
+fn paint_haste(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, radius_px: f32, now_ms: Option<u64>) {
     let facing = canvas.transform().direction(drawn.facing);
     let Some([x, y]) = direction([0.0, 0.0], facing) else {
         return;
@@ -117,10 +114,12 @@ fn paint_haste(
     let drift = now_ms.map_or(0.0, |now| {
         (now % CHEVRON_DRIFT_MS) as f32 / CHEVRON_DRIFT_MS as f32
     });
+    let start = (CHEVRON_START * radius_px)
+        .max(radius_px + canvas.exact_px(proportions().state_outline_min_px));
     let width = canvas.px(LINE_WIDTH);
     let light = Rgba::opaque(world_colours().light);
     for k in [0.0, 1.0] {
-        let tip = outside_px + (k + drift) * spacing;
+        let tip = start + (k + drift) * spacing;
         for side in [-half, half] {
             canvas.line(behind(tip, 0.0), behind(tip + depth, side), width, light);
         }

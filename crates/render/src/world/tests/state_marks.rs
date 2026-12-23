@@ -215,7 +215,8 @@ fn section_12_9_a_bulked_up_bruiser_has_a_second_hexagon() {
 /// Section 12.9: "A unit with haste shows two small open chevrons behind it,
 /// one after the other, pointing the way it faces, in the light marks
 /// colour; they drift back from it, and with reduced motion they stand
-/// still." The Berserker faces +x, so they are to its left, outside 22.5.
+/// still." The Berserker faces +x, so they are to its left, the first tip 19
+/// from its centre, as 5/4 of 15 is less than 4 pixels outside it.
 #[test]
 fn section_12_9_haste_shows_two_chevrons_behind_the_unit() {
     let light = world_colours().light;
@@ -226,8 +227,8 @@ fn section_12_9_haste_shows_two_chevrons_behind_the_unit() {
     // Two chevrons of two lines of two triangles.
     assert_eq!(first.len(), 2 * 2 * 2 * 3);
     for &[x, y] in &first {
-        assert!(x < 500.0 - 21.0 && x > 500.0 - 36.0, "{x}");
-        assert!(close(y, 500.0, 6.0), "{y}");
+        assert!(x < 500.0 - 18.0 && x > 500.0 - 33.0, "{x}");
+        assert!(close(y, 500.0, 7.0), "{y}");
     }
     // Pointing the way it faces: the tip, on the axis, is the nearest.
     let nearest = first.iter().map(|p| p[0]).fold(f32::MIN, f32::max);
