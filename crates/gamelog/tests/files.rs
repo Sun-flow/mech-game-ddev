@@ -432,7 +432,7 @@ fn section_13_3_a_match_file_is_named_by_players_mode_and_date() {
     remove_folders(&folders);
 }
 
-/// SPECS.md section 13.3 (A236, A240): a second match of the same people,
+/// SPECS.md section 13.3 (A236, A245): a second match of the same people,
 /// mode, day and version gets its start time after the date, and a third in
 /// the same minute a number; a file of that name in `matches/kept/` counts as
 /// well, and none is written over.

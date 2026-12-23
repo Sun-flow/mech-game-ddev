@@ -4248,7 +4248,7 @@ A replay, the bench scene and the sandbox write `app_started` and display events
 
 ### 13.3 The match file
 
-Every match is recorded as it is played, in a file of `matches/` whose name says who played, what, when and in which version (A236, A240): `PLAYERS_MODE_DATE_vVERSION.mgm`, as `rikuriku-Zob_duel_2026-12-21_v0.7.0.mgm`.
+Every match is recorded as it is played, in a file of `matches/` whose name says who played, what, when and in which version (A236, A245): `PLAYERS_MODE_DATE_vVERSION.mgm`, as `rikuriku-Zob_duel_2026-12-21_v0.7.0.mgm`.
 
 - **PLAYERS:** the display names of the people in the match, in slot order, joined by `-`.
   AI seats are left out.
