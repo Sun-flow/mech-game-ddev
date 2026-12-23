@@ -4,7 +4,7 @@
 - State: claimed.
 - Next action: move R21.16 to R21.18 into the spec's own sections, then the code.
 - Sim: yes
-- Numbers: none.
+- Numbers: A232
 - Tried and ruled out: nothing yet.
 - Waiting on treemom: nothing. The pull request must not merge before 0.7.0 is tagged (`SPECS.md` 21.12), nor before package 76's.
 - Last verified: `python3 context/check.py` passes at the claim, 2026-12-23.
