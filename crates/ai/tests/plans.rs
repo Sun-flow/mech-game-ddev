@@ -2,17 +2,21 @@
 //! every layout, every plan of a 15-round match passes R8.22 (AC101); packs
 //! stand on whole numbers; no pack of Easy, Medium or Hard stands with its
 //! longer side along the depth, but a pack sent to a flank (AC102); Easy's
-//! plans do not depend on the opponent (AC104); and the same inputs give
-//! the same plan (R8.31).
+//! plans do not depend on the opponent (AC104); the same inputs give the
+//! same plan (R8.31); and all of it holds in a match with cards (AC127).
 
 mod common;
 
 use ai::{Opponent, plan_round};
 use common::match_id;
+use protocol::hash::{card_offer_seed, wild_drop_seed};
 use protocol::message::AiLevel;
 use sim::data::{is_fast, is_long_range, layout, pack};
-use sim::rules::{MatchState, RoundPlan, apply_plan, begin_round, new_match, validate_plan};
-use sim::{Fx, LayoutId, Slot, UnitId, UnitKind, WallLayoutId};
+use sim::rules::{
+    MatchState, RoundPlan, apply_plan, begin_round, deal_offer, drops_given, new_match,
+    player_for_plan, validate_plan,
+};
+use sim::{Card, Fx, LayoutId, Slot, UnitId, UnitKind, WallLayoutId};
 
 const LEVELS: [AiLevel; 4] = [
     AiLevel::Random,
@@ -55,20 +59,21 @@ fn assert_placed_as_the_level_says(
     opponent: &Opponent,
     plan: &RoundPlan,
 ) {
-    for planned in &plan.packs {
+    let dropped = plan.drops.iter().map(|drop| &drop.pack);
+    let placed: Vec<&sim::PlannedPack> = plan.packs.iter().chain(dropped).collect();
+    for planned in &placed {
         assert!(is_whole(planned.centre.x), "{planned:?}");
         assert!(is_whole(planned.centre.y), "{planned:?}");
         assert_eq!(planned.first_unit_id.owner(), slot, "{planned:?}");
     }
-    let deep: Vec<UnitKind> = plan
-        .packs
+    let deep: Vec<UnitKind> = placed
         .iter()
         .filter(|planned| lies_deep(state, slot, planned))
         .filter_map(|planned| planned.kind())
         .collect();
     match level {
         // R8.34: the random builder's pack is not rotated.
-        AiLevel::Random => assert!(plan.packs.iter().all(|planned| !planned.rotated)),
+        AiLevel::Random => assert!(placed.iter().all(|planned| !planned.rotated)),
         // R19.12: Easy's pack is wide; "Easy never flanks".
         AiLevel::Easy => assert!(deep.is_empty(), "{plan:?}"),
         // R19.15: at most one pack a round is sent to a flank, of a fast
@@ -96,10 +101,40 @@ fn play(
     rounds: u32,
     level_of: impl Fn(Slot) -> AiLevel,
 ) -> Vec<(MatchState, Vec<RoundPlan>)> {
+    play_dealing(id, layout, walls, rounds, level_of, |_| ())
+}
+
+/// [`play`] with cards: every round from round 2 on has its offer (R20.4),
+/// seeded as if each round before had the seed 0.
+fn play_with_cards(
+    id: u8,
+    layout: LayoutId,
+    walls: WallLayoutId,
+    level_of: impl Fn(Slot) -> AiLevel,
+) -> Vec<(MatchState, Vec<RoundPlan>)> {
+    play_dealing(id, layout, walls, 15, level_of, |state| {
+        let round = state.round;
+        deal_offer(state, card_offer_seed(&match_id(id), round, 0), |slot| {
+            wild_drop_seed(&match_id(id), round, 0, slot.0)
+        });
+        assert_eq!(state.offer.is_some(), round > 1);
+    })
+}
+
+/// [`play`], with `deal` called at the start of every build phase.
+fn play_dealing(
+    id: u8,
+    layout: LayoutId,
+    walls: WallLayoutId,
+    rounds: u32,
+    level_of: impl Fn(Slot) -> AiLevel,
+    deal: impl Fn(&mut MatchState),
+) -> Vec<(MatchState, Vec<RoundPlan>)> {
     let mut state = new_match(layout, walls);
     let mut all_plans = Vec::new();
     for round in 1..=rounds {
         begin_round(&mut state);
+        deal(&mut state);
         assert_eq!(state.round, round);
         let plans: Vec<RoundPlan> = state
             .players
@@ -130,12 +165,98 @@ fn plan_checked(state: &MatchState, id: u8, slot: Slot, level: AiLevel) -> Round
         );
     }
     assert_placed_as_the_level_says(state, slot, level, &opponent, &plan);
+    assert_every_drop_is_kept(state, slot, &plan);
     if matches!(level, AiLevel::Random | AiLevel::Easy) {
         // R19.6, AC104: "Easy reads nothing of its opponent".
         let blind = plan_round(state, &match_id(id), slot, level, &Opponent::nothing());
         assert_eq!(plan, blind, "round {} slot {}", state.round, slot.0);
     }
     plan
+}
+
+/// R20.33: "Every drop stays in the plan, because one left out would count
+/// as sold."
+fn assert_every_drop_is_kept(state: &MatchState, slot: Slot, plan: &RoundPlan) {
+    let player = player_for_plan(state, slot, plan).expect("a valid card");
+    let given = drops_given(state, &player, &plan.packs);
+    assert_eq!(plan.drops.len(), given.len(), "{plan:?}");
+}
+
+/// The cards the AI at `level` took in `played`, `level_of` giving each
+/// slot's level.
+fn cards_taken(
+    played: &[(MatchState, Vec<RoundPlan>)],
+    level: AiLevel,
+    level_of: impl Fn(Slot) -> AiLevel,
+) -> Vec<Card> {
+    let mut taken = Vec::new();
+    for (state, plans) in played {
+        let Some(offer) = &state.offer else {
+            continue;
+        };
+        for (player, plan) in state.players.iter().zip(plans) {
+            if level_of(player.slot) == level {
+                taken.extend(offer.at(plan.card).map(|offered| offered.card));
+            }
+        }
+    }
+    taken
+}
+
+/// AC127: "At every level, in each layout, every plan of an AI in a
+/// 15-round match with cards passes validation": [`plan_checked`] sees to
+/// it. The levels but the random builder take cards in every match (R20.31).
+#[test]
+fn ac127_every_plan_of_15_rounds_with_cards_is_valid_in_every_layout() {
+    let boards = [
+        (LayoutId::Duel, 0),
+        (LayoutId::Duel, 3),
+        (LayoutId::Ffa4, 0),
+        (LayoutId::Ffa4, 7),
+        (LayoutId::Rr8, 0),
+        (LayoutId::Rr8, 3),
+        (LayoutId::Test8, 0),
+    ];
+    for (layout, walls) in boards {
+        for level in LEVELS {
+            let played = play_with_cards(8, layout, WallLayoutId(walls), |_| level);
+            let taken = cards_taken(&played, level, |_| level);
+            assert_eq!(
+                taken.is_empty(),
+                level == AiLevel::Random,
+                "{layout:?} {walls} {level:?}: {taken:?}"
+            );
+        }
+        for first in 0..LEVELS.len() {
+            play_with_cards(9, layout, WallLayoutId(walls), levels_in_turn(first));
+        }
+    }
+}
+
+/// AC127 over many offers: with 60 duels, every card the AI may take
+/// (R20.31) is taken by Easy, and none it may not.
+#[test]
+fn ac127_easy_takes_every_card_but_the_five_it_has_no_use_for() {
+    let mut taken: Vec<Card> = (1..=60)
+        .flat_map(|id| {
+            let played = play_with_cards(id, LayoutId::Duel, WallLayoutId::NONE, |_| AiLevel::Easy);
+            cards_taken(&played, AiLevel::Easy, |_| AiLevel::Easy)
+        })
+        .collect();
+    taken.sort();
+    taken.dedup();
+    let no_use = [
+        Card::Redeploy,
+        Card::Recycler,
+        Card::MobileCommand,
+        Card::MobileBeacon,
+        Card::CommandBeacon,
+    ];
+    let expected: Vec<Card> = (1..=72)
+        .filter_map(Card::from_number)
+        .filter(|card| !no_use.contains(card))
+        .collect();
+    assert_eq!(taken, expected);
 }
 
 fn packs_and_techs(played: &[(MatchState, Vec<RoundPlan>)]) -> (usize, usize) {

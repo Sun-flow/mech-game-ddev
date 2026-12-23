@@ -3,9 +3,11 @@
 
 use std::cmp::Reverse;
 
-use sim::data::{pack, techs_for};
-use sim::rules::{OwnedTech, PlannedPack, PlayerState, can_level, tech_cost};
+use sim::data::pack;
+use sim::rules::{OwnedTech, PlannedPack, PlayerState, can_level, level_price, next_tech_price};
 use sim::{UnitId, UnitKind};
+
+use crate::techs::{levels_owned, owned_techs, techs_open_to};
 
 /// R19.21: the kinds that get levels and techs: the first three.
 const KINDS: usize = 3;
@@ -21,7 +23,8 @@ pub(crate) struct Upgrades {
     pub(crate) techs: Vec<OwnedTech>,
 }
 
-/// R19.21: with `gold`, what is left after the packs `bought` this round.
+/// R19.21: with `gold`, what is left after the packs `placed` this round,
+/// drops and free copies among them (R20.34).
 /// The kinds the AI has packs of, ordered by the cost of those packs,
 /// placed and bought this round, highest first, then the order of section
 /// 12.1; the first three. For each in turn: every pack of the kind from an
@@ -29,14 +32,14 @@ pub(crate) struct Upgrades {
 /// no more than the gold left, gets one level; then the kind's techs that
 /// can still be bought a level of, in the order of section 12.3, one level
 /// each, while the cost is no more than the gold left, at most two.
-pub(crate) fn buy_upgrades(player: &PlayerState, bought: &[PlannedPack], gold: u32) -> Upgrades {
+pub(crate) fn buy_upgrades(player: &PlayerState, placed: &[PlannedPack], gold: u32) -> Upgrades {
     let mut gold_left = gold;
     let mut upgrades = Upgrades {
         levels: Vec::new(),
         techs: Vec::new(),
     };
-    for kind in kinds_by_cost(player, bought).into_iter().take(KINDS) {
-        let cost = pack(kind).cost;
+    for kind in kinds_by_cost(player, placed).into_iter().take(KINDS) {
+        let cost = level_price(player, kind);
         for placed in player.packs.iter().filter(|placed| placed.kind == kind) {
             if can_level(placed) && cost <= gold_left {
                 upgrades.levels.push(placed.first_unit_id);
@@ -44,19 +47,15 @@ pub(crate) fn buy_upgrades(player: &PlayerState, bought: &[PlannedPack], gold: u
             }
         }
         let mut for_kind = 0;
-        for &tech in techs_for(kind) {
+        for tech in techs_open_to(player, kind) {
             if for_kind == TECHS_PER_KIND {
                 break;
             }
-            let owned_for_kind = owned(player, &upgrades.techs, kind);
-            let of_this_tech = owned_for_kind
-                .iter()
-                .filter(|&&other| other == tech)
-                .count();
-            if of_this_tech >= usize::from(tech.levels()) {
+            let owned = owned_techs(player, &upgrades.techs, kind);
+            if levels_owned(&owned, tech) >= usize::from(tech.levels()) {
                 continue;
             }
-            let cost = tech_cost(u32::try_from(owned_for_kind.len()).unwrap_or(u32::MAX));
+            let cost = next_tech_price(player, &upgrades.techs, kind);
             if cost > gold_left {
                 break;
             }
@@ -84,16 +83,4 @@ fn kinds_by_cost(player: &PlayerState, bought: &[PlannedPack]) -> Vec<UnitKind> 
     // A stable sort keeps the order of section 12.1 among equals.
     kinds.sort_by_key(|&kind| Reverse(cost_of(kind)));
     kinds
-}
-
-/// The techs the player owns for `kind`, one entry per purchase: from
-/// earlier rounds and `bought` this round.
-fn owned(player: &PlayerState, bought: &[OwnedTech], kind: UnitKind) -> Vec<sim::Tech> {
-    player
-        .techs
-        .iter()
-        .chain(bought)
-        .filter(|owned| owned.kind == kind)
-        .map(|owned| owned.tech)
-        .collect()
 }
