@@ -510,7 +510,6 @@ mod tests {
             vec![Death {
                 victim: UnitId(SLOT_1 | 3),
                 killer: UnitId(GUARD),
-                by_death_throes: false,
                 fall: false,
                 max_hp: Fx::from_int(110),
             }]

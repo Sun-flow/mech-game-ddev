@@ -554,7 +554,7 @@ Dead units stay in the list until the battle ends.
 | 54 | `route_left` | `u8` | The points of its beacon's path it has still to reach: 2, 1 or 0 (R20.25); 0 for a unit that follows no beacon |
 | 55 | `route_offset` | 2 x `Fx` | Where it started less the centre of its beacon's circle (R20.25); 0 for a unit that follows no beacon |
 | 56 | `summon_ticks` | `u16` | Ticks until a Summoner summons its next Thralls (R21.14); 0 for a kind that is not a Summoner |
-| 57 | `summoned` | `u16` | The Thralls a Summoner has summoned in this battle (R21.14) |
+| 57 | `summoned` | `u16` | The place of a Summoner's next Thrall in the Chaff Bay table, 0 to 19: the Thralls it has summoned in this battle, 0 again after 19 (R21.14) |
 | 58 | `essence` | `u8` | Soul essence, 0 to 15 (R21.16); 0 for a unit that is not a Summoner whose owner has Necromancy |
 | 59 | `acid_ticks` | `u16` | Remaining ticks of being on acid (R21.17 in section 8.6) |
 | 60 | `copied` | `u8` | 1 for a copy made by Necromancy (R21.16), 0 for every other unit (R21.19) |
@@ -1106,7 +1106,8 @@ Geometry follows section 6.2 exactly.
   For a spawn whose owner has Soul Link for the Summoner let n be the number of the owner's other living spawns: `spawns` less 1 while the spawn lives.
   Its maximum HP, its armour and its damage are each its value of R17.7 x (20 + n) / 20 (one R6.10 ratio), read whenever a rule reads them: the armour of R8.12, the damage of R8.11 sub-step 2, and the maximum HP of rage, Lifesteal, Unstoppable, poison, Chaff Bay, the shares of Final Stand and Bulk Up (R21.3), Bulk Up's healing and Undying's rise.
   When n rises by one, the spawn's HP rises by what its maximum HP rose by; when n falls, its HP is brought down to its new maximum HP if it is above it.
-  A Berserker copy that falls under Undying is still a living spawn: it counts, and while it revives its HP follows R21.6 alone and does not rise with n (P76.7).
+  A Berserker copy that falls under Undying is still a living spawn: it counts, and while it revives its HP is that of the line of R21.6 at its maximum HP of the moment (A240; P76.7).
+  So when n changes its HP changes at once, to maximum HP x 3/10 x (60 - `revive_ticks`) / 60, and not by what its maximum HP rose by.
   A new spawn is created with full HP at the count that includes it.
   The spawns of all of a player's Summoners count together ("any summoner" is any Summoner of the same player); another player's never do, an ally's neither; there is no upper limit, so twelve living spawns have +55% each.
   A copy has the bonus on its kind's stats with its owner's techs, so a copied Sentinel beside eleven Thralls has 3,410 HP and armour 93, and a copied Summoner, which counts and gains, has more HP and summons as before.
@@ -1161,7 +1162,7 @@ Geometry follows section 6.2 exactly.
   A frozen unit (R17.20) chooses its target as any other.
 - **Intangible units (R21.1).** An intangible unit is no unit of S in step 1 and no candidate in step 3; a target that is intangible counts as not alive in steps 2 and 3, and so does a `label` that names one in step 4.
   An intangible unit chooses its own target as any other, and so does a reviving one (R21.6), which is frozen.
-  It stays a living unit for everything else: it counts for the end of the battle (R8.15), the separation of R8.4 moves it and others round it, it can be healed, and its own barrier still absorbs; but while a unit is reviving nothing changes its HP except the rise of R21.6.
+  It stays a living unit for everything else: it counts for the end of the battle (R8.15), the separation of R8.4 moves it and others round it, it can be healed, and its own barrier still absorbs; but while a unit is reviving nothing changes its HP except the rise of R21.6, which follows its maximum HP (R21.19).
 - **R17.16 First targets (A153).** `sim` gives a function that takes what R8.14 takes and returns, for every unit, the target it holds after step 2 of the first tick (R8.3), without advancing the battle; it draws no random number.
   The Build screen calls it with the packs it shows: every player's packs of earlier rounds, with the techs and levels they had in the last battle, and the local player's draft plan with their techs and levels as they stand (section 10.5).
   It is worked out again after an edit of the draft plan, at most once a frame.
@@ -1375,10 +1376,10 @@ Geometry follows section 6.2 exactly.
   Splash, bursts, damage over time and grounds are never dodged.
   So a Scout with Elusive alone dodges 2% to 12% between its attacks, one with Evasion too 27% to 37% of shots, and at 1.5 attacks per second it is shrouded every 4.7 seconds of firing.
   A dodged blow lands no splash on the units beside the Scout either, a blow can be dodged by Elusive though Evasion's own 25% stays for shots, the chances add, and the stacks start again from 0 when the shroud forms (Q458).
-- **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100 (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
+- **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100, a Sentinel maximum HP x 1/100 (A234) (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
   It heals at all times, in a fight and while frozen too.
-  So a Sentinel regains 88 HP a second and a Bruiser 60, and it cancels two stacks of poison.
-  The 4% is treemom's number, kept in her answer to Q461.
+  So a Bruiser regains 60 HP a second, and it cancels two stacks of poison; a Sentinel regains 44, and it cancels one.
+  The 4% is treemom's number, kept in her answer to Q461; the Sentinel's 2% is her answer to P75.6, after package 75 measured that at 4% it gained more from this tech than any kind gains from any other.
 - **R8.7 Interception** (step 5; A186, Q407).
   For each living Interceptor i in ID order with `cooldown <= 0` that is not frozen (R17.20): find the nearest rocket of another team whose `missed` is 0, whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
   If there is one, i shoots at it: `i.cooldown = i.cooldown + interval`, and i is marked as having intercepted this tick (a note that lives only until the end of step 6 and is not part of the state), whether the shot succeeds or misses.
@@ -1507,13 +1508,14 @@ Geometry follows section 6.2 exactly.
 
 - **R8.10 Kill effects** (step 8).
   Go through this tick's death list in order; effects that kill append to the same list, and the loop continues until the list is exhausted.
-  A fall under Undying (R21.6 in section 8.5) is in the list and is handled as a death for every effect below, though v is alive: its Death Throes fires at its position unless Death Throes felled it, a Chaff with Scavenge that felled it leaves Chaff, a copied Berserker's explodes and heals (effects 6 and 7), and it gives essence and can be copied (effect 8) while it revives itself.
+  A fall under Undying (R21.6 in section 8.5) is in the list and is handled as a death for every effect below, though v is alive: its Death Throes fires at its position, a Chaff with Scavenge that felled it leaves Chaff, a copied Berserker's explodes and heals (effects 6 and 7), and it gives essence and can be copied (effect 8) while it revives itself.
   Each entry of the list keeps v's maximum HP as it was when R8.12 killed or felled it, with the count of Soul Link (R21.19) before v left it; effects 4 and 7 read it (P77.4).
   When v later dies, the effects happen a second time.
   For each death (victim v, killer k):
-  1. **Death Throes** (v is a Berserker whose owner has it, and v was not itself killed by Death Throes): every living enemy of v within 60 of v's position takes 250 from v, armour applying, in ID order.
+  1. **Death Throes** (v is a Berserker whose owner has it, whatever killed it, another Berserker's Death Throes included; A242): every living enemy of v within 60 of v's position takes 250 from v, armour applying, in ID order.
+     So explosions can follow one another in one step 8, from one side to the other, since each hurts enemies only; the chain ends, as a unit falls at most once and dies once.
   2. **Expendable** (v is a Chaff whose owner has it): every living Chaff of the same owner within 40 of v's position gets `expendable_stacks` = min(3, stacks + 1) and `expendable_ticks` = 90.
-  3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k, and v was not killed by Death Throes): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2), and 1 for a Thrall (R21.13).
+  3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2), and 1 for a Thrall (R21.13).
      The i-th appears at v's position plus the i-th offset for n in section 12.7, then moved as steps 4 to 6 of R8.4 move a new position: out of a blocked cell, clear of every wall by a Chaff's radius, and inside the bounds.
      Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, the poison, burn and ground fields, and `shield_hp`: a shield is given when a battle is created, P67.4, and in a battle to a copy only, R21.16).
      They are inserted so the unit list stays in ID order, and act from the next tick.
@@ -1557,7 +1559,7 @@ Geometry follows section 6.2 exactly.
   It summons from the start of the battle, whether or not an enemy is near, the first group in the battle's first tick and the next in its 211th, and without a limit: a battle of 90 seconds is at most 13 groups, 52 Thralls, a Summoner.
   A copied Summoner's timer is first lowered in the tick after the one it appeared in, so its first group comes in that tick (P79.5).
   Until package 79's measurement a Summoner summoned one Thrall at a time, the first in the 210th tick (A239).
-  Each Thrall appears at s's position plus offset number (`summoned` mod 20) + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position (R8.10), by a Thrall's radius; `summoned` then rises by 1, and stays at 65,535 once there.
+  Each Thrall appears at s's position plus offset number `summoned` + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position (R8.10), by a Thrall's radius; `summoned` then rises by 1, and becomes 0 instead of 20, so it has no largest count to run into (A241; P76.5).
   It is created as Scavenge creates a unit: the next spawn ID of s's owner (R6.19), s's `owner`, `team` and `pack_id`, the kind Thrall, `level` = s's level, `alive` = 1, full HP at the count of R21.19 that includes it, `start_pos` and `anchor` = its position, and zero in every other field; `spawns` of its owner rises by 1 (R21.19); it is inserted so the unit list stays in ID order, a `Spawned` event is produced, and it acts from the next tick, as Scavenge's Chaff do.
   A Summoner that died in the tick, in any step, does not summon in it.
   4 Thralls, 1 tick and 210 ticks are numbers of section 12.4.
@@ -2516,7 +2518,7 @@ What is taller than the window scrolls.
        A tile shows the tech's icon and, in its lower right corner, the cost of its next level, or the level it is owned at as I, II or III once no further level can be bought.
        A tile of a tech the player owns has its outline in the success colour, and shows the level reached, in its lower left corner, beside the cost while another level can be bought.
        Hovering or focusing a tile opens a card to the left of the box with the tech's name and next level, as "High-Caliber II" (a tech with one level shows its name alone), that level's effect text and its cost, or, once no further level can be bought, the level reached, its effect text and "Owned" with the tick of section 10.1 (Q294).
-       The effect text of a level 1 is the tech's text of section 12.3; that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1, in the same words, as "Attack range +20.".
+       The effect text of a level 1 is the tech's text of section 12.3 for the pack's kind (A234); that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1 for that kind, in the same words, as "Attack range +20.".
        A click, or Enter, buys the next level; a tile the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
        - **Bought this round (A195).** A tile of an own pack with a level bought this build phase carries a small dot in the success colour in its upper right corner, and while planning its card ends with the line "Bought this round. Right click to refund: +N gold", N being what the refund gives back (R8.25).
          A right click on the tile refunds that level; with nothing to refund it does nothing.
@@ -3379,13 +3381,16 @@ Multipliers are exact fractions (R6.10).
 Twelve stat techs have three levels, bought one at a time (R8.1; A150): Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius, Fortify and Wide Canisters.
 One behaviour tech has three levels too, Lingering Ground (R8.1; A159): its first level adds 60 ticks to a ground's time and each later level 30, so a ground lasts 2, 4, 5 or 6 seconds.
 The "Effect" column is a tech's first level; the table of R8.1 has what each later level adds.
+**A tech may differ by kind (A234).** Its values, and how it works, may be other for one kind than for another.
+Where they are, the "Effect" cell gives the effect most of its kinds have, and then each other kind's, after the kind's name and a colon.
+A player reads one kind's techs at a time, so what the game shows for a tech is the effect it has for that kind alone, without the kind's name before it: it never tells what the tech does for another kind.
 Every other tech has one level.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `range_boost` | Range | stat | Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor, Echo, Seeder | Attack range +40. |
 | 2 | `armour_boost` | Armour | stat | every kind that can be bought except Chaff | Armour +30. |
-| 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +10 for the Sentinel and the Bruiser, +15 for the Artillery; the Berserker's becomes 12. |
+| 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +10. Artillery: Splash radius +15. Berserker: Splash radius becomes 12. |
 | 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery, Echo, Seeder, Summoner | Maximum HP x 6/5. |
 | 5 | `overdrive` | Overdrive | stat | Chaff, Sentinel, Bruiser, Dragoon, Artillery, Shield | Move speed x 6/5. |
 | 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser, Echo, Summoner | Damage x 23/20. |
@@ -3429,7 +3434,7 @@ Every other tech has one level.
 | 44 | `elusive` | Elusive | behaviour | Scout | Each attack gives a stack: +2% chance to dodge a shot or a blow aimed at it. At 7 stacks it is shrouded: it dodges the next one for certain, and the stacks start again (R21.7, R21.8). |
 | 45 | `toxic_skin` | Toxic Skin | behaviour | Bruiser | Each enemy that strikes it has a 50% chance to gain a stack of poison (R21.9). |
 | 46 | `bulk_up` | Bulk Up | behaviour | Bruiser | The first time it falls to 50% of its HP, for 10 seconds it takes 30% less damage, heals 20 HP a second and deals 30 more damage (R21.10). |
-| 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second (R21.11). |
+| 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second (R21.11). Sentinel: It heals 2% of its maximum HP a second. |
 | 48 | `ranged_spawns` | Ranged Spawns | stat | Summoner | Its Thralls shoot: attack range 140. |
 | 49 | `necromancy` | Necromancy | behaviour | Summoner | Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side. A risen unit rises only once. |
 | 50 | `acidic_retort` | Acidic Retort | behaviour | Summoner | A Thrall or a Necromancy copy that dies explodes: 100 damage within 60, and acid on the ground there for 6 seconds that halves armour and adds 20% to damage taken. |
@@ -3509,7 +3514,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
 | Incendiary Rounds | 5,033,165 in 16,777,216 (30%) for each hit | R8.8 (A152) |
 | Burn | 90 ticks from the newest; each 15 ticks, 10, ignoring armour | R8.11 (A152) |
-| Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP | R21.11 (A216) |
+| Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP; the Sentinel 1/100 | R21.11 (A216, A234) |
 | Ground | lies 60 ticks; a unit standing on it has `slow_ticks` of at least 2 | R17.18, R17.19 (A159) |
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
 | Burning ground | each 15 ticks of standing on it, 20, ignoring armour | R17.19 (A159) |
@@ -3670,7 +3675,7 @@ These are the points at distance 10 at 0, 120 and 240 degrees (10 x 0.8660254 = 
 
 463,410 is 10 / √2 = 7.07106781 as a raw value, and 1,135,117 is 20 x √3 / 2 = 17.3205081.
 
-**Summoning.** A Summoner's Thralls appear at its position plus an offset of the Chaff Bay table: offset number (`summoned` mod 20) + 1 for each, so its first group of four takes offsets 1 to 4 and its 21st Thrall offset 1 again (R21.14).
+**Summoning.** A Summoner's Thralls appear at its position plus an offset of the Chaff Bay table: offset number `summoned` + 1 for each, `summoned` going from 0 to 19 and round again, so its first group of four takes offsets 1 to 4 and its 21st Thrall offset 1 again (R21.14).
 
 ### 12.8 A match ledger
 
@@ -6909,7 +6914,7 @@ Package 75's own readings, for treemom to confirm, are in `context/open-question
   In step 4, for a reviving unit: `revive_ticks` falls by 1 and its HP becomes maximum HP x 3/10 x (60 - `revive_ticks`) / 60 (two R6.10 ratios in that order), so it rises in a straight line and is exactly 3/10 of maximum HP when `revive_ticks` reaches 0; at that moment `haste_ticks` becomes 180.
   `haste_ticks` falls by 1 in step 4, from the tick after the one that set it, so the unit moves at the doubled speed in 180 ticks; while it is above 0 its move speed is doubled, before a slow halves it (R8.5) and on top of Unstoppable.
   The second time its HP reaches 0 it dies as any unit does: the kill effects happen a second time, the killer has a second kill, and R17.8 gives the experience, once.
-  A fall caused by Death Throes does not fire v's own Death Throes, as R8.10 has it for a death.
+  A fall caused by Death Throes fires v's own Death Throes, as R8.10 has it for a death (A242).
   A Berserker that has not used Final Stand when it revives uses it the next time damage reaches it, since its HP is then at or below 3/10 (R21.3).
   A team whose only living units are reviving has not lost (R8.15).
   Ours, and small: the killer's `kills` counts the fall as well as the death, being a kill effect; poison and burn are cleared, or a poisoned Berserker would die again the moment it returns; a slow still halves the doubled speed.
@@ -6959,6 +6964,8 @@ treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% incre
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second. |
+
+**Changed by A234.** The Sentinel heals 2% a second, 1/100 of its maximum HP each time; the numbers for it below are the ones package 75 measured.
 
 - **R21.11 (treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100 (one R6.10 ratio), up to maximum HP.
   It heals at all times, in a fight too; it has one level.
@@ -7140,7 +7147,7 @@ Their mark is "Techs" for the first part and "Summoner" for the second.
 | AC133 | Techs | A Scout with Elusive has 1 to 6 stacks after as many attacks and is shrouded after the seventh with 0 stacks; shrouded, it dodges the next shot or melee blow aimed at it without a roll and gains no stack until then; with a fixed round seed its dodges at 2% to 12%, and at 27% to 37% with Evasion, are those of the rolls of section 6.4; a splash is never dodged. | UN37 |
 | AC134 | Techs | With a fixed round seed, the enemies that strike a Bruiser with Toxic Skin, by a blow, a shot or a splash, from any distance, gain a stack of poison naming the Bruiser on the rolls section 6.4 gives at 50% and on no other, up to five; poison damage, a ground and a counterattack cause no roll. | UN37 |
 | AC135 | Techs | A Bruiser with Bulk Up brought to half its HP takes, for 300 ticks, 7/10 of each amount after armour, heals 10 HP twenty times, 15 ticks apart, and deals 30 more damage, 60 more on a Charge; it does so once a battle. | UN37 |
-| AC136 | Techs | A Sentinel, a Bruiser, a Dragoon and a Seeder with Regeneration each gain 2% of their maximum HP in every tick T with T % 15 = 0, never above it, a level 2 unit twice a level 1 unit's amount; no other kind can buy it. | UN37 |
+| AC136 | Techs | A Bruiser, a Dragoon and a Seeder with Regeneration each gain 2% of their maximum HP, and a Sentinel 1% (A234), in every tick T with T % 15 = 0, never above it, a level 2 unit twice a level 1 unit's amount; no other kind can buy it. | UN37 |
 | AC137 | Techs | A battle with every tech of sections 21.2 to 21.5 in play gives the same digest on Windows and Linux, and every golden scenario in which none is owned ends on the same tick with the same survivors, HP and statistics as before. | UN37, HR2 |
 | AC138 | Techs | Each state of section 21.6 is drawn with its mark and named on the unit card, none told apart by colour alone; `mech-harness balance techs` has a row for each of the seven, and its reports are in package 75's pull request. | UI29, UN40 |
 | AC139 | Summoner | The data tables hold the Summoner's and the Thrall's rows, the Summoner's pack and techs 48 to 52, and a test compares them; a plan or a ban naming the Thrall is rejected. | UN38 |

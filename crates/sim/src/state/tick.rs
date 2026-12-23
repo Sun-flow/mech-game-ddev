@@ -72,9 +72,6 @@ pub struct Death {
     pub victim: UnitId,
     /// The unit credited with the kill.
     pub killer: UnitId,
-    /// Whether Death Throes killed it: such a death starts no Death Throes
-    /// of its own and no Scavenge (R8.10).
-    pub by_death_throes: bool,
     /// Whether it is a fall under Undying (R21.6): the victim is alive and
     /// reviving, and step 8 handles the entry as a death all the same.
     pub fall: bool,
@@ -341,7 +338,6 @@ mod tests {
             vec![Death {
                 victim: UnitId(berserker),
                 killer: UnitId(2),
-                by_death_throes: false,
                 fall: false,
                 max_hp: Fx::from_int(1000),
             }]
@@ -570,7 +566,6 @@ mod tests {
         frame.deaths.push(Death {
             victim: UnitId(1),
             killer: UnitId(2),
-            by_death_throes: false,
             fall: false,
             max_hp: Fx::ZERO,
         });
@@ -586,7 +581,6 @@ mod tests {
         frame.deaths.push(Death {
             victim: UnitId(1),
             killer: UnitId(2),
-            by_death_throes: true,
             fall: false,
             max_hp: Fx::ZERO,
         });

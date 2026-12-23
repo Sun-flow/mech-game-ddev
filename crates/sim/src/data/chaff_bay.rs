@@ -2,11 +2,14 @@
 
 use crate::num::{Fx, Vec2};
 
+/// The places of the Chaff Bay table of section 12.7.
+pub(crate) const CHAFF_BAY_PLACES: u16 = 20;
+
 /// The offset from the Sentinel's position for the `i`-th new Chaff of
 /// R8.10, `i` counted from 1: offset number ((i - 1) mod 20) + 1 of the
 /// table, so the 21st Chaff starts where the first did.
 pub(crate) fn chaff_bay_offset(i: u32) -> Vec2 {
-    let places = OFFSETS.len() as u32;
+    let places = u32::from(CHAFF_BAY_PLACES);
     OFFSETS[(i.saturating_sub(1) % places) as usize]
 }
 
@@ -20,7 +23,7 @@ const fn offset(x_raw: i32, y_raw: i32) -> Vec2 {
 // A ring of 8 at distance 10, then a ring of 12 at distance 20, each ordered
 // so that the first few lie on opposite sides. 463,410 is raw 10 / √2 and
 // 1,135,117 is raw 20 x √3 / 2.
-static OFFSETS: [Vec2; 20] = [
+static OFFSETS: [Vec2; CHAFF_BAY_PLACES as usize] = [
     offset(655_360, 0),
     offset(-655_360, 0),
     offset(0, 655_360),

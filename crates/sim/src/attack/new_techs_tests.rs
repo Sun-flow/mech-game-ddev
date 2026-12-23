@@ -436,7 +436,6 @@ fn r21_6_the_first_time_its_hp_reaches_0_it_falls_and_does_not_die() {
         vec![Death {
             victim: UnitId(OURS),
             killer: UnitId(FOE),
-            by_death_throes: false,
             fall: true,
             max_hp: Fx::from_int(1000),
         }]
@@ -603,23 +602,41 @@ fn r21_6_the_fall_fires_death_throes_and_scavenge_and_the_death_fires_them_again
 }
 
 #[test]
-fn r21_6_a_fall_by_death_throes_is_marked_and_fires_no_death_throes_of_its_own() {
-    let mut state = undying(100, &[Tech::DeathThroes]);
+fn r21_6_a_fall_by_death_throes_fires_its_own_and_the_death_does_again() {
+    // Two Berserkers with both techs, 30 apart, and the enemy's Striker 40
+    // from ours, out of nobody's way. The enemy's is felled: its explosion
+    // fells ours, which explodes in its turn (A242). The enemy's reviving
+    // Berserker is intangible, so the chain ends there.
+    let units = vec![
+        unit(FOE, UnitKind::Berserker, point(500, 530)),
+        striker(FOE_2, point(540, 500)),
+    ];
+    let mut state = berserker_with(&[Tech::Undying, Tech::DeathThroes], units);
+    let techs = [Tech::Undying, Tech::DeathThroes];
+    give_techs(&mut state, 1, UnitKind::Berserker, &techs);
+    set_hp(&mut state, OURS, 100);
+    set_hp(&mut state, FOE, 10);
     let mut frame = frame_of(&state);
-    let blow = Blow {
-        death_throes: true,
-        ..Blow::new(UnitId(OURS), UnitId(FOE), whole(250), false)
-    };
-    deal_damage(&mut state, &mut frame, blow);
-    assert!(frame.deaths[0].fall && frame.deaths[0].by_death_throes);
-    let index = at(&state, FOE);
-    state.units[index].pos = point(500, 530);
-    let mut frame = TickFrame {
-        deaths: frame.deaths.clone(),
-        ..frame_of(&state)
-    };
+    deal_damage(&mut state, &mut frame, hit(FOE, OURS, 300));
     process_kill_effects(&mut state, &mut frame);
-    assert_eq!(of(&state, FOE).hp, whole(600));
+    let deaths: Vec<_> = frame
+        .deaths
+        .iter()
+        .map(|death| (death.victim.0, death.killer.0, death.fall))
+        .collect();
+    assert_eq!(deaths, [(FOE, OURS, true), (OURS, FOE, true)]);
+    assert!(of(&state, OURS).is_reviving() && of(&state, FOE).is_reviving());
+    assert_eq!(of(&state, FOE_2).hp, whole(350));
+
+    // Both return at 300 HP. Ours dies: its explosion takes 235 from the
+    // enemy's, which lives on, and 250 from the Striker.
+    timers(&mut state, 60);
+    let mut frame = frame_of(&state);
+    deal_damage(&mut state, &mut frame, hit(OURS, FOE, 400));
+    process_kill_effects(&mut state, &mut frame);
+    assert!(!of(&state, OURS).alive);
+    assert_eq!(of(&state, FOE).hp, whole(300 - 235));
+    assert_eq!(of(&state, FOE_2).hp, whole(100));
 }
 
 #[test]

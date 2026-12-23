@@ -299,7 +299,6 @@ fn r20_21_damage_that_is_no_attack_of_step_6_gains_from_neither_card() {
     frame.deaths.push(Death {
         victim: UnitId(OURS),
         killer: UnitId(FOE),
-        by_death_throes: false,
         fall: false,
         max_hp: Fx::from_int(1000),
     });
@@ -388,7 +387,6 @@ fn r8_10_a_unit_spawned_in_battle_has_no_shield() {
     frame.deaths.push(Death {
         victim: UnitId(OURS),
         killer: UnitId(FOE),
-        by_death_throes: false,
         fall: false,
         max_hp: Fx::from_int(2200),
     });
@@ -751,7 +749,8 @@ fn r20_21_a_dodged_blow_spends_the_first_attack_and_keeps_the_scouts_quiet_time(
 
 #[test]
 fn r8_11_field_repairs_and_regeneration_both_heal_in_one_tick() {
-    // A Sentinel of 2,200 maximum HP: 22 from the card and 44 from the tech.
+    // A Sentinel of 2,200 maximum HP: 22 from the card and 22 from the tech
+    // (A234).
     let mut state = holder(UnitKind::Sentinel, &[Card::FieldRepairs]);
     give_techs(&mut state, 0, UnitKind::Sentinel, &[Tech::Regeneration]);
     set(&mut state, |sentinel| {
@@ -760,7 +759,7 @@ fn r8_11_field_repairs_and_regeneration_both_heal_in_one_tick() {
     });
     state.tick = 15;
     timers(&mut state, 1);
-    assert_eq!(of(&state, OURS).hp, whole(166));
+    assert_eq!(of(&state, OURS).hp, whole(144));
 }
 
 #[test]

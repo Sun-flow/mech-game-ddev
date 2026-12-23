@@ -17,5 +17,5 @@
   Seen in the running game with software graphics: every screen above, Draft/ban at 1280 x 720, 1920 x 1080 and at a scale of 150%, battles with Thralls, essence and acid, and a round against the AI on the merged code.
   Not seen: Windows, and a Summoner in a match of more than two players.
 - Open:
-  - P76.1 to P76.9 wait on treemom; their defaults are built.
+  - P76.1 to P76.9 were answered before the merge ([entry](2026-12-23-0820-summoner-open-points.md)).
   - The AI never buys a Summoner until package 79, which also measures it: at its first numbers it wins no fair battle, so its numbers are likely to change.

@@ -527,7 +527,7 @@ mod tests {
 
     #[test]
     fn r21_11_the_grounds_act_before_regeneration_and_a_unit_they_kill_stays_dead() {
-        for (hp, after) in [(20, 0), (21, 1 + 44)] {
+        for (hp, after) in [(20, 0), (21, 1 + 22)] {
             let mut state = scene(
                 vec![sentinel(FOE, point(520, 500))],
                 vec![ground(1_000, true, false)],
@@ -627,7 +627,6 @@ mod tests {
             [Death {
                 victim: UnitId(FOE),
                 killer: UnitId(SEEDER),
-                by_death_throes: false,
                 fall: false,
                 max_hp: Fx::from_int(110),
             }]
@@ -708,7 +707,6 @@ mod tests {
             [Death {
                 victim: UnitId(ALLY),
                 killer: UnitId(SEEDER),
-                by_death_throes: false,
                 fall: false,
                 max_hp: Fx::from_int(110),
             }]
@@ -1034,7 +1032,6 @@ mod tests {
             attacker: UnitId(ALLY),
             amount: whole(210),
             ignores_armour: false,
-            death_throes: false,
             strikes: false,
             credited: true,
         };
