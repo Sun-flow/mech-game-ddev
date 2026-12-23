@@ -1,5 +1,5 @@
 //! Tests of the Feedback screen against SPECS.md section 10.14 (with 10.1,
-//! 10.2 and 11) and the readings of package 60's open questions (P60.4,
+//! 10.2 and 11) and the readings of package 60's answered questions (P60.4,
 //! P60.5).
 
 use egui::accesskit::Role;

@@ -2,6 +2,7 @@
 //! R18.25; A240), for "Send on GitHub" on the Feedback screen.
 
 use std::io;
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
@@ -17,7 +18,37 @@ const START_LIMIT: Duration = Duration::from_secs(2);
 /// message, which can hold a path, is ever logged: the caller logs the kind
 /// of the error.
 pub fn open(address: String) -> io::Result<()> {
-    start_within(START_LIMIT, move || webbrowser::open(&address))
+    start_within(START_LIMIT, move || {
+        let opened = webbrowser::open(&address);
+        match &opened {
+            // An address the crate refuses goes to no other program.
+            Err(error) if error.kind() != io::ErrorKind::InvalidInput => {
+                if cfg!(windows) {
+                    opened
+                } else {
+                    last_resort(&address)
+                }
+            }
+            _ => opened,
+        }
+    })
+}
+
+/// On Linux, when the crate finds no browser: `xdg-open`, which the crate
+/// does not try. It returns once it has handed the address on, and its exit
+/// status says whether it could.
+fn last_resort(address: &str) -> io::Result<()> {
+    let status = Command::new("xdg-open")
+        .arg(address)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::from(io::ErrorKind::Other))
+    }
 }
 
 /// Runs `start` on a thread of its own and gives its answer, or success when
