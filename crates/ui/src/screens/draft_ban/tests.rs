@@ -613,13 +613,23 @@ fn ac112_a_click_at_the_alert_s_place_reaches_the_cards() {
 
 /// Section 10.4, "Layout" (A234): the cards of each tier are centred in the
 /// window under the tier's name, a tier that does not fit in one line goes
-/// on in the next, centred too, and Confirm bans is at the right of the
+/// on in the next, centred too, all of it in the middle of the window's
+/// height, and Confirm bans is at the right of the
 /// block, whose left holds the count.
 #[test]
 fn section_10_4_the_rows_are_centred_under_their_tiers() {
-    for (width, lines) in [(1280.0, vec![4, 9, 3]), (860.0, vec![4, 6, 3, 3])] {
+    for (width, lines, timed) in [
+        (1280.0, vec![4, 9, 3], true),
+        (1280.0, vec![4, 9, 3], false),
+        (860.0, vec![4, 6, 3, 3], true),
+    ] {
         let sample = SampleMatch::new();
-        let view = sample.view(ban(&[], BanStage::Choosing), OnlineView::default());
+        let phase = PhaseView::Ban(BanView {
+            timer_left_ms: timed.then_some(18_000),
+            picks: &[],
+            stage: BanStage::Choosing,
+        });
+        let view = sample.view(phase, OnlineView::default());
         let mut harness = driven_harness(&view, Fixture::default(), show);
         harness.set_size(egui::vec2(width, 900.0));
         harness.run_ok();
@@ -643,6 +653,15 @@ fn section_10_4_the_rows_are_centred_under_their_tiers() {
         let count = harness.get_by_label("Your bans: 0 / 2").rect();
         let confirm = harness.get_by_label("Confirm bans").rect();
         assert!(count.right() < confirm.left(), "{width}");
+        let heading = harness.get_by_label("Choose up to 2 kinds to ban").rect();
+        let (above, below) = (heading.top(), 900.0 - confirm.bottom());
+        // In the narrow window the detail line takes a second line, which the
+        // height leaves out, so that the cards do not move when it does.
+        let second_line = if width < 1000.0 { 18.0 } else { 0.0 };
+        assert!(
+            (above - below).abs() <= 2.0 + second_line,
+            "{above} above, {below} below"
+        );
         assert!(confirm.right() >= right - 1.0, "{width}");
         for tier in ["Tier 1", "Tier 2", "Tier 3"] {
             let name = harness.get_by_label(tier).rect();

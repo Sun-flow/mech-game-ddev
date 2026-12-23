@@ -33,8 +33,8 @@ use crate::base::pieces::{
 use crate::base::scale::MATCH_BAR_HEIGHT_POINTS;
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    BODY_POINTS, COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS,
-    PANEL_MARGIN_POINTS, colour, font, outline_stroke, paint_control_box,
+    BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS,
+    ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font, outline_stroke, paint_control_box,
 };
 
 use crate::screens::build::summons_words;
@@ -272,7 +272,18 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 .id_salt("draft_ban")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    ui.add_space(ITEM_SPACING_POINTS);
+                    // The block: as wide as tier 2's row where the window
+                    // has room for it, in the middle, also from top to
+                    // bottom.
+                    let gaps = ui.spacing().item_spacing.x * (LONGEST_ROW - 1.0);
+                    let widest = CARD_SIZE.x * LONGEST_ROW + gaps;
+                    let width = widest.min(ui.available_width());
+                    let window = ui.ctx().content_rect();
+                    let top =
+                        window.center().y - height(ui, width, ban.timer_left_ms.is_some()) / 2.0;
+                    // Not over the lines at the top centre.
+                    let above = (top - inset.top()).floor().max(ITEM_SPACING_POINTS);
+                    ui.add_space(above);
                     ui.vertical_centered(|ui| {
                         ui.heading(fill(&HEADING, &[("M", &most)]));
                         // Section 10.1, "Times" (Q300, A198): its warning for
@@ -284,12 +295,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                             });
                         }
                     });
-                    // The block: as wide as tier 2's row where the window
-                    // has room for it, in the middle.
-                    let gaps = ui.spacing().item_spacing.x * (LONGEST_ROW - 1.0);
-                    let widest = CARD_SIZE.x * LONGEST_ROW + gaps;
                     let room = ui.available_rect_before_wrap();
-                    let width = widest.min(room.width());
                     let left = room.left() + ((room.width() - width) / 2.0).floor();
                     let block =
                         Rect::from_min_size(egui::pos2(left, room.top()), Vec2::new(width, 0.0));
@@ -391,8 +397,40 @@ struct Parts<'c, 'v> {
     weight: settings::TeamPatterns,
 }
 
-/// The heading, the timer and the cards in rows by tier, in a list that
-/// scrolls where it does not fit. Returns the kind whose detail line shows:
+/// The cards that stand side by side in `width`; a tier that has more goes
+/// on in the next line.
+fn cards_in_a_line(ui: &Ui, width: f32) -> usize {
+    let gap = ui.spacing().item_spacing.x;
+    (((width + gap) / (CARD_SIZE.x + gap)).floor() as usize).max(1)
+}
+
+/// The height of what the screen shows in a block `width` wide, from the
+/// heading to Confirm bans, with the detail line on one line. It is worked
+/// out before the screen is drawn, as each frame is drawn once
+/// (section 10.1, "The first frame").
+fn height(ui: &Ui, width: f32, timer: bool) -> f32 {
+    let gap = ui.spacing().item_spacing.y;
+    let text = |style: TextStyle| ui.text_style_height(&style);
+    let headings = if timer { 2.0 } else { 1.0 };
+    let room = cards_in_a_line(ui, width);
+    let kinds = card_kinds();
+    let tiers: f32 = (1..=3u32)
+        .map(|tier| {
+            let count = kinds.iter().filter(|&&kind| pack(kind).tier == tier);
+            let lines = count.count().div_ceil(room) as f32;
+            ITEM_SPACING_POINTS + text(TextStyle::Small) + gap + lines * (CARD_SIZE.y + gap)
+        })
+        .sum();
+    // A line of labels that wraps is as high as a control.
+    let strip = ui.spacing().interact_size.y + 2.0 * ITEM_SPACING_POINTS + gap;
+    headings * (text(TextStyle::Heading) + gap)
+        + tiers
+        + ITEM_SPACING_POINTS
+        + strip
+        + CONTROL_HEIGHT_POINTS
+}
+
+/// The cards in rows by tier. Returns the kind whose detail line shows:
 /// the hovered card, else the current one.
 fn cards(ui: &mut Ui, parts: Parts<'_, '_>, ban: &BanView<'_>, state: &mut State) -> UnitKind {
     let kinds = card_kinds();
@@ -400,11 +438,9 @@ fn cards(ui: &mut Ui, parts: Parts<'_, '_>, ban: &BanView<'_>, state: &mut State
     let mut toggled = None;
     let mut hovered = None;
     let mut rects = vec![Rect::NOTHING; kinds.len()];
-    // A line holds as many cards as the block has room for; a tier that has
-    // more goes on in the next line.
     let width = ui.available_width();
     let gap = ui.spacing().item_spacing.x;
-    let room = (((width + gap) / (CARD_SIZE.x + gap)).floor() as usize).max(1);
+    let room = cards_in_a_line(ui, width);
     for tier in 1..=3u32 {
         ui.add_space(ITEM_SPACING_POINTS);
         ui.vertical_centered(|ui| {

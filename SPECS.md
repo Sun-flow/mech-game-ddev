@@ -2363,6 +2363,7 @@ The cards stand in rows by tier, each tier's name in small muted text above its 
 Where a tier's cards do not fit side by side, they go on in a line below, centred too.
 A card is 128 x 104 points with a shape 36 points high.
 The detail line stands in a strip with the panel's background, as wide as the block; under it "Your bans" is at the block's left and Confirm bans at its right.
+From the heading to Confirm bans, all of it stands in the middle of the window's height.
 What is taller than the window scrolls.
 
 **States.**
