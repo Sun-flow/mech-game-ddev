@@ -24,6 +24,7 @@ mod gpu;
 mod memory;
 mod paint;
 mod planning;
+mod state_marks;
 mod unit_look;
 
 #[cfg(test)]

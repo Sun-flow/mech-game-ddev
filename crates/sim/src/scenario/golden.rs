@@ -155,7 +155,11 @@ pub(super) fn build(name: &str) -> Option<Scenario> {
 }
 
 /// A scenario that runs until its battle is over.
-fn to_the_end(name: &'static str, match_state: &MatchState, round_seed: u64) -> Scenario {
+pub(super) fn to_the_end(
+    name: &'static str,
+    match_state: &MatchState,
+    round_seed: u64,
+) -> Scenario {
     Scenario {
         name,
         ticks: rule_constants().longest_battle_ticks,
@@ -165,7 +169,7 @@ fn to_the_end(name: &'static str, match_state: &MatchState, round_seed: u64) -> 
 
 /// Places `kinds` for `slot` in one column at `x`, centred on y = 1,260
 /// (the middle of the duel arena), `gap` apart.
-fn place_column(
+pub(super) fn place_column(
     state: &mut MatchState,
     slot: Slot,
     kinds: &[UnitKind],

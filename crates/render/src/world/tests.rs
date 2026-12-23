@@ -15,6 +15,7 @@ mod debug;
 mod frame;
 mod gpu;
 mod planning;
+mod state_marks;
 
 use camera::{Camera, Eased, ViewRect, WorldPoint};
 use settings::{HealthBars, InterfaceSettings, TeamPatterns};

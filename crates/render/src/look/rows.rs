@@ -67,6 +67,8 @@ static PROPORTIONS: Proportions = Proportions {
     canister_size: 4.0,
     canister_min_px: 3.0,
     frozen_ring: 5.0 / 4.0,
+    state_outline: 3.0 / 2.0,
+    state_outline_min_px: 4.0,
     shot_line_px: 2.0,
     shot_line_ms: 150,
 };
@@ -126,6 +128,16 @@ pub fn world_colours() -> &'static WorldColours {
 /// Every shape reaches the circle, so size shows the radius.
 pub fn kind_mesh(kind: UnitKind) -> Vec<Triangle> {
     shape_mesh(look(kind).shape, &PROPORTIONS)
+}
+
+/// The edges of `kind`'s shape as closed loops, in the frame of
+/// [`kind_mesh`], the outside edge first: what is left of a unit drawn as
+/// its outline only (section 12.9, an intangible unit).
+pub(crate) fn kind_edges(kind: UnitKind) -> Vec<Vec<[f32; 2]>> {
+    shape_parts(look(kind).shape, &PROPORTIONS)
+        .into_iter()
+        .flat_map(Outline::into_loops)
+        .collect()
 }
 
 /// Section 12.6: "A rim in the team's colour, r / 10 wide and never less

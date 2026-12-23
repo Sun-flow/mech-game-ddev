@@ -11,7 +11,8 @@
 //!   in the table of section 12.1 (wrapping round), 600 gold of packs each;
 //! - `techs-KIND`: every tech of one kind in use against a mixed army;
 //! - `walls-N`: one pack of every kind on each side of wall layout N;
-//! - `ffa-8`: eight teams on `test-8`, run to the end (TC4).
+//! - `ffa-8`: eight teams on `test-8`, run to the end (TC4);
+//! - `tech-NAME`: one of the techs of section 21 at work ([`new_techs`]).
 //!
 //! Section 16.9 adds two benchmarks for the second milestone, `ffa4-3000`
 //! and `rr8-4000`, and the golden scenario `ffa4-1`. The two benchmarks are
@@ -22,6 +23,7 @@
 mod armies;
 mod benchmark;
 mod golden;
+mod new_techs;
 
 pub use armies::place_pack;
 
@@ -45,6 +47,7 @@ pub struct Scenario {
 pub fn names() -> Vec<&'static str> {
     let mut names = vec![benchmark::DUEL_2000, benchmark::FFA_5000];
     names.extend(golden::names());
+    names.extend(new_techs::names());
     names
 }
 
@@ -54,7 +57,7 @@ pub fn build(name: &str) -> Option<Scenario> {
         benchmark::DUEL_2000 => Some(benchmark::duel_2000()),
         benchmark::FFA_5000 => Some(benchmark::ffa_5000()),
         benchmark::FFA4_3000 => Some(benchmark::ffa4_3000()),
-        _ => golden::build(name),
+        _ => golden::build(name).or_else(|| new_techs::build(name)),
     }
 }
 
