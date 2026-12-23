@@ -262,6 +262,7 @@ pub fn duel_file(rounds: Vec<FileRound>) -> MatchFile {
         out_slot: NOBODY,
         out_reason: OutReason::None,
         out_at_end: Vec::new(),
+        started: 0,
     }
 }
 
