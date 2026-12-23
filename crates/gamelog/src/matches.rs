@@ -207,6 +207,29 @@ pub fn match_file_names(folder: &Path) -> Vec<String> {
     found
 }
 
+/// Section 10.16, "The player's folders": the names of the folders in
+/// `matches/kept/`, letter case aside in alphabetical order. A link to a
+/// folder is none of them.
+pub fn folder_names(kept: &Path) -> Vec<String> {
+    let mut found: Vec<String> = fs::read_dir(kept)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    found.sort_by_cached_key(|name| (name.to_lowercase(), name.clone()));
+    found
+}
+
+/// Every folder saved match files are in: `matches/kept/` and the player's
+/// folders in it.
+pub(crate) fn saved_folders(kept: &Path) -> Vec<PathBuf> {
+    std::iter::once(kept.to_path_buf())
+        .chain(folder_names(kept).iter().map(|name| kept.join(name)))
+        .collect()
+}
+
 /// Section 13.3, "When a match started", in milliseconds since 1970: the
 /// field `started` of the file, `None` for one that cannot be read; the time
 /// in a name of the older form; the time the file at `path` was last changed.

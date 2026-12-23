@@ -13,7 +13,8 @@ use protocol::match_file::{
 use protocol::message::{AiLevel, SeatKind};
 use protocol::{EventKind, MatchFile, MatchId};
 use ui::frame::{
-    LocalTime, ReplayMode, ReplayName, ReplayPlayers, ReplayResult, ReplaySummary, ReplaysMessage,
+    LocalTime, ReplayMode, ReplayName, ReplayPlace, ReplayPlayers, ReplayResult, ReplaySummary,
+    ReplaysMessage,
 };
 
 use super::{Job, Page, Read, keep, list, local_time, path_of, summary_of, work};
@@ -324,7 +325,7 @@ fn section_10_16_the_list_of_both_folders() {
     let rows = list(&folders, VERSION, utc);
     let names: Vec<(&str, bool)> = rows
         .iter()
-        .map(|row| (row.name.as_str(), row.saved))
+        .map(|row| (row.name.as_str(), row.place.is_saved()))
         .collect();
     assert_eq!(names, [(kept, true), (NEWER, false), (OLDER, false)]);
     assert_eq!(rows[1].summary, ReplaySummary::Unreadable);
@@ -346,6 +347,53 @@ fn section_10_16_the_list_of_both_folders() {
     assert!(list(&missing, VERSION, utc).is_empty());
 }
 
+/// Section 10.16 (A246): the match files in folders the player made in
+/// `matches/kept/` are listed after those in none, folder by folder, each
+/// newest first; a folder with none, one inside another and one in
+/// `matches/` give no rows, and a place never leads out of `matches/kept/`.
+#[test]
+fn section_10_16_the_players_folders() {
+    let folders = folders("replays-folders");
+    let bytes = encode_match_file(&duel(3));
+    let write = |folder: &Path, name: &str| {
+        fs::create_dir_all(folder).unwrap();
+        fs::write(folder.join(name), &bytes).unwrap();
+    };
+    let kept = &folders.kept;
+    write(&kept.join("playtest 3"), OLDER);
+    write(&kept.join("playtest 3"), NEWER);
+    write(&kept.join("Playtest 2"), OLDER);
+    write(&kept.join("Playtest 2").join("deeper"), NEWER);
+    write(&folders.matches.join("elsewhere"), NEWER);
+    write(&folders.matches, NEWER);
+    write(kept, OLDER);
+    fs::create_dir_all(kept.join("empty")).unwrap();
+    fs::write(kept.join("playtest 3").join("notes.txt"), b"mine").unwrap();
+    let own = |name: &str| ReplayPlace::SavedFolder(name.to_string());
+    let rows = list(&folders, VERSION, FixedOffset::east_opt(0).unwrap());
+    let found: Vec<(ReplayPlace, &str)> = rows
+        .iter()
+        .map(|row| (row.place.clone(), row.name.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (ReplayPlace::Saved, OLDER),
+            (own("Playtest 2"), OLDER),
+            (own("playtest 3"), NEWER),
+            (own("playtest 3"), OLDER),
+            (ReplayPlace::Recent, NEWER),
+        ]
+    );
+    for row in &rows {
+        assert!(path_of(&folders, &row.name, &row.place).unwrap().is_file());
+    }
+    for name in ["..", ".", "", "a/b", "../kept", "/"] {
+        assert_eq!(path_of(&folders, OLDER, &own(name)), None, "{name}");
+    }
+    let _ = fs::remove_dir_all(&folders.data);
+}
+
 /// Section 10.16, Save: the file moves to `matches/kept/` under the same
 /// name; a name that is not a match file's, a file that is gone and a name
 /// already kept are refused.
@@ -363,11 +411,15 @@ fn section_10_16_save_moves_the_file_to_kept() {
     assert!(keep(&folders, NEWER).is_err(), "already kept");
     assert!(folders.matches.join(NEWER).exists());
     assert_eq!(
-        path_of(&folders, OLDER, true),
+        path_of(&folders, OLDER, &ReplayPlace::Saved),
         Some(folders.kept.join(OLDER))
     );
     for name in ["notes.txt", "../a.mgm", "kept/a.mgm", "/a.mgm", ".mgm", ""] {
-        assert_eq!(path_of(&folders, name, false), None, "{name}");
+        assert_eq!(
+            path_of(&folders, name, &ReplayPlace::Recent),
+            None,
+            "{name}"
+        );
     }
     let _ = fs::remove_dir_all(&folders.data);
 }
@@ -392,7 +444,7 @@ fn section_10_16_the_workers_job() {
     );
     assert_eq!(read.saved, Some(true));
     assert_eq!(read.rows.len(), 1);
-    assert!(read.rows[0].saved);
+    assert_eq!(read.rows[0].place, ReplayPlace::Saved);
     let events = log.events();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].context.match_id, Some(MatchId([0x0a; 16])));

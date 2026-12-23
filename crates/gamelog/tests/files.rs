@@ -449,6 +449,18 @@ fn section_13_3_a_name_that_is_taken_gets_the_start_time() {
         all.push(log.keep_match_file(id).expect("a kept file"));
     }
     assert!(file_names(&folders.matches).is_empty());
+    // A file the player sorted into a folder of their own counts too
+    // (section 10.16).
+    let own = folders.kept.join("Playtest 3");
+    fs::create_dir_all(&own).unwrap();
+    fs::rename(folders.kept.join(&all[0]), own.join(&all[0])).unwrap();
+    let id = match_id(4);
+    log.event(match_started(id));
+    log.save_match_file(duel(id, people, 4));
+    let fourth = log.keep_match_file(id).expect("a kept file");
+    assert!(!all.contains(&fourth), "{fourth}");
+    fs::rename(own.join(&all[0]), folders.kept.join(&all[0])).unwrap();
+    fs::remove_file(folders.kept.join(&fourth)).unwrap();
     let stem = all[0].strip_suffix("_v0.2.0.mgm").unwrap();
     let time = |name: &str| {
         name.strip_prefix(stem)

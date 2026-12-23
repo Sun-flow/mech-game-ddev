@@ -455,6 +455,16 @@ fn section_13_3_the_offer_finds_a_match_file_by_what_it_holds() {
     assert_eq!(names(&recent), ["the lost one.mgm"]);
     assert_eq!(recent.match_id, Some(match_id()));
 
+    // In a folder the player made among the saved ones (section 10.16).
+    let own = folders.kept.join("Playtest 3");
+    fs::create_dir_all(&own).unwrap();
+    let (loose, sorted) = ("the lost one.mgm", "the sorted one.mgm");
+    fs::rename(folders.matches.join(loose), own.join(sorted)).unwrap();
+    for scope in [&scope, &OfferScope::Recent] {
+        assert_eq!(names(&offer(&folders, "main", scope, now)), [sorted]);
+    }
+    fs::rename(own.join(sorted), folders.matches.join(loose)).unwrap();
+
     // A match of two days ago is not recent, though its file was changed
     // just now.
     write("the lost one.mgm", match_id(), now_ms - 2 * DAY * 1_000);

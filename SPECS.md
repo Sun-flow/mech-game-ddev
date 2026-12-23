@@ -3014,7 +3014,7 @@ Each row is one match file, whatever its name: a file the player renamed stays i
   Disabled rows cannot be chosen.
 
 **The player's folders (A246).** A player may sort saved matches into folders made inside `matches/kept/`.
-Each folder there that holds a match file is a part of the group Saved, after the files that are in no folder: the folder's name in small strong text, on one line, cut with an ellipsis where it does not fit, then its rows, ordered as in any group.
+Each folder there that holds a match file is a part of the group Saved, after the files that are in no folder: the folder's name in strong text, on one line, cut with an ellipsis where it does not fit, then its rows, ordered as in any group.
 The folders are in the order of their names, letter case aside.
 A folder inside such a folder is not looked into, nor is a link to a folder, nor a folder in `matches/` other than `kept/`; a folder whose name is not text is left out.
 A row's name for assistive technology ends with its folder's name.

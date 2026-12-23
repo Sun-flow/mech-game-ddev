@@ -26,8 +26,8 @@ use ui::debug::{
 };
 use ui::frame::{
     AppRequest, AppStatus, DebugTimings, DragPreview, FeedbackAnswers, FeedbackSave,
-    FeedbackStatus, LocalTime, Monitor, OfferedFile, ReplayRow, ReplaySummary, ReplaysMessage,
-    ReplaysStatus, UiInput, UiOutput, VideoMode, WorldOverlay,
+    FeedbackStatus, LocalTime, Monitor, OfferedFile, ReplayPlace, ReplayRow, ReplaySummary,
+    ReplaysMessage, ReplaysStatus, UiInput, UiOutput, VideoMode, WorldOverlay,
 };
 use ui::screens::build::{HINT_LINE, Hint, HintEffect, HintKey};
 use ui::{Screen, Ui};
@@ -322,7 +322,7 @@ fn what_only_game_knows_is_handed_in() {
     }];
     let rows = [ReplayRow {
         name: "match-20261213-140500-0a1b2c3d.mgm".to_string(),
-        saved: true,
+        place: ReplayPlace::Saved,
         played: Some(LocalTime {
             year: 2026,
             month: 12,
@@ -693,7 +693,7 @@ fn every_request_a_screen_makes_of_game() {
         (
             AppRequest::WatchReplay {
                 name: "match-20261213-140500-0a1b2c3d.mgm".to_string(),
-                saved: false,
+                place: ReplayPlace::Recent,
             },
             "10.16 Watch",
         ),
