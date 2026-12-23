@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::Path;
 
-use chrono::{FixedOffset, NaiveDate};
+use chrono::{DateTime, FixedOffset};
 use gamelog::DataFolders;
 use protocol::envelope::{Header, encode_header};
 use protocol::match_file::{
@@ -16,7 +16,7 @@ use ui::frame::{
     LocalTime, ReplayMode, ReplayName, ReplayPlayers, ReplayResult, ReplaySummary, ReplaysMessage,
 };
 
-use super::{Job, Page, Read, keep, list, local_time, path_of, start_of, summary_of, work};
+use super::{Job, Page, Read, keep, list, local_time, path_of, summary_of, work};
 use crate::logsink::test_support::{Recording, match_file, temp_folder};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -88,57 +88,89 @@ fn folders(name: &str) -> DataFolders {
 const NEWER: &str = "match-20261213-140500-0a0a0a0a.mgm";
 const OLDER: &str = "match-20261212-204000-0b0b0b0b.mgm";
 
+/// Milliseconds since 1970 of a time in RFC 3339.
+fn at(time: &str) -> u64 {
+    let time = DateTime::parse_from_rfc3339(time).unwrap();
+    u64::try_from(time.timestamp_millis()).unwrap()
+}
+
+/// Section 13.3 (A236): a file with any name that ends in `.mgm` is listed,
+/// in the order the matches started, which the file says itself; one the
+/// player renamed is watched and saved under its new name.
 #[test]
-fn section_13_3_the_start_time_is_read_from_the_file_name() {
-    let start = NaiveDate::from_ymd_opt(2026, 12, 13)
-        .unwrap()
-        .and_hms_opt(14, 5, 0)
-        .unwrap();
-    assert_eq!(start_of(NEWER), Some(start));
-    // Q390: the 8 digits of the match ID count in either letter case, by
-    // the one rule the clean-up and the feedback form use too.
-    assert_eq!(start_of("match-20261213-140500-0A0A0A0A.mgm"), Some(start));
-    for name in [
-        "match-20261213-140500-0a0a0a0.mgm",
-        "match-20261213-140500-0a0a0a0g.mgm",
-        "match-20261213-140560-0a0a0a0a.mgm",
-        "match-20261313-140500-0a0a0a0a.mgm",
-        "match-20261213-250500-0a0a0a0a.mgm",
-        "match-20261213_140500-0a0a0a0a.mgm",
-        "match-20261213-140500-0a0a0a0a.json",
-        "notes.txt",
-        "../match-20261213-140500-0a0a0a0a.mgm",
-    ] {
-        assert_eq!(start_of(name), None, "{name}");
-    }
+fn section_13_3_a_renamed_file_stays_in_the_list() {
+    let folders = folders("replays-renamed");
+    let write = |name: &str, started: &str| {
+        let file = MatchFile {
+            started: at(started),
+            ..duel(3)
+        };
+        fs::write(folders.matches.join(name), encode_match_file(&file)).unwrap();
+    };
+    write("that time I won.MGM", "2026-12-20T10:00:00Z");
+    write(
+        "Kestrel-Halcyon_duel_2026-12-21.mgm",
+        "2026-12-21T09:15:00Z",
+    );
+    // The name of the older form says another time than the file does.
+    write(OLDER, "2026-12-22T08:00:00Z");
+    let utc = FixedOffset::east_opt(0).unwrap();
+    let rows = list(&folders, VERSION, utc);
+    let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            OLDER,
+            "Kestrel-Halcyon_duel_2026-12-21.mgm",
+            "that time I won.MGM"
+        ]
+    );
+    assert_eq!(
+        rows[2].played,
+        Some(LocalTime {
+            year: 2026,
+            month: 12,
+            day: 20,
+            hour: 10,
+            minute: 0,
+        })
+    );
+    assert!(
+        rows.iter()
+            .all(|row| matches!(row.summary, ReplaySummary::Match { .. }))
+    );
+    keep(&folders, "that time I won.MGM").unwrap();
+    assert!(folders.kept.join("that time I won.MGM").is_file());
+    let _ = fs::remove_dir_all(&folders.data);
 }
 
 /// Section 10.16, Played: "in the computer's local time".
 #[test]
 fn section_10_16_the_start_time_in_local_time() {
-    let start = start_of("match-20261231-233000-0a0a0a0a.mgm").unwrap();
+    let start = at("2026-12-31T23:30:00Z");
     let east = FixedOffset::east_opt(2 * 3_600).unwrap();
     assert_eq!(
         local_time(start, &east),
-        LocalTime {
+        Some(LocalTime {
             year: 2027,
             month: 1,
             day: 1,
             hour: 1,
             minute: 30,
-        }
+        })
     );
     let west = FixedOffset::west_opt(5 * 3_600 + 1_800).unwrap();
     assert_eq!(
         local_time(start, &west),
-        LocalTime {
+        Some(LocalTime {
             year: 2026,
             month: 12,
             day: 31,
             hour: 18,
             minute: 0,
-        }
+        })
     );
+    assert_eq!(local_time(u64::MAX, &west), None);
 }
 
 /// Section 10.16: Mode, Players, Rounds and Result of a duel.
@@ -278,7 +310,7 @@ fn section_10_16_other_versions_and_unreadable_files() {
 }
 
 /// Section 10.16: Saved (`matches/kept/`) and then Recent (`matches/`), each
-/// newest first by file name; what is not a match file is not listed.
+/// newest first by start time; what is not a match file is not listed.
 #[test]
 fn section_10_16_the_list_of_both_folders() {
     let folders = folders("replays-list");
@@ -334,7 +366,9 @@ fn section_10_16_save_moves_the_file_to_kept() {
         path_of(&folders, OLDER, true),
         Some(folders.kept.join(OLDER))
     );
-    assert_eq!(path_of(&folders, "notes.txt", false), None);
+    for name in ["notes.txt", "../a.mgm", "kept/a.mgm", "/a.mgm", ".mgm", ""] {
+        assert_eq!(path_of(&folders, name, false), None, "{name}");
+    }
     let _ = fs::remove_dir_all(&folders.data);
 }
 
@@ -362,12 +396,7 @@ fn section_10_16_the_workers_job() {
     let events = log.events();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].context.match_id, Some(MatchId([0x0a; 16])));
-    assert_eq!(
-        events[0].kind,
-        EventKind::MatchFileSaved {
-            file: OLDER.to_string()
-        }
-    );
+    assert_eq!(events[0].kind, EventKind::MatchFileSaved { kept: true });
 
     let read = work(
         &Job {

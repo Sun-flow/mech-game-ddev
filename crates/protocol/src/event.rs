@@ -563,10 +563,11 @@ pub enum EventKind {
         /// Every player's place (R16.11).
         placings: Vec<Placing>,
     },
-    /// A match file is written or kept.
+    /// A match file is written or kept. The event's match says which: the
+    /// file's name holds display names, which no log may (A236).
     MatchFileSaved {
-        /// The file's name only.
-        file: String,
+        /// Whether the file is in `matches/kept/`.
+        kept: bool,
     },
     /// A feedback file is written (section 13.10).
     FeedbackSaved {

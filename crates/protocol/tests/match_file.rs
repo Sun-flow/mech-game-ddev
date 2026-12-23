@@ -108,6 +108,7 @@ fn sample_file() -> MatchFile {
         out_slot: 0,
         out_reason: OutReason::InvalidPlan,
         out_at_end: Vec::new(),
+        started: 0,
     }
 }
 
@@ -132,6 +133,7 @@ fn minimal_file() -> MatchFile {
         out_slot: NOBODY,
         out_reason: OutReason::None,
         out_at_end: Vec::new(),
+        started: 0,
     }
 }
 
@@ -180,13 +182,14 @@ fn section_13_3_minimal_file_bytes() {
         255, // out_slot
         0,   // out_reason
         0,   // out_at_end
+        0,   // started
     ]);
     let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(
         &expected[0..12],
         &[
-            0x4D, 0x47, 0x44, 0x31, 0x07, 0x00, 100, 0x00, 46, 0x00, 0x00, 0x00
+            0x4D, 0x47, 0x44, 0x31, 0x07, 0x00, 100, 0x00, 47, 0x00, 0x00, 0x00
         ]
     );
     assert_eq!(encode_match_file(&minimal_file()), expected);
@@ -221,6 +224,7 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
         }],
         out_at_build: Vec::new(),
     }];
+    file.started = 1_766_293_200_000;
     let mut payload = vec![1, b'v'];
     payload.extend_from_slice(&[0xEE; 16]);
     payload.extend_from_slice(&[1, 0, 0]);
@@ -245,8 +249,9 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
     // out_at_build: none (R20.4).
     payload.push(0);
     // outcome, placings (none), winner_team, reason, out_slot, out_reason,
-    // out_at_end (none).
+    // out_at_end (none), started 1,766,293,200,000 ms (A236).
     payload.extend_from_slice(&[0, 0, 255, 0, 255, 0, 0]);
+    payload.extend_from_slice(&[0x80, 0xB9, 0x9D, 0xFA, 0xB3, 0x33]);
     let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
@@ -344,9 +349,9 @@ fn section_13_3_payload_that_does_not_decode() {
 #[test]
 fn section_13_3_choice_numbers_out_of_range() {
     let good = encode_match_file(&minimal_file());
-    // The file's last byte is the length of `out_at_end` (section 16.9);
-    // `out_reason` is the byte before it.
-    let last = good.len() - 2;
+    // The file's last byte is `started` 0 (A236), the one before it the
+    // length of `out_at_end` (section 16.9); `out_reason` comes before both.
+    let last = good.len() - 3;
     // out_reason 6.
     let mut bad = good.clone();
     bad[last] = 6;
@@ -459,6 +464,8 @@ fn section_16_7_placings_bytes_follow_the_outcome() {
     payload.extend_from_slice(&[2, 3, 3, 1]);
     // out_at_end: one slot, 3 (section 16.9).
     payload.extend_from_slice(&[1, 3]);
+    // started: not known (A236).
+    payload.push(0);
     let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
@@ -735,6 +742,8 @@ fn section_16_9_pairs_and_out_bytes() {
     // out_reason 0, out_at_end of four slots.
     payload.extend_from_slice(&[1, 0, 0, 2, 7, 0]);
     payload.extend_from_slice(&[4, 2, 3, 5, 7]);
+    // started: not known (A236).
+    payload.push(0);
     let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);

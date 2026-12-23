@@ -914,18 +914,19 @@ fn match_ended_names_outcome_and_reason() {
 }
 
 #[test]
-fn match_file_saved_has_the_file_name() {
-    let event = EventKind::MatchFileSaved {
-        file: "match-20261210-123456-00010203.mgm".into(),
-    };
-    assert_eq!(
-        json_of(match_context(), event),
-        json!({
-            "ev": "match_file_saved",
-            "match": MATCH_HEX,
-            "file": "match-20261210-123456-00010203.mgm",
-        })
-    );
+fn match_file_saved_names_the_match_and_not_the_file() {
+    // Section 13.2, A236: a match file's name holds display names.
+    for kept in [false, true] {
+        let event = EventKind::MatchFileSaved { kept };
+        assert_eq!(
+            json_of(match_context(), event),
+            json!({
+                "ev": "match_file_saved",
+                "match": MATCH_HEX,
+                "kept": kept,
+            })
+        );
+    }
 }
 
 #[test]
