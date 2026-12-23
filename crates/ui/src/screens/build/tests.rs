@@ -786,8 +786,9 @@ fn section_10_5_the_screens_texts() {
     // name does not show new and the label with its round gone (A196), the
     // two lines that offer a sale (A195), the two reasons for no sell and
     // no move left (R20.23, R20.24), eleven of the beacon (20.10), three numerals, a name and an
-    // effect per tech, 13 effects of a later level and 32 pairs of letters.
-    assert_eq!(TEXT.len(), 104 + 20 + 3 + 2 * 47 + 13 + 32);
+    // effect per tech, 13 effects of a later level, the four effects that
+    // differ by kind (A234) and 32 pairs of letters.
+    assert_eq!(TEXT.len(), 104 + 20 + 3 + 2 * 47 + 13 + 4 + 32);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
