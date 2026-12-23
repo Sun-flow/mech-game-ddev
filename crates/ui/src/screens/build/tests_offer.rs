@@ -314,7 +314,7 @@ fn section_20_10_a_card_that_asks_for_a_tech_too_asks_in_a_second_line() {
     for _ in 0..60 {
         harness.step();
     }
-    let effect = texts::tech_effect(Tech::SlowShells);
+    let effect = texts::tech_effect(Tech::SlowShells, UnitKind::Artillery);
     assert!(shows(&harness, effect), "its effect at the pointer");
     choose_tile(&mut harness, slow_shells);
     assert!(is_marked(&harness, "Heavy Drop: Artillery, Slow Shells"));

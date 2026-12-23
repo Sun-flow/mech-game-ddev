@@ -1327,10 +1327,10 @@ Geometry follows section 6.2 exactly.
   Splash, bursts, damage over time and grounds are never dodged.
   So a Scout with Elusive alone dodges 2% to 12% between its attacks, one with Evasion too 27% to 37% of shots, and at 1.5 attacks per second it is shrouded every 4.7 seconds of firing.
   A dodged blow lands no splash on the units beside the Scout either, a blow can be dodged by Elusive though Evasion's own 25% stays for shots, the chances add, and the stacks start again from 0 when the shroud forms (Q458).
-- **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100 (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
+- **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100, a Sentinel maximum HP x 1/100 (A234) (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
   It heals at all times, in a fight and while frozen too.
-  So a Sentinel regains 88 HP a second and a Bruiser 60, and it cancels two stacks of poison.
-  The 4% is treemom's number, kept in her answer to Q461.
+  So a Bruiser regains 60 HP a second, and it cancels two stacks of poison; a Sentinel regains 44, and it cancels one.
+  The 4% is treemom's number, kept in her answer to Q461; the Sentinel's 2% is her answer to P75.6, after package 75 measured that at 4% it gained more from this tech than any kind gains from any other.
 - **R8.7 Interception** (step 5; A186, Q407).
   For each living Interceptor i in ID order with `cooldown <= 0` that is not frozen (R17.20): find the nearest rocket of another team whose `missed` is 0, whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
   If there is one, i shoots at it: `i.cooldown = i.cooldown + interval`, and i is marked as having intercepted this tick (a note that lives only until the end of step 6 and is not part of the state), whether the shot succeeds or misses.
@@ -2404,7 +2404,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
        A tile shows the tech's icon and, in its lower right corner, the cost of its next level, or the level it is owned at as I, II or III once no further level can be bought.
        A tile of a tech the player owns has its outline in the success colour, and shows the level reached, in its lower left corner, beside the cost while another level can be bought.
        Hovering or focusing a tile opens a card to the left of the box with the tech's name and next level, as "High-Caliber II" (a tech with one level shows its name alone), that level's effect text and its cost, or, once no further level can be bought, the level reached, its effect text and "Owned" with the tick of section 10.1 (Q294).
-       The effect text of a level 1 is the tech's text of section 12.3; that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1, in the same words, as "Attack range +20.".
+       The effect text of a level 1 is the tech's text of section 12.3 for the pack's kind (A234); that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1 for that kind, in the same words, as "Attack range +20.".
        A click, or Enter, buys the next level; a tile the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
        - **Bought this round (A195).** A tile of an own pack with a level bought this build phase carries a small dot in the success colour in its upper right corner, and while planning its card ends with the line "Bought this round. Right click to refund: +N gold", N being what the refund gives back (R8.25).
          A right click on the tile refunds that level; with nothing to refund it does nothing.
@@ -3258,13 +3258,16 @@ Multipliers are exact fractions (R6.10).
 Twelve stat techs have three levels, bought one at a time (R8.1; A150): Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius, Fortify and Wide Canisters.
 One behaviour tech has three levels too, Lingering Ground (R8.1; A159): its first level adds 60 ticks to a ground's time and each later level 30, so a ground lasts 2, 4, 5 or 6 seconds.
 The "Effect" column is a tech's first level; the table of R8.1 has what each later level adds.
+**A tech may differ by kind (A234).** Its values, and how it works, may be other for one kind than for another.
+Where they are, the "Effect" cell gives the effect most of its kinds have, and then each other kind's, after the kind's name and a colon.
+A player reads one kind's techs at a time, so what the game shows for a tech is the effect it has for that kind alone, without the kind's name before it: it never tells what the tech does for another kind.
 Every other tech has one level.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `range_boost` | Range | stat | Striker, Ranger, Scout, Skirmisher, Dragoon, Interceptor, Echo, Seeder | Attack range +40. |
 | 2 | `armour_boost` | Armour | stat | every kind except Chaff | Armour +30. |
-| 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +10 for the Sentinel and the Bruiser, +15 for the Artillery; the Berserker's becomes 12. |
+| 3 | `splash_boost` | Splash | stat | Sentinel, Bruiser, Artillery, Berserker | Splash radius +10. Artillery: Splash radius +15. Berserker: Splash radius becomes 12. |
 | 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery, Echo, Seeder | Maximum HP x 6/5. |
 | 5 | `overdrive` | Overdrive | stat | Chaff, Sentinel, Bruiser, Dragoon, Artillery, Shield | Move speed x 6/5. |
 | 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser, Echo | Damage x 23/20. |
@@ -3308,7 +3311,7 @@ Every other tech has one level.
 | 44 | `elusive` | Elusive | behaviour | Scout | Each attack gives a stack: +2% chance to dodge a shot or a blow aimed at it. At 7 stacks it is shrouded: it dodges the next one for certain, and the stacks start again (R21.7, R21.8). |
 | 45 | `toxic_skin` | Toxic Skin | behaviour | Bruiser | Each enemy that strikes it has a 50% chance to gain a stack of poison (R21.9). |
 | 46 | `bulk_up` | Bulk Up | behaviour | Bruiser | The first time it falls to 50% of its HP, for 10 seconds it takes 30% less damage, heals 20 HP a second and deals 30 more damage (R21.10). |
-| 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second (R21.11). |
+| 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second (R21.11). Sentinel: It heals 2% of its maximum HP a second. |
 
 "Chaff Bay" was a working name (section 18.3) until treemom kept it, with its effect text (A213).
 Techs 41 to 47 came with section 21 (A216, A227); each package moves its techs' rules from there into section 8, under their own numbers.
@@ -3381,7 +3384,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
 | Incendiary Rounds | 5,033,165 in 16,777,216 (30%) for each hit | R8.8 (A152) |
 | Burn | 90 ticks from the newest; each 15 ticks, 10, ignoring armour | R8.11 (A152) |
-| Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP | R21.11 (A216) |
+| Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP; the Sentinel 1/100 | R21.11 (A216, A234) |
 | Ground | lies 60 ticks; a unit standing on it has `slow_ticks` of at least 2 | R17.18, R17.19 (A159) |
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
 | Burning ground | each 15 ticks of standing on it, 20, ignoring armour | R17.19 (A159) |
@@ -6804,6 +6807,8 @@ treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% incre
 | --- | --- | --- | --- | --- | --- |
 | 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second. |
 
+**Changed by A234.** The Sentinel heals 2% a second, 1/100 of its maximum HP each time; the numbers for it below are the ones package 75 measured.
+
 - **R21.11 (treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100 (one R6.10 ratio), up to maximum HP.
   It heals at all times, in a fight too; it has one level.
   So a Sentinel regains 88 HP a second and a Bruiser 60, and it cancels two stacks of poison.
@@ -6966,7 +6971,7 @@ Their mark is "Techs" for the first part and "Summoner" for the second.
 | AC133 | Techs | A Scout with Elusive has 1 to 6 stacks after as many attacks and is shrouded after the seventh with 0 stacks; shrouded, it dodges the next shot or melee blow aimed at it without a roll and gains no stack until then; with a fixed round seed its dodges at 2% to 12%, and at 27% to 37% with Evasion, are those of the rolls of section 6.4; a splash is never dodged. | UN37 |
 | AC134 | Techs | With a fixed round seed, the enemies that strike a Bruiser with Toxic Skin, by a blow, a shot or a splash, from any distance, gain a stack of poison naming the Bruiser on the rolls section 6.4 gives at 50% and on no other, up to five; poison damage, a ground and a counterattack cause no roll. | UN37 |
 | AC135 | Techs | A Bruiser with Bulk Up brought to half its HP takes, for 300 ticks, 7/10 of each amount after armour, heals 10 HP twenty times, 15 ticks apart, and deals 30 more damage, 60 more on a Charge; it does so once a battle. | UN37 |
-| AC136 | Techs | A Sentinel, a Bruiser, a Dragoon and a Seeder with Regeneration each gain 2% of their maximum HP in every tick T with T % 15 = 0, never above it, a level 2 unit twice a level 1 unit's amount; no other kind can buy it. | UN37 |
+| AC136 | Techs | A Bruiser, a Dragoon and a Seeder with Regeneration each gain 2% of their maximum HP, and a Sentinel 1% (A234), in every tick T with T % 15 = 0, never above it, a level 2 unit twice a level 1 unit's amount; no other kind can buy it. | UN37 |
 | AC137 | Techs | A battle with every tech of sections 21.2 to 21.5 in play gives the same digest on Windows and Linux, and every golden scenario in which none is owned ends on the same tick with the same survivors, HP and statistics as before. | UN37, HR2 |
 | AC138 | Techs | Each state of section 21.6 is drawn with its mark and named on the unit card, none told apart by colour alone; `mech-harness balance techs` has a row for each of the seven, and its reports are in package 75's pull request. | UI29, UN40 |
 | AC139 | Summoner | The data tables hold the Summoner's and the Thrall's rows, the Summoner's pack and techs 48 to 52, and a test compares them; a plan or a ban naming the Thrall is rejected. | UN38 |

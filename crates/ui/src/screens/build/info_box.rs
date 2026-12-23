@@ -701,7 +701,7 @@ fn one_pack(
         } else {
             None
         };
-        tech_card(ui.ctx(), box_rect, tile, cost, sale);
+        tech_card(ui.ctx(), box_rect, (kind, tile), cost, sale);
     }
     variant(ui, inner, y + tile_step * down, state, build, looks, one);
     asked
@@ -1103,11 +1103,17 @@ fn paint_tile(ui: &Ui, at: Rect, tile: Tile, cost: u32, faded: bool) {
 }
 
 /// A tile's card, to the left of the box: the tech's name and the level it
-/// names, that level's effect, and its cost, or "Owned" with the tick once
+/// names, that level's effect for the pack's `kind` (A234), and its cost, or "Owned" with the tick once
 /// no further level can be bought. With `sale`, the gold the sale of the
 /// level bought this build phase gives back, it ends with the line that
 /// offers the sale (A195).
-fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32, sale: Option<u32>) {
+fn tech_card(
+    ctx: &egui::Context,
+    box_rect: Rect,
+    (kind, tile): (UnitKind, Tile),
+    cost: u32,
+    sale: Option<u32>,
+) {
     let at = egui::pos2(box_rect.left() - ITEM_SPACING_POINTS, box_rect.bottom());
     egui::Area::new(Id::unique("build_info_box_tech_card"))
         .order(Order::Tooltip)
@@ -1124,7 +1130,7 @@ fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32, sale: O
                 .show(ui, |ui| {
                     ui.set_width(CARD_POINTS - 2.0 * ITEM_SPACING_POINTS);
                     ui.label(RichText::new(tile.title()).strong());
-                    let effect = texts::tech_level_effect(tile.tech, tile.card_level());
+                    let effect = texts::tech_level_effect(tile.tech, kind, tile.card_level());
                     ui.add(egui::Label::new(small_muted(effect)).wrap());
                     if tile.more {
                         ui.label(fill(&texts::COST, &[(NUMBER, &thousands(cost.into()))]));
