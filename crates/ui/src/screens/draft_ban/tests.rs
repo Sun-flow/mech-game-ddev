@@ -611,7 +611,7 @@ fn ac112_a_click_at_the_alert_s_place_reaches_the_cards() {
     assert_eq!(commands(&harness), [Command::ToggleBan(kind)]);
 }
 
-/// Section 10.4, "Layout" (A234): the cards of each tier are centred in the
+/// Section 10.4, "Layout" (A238): the cards of each tier are centred in the
 /// window under the tier's name, a tier that does not fit in one line goes
 /// on in the next, centred too, all of it in the middle of the window's
 /// height, and Confirm bans is at the right of the

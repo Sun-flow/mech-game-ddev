@@ -448,7 +448,7 @@ fn detail_body(
     stats(ui, "units_stats", kind, &[]);
     if kind == UnitKind::Summoner {
         // The Thrall has no page of its own (R21.13): its stats stand in a
-        // box, so that they read as one group (A234).
+        // box, so that they read as one group (A238).
         ui.add_space(ITEM_SPACING_POINTS);
         egui::Frame::new()
             .fill(colour(COLOURS.background))

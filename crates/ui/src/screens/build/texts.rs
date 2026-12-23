@@ -303,7 +303,7 @@ texts! {
     /// the time between two Thralls in seconds (R21.14).
     pub(crate) const SUMMONS: TextEntry = entry("build.summons", "Summons a Thrall every N s");
     /// The heading of the Thrall's stats under the Summoner's in the shop's
-    /// stat block (section 10.5; A233) and the Units guide (10.15; A234).
+    /// stat block (section 10.5; A233) and the Units guide (10.15; A238).
     pub(crate) const EACH_THRALL: TextEntry = entry("build.each_thrall", "Each Thrall");
     /// A stat.
     pub(crate) const RANGE: TextEntry = entry("build.stat.range", "Range");

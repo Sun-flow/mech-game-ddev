@@ -2,7 +2,7 @@
 
 - Date and who: 2026-12-22 to 2026-12-23, Claude (package 76 by Fable at medium effort and then Opus 5.6 at high effort, read a second time by Opus; package 78 by Opus 5.6 at high effort) for treemom
 - PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/200, `claude/project-thread-tdvenf`, which carries packages 76 (pull request 192), 77 (201, [its own entry](2026-12-23-0705-package-77-summoner-techs.md)) and 78 into `main` together
-- Input: `SPECS.md` section 21, packages 76 and 78; treemom's answers P78.1 to P78.4 ([note](../decisions/2026-12-23-summoner-screens.md), A233, A234) and her word that the Summoner can go into 0.7.0 ([note](../decisions/2026-12-23-summoner-in-0-7-0.md), A237).
+- Input: `SPECS.md` section 21, packages 76 and 78; treemom's answers P78.1 to P78.4 ([note](../decisions/2026-12-23-summoner-screens.md), A233, A238) and her word that the Summoner can go into 0.7.0 ([note](../decisions/2026-12-23-summoner-in-0-7-0.md), A237).
 - Changed:
   - `SPECS.md`, in commits before the code: package 76's rules in sections 6 to 13; the Summoner's part of 10.4, 10.5, 10.6, 10.15 and 12.9; the release in section 21.
   - `sim`, `protocol`, `session` (package 76): kinds 15 and 16, summoning, Ranged Spawns and Soul Link, the stats of a Thrall from its Summoner's techs, level and cards, four golden scenarios.

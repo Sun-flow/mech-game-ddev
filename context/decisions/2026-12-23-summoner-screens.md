@@ -32,7 +32,7 @@ A233:
   The second line becomes "Each Thrall".
   The new words are our choice; that the line must not repeat the first is hers.
 
-A234:
+A238:
 
 - The Draft/ban screen has the larger cards of proposal B, 128 x 104 points, in one block in the middle of the window.
   Each tier's cards are centred in the block, and so is the tier's name above them; that the name is centred too is our reading.
