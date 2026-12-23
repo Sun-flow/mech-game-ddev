@@ -3,7 +3,7 @@
 //! techs' effects in the words of section 12.3 without the rule numbers.
 //! The names of packs and kinds are the base's (`base::pieces`).
 
-use sim::Tech;
+use sim::{Tech, UnitKind};
 
 use crate::base::context::text;
 use crate::base::text::{TextEntry, entry, texts};
@@ -470,7 +470,7 @@ texts! {
         entry("build.effect.armour_boost", "Armour +30."),
         entry(
             "build.effect.splash_boost",
-            "Splash radius +10 for the Sentinel and the Bruiser, +15 for the Artillery; the Berserker's becomes 12.",
+            "Splash radius +10.",
         ),
         entry("build.effect.hardened_frame", "Maximum HP x 6/5."),
         entry("build.effect.overdrive", "Move speed x 6/5."),
@@ -623,6 +623,27 @@ texts! {
         ),
     ];
 
+    /// The effects that differ by kind (A234): for the kind named, the text
+    /// in place of the tech's in [`TECH_EFFECTS`]. In the order of section
+    /// 12.3, then of section 12.1.
+    pub(crate) const KIND_EFFECTS: [((Tech, UnitKind), TextEntry); 3] = [
+        (
+            (Tech::SplashBoost, UnitKind::Artillery),
+            entry("build.effect.splash_boost.artillery", "Splash radius +15."),
+        ),
+        (
+            (Tech::SplashBoost, UnitKind::Berserker),
+            entry("build.effect.splash_boost.berserker", "Splash radius becomes 12."),
+        ),
+        (
+            (Tech::Regeneration, UnitKind::Sentinel),
+            entry(
+                "build.effect.regeneration.sentinel",
+                "It heals 2% of its maximum HP a second.",
+            ),
+        ),
+    ];
+
     /// The effect of a level 2 or 3 of each tech that has levels: the
     /// column "Levels 2 and 3, each" of R8.1, in the words of
     /// [`TECH_EFFECTS`]. In the order of section 12.3.
@@ -633,7 +654,7 @@ texts! {
             "splash_boost",
             entry(
                 "build.later.splash_boost",
-                "Splash radius +5 for the Sentinel, the Bruiser and the Berserker, +7.5 for the Artillery.",
+                "Splash radius +5.",
             ),
         ),
         ("hardened_frame", entry("build.later.hardened_frame", "Maximum HP x 11/10.")),
@@ -650,6 +671,13 @@ texts! {
             entry("build.later.lingering_ground", "Its ground lasts 1 second longer."),
         ),
     ];
+
+    /// The effects of a level 2 or 3 that differ by kind (A234), in place of
+    /// the tech's in [`LATER_LEVEL_EFFECTS`].
+    pub(crate) const KIND_LATER_LEVEL_EFFECTS: [((Tech, UnitKind), TextEntry); 1] = [(
+        (Tech::SplashBoost, UnitKind::Artillery),
+        entry("build.later.splash_boost.artillery", "Splash radius +7.5."),
+    )];
 
     /// The two letters a behaviour tech's tile shows in place of an icon
     /// (section 10.5, "Icons"), each with the tech's name in the data.
@@ -699,9 +727,24 @@ pub(crate) fn tech_name(tech: Tech) -> &'static str {
     text(&TECH_NAMES[tech as usize - 1])
 }
 
-/// A tech's effect.
-pub(crate) fn tech_effect(tech: Tech) -> &'static str {
-    text(&TECH_EFFECTS[tech as usize - 1])
+/// A tech's effect for `kind`: what it does for that kind and no other
+/// (A234).
+pub(crate) fn tech_effect(tech: Tech, kind: UnitKind) -> &'static str {
+    let own = of_kind(&KIND_EFFECTS, tech, kind);
+    text(own.unwrap_or(&TECH_EFFECTS[tech as usize - 1]))
+}
+
+/// The text `by_kind` has for `tech` and `kind`, if the tech's differs for
+/// that kind.
+fn of_kind(
+    by_kind: &'static [((Tech, UnitKind), TextEntry)],
+    tech: Tech,
+    kind: UnitKind,
+) -> Option<&'static TextEntry> {
+    by_kind
+        .iter()
+        .find(|(of, _)| *of == (tech, kind))
+        .map(|(_, entry)| entry)
 }
 
 /// The name of `tech` in the data, the last part of its keys in the text
@@ -711,16 +754,19 @@ fn data_name(tech: Tech) -> &'static str {
     key.rsplit('.').next().unwrap_or(key)
 }
 
-/// The effect of level `level` of `tech` (R8.1): the tech's text of section
-/// 12.3 for its first level, and for a later one the change of each further
-/// level. A tech with one level has only the first.
-pub(crate) fn tech_level_effect(tech: Tech, level: u8) -> &'static str {
+/// The effect of level `level` of `tech` for `kind` (R8.1): the tech's text
+/// of section 12.3 for its first level, and for a later one the change of
+/// each further level. A tech with one level has only the first.
+pub(crate) fn tech_level_effect(tech: Tech, kind: UnitKind, level: u8) -> &'static str {
     let name = data_name(tech);
     let later = LATER_LEVEL_EFFECTS
         .iter()
         .find(|(of, _)| *of == name)
         .filter(|_| level > 1);
-    later.map_or_else(|| tech_effect(tech), |(_, entry)| text(entry))
+    later.map_or_else(
+        || tech_effect(tech, kind),
+        |(_, usual)| text(of_kind(&KIND_LATER_LEVEL_EFFECTS, tech, kind).unwrap_or(usual)),
+    )
 }
 
 /// The two letters of a behaviour tech's tile; `None` for a stat tech,

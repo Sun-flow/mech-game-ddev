@@ -455,7 +455,7 @@ fn detail_body(
     for &tech in techs_for(kind) {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(tech_name(tech)).text_style(TextStyle::Small));
-            ui.label(small_muted(tech_effect(tech)));
+            ui.label(small_muted(tech_effect(tech, kind)));
         });
     }
     // All twelve stats, whatever the kind, so that what a stat's card says
