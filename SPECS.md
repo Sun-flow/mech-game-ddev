@@ -68,7 +68,7 @@ A version changes only together with this table.
 | `win-msgbox` | 0.2.2 | The message box when the game cannot start; Windows only (section 13.1) | A132 (Q296) |
 | `reqwest` | 0.13.5 | The feedback upload (in `game` only; default features off, features `blocking` and `rustls-no-provider`) | A200 (P60.3) |
 | `rustls` | 0.23.48 | The crypto provider `game` gives the feedback upload's client (in `game` only; default features off, features `ring` and `std`) | A200 (P60.3) |
-| `flate2` | 1.1.11 | Packing a feedback file with gzip before its upload (in `game` only; default features off, feature `rust_backend`: no C library) | A246 |
+| `flate2` | 1.1.11 | Packing a feedback file with gzip before its upload (in `game` only; default features off, feature `rust_backend`: no C library) | A248 |
 | `webbrowser` | 1.2.8 | Opening the issue page in the system's browser (in `game` only; feature `hardened`: web addresses only) | A244 (P60.2) |
 | `proptest` | 1.12.0 | Property tests (development only) | D15 |
 | `kira` | 0.12.6 | Sound [Later] | D16 |
@@ -4569,13 +4569,13 @@ Network addresses appear only in a diagnostics log that holds them and that the 
 **Uploading it (Q432, Q433; A200).**
 
 - **R18.15 The request.** One HTTPS `POST` to the service address plus `/v1/feedback`, with the feedback file's bytes packed with gzip (RFC 1952) as the body, `Content-Type: application/gzip`, and the header `X-Game-Version` holding the game version.
-  The body is a packed file and not a packed way of sending one, so there is no `Content-Encoding`, and nothing on the way unpacks it (A246).
+  The body is a packed file and not a packed way of sending one, so there is no `Content-Encoding`, and nothing on the way unpacks it (A248).
   The saved file itself stays as it is, one JSON object, for GitHub and for sending by hand.
   It is made on the worker thread (section 5.3), once for each press of Send or "Try again", with a 30 second limit for the whole exchange, follows no redirect, and checks the server's certificate with the client's own verifier, against the system's roots (section 2.2).
   A response with status 201 is success; anything else, and any failure to connect, is "Not sent" (section 10.14), with one diagnostics line holding the status or the kind of failure, never the address of the player's machine.
   Each attempt ends with a `feedback_sent` event (section 13.2).
   The upload limit is 8 MiB, the size of the packed body; a file that packs to more is not sent, and no event is written for it.
-  Logs and reports pack to between a third and a seventh of their size, so a saved file of about 25 MiB of them fits (A246).
+  Logs and reports pack to between a third and a seventh of their size, so a saved file of about 25 MiB of them fits (A248).
   The client is given its address by its caller, so a test hands it a server on the test's own machine (AC114).
 - **R18.16 The address.** A constant of `game`, of the form `https://HOST`: `https://mech-game-uploads.botmech.workers.dev`, the service treemom made on 2026-12-22; it is public and may be committed.
   No setting changes it, so a changed settings file cannot send a player's file elsewhere.
@@ -4584,7 +4584,7 @@ Network addresses appear only in a diagnostics log that holds them and that the 
   Its program is in the repository under `server/`, with a README of the steps to deploy it; it is not part of the cargo workspace or the game's zip.
   For `POST /v1/feedback` it takes the file packed, as R18.15 sends it, or plain; a body that starts with gzip's two bytes, 1F 8B, is a packed one.
   It refuses a body over 8 MiB as sent (status 413) and one that is not a JSON object whose `format` is 2 and whose `game_version` is a version text (400); otherwise it stores the body as sent as one object, `feedback/YYYY/MM/DD/ID.json`, ID being 16 random hexadecimal digits, adds one index row (the time received, ID, `game_version`, `form`, `kind`, `screen`, the six ratings, the size of the body in bytes) and answers 201.
-  Of a packed file it unpacks and checks only the start, up to the key `files` and at most 64 KiB, because the host's free plan gives a request 10 ms of processor time (A246); what follows is checked when the file is fetched.
+  Of a packed file it unpacks and checks only the start, up to the key `files` and at most 64 KiB, because the host's free plan gives a request 10 ms of processor time (A248); what follows is checked when the file is fetched.
   Every other method and path is answered 404.
   It keeps no sender address, no header of the request and no log of them.
   One address may make 5 requests in 60 seconds; a request over that is answered 429 and stored nowhere, and the game shows it as "Not sent" like any other failure.
@@ -6039,7 +6039,7 @@ treemom: "submitting feedback files seems to have issues with the "through GitHu
 Decision A200, from her answers to Q432 to Q435.
 
 **Moved by package 60.** This section's rules now live in the sections they belong to, under their own numbers: the three forms, their controls, Send, "Save only" and the states in section 10.14, with the crash offer's form in section 10.2; the feedback file of format 2, R18.15 (the request), R18.16 (the address), R18.17 (the service), R18.18 (`/v1/match`), R18.25 (opening the issue page), the issue's body and `mech-harness feedback`'s output in section 13.10; R18.19 (what leaves the machine) in section 7.11, with R7.17 and section 2.4's bullet on network traffic; the HTTPS client's rows in section 2.2, with `game`'s row in section 5.1 and the worker thread in section 5.3; the `feedback_sent` event in section 13.2; and section 15.2's list; where this section and those differ, they hold.
-They differ in what package 60 settled while building it, each a question treemom answered on 2026-12-23: the service's limit is 5 requests in 60 seconds, not 30 an hour (P60.1); the issue page is opened through the crate `webbrowser`, with no `windows-sys` row in section 2.2 (P60.2, A244); the client is `reqwest` with the features of section 2.2 and `rustls` beside it for the crypto provider (P60.3); the file is packed with gzip before it is sent, and the 8 MiB count the packed body (A246); and the readings P60.4 to P60.7.
+They differ in what package 60 settled while building it, each a question treemom answered on 2026-12-23: the service's limit is 5 requests in 60 seconds, not 30 an hour (P60.1); the issue page is opened through the crate `webbrowser`, with no `windows-sys` row in section 2.2 (P60.2, A244); the client is `reqwest` with the features of section 2.2 and `rustls` beside it for the crypto provider (P60.3); the file is packed with gzip before it is sent, and the 8 MiB count the packed body (A248); and the readings P60.4 to P60.7.
 AC114, AC115 and AC118 stay in section 18.12, and AC69 and AC71 of section 14 are reworded for the three forms.
 
 **The defect, and its repair (Q432).** "Send on GitHub" starts `explorer` with the address as its argument on Windows (section 13.10).

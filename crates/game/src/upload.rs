@@ -1,7 +1,7 @@
 //! The feedback upload (SPECS.md section 13.10, R18.15 and R18.16): one
 //! HTTPS `POST` of a saved feedback file to the game's own service, made on
 //! the worker thread (section 5.3) for a press of Send or "Try again" and
-//! never otherwise (R18.19). The file travels packed with gzip (A246).
+//! never otherwise (R18.19). The file travels packed with gzip (A248).
 //!
 //! The client is given its address by its caller, so a test hands it a
 //! server on the test's own machine; the game's own address is

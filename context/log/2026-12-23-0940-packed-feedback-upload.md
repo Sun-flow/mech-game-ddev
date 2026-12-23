@@ -4,7 +4,7 @@
 - PR and branch: [pull request 206](https://github.com/Sun-flow/mech-game-ddev/pull/206), `claude/project-thread-9daq0x`
 - Input: treemom, project thread, 2026-12-23: "yes, build that", to packing a file before it is sent so that larger logs fit ([decision note](../decisions/2026-12-23-packed-feedback-upload.md)).
 - Changed:
-  - `SPECS.md` 2.2, 5.1, 5.3, 10.14, 13.10 (R18.15, R18.17), 18.9, AC114 and AC115 (A246), in a commit before the code.
+  - `SPECS.md` 2.2, 5.1, 5.3, 10.14, 13.10 (R18.15, R18.17), 18.9, AC114 and AC115 (A248), in a commit before the code.
   - `game`: `upload.rs` packs the file with gzip (`flate2`, already in the build) and counts the 8 MiB on the packed body; the lock file gained one line and no crate.
   - `server/`: the Worker takes packed and plain bodies, stores them as sent, and unpacks at most the first 64 KiB of a packed one to check and index it; `fetch.py` unpacks, up to 256 MiB.
 - Player-facing: [patch notes](../../patch-notes/2026-12-23-0940-packed-feedback-upload.md): more logs fit in a Send; the limitation row of package 60's patch notes is reworded.

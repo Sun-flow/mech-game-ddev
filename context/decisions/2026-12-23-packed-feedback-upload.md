@@ -24,4 +24,4 @@ treemom asked why a larger file cannot be sent (P60.5), was offered packing the 
 
 ## What it changes
 
-- A246: `SPECS.md` sections 2.2, 5.1, 5.3, 10.14, 13.10 (R18.15, R18.17), 18.9 and 18.12 (AC114, AC115).
+- A248: `SPECS.md` sections 2.2, 5.1, 5.3, 10.14, 13.10 (R18.15, R18.17), 18.9 and 18.12 (AC114, AC115).
