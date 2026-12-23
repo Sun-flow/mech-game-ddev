@@ -38,7 +38,7 @@ pub use cards::card_row;
 pub use cards::cards;
 pub use categories::Category;
 pub use categories::category;
-pub(crate) use chaff_bay::chaff_bay_offset;
+pub(crate) use chaff_bay::{CHAFF_BAY_PLACES, chaff_bay_offset};
 pub use constants::rule_constants;
 pub use kinds::ProjectileKind;
 pub use kinds::UnitKind;

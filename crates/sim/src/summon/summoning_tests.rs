@@ -215,19 +215,16 @@ fn r21_13_a_thrall_has_full_hp_with_its_owners_techs_for_the_summoner() {
 
 // ---- Where ----
 
-/// R21.14: offset number (`summoned` mod 20) + 1: the 21st Thrall appears
-/// where the first did, and the count stays at 65,535 once there.
+/// R21.14: offset number `summoned` + 1, and after 19 the count is 0 again,
+/// so the 21st Thrall appears where the first did.
 #[test]
-fn r21_14_the_offset_is_summoned_mod_20_plus_1() {
+fn r21_14_the_offset_is_summoned_plus_1_and_the_count_goes_round() {
     let home = point(480, 800);
     for (summoned, offset, after) in [
         (0u16, 1u32, 1u16),
         (7, 8, 8),
-        (19, 20, 20),
-        (20, 1, 21),
-        (45, 6, 46),
-        // 65,535 = 3,276 x 20 + 15.
-        (65_535, 16, 65_535),
+        // A241: after 19 it starts over, so it cannot overflow.
+        (19, 20, 0),
     ] {
         let mut state = lone_summoner();
         about_to_summon(&mut state, summoned);

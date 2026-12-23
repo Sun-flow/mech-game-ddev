@@ -46,10 +46,16 @@ pub(crate) fn create_spawn(
     let living = state.spawns.get_mut(slot)?;
     *living = living.saturating_add(1);
     // n rose by one for each of the owner's other living spawns: its HP
-    // rises by what its maximum HP rose by.
+    // rises by what its maximum HP rose by; a reviving one's is that of its
+    // rise at the new maximum HP (A240).
     for (index, was) in before {
         let now = state.stats_of(&state.units[index]).max_hp;
-        state.units[index].hp += (now - was).max(Fx::ZERO);
+        let unit = &mut state.units[index];
+        unit.hp = if unit.is_reviving() {
+            unit.revived_hp(now)
+        } else {
+            unit.hp + (now - was).max(Fx::ZERO)
+        };
     }
 
     let mut unit = Unit {
@@ -76,7 +82,7 @@ pub(crate) fn create_spawn(
 /// R21.19: the unit `victim` has just died (`alive` is already 0). If it
 /// was a spawn its owner's `spawns` falls by 1, and each of the owner's
 /// living spawns whose HP is above its new maximum HP is brought down to
-/// it. Every place that ends a unit's life calls this once.
+/// it, and a reviving one's to its rise at that maximum (A240). Every place that ends a unit's life calls this once.
 ///
 /// A unit that falls under Undying (R21.6) does not die and does not come
 /// here (R21.19, "still a living spawn").
@@ -100,15 +106,19 @@ pub(crate) fn spawn_died(state: &mut BattleState, victim: UnitId) {
         if unit.alive && unit.owner == owner && unit.is_spawn() {
             let max_hp = state.stats_of(unit).max_hp;
             let unit = &mut state.units[index];
-            unit.hp = unit.hp.min(max_hp);
+            unit.hp = if unit.is_reviving() {
+                unit.revived_hp(max_hp)
+            } else {
+                unit.hp.min(max_hp)
+            };
         }
     }
 }
 
 /// The places and the maximum HP, as they are now, of the living spawns of
-/// the owner of `parent` whose HP the count moves, in ID order: all but a
-/// reviving one, whose HP follows R21.6 alone (P76.7); none when the owner has no Soul
-/// Link, since no maximum HP then moves with the count.
+/// the owner of `parent`, whose HP the count moves, in ID order; none when
+/// the owner has no Soul Link, since no maximum HP then moves with the
+/// count.
 fn linked_max_hp(state: &BattleState, parent: &Unit) -> Vec<(usize, Fx)> {
     if !state.has_tech(parent.owner, UnitKind::Summoner, Tech::SoulLink) {
         return Vec::new();
@@ -118,7 +128,6 @@ fn linked_max_hp(state: &BattleState, parent: &Unit) -> Vec<(usize, Fx)> {
         .iter()
         .enumerate()
         .filter(|(_, unit)| unit.alive && unit.owner == parent.owner && unit.is_spawn())
-        .filter(|(_, unit)| !unit.is_reviving())
         .map(|(index, unit)| (index, state.stats_of(unit).max_hp))
         .collect()
 }

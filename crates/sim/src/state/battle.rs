@@ -317,7 +317,8 @@ pub struct Unit {
     /// Ticks until a Summoner summons its next Thrall (R21.14); 0 for a
     /// kind that is not a Summoner.
     pub summon_ticks: u16,
-    /// The Thralls a Summoner has summoned in this battle (R21.14).
+    /// The place of a Summoner's next Thrall in the Chaff Bay table, 0 to 19:
+    /// the Thralls it has summoned, 0 again after 19 (R21.14).
     pub summoned: u16,
     /// The soul essence of a Summoner whose owner has Necromancy, 0 to 15
     /// (R21.16); 0 for every other unit.
@@ -348,6 +349,17 @@ impl Unit {
     /// and its HP rises from 0.
     pub fn is_reviving(&self) -> bool {
         self.revive_ticks > 0
+    }
+
+    /// R21.6: the HP of a unit that is reviving, or ends reviving now, at
+    /// `max_hp`: it rises in a straight line from 0 to 3/10 of it.
+    pub(crate) fn revived_hp(&self, max_hp: Fx) -> Fx {
+        // Two R6.10 ratios in this order: x 3/10, then x the part of the
+        // time that has passed.
+        let constants = rule_constants();
+        let whole = i64::from(constants.undying_revive_ticks);
+        let passed = whole - i64::from(self.revive_ticks);
+        max_hp.scaled(constants.undying_hp).ratio(passed, whole)
     }
 
     /// R21.1: whether the unit is intangible: its `intangible_ticks` is

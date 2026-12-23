@@ -1,7 +1,7 @@
 //! Summoning (SPECS.md rule R21.14), at the end of tick step 8.
 
 use super::spawns::{NewSpawn, create_spawn};
-use crate::data::{UnitKind, chaff_bay_offset, rule_constants};
+use crate::data::{CHAFF_BAY_PLACES, UnitKind, chaff_bay_offset, rule_constants};
 use crate::num::UnitId;
 use crate::state::{BattleState, TickFrame};
 
@@ -36,7 +36,7 @@ pub(crate) fn summon_thralls(state: &mut BattleState, frame: &mut TickFrame) {
         }
         summoner.summon_ticks = rule_constants().summon_ticks;
         let summoner = summoner.clone();
-        // Offset number (`summoned` mod 20) + 1 of the Chaff Bay table.
+        // Offset number `summoned` + 1 of the Chaff Bay table.
         let offset = chaff_bay_offset(u32::from(summoner.summoned) + 1);
         let thrall = NewSpawn {
             kind: UnitKind::Thrall,
@@ -48,7 +48,8 @@ pub(crate) fn summon_thralls(state: &mut BattleState, frame: &mut TickFrame) {
             summoned_any = true;
         }
         if let Some(summoner) = state.unit_mut(id) {
-            summoner.summoned = summoner.summoned.saturating_add(1);
+            // 0 to 19 and round again: it cannot overflow (A241).
+            summoner.summoned = (summoner.summoned + 1) % CHAFF_BAY_PLACES;
         }
     }
     if summoned_any {

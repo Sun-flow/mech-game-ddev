@@ -124,11 +124,7 @@ fn count_down_tech_timers(state: &mut BattleState, index: usize, before: Fired) 
     let mut haste_is_new = false;
     if unit.revive_ticks > 0 && now.undying == before.undying {
         unit.revive_ticks -= 1;
-        // Two R6.10 ratios in this order: x 3/10, then x the part of the
-        // time that has passed.
-        let whole = i64::from(constants.undying_revive_ticks);
-        let passed = whole - i64::from(unit.revive_ticks);
-        unit.hp = max_hp.scaled(constants.undying_hp).ratio(passed, whole);
+        unit.hp = unit.revived_hp(max_hp);
         if unit.revive_ticks == 0 {
             unit.haste_ticks = constants.undying_haste_ticks;
             haste_is_new = true;

@@ -529,8 +529,8 @@ fn r21_19_a_copy_that_falls_under_undying_is_still_a_living_spawn() {
     assert_eq!(state.spawns[0], 5);
     assert_eq!(of(&state, THRALL).hp, linked_hp);
 
-    // P76.7: while it revives, a new spawn raises the others' HP and not
-    // its own.
+    // A240: while it revives its HP is that of its rise at its maximum HP of
+    // the moment. In the tick it fell that is 0 at any maximum.
     assert_eq!(of(&state, berserker).hp, whole(0));
     summon(&mut state);
     assert_eq!(state.spawns[0], 6);
@@ -539,7 +539,22 @@ fn r21_19_a_copy_that_falls_under_undying_is_still_a_living_spawn() {
     kill(&mut state, THRALL + 5);
     assert_eq!(of(&state, THRALL).hp, linked_hp);
 
-    for _ in 0..60 {
+    // Halfway, with 24/20 of 1,000 HP: 1,200 x 3/10 x 1/2 = 180. A sixth
+    // spawn makes it 1,250 and 187.5 at once, and its death 180 again.
+    for _ in 0..30 {
+        let mut frame = frame_of(&state);
+        count_down_timers(&mut state, &mut frame);
+    }
+    assert_eq!(base, whole(1_000));
+    assert_eq!(of(&state, berserker).hp, whole(180));
+    summon(&mut state);
+    assert_eq!(state.spawns[0], 6);
+    assert_eq!(of(&state, berserker).hp, whole(375).ratio(1, 2));
+    kill(&mut state, THRALL + 6);
+    assert_eq!(state.spawns[0], 5);
+    assert_eq!(of(&state, berserker).hp, whole(180));
+
+    for _ in 0..30 {
         let mut frame = frame_of(&state);
         count_down_timers(&mut state, &mut frame);
     }
