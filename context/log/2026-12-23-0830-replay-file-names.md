@@ -1,7 +1,7 @@
 # Replay files get names a person can read
 
 - Date and who: 2026-12-23, Claude (Opus 5.6) for treemom
-- PR and branch: PRLINK, `claude/project-thread-23wx86`
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/205, `claude/project-thread-23wx86`
 - Input: treemom in the project thread, 2026-12-23: replays named "[players]_[game_mode]_[date]" from now on ([decision note](../decisions/2026-12-23-replay-file-names.md)).
 - Changed: `SPECS.md` first (A236): 13.3, with 2.2, 5.1, 10.8, 10.14, 10.16, 13.2, 13.10, AC82 and AC148.
   `crates/gamelog`: the new module `matches` names a match's file, says which files are match files and when a match started, and holds the clean-up; `save_match_file` takes the match file itself, fills in `started` and picks the name, and `keep_match_file` gives the name back.
