@@ -29,7 +29,6 @@ fn death(victim: u32, killer: u32) -> Death {
     Death {
         victim: UnitId(victim),
         killer: UnitId(killer),
-        by_death_throes: false,
         fall: false,
         max_hp: Fx::from_int(2200),
     }
@@ -345,11 +344,7 @@ fn r8_10_killed_in_step_8_by_a_berserkers_death_throes_it_leaves_5_living_chaff(
                 max_hp: Fx::from_int(1_000),
                 ..death(FOE, SENTINEL)
             },
-            Death {
-                by_death_throes: true,
-                fall: false,
-                ..death(SENTINEL, FOE)
-            },
+            death(SENTINEL, FOE),
         ]
     );
     // The five appear after the blast, so it did not reach them.
@@ -456,15 +451,9 @@ fn r8_10_the_count_is_the_whole_part_of_5_times_the_maximum_hp_over_the_rows_hp(
 
 #[test]
 fn r8_10_the_count_follows_the_maximum_hp_not_the_hp_left_or_the_killer() {
-    // Whatever killed it: Death Throes too, and a killer that is no unit
-    // of the battle.
+    // Whatever killed it, a killer that is no unit of the battle too.
     for death in [
         death(SENTINEL, FOE),
-        Death {
-            by_death_throes: true,
-            fall: false,
-            ..death(SENTINEL, FOE)
-        },
         death(SENTINEL, 77),
         death(SENTINEL, SENTINEL),
     ] {

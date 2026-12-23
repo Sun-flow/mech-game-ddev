@@ -69,9 +69,8 @@ pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFram
         let Some(victim) = state.unit(death.victim).cloned() else {
             continue;
         };
-        let explodes = victim.kind == UnitKind::Berserker
-            && !death.by_death_throes
-            && state.unit_has_tech(&victim, Tech::DeathThroes);
+        let explodes =
+            victim.kind == UnitKind::Berserker && state.unit_has_tech(&victim, Tech::DeathThroes);
         let rallies =
             victim.kind == UnitKind::Chaff && state.unit_has_tech(&victim, Tech::Expendable);
 
@@ -101,8 +100,8 @@ pub(crate) fn process_kill_effects(state: &mut BattleState, frame: &mut TickFram
 }
 
 /// R8.10, Death Throes: every living enemy of `victim` within 60 of its
-/// position takes 250 from it, armour applying, in ID order. A death this
-/// causes is marked, so that it starts no Death Throes and no Scavenge.
+/// position takes 250 from it, armour applying, in ID order. A Berserker this
+/// kills explodes in its turn (A242).
 fn death_throes(
     state: &mut BattleState,
     frame: &mut TickFrame,
@@ -120,7 +119,6 @@ fn death_throes(
     let found = &mut lookup.found;
     hit_enemies_around(state, frame, area, None, found, |state, frame, other| {
         let blow = Blow {
-            death_throes: true,
             ..Blow::new(other, victim.id, constants.death_throes_damage, false)
         };
         deal_damage(state, frame, blow);
@@ -147,9 +145,8 @@ fn expendable(state: &mut BattleState, frame: &mut TickFrame, victim: &Unit, loo
 }
 
 /// R8.10, Scavenge: if the killer is a Chaff whose owner has Scavenge, alive
-/// or not, and `victim` was its enemy and was not killed by Death Throes, as
-/// many new Chaff as the tier of the victim's kind appear around the victim's
-/// position for the killer's owner.
+/// or not, and `victim` was its enemy, as many new Chaff as the tier of the
+/// victim's kind appear around the victim's position for the killer's owner.
 fn scavenge(
     state: &mut BattleState,
     frame: &mut TickFrame,
@@ -157,9 +154,6 @@ fn scavenge(
     death: &Death,
     lookup: &mut Lookup,
 ) {
-    if death.by_death_throes {
-        return;
-    }
     let Some(killer) = state.unit(death.killer).cloned() else {
         return;
     };
@@ -287,18 +281,15 @@ mod tests {
         Death {
             victim: UnitId(victim),
             killer: UnitId(killer),
-            by_death_throes: false,
             fall: false,
             max_hp: Fx::ZERO,
         }
     }
 
-    /// A death that Death Throes caused, of a unit whose maximum HP was
-    /// `max_hp`.
-    fn by_death_throes(victim: u32, killer: u32, max_hp: i32) -> Death {
+    /// A death that an effect of step 8 caused, of a unit whose maximum HP
+    /// was `max_hp`.
+    fn death_in_step_8(victim: u32, killer: u32, max_hp: i32) -> Death {
         Death {
-            by_death_throes: true,
-            fall: false,
             max_hp: whole(max_hp),
             ..death(victim, killer)
         }
@@ -381,7 +372,7 @@ mod tests {
     }
 
     #[test]
-    fn r8_10_a_death_throes_kill_is_the_berserkers_and_is_marked_in_the_list() {
+    fn r8_10_a_death_throes_kill_is_the_berserkers_and_joins_the_list() {
         let mut state = fallen_berserker(vec![
             unit(FOE, UnitKind::Striker, point(900, 500)),
             unit(FOE + 1, UnitKind::Chaff, point(520, 500)),
@@ -394,7 +385,7 @@ mod tests {
         assert_eq!(of(&state, 1).damage_dealt, raw_of(110));
         assert_eq!(
             frame.deaths,
-            vec![death(1, FOE), by_death_throes(FOE + 1, 1, 110)]
+            vec![death(1, FOE), death_in_step_8(FOE + 1, 1, 110)]
         );
         assert_eq!(
             frame.events,
@@ -446,7 +437,7 @@ mod tests {
     }
 
     #[test]
-    fn r8_10_a_berserker_killed_by_death_throes_does_not_explode() {
+    fn r8_10_a_berserker_killed_by_death_throes_explodes_too() {
         // Both sides have the tech. The enemy Berserker, down to 100 HP,
         // stands 20 from the fallen one; a Striker of player 0 stands 10
         // from it.
@@ -461,25 +452,27 @@ mod tests {
         };
 
         // The first Berserker's Death Throes kills the second (250 less its
-        // armour of 15); the second, killed by Death Throes, does nothing.
+        // armour of 15), whose own takes 250 from the Striker (A242).
         let mut state = scene();
         let frame = run(&mut state, vec![death(1, FOE)]);
         assert!(!of(&state, FOE).alive);
-        assert_eq!(of(&state, 2).hp, whole(600));
+        assert_eq!(of(&state, 2).hp, whole(350));
         assert_eq!(
             frame.events,
             vec![
                 splash(point(500, 500)),
                 hit(FOE, 1, 100, point(520, 500)),
                 died(FOE, 1, point(520, 500)),
+                splash(point(520, 500)),
+                hit(2, FOE, 250, point(530, 500)),
             ]
         );
         assert_eq!(
             frame.deaths,
-            vec![death(1, FOE), by_death_throes(FOE, 1, 1_000)]
+            vec![death(1, FOE), death_in_step_8(FOE, 1, 1_000)]
         );
 
-        // Killed any other way, the second explodes: the Striker takes 250.
+        // As when it is killed any other way.
         let mut state = scene();
         state.units[2].alive = false;
         state.units[2].hp = Fx::ZERO;
@@ -510,7 +503,7 @@ mod tests {
         assert_eq!(survivor.expendable_ticks, 90);
         assert_eq!(
             frame.deaths,
-            vec![death(1, FOE + 1), by_death_throes(FOE, 1, 110)]
+            vec![death(1, FOE + 1), death_in_step_8(FOE, 1, 110)]
         );
     }
 
@@ -544,8 +537,8 @@ mod tests {
             vec![
                 death(FOE, 1),
                 death(1, FOE),
-                by_death_throes(2, FOE, 110),
-                by_death_throes(FOE + 1, 1, 110),
+                death_in_step_8(2, FOE, 110),
+                death_in_step_8(FOE + 1, 1, 110),
             ]
         );
     }
@@ -912,10 +905,6 @@ mod tests {
         same_team.units[1].team = TeamId(0);
         nothing_spawns(same_team, kill());
 
-        // The victim was killed by Death Throes.
-        let by_throes = scavenged(UnitKind::Striker, Vec::new());
-        nothing_spawns(by_throes, vec![by_death_throes(FOE, SCAVENGER, 110)]);
-
         // The killer is not a unit of the battle.
         let unknown = scavenged(UnitKind::Striker, Vec::new());
         nothing_spawns(unknown, vec![death(FOE, 77)]);
@@ -1054,8 +1043,8 @@ mod tests {
         assert_eq!(
             frame.deaths[2..],
             [
-                by_death_throes(SPAWN_1, FOE + 1, 110),
-                by_death_throes(SPAWN_2, FOE + 1, 110),
+                death_in_step_8(SPAWN_1, FOE + 1, 110),
+                death_in_step_8(SPAWN_2, FOE + 1, 110),
             ]
         );
         assert_eq!(
@@ -1149,7 +1138,7 @@ mod tests {
         );
         assert_eq!(
             frame.deaths,
-            vec![death(FOE, SCAVENGER), by_death_throes(SCAVENGER, FOE, 110)]
+            vec![death(FOE, SCAVENGER), death_in_step_8(SCAVENGER, FOE, 110)]
         );
     }
 

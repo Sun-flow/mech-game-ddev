@@ -22,9 +22,6 @@ pub(crate) struct Blow {
     pub amount: Fx,
     /// Whether armour is ignored.
     pub ignores_armour: bool,
-    /// Whether this is the damage of Death Throes; a death it causes is
-    /// marked so in the death list (R8.10).
-    pub death_throes: bool,
     /// Whether it strikes (R21.2): a melee blow and its splash, a
     /// projectile's hit, splash and burst, an instant shot, a delayed blast
     /// and a Flak Burst do; poison, burn, a ground, a kill effect,
@@ -37,16 +34,15 @@ pub(crate) struct Blow {
 }
 
 impl Blow {
-    /// A blow that does not strike and is not the damage of Death Throes:
-    /// poison, burn, a ground, Acidic Retort, Reflective Barrier and a
-    /// counterattack make their blows here.
+    /// A blow that does not strike: poison, burn, a ground, Death Throes,
+    /// Acidic Retort, Reflective Barrier and a counterattack make their blows
+    /// here.
     pub(crate) fn new(victim: UnitId, attacker: UnitId, amount: Fx, ignores_armour: bool) -> Blow {
         Blow {
             victim,
             attacker,
             amount,
             ignores_armour,
-            death_throes: false,
             strikes: false,
             credited: true,
         }
@@ -274,7 +270,6 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
         frame.deaths.push(Death {
             victim: blow.victim,
             killer: blow.attacker,
-            by_death_throes: blow.death_throes,
             fall: falls,
             max_hp,
         });
@@ -410,7 +405,6 @@ mod tests {
             attacker: UnitId(attacker),
             amount: Fx::from_int(amount),
             ignores_armour: false,
-            death_throes: false,
             strikes: false,
             credited: true,
         }
@@ -597,7 +591,6 @@ mod tests {
             vec![Death {
                 victim: UnitId(ENEMY_CHAFF),
                 killer: UnitId(STRIKER),
-                by_death_throes: false,
                 fall: false,
                 max_hp: Fx::from_int(110),
             }]
@@ -618,29 +611,6 @@ mod tests {
         deal_damage(&mut state, &mut frame, blow(ENEMY_CHAFF, STRIKER, 1));
         assert!(!state.unit(UnitId(ENEMY_CHAFF)).unwrap().alive);
         assert_eq!(frame.deaths.len(), 1);
-    }
-
-    #[test]
-    fn r8_10_a_death_by_death_throes_is_marked_in_the_death_list() {
-        let mut state = two_sides();
-        let mut frame = frame_of(&state);
-        let throes = Blow {
-            death_throes: true,
-            ..blow(ENEMY_CHAFF, STRIKER, 150)
-        };
-
-        deal_damage(&mut state, &mut frame, throes);
-
-        assert_eq!(
-            frame.deaths,
-            vec![Death {
-                victim: UnitId(ENEMY_CHAFF),
-                killer: UnitId(STRIKER),
-                by_death_throes: true,
-                fall: false,
-                max_hp: Fx::from_int(110),
-            }]
-        );
     }
 
     #[test]

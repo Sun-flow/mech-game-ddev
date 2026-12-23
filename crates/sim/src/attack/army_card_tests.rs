@@ -299,7 +299,6 @@ fn r20_21_damage_that_is_no_attack_of_step_6_gains_from_neither_card() {
     frame.deaths.push(Death {
         victim: UnitId(OURS),
         killer: UnitId(FOE),
-        by_death_throes: false,
         fall: false,
         max_hp: Fx::from_int(1000),
     });
@@ -388,7 +387,6 @@ fn r8_10_a_unit_spawned_in_battle_has_no_shield() {
     frame.deaths.push(Death {
         victim: UnitId(OURS),
         killer: UnitId(FOE),
-        by_death_throes: false,
         fall: false,
         max_hp: Fx::from_int(2200),
     });

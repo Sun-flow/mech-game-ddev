@@ -241,16 +241,9 @@ fn r8_10_what_an_explosion_kills_has_its_own_kill_effects() {
     let deaths: Vec<_> = frame
         .deaths
         .iter()
-        .map(|death| (death.victim.0, death.killer.0, death.by_death_throes))
+        .map(|death| (death.victim.0, death.killer.0))
         .collect();
-    assert_eq!(
-        deaths,
-        [
-            (SPAWN, FOE, false),
-            (FOE, SPAWN, false),
-            (FOE_SPAWN, SPAWN, false)
-        ]
-    );
+    assert_eq!(deaths, [(SPAWN, FOE), (FOE, SPAWN), (FOE_SPAWN, SPAWN)]);
     assert_eq!(of(&state, SPAWN).kills, 2);
     assert_eq!(hp_of(&state, ALLY), whole(600 - 250 - 100));
     let acids: Vec<_> = state
@@ -280,7 +273,7 @@ fn r8_10_a_spawn_killed_by_death_throes_explodes() {
     let index = at(&state, SPAWN);
     state.units[index].hp = whole(200);
     let frame = kill_by(&mut state, FOE, SUMMONER);
-    assert!(frame.deaths[1].by_death_throes);
+    assert_eq!(frame.deaths[1].killer, UnitId(FOE));
     assert_eq!(frame.deaths[1].victim, UnitId(SPAWN));
     assert_eq!(hp_of(&state, FOE_2), whole(500));
     assert_eq!(state.grounds, [acid_at(beside(0))]);

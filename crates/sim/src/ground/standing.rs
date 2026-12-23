@@ -627,7 +627,6 @@ mod tests {
             [Death {
                 victim: UnitId(FOE),
                 killer: UnitId(SEEDER),
-                by_death_throes: false,
                 fall: false,
                 max_hp: Fx::from_int(110),
             }]
@@ -708,7 +707,6 @@ mod tests {
             [Death {
                 victim: UnitId(ALLY),
                 killer: UnitId(SEEDER),
-                by_death_throes: false,
                 fall: false,
                 max_hp: Fx::from_int(110),
             }]
@@ -1034,7 +1032,6 @@ mod tests {
             attacker: UnitId(ALLY),
             amount: whole(210),
             ignores_armour: false,
-            death_throes: false,
             strikes: false,
             credited: true,
         };
