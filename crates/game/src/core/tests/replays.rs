@@ -210,15 +210,15 @@ fn section_10_16_save_keeps_a_recent_match() {
         "{:?}",
         rig.labels()
     );
-    let saved: Vec<String> = log
+    let saved: Vec<bool> = log
         .events()
         .into_iter()
         .filter_map(|event| match event.kind {
-            EventKind::MatchFileSaved { file } => Some(file),
+            EventKind::MatchFileSaved { kept } => Some(kept),
             _ => None,
         })
         .collect();
-    assert_eq!(saved, vec![FILE.to_string()]);
+    assert_eq!(saved, [true]);
     remove(&folders);
 }
 

@@ -221,7 +221,7 @@ pub struct FileRound {
     pub out_at_build: Vec<u8>,
 }
 
-/// The payload of a match file: fields 1 to 9 of section 13.3, in order,
+/// The payload of a match file: fields 1 to 10 of section 13.3, in order,
 /// with `placings` after `outcome` (section 16.7) and `out_at_end` after
 /// `out_reason` (section 16.9). It has no `from`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -258,6 +258,10 @@ pub struct MatchFile {
     /// Section 16.9: the players who were out when the match ended, in
     /// ascending slot order; empty while `outcome` is 0.
     pub out_at_end: Vec<u8>,
+    /// 10: when the match started, in milliseconds since 1970-01-01 UTC, or
+    /// 0 when that is not known (A236). `gamelog` fills it in as it writes
+    /// the file.
+    pub started: u64,
 }
 
 impl MatchFile {

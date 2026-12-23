@@ -107,6 +107,7 @@ const CRATES: [Row; 13] = [
             "tracing-subscriber",
             "tracing-log",
             "directories",
+            "chrono",
         ],
         windows: &[],
         development: &[],
