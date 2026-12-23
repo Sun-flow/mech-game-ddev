@@ -1674,7 +1674,8 @@ Geometry follows section 6.2 exactly.
 - **Readings made in building the offer (package 65), for treemom to confirm.**
   - **The seed's round seed.** The round seed R20.4 reads is the value of R7.9's formula over the nonces, in slot order, of every player whose plan of round n - 1 was applied, with the number of the last attempt of that round that was begun, in every mode; for a round whose plans were applied and that had no battle, it is that of attempt 0.
   - **A card that names a kind (P65.2).** Besides Swarm Drop and the variants, Skirmish Drop, Recon Drop and Marksman Drop name one kind (Skirmishers, Scouts, the Sniper) and are left out of the pool when it is banned.
-  - **A template that is held (P65.3).** A template card that is not repeatable leaves the pool only with the kind it is held with: Improved is offered again, with another kind, after a player holds Improved Rangers, and a kind a player holds the template with is no longer open to it.
+  - **A template that is held (A235).** A template card that is not repeatable leaves the pool only with the kind it is held with: Improved is offered again, with another kind, after a player holds Improved Rangers, and a kind a player holds the template with is no longer open to it.
+    treemom: "improved can come up again for other kinds. cards are unique, and even though we have categories that group them, they shouldn't influence one another."
   - **An empty pool.** The pool of a round with an offer is never empty: Rapid Deployment is free, repeatable, names no kind and has first round 2, so it is always in it.
     R8.22 all the same takes an offer that holds no card as an offer: a plan's `card` 0 is then still a skip.
   - **What "could take" reads in this package.** Gold aside, a player can take a card unless it is not repeatable and a player holds it, with the same kind for a template, from an earlier round.
@@ -6560,7 +6561,7 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
 
 **Moved by package 65.** R20.1 (the setting) now lives in section 4.4; R20.2 to R20.7 (when, the pool, the draw, template cards, taking or skipping, held cards) in section 8.9, after R8.20; R20.8 (the plan's fields) in section 8.9, after R8.21, with the bytes of a plan in section 7.2.
 Where this section and those differ, they hold.
-Readings made in building it, for treemom to confirm, each written where its rule now stands: P65.2, P65.3 and P65.5 (`context/open-questions/P65.md`); treemom answered P65.6 (A231).
+Readings made in building it, for treemom to confirm, each written where its rule now stands: P65.2 and P65.5 (`context/open-questions/P65.md`); treemom answered P65.3 (A235) and P65.6 (A231).
 ### 20.2 Checking a plan with a card
 
 **Moved by package 65.** R20.9 (what is paid is what is refunded) now lives in section 8.9, after R17.10, and R8.25 reads it; of R20.10, step 0a (the card), the skip and the card's cost in step 5 live in R8.22.
