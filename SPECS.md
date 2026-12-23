@@ -1559,6 +1559,7 @@ Geometry follows section 6.2 exactly.
   - a variant is in the pool whatever the armies hold (A208; treemom: "certain variant cards could be offered for unowned units, opening up new play strategies"; all fifteen, Q440);
   - a card that needs a kind of one tier (Heavy Drop tier 3; Surplus Stock and Bulk Order tier 1; the drops that ask for a tier 2 kind, and Wild Drop) is left out when every kind of that tier is banned;
   - a template card (R20.5) is left out when no kind is open to it;
+  - Consolation Fund is left out in a free-for-all, where it gives nothing (R20.11; A243);
   - a card is left out when some player who is not out could not take it, gold aside: above all a card that is not repeatable, once any player holds it, is offered to nobody again (A210; treemom: "in order for a card to show, all players need to meet the requirements for its choosing").
 - **R20.4 The draw (A203).** treemom: "default to truly random offers (of valid tiered cards for the round)".
   The offer of round n is drawn with a xoshiro256++ generator (R6.23, R6.24) seeded with the first 8 bytes, read as a little-endian `u64`, of BLAKE3(`mgd/cards/1`, the 16-byte match ID, n as `u32` little-endian, the round seed of round n - 1 as `u64` little-endian: that of its last attempt, R7.9).
@@ -1672,7 +1673,8 @@ Geometry follows section 6.2 exactly.
   This rule and R20.24 hold with the setting off as well, where `paid` is always the costs of sections 12.2 and R17.10.
 - **R20.16 Prices.** A price is worked out in this order, each step on the result of the one before:
   - **A pack:** the cost of section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100 with Mass-Produced for its kind; then x 3/2 with Elite for its kind, so an Elite pack of tier 2 costs 300, and 150 when it is Mass-Produced as well.
-  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 for each unused Field Research, each of which is used up by the purchase (its `used` becomes yes), the plan's techs taking them in the order bought; never below 100.
+  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 with an unused Field Research, which that purchase uses up (its `used` becomes yes): each tech of the plan, in the order bought, takes one unused card, the one taken first, and a tech that finds none pays the whole price (A243); never below 100.
+    So two unused cards lower the plan's first two techs by 100 each, and with one tech bought the second card waits for a later round.
   - **A level (R17.10):** the pack's cost of section 12.2, halved with Field Academy.
   Each step is rounded down to whole gold: a tier 1 Elite pack with Surplus Stock costs 112.
   The price a pack or a level was bought at is what its `paid` gains (R20.9).
@@ -1682,7 +1684,7 @@ Geometry follows section 6.2 exactly.
   The cards that give drops, in the round they are taken: Swarm Drop a Chaff pack, Skirmish Drop a Skirmishers pack, Wild Drop a pack of the player's kind (R20.15), Recon Drop a Scouts pack at level 2, Marksman Drop a Sniper pack at level 2, Line Drop one pack of the kind chosen and Twin Drop two, Veteran Drop one at level 2 and Elite Drop one at level 3, Heavy Drop one; and Bulk Order its free copies (R20.17).
   A card that asks for a kind takes one of the tier it names (section 12.17) that is not banned; Twin Drop gives two entries of the one kind.
   Heavy Drop's tech is one tech of section 12.3 for the chosen kind, added to the player's techs at its first level without payment; it counts as owned for later costs (R8.22 step 4).
-  Heavy Drop's tech is one the player does not own; a kind whose every tech they own cannot be chosen.
+  Heavy Drop's tech is one the player does not own, whose price for the player (R20.16, an unused Field Research not counted and not used up) is 400 or less, as Prototype's is (R20.18; A243); a kind without such a tech cannot be chosen.
   Taking a drop card places each of its packs at once, at the spot R8.25 gives a bought pack, and the player moves them from there; with no room for all of them the edit is refused, so a draft never holds a drop that is not placed.
 - **R20.15 Wild Drop (A206).** treemom: "random for each player seeded on their id or something, it's cool for variance to happen here".
   Its kind is picked for each player apart: one of the tier 2 kinds that are not banned, in the order of section 12.1, picked at random with a generator seeded as R20.4's with the player's slot as one more byte at the end.
@@ -1705,7 +1707,7 @@ Geometry follows section 6.2 exactly.
     - **The highest level (P66.1).** R17.10 has no highest level, so no pack is ever at it: any pack may be chosen, but for the tier Battlefield Promotion names.
     - **Banned kinds (P66.2).** Prototype and Cross-Training take no banned kind, as a drop card takes none.
     - **Cross-Training and the Seeder (P66.4).** High-Caliber cannot be chosen for the Seeder, whose attack has no damage of its own to raise, as Sharpened and Improved are not open to it (section 12.17).
-    - **What "could take" adds (R20.3).** Gold aside, a player can take Drill with a pack of an earlier round; Battlefield Promotion with one of tier 1 or 2; Heavy Drop with a tier 3 kind that is not banned and has a tech they do not own; Prototype and Cross-Training with a kind and a tech the card accepts; Mastery with a tech that has levels, owned below level 3.
+    - **What "could take" adds (R20.3).** Gold aside, a player can take Drill with a pack of an earlier round; Battlefield Promotion with one of tier 1 or 2; Heavy Drop with a tier 3 kind that is not banned and a tech the card accepts (R20.14); Prototype and Cross-Training with a kind and a tech the card accepts; Mastery with a tech that has levels, owned below level 3.
       War College and Veteran need no pack: with none they do nothing (Q448).
 - **R8.23 Where a pack's units stand.** A pack has `rows` and `columns` from section 12.2 and `spacing` = 2.5 x the kind's radius.
   If the pack is rotated, swap `rows` and `columns` first.
@@ -4020,7 +4022,7 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | 6 | `line_drop` | Line Drop | 100 | 3 | yes | kind | One tier 2 pack of your choice. |
 | 7 | `twin_drop` | Twin Drop | 200 | 5 | no | kind | Two packs of one tier 2 kind of your choice. |
 | 8 | `veteran_drop` | Veteran Drop | 200 | 5 | no | kind | One tier 2 pack of your choice at level 2. |
-| 9 | `heavy_drop` | Heavy Drop | 200 | 5 | no | kind, tech | One tier 3 pack of your choice, with one tech for its kind. |
+| 9 | `heavy_drop` | Heavy Drop | 200 | 5 | no | kind, tech | One tier 3 pack of your choice, with one free tech for its kind that would cost you 400 or less. |
 | 10 | `elite_drop` | Elite Drop | 300 | 7 | no | kind | One tier 2 pack of your choice at level 3. |
 
 **Kind upgrades** (templates)
@@ -4034,7 +4036,7 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | 15 | `rapid` | Rapid | 100 | 3 | no | every kind | Attacks per second +15%. |
 | 16 | `improved` | Improved | 100 | 3 | no | every kind but the Seeder | Maximum HP +20% and damage +10%. |
 | 17 | `plated` | Plated | 100 | 3 | no | kinds whose row of section 12.1 has armour | Armour +20. |
-| 18 | `elite` | Elite | 300 | 5 | no | every kind | Every pack of this kind you buy from now on starts at level 2 and costs half as much again. |
+| 18 | `elite` | Elite | 300 | 5 | no | every kind | Every pack of this kind you buy from now on starts at level 2 and costs 50% more. |
 | 19 | `veteran` | Veteran | three quarters of the pack's cost for each pack of the kind you own | 7 | no | every kind | Every pack of this kind you own gains a level. |
 
 **Economy**
@@ -4074,7 +4076,7 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | 40 | `drilled_crews` | Drilled Crews | 50 | 2 | no | none | Your packs gain experience 25% faster. |
 | 41 | `deployment_shields` | Deployment Shields | 100 | 3 | no | none | Each unit starts a battle with a shield of 10% of its maximum HP. |
 | 42 | `adrenaline` | Adrenaline | 100 | 3 | no | none | Attacks per second +25% for the first 5 seconds of a battle. |
-| 43 | `last_stand` | Last Stand | 100 | 3 | no | none | A unit below 30% of its HP takes 25% less damage. |
+| 43 | `last_stand` | Last Stand | 100 | 3 | no | none | A unit below 30% of its maximum HP takes 25% less damage. |
 | 44 | `hardened_army` | Hardened Army | 200 | 5 | no | none | Maximum HP +10%. |
 | 45 | `munitions` | Munitions | 200 | 5 | no | none | Damage +10%. |
 | 46 | `field_repairs` | Field Repairs | 200 | 5 | no | none | A unit that has not been hit for 3 seconds heals 2% of its maximum HP a second. |
@@ -4088,19 +4090,19 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | --- | --- | --- | --- | --- | --- | --- |
 | 50 | `corrosive_darts` | Corrosive Darts | Skirmisher | 50 | 2 | Each hit lowers the target's armour by 2 for the battle. |
 | 51 | `tracer_rounds` | Tracer Rounds | Scout | 50 | 2 | Each hit marks the target for 3 seconds: it takes +15% damage. |
-| 52 | `scorch_flak` | Scorch Flak | Interceptor | 50 | 2 | Each hit on a unit sets it burning. |
+| 52 | `scorch_flak` | Scorch Flak | Interceptor | 50 | 2 | Each hit on a unit sets it burning: 20 damage a second for 3 seconds. |
 | 53 | `rending_blades` | Rending Blades | Berserker | 100 | 3 | Each hit lowers the target's armour by 5 for the battle. |
 | 54 | `toxic_swarm` | Toxic Swarm | Chaff | 100 | 3 | A Chaff that dies leaves a toxic pool for 10 seconds. It poisons every unit in it, yours too. |
-| 55 | `flame_lance` | Flame Lance | Dragoon | 100 | 3 | Each hit sets the target burning. |
+| 55 | `flame_lance` | Flame Lance | Dragoon | 100 | 3 | Each hit sets the target burning: 20 damage a second for 3 seconds. |
 | 56 | `concussive_blows` | Concussive Blows | Sentinel | 100 | 3 | Each blow slows its target and every unit its splash reaches. |
 | 57 | `frost_bolts` | Frost Bolts | Ranger | 100 | 3 | Every unit the shot hits is slowed and chilled. Three chills freeze it. |
 | 58 | `shock_hammer` | Shock Hammer | Bruiser | 100 | 3 | Every third attack freezes its target for half a second. |
 | 59 | `cryo_rounds` | Cryo Rounds | Striker | 100 | 3 | Each hit chills the target. Five chills freeze it. |
 | 60 | `hunters_mark` | Hunter's Mark | Sniper | 100 | 3 | The shot marks its target for 5 seconds: it takes +25% damage. |
-| 61 | `toxic_canisters` | Toxic Canisters | Seeder | 100 | 3 | Its ground poisons the units standing on it. |
+| 61 | `toxic_canisters` | Toxic Canisters | Seeder | 100 | 3 | Its ground poisons the units standing on it, yours too. |
 | 62 | `static_barrier` | Static Barrier | Shield | 200 | 5 | Enemy units inside its barrier are slowed. |
-| 63 | `incendiary_shells` | Incendiary Shells | Artillery | 200 | 5 | Each shell leaves burning ground for 2 seconds. |
-| 64 | `toxic_pulse` | Toxic Pulse | Echo | 200 | 5 | Its burst poisons every unit it reaches and leaves a toxic pool for 3 seconds. |
+| 63 | `incendiary_shells` | Incendiary Shells | Artillery | 200 | 5 | Each shell leaves burning ground for 2 seconds. It burns every unit on it, yours too. |
+| 64 | `toxic_pulse` | Toxic Pulse | Echo | 200 | 5 | Its burst poisons every unit it reaches and leaves a toxic pool for 3 seconds. The pool poisons your units too. |
 
 No variant is repeatable and none asks for a choice.
 
@@ -6728,7 +6730,7 @@ So a timer set to 60 in tick T is above 0 for the rest of tick T, for the whole 
 In step 4 the whole list of R20.22 and of this section runs for one unit before the next, in ID order, as R8.11 has it.
 
 **Moved by package 73.** The rules of R21.1 to R21.6, R21.9 and R21.10 now act from the sections they belong to: the rolls in section 6.4, the seven unit fields in section 6.5, the tick's steps in section 6.6, targets in R8.3, haste in R8.4, damage, the amount, the fall, the shares of HP and being struck in R8.12, the timers, the counters and Toxic Skin in R8.11, shots and areas in R8.8, the fall's kill effects in R8.10, the end of a battle in R8.15, grounds in R17.19, the numbers in section 12.4 and domain rule 11 in section 12.14; where this section and those differ, they hold.
-Of the cards' parts of R21.2, Last Stand and the shield are in R8.12 (package 67); the mark, armour loss and the acid's parts are not built: each takes its place there with its package.
+Of the cards' parts of R21.2, Last Stand and the shield are in R8.12 (package 67), and so are the mark and armour loss (package 68); the acid's parts are not built: they take their place there with their package.
 Package 73's own readings, for treemom to confirm, are in `context/open-questions/P73.md`.
 
 **Moved by package 75.** The looks and the unit card's lines of section 21.6 now live in sections 10.6 and 12.9, with the measures it left open, and the golden scenario of each tech in section 13.8; where this section and those differ, they hold.

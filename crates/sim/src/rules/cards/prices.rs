@@ -72,19 +72,19 @@ pub fn drop_paid(kind: UnitKind, level: u32) -> u32 {
 
 /// R20.16, a tech (R8.22 step 4): what the next tech for `kind` costs
 /// `player`, who has bought `bought` in this round's plan before it: the
-/// price without Field Research, "less 100 for each unused Field Research
-/// ..., the plan's techs taking them in the order bought; never below 100".
-/// The first tech a plan buys takes every unused Field Research, so a later
-/// one finds none.
+/// price without Field Research, "less 100 with an unused Field Research
+/// ...: each tech of the plan, in the order bought, takes one unused card
+/// ..., and a tech that finds none pays the whole price; never below 100".
+/// Each tech of `bought` took one, so this one finds a card when the player
+/// holds more unused ones than that.
 pub fn next_tech_price(player: &PlayerState, bought: &[OwnedTech], kind: UnitKind) -> u32 {
     let price = price_before_field_research(player, bought, kind);
-    if !bought.is_empty() {
-        return price.max(LEAST_TECH_PRICE);
-    }
-    let unused = unused_field_research(player);
-    price
-        .saturating_sub(FIELD_RESEARCH_LESS.saturating_mul(unused))
-        .max(LEAST_TECH_PRICE)
+    let less = if bought.len() < unused_field_research(player) {
+        FIELD_RESEARCH_LESS
+    } else {
+        0
+    };
+    price.saturating_sub(less).max(LEAST_TECH_PRICE)
 }
 
 /// R20.18, Prototype: [`next_tech_price`] with "an unused Field Research not
@@ -116,23 +116,24 @@ fn price_before_field_research(player: &PlayerState, bought: &[OwnedTech], kind:
 
 /// R20.16: how many Field Research cards `player` holds that no tech
 /// purchase has used up.
-fn unused_field_research(player: &PlayerState) -> u32 {
-    let unused = player
+fn unused_field_research(player: &PlayerState) -> usize {
+    player
         .cards
         .iter()
         .filter(|held| held.card == Card::FieldResearch && !held.used)
-        .count();
-    u32::try_from(unused).unwrap_or(u32::MAX)
+        .count()
 }
 
-/// R20.16: a plan of `player` bought a tech: each unused Field Research "is
-/// used up by the purchase (its `used` becomes yes)".
-pub(in crate::rules) fn use_up_field_research(player: &mut PlayerState) {
-    for held in &mut player.cards {
-        if held.card == Card::FieldResearch {
-            held.used = true;
-        }
-    }
+/// R20.16: a plan of `player` bought `techs` techs: each "takes one unused
+/// card, the one taken first", which "that purchase uses up (its `used`
+/// becomes yes)"; the cards beyond that number stay unused.
+pub(in crate::rules) fn use_up_field_research(player: &mut PlayerState, techs: usize) {
+    player
+        .cards
+        .iter_mut()
+        .filter(|held| held.card == Card::FieldResearch && !held.used)
+        .take(techs)
+        .for_each(|held| held.used = true);
 }
 
 /// R20.16, a tech (R8.22 step 4): the summed price for `player` of buying

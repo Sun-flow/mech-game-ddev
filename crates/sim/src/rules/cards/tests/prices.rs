@@ -93,16 +93,17 @@ fn ac123_a_techs_price_with_each_card_that_changes_it() {
     let grant = since_3(Card::ResearchGrant);
     assert_eq!(price(&[grant], &two), 525);
     assert_eq!(price(&[grant], &[]), 125);
-    // Field Research: 100 less for each unused one.
+    // Field Research: 100 less with an unused one, and one tech takes one
+    // card.
     let research = since_3(Card::FieldResearch);
     let used = HeldCard {
         used: true,
         ..research
     };
     assert_eq!(price(&[research], &two), 500);
-    assert_eq!(price(&[research, research], &two), 400);
+    assert_eq!(price(&[research, research], &two), 500);
     assert_eq!(price(&[research, used], &two), 500);
-    // "never below 100": 200 - 75 - 100 = 25, and 200 - 2 x 100 = 0.
+    // "never below 100": 200 - 75 - 100 = 25.
     assert_eq!(price(&[grant, research], &[]), 100);
     assert_eq!(price(&[research, research], &[]), 100);
     // All of them: 200 + 100 x 2 - 75 - 100 = 225.
@@ -113,11 +114,11 @@ fn ac123_a_techs_price_with_each_card_that_changes_it() {
 }
 
 #[test]
-fn r20_16_the_first_tech_of_a_plan_takes_every_unused_field_research() {
+fn r20_16_each_tech_of_a_plan_takes_one_unused_field_research() {
     let research = since_3(Card::FieldResearch);
     let player = holding(&[research, research], &[striker(Tech::RangeBoost)]);
-    // The Strikers' second tech, 400, takes both: 200. The third is 600
-    // whole, and the Rangers' first 200.
+    // The Strikers' second tech, 400, takes one: 300. The third, 600,
+    // takes the other: 500. The Rangers' first finds none: 200.
     let bought = [
         striker(Tech::ArmourBoost),
         striker(Tech::HighCaliber),
@@ -126,12 +127,55 @@ fn r20_16_the_first_tech_of_a_plan_takes_every_unused_field_research() {
             tech: Tech::RangeBoost,
         },
     ];
-    assert_eq!(techs_price(&player, &bought[..1]), Some(200));
+    assert_eq!(techs_price(&player, &bought[..1]), Some(300));
     assert_eq!(techs_price(&player, &bought[..2]), Some(800));
     assert_eq!(techs_price(&player, &bought), Some(1_000));
-    // In the other order the Rangers' tech takes them, down to 100.
+    // In the other order the Rangers' tech takes the first, down to 100,
+    // and the Strikers' the second.
     let ranger_first = [bought[2], bought[0]];
-    assert_eq!(techs_price(&player, &ranger_first), Some(100 + 400));
+    assert_eq!(techs_price(&player, &ranger_first), Some(100 + 300));
+}
+
+#[test]
+fn r20_16_a_field_research_no_tech_took_waits_for_a_later_round() {
+    // Two unused cards and a plan of one tech: 200 - 100, and only the
+    // card taken first is used up.
+    let mut state = duel_with_packs(3, 1_000);
+    state.players[0].cards = vec![
+        HeldCard {
+            round: 2,
+            ..since_3(Card::FieldResearch)
+        },
+        since_3(Card::FieldResearch),
+    ];
+    let one_tech = RoundPlan {
+        techs: vec![planned_tech(UnitKind::Striker, Tech::RangeBoost)],
+        ..RoundPlan::default()
+    };
+    assert_eq!(apply_plan(&mut state, Slot(0), &one_tech), Ok(900));
+    let used = |state: &MatchState| -> Vec<bool> {
+        state.players[0]
+            .cards
+            .iter()
+            .map(|held| held.used)
+            .collect()
+    };
+    assert_eq!(used(&state), [true, false]);
+    // The next round's tech, 400, takes the second; the one after pays
+    // the whole 600.
+    state.round = 4;
+    let two_techs = RoundPlan {
+        techs: vec![
+            planned_tech(UnitKind::Striker, Tech::ArmourBoost),
+            planned_tech(UnitKind::Striker, Tech::HighCaliber),
+        ],
+        ..RoundPlan::default()
+    };
+    assert_eq!(
+        apply_plan(&mut state, Slot(0), &two_techs),
+        Ok(900 - 300 - 600)
+    );
+    assert_eq!(used(&state), [true, true]);
 }
 
 #[test]
