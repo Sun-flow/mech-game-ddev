@@ -4571,7 +4571,7 @@ What leaves the machine with an upload is R18.19, in section 7.11.
 
 - **R18.25 Opening the issue page (Q432, P60.2; A240).** The address is handed to the crate `webbrowser`, never to `explorer`, which opens a folder window for an address that holds a query.
   On Windows the crate starts the program Windows names as the default browser, with the address as its argument.
-  On Linux it tries the browsers of the variable `BROWSER`, then the desktop's own setting, then the opener of the desktop in use, then `x-www-browser`, and takes the first that starts.
+  On Linux it tries the browsers of the variable `BROWSER`, then the desktop's own setting, then the opener of the desktop in use, then `x-www-browser`, and takes the first that starts; when none does, `game` starts `xdg-open` with the address, which the crate does not try.
   Its feature `hardened` makes it refuse any address that is not `http` or `https`.
   It is called on a thread of its own, because a text browser named in `BROWSER` holds its caller until it is closed: an answer that has not come after 2 seconds counts as started.
   The address is at most 2,000 characters.
