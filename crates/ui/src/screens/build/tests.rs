@@ -4,7 +4,7 @@
 //! `session::DraftPlan`, so the next frame's view shows its result, as the
 //! session does (section 5.4, "Commands").
 
-use camera::{Camera, Scene, WorldPoint, WorldRect};
+use camera::{Camera, Scene, ViewRect, WorldPoint, WorldRect};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -39,8 +39,11 @@ use crate::frame::{DragPreview, UiInput, UiOutput};
 #[path = "tests_coach.rs"]
 mod coach;
 
+mod beacon;
+mod held;
 /// Package 57's tests: the pack's label (section 10.5; A196).
 mod label;
+mod refund_and_sell;
 mod sell_tests;
 // Package 54's tests, of the screen after Lock in and of the timer alert,
 // are in a file of their own beside this one (section 18.13). The module is
@@ -48,6 +51,9 @@ mod sell_tests;
 // are.
 #[path = "tests_locked.rs"]
 mod locked;
+// Package 71's tests of the offer of reinforcement cards (section 20.10).
+#[path = "tests_offer.rs"]
+mod offer;
 // The tests of the right click and the middle click on the field (section
 // 10.5, "Controls" and "Grabbing"), in a file of their own beside this
 // one, a child of this module.
@@ -110,6 +116,10 @@ fn match_state() -> MatchState {
         }],
         next_unit_counter: 7,
         cards: Vec::new(),
+        bulk_count: 0,
+        beacon: None,
+        spent: sim::GoldSpent::default(),
+        gold_from_cards: 0,
     };
     let halcyon = PlayerState {
         slot: Slot(1),
@@ -127,6 +137,10 @@ fn match_state() -> MatchState {
         }],
         next_unit_counter: 9,
         cards: Vec::new(),
+        bulk_count: 0,
+        beacon: None,
+        spent: sim::GoldSpent::default(),
+        gold_from_cards: 0,
     };
     MatchState {
         layout: LayoutId::Duel,
@@ -184,7 +198,11 @@ fn match_view<'a>(
                 timer_left_ms: Some(41_000),
                 stage,
                 plan,
+                skip_clicked: false,
+                own_sold: 0,
                 can_undo,
+                sells_left: 1,
+                moves_left: 0,
             }),
             escape: EscapeOptions {
                 surrender: Ok(()),
@@ -347,6 +365,14 @@ impl Driver {
         let plan = self.draft.plan().clone();
         let mut view = match_view(&self.match_state, &plan, self.stage, self.draft.can_undo());
         set_timer(&mut view, self.timer_left_ms);
+        if let Place::Match(in_match) = &mut view.place
+            && let PhaseView::Build(phase) = &mut in_match.phase
+        {
+            phase.skip_clicked = self.draft.shown().skip_clicked;
+            phase.own_sold = self.draft.shown().own_sold;
+            phase.sells_left = self.draft.sells_left(&self.match_state);
+            phase.moves_left = self.draft.moves_left(&self.match_state);
+        }
         let actions = std::mem::take(&mut self.actions);
         let input = UiInput {
             view: &view,
@@ -458,6 +484,17 @@ fn selection(harness: &Harness<'_, Driver>) -> Vec<PackId> {
     harness.state().out.world.selection.clone()
 }
 
+/// What covers the arena view but the Sell button in its lower left corner,
+/// which always shows (section 20.10).
+fn box_covers(harness: &Harness<'_, Driver>) -> Vec<ViewRect> {
+    let mut covers = harness.state().out.arena_covers.clone();
+    let sell = covers.pop().expect("the Sell button's");
+    let view = harness.state().out.arena_view;
+    assert_eq!(sell.x, view.x + 10.0);
+    assert_eq!(sell.y + sell.height, view.y + view.height - 10.0);
+    covers
+}
+
 /// Where a ground point is on the screen, in points (100%: one point is
 /// one logical pixel).
 fn on_screen(harness: &Harness<'_, Driver>, x: f32, y: f32) -> Pos2 {
@@ -560,7 +597,7 @@ const FIRST_NEW: PackId = PackId(7);
 fn section_10_5_the_hint_line_with_the_default_keys() {
     assert_eq!(
         hint_line(&Bindings::defaults()),
-        "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom"
+        "Click twice or drag: move · R: rotate · Z: refund · X: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom"
     );
 }
 
@@ -572,11 +609,11 @@ fn section_10_5_the_hint_line_with_the_default_keys() {
 fn section_10_5_the_hint_line_follows_the_bindings() {
     let mut bindings = Bindings::defaults();
     bindings.slots[Action::BuildRotate as usize] = [Some(chord("KeyT")), None];
-    bindings.slots[Action::BuildSell as usize] = [None, Some(chord("Backspace"))];
+    bindings.slots[Action::BuildRefund as usize] = [None, Some(chord("Backspace"))];
     bindings.slots[Action::BuildToggleGrid as usize] = [None, None];
     assert_eq!(
         hint_line(&bindings),
-        "Click twice or drag: move · T: rotate · Backspace: sell · unbound: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom"
+        "Click twice or drag: move · T: rotate · Backspace: refund · X: sell · unbound: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom"
     );
     bindings.slots[Action::BuildRotate as usize] = [None, None];
     assert!(
@@ -608,6 +645,7 @@ fn section_10_5_the_screens_texts() {
         "Undo",
         "Grid",
         "Rotate",
+        "Refund",
         "Sell",
         "Lock in",
         "unbound",
@@ -740,12 +778,13 @@ fn section_10_5_the_screens_texts() {
     }
     // The names of packs and kinds are the base's part of the table, which
     // every screen shares; the screen's own part holds the rest.
-    // 85 texts that stand alone, what each of the twelve stats means and
+    // 93 texts that stand alone, what each of the twelve stats means and
     // "Attacks per second" (R18.9), the level of a pack from level 6 whose
     // name does not show new and the label with its round gone (A196), the
-    // two lines that offer a sale (A195), three numerals, a name and an
+    // two lines that offer a sale (A195), the two reasons for no sell and
+    // no move left (R20.23, R20.24), eleven of the beacon (20.10), three numerals, a name and an
     // effect per tech, 13 effects of a later level and 32 pairs of letters.
-    assert_eq!(TEXT.len(), 85 + 3 + 2 * 47 + 13 + 32);
+    assert_eq!(TEXT.len(), 104 + 20 + 3 + 2 * 47 + 13 + 32);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -872,11 +911,11 @@ fn section_10_5_the_info_box_floats_in_the_lower_right_corner() {
     let undo = harness.get_by_label("Undo").rect();
     assert!(undo.left() < full.left() + SHOP_POINTS, "{undo:?}");
     assert!(harness.query_by_label("Last round").is_none());
-    assert!(harness.state().out.arena_covers.is_empty());
+    assert!(box_covers(&harness).is_empty());
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     assert_eq!(harness.state().out.arena_view, view);
-    let covers = harness.state().out.arena_covers.clone();
+    let covers = box_covers(&harness);
     assert_eq!(covers.len(), 1);
     let placed = covers[0];
     assert_eq!(placed.width, 300.0);
@@ -895,7 +934,7 @@ fn section_10_5_the_info_box_floats_in_the_lower_right_corner() {
     key(&mut harness, Modifiers::NONE, Key::Escape);
     assert!(selection(&harness).is_empty());
     assert_eq!(harness.state().out.arena_view, view);
-    assert!(harness.state().out.arena_covers.is_empty());
+    assert!(box_covers(&harness).is_empty());
     // With the box gone the same click is the field's: it takes focus.
     assert_ne!(focused_label(&harness).as_deref(), Some("Field"));
     click_at(&mut harness, on_box, PointerButton::Primary, false);
@@ -936,13 +975,14 @@ fn section_10_5_the_info_box_is_as_high_as_its_contents() {
     assert_eq!(strikers.bottom(), 990.0);
     assert_eq!(strikers.width(), 300.0);
     // The opponent's Artillery: two more stats (minimum range, splash), so
-    // one more row of them, and one tile where the Strikers have six.
+    // one more row of them, and one tile where the Strikers have six; no
+    // Sell, which only an own pack has.
     let artillery = placed(vec![id(1, 1)]).expect("a box");
-    assert_eq!(artillery.height(), strikers.height() + 20.0);
+    assert_eq!(artillery.height(), strikers.height() + 20.0 - 28.0);
     assert_eq!(artillery.bottom(), 990.0);
     // The opponent's Scouts own no tech: no "Techs", no tiles.
     let scouts = placed(vec![id(1, 3)]).expect("a box");
-    assert!(scouts.height() < strikers.height() - 34.0);
+    assert!(scouts.height() < strikers.height() - 34.0 - 28.0);
 }
 
 /// R11.1 and section 10.5, "Focus and the field": the field is one stop
@@ -956,7 +996,10 @@ fn section_10_5_the_tab_order_is_shop_field_toolbar() {
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     let stops = tab_cycle(&mut harness).expect("a full cycle");
     let labels: Vec<_> = stops.iter().map(|stop| stop.label.as_str()).collect();
-    assert_eq!(labels, ["Field", "Grid", "Lock in", "Units", "Chaff"]);
+    assert_eq!(
+        labels,
+        ["Field", "Sell 1 / 1", "Grid", "Lock in", "Units", "Chaff"]
+    );
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     key(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Chaff"));
@@ -980,15 +1023,18 @@ fn section_10_5_the_info_box_is_one_stop_after_the_field() {
         ["Grid", "Lock in", "Units", "Chaff"]
     );
     key(&mut harness, Modifiers::NONE, Key::Tab);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Sell 1 / 1"));
+    key(&mut harness, Modifiers::NONE, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Level up · 200"));
     let mut walked = Vec::new();
-    for _ in 0..7 {
+    for _ in 0..8 {
         key(&mut harness, Modifiers::NONE, Key::ArrowRight);
         walked.push(focused_label(&harness).expect("a tile"));
     }
     assert_eq!(
         walked,
         [
+            "Sell · 200",
             "Range II",
             "Armour I",
             "Hardened Frame I",
@@ -1137,7 +1183,7 @@ fn section_10_5_the_toolbar_tooltips_name_the_keys() {
     assert_eq!(tip(&texts::UNDO, Action::BuildUndo), "Undo (Ctrl+Z)");
     assert_eq!(tip(&texts::GRID, Action::BuildToggleGrid), "Grid (G)");
     assert_eq!(tip(&texts::ROTATE, Action::BuildRotate), "Rotate (R)");
-    assert_eq!(tip(&texts::SELL, Action::BuildSell), "Sell (Z)");
+    assert_eq!(tip(&texts::REFUND, Action::BuildRefund), "Refund (Z)");
     assert_eq!(
         tip(&texts::LOCK_IN, Action::BuildLockIn),
         "Lock in (Ctrl+Enter)"
@@ -1669,7 +1715,7 @@ fn q133_every_edit_asked_in_one_frame_is_sent_in_order() {
             Action::BuildRotate,
             Action::BuildRotate,
             Action::BuildRotate,
-            Action::BuildSell,
+            Action::BuildRefund,
         ],
     );
     let rotate = DraftEdit::Rotate {
@@ -1681,7 +1727,7 @@ fn q133_every_edit_asked_in_one_frame_is_sent_in_order() {
             rotate.clone(),
             rotate.clone(),
             rotate,
-            DraftEdit::Sell {
+            DraftEdit::Refund {
                 packs: vec![FIRST_NEW]
             }
         ]
@@ -1689,7 +1735,7 @@ fn q133_every_edit_asked_in_one_frame_is_sent_in_order() {
     assert!(harness.state().draft.plan().packs.is_empty());
 }
 
-/// Section 10.5: `build.rotate` and `build.sell` act on each selected own
+/// Section 10.5: `build.rotate` and `build.refund` act on each selected own
 /// pack of this round, and `build.undo` reverts the last step.
 #[test]
 fn section_10_5_rotate_sell_and_undo_by_key() {
@@ -1708,10 +1754,10 @@ fn section_10_5_rotate_sell_and_undo_by_key() {
     act(&mut harness, &[Action::BuildUndo]);
     assert_eq!(edits(&harness).last(), Some(&DraftEdit::Undo));
     assert!(!harness.state().draft.plan().packs[0].rotated);
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert_eq!(
         edits(&harness).last(),
-        Some(&DraftEdit::Sell {
+        Some(&DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         })
     );
@@ -1730,14 +1776,14 @@ fn r8_27_earlier_packs_are_locked() {
     act(&mut harness, &[Action::BuildNextPack]);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     assert!(harness.query_by_label("Last round").is_some());
-    for name in ["Rotate", "Sell"] {
+    for name in ["Rotate", "Refund"] {
         assert!(
             harness.get_by_label(name).accesskit_node().is_disabled(),
             "{name}"
         );
     }
     act(&mut harness, &[Action::BuildRotate]);
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     act(&mut harness, &[Action::BuildUndo]);
     assert!(edits(&harness).is_empty());
     let from = on_screen(&harness, 300.0, 600.0);
@@ -1767,10 +1813,10 @@ fn q151_selling_the_last_pack_of_a_kind_keeps_its_tech() {
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
     assert!(!harness.get_by_label("Sell").accesskit_node().is_disabled());
     let before = harness.state().draft.plan().clone();
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     assert_eq!(
         edits(&harness),
-        vec![DraftEdit::Sell {
+        vec![DraftEdit::Refund {
             packs: vec![FIRST_NEW]
         }]
     );
@@ -1798,7 +1844,14 @@ fn section_10_5_locked_in_no_control_edits() {
     assert_eq!(harness.state().commands, vec![Command::LockIn]);
     harness.run_ok();
     assert!(harness.query_by_label("Lock in").is_none());
-    for name in ["Undo", "Rotate", "Sell", "Locked in", "Chaff"] {
+    for name in [
+        "Undo",
+        "Rotate",
+        "Refund",
+        "Sell 1 / 1",
+        "Locked in",
+        "Chaff",
+    ] {
         assert!(
             harness.get_by_label(name).accesskit_node().is_disabled(),
             "{name}"
@@ -1812,7 +1865,13 @@ fn section_10_5_locked_in_no_control_edits() {
     assert!(harness.query_by_label("Techs").is_some());
     // Range, owned once, still has a level to buy (R8.1), and its tile
     // cannot be used, as every tile that could buy a level.
-    for tile in ["Range II", "Armour I", "Armour Pierce", "Level up · 200"] {
+    for tile in [
+        "Range II",
+        "Armour I",
+        "Armour Pierce",
+        "Level up · 200",
+        "Sell · 200",
+    ] {
         assert!(
             harness.get_by_label(tile).accesskit_node().is_disabled(),
             "{tile}"
@@ -1829,7 +1888,8 @@ fn section_10_5_locked_in_no_control_edits() {
         &mut harness,
         &[
             Action::BuildRotate,
-            Action::BuildSell,
+            Action::BuildRefund,
+            Action::BuildSellPack,
             Action::BuildUndo,
             Action::BuildLockIn,
         ],
@@ -2272,8 +2332,9 @@ fn section_10_5_a_tile_opens_its_card_to_the_left_of_the_box() {
     harness.run_ok();
     harness.step();
     assert!(!card_shown(&harness));
-    key(&mut harness, Modifiers::NONE, Key::Tab);
-    key(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    for next in [Key::Tab, Key::Tab, Key::ArrowRight, Key::ArrowRight] {
+        key(&mut harness, Modifiers::NONE, next);
+    }
     assert_eq!(focused_label(&harness).as_deref(), Some("Range II"));
     harness.run_ok();
     assert!(card_shown(&harness));
@@ -3163,7 +3224,7 @@ fn a123_edits_while_grabbed() {
         }]
     );
     assert!(grabbed(&harness).is_some());
-    act(&mut harness, &[Action::BuildSell]);
+    act(&mut harness, &[Action::BuildRefund]);
     harness.run_ok();
     assert!(grabbed(&harness).is_none());
 
@@ -3182,9 +3243,9 @@ fn a123_edits_while_grabbed() {
 #[test]
 fn a123_the_info_box_covers_the_arena_for_the_wheel() {
     let mut harness = started(|_| {});
-    assert!(harness.state().out.arena_covers.is_empty());
+    assert!(box_covers(&harness).is_empty());
     act(&mut harness, &[Action::BuildNextPack]);
-    let covers = harness.state().out.arena_covers.clone();
+    let covers = box_covers(&harness);
     let view = harness.state().out.arena_view;
     assert_eq!(covers.len(), 1);
     let placed = covers[0];
@@ -3285,7 +3346,11 @@ fn larger_build(plan: &sim::RoundPlan) -> PhaseView<'_> {
         timer_left_ms: Some(41_000),
         stage: BuildStage::Planning,
         plan,
+        skip_clicked: false,
+        own_sold: 0,
         can_undo: false,
+        sells_left: 1,
+        moves_left: 0,
     })
 }
 

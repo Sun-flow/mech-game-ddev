@@ -8,14 +8,21 @@ use super::{
 use super::{has_offer, pool};
 use crate::data::{
     Asks, Card, CardCategory, CardCost, LayoutId, Tech, UnitKind, WallLayoutId, card_row, cards,
+    layout,
 };
-use crate::num::{Rng, Slot, UnitId, Vec2};
+use crate::num::{Fx, Rng, Slot, UnitId, Vec2};
 use crate::rules::match_state::test_support::{placed_pack, plan, planned_pack};
 use crate::rules::{
-    MatchRules, MatchState, PlanError, PlanFault, PlannedBeacon, PlannedMove, RoundPlan,
-    apply_plan, begin_round, new_match, new_match_with, validate_plan,
+    BeaconFault, LevelFault, MatchRules, MatchState, MoveFault, OwnedTech, PlanError, PlanFault,
+    PlannedBeacon, PlannedDrop, PlannedMove, RoundPlan, SellFault, apply_plan, begin_round,
+    check_placement_for, drops_given, new_match, new_match_with, player_for_plan, validate_plan,
 };
 use crate::testing::point;
+
+mod drops;
+mod gold;
+mod prices;
+mod veterancy;
 
 /// A duel in `round` in which both players hold `gold` and no offer is
 /// dealt yet.
@@ -38,6 +45,65 @@ fn duel_with_packs(round: u32, gold: u32) -> MatchState {
     ];
     state.players[0].next_unit_counter = 22;
     state
+}
+
+/// [`duel_with_packs`] in which both players could take every card, gold
+/// aside (R20.18): each has a Strikers and a Chaff pack of round 1, for
+/// Drill and Battlefield Promotion, and Range at level 1 for Strikers, for
+/// Mastery.
+fn ready_duel(round: u32, gold: u32) -> MatchState {
+    let mut state = duel_with_packs(round, gold);
+    state.players[1].packs = vec![
+        placed_pack(UnitKind::Striker, 1, 1, point(1_000, 480), 1),
+        placed_pack(UnitKind::Chaff, 1, 4, point(1_200, 100), 1),
+    ];
+    state.players[1].next_unit_counter = 22;
+    for player in &mut state.players {
+        player.techs = vec![OwnedTech {
+            kind: UnitKind::Striker,
+            tech: Tech::RangeBoost,
+        }];
+    }
+    state
+}
+
+/// `plan` with an entry for every drop the cards of the player in `slot`
+/// give for it (R20.14, R20.17), each placed at the first free spot of a
+/// 40-unit grid over the deploy zone, with the next free unit IDs.
+fn with_drops(state: &MatchState, slot: u8, plan: RoundPlan) -> RoundPlan {
+    let slot = Slot(slot);
+    let player = player_for_plan(state, slot, &plan).expect("step 0 accepts the plan");
+    let zone = layout(state.layout)
+        .seat(slot)
+        .expect("a seat of the layout")
+        .deploy_zone;
+    let size_of = |kind: UnitKind| crate::data::pack(kind).size;
+    let mut counter = plan
+        .packs
+        .iter()
+        .map(|pack| pack.first_unit_id.counter() + size_of(pack.kind().expect("a kind")))
+        .fold(player.next_unit_counter, u32::max);
+    let mut others = plan.packs.clone();
+    let mut filled = plan;
+    for given in drops_given(state, &player, &filled.packs) {
+        let centre = (0..1_000)
+            .map(|step| Vec2 {
+                x: zone.min.x + Fx::from_int(80 + 40 * (step % 12)),
+                y: zone.min.y + Fx::from_int(40 + 40 * (step / 12)),
+            })
+            .find(|&centre| {
+                check_placement_for(state, &player, &others, given.kind, centre, false).is_ok()
+            })
+            .expect("a free spot");
+        let pack = planned_pack(given.kind, slot.0, counter, centre);
+        counter += size_of(given.kind);
+        others.push(pack);
+        filled.drops.push(PlannedDrop {
+            pack,
+            level: given.level,
+        });
+    }
+    filled
 }
 
 fn offered(card: Card) -> OfferedCard {
@@ -132,11 +198,12 @@ fn r20_1_with_the_setting_off_no_round_has_an_offer() {
 #[test]
 fn ac121_a_card_is_in_no_pool_before_its_first_round() {
     for round in 1..=9 {
-        let state = duel_with_packs(round, 0);
+        let state = ready_duel(round, 0);
         let pool = pool(&state);
         for row in cards() {
-            // Every kind is unbanned and player 0 has a tier 1 and a tier 2
-            // pack, so only the first round and the open kinds decide.
+            // Every kind is unbanned, and both players have a tier 1 and a
+            // tier 2 pack and a tech with levels, so only the first round
+            // and the open kinds decide.
             if row.first_round > round {
                 assert!(
                     !pool.contains(&row.card),
@@ -171,15 +238,17 @@ fn ac121_a_card_is_in_no_pool_before_its_first_round() {
 
 #[test]
 fn r20_3_the_pool_of_round_2_with_no_packs_placed_holds_no_template() {
-    // No kind is open to a template while nobody has placed a pack.
+    // No kind is open to a template while nobody has placed a pack, and
+    // there is no pack to drill (R20.18).
     let pool = pool(&duel(2, 0));
     let expected: Vec<Card> = cards()
         .iter()
         .filter(|row| row.first_round <= 2 && !row.is_template())
         .map(|row| row.card)
+        .filter(|&card| card != Card::Drill)
         .collect();
     assert_eq!(pool, expected);
-    assert_eq!(pool.len(), 15);
+    assert_eq!(pool.len(), 14);
 }
 
 #[test]
@@ -412,16 +481,17 @@ fn r20_4_four_cards_are_picked_from_the_pool_in_table_order_and_leave_it() {
 
 #[test]
 fn r20_4_the_first_card_is_the_one_at_the_first_value_modulo_the_pools_length() {
-    // Round 2, no packs: the pool is the 15 cards of first round 2 that are
-    // no template, and the first card is at `next value % 15`.
+    // Round 2, no packs: the pool is the 14 cards of first round 2 that are
+    // no template and need no pack, and the first card is at `next value %
+    // 14`.
     let state = duel(2, 0);
     let pool = pool(&state);
     for seed in 0..50u64 {
-        let first = Rng::from_seed(seed).next_u64() % 15;
+        let first = Rng::from_seed(seed).next_u64() % 14;
         let offer = draw_offer(&state, seed, no_wild);
         assert_eq!(
             offer.cards[0],
-            offered(pool[usize::try_from(first).expect("below 15")]),
+            offered(pool[usize::try_from(first).expect("below 14")]),
             "seed {seed}"
         );
     }
@@ -448,7 +518,7 @@ fn r20_5_a_templates_kind_is_drawn_straight_after_the_card() {
 
 #[test]
 fn ac121_over_1000_seeds_every_card_of_the_pool_is_drawn() {
-    let state = duel_with_packs(7, 0);
+    let state = ready_duel(7, 0);
     let pool = pool(&state);
     // Every non-template card, and the templates open to Strikers or Chaff.
     assert!(pool.len() > 60, "{}", pool.len());
@@ -470,13 +540,13 @@ fn ac121_over_1000_seeds_every_card_of_the_pool_is_drawn() {
 }
 
 #[test]
-fn r20_3_the_smallest_pool_is_the_four_repeatable_cards_that_name_no_kind() {
+fn r20_3_the_smallest_pool_is_the_repeatable_cards_that_name_no_kind() {
     // Round 2, with every card that is not repeatable held by a player
     // since round 1 and every kind banned: the pool keeps Rapid
     // Deployment, Redeploy, Field Research and Drill, which are
-    // repeatable and name no kind. No match state has a smaller pool
-    // until a later package gives one of the four a need of its own
-    // (section 8.9, "An empty pool").
+    // repeatable and name no kind (section 8.9, "An empty pool"). Without
+    // a pack of an earlier round Drill is out too (R20.18), and the three
+    // left are offered whole.
     let mut state = duel(2, 0);
     state.players[1].cards = cards()
         .iter()
@@ -492,11 +562,13 @@ fn r20_3_the_smallest_pool_is_the_four_repeatable_cards_that_name_no_kind() {
             Card::SkirmishDrop,
             Card::RapidDeployment,
             Card::Redeploy,
-            Card::FieldResearch,
-            Card::Drill
+            Card::FieldResearch
         ]
     );
     state.banned = UnitKind::ALL.to_vec();
+    for (player, theirs) in state.players.iter_mut().zip(ready_duel(2, 0).players) {
+        player.packs = theirs.packs;
+    }
     let four = [
         Card::RapidDeployment,
         Card::Redeploy,
@@ -527,12 +599,15 @@ fn r20_3_the_smallest_pool_is_the_four_repeatable_cards_that_name_no_kind() {
         drawn.sort_unstable();
         assert_eq!(drawn, four, "all four, in the order drawn");
     }
+    state.players[1].packs.clear();
+    assert_eq!(pool(&state), four[..3], "player 1 has no pack to drill");
+    assert_eq!(draw_offer(&state, 0, no_wild).cards.len(), 3);
 }
 
 #[test]
 fn r20_4_a_pool_of_fewer_than_four_cards_is_offered_whole() {
-    // No match state has such a pool yet (the test above), so the draw is
-    // handed one: three cards, a template among them.
+    // The draw is handed a pool with a template among its three cards,
+    // which no match state has (the test above).
     let state = duel_with_packs(2, 0);
     let three = vec![Card::ReconDrop, Card::Reinforced, Card::ForcedMarch];
     let mut orders = Vec::new();
@@ -635,7 +710,8 @@ fn r20_4_every_player_is_offered_the_same_four_a_position_names_one_card_for_all
         // round (R20.7), each from the one offer.
         let mut taken = state.clone();
         for slot in 0..4u8 {
-            apply_plan(&mut taken, Slot(slot), &taking(position)).expect("a valid plan");
+            let plan = with_drops(&taken, slot, taking(position));
+            apply_plan(&mut taken, Slot(slot), &plan).expect("a valid plan");
         }
         for player in &taken.players {
             let held: Vec<Card> = player.cards.iter().map(|held| held.card).collect();
@@ -921,7 +997,12 @@ fn r20_10_step_0a_the_choices_hold_what_the_cards_row_asks_for_and_none_otherwis
             card_pack: UnitId(pack),
             ..RoundPlan::default()
         };
-        validate_plan(&state, Slot(0), &plan).is_ok()
+        if player_for_plan(&state, Slot(0), &plan).is_err() {
+            return false;
+        }
+        let plan = with_drops(&state, 0, plan);
+        assert!(validate_plan(&state, Slot(0), &plan).is_ok());
+        true
     };
     let striker = UnitKind::Striker as u8;
     let range = Tech::RangeBoost as u8;
@@ -941,9 +1022,9 @@ fn r20_10_step_0a_the_choices_hold_what_the_cards_row_asks_for_and_none_otherwis
     assert!(!check(3, striker, 255, 0));
     assert!(!check(3, 255, range, 0));
     assert!(!check(3, striker, 0, 0));
-    // Tech 47 is the last (section 12.3).
-    assert!(check(3, striker, 47, 0));
-    assert!(!check(3, striker, 48, 0));
+    // Tech 47 is the last (section 12.3): Bulk Up, the Bruiser's.
+    assert!(check(3, UnitKind::Bruiser as u8, 47, 0));
+    assert!(!check(3, UnitKind::Bruiser as u8, 48, 0));
     // A pack: one the player placed in an earlier round.
     assert!(check(4, 255, 255, 1));
     assert!(check(4, 255, 255, 4));
@@ -967,6 +1048,7 @@ fn r20_7_a_held_card_records_its_kind_and_its_tech() {
     }
     let held_after = |plan: RoundPlan, slot: u8| {
         let mut state = state.clone();
+        let plan = with_drops(&state, slot, plan);
         apply_plan(&mut state, Slot(slot), &plan).expect("the card can be taken");
         state.players[usize::from(slot)].cards[0]
     };
@@ -1055,7 +1137,7 @@ fn r20_18_veteran_costs_three_quarters_of_the_packs_cost_for_each_pack_of_the_ki
 
 #[test]
 fn r20_3_gold_aside_every_card_of_an_offer_can_be_taken_until_a_player_holds_it() {
-    let state = duel_with_packs(9, 0);
+    let state = ready_duel(9, 0);
     for row in cards() {
         let offered = OfferedCard {
             card: row.card,
@@ -1086,8 +1168,9 @@ fn r20_3_gold_aside_every_card_of_an_offer_can_be_taken_until_a_player_holds_it(
             kind: row.is_template().then_some(UnitKind::Striker),
         };
         let mut taken = with_offer(duel_with_packs(9, 1_000), &[offered]);
+        let plan = with_drops(&taken, 0, taking(1));
         assert!(
-            apply_plan(&mut taken, Slot(0), &taking(1)).is_ok(),
+            apply_plan(&mut taken, Slot(0), &plan).is_ok(),
             "{}",
             row.identifier
         );
@@ -1096,100 +1179,56 @@ fn r20_3_gold_aside_every_card_of_an_offer_can_be_taken_until_a_player_holds_it(
 }
 
 // ---------------------------------------------------------------------
-// R8.22: the lists of R20.8 until their packages build them
+// R8.22: the lists of R20.8
 // ---------------------------------------------------------------------
 
+/// The deployment lists are tested in `deployment/tests.rs` and the drops in
+/// `tests/drops.rs`; here is the order in which they are checked: "the first
+/// failure of R8.22": the card, the sells, the moves, the pack
+/// count, the drops, the levels, the beacon, the gold.
 #[test]
-fn r8_22_a_plan_that_fills_drops_moves_sells_or_beacon_is_rejected_with_its_reason() {
-    let pack = planned_pack(UnitKind::Sniper, 0, 22, point(300, 300));
-    let moved = PlannedMove {
-        first_unit_id: UnitId(1),
-        centre: point(400, 500),
-        rotated: false,
+fn r8_22_the_lists_of_the_cards_are_checked_in_the_rules_order() {
+    let state = with_offer(duel_with_packs(3, 100), &[offered(Card::Redeploy)]);
+    let pack = planned_pack(UnitKind::Striker, 0, 22, point(300, 300));
+    let mut all = RoundPlan {
+        card: 2,
+        packs: vec![pack; 4],
+        levels: vec![UnitId(99)],
+        drops: vec![PlannedDrop { pack, level: 1 }],
+        moves: vec![PlannedMove {
+            first_unit_id: UnitId(99),
+            centre: point(400, 500),
+            rotated: false,
+        }],
+        sells: vec![UnitId(99)],
+        beacon: vec![PlannedBeacon {
+            centre: point(400, 480),
+            bend: point(600, 480),
+            end: point(800, 300),
+        }],
+        ..RoundPlan::default()
     };
-    let beacon = PlannedBeacon {
-        centre: point(400, 480),
-        bend: point(600, 480),
-        end: point(800, 300),
+    let fault = |plan: &RoundPlan| {
+        validate_plan(&state, Slot(0), plan)
+            .expect_err("a plan at fault")
+            .fault
     };
-    type Entries = (crate::rules::PlannedPack, PlannedMove, PlannedBeacon);
-    type Fill = fn(&mut RoundPlan, &Entries);
-    let fill: [(Fill, PlanFault); 4] = [
-        (|plan, entries| plan.drops.push(entries.0), PlanFault::Drop),
-        (|plan, entries| plan.moves.push(entries.1), PlanFault::Move),
-        (|plan, _| plan.sells.push(UnitId(1)), PlanFault::Sell),
-        (
-            |plan, entries| plan.beacon.push(entries.2),
-            PlanFault::Beacon,
-        ),
-    ];
-    let entries = (pack, moved, beacon);
-    // With an offer, with none, and with a card that will give such a
-    // thing once its package is built.
-    let with_card = with_offer(
-        duel_with_packs(3, 1_000),
-        &[
-            offered(Card::SwarmDrop),
-            offered(Card::Redeploy),
-            offered(Card::MobileBeacon),
-        ],
-    );
-    for state in [duel_with_packs(1, 1_000), with_card.clone()] {
-        for (change, fault) in fill {
-            let mut plan = RoundPlan::default();
-            change(&mut plan, &entries);
-            assert_eq!(validate_plan(&state, Slot(0), &plan), rejected(fault));
-        }
-    }
-    for (position, change, fault) in [
-        (1, fill[0].0, fill[0].1),
-        (2, fill[1].0, fill[1].1),
-        (3, fill[3].0, fill[3].1),
-    ] {
-        let mut plan = taking(position);
-        change(&mut plan, &entries);
-        assert_eq!(validate_plan(&with_card, Slot(0), &plan), rejected(fault));
-    }
-    // The order of R20.10: the card, the sells, the moves, the pack count,
-    // the drops, ..., the beacon, the gold.
-    let mut all = RoundPlan::default();
-    for (change, _) in fill {
-        change(&mut all, &entries);
-    }
-    assert_eq!(
-        validate_plan(&with_card, Slot(0), &all),
-        rejected(PlanFault::Sell)
-    );
+    assert_eq!(fault(&all), PlanFault::Card);
+    all.card = 0;
+    assert_eq!(fault(&all), PlanFault::Sell(SellFault::NoSuchPack));
     all.sells.clear();
-    assert_eq!(
-        validate_plan(&with_card, Slot(0), &all),
-        rejected(PlanFault::Move)
-    );
+    assert_eq!(fault(&all), PlanFault::Move(MoveFault::NoneLeft));
     all.moves.clear();
-    all.packs = vec![pack; 4];
-    assert_eq!(
-        validate_plan(&with_card, Slot(0), &all),
-        rejected(PlanFault::PackCount)
-    );
-    all.packs.clear();
-    assert_eq!(
-        validate_plan(&with_card, Slot(0), &all),
-        rejected(PlanFault::Drop)
-    );
+    assert_eq!(fault(&all), PlanFault::PackCount);
+    all.packs = vec![pack];
+    assert_eq!(fault(&all), PlanFault::Drop);
     all.drops.clear();
-    all.levels = vec![UnitId(99)];
-    assert!(matches!(
-        validate_plan(&with_card, Slot(0), &all),
-        Err(PlanError {
-            fault: PlanFault::Level(_),
-            ..
-        })
-    ));
+    assert_eq!(fault(&all), PlanFault::Level(LevelFault::NoSuchPack));
     all.levels.clear();
-    assert_eq!(
-        validate_plan(&with_card, Slot(0), &all),
-        rejected(PlanFault::Beacon)
-    );
+    assert_eq!(fault(&all), PlanFault::Beacon(BeaconFault::NoCard));
+    all.beacon.clear();
+    // 100 and the skip's 50 do not pay for Strikers at 200.
+    assert_eq!(fault(&all), PlanFault::Gold);
 }
 
 // ---------------------------------------------------------------------

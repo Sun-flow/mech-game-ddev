@@ -1,20 +1,20 @@
 //! Creating a battle (SPECS.md rules R8.14 and R8.23).
 
 use super::{
-    BattlePlayer, BattleState, LevelledStats, Unit, effective_stats, effective_stats_at_level,
+    BattleCard, BattlePlayer, BattleState, LevelledStats, Unit, player_effective_stats,
     tech_levels, techs_of_kind,
 };
-use crate::data::{UnitKind, layout, pack, wall_layout};
+use crate::data::{Card, UnitKind, layout, pack, rule_constants, wall_layout};
 use crate::field::build_fields;
-use crate::num::{PackId, Rng, Slot, UnitId, Vec2};
-use crate::rules::{MatchState, PlacedPack, PlayerState};
+use crate::num::{Fx, PackId, Rng, Slot, UnitId, Vec2, within};
+use crate::rules::{MatchState, PlacedPack, PlannedBeacon, PlayerState};
 
 /// R8.14: creates the battle state from the match state (the layout, the
 /// wall layout in use, and the slot, team, placed packs from every round so
-/// far and techs of every player who is not out) and the round seed. Every
-/// placed pack's units are created at the positions of R8.23 with the IDs of
-/// R8.22; the unit list is sorted by ID; the generator is seeded (R6.23);
-/// every team's distance field is built; `tick` is 0.
+/// far, techs and held cards of every player who is not out) and the round
+/// seed. Every placed pack's units are created at the positions of R8.23 with
+/// the IDs of R8.22; the unit list is sorted by ID; the generator is seeded
+/// (R6.23); every team's distance field is built; `tick` is 0.
 ///
 /// A player who is out has no units in the battle and is not one of its
 /// players (Q77): the battle is the one the match would give without them.
@@ -63,12 +63,12 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
     state
 }
 
-/// The header's item for one player: the effective stats (R8.1) and the tech
-/// levels of each kind, from the techs the player owns for it; and, outside
-/// the header, the stats of each kind and level above 1 that the player's
-/// packs have (R17.7).
+/// The header's item for one player: the effective stats of each kind (R8.1),
+/// from the techs the player owns for it and the cards held (R20.19), and its
+/// tech levels; and, outside the header, the stats of each kind and level
+/// above 1 that the player's packs have (R17.7). The cards held close the
+/// header's item.
 fn battle_player(player: &PlayerState) -> BattlePlayer {
-    let techs = UnitKind::ALL.map(|kind| techs_of_kind(&player.techs, kind));
     let mut levels: Vec<(UnitKind, u8)> = player
         .packs
         .iter()
@@ -80,17 +80,45 @@ fn battle_player(player: &PlayerState) -> BattlePlayer {
     BattlePlayer {
         slot: player.slot,
         team: player.team,
-        stats: UnitKind::ALL.map(|kind| effective_stats(kind, &techs[kind as usize])),
-        techs: UnitKind::ALL.map(|kind| tech_levels(&techs[kind as usize])),
+        stats: UnitKind::ALL.map(|kind| player_effective_stats(player, kind, 1)),
+        techs: UnitKind::ALL.map(|kind| tech_levels(&techs_of_kind(&player.techs, kind))),
         levelled: levels
             .into_iter()
             .map(|(kind, level)| LevelledStats {
                 kind,
                 level,
-                stats: effective_stats_at_level(kind, &techs[kind as usize], level),
+                stats: player_effective_stats(player, kind, level),
             })
             .collect(),
+        cards: player
+            .cards
+            .iter()
+            .map(|held| BattleCard {
+                card: held.card,
+                kind: held.kind,
+                tech: held.tech,
+            })
+            .collect(),
+        beacon: player.beacon,
+        salvage: 0,
     }
+}
+
+/// R8.14 with R20.25: "a unit that starts the battle within 80 of the
+/// centre of its player's beacon follows it": `route_left`, 2 for a
+/// follower and 0 for any other unit, and `route_offset`, a follower's
+/// position less that centre.
+fn route_from(beacon: Option<&PlannedBeacon>, pos: Vec2) -> (u8, Vec2) {
+    match beacon {
+        Some(beacon) if follows_beacon(beacon, pos) => (2, pos - beacon.centre),
+        _ => (0, Vec2::ZERO),
+    }
+}
+
+/// R20.25: whether a unit that starts the battle at `pos` follows its
+/// player's `beacon`: it starts within the radius of the beacon's centre.
+pub fn follows_beacon(beacon: &PlannedBeacon, pos: Vec2) -> bool {
+    within(beacon.centre, pos, rule_constants().beacon_radius)
 }
 
 /// R17.7: the level of the units of `placed`: the pack's level, which the
@@ -101,16 +129,27 @@ fn unit_level(placed: &PlacedPack) -> u8 {
 
 /// R8.14: appends the units of one placed pack of `owner` to `units`, at full
 /// strength: full HP, their barrier HP, `start_pos` and `anchor` at their
-/// position, the pack's level (R17.7), and zero in every other field.
+/// position, the pack's level (R17.7), the shield of Deployment Shields if
+/// `owner` holds the card (R20.21), its place on its player's beacon
+/// ([`route_from`]), and zero in every other field.
 fn create_pack_units(owner: &BattlePlayer, placed: &PlacedPack, units: &mut Vec<Unit>) {
     let level = unit_level(placed);
     let stats = owner.stats_at(placed.kind, level);
+    let shield_hp = if owner.holds_card(Card::DeploymentShields) {
+        stats.max_hp.scaled(rule_constants().shield_share)
+    } else {
+        Fx::ZERO
+    };
     let positions = pack_unit_positions(placed.kind, placed.centre, placed.rotated);
     // Unit number n of the pack has the ID `first_unit_id + n` (R8.22), which
     // a valid plan keeps inside the owner's counter range.
     for (n, pos) in (0u32..).zip(positions) {
+        let (route_left, route_offset) = route_from(owner.beacon.as_ref(), pos);
         units.push(Unit {
             level,
+            shield_hp,
+            route_left,
+            route_offset,
             ..Unit::at_full_strength(
                 UnitId(placed.first_unit_id.0.wrapping_add(n)),
                 owner.slot,
@@ -154,10 +193,10 @@ pub fn pack_unit_positions(kind: UnitKind, centre: Vec2, rotated: bool) -> Vec<V
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{LayoutId, Tech, Wall, WallLayoutId, pack, unit_stats};
+    use crate::data::{Card, LayoutId, Tech, Wall, WallLayoutId, pack, unit_stats};
     use crate::field::field_size;
     use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId};
-    use crate::rules::{OwnedTech, PlacedPack, PlayerState};
+    use crate::rules::{HeldCard, OwnedTech, PlacedPack, PlayerState};
     use crate::state::{effective_stats, tech_levels};
     use crate::testing::{SLOT_1, point};
 
@@ -185,6 +224,10 @@ mod tests {
             techs,
             next_unit_counter: 1,
             cards: Vec::new(),
+            bulk_count: 0,
+            beacon: None,
+            spent: crate::rules::GoldSpent::default(),
+            gold_from_cards: 0,
         }
     }
 
@@ -372,6 +415,53 @@ mod tests {
         );
         assert!(state.projectiles.is_empty());
         assert_ne!(create_battle(&two_armies(), 2).rng, state.rng);
+    }
+
+    #[test]
+    fn r20_19_each_player_carries_the_cards_held_in_the_order_taken() {
+        let held = |card, kind, tech, round| HeldCard {
+            card,
+            kind,
+            tech,
+            round,
+            used: false,
+        };
+        let mut armies = two_armies();
+        // A card with no effect in battle is carried too, and a repeatable
+        // one once for each time it was taken.
+        armies.players[1].cards = vec![
+            held(Card::ExtraDeployment, None, None, 3),
+            held(Card::Improved, Some(UnitKind::Ranger), None, 4),
+            held(
+                Card::CrossTraining,
+                Some(UnitKind::Chaff),
+                Some(Tech::Overdrive),
+                5,
+            ),
+            held(Card::ExtraDeployment, None, None, 6),
+        ];
+
+        let state = create_battle(&armies, 1);
+
+        let carried = |card, kind, tech| BattleCard { card, kind, tech };
+        assert!(state.players[0].cards.is_empty());
+        assert_eq!(
+            state.players[1].cards,
+            [
+                carried(Card::ExtraDeployment, None, None),
+                carried(Card::Improved, Some(UnitKind::Ranger), None),
+                carried(
+                    Card::CrossTraining,
+                    Some(UnitKind::Chaff),
+                    Some(Tech::Overdrive)
+                ),
+                carried(Card::ExtraDeployment, None, None),
+            ]
+        );
+        assert!(state.holds_card(Slot(1), Card::Improved));
+        assert!(!state.holds_card(Slot(0), Card::Improved));
+        assert!(!state.holds_card(Slot(1), Card::Reinforced));
+        assert!(!state.holds_card(Slot(4), Card::Improved));
     }
 
     #[test]

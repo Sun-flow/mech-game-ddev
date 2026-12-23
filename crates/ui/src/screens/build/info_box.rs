@@ -9,29 +9,34 @@
 //! part has a fixed height.
 
 use egui::{
-    Align, Align2, FontId, Grid, Id, Layout, Order, Rect, RichText, Role, Sense, Stroke,
+    Align, Align2, FontId, Grid, Id, Layout, Order, Rect, Response, RichText, Role, Sense, Stroke,
     StrokeKind, TextStyle, TextWrapMode, Ui, UiBuilder, WidgetInfo,
 };
 use session::DraftEdit;
 use session::EditRefusal;
 use sim::data::{pack, techs_for, unit_stats};
-use sim::rules::{level_threshold, tech_cost};
-use sim::state::stats_at_level;
-use sim::{Fx, PackId, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind, UnitStats};
+use sim::rules::{level_threshold, tech_applies_for};
+use sim::state::{player_stats, stats_at_level};
+use sim::{
+    Fx, HeldCard, PackId, PlayerState, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind,
+    UnitStats,
+};
 
 use super::icons::{self, ICON_POINTS, Stat};
-use super::{Build, FieldPack, State, put, texts};
+use super::{Build, FieldPack, Origin, State, put, texts};
+use crate::base::card_texts::variant_kind;
 use crate::base::context::text;
 use crate::base::controls::paint_tick;
 use crate::base::focus::{self, GroupAxis};
 use crate::base::pieces::{
-    Looks, NAME, NUMBER, attack_rate, faded_painter, fill, kind_icon, kind_name, number, pack_name,
-    raw_sum, small_muted, team_colour, thousands,
+    HELD_TILE_HEIGHT, Looks, NAME, NUMBER, attack_rate, faded_painter, fill, kind_icon, kind_name,
+    match_entry, number, pack_name, raw_sum, small_muted, team_colour, text_width, thousands,
+    variant_tile,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
     COLOURS, CONTROL_OUTLINE, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS,
-    PANEL_CORNER_RADIUS_POINTS, SMALL_POINTS, colour, font,
+    PANEL_CORNER_RADIUS_POINTS, SMALL_POINTS, colour, font, paint_control_box,
 };
 
 // ---------------------------------------------------------------------------
@@ -83,23 +88,27 @@ pub(super) enum Asked {
     Tech(UnitKind, Tech),
     /// A level for a pack: Level up.
     Level(PackId),
-    /// The sale of a tech's last level bought this build phase for a kind:
-    /// a right click on its tile, or `build.sell` with the tile focused
+    /// The refund of a tech's last level bought this build phase for a kind:
+    /// a right click on its tile, or `build.refund` with the tile focused
     /// (R8.25; A195).
-    SellTech(UnitKind, Tech),
+    RefundTech(UnitKind, Tech),
     /// A pack's last level bought this build phase is taken back: a right
-    /// click on Level up, or `build.sell` with it focused (R8.25; Q428).
+    /// click on Level up, or `build.refund` with it focused (R8.25; Q428).
     TakeBack(PackId),
+    /// A pack bought this round goes back for what was paid (R20.24).
+    Refund(PackId),
+    /// A pack is sold (R20.24).
+    Sell(PackId),
 }
 
 impl Asked {
-    /// The edit that sells what was bought: for [`Asked::SellTech`] and
-    /// [`Asked::TakeBack`]; a purchase has none.
-    pub(super) fn sale(self) -> Option<DraftEdit> {
+    /// The edit that gives a tech or a level back: for
+    /// [`Asked::RefundTech`] and [`Asked::TakeBack`]; the others have none.
+    pub(super) fn given_back(self) -> Option<DraftEdit> {
         match self {
-            Asked::SellTech(kind, tech) => Some(DraftEdit::SellTech { kind, tech }),
+            Asked::RefundTech(kind, tech) => Some(DraftEdit::RefundTech { kind, tech }),
             Asked::TakeBack(pack) => Some(DraftEdit::TakeBackLevel { pack }),
-            Asked::Tech(..) | Asked::Level(_) => None,
+            Asked::Tech(..) | Asked::Level(_) | Asked::Refund(_) | Asked::Sell(_) => None,
         }
     }
 }
@@ -117,27 +126,23 @@ fn techs_of(build: &Build<'_>, pack: &FieldPack) -> Vec<Tech> {
 /// the match state holds, and for the local player the techs of the draft
 /// plan too (Q139). The shop's stat block counts them as the panel does.
 pub(super) fn player_techs(build: &Build<'_>, owner: Slot, kind: UnitKind) -> Vec<Tech> {
-    let mut techs: Vec<Tech> = build
-        .state()
+    build
         .player(owner)
-        .map(|player| {
-            player
-                .techs
-                .iter()
-                .filter(|owned| owned.kind == kind)
-                .map(|owned| owned.tech)
-                .collect()
-        })
-        .unwrap_or_default();
-    if owner == build.slot() {
-        techs.extend(
-            build
-                .plan()
-                .techs
-                .iter()
-                .filter(|planned| planned.kind == kind as u8)
-                .filter_map(|planned| Tech::from_number(planned.tech)),
-        );
+        .into_iter()
+        .flat_map(|player| &player.techs)
+        .filter(|owned| owned.kind == kind)
+        .map(|owned| owned.tech)
+        .collect()
+}
+
+/// The techs of `kind` for the player in `owner`: those section 12.3 lists
+/// for it, then those a Cross-Training they hold allows it (R20.18).
+pub(super) fn techs_open_to(build: &Build<'_>, owner: Slot, kind: UnitKind) -> Vec<Tech> {
+    let mut techs = techs_for(kind).to_vec();
+    if let Some(player) = build.player(owner) {
+        let given =
+            |tech: &Tech| !techs_for(kind).contains(tech) && tech_applies_for(player, kind, *tech);
+        techs.extend(Tech::ALL.into_iter().filter(given));
     }
     techs
 }
@@ -192,24 +197,24 @@ struct OnePack<'a> {
     xp: u64,
     /// What the next level needs (R17.10).
     threshold: u64,
-    /// Its owner's techs for its kind, in purchase order.
-    techs: Vec<Tech>,
     stats: Vec<StatLine>,
     tiles: Vec<Tile>,
+    /// The variant its owner holds for its kind (section 20.10).
+    variant: Option<HeldCard>,
 }
 
 impl<'a> OnePack<'a> {
     fn new(build: &Build<'_>, pack: &'a FieldPack) -> OnePack<'a> {
         let own = pack.owner == build.slot();
-        let (level, xp) = build.level_and_xp(pack);
+        let (level, xp) = (pack.level, u64::from(pack.xp));
         let techs = techs_of(build, pack);
         let owned = |tech: Tech| {
             let count = techs.iter().filter(|&&has| has == tech).count();
             u8::try_from(count).unwrap_or(u8::MAX)
         };
-        let tiles = techs_for(pack.kind)
-            .iter()
-            .map(|&tech| Tile {
+        let tiles = techs_open_to(build, pack.owner, pack.kind)
+            .into_iter()
+            .map(|tech| Tile {
                 tech,
                 owned: owned(tech),
                 more: own && owned(tech) < tech.levels(),
@@ -224,16 +229,48 @@ impl<'a> OnePack<'a> {
             level,
             xp,
             threshold: level_threshold(pack.kind, level),
-            stats: box_stats(pack.kind, &techs, level),
-            techs,
+            stats: build
+                .player(pack.owner)
+                .map(|player| player_box_stats(player, pack.kind, level))
+                .unwrap_or_default(),
             tiles,
+            variant: build.player(pack.owner).and_then(|player| {
+                let mut cards = player.cards.iter();
+                cards
+                    .find(|held| variant_kind(held.card) == Some(pack.kind))
+                    .copied()
+            }),
         }
     }
 
-    /// How many controls the box's group holds: Level up for an own pack,
-    /// then the tiles.
+    /// How many controls stand before the tiles in the box's group: for an
+    /// own pack Level up, Refund where it was bought this round, and Sell.
+    fn first_tile(&self) -> usize {
+        if self.own {
+            2 + usize::from(self.refundable())
+        } else {
+            0
+        }
+    }
+
+    /// Whether the pack was bought this round.
+    fn refundable(&self) -> bool {
+        self.pack.origin == Origin::Bought
+    }
+
+    /// How many controls the box's group holds.
     fn stops(&self) -> usize {
-        usize::from(self.own) + self.tiles.len()
+        self.first_tile() + self.tiles.len() + usize::from(self.variant.is_some())
+    }
+
+    /// The space above the variant's tile: that between two tiles, or a line
+    /// where there are none, as for another player without a tech.
+    fn variant_gap(&self) -> f32 {
+        if self.tiles.is_empty() {
+            DIVIDER_HEIGHT
+        } else {
+            tile_gap()
+        }
     }
 
     fn height(&self) -> f32 {
@@ -248,12 +285,18 @@ impl<'a> OnePack<'a> {
             + STAT_ROW * stat_rows as f32
             + DIVIDER_HEIGHT
             + TABLE_ROW * 3.0;
+        if self.own {
+            height += XP_ROW + GAP;
+        }
         if !self.tiles.is_empty() {
             let tile_rows = self.tiles.len().div_ceil(TILES_PER_ROW);
             height += DIVIDER_HEIGHT
                 + TABLE_ROW
                 + TILE_POINTS * tile_rows as f32
                 + tile_gap() * (tile_rows - 1) as f32;
+        }
+        if self.variant.is_some() {
+            height += self.variant_gap() + HELD_TILE_HEIGHT;
         }
         height
     }
@@ -282,7 +325,7 @@ fn tile_gap() -> f32 {
 }
 
 /// The level of `pack` as a unit's `level`.
-fn unit_level(level: u32) -> u8 {
+pub(super) fn unit_level(level: u32) -> u8 {
     u8::try_from(level).unwrap_or(u8::MAX)
 }
 
@@ -493,6 +536,9 @@ fn one_pack(
             state.gains_hidden = false;
         }
         gains = button.pointed && !state.gains_hidden;
+        y += GAP;
+        let buttons = row(inner, &mut y, XP_ROW);
+        asked = refund_and_sell(ui, buttons, state, build, one).or(asked);
     }
     y += GAP;
 
@@ -556,13 +602,17 @@ fn one_pack(
 
     // 5. The techs, as tiles.
     if one.tiles.is_empty() {
+        if one.variant.is_some() {
+            line(ui, inner, &mut y);
+        }
+        variant(ui, inner, y, state, build, looks, one);
         return asked;
     }
     line(ui, inner, &mut y);
     let heading = row(inner, &mut y, TABLE_ROW);
     part(ui, "techs", heading, Layout::left_to_right(Align::Center))
         .label(small_muted(text(&texts::TECHS)));
-    let cost = tech_cost(u32::try_from(one.techs.len()).unwrap_or(u32::MAX));
+    let cost = build.tech_price(kind);
     let mut carded: Option<(Tile, bool)> = None;
     let mut focused: Option<(Tile, bool)> = None;
     // Locked in, a tile that could buy a level is faded and buys nothing
@@ -611,7 +661,7 @@ fn one_pack(
             paint_tile(ui, at, tile, cost, faded);
             response
         };
-        let item = usize::from(one.own) + index;
+        let item = one.first_tile() + index;
         let response =
             state
                 .info_box
@@ -620,9 +670,9 @@ fn one_pack(
             asked = Some(Asked::Tech(kind, tile.tech));
         }
         // A right click sells the level bought this build phase, from a
-        // faded tile too; `build.sell` does while the tile has the focus
+        // faded tile too; `build.refund` does while the tile has the focus
         // (A195). Another player's tile offers neither.
-        let sale = Asked::SellTech(kind, tile.tech);
+        let sale = Asked::RefundTech(kind, tile.tech);
         if build.planning() && tile.bought && response.secondary_clicked() {
             asked = Some(sale);
         }
@@ -630,7 +680,7 @@ fn one_pack(
         // click that buys from a tile leaves the key with the selected
         // packs (P56.4).
         if build.planning() && one.own && response.has_focus() && focus::ring_shown(ui.ctx()) {
-            state.sale_focus = Some((response.id, sale));
+            state.refund_focus = Some((response.id, sale));
         }
         if response.contains_pointer() {
             carded = Some((tile, faded));
@@ -644,7 +694,7 @@ fn one_pack(
         // While planning, the card of a tile with a level bought this
         // build phase ends with what its sale gives back (A195).
         let sale = if build.planning() && tile.bought {
-            build.gold_back(&DraftEdit::SellTech {
+            build.gold_back(&DraftEdit::RefundTech {
                 kind,
                 tech: tile.tech,
             })
@@ -653,7 +703,38 @@ fn one_pack(
         };
         tech_card(ui.ctx(), box_rect, tile, cost, sale);
     }
+    variant(ui, inner, y + tile_step * down, state, build, looks, one);
     asked
+}
+
+/// The tile of the variant the pack's owner holds for its kind, under the
+/// techs with its top at `y`: the last item of the box's group (section
+/// 20.10, "Held cards"; P71.14).
+fn variant(
+    ui: &mut Ui,
+    inner: Rect,
+    y: f32,
+    state: &mut State,
+    build: &Build<'_>,
+    looks: &Looks,
+    one: &OnePack<'_>,
+) {
+    let Some(held) = &one.variant else {
+        return;
+    };
+    let size = egui::vec2(inner.width(), HELD_TILE_HEIGHT);
+    let at = Rect::from_min_size(egui::pos2(inner.left(), y), size);
+    let entry = match_entry(build.view, one.pack.owner);
+    let shown = |ui: &mut Ui, sense: Sense| variant_tile(ui, sense, at, looks, entry, held);
+    let mut controls = ui.new_child(tiles_builder(at).id_salt("variant"));
+    let stops = one.stops();
+    state.info_box.item(
+        &mut controls,
+        stops - 1,
+        stops,
+        GroupAxis::Horizontal,
+        shown,
+    );
 }
 
 /// The builder of the Ui the tiles and Level up stand in. It is never
@@ -677,43 +758,16 @@ fn level_up(
     one: &OnePack<'_>,
     stops: usize,
 ) -> LevelUp {
-    let cost = thousands(pack(one.pack.kind).cost.into());
+    let cost = thousands(build.level_price(one.pack.kind).into());
     let words = fill(&texts::LEVEL_UP, &[(NUMBER, &cost)]);
     let small = font(&TextStyle::Small);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(words.clone(), small, colour(COLOURS.text));
-    let width = galley.size().x + 2.0 * ITEM_SPACING_POINTS;
+    let width = text_width(ui, &words, small) + 2.0 * ITEM_SPACING_POINTS;
     let at = Rect::from_min_max(egui::pos2(xp_row.right() - width, xp_row.top()), xp_row.max);
     let can = build
         .check(&DraftEdit::BuyLevel { pack: one.pack.id })
         .is_ok();
     let buys = can && build.planning();
-    let faded = !buys;
-    let shown = |ui: &mut Ui, sense: Sense| {
-        let response = ui.allocate_rect(at, sense);
-        let enabled = buys;
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &words));
-        let painter = faded_painter(ui, at.expand(1.0), faded);
-        let fill_colour = if response.hovered() || response.has_focus() {
-            ui.visuals().widgets.hovered.weak_bg_fill
-        } else {
-            colour(COLOURS.raised)
-        };
-        painter.rect_filled(at, CORNER_RADIUS_POINTS, fill_colour);
-        painter.rect_stroke(
-            at,
-            CORNER_RADIUS_POINTS,
-            Stroke::new(1.0, colour(CONTROL_OUTLINE)),
-            StrokeKind::Inside,
-        );
-        painter.galley(
-            at.center() - galley.size() / 2.0,
-            galley,
-            colour(COLOURS.text),
-        );
-        response
-    };
+    let shown = |ui: &mut Ui, sense: Sense| box_button(ui, sense, at, &words, buys);
     let mut controls = ui.new_child(tiles_builder(xp_row).id_salt("level_up"));
     let response = state
         .info_box
@@ -726,7 +780,7 @@ fn level_up(
         None
     };
     if build.planning() && focused {
-        state.sale_focus = Some((response.id, Asked::TakeBack(one.pack.id)));
+        state.refund_focus = Some((response.id, Asked::TakeBack(one.pack.id)));
     }
     let taken_back = given_back.is_some() && response.secondary_clicked();
     let pointed = response.contains_pointer() || focused;
@@ -750,6 +804,79 @@ fn level_up(
         pointed,
         taken_back,
     }
+}
+
+/// One of the box's buttons with words, in `at`: Level up, Refund or Sell.
+/// While a press would do nothing (`usable` is false) it is faded, keeps its
+/// stop and still takes the press, so the screen can say why (Q129, A192).
+fn box_button(ui: &mut Ui, sense: Sense, at: Rect, words: &str, usable: bool) -> Response {
+    let response = ui.allocate_rect(at, sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, usable, words));
+    let painter = faded_painter(ui, at.expand(1.0), !usable);
+    let fill_colour = if response.hovered() || response.has_focus() {
+        ui.visuals().widgets.hovered.weak_bg_fill
+    } else {
+        colour(COLOURS.raised)
+    };
+    paint_control_box(
+        &painter,
+        at,
+        fill_colour,
+        Stroke::new(1.0, colour(CONTROL_OUTLINE)),
+    );
+    painter.text(
+        at.center(),
+        Align2::CENTER_CENTER,
+        words,
+        font(&TextStyle::Small),
+        colour(COLOURS.text),
+    );
+    response
+}
+
+/// The buttons under Level up for an own pack (section 20.10, "Refund and
+/// Sell"): "Refund · N" for a pack bought this round and "Sell · N" for any,
+/// side by side or the one alone across the box, each with the pack's
+/// `paid` (R20.9). A press that cannot be done says why: with no sell left,
+/// and once the plan is locked in.
+fn refund_and_sell(
+    ui: &mut Ui,
+    at: Rect,
+    state: &mut State,
+    build: &Build<'_>,
+    one: &OnePack<'_>,
+) -> Option<Asked> {
+    let id = one.pack.id;
+    let paid = thousands(one.pack.paid.into());
+    let refund = (&texts::REFUND_FOR, Asked::Refund(id), build.planning());
+    let sells = build.planning() && build.phase.sells_left > 0;
+    let sell = (&texts::SELL_FOR, Asked::Sell(id), sells);
+    let buttons = if one.refundable() {
+        vec![refund, sell]
+    } else {
+        vec![sell]
+    };
+    let count = buttons.len() as f32;
+    let width = (at.width() - GAP * (count - 1.0)) / count;
+    let mut controls = ui.new_child(tiles_builder(at).id_salt("refund_and_sell"));
+    let mut asked = None;
+    for (index, (name, ask, usable)) in buttons.into_iter().enumerate() {
+        let left = at.left() + (width + GAP) * index as f32;
+        let place = Rect::from_min_size(egui::pos2(left, at.top()), egui::vec2(width, at.height()));
+        let words = fill(name, &[(NUMBER, &paid)]);
+        let shown = |ui: &mut Ui, sense: Sense| box_button(ui, sense, place, &words, usable);
+        let response = state.info_box.item(
+            &mut controls,
+            1 + index,
+            one.stops(),
+            GroupAxis::Horizontal,
+            shown,
+        );
+        if response.clicked() {
+            asked = Some(ask);
+        }
+    }
+    asked
 }
 
 /// What Level up reports for one frame.
@@ -1014,7 +1141,7 @@ fn tech_card(ctx: &egui::Context, box_rect: Rect, tile: Tile, cost: u32, sale: O
                     }
                     if let Some(gold) = sale {
                         let gold = thousands(gold.into());
-                        let line = fill(&texts::SELL_TECH, &[(NUMBER, &gold)]);
+                        let line = fill(&texts::REFUND_TECH, &[(NUMBER, &gold)]);
                         ui.add(egui::Label::new(small_muted(line)).wrap());
                     }
                 });
@@ -1098,9 +1225,16 @@ fn tenths(value: i64) -> String {
 /// and the other stats keep [`number`]'s form (section 10.1, "Numbers";
 /// Q294).
 pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatLine> {
-    let base = unit_stats(kind);
-    let now = stats_at_level(kind, techs, unit_level(level));
-    let next = stats_at_level(kind, techs, unit_level(level.saturating_add(1)));
+    lines_of(
+        unit_stats(kind),
+        &stats_at_level(kind, techs, unit_level(level)),
+        &stats_at_level(kind, techs, unit_level(level.saturating_add(1))),
+    )
+}
+
+/// [`stat_lines`] of the stats `now`, beside `base`, the kind's own at level
+/// 1, with the gains up to `next`, those of the next level.
+fn lines_of(base: &UnitStats, now: &UnitStats, next: &UnitStats) -> Vec<StatLine> {
     let rows: [StatRow; 12] = [
         (
             Stat::Hp,
@@ -1184,7 +1318,7 @@ pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<Stat
     let instant = now.projectile == Some(ProjectileKind::InstantShot);
     rows.into_iter()
         .filter_map(|(stat, name, value_of, write, shown)| {
-            let (before, after, later) = (value_of(base), value_of(&now), value_of(&next));
+            let (before, after, later) = (value_of(base), value_of(now), value_of(next));
             let hidden = match shown {
                 Shown::Always => false,
                 Shown::NotZero => before == 0 && after == 0,
@@ -1232,7 +1366,24 @@ pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<Stat
 /// HP, armour, move speed and range; then projectile speed, minimum range,
 /// splash radius, barrier radius and barrier HP, each only where the kind
 /// has it.
+#[cfg(test)]
 pub(crate) fn box_stats(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatLine> {
+    in_box_order(stat_lines(kind, techs, level))
+}
+
+/// The stats of the info box and the shop's stat block for a pack of `kind`
+/// at `level` that `player` has: with their techs and after their cards
+/// (R20.19; section 20.10), in the box's order.
+pub(super) fn player_box_stats(player: &PlayerState, kind: UnitKind, level: u32) -> Vec<StatLine> {
+    in_box_order(lines_of(
+        unit_stats(kind),
+        &player_stats(player, kind, unit_level(level)),
+        &player_stats(player, kind, unit_level(level.saturating_add(1))),
+    ))
+}
+
+/// `lines` in the order [`box_stats`] names.
+fn in_box_order(mut lines: Vec<StatLine>) -> Vec<StatLine> {
     const ORDER: [Stat; 12] = [
         Stat::Damage,
         Stat::Attacks,
@@ -1247,7 +1398,6 @@ pub(crate) fn box_stats(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatL
         Stat::BarrierRadius,
         Stat::BarrierHp,
     ];
-    let mut lines = stat_lines(kind, techs, level);
     lines.sort_by_key(|line| ORDER.iter().position(|&stat| stat == line.stat));
     lines
 }

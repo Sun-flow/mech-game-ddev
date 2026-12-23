@@ -12,13 +12,14 @@ use egui::{
     Align2, Color32, EventFilter, FontId, Galley, Id, Key, Painter, PointerButton, Pos2, Rect,
     Response, Role, Sense, Stroke, StrokeKind, TextStyle, Ui, WidgetInfo,
 };
-use session::DraftEdit;
-use sim::data::techs_for;
+use session::{DraftEdit, EditRefusal};
+use sim::data::CardCategory;
 use sim::rules::pack_box;
 use sim::{Direction, Fx, PackId, Tech, Vec2};
 
 use super::icons::{self, diamond_row_width, paint_diamond_row, paint_level_arrow};
 use super::{Build, FieldPack, LevelMark, State, coach, field_label, info_box, texts};
+use crate::base::card_icons::paint_category;
 use crate::base::context::text;
 use crate::base::focus;
 use crate::base::pieces::coach::Deed;
@@ -187,7 +188,7 @@ pub(super) fn seat_axis(up: Direction, direction: egui::Vec2) -> Direction {
 
 /// A ground point as a whole-unit point of the world, snapped to the grid
 /// while it is shown.
-fn whole_point(point: WorldPoint, grid: bool) -> Vec2 {
+pub(super) fn whole_point(point: WorldPoint, grid: bool) -> Vec2 {
     Vec2 {
         x: whole(point.x, grid),
         y: whole(point.y, grid),
@@ -223,12 +224,26 @@ fn world_box(pack: &FieldPack, delta: Vec2) -> [WorldPoint; 2] {
     ]
 }
 
+/// Whether the pack's box holds a ground point.
+fn holds(pack: &FieldPack, point: WorldPoint) -> bool {
+    let [min, max] = world_box(pack, Vec2::ZERO);
+    (min.x..=max.x).contains(&point.x) && (min.y..=max.y).contains(&point.y)
+}
+
 /// The pack whose box holds a ground point: the first in the field's order.
 fn pack_at<'b>(build: &'b Build<'_>, point: WorldPoint) -> Option<&'b FieldPack> {
-    build.packs.iter().find(|pack| {
-        let [min, max] = world_box(pack, Vec2::ZERO);
-        (min.x..=max.x).contains(&point.x) && (min.y..=max.y).contains(&point.y)
-    })
+    build.packs.iter().find(|pack| holds(pack, point))
+}
+
+/// The corners of a pack's box on the screen, moved by `delta`.
+fn screen_corners(pack: &FieldPack, delta: Vec2, projection: Projection) -> [Pos2; 4] {
+    let [min, max] = world_box(pack, delta);
+    [
+        projection.to_screen(min),
+        projection.to_screen(max),
+        projection.to_screen(WorldPoint { x: min.x, y: max.y }),
+        projection.to_screen(WorldPoint { x: max.x, y: min.y }),
+    ]
 }
 
 /// One press of an arrow key: its direction on the screen and whether Shift
@@ -280,6 +295,7 @@ pub(super) fn show(
     build: &Build<'_>,
     projection: Option<Projection>,
     keys: Keys,
+    refunded: &[PackId],
     out: &mut UiOutput,
 ) -> Shown {
     let ctx = ui.ctx().clone();
@@ -287,9 +303,10 @@ pub(super) fn show(
     let id = field_id();
     let mut shown = Shown::default();
     // Section 10.11 (A158): the closed chat lines sit right of the shop.
-    crate::base::pieces::set_closed_chat_left(&ctx, rect.left());
+    // Above the Sell button (section 20.10).
+    crate::base::pieces::set_chat_corner(&ctx, rect.left(), super::sell::CHAT_RAISE);
 
-    if keys.focused && keys.arrows_move_packs {
+    if keys.focused && keys.arrows_move_packs && state.beacon.is_none() {
         move_by_arrow_keys(&ctx, state, build, projection, out);
     }
 
@@ -320,7 +337,11 @@ pub(super) fn show(
         response.request_focus();
     }
     if let Some(projection) = projection {
-        mouse(&ctx, &response, state, build, projection, out);
+        if state.beacon.is_some() {
+            state.draw_beacon(&ctx, &response, build, projection, keys, out);
+        } else {
+            mouse(&ctx, &response, state, build, projection, refunded, out);
+        }
     }
 
     shown.drag = match &state.drag {
@@ -339,12 +360,27 @@ pub(super) fn show(
     };
 
     if let Some(projection) = projection {
+        if state.offer.waits_for_pack(build) {
+            pack_choice(ui, rect, state, build, projection, &response, out);
+        }
         shown.hovered = response
             .hover_pos()
             .and_then(|pos| projection.to_world(pos))
             .and_then(|point| pack_at(build, point))
             .map(|pack| pack.id);
-        paint_labels(
+        state.sell_stepped(build, &response, out);
+        let own_hovered = response
+            .hover_pos()
+            .and_then(|pos| own_pack_at(build, projection, pos));
+        let for_sale = own_hovered.or(state.selling.stepped);
+        let area_of =
+            |pack: &FieldPack| Rect::from_points(&screen_corners(pack, Vec2::ZERO, projection));
+        if state.selling.on
+            && let Some(pack) = for_sale.and_then(|id| build.pack(id))
+        {
+            super::sell::paint_pointed(&ui.painter_at(rect), area_of(pack));
+        }
+        let labels = paint_labels(
             ui,
             rect,
             state,
@@ -353,6 +389,22 @@ pub(super) fn show(
             shown.hovered,
             keys.pack_names,
         );
+        if state.selling.on {
+            let boxes: Vec<Rect> = build.packs.iter().map(area_of).collect();
+            let places: Vec<Rect> = labels.iter().map(|&(_, label)| label).collect();
+            let priced: Vec<super::sell::Priced> = super::sell::own_packs(build)
+                .map(|pack| super::sell::Priced {
+                    paid: pack.paid,
+                    area: area_of(pack),
+                    label: labels
+                        .iter()
+                        .find(|(id, _)| *id == pack.id)
+                        .map(|&(_, label)| label),
+                    pointed: for_sale == Some(pack.id),
+                })
+                .collect();
+            super::sell::paint_values(&ui.painter_at(rect), &priced, &boxes, &places);
+        }
     }
     if let Some(Drag::Box { origin, corner, .. }) = &state.drag {
         let painter = ui.painter_at(rect);
@@ -389,7 +441,26 @@ fn move_by_arrow_keys(
     if movable.is_empty() {
         return;
     }
-    // Section 12.10 (Q148, Q153): while they move packs the arrow keys
+    for delta in arrow_steps(ctx, build, projection) {
+        let edit = DraftEdit::Move {
+            packs: movable.clone(),
+            delta,
+        };
+        if state.edit(out, build, edit) == Err(EditRefusal::NoMoveLeft) {
+            state.say(EditRefusal::NoMoveLeft, build.packs_most(), state.now_ms);
+        }
+    }
+}
+
+/// This frame's presses of the arrow keys as steps in the world, taken by
+/// the field: by 10, or by 1 with Shift, along the seat's world axis nearest
+/// the key's direction on the screen (Q132).
+pub(super) fn arrow_steps(
+    ctx: &egui::Context,
+    build: &Build<'_>,
+    projection: Option<Projection>,
+) -> Vec<Vec2> {
+    // Section 12.10 (Q148, Q153): while they move something the arrow keys
     // are the field's, not their bindings'.
     focus::hold_keys(
         ctx,
@@ -400,21 +471,19 @@ fn move_by_arrow_keys(
             Key::ArrowRight,
         ],
     );
-    for arrow in &take_arrows(ctx) {
-        let axis = projection
-            .and_then(|projection| projection.axis(arrow.direction))
-            .unwrap_or_else(|| seat_axis(build.camera_up(), arrow.direction));
-        let step = if arrow.fine { 1 } else { KEY_STEP };
-        let delta = Vec2 {
-            x: Fx::from_int(i32::from(axis.x) * step),
-            y: Fx::from_int(i32::from(axis.y) * step),
-        };
-        let edit = DraftEdit::Move {
-            packs: movable.clone(),
-            delta,
-        };
-        state.edit(out, build, edit).ok();
-    }
+    take_arrows(ctx)
+        .iter()
+        .map(|arrow| {
+            let axis = projection
+                .and_then(|projection| projection.axis(arrow.direction))
+                .unwrap_or_else(|| seat_axis(build.camera_up(), arrow.direction));
+            let step = if arrow.fine { 1 } else { KEY_STEP };
+            Vec2 {
+                x: Fx::from_int(i32::from(axis.x) * step),
+                y: Fx::from_int(i32::from(axis.y) * step),
+            }
+        })
+        .collect()
 }
 
 /// The mouse over the field (section 10.5, "Controls").
@@ -424,9 +493,34 @@ fn mouse(
     state: &mut State,
     build: &Build<'_>,
     projection: Projection,
+    refunded: &[PackId],
     out: &mut UiOutput,
 ) {
     let shift = ctx.input(|input| input.modifiers.shift);
+    if state.offer.waits_for_pack(build) {
+        // Section 20.10: "a click on the field chooses a pack and selects
+        // nothing", and nothing is dragged.
+        if response.clicked_by(PointerButton::Primary)
+            && let Some(pack) = response
+                .interact_pointer_pos()
+                .and_then(|pos| choosable_at(state, build, projection, pos))
+        {
+            state.choose_pack(build, out, pack);
+        }
+        return;
+    }
+    if state.selling.on {
+        // Section 20.10: a click on one of the player's packs sells it, and
+        // nothing is selected or dragged.
+        if response.clicked_by(PointerButton::Primary)
+            && let Some(pack) = response
+                .interact_pointer_pos()
+                .and_then(|pos| own_pack_at(build, projection, pos))
+        {
+            state.sell(build, out, pack);
+        }
+        return;
+    }
     // A right or a middle click on the field: the button pressed and
     // released without a drag, which goes on panning the camera (section
     // 10.12).
@@ -510,7 +604,12 @@ fn mouse(
             state.rotate(ctx, build, out);
         }
         if left_released || !left_down {
-            end_drag(ctx, state, build, projection, out);
+            if refunded.is_empty() {
+                end_drag(ctx, state, build, projection, out);
+            } else {
+                state.drag = None;
+                state.refund(build, out, refunded);
+            }
         }
         return;
     }
@@ -558,6 +657,65 @@ fn mouse(
     }
 }
 
+/// The player's own pack at `pos`.
+pub(super) fn own_pack_at(build: &Build<'_>, projection: Projection, pos: Pos2) -> Option<PackId> {
+    let point = projection.to_world(pos)?;
+    let hit = super::sell::own_packs(build).find(|pack| holds(pack, point));
+    hit.map(|pack| pack.id)
+}
+
+/// Of the packs a waiting card can be given, the one at `pos`.
+fn choosable_at(
+    state: &State,
+    build: &Build<'_>,
+    projection: Projection,
+    pos: Pos2,
+) -> Option<PackId> {
+    let point = projection.to_world(pos)?;
+    let packs = state.offer.packs(build);
+    let hit = packs.iter().find(|pack| holds(pack, point));
+    hit.map(|pack| pack.id)
+}
+
+/// The field while a card waits for a pack (section 20.10): Enter on the
+/// field chooses the pack stepped to, the packs that can be chosen have a
+/// dashed outline, and the one under the pointer, or else the one stepped
+/// to, says what the card would do to it.
+fn pack_choice(
+    ui: &Ui,
+    rect: Rect,
+    state: &mut State,
+    build: &Build<'_>,
+    projection: Projection,
+    response: &Response,
+    out: &mut UiOutput,
+) {
+    let enter = response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+    if enter && let Some(pack) = state.offer.stepped() {
+        state.choose_pack(build, out, pack);
+        return;
+    }
+    let boxes: Vec<(PackId, Rect)> = state
+        .offer
+        .packs(build)
+        .into_iter()
+        .map(|pack| {
+            let corners = screen_corners(pack, Vec2::ZERO, projection);
+            (pack.id, Rect::from_points(&corners))
+        })
+        .collect();
+    let pointed = response
+        .hover_pos()
+        .and_then(|pos| Some((choosable_at(state, build, projection, pos)?, pos)));
+    let on = pointed.or_else(|| {
+        let id = state.offer.stepped()?;
+        let (_, area) = boxes.iter().find(|(listed, _)| *listed == id)?;
+        Some((id, area.right_bottom()))
+    });
+    let on = on.and_then(|(id, at)| Some((id, at, state.offer.effect(build, build.pack(id)?)?)));
+    super::offer::paint_pack_choice(&ui.painter_at(rect), &boxes, on);
+}
+
 /// A drag starts at `origin`: on a pack that can be moved it moves the
 /// selection, selecting that pack first if it is not selected; anywhere else
 /// it draws a selection box.
@@ -574,7 +732,7 @@ fn start_drag(
     let ground = projection.to_world(origin);
     let picked = ground.and_then(|point| pack_at(build, point));
     match (picked, ground) {
-        (Some(pack), Some(ground)) if pack.this_round && build.planning() => {
+        (Some(pack), Some(ground)) if build.can_move(pack) => {
             if !state.selection.contains(&pack.id) {
                 if adding {
                     state.selection.push(pack.id);
@@ -633,9 +791,7 @@ fn end_drag(
         Some(Drag::Packs { packs, delta, .. }) => {
             if delta != Vec2::ZERO
                 && !packs.is_empty()
-                && state
-                    .edit(out, build, DraftEdit::Move { packs, delta })
-                    .is_ok()
+                && move_packs(state, build, out, packs, delta)
             {
                 coach::note(ctx, Deed::DragDrop);
             }
@@ -649,7 +805,7 @@ fn end_drag(
             let inside: Vec<PackId> = build
                 .packs
                 .iter()
-                .filter(|pack| pack.this_round)
+                .filter(|pack| pack.this_round())
                 .filter(|pack| {
                     area.contains(projection.to_screen(WorldPoint {
                         x: world_units(pack.centre.x),
@@ -675,6 +831,27 @@ fn end_drag(
             }
         }
         None => {}
+    }
+}
+
+/// Sends the move of `packs` as one edit, and returns whether the plan
+/// accepts it. One that would take more moves than are left says so (R20.23);
+/// a spot that is not free was marked while the packs were over it.
+fn move_packs(
+    state: &mut State,
+    build: &Build<'_>,
+    out: &mut UiOutput,
+    packs: Vec<PackId>,
+    delta: Vec2,
+) -> bool {
+    match state.edit(out, build, DraftEdit::Move { packs, delta }) {
+        Ok(()) => true,
+        Err(refusal) => {
+            if refusal == EditRefusal::NoMoveLeft {
+                state.say(refusal, build.packs_most(), state.now_ms);
+            }
+            false
+        }
     }
 }
 
@@ -740,10 +917,7 @@ fn centre_of(build: &Build<'_>, packs: &[PackId]) -> Option<WorldPoint> {
 /// "Grabbing"; A123).
 fn place_grabbed(ctx: &egui::Context, state: &mut State, build: &Build<'_>, out: &mut UiOutput) {
     if let Some(Drag::Packs { packs, delta, .. }) = state.drag.take()
-        && (delta == Vec2::ZERO
-            || state
-                .edit(out, build, DraftEdit::Move { packs, delta })
-                .is_ok())
+        && (delta == Vec2::ZERO || move_packs(state, build, out, packs, delta))
     {
         coach::note(ctx, Deed::Place);
     }
@@ -755,6 +929,9 @@ fn place_grabbed(ctx: &egui::Context, state: &mut State, build: &Build<'_>, out:
 const LABEL_DIAMOND: f32 = 6.0;
 const LABEL_ARROW: [f32; 2] = [9.0, 10.0];
 const LABEL_SPACE: f32 = 4.0;
+/// The side of the mark of a pack dropped this round (section 20.10), in
+/// points.
+const LABEL_DROP: f32 = 12.0;
 
 /// The tech line of a pack's label (section 10.5, A196), in points: a
 /// tile's side and the space between two tiles; the space between the
@@ -795,9 +972,9 @@ impl TechMark {
 /// state, which they had in the last battle.
 pub(super) fn tech_marks(build: &Build<'_>, pack: &FieldPack) -> Vec<TechMark> {
     let owned = info_box::player_techs(build, pack.owner, pack.kind);
-    techs_for(pack.kind)
-        .iter()
-        .filter_map(|&tech| {
+    info_box::techs_open_to(build, pack.owner, pack.kind)
+        .into_iter()
+        .filter_map(|tech| {
             let level = owned.iter().filter(|&&has| has == tech).count();
             (level > 0).then(|| TechMark {
                 tech,
@@ -807,11 +984,12 @@ pub(super) fn tech_marks(build: &Build<'_>, pack: &FieldPack) -> Vec<TechMark> {
         .collect()
 }
 
-/// The width of a level line: its words, its diamonds and the arrow, each
+/// The width of a level line: the mark of a drop, its words, its diamonds and the arrow, each
 /// [`LABEL_SPACE`] after what is before it; 0 for a line with nothing on
 /// it, which is not drawn.
-pub(super) fn level_line_width(words: f32, diamonds: usize, arrow: bool) -> f32 {
+pub(super) fn level_line_width(dropped: bool, words: f32, diamonds: usize, arrow: bool) -> f32 {
     let parts = [
+        if dropped { LABEL_DROP } else { 0.0 },
         words,
         diamond_row_width(diamonds, LABEL_DIAMOND),
         if arrow { LABEL_ARROW[0] } else { 0.0 },
@@ -856,7 +1034,7 @@ pub(super) fn label_size(level_line: f32, row: f32, tiles: usize) -> egui::Vec2 
 /// packs' first, then the rest in the order the packs were bought, each
 /// just above its box or raised to stand [`LABEL_RAISE`] above a placed
 /// label it would cover, at most twice; one that still covers a placed
-/// label is not drawn.
+/// label is not drawn. Returns where each label drawn stands.
 fn paint_labels(
     ui: &Ui,
     rect: Rect,
@@ -865,7 +1043,7 @@ fn paint_labels(
     projection: Projection,
     hovered: Option<PackId>,
     pack_names: bool,
-) {
+) -> Vec<(PackId, Rect)> {
     let painter = ui.painter_at(rect);
     let small = font(&TextStyle::Small);
     let muted: Color32 = colour(COLOURS.muted_text);
@@ -888,18 +1066,13 @@ fn paint_labels(
     // A stable sort keeps the order the packs were bought within a rank.
     order.sort_by_key(|pack| rank(pack));
     let mut placed: Vec<Rect> = Vec::new();
+    let mut labels = Vec::new();
     for pack in order {
         let delta = match &state.drag {
             Some(Drag::Packs { packs, delta, .. }) if packs.contains(&pack.id) => *delta,
             _ => Vec2::ZERO,
         };
-        let [min, max] = world_box(pack, delta);
-        let corners = [
-            projection.to_screen(min),
-            projection.to_screen(max),
-            projection.to_screen(WorldPoint { x: min.x, y: max.y }),
-            projection.to_screen(WorldPoint { x: max.x, y: min.y }),
-        ];
+        let corners = screen_corners(pack, delta, projection);
         let top = corners
             .iter()
             .map(|corner| corner.y)
@@ -915,7 +1088,8 @@ fn paint_labels(
         // The galley of no words is still one row of small text high.
         let galley = painter.layout_no_wrap(words, small.clone(), muted);
         let words_size = galley.size();
-        let level_line = level_line_width(words_size.x, mark.diamonds(), mark.can_level);
+        let level_line =
+            level_line_width(mark.dropped, words_size.x, mark.diamonds(), mark.can_level);
         let techs = tech_marks(build, pack);
         let size = label_size(level_line, words_size.y, techs.len());
         if size.y <= 0.0 {
@@ -925,6 +1099,7 @@ fn paint_labels(
             continue;
         };
         placed.push(label);
+        labels.push((pack.id, label));
         let mut tiles_bottom = label.bottom() - TECH_LINE_SPACE;
         if level_line > 0.0 {
             let row = Rect::from_min_max(
@@ -947,6 +1122,7 @@ fn paint_labels(
             paint_tech_mark(&painter, tile, tech);
         }
     }
+    labels
 }
 
 /// How far above a placed label a label that would cover it is raised, in
@@ -973,14 +1149,31 @@ pub(super) fn place_label(placed: &[Rect], anchor: Pos2, size: egui::Vec2) -> Op
     (!placed.iter().any(|other| other.intersects(label))).then_some(label)
 }
 
-/// Paints a label's level line in `row`: the words, then the diamonds,
+/// Paints a label's level line in `row`: the mark of a drop, the words, then the diamonds,
 /// then the arrow, each [`LABEL_SPACE`] after what is before it and the
 /// first at the row's start.
 fn paint_level_line(painter: &Painter, row: Rect, words: Arc<Galley>, mark: LevelMark) {
     let mut left = egui::pos2(row.left(), row.center().y);
+    if mark.dropped {
+        let icon = Rect::from_min_size(
+            egui::pos2(left.x, left.y - LABEL_DROP / 2.0),
+            egui::Vec2::splat(LABEL_DROP),
+        );
+        paint_category(
+            painter,
+            icon.shrink(1.0),
+            CardCategory::UnitDrop,
+            colour(COLOURS.success),
+        );
+        left.x += LABEL_DROP + LABEL_SPACE;
+    }
     let words_width = words.size().x;
     if words_width > 0.0 {
-        painter.galley(row.min, words, colour(COLOURS.muted_text));
+        painter.galley(
+            egui::pos2(left.x, row.top()),
+            words,
+            colour(COLOURS.muted_text),
+        );
         left.x += words_width + LABEL_SPACE;
     }
     let diamonds = diamond_row_width(mark.diamonds(), LABEL_DIAMOND);

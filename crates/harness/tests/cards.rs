@@ -22,6 +22,7 @@ use protocol::message::MatchSettings;
 use protocol::plan::decode_round_plan;
 use sim::UnitKind;
 
+use support::gold_cards::duel_with_gold_cards;
 use support::leavers::{card_only_the_right_offer_allows, strictest_take, take_card_and_spend_all};
 use support::{FRAME_MS, Table, fixed_delay};
 
@@ -136,4 +137,18 @@ fn r20_4_a_match_with_cards_taken_verifies_only_with_the_offers_of_the_match() {
         [["forfeit", "2", "0", "invalid_plan"]],
         "{printed}"
     );
+}
+
+/// R20.11: the replay gives the gold cards bring after a battle, as the
+/// match did. Slot 1's plan of the last round spends what Consolation Fund
+/// gave it in the two rounds before, and is not valid without.
+#[test]
+fn r20_11_a_match_whose_plans_spend_the_gold_of_battles_verifies() {
+    let table = duel_with_gold_cards(|_| {});
+    let file = table.clients[0].files.last().expect("a file");
+    let path = write_match_file("cards-gold.mgm", file);
+    let (status, printed, errors) = verify(&path);
+    assert_eq!(errors, "");
+    assert_eq!(status, Some(0));
+    assert!(lines_of(&printed, "forfeit").is_empty(), "{printed}");
 }

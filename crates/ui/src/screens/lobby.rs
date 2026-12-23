@@ -26,8 +26,8 @@ use sim::{LayoutId, Slot, WallLayoutId};
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{
-    Step, button_width, invite_job, paint_padlock, paint_tick, paint_underline, step_choice,
-    stepper, success_line,
+    Choice, ListAsked, OpenList, Step, button_width, invite_job, paint_padlock, paint_tick,
+    paint_underline, step_choice, stepper, stepper_with_list, success_line,
 };
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
@@ -53,8 +53,8 @@ pub struct State {
     /// shows beside it. Nothing is copied before Copy is pressed (treemom's
     /// answer on section 7.3).
     copied: Option<String>,
-    /// The fold "More settings" and the Custom life points (section 10.3,
-    /// A142).
+    /// What is open in the match settings: the fold "More settings", the
+    /// Custom life points (A142), a list of values (A224).
     more: More,
     /// The field of the player's own name (section 10.3, A190).
     own_name: OwnName,
@@ -76,12 +76,14 @@ struct OwnName {
     sent: Option<(String, String)>,
 }
 
-/// The fold "More settings", for this player only, and the field of the
-/// Custom starting life points.
+/// The fold "More settings", for this player only, the field of the Custom
+/// starting life points, and the open list of a setting's values.
 #[derive(Debug, Default)]
 struct More {
     /// Whether the fold is open; closed when the lobby opens.
     open: bool,
+    /// The list of a setting's values that is open (A224).
+    list: Option<OpenList>,
     /// The host chose Custom while the life points are still one of the
     /// three choices.
     custom: bool,
@@ -623,9 +625,18 @@ fn match_settings(
     let mut changed = None;
     let layout = lobby_layout(lobby);
     let owns = host || lobby.mode == PlayMode::AgainstAi;
-    if let Some(step) = setting_row(ui, &MODE, text(mode_text(layout)), owns, stacked)
-        && let Some(mode) = stepped_mode(lobby, step)
-    {
+    let modes = MODES.map(|mode| Choice {
+        words: text(mode_text(Some(mode))),
+        enabled: Some(mode) == layout || lobby.can_choose_layout(mode),
+    });
+    let mode_index = MODES.iter().position(|&mode| Some(mode) == layout);
+    let values = (modes.as_slice(), mode_index.unwrap_or(0));
+    let mode = match listed_row(ui, &MODE, values, owns, stacked, &mut more.list) {
+        Some(ListAsked::Step(step)) => stepped_mode(lobby, step),
+        Some(ListAsked::Value(index)) => MODES.get(index).copied(),
+        None => None,
+    };
+    if let Some(mode) = mode {
         pushed.push(Pushed::Command(Command::SetLayout(mode)));
     }
     let timer = time_text(settings.build_timer_s);
@@ -640,8 +651,19 @@ fn match_settings(
         .iter()
         .position(|&walls| walls == settings.walls)
         .unwrap_or(0);
-    if let Some(step) = setting_row(ui, &WALLS, text(walls_text(settings.walls)), host, stacked) {
-        let index = step_choice(walls_index, order.len(), step);
+    let walls: Vec<_> = order
+        .iter()
+        .map(|&walls| Choice {
+            words: text(walls_text(walls)),
+            enabled: true,
+        })
+        .collect();
+    let values = (walls.as_slice(), walls_index);
+    if let Some(asked) = listed_row(ui, &WALLS, values, host, stacked, &mut more.list) {
+        let index = match asked {
+            ListAsked::Step(step) => step_choice(walls_index, order.len(), step),
+            ListAsked::Value(index) => index,
+        };
         changed = Some(MatchSettings {
             walls: order.get(index).copied().unwrap_or(WALLS_OFF),
             ..settings
@@ -759,6 +781,13 @@ fn more_settings(
             ..settings
         });
     }
+    let cards = on_off(settings.cards);
+    if setting_row(ui, &REINFORCEMENT_CARDS, cards, host, stacked).is_some() {
+        changed = Some(MatchSettings {
+            cards: !settings.cards,
+            ..settings
+        });
+    }
     changed
 }
 
@@ -862,6 +891,9 @@ fn more_heading(settings: &MatchSettings, shown: Shown) -> String {
     if settings.longest_battle_s != start.longest_battle_s {
         differs.push((&LONGEST_BATTLE, time_text(settings.longest_battle_s)));
     }
+    if settings.cards != start.cards {
+        differs.push((&REINFORCEMENT_CARDS, on_off(settings.cards).to_string()));
+    }
     if differs.is_empty() {
         return text(&MORE_SETTINGS).to_string();
     }
@@ -913,9 +945,8 @@ fn cycle<T: Copy + PartialEq>(choices: &[T], current: T, step: Step) -> T {
         .unwrap_or(current)
 }
 
-/// One match setting: its label and its value control, side by side, or
-/// the label above the control when `stacked` (the mockup's column beside
-/// the seat list). Returns the step asked for.
+/// One match setting: its label and its value control. Returns the step
+/// asked for.
 fn setting_row(
     ui: &mut Ui,
     label: &TextEntry,
@@ -923,12 +954,41 @@ fn setting_row(
     enabled: bool,
     stacked: bool,
 ) -> Option<Step> {
+    labelled_row(ui, label, stacked, |ui, name, width| {
+        stepper(ui, text(label), Some(name), value, enabled, width).1
+    })
+}
+
+/// The same for a setting whose bar opens the list of its values (A224):
+/// `values` are they and the index of the one it has.
+fn listed_row(
+    ui: &mut Ui,
+    label: &TextEntry,
+    values: (&[Choice<'_>], usize),
+    enabled: bool,
+    stacked: bool,
+    open: &mut Option<OpenList>,
+) -> Option<ListAsked> {
+    labelled_row(ui, label, stacked, |ui, name, width| {
+        stepper_with_list(ui, (text(label), name), values, enabled, width, open)
+    })
+}
+
+/// A setting's label with its control, which `control` adds from the
+/// label's id and the width it has: side by side, or the label above the
+/// control when `stacked` (the mockup's column beside the seat list).
+fn labelled_row<R>(
+    ui: &mut Ui,
+    label: &TextEntry,
+    stacked: bool,
+    control: impl FnOnce(&mut Ui, egui::Id, f32) -> R,
+) -> R {
     if stacked {
         let name = ui.label(small_muted(text(label)));
         let width = ui.available_width().min(SETTING_CONTROL_POINTS + 100.0);
-        let step = stepper(ui, text(label), Some(name.id), value, enabled, width).1;
+        let asked = control(ui, name.id, width);
         ui.add_space(ITEM_SPACING_POINTS / 2.0);
-        return step;
+        return asked;
     }
     ui.horizontal(|ui| {
         let width = ui.available_width();
@@ -944,15 +1004,7 @@ fn setting_row(
                 },
             )
             .inner;
-        stepper(
-            ui,
-            text(label),
-            Some(name.id),
-            value,
-            enabled,
-            control_width,
-        )
-        .1
+        control(ui, name.id, control_width)
     })
     .inner
 }
@@ -1350,4 +1402,7 @@ texts! {
     pub(crate) const PACKS_PER_ROUND: TextEntry = entry("lobby.packs_per_round", "Packs per round");
     /// A match setting.
     pub(crate) const LONGEST_BATTLE: TextEntry = entry("lobby.longest_battle", "Longest battle");
+    /// Section 20.10, "Lobby" (R20.1).
+    pub(crate) const REINFORCEMENT_CARDS: TextEntry =
+        entry("lobby.reinforcement_cards", "Reinforcement cards");
 }

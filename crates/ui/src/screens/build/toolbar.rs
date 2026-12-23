@@ -2,17 +2,19 @@
 //! and section 10.1, "Bars").
 
 use egui::{Button, Label, Layout, Response, RichText, Role, TextStyle, Ui, WidgetInfo};
-use session::DraftEdit;
 use session::view::own_pair;
+use session::{DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
+use sim::Slot;
 
 use super::{Build, Press, State, hint_line, key_or_unbound, paint_warning, texts};
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::paint_tick;
 use crate::base::focus;
 use crate::base::pieces::{
-    NAME, NUMBER, fill, match_name, match_top_bar_with, phase_timer, small_muted, team_swatch,
-    text_width, thousands,
+    HeldStyle, NAME, NUMBER, SWATCH_POINTS, TopBar, fill, held_icon_of, held_icon_width,
+    match_entry, match_name, match_top_bar_with, phase_timer, small_muted, team_swatch, text_width,
+    thousands,
 };
 use crate::base::text::TextEntry;
 use crate::base::theme::{
@@ -25,13 +27,25 @@ const TICK_POINTS: f32 = 12.0;
 
 /// The top bar (section 10.5): "Round n", the build timer with its warning
 /// for the last 15 seconds (section 10.1, "Times"; Q300), the player's
-/// gold, "Packs k / 3" and the army value at the left; the banner and every
+/// gold, "Packs k / 3", the army value and, of the round's sells and moves,
+/// those left (section 20.10) at the left; the banner and every
 /// player's LP come from the shared bar.
-pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) -> Response {
+///
+/// Then the button "Beacon", for a player with one to draw, pressed while
+/// it is drawn (section 20.10). Returns the bar and whether the button was
+/// pressed.
+pub(super) fn top_bar(
+    context: &mut ScreenContext<'_, '_>,
+    build: &Build<'_>,
+    drawing: bool,
+) -> (Response, bool) {
+    let beacon = super::beacon::has_one(build);
+    let mut beacon_pressed = false;
+    let pressed = &mut beacon_pressed;
     let round = fill(&texts::ROUND, &[(NUMBER, &build.phase.round.to_string())]);
     let timer = build.phase.timer_left_ms.map(u64::from);
     let gold = thousands(build.gold().into());
-    let packs_most = build.state().rules.packs_per_round.to_string();
+    let packs_most = build.packs_most().to_string();
     let packs = fill(
         &texts::PACK_COUNT,
         &[
@@ -40,10 +54,48 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
         ],
     );
     let army = thousands(build.army_value().into());
+    let sells = build.sells_shown();
+    let moves = build.moves_shown();
     let board = board_line(build);
     let looks = context.looks;
     let weight = context.input.settings.interface.team_patterns;
-    let (bar, units) = match_top_bar_with(context, true, move |ui| {
+    let left_width = {
+        let ui = &*context.ui;
+        let small = |words: &TextEntry| text_width(ui, text(words), font(&TextStyle::Small));
+        let body = |words: &str| text_width(ui, words, font(&TextStyle::Body));
+        let mut counted = vec![
+            (&texts::GOLD, gold.as_str()),
+            (&texts::PACKS, packs.as_str()),
+            (&texts::ARMY_VALUE, army.as_str()),
+            (&texts::SELL, sells.as_str()),
+        ];
+        counted.extend(timer.map(|_| (&texts::BUILD_TIME, "0:00")));
+        counted.extend(moves.as_deref().map(|moves| (&texts::MOVE, moves)));
+        let counted: f32 = counted
+            .into_iter()
+            .map(|(name, value)| small(name) + body(value) + ITEM_SPACING_POINTS * 4.0)
+            .sum();
+        let button = if beacon {
+            super::beacon::button_width(ui)
+        } else {
+            0.0
+        };
+        let board = board.as_ref().map_or(0.0, |board| {
+            let opponent = board.opponent.as_ref().map_or(0.0, |(slot, name)| {
+                let icon = held_icon_width(build.view, *slot);
+                SWATCH_POINTS + body(name) + icon + ITEM_SPACING_POINTS * 3.0
+            });
+            ITEM_SPACING_POINTS * 5.0 + body(&board.words) + opponent
+        });
+        body(&round) + counted + button + board
+    };
+    let extras = TopBar {
+        units_icon: true,
+        own_cards: build.after.as_ref().map(|player| player.cards.as_slice()),
+        left_width,
+    };
+    let view = build.view;
+    let (bar, units) = match_top_bar_with(context, extras, move |ui, roomy| {
         ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
         ui.label(round);
         // Against the AI the build phase has no timer (section 4.3), and so
@@ -59,12 +111,28 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
         // the shop's Chaff.
         crate::base::pieces::coach::mark(ui, crate::base::pieces::coach::Target::Chaff, packs_at);
         labelled(ui, &texts::ARMY_VALUE, army);
+        // "Then the counts of sells and moves are left out, as the Sell
+        // button shows its own" (section 20.10).
+        if roomy {
+            labelled(ui, &texts::SELL, sells);
+            if let Some(moves) = moves {
+                labelled(ui, &texts::MOVE, moves);
+            }
+        }
+        if beacon {
+            *pressed = super::beacon::button(ui, drawing, build.planning());
+        }
         if let Some(board) = board {
             ui.add_space(ITEM_SPACING_POINTS * 4.0);
             ui.label(board.words);
-            if let Some((entry, name)) = board.opponent {
-                let _ = team_swatch(ui, &looks, entry, weight);
+            if let Some((slot, name)) = board.opponent {
+                let _ = team_swatch(ui, &looks, match_entry(view, slot), weight);
                 ui.label(name);
+                let style = HeldStyle {
+                    looks: &looks,
+                    weight,
+                };
+                held_icon_of(ui, style, view, slot);
             }
         }
     });
@@ -72,16 +140,15 @@ pub(super) fn top_bar(context: &mut ScreenContext<'_, '_>, build: &Build<'_>) ->
     if units {
         context.open(crate::Screen::Units);
     }
-    bar
+    (bar, beacon_pressed)
 }
 
 /// Section 16.8: what a round robin's top bar adds on the Build screen.
 struct BoardLine {
     /// "Board b against", or "Board b against a copy of NAME".
     words: String,
-    /// The opponent's team entry and name, after the words; none for a
-    /// copy.
-    opponent: Option<(u8, String)>,
+    /// The opponent's slot and name, after the words; none for a copy.
+    opponent: Option<(Slot, String)>,
 }
 
 /// Section 16.8: "Board b against NAME" with the opponent's swatch, or
@@ -104,7 +171,7 @@ fn board_line(build: &Build<'_>) -> Option<BoardLine> {
     } else {
         BoardLine {
             words: fill(&texts::BOARD_AGAINST, &[(NUMBER, &number)]),
-            opponent: Some((crate::base::pieces::match_entry(build.view, other), name)),
+            opponent: Some((other, name)),
         }
     })
 }
@@ -124,9 +191,9 @@ pub(super) fn tooltip_text(name: &TextEntry, bindings: &Bindings, action: Action
     fill(&texts::WITH_KEY, &[("ACTION", text(name)), ("KEY", &key)])
 }
 
-/// Shows the toolbar in `ui`, its region: Undo, Grid, Rotate and Sell, the
+/// Shows the toolbar in `ui`, its region: Undo, Grid, Rotate and Refund, the
 /// hint line, and Lock in. Returns the button pressed, if one was. After
-/// Lock in, Undo, Rotate and Sell are faded as disabled controls are, keep
+/// Lock in, Undo, Rotate and Refund are faded as disabled controls are, keep
 /// their stops and still report a press, so the screen can say "Locked
 /// in"; Grid works as before, and Lock in reads "Locked in" and is disabled
 /// (section 10.5, "Locked in"; A192).
@@ -150,14 +217,20 @@ pub(super) fn show(
 
     let planning = build.planning();
     let movable = build.movable(&state.selection);
+    // With too few moves left for the earlier packs selected the press says so.
     let rotatable = !movable.is_empty()
-        && build
-            .check(&DraftEdit::Rotate {
-                packs: movable.clone(),
-            })
-            .is_ok();
-    // A sale of own packs of this round is never refused (R8.25; Q151).
-    let sellable = !movable.is_empty() && build.check(&DraftEdit::Sell { packs: movable }).is_ok();
+        && matches!(
+            build.check(&DraftEdit::Rotate { packs: movable }),
+            Ok(()) | Err(EditRefusal::NoMoveLeft)
+        );
+    // A refund of own packs of this round is refused only when a free copy it
+    // brings has no room (R8.25, R20.17): the press then says so.
+    let packs = build.refundable(&state.selection);
+    let refundable = !packs.is_empty()
+        && matches!(
+            build.check(&DraftEdit::Refund { packs }),
+            Ok(()) | Err(EditRefusal::NoRoom)
+        );
 
     let mut pressed = None;
     let mut button = |ui: &mut Ui,
@@ -223,11 +296,11 @@ pub(super) fn show(
     );
     button(
         ui,
-        &texts::SELL,
-        Action::BuildSell,
-        planning && sellable,
+        &texts::REFUND,
+        Action::BuildRefund,
+        planning && refundable,
         None,
-        Press::Sell,
+        Press::Refund,
     );
 
     // Lock in reads "Locked in" once the plan is locked in; it is as wide
@@ -250,7 +323,14 @@ pub(super) fn show(
         .filter(|notice| now_ms.saturating_sub(notice.since_ms) < super::NOTICE_MS);
     let (words, words_colour) = match notice {
         Some(notice) => (notice.words.clone(), colour(COLOURS.warning)),
-        None => (hint_line(bindings), colour(COLOURS.muted_text)),
+        None if state.selling.on => (super::sell::hint(bindings), colour(COLOURS.muted_text)),
+        None => {
+            let words = state.beacon.as_ref().map_or_else(
+                || hint_line(bindings),
+                |drawing| super::beacon::hint(drawing).to_string(),
+            );
+            (words, colour(COLOURS.muted_text))
+        }
     };
     ui.allocate_ui_with_layout(
         egui::vec2(hint_width, ui.available_height()),
@@ -301,7 +381,7 @@ pub(super) fn show(
 /// own (section 10.1, "Disabled controls"), and named as one that cannot be
 /// used; it keeps its place and its stop and still senses a click, which
 /// egui's own disabled state would not.
-fn locked_button(ui: &mut Ui, widget: Button<'_>, name: &str) -> Response {
+pub(super) fn locked_button(ui: &mut Ui, widget: Button<'_>, name: &str) -> Response {
     ui.multiply_opacity(ui.visuals().disabled_alpha());
     let widgets = &mut ui.visuals_mut().widgets;
     widgets.hovered = widgets.inactive;

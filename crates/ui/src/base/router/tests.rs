@@ -1167,7 +1167,11 @@ fn section_12_10_wasd_pan_on_build_but_move_in_its_menus() {
         timer_left_ms: Some(30_000),
         stage: session::view::BuildStage::Planning,
         plan: &NO_PLAN,
+        skip_clicked: false,
+        own_sold: 0,
         can_undo: false,
+        sells_left: 1,
+        moves_left: 0,
     });
     let mut harness = wasd_harness(sample.view(build, OnlineView::default()));
     harness.run_ok();
@@ -1196,7 +1200,11 @@ fn build_harness(sample: &SampleMatch) -> Harness<'_, Driver<'_>> {
         timer_left_ms: Some(30_000),
         stage: session::view::BuildStage::Planning,
         plan: &NO_PLAN,
+        skip_clicked: false,
+        own_sold: 0,
         can_undo: false,
+        sells_left: 1,
+        moves_left: 0,
     });
     let mut harness = wasd_harness(sample.view(build, OnlineView::default()));
     harness.run_ok();
@@ -1799,8 +1807,11 @@ fn r18_14_game_overs_measure_outlasts_settings_and_feedback_and_not_the_match() 
             .map(|slot| PlayerRoundStatistics {
                 slot: Slot(slot),
                 army_value: 200,
+                unit_gold: 200,
                 tech_gold: 0,
                 level_gold: 0,
+                card_gold: 0,
+                gold_from_cards: 0,
             })
             .to_vec(),
         damage: Some(vec![striker_row()]),

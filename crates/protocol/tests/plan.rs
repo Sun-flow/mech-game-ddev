@@ -6,7 +6,9 @@ use proptest::prelude::*;
 use protocol::plan::{
     PlanDecodeError, decode_ban_list, decode_round_plan, encode_ban_list, encode_round_plan,
 };
-use sim::{Fx, PlannedBeacon, PlannedMove, PlannedPack, PlannedTech, RoundPlan, UnitId, Vec2};
+use sim::{
+    Fx, PlannedBeacon, PlannedDrop, PlannedMove, PlannedPack, PlannedTech, RoundPlan, UnitId, Vec2,
+};
 
 /// R20.8: the fields the cards add to a plan, for a plan that takes no
 /// card: `card` 0, `card_kind` 255, `card_tech` 255, `card_pack` 0, and
@@ -52,7 +54,10 @@ fn r20_8_the_card_fields_follow_the_levels_field_by_field() {
         card_kind: 13,
         card_tech: 32,
         card_pack: UnitId(0x0100_0001),
-        drops: vec![pack(4, -65_536, 300, true, 0x0100_0002)],
+        drops: vec![PlannedDrop {
+            pack: pack(4, -65_536, 300, true, 0x0100_0002),
+            level: 2,
+        }],
         moves: vec![PlannedMove {
             first_unit_id: UnitId(5),
             centre: point(300, -65_536),
@@ -71,8 +76,8 @@ fn r20_8_the_card_fields_follow_the_levels_field_by_field() {
         0, 0, 0, //
         // card 3; card_kind 13; card_tech 32; card_pack 0x0100_0001.
         3, 13, 32, 0x81, 0x80, 0x80, 0x08, //
-        // drops: count 1; a pack as in R8.21.
-        1, 4, 0xFF, 0xFF, 0x07, 0xD8, 0x04, 1, 0x82, 0x80, 0x80, 0x08, //
+        // drops: count 1; a pack as in R8.21, then its level 2.
+        1, 4, 0xFF, 0xFF, 0x07, 0xD8, 0x04, 1, 0x82, 0x80, 0x80, 0x08, 2, //
         // moves: count 1; first_unit_id 5; x 300; y -65,536; rotated.
         1, 5, 0xD8, 0x04, 0xFF, 0xFF, 0x07, 1, //
         // sells: count 2.
@@ -299,7 +304,7 @@ proptest! {
         techs in proptest::collection::vec(any_tech(), 0..6),
         levels in proptest::collection::vec(any::<u32>(), 0..6),
         card in any::<(u8, u8, u8, u32)>(),
-        drops in proptest::collection::vec(any_pack(), 0..4),
+        drops in proptest::collection::vec((any_pack(), any::<u8>()), 0..4),
         moves in proptest::collection::vec(any_pack(), 0..4),
         sells in proptest::collection::vec(any::<u32>(), 0..4),
         beacon in proptest::collection::vec(any::<[i32; 6]>(), 0..3),
@@ -330,7 +335,10 @@ proptest! {
             card_kind: card.1,
             card_tech: card.2,
             card_pack: UnitId(card.3),
-            drops,
+            drops: drops
+                .into_iter()
+                .map(|(pack, level)| PlannedDrop { pack, level })
+                .collect(),
             moves,
             sells: sells.into_iter().map(UnitId).collect(),
             beacon,

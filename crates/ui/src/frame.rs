@@ -471,6 +471,8 @@ pub struct WorldOverlay {
     pub selection: Vec<PackId>,
     /// The packs being dragged with the mouse, if a drag is under way.
     pub drag: Option<DragPreview>,
+    /// The beacon being drawn, if one is (section 20.10).
+    pub beacon: Option<BeaconDrawing>,
     /// Whether the placement grid is shown.
     pub grid: bool,
     /// The Build screen's range circles (section 10.5, A128): every
@@ -500,6 +502,22 @@ pub struct DragPreview {
     /// (R8.24). A refused move is not applied; while the drag is over such a
     /// spot the dragged packs are drawn in the warning colour with a cross,
     /// without a sentence (A93).
+    pub valid: bool,
+}
+
+/// A beacon that the player is drawing on the Build screen, which the draft
+/// does not hold yet (section 20.10; R20.25): the points set so far, and as
+/// the last of them the one that follows the pointer or the keys.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct BeaconDrawing {
+    /// The circle's centre.
+    pub centre: Vec2,
+    /// The bend, once the centre is set.
+    pub bend: Option<Vec2>,
+    /// The end, once the bend is set.
+    pub end: Option<Vec2>,
+    /// Whether the last of the points could be set where it is; its leg is
+    /// drawn in the warning colour where it could not.
     pub valid: bool,
 }
 

@@ -108,6 +108,10 @@ mod tests {
             techs: Vec::new(),
             next_unit_counter: 1,
             cards: Vec::new(),
+            bulk_count: 0,
+            beacon: None,
+            spent: crate::rules::GoldSpent::default(),
+            gold_from_cards: 0,
         }
     }
 

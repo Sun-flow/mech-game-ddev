@@ -20,18 +20,17 @@ use crate::report::request::ReportRequest;
 /// valid and ended the match (R7.11), or a board that is not the mode's or
 /// is in none of the request's pairs.
 ///
-/// Outside a round robin the players of the attempt's `out` in the file
-/// are put out before its battle is created, and where a result shapes the
-/// next round, the battles of the earlier rounds that counted are run again
-/// to get their results, with the request's fault injection, as they ran on
-/// this client. A free-for-all has no life points (R16.3), so there nothing
-/// earlier is run.
+/// Section 16.9: "in every mode the verified attempt of each earlier round
+/// is run again first and counted, in a round robin on the boards of that
+/// round's `pairs` in the file, with the fault injection (13.7), as they ran
+/// on this client", because a later plan may spend the gold of cards and
+/// buy the levels those battles gave.
 ///
-/// A round robin's board needs no earlier result either (section 16.9): the
-/// re-run "applies the plans of the file's rounds up to this one, in order,
-/// as a replay does ..., then puts out the players it was handed and
-/// creates the board of the pair it was handed". The file's own pairs and
-/// the attempt's `out` are not read for it.
+/// Outside a round robin the players of the attempt's `out` in the file are
+/// put out before its battle is created. A round robin's re-run "puts out
+/// the players it was handed and creates the board of the pair it was
+/// handed": of the round asked for, the file's own pairs and the attempt's
+/// `out` are not read.
 pub(super) fn battle_of(request: &ReportRequest) -> Option<BattleRun> {
     let file = &request.match_file;
     let mut stepper = Stepper::start(file, request.corrupt_tick)?;

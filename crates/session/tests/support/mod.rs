@@ -12,6 +12,7 @@
 
 #![allow(dead_code, reason = "each test file uses its own part of the table")]
 
+pub mod gold_cards;
 pub mod leavers;
 
 use net::{
@@ -336,8 +337,15 @@ impl Table {
 
     /// Seats one more client, at the main menu, and answers its index.
     pub fn add_with(&mut self, config: SessionConfig) -> usize {
+        let source = Seeded(0x5EED_0000 + self.clients.len() as u64 * 7919);
+        self.add_drawing_from(config, source)
+    }
+
+    /// Seats one more client, which draws its random bytes from `source`: a
+    /// match's ID and nonces, and so every offer of cards (R20.4), are
+    /// others with another.
+    pub fn add_drawing_from(&mut self, config: SessionConfig, source: Seeded) -> usize {
         let index = self.clients.len();
-        let source = Seeded(0x5EED_0000 + index as u64 * 7919);
         let mut client = Client {
             session: Session::new(config, Box::new(source)),
             transport: Some(self.network.transport()),

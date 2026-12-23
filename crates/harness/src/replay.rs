@@ -46,8 +46,8 @@ use session::match_flow::{
 };
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
-    begin_round, deal_offer, level_threshold, match_decision, new_match_with, put_out,
-    record_experience, round_result, validate_ban_list_up_to,
+    begin_round, deal_offer, grant_card_gold, level_threshold, match_decision, new_match_with,
+    put_out, record_experience, round_result, validate_ban_list_up_to,
 };
 use sim::state::{BattleStatus, TickFrame, create_battle, step};
 use sim::{BattleState, LayoutId, Slot, TeamId, WallLayoutId};
@@ -433,6 +433,16 @@ impl Replaying<'_> {
                 } else {
                     apply_round_result(&mut self.state, &board.result);
                 }
+            }
+            // R20.11: "Life points are changed first, for every board of the
+            // round, and then this gold is given", to a copied player "from
+            // their own board".
+            for board in &ended {
+                let copy = match &board.pair {
+                    Some(pair) if pair.copy => Some(pair.seat1),
+                    _ => None,
+                };
+                grant_card_gold(&mut self.state, &board.battle, &board.result, copy);
             }
             // R17.9: the experience of a round that counts goes into the
             // packs, so that the next round's levels are checked as live. In

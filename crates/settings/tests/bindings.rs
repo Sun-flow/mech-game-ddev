@@ -132,14 +132,14 @@ fn no_two_default_bindings_conflict() {
 fn a_conflict_names_the_other_action_and_slot_and_changes_nothing() {
     let mut bindings = Bindings::defaults();
     bindings
-        .set(Action::BuildSell, 1, Some(chord("KeyX")), false)
+        .set(Action::BuildRefund, 1, Some(chord("KeyJ")), false)
         .unwrap();
     let before = bindings.clone();
-    let result = bindings.set(Action::BuildRotate, 0, Some(chord("KeyX")), false);
+    let result = bindings.set(Action::BuildRotate, 0, Some(chord("KeyJ")), false);
     assert_eq!(
         result,
         Err(BindError::Conflict {
-            with: Action::BuildSell,
+            with: Action::BuildRefund,
             slot: 1
         })
     );
@@ -159,7 +159,7 @@ fn a_conflict_names_the_other_action_and_slot_and_changes_nothing() {
 fn the_first_conflicting_action_in_table_order_is_reported() {
     let mut bindings = Bindings::defaults();
     bindings
-        .set(Action::BuildSell, 1, Some(chord("KeyY")), false)
+        .set(Action::BuildRefund, 1, Some(chord("KeyY")), false)
         .unwrap();
     bindings
         .set(Action::BuildToggleGrid, 1, Some(chord("KeyY")), false)
@@ -176,15 +176,15 @@ fn the_first_conflicting_action_in_table_order_is_reported() {
     // Lowest slot first: an action holding the key in both slots reports slot 0.
     let mut doubled = Bindings::defaults();
     doubled
-        .set(Action::BuildSell, 0, Some(chord("KeyY")), false)
+        .set(Action::BuildRefund, 0, Some(chord("KeyY")), false)
         .unwrap();
     doubled
-        .set(Action::BuildSell, 1, Some(chord("KeyY")), false)
+        .set(Action::BuildRefund, 1, Some(chord("KeyY")), false)
         .unwrap();
     assert_eq!(
         doubled.set(Action::BuildRotate, 1, Some(chord("KeyY")), false),
         Err(BindError::Conflict {
-            with: Action::BuildSell,
+            with: Action::BuildRefund,
             slot: 0
         })
     );
@@ -204,7 +204,7 @@ fn the_same_key_is_accepted_for_actions_that_share_no_state() {
     );
     // But a state-sharing action cannot take it.
     assert_eq!(
-        bindings.set(Action::BuildSell, 1, Some(chord("KeyG")), false),
+        bindings.set(Action::BuildRefund, 1, Some(chord("KeyG")), false),
         Err(BindError::Conflict {
             with: Action::BuildToggleGrid,
             slot: 0
@@ -228,7 +228,7 @@ fn a_fixed_key_alone_is_refused_before_any_conflict() {
     let before = bindings.clone();
     for name in ["Tab", "Enter", "Escape"] {
         assert_eq!(
-            bindings.set(Action::BuildSell, 1, Some(chord(name)), false),
+            bindings.set(Action::BuildRefund, 1, Some(chord(name)), false),
             Err(BindError::FixedKey),
             "{name}"
         );
@@ -240,14 +240,14 @@ fn a_fixed_key_alone_is_refused_before_any_conflict() {
 fn a_fixed_key_with_ctrl_or_alt_is_accepted() {
     let mut bindings = Bindings::defaults();
     assert_eq!(
-        bindings.set(Action::BuildSell, 1, Some(chord("Ctrl+Tab")), false),
+        bindings.set(Action::BuildRefund, 1, Some(chord("Ctrl+Tab")), false),
         Ok(())
     );
     assert_eq!(
         bindings.set(Action::BattleSpeedUp, 1, Some(chord("Alt+Space")), false),
         Ok(())
     );
-    assert_eq!(bindings.of(Action::BuildSell)[1], Some(chord("Ctrl+Tab")));
+    assert_eq!(bindings.of(Action::BuildRefund)[1], Some(chord("Ctrl+Tab")));
 }
 
 #[test]
@@ -262,14 +262,14 @@ fn a_slot_is_cleared_with_none_and_clearing_always_works() {
 fn a_bad_slot_changes_nothing_and_does_not_panic() {
     let mut bindings = Bindings::defaults();
     assert_eq!(
-        bindings.set(Action::BuildRotate, 2, Some(chord("KeyX")), false),
+        bindings.set(Action::BuildRotate, 2, Some(chord("KeyJ")), false),
         Ok(())
     );
     assert_eq!(
         bindings.set(Action::BuildRotate, usize::MAX, None, false),
         Ok(())
     );
-    bindings.set_swapping(Action::BuildRotate, 5, chord("KeyX"), false);
+    bindings.set_swapping(Action::BuildRotate, 5, chord("KeyJ"), false);
     assert_eq!(bindings, Bindings::defaults());
 }
 
@@ -320,7 +320,7 @@ fn a_binding_fires_only_with_exactly_its_modifiers() {
     let build = offline(InputState::Build);
     assert_eq!(
         bindings.action_for(&chord("KeyZ"), build),
-        Some(Action::BuildSell)
+        Some(Action::BuildRefund)
     );
     assert_eq!(
         bindings.action_for(&chord("Ctrl+KeyZ"), build),
@@ -386,11 +386,11 @@ fn the_same_key_fires_the_action_active_in_the_state() {
 fn the_second_slot_fires_too_and_gates_apply() {
     let mut bindings = Bindings::defaults();
     bindings
-        .set(Action::BuildSell, 1, Some(chord("Backspace")), false)
+        .set(Action::BuildRefund, 1, Some(chord("Backspace")), false)
         .unwrap();
     assert_eq!(
         bindings.action_for(&chord("Backspace"), offline(InputState::Build)),
-        Some(Action::BuildSell)
+        Some(Action::BuildRefund)
     );
     assert_eq!(
         bindings.action_for(&chord("KeyT"), offline(InputState::Lobby)),
@@ -435,7 +435,7 @@ fn rules_that_involve_no_debug_action_are_the_same_with_debug_tools_on() {
             Ok(())
         );
         assert_eq!(
-            bindings.set(Action::BuildSell, 1, Some(chord("Escape")), debug_tools),
+            bindings.set(Action::BuildRefund, 1, Some(chord("Escape")), debug_tools),
             Err(BindError::FixedKey)
         );
         bindings.set_swapping(Action::BuildRotate, 0, chord("KeyG"), debug_tools);
@@ -449,14 +449,14 @@ fn rules_that_involve_no_debug_action_are_the_same_with_debug_tools_on() {
 fn with_debug_tools_off_the_debug_keys_are_free_for_other_actions() {
     let mut bindings = Bindings::defaults();
     assert_eq!(
-        bindings.set(Action::BuildSell, 1, Some(chord("F3")), false),
+        bindings.set(Action::BuildRefund, 1, Some(chord("F3")), false),
         Ok(())
     );
     assert_eq!(
         bindings.set(Action::DisplayToggleFullscreen, 1, Some(chord("F4")), false),
         Ok(())
     );
-    assert_eq!(bindings.of(Action::BuildSell)[1], Some(chord("F3")));
+    assert_eq!(bindings.of(Action::BuildRefund)[1], Some(chord("F3")));
     assert_eq!(
         bindings.of(Action::DisplayToggleFullscreen)[1],
         Some(chord("F4"))
@@ -469,7 +469,7 @@ fn with_debug_tools_off_the_debug_keys_are_free_for_other_actions() {
     assert_eq!(
         bindings.set(Action::BuildRotate, 1, Some(chord("F3")), false),
         Err(BindError::Conflict {
-            with: Action::BuildSell,
+            with: Action::BuildRefund,
             slot: 1
         })
     );
@@ -481,7 +481,7 @@ fn with_debug_tools_on_a_debug_key_conflicts_as_any_other() {
     let mut bindings = Bindings::defaults();
     let before = bindings.clone();
     assert_eq!(
-        bindings.set(Action::BuildSell, 1, Some(chord("F3")), true),
+        bindings.set(Action::BuildRefund, 1, Some(chord("F3")), true),
         Err(BindError::Conflict {
             with: Action::DebugOverlay,
             slot: 0
@@ -552,16 +552,16 @@ fn with_debug_tools_off_a_debug_action_conflicts_with_nothing() {
 #[test]
 fn swapping_with_debug_tools_off_leaves_the_debug_action_its_key() {
     let mut bindings = Bindings::defaults();
-    bindings.set_swapping(Action::BuildSell, 0, chord("F3"), false);
-    assert_eq!(bindings.of(Action::BuildSell)[0], Some(chord("F3")));
+    bindings.set_swapping(Action::BuildRefund, 0, chord("F3"), false);
+    assert_eq!(bindings.of(Action::BuildRefund)[0], Some(chord("F3")));
     assert_eq!(bindings.of(Action::DebugOverlay)[0], Some(chord("F3")));
 }
 
 #[test]
 fn swapping_with_debug_tools_on_gives_the_debug_action_the_other_key() {
     let mut bindings = Bindings::defaults();
-    bindings.set_swapping(Action::BuildSell, 0, chord("F3"), true);
-    assert_eq!(bindings.of(Action::BuildSell)[0], Some(chord("F3")));
+    bindings.set_swapping(Action::BuildRefund, 0, chord("F3"), true);
+    assert_eq!(bindings.of(Action::BuildRefund)[0], Some(chord("F3")));
     assert_eq!(bindings.of(Action::DebugOverlay)[0], Some(chord("KeyZ")));
     assert_no_conflict(&bindings, true);
 }
@@ -573,20 +573,20 @@ fn swapping_with_debug_tools_on_gives_the_debug_action_the_other_key() {
 fn switching_debug_tools_on_empties_the_debug_slot_and_the_other_action_keeps_the_key() {
     let mut bindings = Bindings::defaults();
     bindings
-        .set(Action::BuildSell, 1, Some(chord("F3")), false)
+        .set(Action::BuildRefund, 1, Some(chord("F3")), false)
         .unwrap();
     let mut expected = bindings.clone();
     bindings.debug_tools_switched_on();
     expected.slots[Action::DebugOverlay as usize][0] = None;
     assert_eq!(bindings, expected);
-    assert_eq!(bindings.of(Action::BuildSell)[1], Some(chord("F3")));
+    assert_eq!(bindings.of(Action::BuildRefund)[1], Some(chord("F3")));
     assert_eq!(bindings.of(Action::DebugOverlay), &[None, None]);
     assert_eq!(bindings.of(Action::DebugPanel)[0], Some(chord("F4")));
     assert_no_conflict(&bindings, true);
     // The key now fires the action that kept it, with debug tools on.
     assert_eq!(
         bindings.action_for(&chord("F3"), context(InputState::Build, false, true)),
-        Some(Action::BuildSell)
+        Some(Action::BuildRefund)
     );
     assert_eq!(
         bindings.action_for(&chord("F3"), context(InputState::Menu, false, true)),
@@ -601,7 +601,7 @@ fn switching_debug_tools_on_changes_nothing_when_no_key_is_shared() {
     assert_eq!(bindings, Bindings::defaults());
 
     bindings
-        .set(Action::BuildSell, 1, Some(chord("F9")), false)
+        .set(Action::BuildRefund, 1, Some(chord("F9")), false)
         .unwrap();
     bindings
         .set(Action::DebugOverlay, 1, Some(chord("F10")), false)
@@ -650,7 +650,7 @@ fn switching_debug_tools_on_empties_only_the_slots_that_hold_a_shared_key() {
 fn switching_debug_tools_on_compares_the_modifiers_too() {
     let mut bindings = Bindings::defaults();
     bindings
-        .set(Action::BuildSell, 1, Some(chord("Ctrl+F3")), false)
+        .set(Action::BuildRefund, 1, Some(chord("Ctrl+F3")), false)
         .unwrap();
     let before = bindings.clone();
     bindings.debug_tools_switched_on();
@@ -709,7 +709,7 @@ fn after_switching_debug_tools_on_no_two_bindings_conflict() {
                 .set(Action::BattleSpeedUp, 1, Some(chord("F3")), false)
                 .unwrap();
             bindings
-                .set(Action::BuildSell, 1, Some(chord("F4")), false)
+                .set(Action::BuildRefund, 1, Some(chord("F4")), false)
                 .unwrap();
             bindings
                 .set(
@@ -793,7 +793,7 @@ fn the_chat_key_can_be_rebound() {
     }
     // T is free for another action now.
     assert_eq!(
-        bindings.set(Action::BuildSell, 1, Some(chord("KeyT")), false),
+        bindings.set(Action::BuildRefund, 1, Some(chord("KeyT")), false),
         Ok(())
     );
     // Both slots can be cleared.

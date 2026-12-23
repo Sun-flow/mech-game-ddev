@@ -9,7 +9,9 @@ use std::fmt;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use sim::{Fx, PlannedBeacon, PlannedMove, PlannedPack, PlannedTech, RoundPlan, UnitId, Vec2};
+use sim::{
+    Fx, PlannedBeacon, PlannedDrop, PlannedMove, PlannedPack, PlannedTech, RoundPlan, UnitId, Vec2,
+};
 
 use crate::envelope::{DecodeError, decode_postcard, encode_postcard};
 
@@ -40,6 +42,13 @@ struct WirePack {
     y: i32,
     rotated: bool,
     first_unit_id: u32,
+}
+
+/// A drop as it travels: the fields of its pack, then its level (R20.8).
+#[derive(Serialize, Deserialize)]
+struct WireDrop {
+    pack: WirePack,
+    level: u8,
 }
 
 /// A tech purchase as it travels.
@@ -81,7 +90,7 @@ struct WirePlan {
     card_kind: u8,
     card_tech: u8,
     card_pack: u32,
-    drops: Vec<WirePack>,
+    drops: Vec<WireDrop>,
     moves: Vec<WireMove>,
     sells: Vec<u32>,
     beacon: Vec<WireBeacon>,
@@ -174,6 +183,24 @@ impl From<WirePack> for PlannedPack {
     }
 }
 
+impl From<&PlannedDrop> for WireDrop {
+    fn from(drop: &PlannedDrop) -> WireDrop {
+        WireDrop {
+            pack: WirePack::from(&drop.pack),
+            level: drop.level,
+        }
+    }
+}
+
+impl From<WireDrop> for PlannedDrop {
+    fn from(drop: WireDrop) -> PlannedDrop {
+        PlannedDrop {
+            pack: PlannedPack::from(drop.pack),
+            level: drop.level,
+        }
+    }
+}
+
 /// Reads bytes that must hold exactly one `T`.
 fn decode_exactly<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, PlanDecodeError> {
     decode_postcard(bytes).map_err(|error| match error {
@@ -189,7 +216,7 @@ impl std::error::Error for PlanDecodeError {}
 /// a list of `kind` `u8`, `tech` `u8`; then `levels` as a list of `u32`, each
 /// a pack's `first_unit_id` (R17.10); then the fields of R20.8: `card`,
 /// `card_kind` and `card_tech` as `u8`, `card_pack` as `u32`, `drops` as a
-/// list of packs, `moves` as a list of `first_unit_id` `u32`, `x` `i32`, `y`
+/// list of packs, each followed by its `level` `u8`, `moves` as a list of `first_unit_id` `u32`, `x` `i32`, `y`
 /// `i32`, `rotated` yes/no, `sells` as a list of `u32`, and `beacon` as a
 /// list of six `i32`. `x` and `y` are the raw `Fx` values of a centre or a
 /// point.
@@ -209,7 +236,7 @@ pub fn encode_round_plan(plan: &RoundPlan) -> Vec<u8> {
         card_kind: plan.card_kind,
         card_tech: plan.card_tech,
         card_pack: plan.card_pack.0,
-        drops: plan.drops.iter().map(WirePack::from).collect(),
+        drops: plan.drops.iter().map(WireDrop::from).collect(),
         moves: plan.moves.iter().map(WireMove::from).collect(),
         sells: plan.sells.iter().map(|pack| pack.0).collect(),
         beacon: plan.beacon.iter().map(WireBeacon::from).collect(),
@@ -234,7 +261,7 @@ pub fn decode_round_plan(bytes: &[u8]) -> Result<RoundPlan, PlanDecodeError> {
         card_kind: wire.card_kind,
         card_tech: wire.card_tech,
         card_pack: UnitId(wire.card_pack),
-        drops: wire.drops.into_iter().map(PlannedPack::from).collect(),
+        drops: wire.drops.into_iter().map(PlannedDrop::from).collect(),
         moves: wire.moves.into_iter().map(PlannedMove::from).collect(),
         sells: wire.sells.into_iter().map(UnitId).collect(),
         beacon: wire.beacon.into_iter().map(PlannedBeacon::from).collect(),

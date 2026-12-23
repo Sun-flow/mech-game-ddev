@@ -1,11 +1,12 @@
 //! Levels and experience outside a battle (SPECS.md rules R17.6, R17.9 and
 //! R17.10, with the numbers of section 12.4).
 
-use super::cards::prices::level_price_of;
+use super::cards::prices::{level_price_of, share_of};
 use super::plan::{LevelFault, PlanError, PlanFault};
 use super::{MatchState, PlacedPack, PlayerState};
-use crate::data::{UnitKind, pack, rule_constants};
-use crate::num::UnitId;
+use crate::data::card_economy::DRILLED_CREWS_XP;
+use crate::data::{Card, UnitKind, pack, rule_constants};
+use crate::num::{PackId, Slot, UnitId};
 use crate::state::BattleState;
 
 /// Section 12.4: the experience the units of a pack of `kind` give in all at
@@ -127,21 +128,44 @@ pub(super) fn levels_cost(player: &PlayerState, levels: &[UnitId]) -> Option<u32
 }
 
 /// R17.9, for a round that counts: each unit's `xp_earned` is added to its
-/// pack's `xp`; a spawned unit's goes to the pack it counts towards. A unit
-/// whose pack is not in the match state adds nothing.
+/// pack's `xp`; a spawned unit's goes to the pack it counts towards. "For a
+/// player who holds Drilled Crews, what each pack receives in all is first
+/// multiplied by 5/4 and rounded down (R20.18)." A unit whose pack is not in
+/// the match state adds nothing.
 pub fn record_experience(state: &mut MatchState, battle: &BattleState) {
-    for unit in &battle.units {
-        if unit.xp_earned == 0 {
+    for ((owner, pack), in_all) in experience_received(battle) {
+        let Some(player) = state.player_mut(owner) else {
             continue;
-        }
-        let placed = state.player_mut(unit.owner).and_then(|player| {
-            let index = player.pack_index(UnitId(unit.pack_id.0))?;
-            player.packs.get_mut(index)
-        });
-        if let Some(placed) = placed {
-            placed.xp = placed.xp.saturating_add(unit.xp_earned);
+        };
+        let gained = if player.holds(Card::DrilledCrews) {
+            share_of(in_all, DRILLED_CREWS_XP)
+        } else {
+            in_all
+        };
+        let index = player.pack_index(UnitId(pack.0));
+        if let Some(placed) = index.and_then(|index| player.packs.get_mut(index)) {
+            placed.xp = placed.xp.saturating_add(gained);
         }
     }
+}
+
+/// What the units of each pack earned in `battle` in all, in ascending order
+/// of the pack's owner and ID; a pack whose units earned nothing is not in
+/// it.
+fn experience_received(battle: &BattleState) -> Vec<((Slot, PackId), u32)> {
+    let mut received: Vec<((Slot, PackId), u32)> = Vec::new();
+    for unit in battle.units.iter().filter(|unit| unit.xp_earned > 0) {
+        let pack = (unit.owner, unit.pack_id);
+        match received.binary_search_by_key(&pack, |&(pack, _)| pack) {
+            Ok(place) => {
+                if let Some((_, in_all)) = received.get_mut(place) {
+                    *in_all = in_all.saturating_add(unit.xp_earned);
+                }
+            }
+            Err(place) => received.insert(place, (pack, unit.xp_earned)),
+        }
+    }
+    received
 }
 
 #[cfg(test)]

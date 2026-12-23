@@ -4,7 +4,8 @@
 //! One row for each player, "in slot order, the local player first, each
 //! headed by the player's swatch and name, and in each row one bar for each
 //! round". A bar is the player's spending up to that round, stacked from
-//! the bottom: units, techs, levels. The parts differ by fill, in the text
+//! the bottom: units, techs, levels, and in a match with reinforcement cards
+//! those (section 20.10). The parts differ by fill, in the text
 //! colour, never by the player's colour. A round that did not count still
 //! has its bar, "since its plans were bought".
 
@@ -17,14 +18,14 @@ use session::view::{MatchView, RoundStatistics};
 use sim::Slot;
 
 use super::{
-    CAPTION_NOTHING_SPENT, CAPTION_SPENDING, Parts, ROUND_LABELS_POINTS, SCALE_POINTS, SPENDING,
-    SPENDING_PARTS, axis, caption, round_labels,
+    CAPTION_NOTHING_SPENT, CAPTION_SPENDING, CAPTION_SPENDING_WITH_CARDS, Parts,
+    ROUND_LABELS_POINTS, SCALE_POINTS, SPENDING, SPENDING_PARTS, axis, caption, round_labels,
 };
 use crate::base::context::text;
 use crate::base::focus;
 use crate::base::pieces::{
-    NAME, NUMBER, SWATCH_POINTS, fill, hud_order, match_entry, match_name, paint_entry_swatch,
-    small_muted, thousands,
+    NAME, NUMBER, SWATCH_POINTS, fill, from_reinforcements, hud_order, match_entry, match_name,
+    paint_entry_swatch, small_muted, thousands,
 };
 use crate::base::theme::{COLOURS, ITEM_SPACING_POINTS, colour, font, outline_stroke};
 
@@ -47,10 +48,13 @@ const BAR_POINTS: f32 = 28.0;
 const HATCH_LINE_POINTS: f32 = 2.0;
 /// The room between two lines of the hatching, measured across them.
 const HATCH_GAP_POINTS: f32 = 4.0;
+/// The side of a dot of the cards' part, and from one dot to the next.
+const DOT_POINTS: f32 = 2.0;
+const DOT_STEP_POINTS: f32 = 4.0;
 /// The size of a part's sample in the legend, in points.
 const SAMPLE_POINTS: Vec2 = Vec2::new(20.0, 12.0);
 
-/// One player's spending up to one round: "three sums over the plans of the
+/// One player's spending up to one round: "sums over the plans of the
 /// rounds so far, that round's included".
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) struct Spending {
@@ -61,17 +65,20 @@ pub(crate) struct Spending {
     pub techs: u64,
     /// "The cost of every pack level".
     pub levels: u64,
+    /// The cost of every card taken (section 20.10).
+    pub cards: u64,
 }
 
 impl Spending {
-    /// The bar's height: the three parts together.
+    /// The bar's height: the parts together.
     pub(crate) fn total(self) -> u64 {
-        self.units + self.techs + self.levels
+        self.parts().into_iter().sum()
     }
 
-    /// The parts from the bottom of the bar: units, techs, levels.
-    fn parts(self) -> [u64; 3] {
-        [self.units, self.techs, self.levels]
+    /// The parts from the bottom of the bar: units, techs, levels,
+    /// cards.
+    fn parts(self) -> [u64; 4] {
+        [self.units, self.techs, self.levels, self.cards]
     }
 }
 
@@ -79,13 +86,12 @@ impl Spending {
 /// the round does not hold.
 pub(crate) fn spending_of(round: &RoundStatistics, slot: Slot) -> Spending {
     round
-        .players
-        .iter()
-        .find(|point| point.slot == slot)
+        .of(slot)
         .map_or_else(Spending::default, |point| Spending {
-            units: u64::from(point.army_value),
+            units: u64::from(point.unit_gold),
             techs: u64::from(point.tech_gold),
             levels: u64::from(point.level_gold),
+            cards: u64::from(point.card_gold),
         })
 }
 
@@ -99,8 +105,8 @@ pub(crate) fn spending_rows(in_match: &MatchView<'_>) -> Vec<Slot> {
 }
 
 /// "Each share rounded to the nearest whole per cent of that bar's total",
-/// a half up: of units, techs and levels. All 0 for a bar of nothing.
-pub(crate) fn shares(spending: Spending) -> [u32; 3] {
+/// a half up: of units, techs, levels and cards. All 0 for a bar of nothing.
+pub(crate) fn shares(spending: Spending) -> [u32; 4] {
     let total = spending.total();
     spending.parts().map(|part| {
         if total == 0 {
@@ -112,7 +118,8 @@ pub(crate) fn shares(spending: Spending) -> [u32; 3] {
 }
 
 /// The values of the bar of the player in `slot` in round `index`, as text:
-/// "Round 5 · NAME: units 1,000 (63%), techs 400 (25%), levels 200 (13%)";
+/// "Round 5 · NAME: units 1,000 (63%), techs 400 (25%), levels 200 (13%)",
+/// in a match with cards with ", reinforcements 300 (10%)" after them;
 /// "a bar of nothing reads "Round 1 · NAME: nothing spent"".
 pub(crate) fn spending_caption(
     in_match: &MatchView<'_>,
@@ -132,7 +139,11 @@ pub(crate) fn spending_caption(
     let gold = spending.parts().map(|part| thousands(part as i64));
     let per_cent = shares(spending).map(|share| share.to_string());
     fill(
-        &CAPTION_SPENDING,
+        if in_match.state.rules.cards {
+            &CAPTION_SPENDING_WITH_CARDS
+        } else {
+            &CAPTION_SPENDING
+        },
         &[
             (NUMBER, &number),
             (NAME, &name),
@@ -142,6 +153,8 @@ pub(crate) fn spending_caption(
             ("TP", &per_cent[1]),
             ("LEVELS", &gold[2]),
             ("LP", &per_cent[2]),
+            ("CARDS", &gold[3]),
+            ("CP", &per_cent[3]),
         ],
     )
 }
@@ -157,7 +170,8 @@ pub(super) struct Cursor<'s> {
 
 /// One part of a bar, by its place from the bottom: units "filled", techs
 /// "crossed by diagonal lines 2 points wide and 4 apart", levels "an
-/// outline only"; all "in the text colour".
+/// outline only", cards "an outline filled with dots"; all "in the text
+/// colour".
 fn paint_part(painter: &egui::Painter, rect: Rect, part: usize) {
     if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return;
@@ -191,15 +205,33 @@ fn paint_part(painter: &egui::Painter, rect: Rect, part: usize) {
             }
             painter.rect_stroke(rect, 0, outline_stroke(COLOURS.text), StrokeKind::Inside);
         }
+        3 => {
+            // Rows of dots about the part's centre, as far as whole dots fit.
+            let across = |length: f32| ((length / 2.0 - DOT_POINTS) / DOT_STEP_POINTS).floor();
+            let (columns, rows) = (across(rect.width()), across(rect.height()));
+            if columns >= 0.0 && rows >= 0.0 {
+                for row in -(rows as i32)..=rows as i32 {
+                    for column in -(columns as i32)..=columns as i32 {
+                        let off = Vec2::new(column as f32, row as f32) * DOT_STEP_POINTS;
+                        let dot =
+                            Rect::from_center_size(rect.center() + off, Vec2::splat(DOT_POINTS));
+                        painter.rect_filled(dot, 0, ink);
+                    }
+                }
+            }
+            painter.rect_stroke(rect, 0, outline_stroke(COLOURS.text), StrokeKind::Inside);
+        }
         _ => {
             painter.rect_stroke(rect, 0, outline_stroke(COLOURS.text), StrokeKind::Inside);
         }
     }
 }
 
-/// "A legend names the three": a sample of each part's fill and its name.
-fn legend(ui: &mut Ui) {
-    for (part, entry) in SPENDING_PARTS.iter().enumerate() {
+/// The legend: a sample of each part's fill and its name, the cards' only in
+/// a match with them.
+fn legend(ui: &mut Ui, with_cards: bool) {
+    let parts = if with_cards { 4 } else { 3 };
+    for (part, entry) in SPENDING_PARTS.iter().take(parts).enumerate() {
         ui.add_space(ITEM_SPACING_POINTS);
         let (sample, _) = ui.allocate_exact_size(SAMPLE_POINTS, Sense::hover());
         if ui.is_rect_visible(sample) {
@@ -254,7 +286,7 @@ pub(super) fn chart(
     let in_match = parts.in_match;
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(text(&SPENDING)).strong());
-        legend(ui);
+        legend(ui, in_match.state.rules.cards);
     });
     let slots = spending_rows(in_match);
     let rows = slots.len();
@@ -343,13 +375,24 @@ pub(super) fn chart(
                 match_entry(in_match, *slot),
                 parts.weight,
             );
-            painter.text(
+            let name = painter.text(
                 Pos2::new(swatch.right() + ITEM_SPACING_POINTS, heading.center().y),
                 Align2::LEFT_CENTER,
                 match_name(in_match, *slot),
                 font(&name_style),
                 colour(COLOURS.text),
             );
+            let given = statistics.last().and_then(|round| round.of(*slot));
+            let given = given.map_or(0, |point| point.gold_from_cards);
+            if let Some(words) = from_reinforcements(in_match.state.rules.cards, given) {
+                painter.text(
+                    Pos2::new(name.right() + 2.0 * ITEM_SPACING_POINTS, heading.center().y),
+                    Align2::LEFT_CENTER,
+                    words,
+                    small.clone(),
+                    colour(COLOURS.muted_text),
+                );
+            }
             let y_of =
                 |value: u64| bars.bottom() - bars.height() * value.min(top) as f32 / top as f32;
             // Every line of the scale is drawn; where the rows are short,
