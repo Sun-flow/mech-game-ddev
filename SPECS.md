@@ -4377,6 +4377,7 @@ A headless command-line program (DV1, DV4):
   A side of a suite file may have a list `cards` of the same texts, as `"cards": ["improved:Ranger", "munitions"]`, so one suite can fight a board with and without a card; the command line's come after them.
   NAME is the card's identifier (section 12.17), and KIND a kind the template is open to, which a template needs and no other card may have.
   Only a card that changes a battle by being held is accepted: the kind upgrades but Elite and Veteran, Mass-Produced, the army-wide cards but Drilled Crews, and the variants; Elite and Veteran are measured with packs at a level, and what the others give is gold, packs or orders, which a suite writes as its packs and techs.
+  None of these is repeatable, so a side holds one once for each kind: a card given again adds nothing.
   A side's label names its cards; its cost and its pack gold do not count them, and a Mass-Produced pack counts at its cost of section 12.2.
   A card the command line names wrongly is an argument not understood; in a suite file it is an error like any other.
   Each matchup is run for seeds 1 to N (default 4; for `mixes`, N is the number of pairs) and each wall layout (W, default none; a file lists its own), once with side A in slot 0 and once in slot 1, on the `duel` layout as round 1.
