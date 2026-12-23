@@ -1,10 +1,12 @@
 //! Tick step 6: attacks (SPECS.md rule R8.11).
 
+use super::evasion::gain_elusive;
+use super::variants::count_blow;
 use super::{
-    Area, Blow, create_projectile, deal_damage, hit_enemies_around, make_counters, pay_cooldown,
-    shoot_instantly,
+    Aimed, Area, Blow, Reached, create_projectile, deal_damage, dodges, give_variant_status,
+    hit_enemies_around, make_counters, pay_cooldown, shoot_instantly,
 };
-use crate::data::{Tech, UnitKind, rule_constants};
+use crate::data::{Card, Tech, UnitKind, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::ground::{launch_canisters, units_to_pick_from};
 use crate::num::{Fx, UnitId, closer_than, within};
@@ -142,6 +144,8 @@ fn attack(
     if attacker.pays_cooldown {
         pay_cooldown(state, index);
     }
+    count_blow(state, index);
+    gain_elusive(state, index);
     // 2. The damage.
     let damage = attack_damage(state, frame, index, nearby);
 
@@ -174,8 +178,9 @@ fn attack(
 }
 
 /// R8.11, sub-step 2: the damage x of the attack of the unit at `index`: its
-/// damage stat, raised by Overwhelm and by Bulk Up (R21.10), then doubled by
-/// Charge, which this spends.
+/// damage stat, raised by Overwhelm and by Bulk Up (R21.10), doubled by
+/// Charge, then raised by the cards Opening Volley and Attrition Doctrine
+/// (R20.21). This spends Charge and the unit's first attack.
 fn attack_damage(
     state: &mut BattleState,
     frame: &TickFrame,
@@ -214,6 +219,19 @@ fn attack_damage(
         damage = damage.scaled(constants.charge_damage);
         state.units[index].charge_used = true;
     }
+
+    // R20.21: the cards come after every other change, Opening Volley first.
+    if !unit.attacked {
+        if state.holds_card(unit.owner, Card::OpeningVolley) {
+            damage = damage.scaled(constants.opening_volley_damage);
+        }
+        state.units[index].attacked = true;
+    }
+    if state.tick >= constants.attrition_from_tick
+        && state.holds_card(unit.owner, Card::AttritionDoctrine)
+    {
+        damage = damage.scaled(constants.attrition_damage);
+    }
     damage
 }
 
@@ -222,8 +240,10 @@ fn attack_damage(
 pub(super) type MakeBlow = fn(UnitId, UnitId, Fx, bool) -> Blow;
 
 /// R8.11, sub-step 3: the melee attack of the unit at `index` on its living
-/// target: the blow, the splash around the target's position, and Lifesteal.
-/// An attack of step 6 and a counterattack (R21.5) both come here.
+/// target: a Scout with Elusive may dodge it all (R21.8); else the blow, the
+/// splash around the target's position, what the unit's variant card gives
+/// with them, and Lifesteal. An attack of step 6 and a counterattack (R21.5)
+/// both come here.
 pub(super) fn melee_attack(
     state: &mut BattleState,
     frame: &mut TickFrame,
@@ -233,11 +253,15 @@ pub(super) fn melee_attack(
     make_blow: MakeBlow,
     nearby: &mut Vec<usize>,
 ) {
+    if dodges(state, frame, target.id, Aimed::MeleeBlow) {
+        return;
+    }
     let unit = state.units[index].clone();
     let stats = state.stats_of(&unit);
     // The blow on the target never ignores armour.
     let blow = make_blow(target.id, unit.id, damage, false);
     let mut removed = deal_damage(state, frame, blow);
+    give_variant_status(state, unit.id, target.id, Reached::ByHit);
 
     if stats.splash_radius > Fx::ZERO {
         let cleaves = unit.kind == UnitKind::Bruiser && state.unit_has_tech(&unit, Tech::Cleave);
@@ -258,6 +282,7 @@ pub(super) fn melee_attack(
             |state, frame, victim| {
                 let blow = make_blow(victim, unit.id, splash_damage, cleaves);
                 removed += deal_damage(state, frame, blow);
+                give_variant_status(state, unit.id, victim, Reached::BySplash);
             },
         );
     }

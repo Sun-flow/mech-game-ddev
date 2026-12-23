@@ -9,6 +9,8 @@ use super::*;
 use crate::base::access::harness::{Fixture, check_screen, menu_view, press};
 use crate::base::access::harness::{driven_harness, focused_label, has_text, shows, shows_part};
 
+mod cards;
+
 /// Whether the chosen kind has a stat line of this name: a text of that
 /// name above the group "What the stats mean", which names all twelve
 /// stats whatever the kind (R18.9).
@@ -193,7 +195,7 @@ fn section_10_15_the_interceptors_playstyle_tells_of_the_fading_interception() {
 
 /// Section 10.15 with A159: the Seeder is listed after the Echo, the last
 /// kind of tier 2, with its summary, its playstyle, its stats, a dash
-/// where its damage would stand, and its eight techs.
+/// where its damage would stand, and its nine techs.
 #[test]
 fn section_10_15_the_details_of_the_seeder() {
     let view = menu_view();

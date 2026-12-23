@@ -374,9 +374,9 @@ Everything in this section is a rule of that crate, except the BLAKE3 hashing of
   The simulation never sees real time.
 - **R6.5 One order.** "For each unit" always means ascending unit ID; "for each projectile" ascending projectile ID; "for each player" ascending slot; "for each team" ascending team ID.
   Whenever two candidates are equally good ("nearest", "smallest"), the one with the lower ID wins.
-- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID, none for an instant shot); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position); `Shot` (attacker ID, end position); `InterceptionMissed` (interceptor ID, projectile ID, position), for an Interceptor's shot at a rocket that missed (A186).
+- **R6.6 Events out, nothing else.** `sim` returns a list of presentation events from each tick, in the order they happened: `Attacked` (attacker ID, target ID); `ProjectileCreated` (projectile ID, attacker ID, kind, position); `Hit` (victim ID, attacker ID, HP removed as raw `Fx`, position); `Dodged` (unit ID, projectile ID, none for an instant shot and for a melee blow); `Died` (victim ID, killer ID, position); `BarrierHit` (barrier unit ID, amount absorbed, position); `BarrierBroken` (barrier unit ID), when a barrier reaches 0; `Spawned` (unit ID, position); `Splash` (position, radius); `RocketIntercepted` (interceptor ID, projectile ID, position); `Shot` (attacker ID, end position); `InterceptionMissed` (interceptor ID, projectile ID, position), for an Interceptor's shot at a rocket that missed (A186).
   Rendering, logging and (later) sound read them.
-  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` on a successful Evasion roll; `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, a delayed blast going off (R8.8), Flak Burst, Death Throes); `RocketIntercepted` for a rocket shot down and `InterceptionMissed` for a miss, both in R8.7 with the rocket's position; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
+  When each is produced: `Attacked` in R8.11 for every attack made, also for a melee attack whose target died earlier in the same step (Q79); `ProjectileCreated` in R8.8; `Hit` every time R8.12 is applied to a living unit, also when nothing is removed; `Dodged` when a Scout dodges (R21.8); `Died` when R8.12 kills; `BarrierHit` and `BarrierBroken` in R8.9; `Spawned` in R8.10; `Splash` for every area effect, at its centre and radius, also when no unit is inside it (Q79) (a splashing shot or melee blow, a shot that bursts at the end of its flight, a delayed blast going off (R8.8), Flak Burst, Death Throes); `RocketIntercepted` for a rocket shot down and `InterceptionMissed` for a miss, both in R8.7 with the rocket's position; `Shot` for every instant shot of R8.11 that is made, before the events of what it did (A146).
   The events of one hit come in the order: the `Hit` (and `Died`) of the unit hit, then `Splash`, then the splash hits in ID order.
   `BarrierHit` is placed at the point of the segment nearest the barrier unit's centre, and `BarrierBroken` follows it, before the `Hit` of a reflected shot.
   Events never feed back into the state and are not part of the digest.
@@ -431,8 +431,9 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   ID 0 means "no unit".
   - Units that come from a bought pack use counter values 1 to 8,388,607 (`0x000001` to `0x7FFFFF`).
     The owning client chooses them when it buys the pack (rule R8.25) and they travel in its plan (TC10).
-    No two packs of a match hold the same counter value at the same time, and a value is not used twice within one build phase, also after a sale or an undo.
-    A value of a pack sold in an earlier build phase can be given out again, because the next free counter follows from the locked plan alone (R8.22 step 2); no unit ever carried it into a battle (Q81).
+    No two packs of a match hold the same counter value at the same time, and a value is not used twice within one build phase, also after a refund, a sale or an undo.
+    A value of a pack that was bought and then refunded or sold in one earlier build phase can be given out again, because the next free counter follows from the locked plan alone (R8.22 step 2); no unit ever carried it into a battle (Q81).
+    A pack sold in a later round than it was bought in (R20.24) has fought, and its values are never given out again.
   - Units created during a battle (rule R8.10, Scavenge and Chaff Bay; rule R21.14, a Summoner's Thralls) use counter values from 8,388,609 (`0x800001`) upward: the n-th unit spawned for that owner in that battle gets `0x800000 + n`.
     These units exist only until the battle ends.
     The counter `0x800000` itself belongs to neither range, and a unit with it does not count as spawned.
@@ -449,6 +450,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   The Seeder's pick uses a next value whole, not a chance roll: index = (next value) % (the number of units to pick from).
   The fading interception adds the roll of an Interceptor's shot at a rocket (R8.7; A186).
   The techs of section 21 add the rolls of Retribution (R21.5) and of Toxic Skin (R21.9), both in section 8.5; a battle in which nobody owns either draws exactly as before.
+  Elusive adds to the Evasion roll, which becomes the Scout's dodge (R21.8; A216), and draws in one new place: when a melee blow is aimed at a Scout whose owner has it and that has a stack and no shroud.
   All arithmetic below wraps at 64 bits.
 - **R6.23 Seeding.** The generator is seeded from the 64-bit round seed (rule R7.9) with SplitMix64: set z to the seed; four times, do `z += 0x9E3779B97F4A7C15`, then `x = z`, `x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9`, `x = (x ^ (x >> 27)) * 0x94D049BB133111EB`, and output `x ^ (x >> 31)`.
   The four outputs are `s0`, `s1`, `s2`, `s3`.
@@ -458,6 +460,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   Toxin's roll uses n = 8,388,608 (50%) and Incendiary Rounds' n = 5,033,165 (30%: 16,777,216 x 3/10, rounded to the nearest whole number).
   An Interceptor's roll (R8.7) uses, rounded the same way, n = 13,421,773 (80%), 10,066,330 (60%), 6,710,886 (40%) or 3,355,443 (20%).
   Retribution's roll uses n = 5,033,165 (30%) and Toxic Skin's n = 8,388,608 (50%).
+  The Scout's dodge (R21.8) uses, for a chance of p points of 100, n = 16,777,216 x p / 100, rounded the same way: 335,544 (2%) to 2,013,266 (12%) with Elusive alone, 4,194,304 (25%) with Evasion alone, and up to 6,207,570 (37%) with both.
 - **Test vectors** (computed by hand from R6.23 and R6.24, not from game code).
   Seed 1 gives the state `0x910A2DEC89025CC1`, `0xBEEB8DA1658EEC67`, `0xF893A2EEFB32555E`, `0x71C18690EE42C90B`; the first three values are `0xCFC5D07F6F03C29B`, `0xBF424132963FE08D`, `0x19A37D5757AAF520`; their top 24 bits are 13,616,592, 12,534,337 and 1,680,253, so three 25% rolls give fail, fail, succeed.
   Seed 0 gives first value `0x53175D61490B23DF`.
@@ -479,7 +482,7 @@ Its fields, in digest order:
 | 4 | `spawn_count` | 8 x `u32` | Per slot, how many units were spawned in this battle |
 | 5 | `arena_width`, `arena_height` | 2 x `Fx` | From the layout (section 12.5) |
 | 6 | `walls` | list | Each wall: centre x, centre y, half width, half height (`Fx` each), in layout order |
-| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 17 kinds in table order (rule R8.1; the Thrall's, kind 16, by R21.13), then the tech levels of each of the 16 kinds that can be bought |
+| 7 | `players` | list | Per player in the battle (every player who is not out, R8.14), in slot order: `slot` (`u8`), `team` (`u8`), then the effective stats of each of the 17 kinds in table order (rule R8.1; the Thrall's, kind 16, by R21.13), then the tech levels of each of the 16 kinds that can be bought, then the cards held (R20.7): a list, in the order taken, of `card` (`u8`), `kind` (`u8`) and `tech` (`u8`) each, then the player's beacon (R20.25): a list of at most one, the circle's centre, the bend and the end (x, y as `Fx` each), then `salvage` (`u32`): 0 at the start, the summed unit values of the enemy units this player's units have killed (R20.11) |
 | 8 | `spawns` | 8 x `u16` | Per slot, the number of living spawns its player owns (R21.19); 0 for a slot with no player |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
@@ -488,6 +491,7 @@ The numbers section 12.3 keeps for techs it does not hold yet have their byte to
 The Thrall has no tech levels: no tech is bought for it (R21.13).
 A tech without levels is at 0 or 1, and a behaviour tech applies when its level is 1.
 The header keeps each player's effective stats per kind at level 1; a unit's maximum HP, damage and armour are those of its `level` (R17.7).
+Of a card held, `card` is its number of section 12.17, `kind` the kind it is held with and `tech` the tech chosen with it, as R20.7 has them, 255 for none; every card the player holds is in the list, one without an effect in battle too.
 The battle also holds the match's longest battle in ticks (R8.15), which is not one of its fields above: it is in no canonical bytes and no digest, as every client takes it from the same lobby settings; a battle stopped at another limit ends on another tick, which its `last` digest shows (A142).
 
 **Units**, a list in ascending ID order.
@@ -535,9 +539,24 @@ Dead units stay in the list until the battle ends.
 | 38 | `haste_ticks` | `u16` | Remaining ticks of doubled move speed (R21.6) |
 | 39 | `bulk_used` | `u8` | 1 once Bulk Up has fired for it (R21.10) |
 | 40 | `bulk_ticks` | `u16` | Remaining ticks of being bulked up (R21.10) |
-| 41 | `summon_ticks` | `u16` | Ticks until a Summoner summons its next Thrall (R21.14); 0 for a kind that is not a Summoner |
-| 42 | `summoned` | `u16` | The Thralls a Summoner has summoned in this battle (R21.14) |
-| 43 | `copied` | `u8` | 1 for a copy made by Necromancy (R21.16), 0 for every other unit (R21.19) |
+| 41 | `elusive` | `u8` | Stacks of Elusive, 0 to 6 (R21.7; A216); 0 for a unit that is not a Scout |
+| 42 | `shrouded` | `u8` | 1 while the unit is shrouded, else 0 (R21.7) |
+| 43 | `attacked` | `u8` | 1 once it has made an attack in step 6 (R20.21) |
+| 44 | `shield_hp` | `Fx` | What is left of its shield (R20.21) |
+| 45 | `unhit_ticks` | `u16` | Ticks since damage last reached it (R20.21) |
+| 46 | `armour_lost` | `Fx` | Armour it has lost to hits in this battle (R20.26 in section 8.5) |
+| 47 | `mark_ticks` | `u16` | Remaining ticks of its mark (R20.27) |
+| 48 | `mark_pct` | `u8` | How much more damage the mark makes it take, in points of 100; it means nothing while `mark_ticks` is 0 |
+| 49 | `chill` | `u8` | Points of chill, 0 to 14 (R20.28) |
+| 50 | `chill_ticks` | `u16` | Remaining ticks of those points |
+| 51 | `chill_immune` | `u16` | Remaining ticks in which it gains no chill |
+| 52 | `toxic_stand` | `u16` | Ticks it has stood on toxic ground towards the next stack of poison, 0 to 29 (R20.29 in section 8.6) |
+| 53 | `blows` | `u8` | For a Bruiser whose owner holds Shock Hammer: which attack of three its last one was, 1 to 3, and 0 before its first (R20.30); 0 for every other unit |
+| 54 | `route_left` | `u8` | The points of its beacon's path it has still to reach: 2, 1 or 0 (R20.25); 0 for a unit that follows no beacon |
+| 55 | `route_offset` | 2 x `Fx` | Where it started less the centre of its beacon's circle (R20.25); 0 for a unit that follows no beacon |
+| 56 | `summon_ticks` | `u16` | Ticks until a Summoner summons its next Thrall (R21.14); 0 for a kind that is not a Summoner |
+| 57 | `summoned` | `u16` | The Thralls a Summoner has summoned in this battle (R21.14) |
+| 58 | `copied` | `u8` | 1 for a copy made by Necromancy (R21.16), 0 for every other unit (R21.19) |
 
 The unit fields that package 77 adds (`essence`, `acid_ticks`: section 21.12) stand between `summoned` and `copied`.
 The pending counters of R21.5 are no field of the state: the list is empty at the end of every tick and is in no canonical bytes.
@@ -579,18 +598,20 @@ A delayed blast is removed from the list when it goes off.
 | 7 | `slows` | `u8` | 1 or 0 |
 
 **Grounds**, a list in the order they were created (R17.18; A159).
-A ground is a Seeder's canister from the moment it is fired: it flies while its `delay` is above 0 and lies after that, and it is removed from the list when its time is over.
+A ground is a Seeder's canister from the moment it is fired, or a ground a card creates (R20.29, R20.30): it flies while its `delay` is above 0 and lies after that, and it is removed from the list when its time is over.
 
 | # | Field | Type | Meaning |
 | --- | --- | --- | --- |
-| 1 | `team` | `u8` | The team of the Seeder that fired the canister |
-| 2 | `attacker` | `u32` | Unit ID of that Seeder |
-| 3 | `pos` | 2 x `Fx` | Where the canister lands: the position of the unit picked, as it was when the canister was created |
-| 4 | `radius` | `Fx` | The Seeder's splash radius |
+| 1 | `team` | `u8` | The team of the Seeder that fired the canister, or of the unit whose death, pulse or shell made the ground |
+| 2 | `attacker` | `u32` | Unit ID of that unit |
+| 3 | `pos` | 2 x `Fx` | Where the canister lands: the position of the unit picked, as it was when the canister was created; the centre of a card's ground |
+| 4 | `radius` | `Fx` | The Seeder's splash radius, or the radius the card's rule gives |
 | 5 | `delay` | `u16` | Ticks until the canister lands; the ground lies when this is 0 |
 | 6 | `ticks_left` | `u16` | Ticks the ground lies, or has left to lie |
-| 7 | `burns` | `u8` | 1 or 0: Incendiary Canisters |
+| 7 | `burns` | `u8` | 1 or 0: Incendiary Canisters, and the ground of Incendiary Shells |
 | 8 | `freezes` | `u8` | 1 or 0: Cryo Canisters |
+| 9 | `toxic` | `u8` | 1 or 0: Toxic Canisters, and the grounds of Toxic Swarm and Toxic Pulse (R20.29) |
+| 10 | `slows` | `u8` | 1 for a Seeder's ground, 0 for a ground a card creates (R20.29) |
 
 **Distance fields**, a list with one item per team that has a player in the match, in ascending team order (rule R8.2).
 Each item is the team ID (`u8`) followed by the list of that field's cells in row order (row 0 first, each row from column 0; the count is rows x columns), each cell being `dist` (`u16`) then `label` (`u32`).
@@ -607,7 +628,7 @@ The steps run in this order; the rule for each is in section 8.
 2. **Targets.** Every living unit chooses its target (R8.3).
 3. **Movement.** Every living unit's new position is computed from one snapshot of all positions: its own move, the pushes of separation, then walls and bounds.
    Then the holding counter is updated (R8.4 to R8.6).
-4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn and freeze it (R17.19); then its timers of section 21 count down: intangible, reviving with its HP, haste, Bulk Up with its healing (R21.1, R21.6, R21.10).
+4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn, freeze and poison it (R17.19, R20.29); then a Static Barrier it stands in slows it, and its mark and its chill count down (R20.22, R20.30); then Field Repairs counts and heals (R20.21); then its timers of section 21 count down: intangible, reviving with its HP, haste, Bulk Up with its healing (R21.1, R21.6, R21.10); then Regeneration heals it (R21.11).
 5. **Interception.** Interceptors shoot at rockets, and shoot them down or miss (R8.7).
    Then the pending counters are made (R21.5).
 6. **Attacks.** Units attack: melee damage lands now, ranged attacks create projectiles (R8.11), and a Seeder's launch creates grounds (R17.17).
@@ -728,7 +749,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 20 | `Speed` | relayed | `speed`: `u8` (1, 2 or 4) |
 | 21 | `SetName` | client to host | `name`: text, at most 24 characters (A190) |
 
-The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`; then the fields of R20.8: `card` `u8`, `card_kind` `u8`, `card_tech` `u8`, `card_pack` `u32`, `drops` as a list of packs like `packs`, `moves` as a list of `first_unit_id` `u32`, `x` `i32`, `y` `i32`, `rotated` yes/no, `sells` as a list of `u32`, and `beacon` as a list of six `i32`, the x and y of the circle's centre, of the bend and of the end) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
+The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`; then the fields of R20.8: `card` `u8`, `card_kind` `u8`, `card_tech` `u8`, `card_pack` `u32`, `drops` as a list of packs like `packs`, each followed by its `level` `u8`, `moves` as a list of `first_unit_id` `u32`, `x` `i32`, `y` `i32`, `rotated` yes/no, `sells` as a list of `u32`, and `beacon` as a list of six `i32`, the x and y of the circle's centre, of the bend and of the end) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre, and so is every coordinate of a move and of a beacon.
 An empty plan is 11 bytes: three empty lists, `card` 0, `card_kind` 255, `card_tech` 255, `card_pack` 0 and four empty lists.
 Kind numbers are 0 to 15 in the order of section 12.1, the 16 kinds that can be bought, and tech numbers 1 to 52 (section 12.3).
@@ -999,7 +1020,7 @@ Geometry follows section 6.2 exactly.
 
 ### 8.1 Units and their stats
 
-- **R8.1 Effective stats.** A unit's stats are its kind's row in section 12.1 with its owner's techs for that kind applied, in the order the player bought them (domain rule 9).
+- **R8.1 Effective stats.** A unit's stats are its kind's row in section 12.1 with its owner's techs for that kind applied, in the order the player bought them (domain rule 9), and then its owner's held cards (R20.19).
   Nothing else changes stats.
   Twelve of the stat techs and one behaviour tech, Lingering Ground, have **levels**: a player can own each up to three times for a kind, and the second and the third purchase are its levels 2 and 3 (Q349, A150).
   Every other tech, stat or behaviour, has one level.
@@ -1028,9 +1049,30 @@ Geometry follows section 6.2 exactly.
   Lingering Ground is a behaviour tech with levels, the one exception to the rule that only the techs that change a stat have them: the time a ground lasts is not a stat of section 12.1 (A159).
   Its first level adds 60 ticks to the time a ground of its owner's Seeders lies and each later level 30, read from its level when a canister is created (R17.18).
   The decimals of this table are converted by R6.7 and the fractions applied by R6.10, each level on the result of the purchases before it: a Striker's Hardened Frame gives 600 x 6/5 = 720, then 720 x 11/10 = 792, then 792 x 11/10 = 871.2.
-  After the techs: move speed per tick = move speed / 30 and projectile speed per tick = projectile speed / 30 (R6.11, dividing by the whole number 30).
+  After the techs and the cards: move speed per tick = move speed / 30 and projectile speed per tick = projectile speed / 30 (R6.11, dividing by the whole number 30).
   A unit starts a battle with HP = maximum HP and barrier HP = its barrier HP stat.
   Techs are applied as owned, without checking again that each applies to the kind or has that many levels: R8.22 step 4 has refused any other plan.
+- **R20.19 Card changes to stats.** After the level (R17.7) and the techs (R8.1), and before the speeds are divided by 30, a unit's stats are changed by its owner's held cards (R20.7), in the order taken, with the fractions of R6.10, each on the result of the one before:
+
+  | Card | Change |
+  | --- | --- |
+  | Reinforced, Hardened Army | maximum HP x 11/10 |
+  | Swift | move speed x 23/20 |
+  | Forced March | move speed x 11/10 |
+  | Sharpened, Munitions | damage x 11/10 |
+  | Extended | attack range + 30 |
+  | Rapid | attacks per second x 23/20 |
+  | Improved | maximum HP x 6/5, damage x 11/10 |
+  | Plated | armour + 20 |
+  | Mass-Produced | maximum HP x 7/10, damage x 7/10 |
+  | Combined Arms | maximum HP x (100 + 3 x k) / 100, damage x (100 + 3 x k) / 100, k being the different kinds among the player's placed packs, at most 6 |
+  | Spearhead | maximum HP x 5/4, damage x 5/4, for the kind the player has the most placed packs of (the first in the order of section 12.1 on a tie) |
+
+  A kind card changes the units of its kind; an army-wide card every unit of the player; a unit spawned in battle is changed as its kind is.
+  Mass-Produced changes every unit of the kind the player owns, those of packs bought before the card too.
+  The placed packs that Combined Arms and Spearhead count are those the battle is created from (R8.14), from every round so far, each pack once whatever its size or level; a unit that dies or appears during the battle changes neither.
+  So a level 1 Striker with Hardened Frame whose owner holds Reinforced and then Hardened Army has 600 x 6/5 = 720, then 792, then 871.2 HP; a level 2 Striker with neither tech nor other card than Improved has 1,200 x 6/5 = 1,440 HP and 420 x 11/10 = 462 damage.
+  Every other card changes no stat; the army-wide rules that act during a battle are in R8.11, R8.12 and R8.14.
 - A kind is **melee** when its projectile is "none" (domain rule 10); otherwise it is **ranged**.
   A ranged kind whose projectile is "instant" (the Sniper) creates no projectile: its attack lands at once (R8.11 sub-step 4; A146).
   A ranged kind whose projectile is "canister" (the Seeder) creates no projectile either: its launch creates grounds (R17.17, R17.18; A159).
@@ -1142,6 +1184,7 @@ Geometry follows section 6.2 exactly.
        So a unit whose straight way to its target crosses the blocked cells walks around them.
      - Otherwise u holds its position.
      - A step towards a target or a cell centre is always the full v, also when the goal is nearer than that: there is no shorter last step.
+     - A unit with `route_left` above 0 walks its beacon's path in place of all of these but holding and stepping away (R20.25, "In battle", below).
   3. **Separation.** For every other living unit o (of any team) whose snapshot position is closer to p than m = (radius of u + radius of o) x 21/20: let e be the distance between them. u is pushed away from o by (m - e) / 2 (the step of R6.14 from o's position towards p, of that length).
      If e = 0, the push is (m / 2, 0) for the unit with the lower ID and (-m / 2, 0) for the other.
      The pushes from all such units are added together.
@@ -1154,12 +1197,25 @@ Geometry follows section 6.2 exactly.
   6. **Bounds.** Clamp x to [radius, arena width - radius] and y to [radius, arena height - radius].
      Where the limits would cross (a radius wider than half the arena, which no kind has), the upper limit wins.
 - A unit whose speed v after step 1 is 0 (Fortress Mode, or a frozen unit) has no wish but is still pushed by steps 3 to 6.
+- **R20.25 Beacons, in battle (A209, A223).** The rest of the rule, who may draw a beacon and where, is in section 8.9.
+  A unit that starts the battle within 80 of the centre of its player's beacon follows it: its `route_left` is 2 at the start, and its `route_offset` is where it starts less that centre (R8.14).
+  A unit that appears during the battle follows none.
+  - **Its own path.** Each follower has a path of its own, the beacon's path moved to where the unit starts, with the same directions and lengths (treemom, P71.7: "they should all follow identical shape relative to their starting position, defined by the shape of the core line").
+    Its next point is the beacon's bend while `route_left` is 2 and the beacon's end while it is 1, plus its `route_offset`, with x clamped to [radius, arena width - radius] and y to [radius, arena height - radius]; where that place lies in a wall's blocked rectangle (R8.2), it is the beacon's own bend or end, clamped the same way.
+    The clamp also holds for the beacon's own point, so that a wide unit can come within 20 of a point in a corner of the arena.
+  - **Walking it.** In sub-step 2 of R8.4 a follower whose wish is to hold its position or to step away from its target does so.
+    Any other wish, that of a unit without a target included, is replaced: when the walking line from p to its next point is clear, the unit steps towards that point by v; otherwise it follows the field for that tick.
+    So a follower fights whatever comes within its range on the way, and walks on when nothing there is left to fight.
+  - **Reaching a point.** After sub-step 6 of R8.4, a living follower whose new position is within 20 of its next point has its `route_left` lowered by 1, by 1 a tick at most.
+    A route ends only so (treemom, Q446: "route ends when units reach its end"); from then on the unit moves as any other.
 - **Uniform grid.** Neighbour lookups (separation, target search, splash, auras) use a uniform grid rebuilt each tick by a counting sort of the units in ID order.
   The cell size is an implementation value (50 to start with) and must not change any result: every rule above is defined by distances, not by cells, so when and how often it is rebuilt within a tick (step 2 reads positions from before the move, steps 5 to 8 from after it, and step 8 adds units) is the implementation's choice.
   No step of the tick may compare every unit with every other unit (HR4).
   The grid holds living units only, answers for the positions at its last rebuild and leaves out a unit that has died since; a lookup with a negative radius finds nothing, and a position outside the arena counts in the nearest edge cell.
 - **R8.5 Slow.** Slow Shells sets the `slow_ticks` of every unit the shell or the pulse hits, directly or by splash, and of every unit a delayed blast of such a pulse damages, to 60 (R8.8; it does not add up).
   A ground slows too: each tick a unit stands on a ground that lies, its `slow_ticks` becomes at least 2 (R17.19; A159).
+  A ground that a card creates does not slow (`slows` is no, R20.29).
+  Frost Bolts (R20.28) and Concussive Blows (R20.30) set `slow_ticks` to 60 as Slow Shells does, and an enemy's Static Barrier raises it to at least 2 as a ground does (R20.30).
   A slowed unit moves at half speed (R8.4 step 1).
   Slow changes nothing else.
 - **R8.6 Holding position and Entrench.** Every unit has an `anchor`, the spot where it settled; at the start of a battle it is the unit's position.
@@ -1171,13 +1227,21 @@ Geometry follows section 6.2 exactly.
 ### 8.5 Attacks and damage
 
 - **R8.12 Damage.** "Unit v takes x damage from unit k" means: if v is not alive, or is intangible (R21.1), nothing happens, and no `Hit` event is produced for an intangible v.
-  Otherwise the amount is x - v's armour, but at least the least damage of a hit after armour, 1 (section 12.4; A127), and never more than x; or x itself when the rule says armour is ignored.
+  **Marked (R20.27).** While v's `mark_ticks` is above 0, x is first multiplied by (100 + `mark_pct`) / 100 (R6.10), also when armour is ignored.
+  Then the amount is x - v's armour, but at least the least damage of a hit after armour, 1 (section 12.4; A127), and never more than x; or x itself when the rule says armour is ignored.
+  v's armour here is its armour stat less its `armour_lost`, never below 0 (R20.26).
   In raw values: max(x - armour, min(1, x)), which is x - armour or 1 for every hit the data of section 12 can make.
-  **Bulked up (R21.10).** While v's `bulk_ticks` is above 0 the amount, after armour or with armour ignored, becomes amount x 7/10 (R6.10), at least 1 and never more than it was: max(amount x 7/10, min(1, amount)).
-  This is the order of R21.2 for the rules built so far; the cards of section 20 take their places in it when they are built.
-  `removed` = min(amount, v's HP). v's HP decreases by `removed`; v's `damage_soaked` and k's `damage_dealt` increase by `removed`.
+  **Last Stand (R20.21).** If v's owner holds the card and v's HP when the damage arrives is below 3/10 of its maximum HP (HP x 10 < maximum HP x 3), the amount, after armour or with armour ignored, becomes amount x 3/4 (R6.10), at least 1 and never more than it was: max(amount x 3/4, min(1, amount)) (P67.5).
+  **Bulked up (R21.10).** Then, while v's `bulk_ticks` is above 0 the amount becomes amount x 7/10 (R6.10), at least 1 and never more than it was: max(amount x 7/10, min(1, amount)).
+  **The shield (Deployment Shields, R20.21).** Then v's `shield_hp` takes min(amount, `shield_hp`): it falls by that and the amount with it, whatever the source of the damage; a shield never comes back.
+  What the shield takes is added to v's `damage_soaked` and counts for nothing else: not for k's `damage_dealt`, v's `damagers` (R17.8), Lifesteal or a share of HP (R21.3).
+  A hit the shield takes whole is a hit all the same: it strikes (R21.2), what the hit does beside its damage follows (R8.8), and its `Hit` event has 0 removed.
+  This is the order of R21.2 for the rules built so far; the acid takes its place in it when it is built.
+  If the damage v took, shield included, is above 0, v's `unhit_ticks` becomes 0 (Field Repairs, R8.11).
+  `removed` = min(the amount left, v's HP). v's HP decreases by `removed`; v's `damage_soaked` and k's `damage_dealt` increase by `removed`.
   If v's HP is now 0, v dies: `alive` becomes 0 at once, k's `kills` increases by 1, and the death (victim v, killer k) is appended to this tick's death list.
   Dead units stay in the unit list, so a dead k still receives the credit.
+  If k's team is not v's, the `salvage` (section 6.5) of k's owner increases by the unit value of v's kind (section 12.2; R20.11), whether or not they hold a card.
   **Undying (R21.6).** If v's HP is now 0, v is a Berserker whose owner has Undying and v's `undying_used` is 0, v falls and does not die: `alive` stays 1, k's `kills` increases by 1, the fall (victim v, killer k) is appended to this tick's death list, marked as a fall, no experience is shared (R17.8) and no `Died` event is produced; `undying_used` becomes 1, `revive_ticks` 60, and v's `poison_stacks`, `poison_ticks` and `burn_ticks` become 0.
   **Reaching a share of HP (R21.3).** If `removed` is above 0 and v's HP is now above 0: a Berserker whose owner has Final Stand, with `final_stand_used` 0 and HP x 10 <= maximum HP x 3, gets `final_stand_used` = 1 and `intangible_ticks` = 60 (R21.4); a Bruiser whose owner has Bulk Up, with `bulk_used` 0 and HP x 2 <= maximum HP, gets `bulk_used` = 1 and `bulk_ticks` = 300 (R21.10).
   **Struck (R21.2).** Each source of damage says whether it strikes: a melee blow and its splash, a projectile's hit, splash and burst, an instant shot, a delayed blast and a Flak Burst do; poison, burn, a ground, Death Throes, Reflective Barrier and a counterattack do not.
@@ -1190,6 +1254,8 @@ Geometry follows section 6.2 exactly.
      This is x1 at full HP rising in a straight line to x2.5 at 0 HP.
   2. Entrench (owner has the tech for this kind): a = a x (25 + 3 x stacks) / 25, stacks from R8.6.
   3. Expendable (unit has stacks): a = a x (20 + 3 x `expendable_stacks`) / 20.
+  4. Adrenaline (R20.21; owner holds the card), while the battle's `tick` is below 150: a = a x 5/4.
+     The first 150 ticks of a battle are ticks 0 to 149, 5 seconds; an attack made in them pays the shorter interval whole, also where it ends after them, and launches and interceptions pay it as attacks do.
      The **attack interval** is then `interval = (30 << 32) / raw a` in `i64`, truncated; the result is a raw `Fx` number of ticks (30 ticks divided by the rate, by R6.11).
      `raw a` is never 0 because every kind that attacks has a rate above 0, and the Summoner, whose rate is 0, never attacks (R21.12) (a rate of 0 or below would give the largest interval the type holds).
 - **R8.11 Timers and attacks.**
@@ -1201,13 +1267,20 @@ Geometry follows section 6.2 exactly.
     So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack, in eight parts (a Sentinel of 2,200 HP with five stacks loses 110 each 15 ticks, 220 a second), and a burn 20 a second for 3 seconds, in six parts of 10; a new burn starts the time again and does not stack.
     The damage is R8.12's: it counts for the statistics of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer, for step 8.
     A unit that dies of poison keeps its `burn_ticks` as they were; `poison_by` and `burn_by` stay as they were when the time has run out.
+    A poison whose `poison_by` is a unit of v's own team, as a toxic ground can give it (R20.29), does its damage as R17.21 has it: nothing for that unit's `damage_dealt` and `kills`, no entry in `damagers`, and no experience for anyone.
     **Grounds (A159).** Then, for the same unit if it is still alive, the grounds it stands on act on it (R17.19).
+    **The variants (R20.22).** Then, for the same unit if it is still alive: Static Barrier slows it (R20.30); `mark_ticks` decreases by 1 if it is above 0 (R20.27); `chill_ticks` decreases by 1 if it is above 0, and when it has reached 0 `chill` becomes 0; `chill_immune` decreases by 1 if it is above 0 (R20.28).
+    **Field Repairs (R20.21).** Then, for the same unit if it is still alive, `unhit_ticks` rises by 1 (it stops at 65,535), unless damage reached the unit earlier in this step, which left it at 0.
+    If its owner holds the card and `unhit_ticks` is now 90 or more and a multiple of 15, the unit's HP rises by maximum HP x 1/100 (R6.10), up to maximum HP.
+    So a unit damaged in tick T, in whichever step, heals first in step 4 of tick T + 90 and then every 15 ticks, 2% of its maximum HP a second, until damage reaches it again (P67.1).
+    Damage reaches a unit when R8.12 takes some from its HP or its shield, whatever the source; a shot that a barrier absorbs or that is dodged does not reach it, the barrier's own unit included (P67.2).
+    `unhit_ticks` is counted for every unit, with the card or without; the shield is not healed.
     **The timers of section 21.** Then, for the same unit if it is still alive, in this order, each only if it is above 0 and was not set earlier in this step for this unit (Timers, section 21):
     `intangible_ticks` decreases by 1 (R21.1);
     `revive_ticks` decreases by 1, the unit's HP becomes maximum HP x 3/10 x (60 - `revive_ticks`) / 60 (two R6.10 ratios in that order), and when it has reached 0 `haste_ticks` becomes 180 (R21.6);
     `haste_ticks` decreases by 1, but not in the tick that set it;
     `bulk_ticks` decreases by 1, and when it is then a multiple of 15, 0 included, the unit's HP rises by 10, up to maximum HP (R21.10).
-    Package 74's Regeneration follows them (R21.11).
+    **Regeneration (A216).** Then, for the same unit if it is still alive, Regeneration heals it (R21.11).
   - Step 6 of the tick: first make the list of attackers: every living unit u, in ID order, with `cooldown <= 0`, a living target t, distance d to t with minimum range <= d <= attack range (R6.12), and line of sight to t (R8.13), both taken from the positions after this tick's movement; an Interceptor that shot at a rocket in step 5 of this tick, whether it shot it down or missed (R8.7), is not in the list.
     A Summoner is never in it (R21.12).
     A frozen unit (R17.20) is not in the list, and a Seeder is in it by the test of R17.17, not by this one.
@@ -1217,11 +1290,19 @@ Geometry follows section 6.2 exactly.
     A wall can still stop a shot whose target moved behind it after it was fired (R8.8).
     Then, for each attacker in that order, even if it has died since the list was made; but a Berserker that has fallen since (R21.6) makes no attack, and its cooldown is not spent:
     1. `cooldown = cooldown + interval`. (The cooldown was between -1 and 0, so the fraction of a tick carries over and the long-run rate is exact.)
+       Shock Hammer counts the attack here (R20.30).
+       A Scout whose owner has Elusive gains a stack or its shroud (R21.7).
     2. The damage x = u's damage stat.
        Overwhelm (Chaff whose owner has it): x increases by 3 for each other living Chaff of the same owner within 50 of u, counting at most 6 (A167).
        Bulk Up (u's `bulk_ticks` is above 0, R21.10): x increases by 30, before Charge doubles it.
        Charge (Bruiser whose owner has it, `charge_used` = 0, and u is at least 100 from its `start_pos`): x = x x 2 and `charge_used` becomes 1.
-    3. **Melee:** let h be u's HP before this attack. t takes x from u (R8.12).
+       Opening Volley (R20.21; u's owner holds the card and u's `attacked` is 0): x = x x 3/2.
+       Then `attacked` becomes 1, for every unit, with the card or without.
+       Attrition Doctrine (R20.21; u's owner holds the card and the battle's `tick` is 900 or more): x = x x 5/4.
+       Splash, pass-through, a burst and Aftershock's blast are parts of x, so both change them too; a launch of canisters (R17.17), an interception (R8.7) and a counterattack (R21.5) are not attacks of this step: they neither set `attacked` nor gain from either card.
+       Nor does Attrition Doctrine change poison, burn, a ground or Death Throes, and an Interceptor's cards add nothing to its Flak Burst, which deals the damage the rocket was fired with, the cards of the rocket's own side included (P67.6).
+    3. **Melee:** if t is a Scout whose owner has Elusive, it may dodge the blow (R21.8); on a dodge nothing more happens.
+       Otherwise let h be u's HP before this attack. t takes x from u (R8.12).
        If u's splash radius is above 0: every living enemy of u other than t that is within the splash radius of t's position takes x x 7/10 (R6.10) from u, in ID order; with Cleave these splash hits ignore armour (the hit on t never does), and otherwise armour applies to that amount (A145, Q353).
        So a Bruiser's swing of 160 removes 160 from the Chaff it is aimed at and 112 from each Chaff around it.
        Lifesteal (Berserker whose owner has it, and u is still alive): u's HP increases by (the total `removed` of this attack) x 3/10 x (maximum HP - h) / maximum HP, computed as two R6.10 ratios in that order on raw HP values, up to maximum HP.
@@ -1231,26 +1312,67 @@ Geometry follows section 6.2 exactly.
        If t died earlier in this step, nothing more happens (the cooldown is spent).
        Otherwise let S be the segment from u's position to t's position:
        1. **Barrier.** If S touches the barrier disc (R8.8) of any enemy unit of u that has a barrier, t's own included, the barrier whose unit is nearest to u (lower ID on a tie) absorbs x as R8.9 says, Reflective Barrier included, and nothing more happens.
-       2. **Evasion.** Otherwise, if t is a Scout whose owner has Evasion, make the 25% roll of R8.8; on success nothing more happens.
+       2. **Dodge.** Otherwise, if t is a Scout, it may dodge the shot (R21.8); on a dodge nothing more happens.
        3. **Hit.** Otherwise t takes x from u (R8.12), ignoring armour if u's owner has Armour Pierce for u's kind.
        Units between u and t are not touched, and no wall test is made: the attack already needed line of sight to t.
        The `Shot` event (R6.6) ends at t's position, or at the centre of the barrier unit that absorbed it.
-  - If t died earlier in this step, a melee attack does nothing further after sub-step 2 (the cooldown is still spent, and so is a Charge that sub-step 2 used).
+  - If t died earlier in this step, a melee attack does nothing further after sub-step 2 (the cooldown is still spent, and so are a Charge and the first attack of Opening Volley that sub-step 2 used; P67.3).
     A target that became intangible earlier in this step (R21.1) is treated as one that died: a melee blow and an instant shot do nothing more, and a projectile is still created.
   - **Counters (R21.5).** At the end of step 5, of step 6 and of step 7, after everything else the step does, the pending counters are gone through in the order they were added, and the list is then emptied.
     For a pair (b, k): if b and k are alive, b is not frozen (a reviving b is), k is not intangible, k is within b's attack range of b (R6.12) and b has line of sight to k (R8.13), a roll of 5,033,165 in 16,777,216 is made (R6.25), and on success b counterattacks k: an `Attacked` event (b, k), then the melee blow of sub-step 3 with b's damage stat, its splash and Lifesteal included.
     The counter's damage does not strike (R8.12), and b's `cooldown` and `target` do not change.
     The roll is made only for a pair that passes every test.
   - **Toxic Skin (R21.9).** When a Bruiser v whose owner has it is struck by k (R8.12) and k is alive and not intangible, a roll of 8,388,608 in 16,777,216 is made, straight after the damage and after the hit's own rolls of R8.8 (Toxin, Incendiary Rounds); on success k gains a stack of poison as Toxin gives one: `poison_stacks` = min(5, stacks + 1), `poison_ticks` = 120, `poison_by` = v's ID.
+- **What a variant card does to a unit (section 20.9).** A variant card changes what the units of its one kind do, for the player who holds it (R20.7; the held cards are in the battle state's header), and stacks with the kind's techs.
+  "A hit" of the rules below is the hit itself: a projectile's hit on a unit its segment reaches (R8.8 step 3), each unit a passing shot hits among them, an instant shot that lands (R8.11 sub-step 4), and a melee blow on its target (sub-step 3), a counterattack's too (R21.5).
+  A splash, a burst, a delayed blast and a Flak Burst (P68.1) are not hits, and give a status only where a rule below names the splash; a shot that a barrier absorbs is not a hit, nor is a shot or a melee blow that is dodged (R21.8).
+  What a hit gives is given straight after its damage, its slow and its rolls (Toxin, Incendiary Rounds, Toxic Skin), and only if the unit is then alive and not intangible (R21.1); so a hit is never made stronger by its own mark or its own armour loss.
+  The card is read when the hit lands, from the slot in the attacker's ID, and counts also when the attacker has died.
+  A status a variant gives counts for the statistics and the experience of the unit that gave it, as R17.15 has it: `poison_by` and `burn_by` name that unit.
+- **R20.26 Armour loss.** Each unit has `armour_lost`, 0 at the start of a battle; its armour in R8.12 is its stat less `armour_lost`, never below 0.
+  A hit by a Skirmisher with Corrosive Darts adds 2 to it, and a blow by a Berserker with Rending Blades adds 5 for its target, not for the units its splash reaches (treemom: "should have armor shred instead, 5 per hit").
+  It lasts for the battle and is counted also for a unit that has no armour left.
+- **R20.27 Mark.** Each unit has `mark_ticks` and `mark_pct`, 0 at the start.
+  A hit by a Scout with Tracer Rounds sets them to 90 and 15, and a Sniper's shot with Hunter's Mark to 150 and 25; a mark is not replaced by a weaker one (a lower `mark_pct`) while it lasts, and one as strong starts its time again.
+  `mark_ticks` falls by 1 in step 4; while it is above 0 every amount of damage the unit takes, from any source, is multiplied by (100 + `mark_pct`) / 100 before armour (R8.12).
+  A barrier absorbs what it would without the mark (R8.9).
+- **R20.28 Chill.** Each unit has `chill`, `chill_ticks` and `chill_immune`, 0 at the start.
+  A chill, while `chill_immune` is 0, adds points to `chill` and raises `chill_ticks` to at least its number: a Striker's hit with Cryo Rounds 3 points and 90 ticks, a Ranger's with Frost Bolts 5 points and 120 ticks, for every unit the shot hits (treemom: "should be able to trigger freeze").
+  At 15 points the unit's `frozen_ticks` becomes at least 22 (R17.20), `chill` 0 and `chill_immune` 90.
+  In step 4 `chill_ticks` and `chill_immune` fall by 1, and `chill` becomes 0 when `chill_ticks` reaches 0.
+  Frost Bolts also sets the `slow_ticks` of each unit hit to 60 (R8.5), whether or not the unit can be chilled.
+- **R20.30 The other variants.**
+  - **Scorch Flak, Flame Lance:** a hit on a unit by an Interceptor whose owner holds Scorch Flak, or by a Dragoon whose owner holds Flame Lance, sets its burn as Incendiary Rounds does on a success (`burn_ticks` 90, `burn_by` the attacker; R8.8), without a roll.
+  - **Concussive Blows:** a Sentinel's blow sets the `slow_ticks` of its target and of every unit its splash damages to 60.
+  - **Shock Hammer:** each attack a Bruiser makes in step 6 raises its `blows` by 1, and the attack after the third makes it 1 again; the blow of an attack that has made it 3 sets the target's `frozen_ticks` to at least 15.
+    An attack whose target died earlier in the step counts too, as it spends the cooldown and a Charge (P68.2), and so does one whose blow is dodged.
+  - **Static Barrier:** in step 4 (R20.22), a unit whose centre is within the barrier radius of an enemy Shield that has a barrier and whose owner holds the card has `slow_ticks` of at least 2, as on a ground (R17.19).
+    Which units those are is read once, at the start of step 4, as the grounds of R17.19 are; no intangible unit is one of them.
+  - **Incendiary Shells:** when an Artillery's shell lands its splash, by a hit or at the end of its flight, a burning ground (R17.19) of the shell's splash radius is created at the splash's centre with `slows` no and `delay` 1, so it lies its full 60 ticks from the next tick.
+    A shell that is shot down, absorbed or stopped by a wall leaves none.
 - **R17.17 The launch (A159, Q358).** A Seeder moves and holds a target as every unit does (R8.3, R8.4).
   It is in the list of attackers of R8.11 when its `cooldown` is 0 or below and the list C is not empty: C is every living enemy that is not intangible (R21.1), at a distance from it of at least its minimum range and at most its attack range, to which it has line of sight (R8.13), in ID order; its own target need not be in C.
   Its attack spends the cooldown as sub-step 1 says, then picks one unit of C at random: index (next value of the battle's generator, R6.24) % (the length of C) (treemom: "a random enemy in range, rather than just specifically the closest one").
   A canister is created for that unit (R17.18).
   With Twin Launch, if C holds another unit, a second is picked the same way from C without the first, and a second canister is created for it.
   A Seeder's attack damages nothing, so sub-steps 2 to 4 of R8.11 do not apply to it.
-  This is the second use of the generator after the Evasion roll (R6.22), and the status rolls of R8.8 are the third.
+  This is the second use of the generator after the Scout's dodge (R6.22), and the status rolls of R8.8 are the third.
   C is made when the list of attackers is made, with the rest of that list, so a unit of C that has died earlier in the step can still be picked, and its canister lands where it lies, as a projectile is still created for a target that has died (sub-step 4).
   An `Attacked` event (R6.6) is emitted for each canister, with the unit picked as its target.
+- **R21.7 Elusive's stacks (A216; treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% increased dodge chance. at 7 stacks, become *shrouded*", "cannot gain elusive while shrouded").** Each unit has `elusive` and `shrouded` (`u8` each), 0 at the start of a battle.
+  When a Scout whose owner has Elusive makes an attack (sub-step 1 of R8.11) and `shrouded` is 0, `elusive` rises by 1; when it reaches 7, `shrouded` becomes 1 and `elusive` 0.
+- **R21.8 The Scout's dodge (A216; treemom: "when shrouded, gain 100% chance to dodge the next hit recieved").** It is asked for a Scout t when a projectile would hit it directly (R8.8), when an instant shot would hit it, and, only if t's owner has Elusive, when a melee blow is aimed at it (sub-step 3, before the damage).
+  If `shrouded` is 1: t dodges, without a roll, and `shrouded` becomes 0.
+  Otherwise let p = 25 if t's owner has Evasion and the hit is a shot, plus 2 x `elusive` if t's owner has Elusive.
+  If p is 0 there is no roll and no dodge; otherwise make a roll of n in 16,777,216 (R6.25), n being 16,777,216 x p / 100 rounded to the nearest whole number, and on success t dodges.
+  A dodge produces `Dodged` (R6.6) and is not a hit: a dodged projectile does what R8.8 says of a dodge, and a dodged instant shot or blow does nothing more, no splash and no Lifesteal, its cooldown spent.
+  Splash, bursts, damage over time and grounds are never dodged.
+  So a Scout with Elusive alone dodges 2% to 12% between its attacks, one with Evasion too 27% to 37% of shots, and at 1.5 attacks per second it is shrouded every 4.7 seconds of firing.
+  A dodged blow lands no splash on the units beside the Scout either, a blow can be dodged by Elusive though Evasion's own 25% stays for shots, the chances add, and the stacks start again from 0 when the shroud forms (Q458).
+- **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100 (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
+  It heals at all times, in a fight and while frozen too.
+  So a Sentinel regains 88 HP a second and a Bruiser 60, and it cancels two stacks of poison.
+  The 4% is treemom's number, kept in her answer to Q461.
 - **R8.7 Interception** (step 5; A186, Q407).
   For each living Interceptor i in ID order with `cooldown <= 0` that is not frozen (R17.20): find the nearest rocket of another team whose `missed` is 0, whose position is within i's attack range of i and in i's line of sight, which means that the segment from i's centre to the rocket's position does not touch any wall rectangle grown by 3 (the test of R8.13); lower projectile ID on a tie.
   If there is one, i shoots at it: `i.cooldown = i.cooldown + interval`, and i is marked as having intercepted this tick (a note that lives only until the end of step 6 and is not part of the state), whether the shot succeeds or misses.
@@ -1286,16 +1408,18 @@ Geometry follows section 6.2 exactly.
     3. **Units.** Otherwise collect every living enemy unit that is not intangible (R21.1), is not in `tested` and whose hit disc (centre: the unit; radius: its radius + 3) the segment touches.
        Handle them in ascending order of their key (below; the unit the segment reaches first comes first), lower ID first on a tie, stopping when the projectile is removed:
        - Add the unit to `tested`.
-       - Evasion (the unit is a Scout whose owner has it): make a 25% roll (R6.25).
-         On success nothing more happens for this unit.
+       - Dodge: if the unit is a Scout, it may dodge the projectile (R21.8: Evasion's 25%, Elusive's stacks and its shroud).
+         On a dodge nothing more happens for this unit.
        - Otherwise it is a hit.
          Let c be the point of the segment nearest to the unit's centre.
          The unit takes `damage` from the attacker, ignoring armour if `armour_pierce`.
          If `slows`, its `slow_ticks` becomes 60 (even if armour brought the damage down to 1; not if it died, and not if the hit made it intangible, R21.1).
          **Poison and Burn (A152, Q350, Q356).** Then, only if the unit hit is still alive and not intangible: if `poisons`, make a roll of 8,388,608 in 16,777,216 (R6.25), and on success its `poison_stacks` becomes min(5, stacks + 1), its `poison_ticks` 120 and its `poison_by` the attacker's ID; then, if `burns`, make a roll of 5,033,165 in 16,777,216, and on success its `burn_ticks` becomes 90 and its `burn_by` the attacker's ID.
-         The rolls are made in that order, after the Evasion roll where there was one, and for each unit a passing shot hits; a unit that dodged, or that the hit killed, felled (R21.6) or made intangible (R21.4), gets no roll.
+         The rolls are made in that order, after the roll of the dodge where there was one, and for each unit a passing shot hits; a unit that dodged, or that the hit killed, felled (R21.6) or made intangible (R21.4), gets no roll.
          Then Toxic Skin's roll, if the unit hit is a Bruiser whose owner has it (R21.9 in section 8.5).
-         If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order; splash applies neither poison nor burn and makes no roll.
+         Then what the attacker's variant card gives the unit hit (R20.26 to R20.30).
+         If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order; splash makes no roll, so it applies neither Toxin nor Incendiary Rounds.
+         A pulse of Toxic Pulse poisons those units too (R20.29); then such a pulse, and a shell of Incendiary Shells, leaves its ground at c (R20.29, R20.30).
          The unit that was hit is damaged once, not again by the splash.
          Then, if `pierce_left` is above 0 it decreases by 1, `damage` becomes `damage` x 7/10 (R6.10), and the projectile continues; otherwise the projectile is removed (A147).
          A dodge is not a hit: it uses no `pierce_left` and leaves `damage` as it is.
@@ -1303,7 +1427,7 @@ Geometry follows section 6.2 exactly.
        - **Intangible units (R21.1).** No splash, burst, delayed blast, Flak Burst (R8.7), melee splash (R8.11) or Death Throes (R8.10) reaches an intangible unit: "every living enemy within" a radius leaves it out, in every rule.
     4. **Move on.** If it still exists: `pos` = b and `travel_left` decreases by m.
        If `travel_left` is now 0 or less, its flight is over.
-       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no Evasion roll, no poison and no burn.
+       If `splash_radius` is above 0 (in the data of section 12.1 the Artillery's shell, whose projectile kind is the rocket, and the Echo's pulse) it bursts at b: every living enemy within `splash_radius` of b takes `damage` from the attacker, in ID order, with armour, `armour_pierce` and `slows` applying as for a hit, and no dodge (R21.8), no Toxin and no Incendiary Rounds; Toxic Pulse and Incendiary Shells act as at a hit, with their ground at b.
        Then the projectile is removed.
        A shot without splash that hits nothing does nothing.
        A projectile stopped by a wall (1) or absorbed by a barrier (2) does not burst.
@@ -1332,20 +1456,22 @@ Geometry follows section 6.2 exactly.
   At the end of step 7 of the tick, after the delayed blasts, for each ground in list order: if `delay` is above 0 it decreases by 1, and the ground lies from the tick after it reaches 0; otherwise `ticks_left` decreases by 1 and at 0 the ground is removed.
   A ground created in step 6 of a tick is counted in step 7 of that tick, as a projectile created in step 6 moves in it.
   A ground that lies acts on every living unit whose centre is within `radius` of `pos` (R6.12), whichever team it is on, its owner's units included (Q357; treemom: "anything standing on top of it").
-  Every ground slows, with or without a tech, as the first effect of R17.19 says (Q360: treemom chose "Slowing ground from the start"); the two ground techs each add an effect to it.
+  Every ground of a Seeder slows, with or without a tech, as the first effect of R17.19 says (Q360: treemom chose "Slowing ground from the start"); the two ground techs each add an effect to it, and so does a card (R20.29).
+  A canister's ground has `slows` = 1, and `toxic` = 1 when the Seeder's owner holds Toxic Canisters.
   Grounds do not keep a battle from ending (R8.15).
 - **R17.19 Standing on ground.** Each unit has `fire_ticks`, `frost_ticks` and `frozen_ticks` (`u16` each), 0 at the start of a battle.
   In step 4 of the tick, for every living unit u in ID order, after the damage over time of R8.11 and only if u is still alive, with G the grounds that lie and hold u, in list order:
-  1. **Slow.** If G is not empty, u's `slow_ticks` becomes at least 2, so u moves at half speed while it stands there and for a tick after (R8.5; Unstoppable ignores it as any slow).
+  1. **Slow.** If a ground of G has `slows`, u's `slow_ticks` becomes at least 2, so u moves at half speed while it stands there and for a tick after (R8.5; Unstoppable ignores it as any slow).
   2. **Fire.** If a ground of G has `burns`: `fire_ticks` increases by 1, and when it reaches 15 it becomes 0 and u takes 20 from the `attacker` of the first such ground, ignoring armour (R8.12, with R17.21).
      Otherwise `fire_ticks` becomes 0.
      Standing in two burning grounds is the same as standing in one.
   3. **Frost.** If u is still alive: if `frozen_ticks` is above 0 it decreases by 1.
      Otherwise, if a ground of G has `freezes`: `frost_ticks` increases by 1, and when it reaches 45 it becomes 0 and `frozen_ticks` becomes 22 (treemom: "freeze can occur after 1.5 seconds, and lasts .75 seconds"; 0.75 seconds is 22.5 ticks, and treemom chose 22).
      Otherwise `frost_ticks` becomes 0.
+  4. **Poison.** If u is still alive: the toxic grounds of G act on it (R20.29).
   The fire of a ground and the burn of Incendiary Rounds (R8.11) are two effects with a counter each: a burning unit that stands on burning ground takes both.
   The 20 of a burning ground is a number of section 12.4, not the Seeder's damage stat, so it is the same at every level of the Seeder's pack (R17.7).
-  **Intangible units (R21.1).** No ground holds an intangible unit: G is empty for it, so it is not slowed, its `fire_ticks` and `frost_ticks` become 0, and its `frozen_ticks` still counts down; a unit that the fire of sub-step 2 made intangible or felled is not held in sub-step 3.
+  **Intangible units (R21.1).** No ground holds an intangible unit: G is empty for it, so it is not slowed, its `fire_ticks`, `frost_ticks` and `toxic_stand` become 0, and its `frozen_ticks` still counts down; a unit that the fire of sub-step 2 made intangible or felled is not held in sub-steps 3 and 4.
 - **The last tick counts (treemom: "2s of ground time would cause the 1s freeze at the end, as the final tick should still reach the frozen status").** A ground with `ticks_left` = n is seen by step 4 in exactly n ticks, the last of them the tick at whose end it is removed, so a unit that stands on it for its whole time has its counters raised n times.
   A count that needs as many ticks as the ground lasts is therefore reached on the ground's last tick: a burning ground of 60 ticks deals its fourth 20 on that tick, and a freeze that needed 60 ticks of standing would begin on it.
   `frozen_ticks` and its count-down do not need the ground, so a freeze that begins on a ground's last tick runs its full time after the ground is gone.
@@ -1353,6 +1479,16 @@ Geometry follows section 6.2 exactly.
 - **R17.21 Damage to one's own side.** When a unit takes ground damage from a unit of its own team, itself included, the amount removed counts for the victim's `damage_soaked` only: the Seeder's `damage_dealt` and `kills` do not change, it is not added to the victim's `damagers`, and a death by it gives no experience to anyone (R17.8, with w = 0) and is not an enemy's kill for Scavenge.
   Such a death still joins the tick's death list with the Seeder as its killer, so the victim's own Death Throes and Expendable follow (R8.10).
   Ground damage to an enemy counts as any damage does.
+- **R20.29 Toxic ground (A208).** A ground has `toxic` and `slows` (yes or no each).
+  A Seeder's ground has `slows` yes; a ground a card creates (Toxic Swarm, Toxic Pulse, Incendiary Shells) has `slows` no, and R17.19's slow reads the field.
+  Each unit has `toxic_stand`: in step 4, while it stands on a toxic ground of any player it rises by 1, and each time it reaches 30 it becomes 0 and the unit gains a stack of poison as Toxin gives one (R8.8: `poison_stacks` = min(5, stacks + 1), `poison_ticks` = 120), its `poison_by` the `attacker` of the first toxic ground in list order that holds the unit; off such ground it is 0.
+  Standing in two toxic grounds is the same as standing in one.
+  Like every ground it acts on both sides, and R17.21 also covers poison damage whose `poison_by` is a unit of the victim's own team.
+  - **Toxic Swarm:** treemom: "leave toxic pool on the ground, poisoning units that walk thru it. pool lasts 10 seconds and affects allies."
+    When a Chaff whose owner holds the card dies, a spawned one included, a toxic ground of radius 10 is created where it was, with `delay` 0, lying 300 ticks (R8.10, effect 5).
+  - **Toxic Pulse:** treemom: "let this leave a poison pool for 3 seconds".
+    When the pulse of an Echo whose owner holds the card lands its splash, by a hit or at the end of its flight (as R8.8 has it for Aftershock), the unit hit and every unit the splash damages, if then alive and not intangible, gain a stack of poison, and a toxic ground of the pulse's splash radius is created at the splash's centre with `delay` 1, so it lies its full 90 ticks from the next tick; an Aftershock blast gives neither.
+  - **Toxic Canisters:** the grounds of a Seeder whose owner holds the card are toxic, beside what their techs make them.
 
 ### 8.7 Kill effects
 
@@ -1365,18 +1501,21 @@ Geometry follows section 6.2 exactly.
   2. **Expendable** (v is a Chaff whose owner has it): every living Chaff of the same owner within 40 of v's position gets `expendable_stacks` = min(3, stacks + 1) and `expendable_ticks` = 90.
   3. **Scavenge** (k is a Chaff whose owner has Scavenge, whether or not k is still alive when the death is processed; v is an enemy of k, and v was not killed by Death Throes): n new Chaff appear for k's owner, n being the tier of v's kind (1, 2 or 3; section 12.2), and 1 for a Thrall (R21.13).
      The i-th appears at v's position plus the i-th offset for n in section 12.7, then moved as steps 4 to 6 of R8.4 move a new position: out of a blocked cell, clear of every wall by a Chaff's radius, and inside the bounds.
-     Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, and the poison, burn and ground fields).
+     Each gets the next spawn ID of that owner (R6.19), k's `owner`, `team` and `pack_id`, the kind Chaff with the owner's effective Chaff stats, `alive` = 1, full HP, `start_pos` and `anchor` = its position, and zero in every other field (`barrier_hp`, `target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, the poison, burn and ground fields, and `shield_hp`: a shield is given when a battle is created only, P67.4).
      They are inserted so the unit list stays in ID order, and act from the next tick.
      From the moment they appear they are living units like any other: a later death in the same step 8 can damage them (Death Throes) or give them a stack (Expendable).
   4. **Chaff Bay** (v is a Sentinel whose owner has Chaff Bay, whatever killed it: an attack, poison, a burn, burning ground or Death Throes; A194, and treemom's "Every death", A213): n new Chaff appear for v's owner, n being the whole part of 5 x (v's maximum HP) / 2,200.
-     v's maximum HP is its own effective one, with its owner's techs and its level (R8.1, R17.7); 2,200 is the Sentinel's HP of section 12.1, read from that row, so a change to it changes this rule with it, and 5 is the count of section 12.4.
-     So a Sentinel of level 1 leaves 5 Chaff, of level 2 (4,400 HP) 10, of level 3 (6,600 HP) 15, and a tech that raised a Sentinel's maximum HP would raise the count the same way; none exists today.
+     v's maximum HP is its own effective one, with its owner's techs and cards and its level (R8.1, R20.19, R17.7); 2,200 is the Sentinel's HP of section 12.1, read from that row, so a change to it changes this rule with it, and 5 is the count of section 12.4.
+     So a Sentinel of level 1 leaves 5 Chaff, of level 2 (4,400 HP) 10, of level 3 (6,600 HP) 15, and a card that changes a Sentinel's maximum HP changes the count the same way: with Improved (2,640 HP) 6, with Mass-Produced (1,540 HP) 3.
+     No tech raises a Sentinel's maximum HP today.
      In raw values n is (maximum HP as `Fx` x 5) divided by the raw value of the Sentinel's HP, the remainder dropped; no rounding rule of R6.10 is needed.
      The i-th Chaff, i from 1, appears at v's position plus offset number ((i - 1) mod 20) + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position; from the 21st on they start on places already used, and the separation of R8.4 moves them apart in the ticks that follow.
      Each is created as Scavenge creates a Chaff, with v's `owner`, `team` and `pack_id` in place of k's, the owner's effective Chaff stats, and level 1, whatever v's level (R17.7).
      They are living units from that moment: they count for R8.15, so a team whose last unit was that Sentinel is not yet destroyed; a survivor counts as a Chaff for life points and for a free-for-all's points (unit value 5); its damage and kills count for the Sentinel's pack, and so does the experience it earns.
      A Chaff spawned by Chaff Bay that makes a kill spawns more only if its owner has Scavenge, as any Chaff.
      The `Spawned` events draw as Scavenge's do.
+  5. **Toxic Swarm** (v is a Chaff whose owner holds the card, whatever killed it): a toxic ground is created at v's position: `team` and `attacker` v's, `radius` 10, `delay` 0, `ticks_left` 300, `toxic` yes, and `burns`, `freezes` and `slows` no (R20.29).
+     It is first seen by step 4 of the next tick.
 - **R21.14 Summoning (A216, Q464).** Each unit has the fields `summon_ticks` and `summoned` (`u16` each); a Summoner has `summon_ticks` = 210 when it is created, at the start of a battle (R8.14) or in it (R21.16), and every other unit 0.
   At the end of step 8 of the tick, after every kill effect, for each living Summoner s that is not frozen (R17.20), in ID order, the list being the Summoners alive at that moment: `summon_ticks` falls by 1, and at 0 it becomes 210 and s summons one Thrall.
   A frozen Summoner's timer stands still.
@@ -1388,9 +1527,10 @@ Geometry follows section 6.2 exactly.
 
 ### 8.8 Start and end of a battle, and the round result
 
-- **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far) and techs of every player who is not out, and the round seed.
+- **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far), techs, cards held (R20.7) and beacon of the round (R20.25) of every player who is not out, and the round seed.
   A player who is out has no units in any later battle (Q77); in a duel this never arises, because the match ends when a player is out.
-  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), a Summoner's `summon_ticks` = 210 (R21.14), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, the poison, burn and ground fields, `summoned` and `copied`), with `damagers` empty.
+  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), a Summoner's `summon_ticks` = 210 (R21.14), `shield_hp` = maximum HP x 1/10 (R6.10) if their owner holds Deployment Shields (R20.21), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, the poison, burn and ground fields, `summoned` and `copied`), with `damagers` empty.
+  A unit whose position is within 80 of the centre of its player's beacon then has `route_left` 2 and as `route_offset` its position less that centre (R20.25).
   `spawn_count` and `spawns` are zero for every slot and `next_projectile_id` is 1; there are no projectiles, delayed blasts or grounds.
   The unit list is sorted by ID.
   The generator is seeded (R6.23).
@@ -1398,9 +1538,9 @@ Geometry follows section 6.2 exactly.
   `tick` = 0.
 - **R17.7 A levelled unit's stats (A149).** A unit's level is its pack's level when the battle is created (R8.14); a unit spawned by Scavenge or by Chaff Bay has level 1, whatever the level of the pack it counts towards.
   A Thrall has the level of the Summoner that summoned it, as it was at that moment (R21.13).
-  A unit's stats are those of R8.1 computed from its kind's row with HP, damage and armour each multiplied by its level, and every other value of the row as it is; the owner's techs are then applied as R8.1 says.
+  A unit's stats are those of R8.1 computed from its kind's row with HP, damage and armour each multiplied by its level, and every other value of the row as it is; the owner's techs are then applied as R8.1 says, and the owner's held cards as R20.19 says.
   So a level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (Q347: "the base again per level").
-  Flat amounts in rules and techs (Overwhelm's + 3, Death Throes' 250, Fortify's + 250, barrier HP) do not change with level.
+  Flat amounts in rules and techs (Overwhelm's + 3, Death Throes' 250, Fortify's + 250, Plated's + 20, barrier HP) do not change with level.
   The battle state's header keeps each player's effective stats per kind at level 1; each unit has the field `level` (`u8`), and its maximum HP, damage and armour are those of this rule.
 - **R17.8 Experience from a kill.** Each unit has the fields `xp_earned` (`u32`, 0 at the start of a battle) and `damagers` (a list of unit IDs in ascending order, empty at the start).
   Whenever unit v takes damage from unit k and `removed` is above 0 (R8.12; a barrier's absorbing is not damage to a unit), k's ID is added to v's `damagers` if it is not there.
@@ -1427,6 +1567,7 @@ Geometry follows section 6.2 exactly.
 - **Statistics (UN15).** After a battle, each unit's `damage_dealt`, `damage_soaked` and `kills` are added to its pack's totals for the round and for the match; spawned units count towards the pack of the Chaff that spawned them (Scavenge), of the Sentinel that left them (Chaff Bay; R8.10 item 4) or of the Summoner that summoned them (R21.14).
   Starting a round's statistics first sets every pack's last-round totals to 0; a pack ID not seen before gets a row.
 - **R17.9 Experience into the pack.** After a battle, with the statistics of R8.16, each unit's `xp_earned` is added to its pack's `xp` (R17.6); a spawned unit's goes to the pack it counts towards.
+  For a player who holds Drilled Crews, what each pack receives in all is first multiplied by 5/4 and rounded down (R20.18).
   A round that is not verified or not confirmed adds nothing, as its statistics are discarded.
 - **R17.11 What a level does not change (Q348).** A unit's value for the round result (R8.16) is its pack's unit value whatever its level.
   The army value (R8.26) counts placed packs only, as before.
@@ -1434,15 +1575,34 @@ Geometry follows section 6.2 exactly.
 ### 8.9 Planning: economy, buying and placing
 
 - **R8.17 The match state.** What the rules of this section and of section 8.11 read and change, kept by `session` with types from `sim`.
-  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID, the round it was bought in, its `level` and its `xp` (R17.6) and its `paid` (R20.9); the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter; the cards held, in the order taken (R20.7).
+  Per player (by slot): `team`; `lp` (a whole number that may go below 0); `gold`; `out` (yes or no); the placed packs in purchase order, each with its kind, centre, rotation, first unit ID, the round it was bought in, its `level` and its `xp` (R17.6) and its `paid` (R20.9); the techs owned, per kind, in purchase order, a tech owned at level 2 or 3 standing in it once for each level; the next free unit counter; the cards held, in the order taken (R20.7); `bulk_count` (R20.17); the beacon of the round's plan, or none (R20.25); and the gold spent since the match began on units, techs, levels and cards, four sums over the plans applied (R18.12); and `gold_from_cards` (`u32`), the gold its skips and cards have given it since the match began (R20.6, R20.11).
   For the match: the layout, the wall layout in use, the banned kinds, the round number, each pack's statistics totals (R8.16), the match's own numbers and whether reinforcement cards are on (R4.3), and the offer of the round's build phase (R20.4), with each player's kind for Wild Drop when the offer holds it (R20.15).
   All of it follows from the match's inputs (the lobby settings, the ban lists and the plans), which is why a match file can reproduce it.
-- **R17.6 What a pack holds (A149, from Q346 to Q348).** Each placed pack has a `level` (a whole number, 1 when it is bought) and `xp` (a whole number, 0 when it is bought), part of the match state (R8.17) and kept for the whole match.
+- **R17.6 What a pack holds (A149, from Q346 to Q348).** Each placed pack has a `level` (a whole number, 1 when it is bought unless R20.18 says more, and for a drop the level of R20.14) and `xp` (a whole number, 0 when it is bought), part of the match state (R8.17) and kept for the whole match.
   They follow from the match's inputs like the rest of that state.
 - **R8.20 Match constants.** Each player starts with the match's starting life points (section 4.4), 3,000 to start, and the match's starting gold (R17.13), 100 to start.
   At the start of the build phase of round n (n = 1, 2, ...) each player receives the match's gold per round x n gold, 200 x n to start, (a player who is out also receives it, though they no longer plan: R7.9 collects plans only from the players still in the match), added to what they kept (domain rule 12).
-  A player may buy at most the match's packs per round, 3 to start.
+  A player may buy at most their packs per round (R20.20): the match's, 3 to start, and more with cards.
   Their values to start are data (section 12.4); the match's are its settings (R4.3).
+- **R20.11 Gold from cards.** At the start of a round, after the grant of R8.20, for each held card in the order taken:
+  - **Supply Line:** +40, from the round after it was taken.
+  - **War Chest:** +100, from the round after it was taken.
+  - **Investment:** +300 once, at the start of the round two after the one it was taken in.
+  - **Interest:** a tenth, rounded down, of the gold the player held when the round before ended, after-battle gold included and before this round's grants, at most 50.
+
+  When a round result is applied (R8.16), for a round that counts (R7.12):
+  - **Salvage Rights:** each player gains `salvage` (`u32`) in the battle state's header, 0 at the start: when a unit dies and its killer (R8.12) belongs to another team, the killer's owner's `salvage` rises by the unit value of the dead unit's kind (section 12.2, whatever its level; a unit spawned by a tech counts as its kind does).
+    The holder gains `salvage` / 10, rounded down, at most 75; in a round robin, from their own board.
+  - **Consolation Fund:** +50 when the battle on the holder's board ended with living units of exactly one team, and not theirs.
+    A draw, a timeout and a free-for-all give none.
+
+  Life points are changed first, for every board of the round, and then this gold is given; a player who is out receives none of it.
+  - **Readings made in building it (package 66).**
+    "The gold the player held when the round before ended" is what they hold as the new build phase starts, before the grant of R8.20.
+    A fall under Undying (R21.6) is no death for `salvage`; the death that follows is one.
+    A copy in a round robin (R16.5) earns its player nothing.
+- **R20.20 Packs per round.** A player's packs per round are the match's, plus 1 for each Extra Deployment held, plus 2 for each Rapid Deployment taken this round.
+  treemom made Extra Deployment repeatable without a limit.
 - **R20.2 When (A202).** At the start of the build phase of every round n from 2 on, each player who is not out is offered four cards.
   treemom: "offering players the ability to draft 1 of 4 randomly offered options".
   There is no offer in round 1.
@@ -1480,8 +1640,8 @@ Geometry follows section 6.2 exactly.
   - **An empty pool.** The pool of a round with an offer is never empty: Rapid Deployment is free, repeatable, names no kind and has first round 2, so it is always in it.
     R8.22 all the same takes an offer that holds no card as an offer: a plan's `card` 0 is then still a skip.
   - **What "could take" reads in this package.** Gold aside, a player can take a card unless it is not repeatable and a player holds it, with the same kind for a template, from an earlier round.
-    What a card needs beyond that (a kind with a tech left for Heavy Drop, a pack that can gain a level, and the like) is added by the package that builds the card (66 to 69), in the same test, so the pool, a template's kinds and step 0a of R8.22 read it alike.
-  - **Wild Drop's kind** (R20.15) is worked out with the offer, for every player who is not out, when the offer holds Wild Drop, so that the held card can record it (R20.7); the drop itself is package 66's.
+    What a card needs beyond that is with the card's rule (for package 66's cards, the last reading of R20.18), and the packages that build the other cards (67 to 69) add theirs, in the same test, so the pool, a template's kinds and step 0a of R8.22 read it alike.
+  - **Wild Drop's kind** (R20.15) is worked out with the offer, for every player who is not out, when the offer holds Wild Drop, so that the held card can record it (R20.7); the drop itself is R20.14's.
 - **R8.21 The round plan.** What a player does in a build phase is recorded as one `RoundPlan`:
   - `packs`: the packs bought this round, in purchase order; each is `kind`, `centre` (x, y as `Fx`), `rotated` (yes or no), `first_unit_id`.
   - `techs`: the techs bought this round, in purchase order; each is `kind`, `tech`.
@@ -1489,15 +1649,14 @@ Geometry follows section 6.2 exactly.
   - `levels`: the packs levelled this round (R17.10), in purchase order, each named by its `first_unit_id`; a pack may appear more than once.
   - the card taken and what it brings (R20.8): `card`, `card_kind`, `card_tech`, `card_pack`, `drops`, `moves`, `sells` and `beacon`.
 
-  Selling a pack bought this round, moving it, rotating it and undoing are edits of the plan before it is locked in; they leave no trace in it.
-  Packs from earlier rounds cannot be moved, rotated or sold (R8.27); techs for their kinds can still be bought.
+  Refunding a pack bought this round, moving it, rotating it and undoing are edits of the plan before it is locked in; they leave no trace in it.
+  Packs from earlier rounds can be moved and rotated only as R20.23 says and sold only as R20.24 says (R8.27); techs for their kinds can still be bought.
 - **R20.8 The choice is part of the plan (A204).** The `RoundPlan` (R8.21) holds, after `levels`:
   - `card`: `u8`, 0 for a skip, 1 to 4 for the offer's position;
   - `card_kind`: `u8`, the kind chosen for a card that asks for one, 255 otherwise;
   - `card_tech`: `u8`, the tech chosen for a card that asks for one (its number of section 12.3), 255 otherwise;
   - `card_pack`: `u32`, the `first_unit_id` of the pack chosen for a card that asks for one, 0 otherwise;
-  - `drops`: the packs that arrive without a purchase this round (R20.14), each as an entry of `packs`;
-    an entry holds no level, so when the player's cards give more drops of one kind this round than the list holds entries of that kind, the entries are the drops of the highest levels, each entry in the list's order taking the highest level left, and the drops sold (R20.10) are those of the lowest (P65.6): of Recon Drop's Scouts at level 2 and a free level 1 copy from Bulk Order, one entry of Scouts is the level 2 pack;
+  - `drops`: the packs that arrive without a purchase this round (R20.14), each as an entry of `packs` followed by its `level` (`u8`), so that every drop is told apart (A231);
   - `moves`: packs of earlier rounds moved this round (R20.23), each `first_unit_id` (`u32`), `centre` (x, y as `Fx`), `rotated` (yes or no);
   - `sells`: packs of earlier rounds sold this round (R20.24), each a `first_unit_id`;
   - `beacon`: a list of at most one beacon (R20.25), each three points as x, y (`Fx`): the circle's centre, the bend and the end.
@@ -1506,32 +1665,45 @@ Geometry follows section 6.2 exactly.
   The draft also remembers whether the player clicked Skip, which is not part of the plan: until they did, the 50 gold of the skip is left out of the gold the Build screen shows and lets them spend (A223; treemom, P71.3).
   Locking in without having clicked it is a skip all the same (R20.6), and its 50 gold is then the player's.
   Marking and unmarking Skip are steps of Undo like taking a card, and choosing a card unmarks it at once, also while the card still waits for its choice.
-  Package 71 builds this memory of Skip with the panel; until it does, no control marks Skip and the draft counts the 50 from the start.
+  While Skip is not marked and no card is taken, an edit that would leave less than the 50 held back is refused with "Not enough gold" (P71.8).
   Prices and `paid` follow from the plan as it stands: taking, changing or dropping a card prices every pack, tech and level of the draft again (R20.16).
   Taking a card, changing it and going back to a skip are edits of R8.25: each is refused when it would leave the plan invalid (a card dropped while a fourth pack bought on its extra deployment stands), is explained when the player tries it, and is undone by Undo like any other.
-  In a round with no offer, and with the setting off, every one of these fields must be empty or hold its "none" value; `card` 0 is then not a skip and gives no gold.
+  In a round with no offer, and with the setting off, every one of these fields but `sells` must be empty or hold its "none" value; `card` 0 is then not a skip and gives no gold.
+  `sells` may hold entries in any round, because selling needs no card (R20.24, R20.1; our reading, P69.1).
 
 - **R8.22 Validating and applying a plan.** Every client applies every player's plan with the same function, which checks, in this order, and rejects the plan at the first failure with the reason and the index of the failing entry:
   0. The card (step 0a of R20.10), with the reason `card` and no index.
      In a round with an offer (R20.2): `card` is 0 to 4 and no more than the offer's length.
      With `card` 0, a skip, `card_kind`, `card_tech` and `card_pack` hold their "none" values (255, 255 and 0), and 50 is added to the player's gold (R20.6).
      With a card: every player could take it, gold aside (R20.3), which holds for every card of an offer unless a later package's test says otherwise for this player; `card_kind` is a kind's number when the card asks for a kind and 255 otherwise, `card_tech` a tech's number when it asks for a tech and 255 otherwise, and `card_pack` the `first_unit_id` of a pack the player placed in an earlier round when it asks for a pack and 0 otherwise; the card is added to the player's held cards (R20.7) with the round, with `used` no, with the tech chosen, and with the kind the template was drawn with, the kind chosen, or the player's kind for Wild Drop.
-     Which kinds, techs and packs a card accepts beyond that (R20.14, R20.18), and what a held card does, are built by packages 66 to 69.
+     A card accepts the kinds, techs and packs of R20.14 and R20.18 and no others, and a card that acts when it is taken (Drill, Battlefield Promotion, War College, Veteran, Heavy Drop's tech, Prototype, Mastery) acts here, on packs placed in earlier rounds only.
      In a round with no offer, and with the setting off, `card` is 0 and the three choices hold their "none" values; nothing is added to the gold.
-     Until packages 66 and 69 build what fills them (R20.10 steps 0b, 2, 3 and 4b), a plan whose `sells`, `moves`, `drops` or `beacon` is not empty is rejected, in any round, with the reason `sell`, `move`, `drop` or `beacon` and no index, at the place of that step: the sells and the moves straight after the card, the drops before step 2, the beacon after the levels.
-  1. At most the match's packs per round (R8.20).
+     Then the sells (step 0b of R20.10), each entry of `sells` in order: it is rejected with the reason `sell` and its index when the player has no sell left for it (R20.24) or when it names no pack the player placed in an earlier round, a pack sold by an entry before it included; otherwise the pack leaves the player's packs and its `paid` is added to the player's gold.
+
+     Then the moves, each entry of `moves` in order: it is rejected with the reason `move` and its index when the player has no move left for it (R20.23), when it names no pack the player placed in an earlier round and still has, or when an entry before it names the same pack; otherwise the pack takes the new centre and rotation.
+     When all of them are made, each moved pack, in the order of `moves`, is checked by R8.24 against the walls, the deploy zone and all the player's other packs as they now stand, so two packs can change places; the first that is not valid is rejected with the reason `move` and its index.
+     The steps after this read the packs, the gold and the cards as they now are.
+  1. At most the player's packs per round (R20.20).
      Each `kind` is one of the 16 that can be bought, 0 to 15, and is not banned in this match; 16, the Thrall, is no kind a plan can name (R21.13).
   2. For each pack in order: `first_unit_id` has the player's slot in its top 8 bits; its counter part is at least the player's next free counter (1 at the start of the match; after a pack, that pack's counter + its size) and counter + size - 1 is at most 8,388,607.
      The pack's units get the IDs `first_unit_id`, `first_unit_id + 1`, ... in the order of R8.23.
+
+     This step and the next hold for `packs` and `drops` together, with the reason `drop` for an entry of `drops`: each list's unit IDs ascend, every one is at or above the player's next free counter at the start of the round, and no two entries of the two lists overlap; the next free counter becomes the highest used plus 1.
+     The entries of `drops` are checked first against what the player's cards give this round (R20.14, R20.17): each entry is one of the drops given, with its `kind` and its `level`, and no drop is named twice.
+     A drop given and not in the list was sold: it counts as one of the round's sells (R20.24), and its `paid` (R20.9) is added to the player's gold.
+     More drops sold than the player has sells left fail with the reason `sell` and no index.
   3. Each pack's placement is valid (R8.24) against the walls, the deploy zone, the player's packs from earlier rounds and the earlier packs of this plan.
   4. For each tech in order: the tech applies to that kind (section 12.3) and the player owns fewer than its levels for that kind, earlier entries of this plan included: 3 for the techs with levels, 1 for the rest (R8.1; A150).
      A pack of that kind is not needed: a tech stays owned when the last pack of its kind is sold (R8.25; Q151).
-     Its cost is 200 + 200 x (techs and tech levels the player already owns for that kind, including earlier ones in this plan) (domain rule 8): each purchase, a first level or a later one, counts as one.
+     A tech the player holds Cross-Training with for that kind applies to it too (R20.18).
+     Its cost is 200 + 200 x (techs and tech levels the player already owns for that kind, including earlier ones in this plan) (domain rule 8): each purchase, a first level or a later one, counts as one; the player's cards change it as R20.16 says.
 
      Then the levels (R17.10), a step between 4 and 5: each entry of `levels`, in order, must name a pack the player placed in an earlier round, and that pack must be able to level, counting the entries before it; applying an entry takes the threshold from the pack's `xp` and adds 1 to its `level`.
-     A level costs the pack's cost (section 12.2), each time.
+     A level costs the pack's cost (section 12.2), each time, or what R20.16 makes of it.
      A plan that fails this step is rejected with the reason `level` and the entry's index.
-  5. The cost of all packs plus all techs plus all levels, plus the cost of the card taken (section 12.17; Veteran's is that of R20.18, worked out from the packs the player placed in earlier rounds), is not more than the player's gold, the skip's 50 included.
+
+     Then the beacon (step 4b of R20.10): a plan whose `beacon` holds more than one entry, or one that R20.25 does not allow, is rejected with the reason `beacon` and no index.
+  5. The cost of all packs plus all techs plus all levels, at the prices of R20.16, plus the cost of the card taken (section 12.17; Veteran's is that of R20.18, worked out from the packs the player placed in earlier rounds), is not more than the player's gold, the skip's 50 and what the sells and the sold drops return included.
      The remainder is the player's gold after the round.
      Each pack is placed with the price it was checked at as its `paid`, and each level adds its price to its pack's `paid` (R20.9).
      An empty plan is valid.
@@ -1539,18 +1711,54 @@ Geometry follows section 6.2 exactly.
      Cases no real plan reaches: a plan for a slot with no player fails as a `unit_id` fault with no index; a pack of a slot with no seat fails as outside the deploy zone; a plan whose cost does not fit 32 bits fails as a `gold` fault.
 - **R17.10 Buying a level.** A pack can level while its `xp` is at least its threshold: (the base threshold of its tier, section 12.4) x `level` x `level`.
   The `RoundPlan` (R8.21) names the packs levelled this round in `levels`, and R8.22 checks them after the techs, as its step between 4 and 5.
-  A level costs the pack's cost (section 12.2), each time; step 5 adds the levels' cost to the packs' and the techs'.
+  A level costs the pack's cost (section 12.2), each time, or what R20.16 makes of it; step 5 adds the levels' cost to the packs' and the techs'.
   A level does not count towards the packs per round.
   It takes effect in the battle of the round it was bought in.
   Buying a level is an edit of R8.25: it fails only without the gold, and Undo reverts it like any other.
   There is no highest level.
 - **R20.9 What is paid is what is refunded (A205).** treemom: "undo/sell/refund should always refund based on the value truly paid for a unit. each pack should track its true cost, and only return that exactly when sold or undone."
   Each placed pack gains `paid` (`u32`), part of the match state: the price of the pack in the plan that bought it, as that plan was checked (R20.16), plus the gold paid for each level bought for it.
-  A pack that arrived as a drop or a free copy has as `paid` the cost of section 12.2 for its kind, whatever the player's cards (A210; treemom: "it should come in believing it was purchased appropriately and be sellable for its normal cost"); a level a card grants adds nothing to it.
+  A pack that arrived as a drop or a free copy has as `paid` the cost of section 12.2 for its kind times its level, whatever the player's cards (A210, A231; treemom: "it should come in believing it was purchased appropriately and be sellable for its normal cost"; "if a level 2 unit come from a drop, it should sell for normal value + level value"), so Recon Drop's Scouts at level 2 have 200; a level a card grants to a pack the player already has adds nothing to it.
   A pack bought before a card changed its kind's price keeps the `paid` it has.
   A refund and a sell (R20.24) both return a pack's `paid`, not the cost of section 12.2.
   This rule and R20.24 hold with the setting off as well, where `paid` is always the costs of sections 12.2 and R17.10.
-  Until package 66 builds the prices of R20.16, a pack's price is its cost of section 12.2 and a level's price its pack's cost, with the setting on as with it off.
+- **R20.16 Prices.** A price is worked out in this order, each step on the result of the one before:
+  - **A pack:** the cost of section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100 with Mass-Produced for its kind; then x 3/2 with Elite for its kind, so an Elite pack of tier 2 costs 300, and 150 when it is Mass-Produced as well.
+  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 for each unused Field Research, each of which is used up by the purchase (its `used` becomes yes), the plan's techs taking them in the order bought; never below 100.
+  - **A level (R17.10):** the pack's cost of section 12.2, halved with Field Academy.
+  Each step is rounded down to whole gold: a tier 1 Elite pack with Surplus Stock costs 112.
+  The price a pack or a level was bought at is what its `paid` gains (R20.9).
+- **R20.14 A drop.** A drop is a pack the player places in the round its card is taken, as an entry of `drops`: it does not count towards the packs per round, it is placed and checked like a bought pack (R8.24), it cannot be refunded, but it can be sold (R20.24), in the round it arrives too, for the `paid` of R20.9 (treemom, 2026-12-22: "it is fine to sell the units that have been gifted"; "they just have to spend their sell on the drop"); a sold drop leaves the plan's `drops`, and the check credits its `paid` (R8.22); from the battle on it is a pack like any other.
+  Every drop is a pack of its own, with its own ID and its own level (A231; treemom, P65.6: "each unit is independent and I should sell the one i want by clicking on it"): the one the player picks is the one that is sold, and the others stay as they are.
+  Its level is the card's (1 unless the text says more), with `xp` 0.
+  The cards that give drops, in the round they are taken: Swarm Drop a Chaff pack, Skirmish Drop a Skirmishers pack, Wild Drop a pack of the player's kind (R20.15), Recon Drop a Scouts pack at level 2, Marksman Drop a Sniper pack at level 2, Line Drop one pack of the kind chosen and Twin Drop two, Veteran Drop one at level 2 and Elite Drop one at level 3, Heavy Drop one; and Bulk Order its free copies (R20.17).
+  A card that asks for a kind takes one of the tier it names (section 12.17) that is not banned; Twin Drop gives two entries of the one kind.
+  Heavy Drop's tech is one tech of section 12.3 for the chosen kind, added to the player's techs at its first level without payment; it counts as owned for later costs (R8.22 step 4).
+  Heavy Drop's tech is one the player does not own; a kind whose every tech they own cannot be chosen.
+  Taking a drop card places each of its packs at once, at the spot R8.25 gives a bought pack, and the player moves them from there; with no room for all of them the edit is refused, so a draft never holds a drop that is not placed.
+- **R20.15 Wild Drop (A206).** treemom: "random for each player seeded on their id or something, it's cool for variance to happen here".
+  Its kind is picked for each player apart: one of the tier 2 kinds that are not banned, in the order of section 12.1, picked at random with a generator seeded as R20.4's with the player's slot as one more byte at the end.
+  The offer shows each player their own kind.
+- **R20.17 Bulk Order (A207).** treemom: "every third time a player purchases a tier 1 pack, a free copy of the last one arrives".
+  The match state gains, per player, `bulk_count` (`u32`): the tier 1 packs bought since the card was taken, those of the plan that takes it included; selling one bought this round takes it off the count again.
+  Each time the count reaches a multiple of 3, the pack that brought it there gives one drop of its kind (R20.14), placed at once as a drop card's is; with no room for it the purchase is refused.
+  A free copy is not a purchase: it is not counted, and it does not count towards the packs per round.
+  The copy is at level 1, also of a kind the player holds Elite for, as it is not bought (P66.3).
+  Which pack brings the count to a multiple of 3 follows from the plan as it stands: when a refund or a change of card makes another pack the third, the copy of the old one leaves the draft and that of the new one is placed, and an edit that leaves no room for a copy is refused like a purchase.
+- **R20.18 Experience and levels from cards.** Drill, War College, Battlefield Promotion and Veteran act on packs placed in earlier rounds only, before the plan's `levels` (R20.10), and a pack already at the highest level cannot be chosen for a level.
+  Drill adds half of the chosen pack's next threshold (R17.10), rounded down, to its `xp`; War College adds 360 to every pack the player owns.
+  Battlefield Promotion and Veteran add 1 to a pack's `level` without taking experience from it; Elite sets the `level` of a pack to 2 when it is bought.
+  Veteran's cost is three quarters of the cost of section 12.2 (75, 150 or 225) for each pack of the kind the player has placed in earlier rounds; with none it costs nothing and does nothing (Q448).
+  Drilled Crews multiplies the experience a pack receives after a battle (R17.9) by 5/4, rounded down.
+  Mastery sets one tech the player owns for the chosen kind, one that has levels and is below level 3, to level 3: the levels it adds are applied at the end of the kind's purchase order and count as owned for later costs.
+  Prototype adds one tech that section 12.3 lists for the chosen kind and the player does not own, at its first level, whose price for the player (R20.16, an unused Field Research not counted and not used up) is 400 or less, without payment; it counts as owned.
+  Cross-Training lets the chosen kind buy the chosen tech, at the usual price, though section 12.3 does not list the kind for it; the held card's `tech` records it for the match: one of Range (ranged kinds only), Armour, Hardened Frame, Overdrive and High-Caliber.
+  - **Readings made in building it (package 66), for treemom to confirm.**
+    - **The highest level (P66.1).** R17.10 has no highest level, so no pack is ever at it: any pack may be chosen, but for the tier Battlefield Promotion names.
+    - **Banned kinds (P66.2).** Prototype and Cross-Training take no banned kind, as a drop card takes none.
+    - **Cross-Training and the Seeder (P66.4).** High-Caliber cannot be chosen for the Seeder, whose attack has no damage of its own to raise, as Sharpened and Improved are not open to it (section 12.17).
+    - **What "could take" adds (R20.3).** Gold aside, a player can take Drill with a pack of an earlier round; Battlefield Promotion with one of tier 1 or 2; Heavy Drop with a tier 3 kind that is not banned and has a tech they do not own; Prototype and Cross-Training with a kind and a tech the card accepts; Mastery with a tech that has levels, owned below level 3.
+      War College and Veteran need no pack: with none they do nothing (Q448).
 - **R8.23 Where a pack's units stand.** A pack has `rows` and `columns` from section 12.2 and `spacing` = 2.5 x the kind's radius.
   If the pack is rotated, swap `rows` and `columns` first.
   The unit in row r, column c (both from 0) stands at centre + ((c - (columns - 1) / 2) x spacing, (r - (rows - 1) / 2) x spacing), and is unit number r x columns + c of the pack.
@@ -1559,27 +1767,60 @@ Geometry follows section 6.2 exactly.
   It must lie wholly inside the owner's deploy zone (touching the edge is allowed); it must not overlap the box of any other pack of the same owner; and it must not overlap any wall's blocked rectangle (R8.2), so that no unit starts on a wall or in the blocked cells around it.
   Two rectangles overlap when their interiors intersect; touching edges do not overlap.
 - **R8.25 Editing a plan (the build screen's rules).** The draft plan must be valid after every edit; an edit that would make it invalid is not applied.
-  In play only these edits can fail: a buy without the gold, after 3 packs this round or without room in the deploy zone, and a tech purchase without the gold, which the Build screen shows faded and explains when the player tries them; and a move or rotation onto a spot that is not valid, shown by the warning colour and a cross (section 10.5; Q126).
+  In play only these edits can fail: a buy without the gold, after the player's packs per round (R20.20) or without room in the deploy zone, and a tech purchase without the gold, which the Build screen shows faded and explains when the player tries them; and a move or rotation onto a spot that is not valid, shown by the warning colour and a cross (section 10.5; Q126).
+  So can a sale with no sell left (R20.24), a move with too few moves left (R20.23), a beacon that is not allowed (R20.25), and taking or dropping a card when the draft would then not be valid (R20.8), and a refund, a sale or a change of card that leaves no room for a drop (R20.14, R20.17).
   Buying appends a pack, takes the next free counter value as its ID, and drops the pack into the deploy zone, turned as section 10.5 says (A90), at the free spot nearest the zone's centre: of all centres in whole world units at which its box is validly placed (R8.24), the one at the smallest straight-line distance from the centre of the deploy zone; on a tie, the one with the smaller y, then the smaller x (Q147).
   The spot keeps a margin from the player's other packs so that the packs' labels stay apart (Q322): the search first takes only the centres at which the box, grown by 20 world units on every side, overlaps none of the boxes of the player's packs from earlier rounds and of this plan (the zone and the walls are judged as R8.24 says, without the margin); only when there is no such centre does it take the nearest validly placed one as above. A pack the player moves may go nearer than the margin.
   A buy is checked for the pack limit, then a banned kind, then gold, then room: a pack with no such spot cannot be bought; a buy for which the unit counters are used up is refused as the pack limit is.
-  Selling removes a pack bought this round and refunds what the plan paid for it (R20.9), its full cost until a card changes a price (R20.16); the counter values it used are not given out again; the player keeps every tech they own, those bought this round included, also when the pack sold was their last of its kind (Q151).
-  Selling a tech for a kind removes the last entry of the draft plan's `techs` that names that kind and that tech, so for a tech with levels the highest level bought this build phase; a level owned from an earlier round is never sold (A195).
-  The costs of the plan's remaining entries are worked out again as R8.22 step 4 does, each purchase for a kind costing 200 + 200 x (those before it), so the player's gold rises by the cost of the plan before the sale less its cost after it.
-  Example: a player with no techs for Strikers buys High-Caliber (200) and then Range (400); selling High-Caliber leaves Range as the first purchase at 200, and 400 gold comes back.
-  Taking back a pack's level removes the last entry of the draft plan's `levels` that names that pack and gives back the pack's cost (Q428).
+  Refunding removes a pack bought this round and returns what the plan paid for it (R20.9), its full cost until a card changes a price (R20.16); the counter values it used are not given out again; the player keeps every tech they own, those bought this round included, also when the pack refunded was their last of its kind (Q151).
+  Refunding a tech for a kind removes the last entry of the draft plan's `techs` that names that kind and that tech, so for a tech with levels the highest level bought this build phase; a level owned from an earlier round is never refunded (A195).
+  The costs of the plan's remaining entries are worked out again as R8.22 step 4 does, each purchase for a kind costing 200 + 200 x (those before it) or what R20.16 makes of it, so the player's gold rises by the cost of the plan before the refund less its cost after it.
+  Example: a player with no techs for Strikers buys High-Caliber (200) and then Range (400); refunding High-Caliber leaves Range as the first purchase at 200, and 400 gold comes back.
+  Taking back a pack's level removes the last entry of the draft plan's `levels` that names that pack and gives back what it cost (Q428, R20.16).
   Neither can fail while the plan holds such an entry, and the plan it leaves is valid: a tech's later level is always removed before an earlier one.
-  With no such entry there is nothing to sell, and the plan is unchanged.
-  Undo reverts the most recent edit of this build phase that has not been undone, whatever it was: a buy, a move (of one pack or of a group moved together), a rotation, a sale of a pack, a tech purchase, a level, the sale of a tech or a level taken back.
+  With no such entry there is nothing to refund, and the plan is unchanged.
+  Undo reverts the most recent edit of this build phase that has not been undone, whatever it was: a buy, a move (of one pack or of a group moved together), a rotation, a refund or a sale of a pack, a tech purchase, a level, the refund of a tech, a level taken back, a card, a beacon drawn or removed.
   It retraces the player's own edits backwards, so each step returns the plan to a state it was in and an Undo is never refused; it reaches back to the first edit of the build phase and never into an earlier one (Q143).
-  An undone sale puts the pack back where it stood, with its ID and its place in the purchase order, and takes its cost again.
-  An undone sale of a tech, or an undone taking back of a level, puts the entry back at its place in the order, with the costs as they were.
-  Rotating keeps the centre, moved the least distance needed to keep the box inside the deploy zone, and is not applied if the result would overlap.
+  An undone refund or sale puts the pack back where it stood, with its ID and its place in the purchase order, takes its gold again, and gives the sell back.
+  An undone refund of a tech, or an undone taking back of a level, puts the entry back at its place in the order, with the costs as they were.
+  Moving and rotating act on the drops of this round (R20.14) as on the packs bought in it.
+  Rotating one pack keeps the centre, moved the least distance needed to keep the box inside the deploy zone, and is not applied if the result would overlap.
+  Rotating several packs together turns them as one block (treemom: "turn the group as a block"; brief B0.23, A230): with (ox, oy) the centre of the box around all their boxes, a pack at (ox + dx, oy + dy) goes to (ox - dy, oy + dx), a quarter turn clockwise on the screen, and its own `rotated` is reversed; then all of them move by one offset, the least that keeps every box inside the deploy zone.
+  The rotation is not applied to any of them if the block does not fit in the zone or one of its boxes would overlap a pack outside the block or a wall.
+  Four turns bring a block back to where it stood, unless the zone's edge moved it.
+  Example: three rotated packs of Chaff (35 x 72.5) with centres (305, 1,260), (360, 1,260) and (415, 1,260) turn about (360, 1,260) into packs not rotated at (360, 1,205), (360, 1,260) and (360, 1,315).
+  Moving and rotating also act on packs of earlier rounds while the player has moves (R20.23): the first move or rotation of such a pack adds its entry to `moves`, later ones change that entry, and a pack brought back to where it stood when the build phase began, turned as it was then, leaves `moves` and gives its move back.
+  An edit that names more packs of earlier rounds not yet moved than the player has moves left changes nothing and is refused; with no move left, those packs are left alone and the edit acts on the others it names (our reading, P69.2).
+  Packs of this round and of earlier ones that are rotated together turn as one block; a pack left alone is no part of it.
+  Selling (R20.24) names one pack, and that pack is sold: one of an earlier round becomes an entry of `sells`, and its entry in `moves` and its levels bought this build phase leave the plan with it, so the gold returned is its `paid` and what those levels cost; one bought this round leaves `packs` as by a refund, and the draft remembers that a sell was spent on it; a drop of this round leaves `drops`, which tells of the sale by itself (R8.22), so with another card in place of the one that gave it the sell is free again.
+  Drawing a beacon puts it in `beacon`, in place of the one there; removing it empties the list.
+  An edit after which the player would have made more sells than they may, such as dropping Recycler after three sells, is refused like one that makes the plan invalid.
 - **R8.26 Army value.** A player's army value is the summed cost of all their placed packs, this round's packs in the draft plan included (Q140).
   It is shown, not used by any rule.
 - **R8.27 Armies persist.** Every pack a player has placed takes part in every later battle: at the start of each battle all its units are created again at full strength, with the player's current techs.
-  Once a round's battle has started, that round's packs are locked: they cannot be moved, rotated or sold for the rest of the match.
+  Once a round's battle has started, that round's packs are locked: for the rest of the match they can be moved and rotated only with a card (R20.23) and sold only with a sell (R20.24).
   Locking concerns only where a pack stands and that it stays in the army: a locked pack can still be selected and inspected, and techs for its kind can be bought from its panel (Q130, Q150).
+- **R20.23 Moving packs of earlier rounds.** With Redeploy taken this round a plan's `moves` may hold up to 2 entries, and with Mobile Command held 1 more.
+  Each names a pack the player placed in an earlier round, no pack twice, and gives it a new centre and rotation; the moves are applied before the round's packs are checked, and the board after them must be valid (R8.24).
+  The pack stands there from then on.
+  R8.27's lock otherwise holds.
+- **R20.24 Refunding and selling (A211).** treemom: "I wanted to rethink how sell worked, such that it was not just a mis-named targetted 'undo this specific action this turn' button"; "making the 'sell' a battlefield power that could be used 1-2 times per turn".
+  What R8.25 and section 18 call selling, for a pack, a tech or a level bought in this build phase, is named a **refund**: it undoes that one purchase, returns what was paid, has no limit and leaves no trace in the plan.
+  Refunding a card takes back what it gave, its drops with it.
+  **Selling** is a power: a player may sell 1 pack a round (Q452), and 2 more with Recycler held.
+  A sell removes a pack of the player's, placed in an earlier round (an entry of `sells`) or in this one, and returns its `paid` (R20.9).
+  A pack bought this round can be sold, which spends a sell where a refund would not; a drop of this round can only be sold.
+  The sells of a round are the entries of `sells` plus the drops sold (R20.10), and are not more than the player may make.
+  A pack sold leaves the army with its level and experience, and its statistics stay in the match's totals; the player keeps the techs of its kind (R8.25).
+  R8.27's lock holds for everything else.
+  The number of sells is data (section 12.4), and it holds with the setting off and in every round (P69.1).
+  A pack sold and a pack refunded look the same in the plan, so only the player's own client counts a sell spent on a pack bought this round: no other client can tell, and nothing in the match depends on it.
+- **R20.25 Beacons (A209).** treemom: "draw a line with one angle allowed that governs the movement path of units contained within some area, either as a single-use card or a reusable power each round".
+  With Mobile Beacon taken this round, or Command Beacon held, a plan may hold one beacon: a circle of radius 80 whose centre lies in the player's deploy zone, and a path of two straight legs, from the centre to the bend and from the bend to the end, both points inside the arena; the edges of the zone and of the arena count as inside.
+  Neither leg may touch a wall's blocked rectangle (R8.2), by the segment test of section 8.3, with xr and yb each raw 1 larger here, so that a path that is allowed is also clear once a round robin has turned it (R16.6).
+  The match state keeps the beacon for the battle of its round, and the next build phase starts without one.
+  What the units inside the circle then do is in section 8.4 (R20.25, "In battle").
+  A beacon is shown to every player from the reveal on, in its owner's colour.
 - **R8.28 Lock-in.** A player ends their build phase by locking in; when the build timer ends, or the last player timer for the last player (R4.2), the draft plan as it stands is locked in automatically.
   With the build timer at No limit, which is where it starts against the AI (section 4.3), only locking in or the last player timer ends it.
   What happens next is section 7.4.
@@ -1798,6 +2039,12 @@ Tests are written from them (CQ3).
 24. **A kill's experience and a level (A149).** A level 1 pack of Strikers (tier 2, threshold 1,440) with 1,200 `xp` fights a battle in which one Striker lands the kill on a level 2 Sentinel (w = 720 x 2 / 2 = 720) that four units of other packs had damaged: each of the four earns (720 / 2) / 4 = 90 and the Striker 720 - 360 = 360.
     The pack then holds 1,560, can level, and after buying the level for 200 gold holds 120 at level 2; its next threshold is 1,440 x 2 x 2 = 5,760, and each of its Strikers now gives 720 x 2 / 3 = 480.
     A level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (R17.7).
+25. **Cards in battle (R20.19, R20.21).** A Striker (210) whose owner holds Munitions and Opening Volley deals 210 x 11/10 = 231, and 346.5 with its first attack.
+    It fires at a Sentinel (2,200 HP, armour 60) whose owner holds Deployment Shields and Last Stand, and whose shield is 220: the first hit is 346.5 - 60 = 286.5, of which the shield takes 220 and its HP 66.5; the second takes 231 - 60 = 171 from its HP.
+    At 660 HP, 3/10 of its maximum, a hit still takes 171; at 659 it takes 171 x 3/4 = 128.25.
+    With Attrition Doctrine too, the Striker's attack in tick 899 is one of 231 and in tick 900 one of 231 x 5/4 = 288.75; were that its first attack, 346.5 x 5/4 = 433.125.
+    With Adrenaline its rate in tick 149 is 81,920 x 5/4 = 102,400 raw, an interval of 1,258,291 raw (19.2 ticks), and in tick 150 again 1,572,864 (24 ticks).
+    With Field Repairs the Sentinel, last damaged in tick T, gains 22 HP in step 4 of ticks T + 90, T + 105 and so on.
 
 ## 9. Performance budgets
 
@@ -1826,11 +2073,11 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 6 | Frame time while the camera pans, zooms and rotates continuously | as budget 5 | as budget 5, with scripted camera motion | the same command with `--bench-camera` | first |
 | 7 | Memory in use by the game | 500 MB | as budget 5, during the last 10 s of its 60 s | read by hand from the operating system's own tools (the memory column of the task manager on Windows, the resident size on Linux) and recorded in the review | first |
 | 8 | Network traffic during a battle, per client, sent | 1 KiB per second at 1x | a two-client match | byte counters in the two-client test | first |
-| 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan that buys no pack level is under 700 bytes with the five packs a host can allow and three drops, plus 16 for each further pack or drop and 5 for each level bought (Q371, A173; R20.8): the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 16 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 146 in all | first |
+| 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan that buys no pack level is under 700 bytes with the five packs a host can allow and three drops, plus 16 for each further pack, 17 for each further drop and 5 for each level bought (Q371, A173; R20.8): the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 17 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 149 in all | first |
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds | first |
 
 Budget 9's round plan: the largest legal one names 216 tech purchases, every level of every tech of every kind (section 12.3; the Summoner's eleven among them, three levels each of Armour, Hardened Frame and High-Caliber and its two single techs), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 216 x 2 + 4 = 516 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
-The fields of R20.8 add at most the 146 bytes of the table's row, which makes it at most 662.
+The fields of R20.8 add at most the 149 bytes of the table's row, which makes it at most 665; a player who holds Cross-Training (R20.18) can name one more tech for one kind, at most three purchases and 6 bytes more, 671.
 
 Scenarios.
 They are built directly as battle states by a module of `sim`, so the benchmark, the harness and the game's bench scene all use the same ones.
@@ -1898,6 +2145,7 @@ Main menu
   |-- Host match -----------> Lobby --+
   |-- Join match (panel) ---> Lobby --+--> [Ban] --> Build --> Battle --> Result --+
   |-- Play against the AI --> Lobby --+                ^                           |
+  |-- Tutorial --> Build 1 of a match against the AI, with the coach (10.17)       |
   |-- Settings                                         +------- next round --------+
   |-- Replays --> Replays (10.16) --> a replay (13.3) --> back to Replays          |
   \-- Quit                                                                         |
@@ -1927,7 +2175,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 - **Focus (W2).** The focused control has a 2-pixel ring in the focus colour, scaled with the interface, while the keyboard is in use (A155).
   The keyboard is in use from a press of Tab or Shift+Tab, or of an arrow key or Enter while a control has focus on a screen other than Build, Battle and Result (or with a menu, dialog or panel open over them), until the next press of a mouse button; with the setting "Arrow keys move packs" on it is always in use.
   Focus moves and keys act as this section says whether or not the ring shows: only the ring, the brighter outline a focused control otherwise shares with a hovered one, and the marks a chart draws on its focused item wait for it.
-  A control that loses focus because it was pressed (Apply turns disabled, a line appears above Save match file) does not leave focus on nothing: focus goes to the control named for it (sections 10.8 and 10.9; A155).
+  A control that loses focus because it was pressed (Apply turns disabled, a line appears above Save match file) does not leave focus on nothing: focus goes to the control named for it (sections 10.8, 10.9 and 10.17; A155).
   When a screen opens, focus is on its first control unless stated; the Build screen opens with focus on the field (section 10.5; Q216).
 - **Labels (W7).** Every control has a visible text label, or a tooltip that also appears when the control has keyboard focus.
 - **Disabled controls.** A disabled control stays where it is and is drawn whole at 50% opacity, with no colour of its own; the contrast rules of section 11 do not apply to it (Q107).
@@ -1979,10 +2227,17 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 
 ### 10.2 Main menu and the Join panel
 
-**Contents.** The title; a message line under it, empty unless the player was just brought back here ("The host closed the lobby.", "Connection lost.", "That match file could not be read."), cleared by the next key press or click, which still does what it would otherwise do (Q118); or, at a start that found the game had not closed cleanly (section 13.1), "The game closed unexpectedly last time." followed by a "Send feedback" button, which stay until the player leaves the main menu (Q230); the buttons Host match, Join match, Play against the AI, Replays, Settings, Send feedback, Quit, and Sandbox while the debug tools are on (section 13.7; Q116); the game version in a corner, reading "Version N" (Q118); a Display name field; the Units icon in the top right corner (section 10.15; Q232).
+**Contents.** The title; a message line under it, empty unless the player was just brought back here ("The host closed the lobby.", "Connection lost.", "That match file could not be read."), cleared by the next key press or click, which still does what it would otherwise do (Q118); or, at a start that found the game had not closed cleanly (section 13.1), "The game closed unexpectedly last time." followed by a "Send feedback" button, which stay until the player leaves the main menu (Q230); under those lines, until the tutorial has been finished or the line dismissed, the tutorial offer (below; UI26); the buttons Host match, Join match, Play against the AI, Tutorial, Replays, Settings, Send feedback, Quit, and Sandbox while the debug tools are on (section 13.7; Q116); the game version in a corner, reading "Version N" (Q118); a Display name field; the Units icon in the top right corner (section 10.15; Q232).
+
+**The tutorial offer (UI26; Q438, A201).** While the setting `tutorial_seen` is off (section 12.11), as it is at the first start, the main menu shows, on a line of its own under the message line and the crash line, "New here? The tutorial takes about five minutes." with the buttons "Play the tutorial" and "Not now".
+The line is not cleared by a key press or a click, and the message line and the crash line stand above it as before.
+"Not now" sets `tutorial_seen` and the line goes; so do finishing the tutorial and leaving it (section 10.17).
+The button Tutorial stays on the menu whatever the setting.
 
 **States.**
 - Default: focus on Host match.
+- Tutorial offered: focus starts on "Play the tutorial", also when the crash line's "Send feedback" stands above it (P61.9).
+  When "Not now" has removed the line, focus goes to Host match (section 10.1, "Focus").
 - First run: the name field holds a generated name, "Player" and four digits, made once at the first start and saved; the game is fully usable without typing a name.
   A player who empties the field is shown to others as "Player" and their seat number (R7.6).
 - Join panel open: a panel with the label "Invite code", one text field, Paste, Connect, Cancel and a message line.
@@ -2006,6 +2261,8 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
 | Cancel | Escape | Closes the panel; cancels a connection attempt |
 | Retry (under Host match, after hosting failed) | Enter | Tries to host again |
 | Play against the AI | Enter | The lobby with the AI in the second seat |
+| Tutorial, and "Play the tutorial" on the offer line | Enter | The tutorial: Build 1 of a match against the AI, with no lobby (section 10.17) |
+| "Not now" on the offer line | Enter | Removes the offer line and sets `tutorial_seen` (section 12.11) |
 | Replays | Enter | The Replays screen (section 10.16); Back returns here |
 | Settings | Enter | Settings; Back returns here |
 | Send feedback | Enter | The Feedback screen (section 10.14); Cancel or Done returns here |
@@ -2020,7 +2277,7 @@ Escape does nothing on the main menu when no panel is open.
 
 ### 10.3 Lobby
 
-**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), on an AI seat "AI" and then the seat's level, "Easy", "Medium" or "Hard" (R19.2), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min") (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
+**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), on an AI seat "AI" and then the seat's level, "Easy", "Medium" or "Hard" (R19.2), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), Reinforcement cards (on or off; R20.1) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
 
 **States.**
 - Opened: focus is on Ready (Q112).
@@ -2048,7 +2305,7 @@ Escape does nothing on the main menu when no panel is open.
 | --- | --- | --- |
 | Leave | Escape, then confirm ("Leave the lobby?", also against the AI; for the host of an online lobby: "Close the lobby? The other player returns to the main menu."; Q115) | The main menu; if the host leaves, the lobby closes for everyone |
 | Copy | Enter | Copies the invite to the clipboard; nothing is copied before it is pressed (Q113) |
-| Match settings | Tab to each; Left and Right or Space change it (Space opens a list on Mode and Terrain walls, below): Left and Right each flip Draft/ban and Last player timer, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it. On Mode and Terrain walls a click on the bar, Enter or Space opens a list of every value under it, the current one marked: Up and Down move in it, Enter, Space or a click chooses, Escape or a click outside closes it; their two arrows and Left and Right still go round the values (A224) | Sent to all players at once |
+| Match settings | Tab to each; Left and Right or Space change it (Space opens a list on Mode and Terrain walls, below): Left and Right each flip Draft/ban, Last player timer and Reinforcement cards, and every other setting goes round its values, from the last back to the first (Q115); in the Custom number field, typing and Enter set the value, and a value outside 1 to 10,000 is clamped to it. On Mode and Terrain walls a click on the bar, Enter or Space opens a list of every value under it, the current one marked: Up and Down move in it, Enter, Space or a click chooses, Escape or a click outside closes it; their two arrows and Left and Right still go round the values (A224) | Sent to all players at once |
 | An AI seat's level | Tab to each, in seat order, where the seat stands in the seat list; Left and Right or Space or a click go round Easy, Medium, Hard, from Hard back to Easy | Sent to all players at once; no READY clears; the settings file keeps the level as `ai_level` (section 12.11) |
 | More settings | Enter or Space | Opens or closes the fold, for this player only |
 | Own name | type; Enter, or moving focus away, saves; Escape puts the name back | Changes this player's name, for everyone; saved in the settings file (A190) |
@@ -2121,9 +2378,9 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   A pack with neither line has no label.
   The label shows while planning and after Lock in, for every player's packs; the Battle screen draws none of it.
 - The timer alert of section 10.1 (UI24), over the arena view and under the info box, while the build timer shows 0:15 or less, the setting "Timer alert" is on and the plan is not locked in.
-- A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Sell, each with its key in the tooltip; a hint line; Lock in, at the right end.
+- A toolbar across the full width of the window, under the shop and the arena (Q145): Undo, Grid, Rotate, Refund, each with its key in the tooltip; a hint line; Lock in, at the right end.
   While the grid is shown, Grid looks pressed in and carries the tick of section 10.1 (Q128, Q294).
-  The hint line is one line of small muted text between Sell and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
+  The hint line is one line of small muted text between Refund and Lock in that names the main controls with the keys bound at that moment; with the default keys it reads "Click twice or drag: move · R: rotate · Z: refund · X: sell · G: grid · Ctrl+Z: undo · Right drag: pan · Wheel: zoom" (Q159, Q241).
   An action with no key keeps its place, with "unbound" where the key would be, as "unbound: rotate", and so does its tooltip (Q125).
   It is cut at the end, never wrapped, where the toolbar is too narrow (A99).
 - The info box (UI16, A153; the selected-pack panel of UI4 until package 50), shown only while a pack is selected.
@@ -2138,6 +2395,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
        A pack of this round is at level 1 with no experience, and its Level up is faded.
        For a pack levelled this build phase, Level up has, while planning, the tooltip line "Right click to take the level back: +N gold", N being the pack's cost, and a right click on it takes the last such level back (R8.25; Q428); with no level to take back a right click does nothing.
        The line stands above the button, so that it does not cover the gains of a level, and a faded Level up takes the right click all the same (P56.2).
+       Under them, for the local player's own packs, a row with "Refund · N" for a pack bought this round and "Sell · N" for any, side by side or the one alone across the box (section 20.10).
     3. The stats in a grid of three columns, each an icon and the value: damage, attacks per second and DPS in the first row, so that DPS stands next to both (A171); then HP, armour, move speed and range; then projectile speed for a kind that is not melee (A172), and minimum range, splash radius, barrier radius and barrier HP each only when not 0 (Q138); attacks per second and its base value written with at least one decimal, as "1.0" (section 10.1; Q294), here and in the shop's stat block.
        A kind whose damage is 0, the Seeder, shows a dash, "-", where its damage would stand and where its DPS would, here and in the shop's stat block (A159).
        A stat changed by techs or a level shows its base value, the kind's own at level 1, beside it in small muted text.
@@ -2168,11 +2426,11 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
        Hovering or focusing a tile opens a card to the left of the box with the tech's name and next level, as "High-Caliber II" (a tech with one level shows its name alone), that level's effect text and its cost, or, once no further level can be bought, the level reached, its effect text and "Owned" with the tick of section 10.1 (Q294).
        The effect text of a level 1 is the tech's text of section 12.3; that of a level 2 or 3 is the change of the column "Levels 2 and 3, each" of R8.1, in the same words, as "Attack range +20.".
        A click, or Enter, buys the next level; a tile the player cannot afford is faded and shows no reason until the player tries to buy it, as in the shop (Q129).
-       - **Bought this round (A195).** A tile of an own pack with a level bought this build phase carries a small dot in the success colour in its upper right corner, and while planning its card ends with the line "Bought this round. Right click to sell: +N gold", N being what the sale gives back (R8.25).
-         A right click on the tile sells that level; with nothing to sell it does nothing.
-         A tile faded for want of gold sells all the same, and shows the dot unfaded and the line: fading speaks of buying only (P56.2).
-         The tile of every own pack of the kind carries the dot and sells, since a tech belongs to the kind; another player's pack shows neither (P56.3).
-         After Lock in the dot stays and the line and the sale are gone (P56.1).
+       - **Bought this round (A195).** A tile of an own pack with a level bought this build phase carries a small dot in the success colour in its upper right corner, and while planning its card ends with the line "Bought this round. Right click to refund: +N gold", N being what the refund gives back (R8.25).
+         A right click on the tile refunds that level; with nothing to refund it does nothing.
+         A tile faded for want of gold gives the refund all the same, and shows the dot unfaded and the line: fading speaks of buying only (P56.2).
+         The tile of every own pack of the kind carries the dot and refunds, since a tech belongs to the kind; another player's pack shows neither (P56.3).
+         After Lock in the dot stays and the line and the refund are gone (P56.1).
          The dot is a mark of its own shape on the tile, and while planning the card's line says it in words, so the colour is not its only sign (R11.4).
   - **Icons.** One per stat, drawn by `ui` in the text colour: HP a heart, damage a blade, range a dashed circle with a dot, attacks per second three bars of rising length, move speed an arrow, armour a shield, projectile speed a dot with two short lines trailing it, minimum range a dashed circle crossed out, splash radius a burst, barrier radius a ring, barrier HP a ring with a bar.
     DPS has letters in place of an icon, as item 3 says.
@@ -2188,7 +2446,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   Focus stays on the shop item.
   There is no placement ghost and no placing with Shift (Q136).
 - Selection: one pack or several.
-  Any pack on the field can be selected to inspect it, another player's included; only the local player's packs of this round can be moved, rotated or sold.
+  Any pack on the field can be selected to inspect it, another player's included; only the local player's packs of this round can be moved and rotated, or one of an earlier round with a move (R20.23).
   A click on empty ground, or Escape, clears the selection.
 - Waiting for plans (the Reveal state): as "Locked in".
 - Cannot buy: a shop item is faded when the player lacks the gold, has bought 3 packs this round, or has no room for it in the deploy zone (R8.25); a tech tile is faded when the player lacks the gold, and Level up while the pack cannot level or the player lacks the gold.
@@ -2201,12 +2459,12 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   One mark goes: the outline and tint of this round's own packs, which say a pack can still be moved, since none can (P54.6).
   What changes is only that no edit can be made: no purchase, sale, move, rotation, undo, tech, level or lock; nothing is grabbed.
   - **What only shows** works as while planning: the shop's stat block for the item under the pointer or with focus; selecting any pack, by click, drag box or `build.next_pack` and `build.previous_pack`, and reading its info box; a tech tile's card; the gains of a level while Level up is hovered or focused; the range circles of the selected and the hovered pack; focus lines; the marks above a pack, the level-up arrow among them; the Units guide; the grid, by its button and by `build.toggle_grid`; the camera and chat (Q130).
-  - **Controls that edit.** Each shop item, each tech tile that could buy a level, Level up, and Undo, Rotate and Sell, is drawn as a control that cannot be used (section 10.1), keeps its place, its tooltip and its stop in the Tab order, and can be focused.
-    That holds whatever the control would be while planning, so Undo with nothing to undo, and Rotate and Sell with no pack of this round selected, are stops too and say "Locked in" (P54.5).
+  - **Controls that edit.** Each shop item, each tech tile that could buy a level, Level up, Refund and Sell in the info box, the Sell button over the field, and Undo, Rotate and Refund, is drawn as a control that cannot be used (section 10.1), keeps its place, its tooltip and its stop in the Tab order, and can be focused.
+    That holds whatever the control would be while planning, so Undo with nothing to undo, and Rotate and Refund with no pack of this round selected, are stops too and say "Locked in" (P54.5).
     A click or Enter on one changes nothing and shows "Locked in" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
     A tech tile's card shows its cost and effect as while planning, without a second reason.
     A tile that buys nothing while planning either, one of a tech with no further level or of another player's pack, is drawn as while planning, and a click on it shows nothing (P54.1).
-    The keys of `build.rotate`, `build.sell`, `build.undo` and `build.lock_in` do nothing and show nothing (section 12.10; P54.2).
+    The keys of `build.rotate`, `build.refund`, `build.sell_pack`, `build.undo` and `build.lock_in` do nothing and show nothing (section 12.10; P54.2).
   - **Lock in** itself reads "Locked in" and is disabled, so it is no stop; the button is as wide as the longer of its two texts needs, so nothing in the toolbar moves when it changes.
   - **The banner.** In an online match the banner reads "Waiting for the other player" (section 10.1); against the AI no waiting line is shown (Q144).
   - A plan locked in cannot be reopened.
@@ -2220,27 +2478,29 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 | Select one pack | left click it | `build.next_pack` and `build.previous_pack` step through the local player's packs in purchase order, then the other players' packs by slot and purchase order |
 | Select several (UN16) | drag a box over them with the left button, as on a desktop: every own pack of this round whose centre is inside the box is selected, and the selection's movable packs are grabbed at once (A123); Shift adds to the selection | hold Shift while cycling to extend the selection |
 | Move | drag a selected pack; all selected packs move together. Dragging a pack of this round that is not selected selects it first. Or grab them: click a pack that is already selected (so a double click on a pack that is not selected selects it, then grabs it), or select with the drag box; the grabbed packs follow the cursor and the next click places them (A123) | with the setting "Arrow keys move packs" on (section 12.11), arrow keys move the selection by 10 (by 1 with Shift; Q148) |
-| Rotate | toolbar | `build.rotate`: each selected pack |
-| Sell | toolbar | `build.sell`: each selected pack of this round |
+| Rotate | toolbar; a middle click while packs are grabbed, or dragged with the left button held, turns them (brief B0.23) | `build.rotate`: the selected packs, several as one block (A230) |
+| Refund a pack bought this round (R20.24) | toolbar; Refund in the info box; drag it back onto the shop | `build.refund`: each selected pack bought this round |
+| Sell a pack (R20.24) | Sell in the info box; or the Sell button over the field, then a click on the pack (section 20.10) | `build.sell_pack`: the selected pack; with none selected it presses or releases the button |
 | Undo | toolbar | `build.undo` |
 | Grid | toolbar | `build.toggle_grid`; while the grid is shown, dragging snaps to multiples of 10 |
 | Buy a tech, or its next level | click its tile in the info box | Tab into the info box, arrow keys to the tile, Enter |
 | Buy a level for a pack | click Level up in the info box | Tab into the info box, Enter on Level up |
-| Sell a tech level bought this build phase | right click its tile in the info box | `build.sell`, with the tile focused |
-| Take back a pack's level bought this build phase | right click Level up | `build.sell`, with Level up focused |
+| Refund a tech level bought this build phase | right click its tile in the info box | `build.refund`, with the tile focused |
+| Take back a pack's level bought this build phase | right click Level up | `build.refund`, with Level up focused |
 | Lock in | button | `build.lock_in` |
 | Camera | section 10.12 | section 10.12 |
-| Put grabbed packs back | | Escape |
-| Clear the selection | click empty ground | Escape |
+| Put grabbed packs back | right click, anywhere on the field (brief B0.23) | Escape |
+| Clear the selection | click empty ground; or, with nothing grabbed, right click anywhere on the field, on a pack too (brief B0.23) | Escape |
 | Escape menu | | Escape, when there is nothing to cancel or clear |
 
 A move or rotation that would make the plan invalid (R8.25) is not applied; while a drag is over such a spot the dragged packs are drawn in the warning colour with a cross (A93).
 With several packs selected, a move, a rotation or a sale applies to all of them or to none, and the whole action is one step for Undo (Q78).
-Move, rotate and sell act only on the selected packs that are the local player's own packs of this round and leave any other selected pack alone.
+Several packs turn together as one block about the centre of the group (R8.25, A230); packs that are grabbed or dragged turn where the plan has them, so there must be room there and not under the cursor; a refused rotation shows "No room to turn where they stand: try open ground, or fewer packs" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
+Move and rotate act only on the selected packs that are the local player's own packs of this round, and on those of earlier rounds while a move is left or that were moved already (R20.23); refund acts only on those bought this round; each leaves any other selected pack alone.
 Selling the last pack of a kind keeps the kind's techs, those bought this round included (R8.25; Q151).
-While a tile or Level up of the info box has the keyboard focus, `build.sell` acts on it and not on the selected packs: it sells the tile's last level bought this build phase, or takes back the pack's last level bought in it, and with nothing there to sell it does nothing (A195).
-The key is the tile's or Level up's only while the focus ring shows there (section 10.1): a mouse click that buys from a tile leaves `build.sell` with the selected packs, until a key moves or shows the focus (P56.4).
-The toolbar's Sell button always sells the selected packs.
+While a tile or Level up of the info box has the keyboard focus, `build.refund` acts on it and not on the selected packs: it refunds the tile's last level bought this build phase, or takes back the pack's last level bought in it, and with nothing there to refund it does nothing (A195).
+The key is the tile's or Level up's only while the focus ring shows there (section 10.1): a mouse click that buys from a tile leaves `build.refund` with the selected packs, until a key moves or shows the focus (P56.4).
+The toolbar's Refund button always refunds the selected packs.
 A sale of a tech and a level taken back are each one step for Undo.
 The right button over the info box never pans the camera (section 10.12).
 Undo retraces the edits of this build phase and is never refused; it is disabled only while no edit of the phase is left to undo (R8.25; Q143).
@@ -2253,12 +2513,27 @@ If none of them can be moved, nothing is grabbed and the click or the box only s
 Grabbed packs are centred on the cursor and keep their places relative to one another (A124, Q237): the origin is the centre of the box around all the grabbed packs, and each frame they are drawn moved by the offset from it to the ground point under the cursor, so they jump to the cursor when grabbed, in whole units, snapped to the grid while it is shown, exactly as in a drag, with the warning colour and cross over a spot where the move would be refused (A93).
 They follow the cursor wherever it is, also while it is over the shop, the info box or the toolbar, and while the camera moves.
 The next left click on the field, or the release that ends a left drag on it, places them: the move is sent as one edit and the grab ends; an offset of 0 sends nothing and ends the grab; a spot where the move would be refused sends nothing, ends the grab and leaves them where they were before they were grabbed, as a refused drag does.
-Escape puts them back where they were and keeps the selection.
+Escape puts them back where they were and keeps the selection, and so does a right click on the field (treemom: "right click while \"grabbing\" a unit to return it to its most recent location"; brief B0.23).
 A click on a toolbar button or the info box acts as usual and does not place them, so the grabbed packs can be rotated while they follow the cursor; buying a pack puts them back, since the new pack becomes the selection alone; an edit that removes a grabbed pack (selling it, undoing its purchase) drops it from the grab, and the grab ends when no grabbed pack is left or the plan is locked in.
 While packs are grabbed, holding the middle or right button drags the camera and the packs stay under the cursor.
 
+**The right and the middle click (brief B0.23).** A click of the right or the middle button is a press and a release on the field with no drag between them: the cursor moves less than 6 points and the button is held less than 0.8 seconds.
+A drag of either button moves the camera (section 10.12) and is never a click; during a click the camera follows the cursor, which hardly moves.
+- A right click while no pack is grabbed clears the selection, wherever on the field it lands, on a pack as on open ground, and also after Lock in (treemom: "right click anywhere in the battle zone to deselect a selected unit").
+  While packs are dragged with the left button held, or a selection box is drawn, it does nothing.
+- A right click while packs are grabbed puts them back, as Escape does.
+- A middle click while packs are grabbed turns them as `build.rotate` does, and they stay grabbed; so does a middle click while packs are dragged with the left button held, and the drag goes on (treemom: "a grabbed or dragged unit can be rotated 90 degrees by pressing r or middle click").
+  During a drag with the left button held it counts wherever the cursor is, as the drag itself does.
+  `build.rotate` itself turns grabbed and dragged packs too, as it did before.
+  With nothing grabbed or dragged a middle click does nothing.
+- A right click over the info box keeps its meaning there: it refunds on a tile or on Level up, and does nothing to the selection.
+  Over the shop, the toolbar and the tutorial's panel (section 10.17) neither click does anything.
+- A drag of packs with the left button held ends when the left button is let go, whatever other button was pressed or let go meanwhile; so does a left drag that places grabbed packs.
+  When the window loses the keyboard focus during a drag with the left button held, the drag is dropped and nothing moves, since the release may never be seen.
+
 **Focus and the field.** The arena is one stop in the Tab order, called the field, between the shop and the toolbar.
 While a pack is selected the info box is one stop too, after the field and before the toolbar: Tab enters it at Level up, or at the first tile where the box has no Level up, the arrow keys Left and Right move between Level up and the tiles in their order, and Enter buys (UI16); a box with neither is no stop.
+In the tutorial the coach panel is one stop more, after the field and the info box and before the toolbar (section 10.17).
 The screen opens with focus on the field (Q216), and a click on the arena also gives it focus.
 The field has no tooltip; its label "Field" serves the check of R11.8 (Q142).
 The field does not use the arrow keys itself: while it has focus the camera pans only through the bindings of the pan actions, whose second slots hold the arrow keys by default, so a player who rebinds or clears the arrow keys pans with the keys they chose (Q148, Q153, Q222).
@@ -2316,6 +2591,7 @@ The final state of the field stays visible around the panel, and the camera stil
 There is no status row and no speed control: nothing plays on this screen (Q196).
 
 **Spent this round (R18.13).** Under each player's line, in small muted text: "Spent: units N · techs N · levels N", the costs of that player's plan of the round (R8.22): its packs, its techs, a level of a tech counting as a tech, and its pack levels.
+In a match with reinforcement cards it ends " · reinforcements N", the cost of the card taken, and after it stands "From reinforcements: +N" for a player whom skips and cards gave gold for the round, left out at 0 (section 20.10; P71.15).
 The line shows in every state of the status line, since the plan was bought whether or not the round counts.
 A player who was out when the battle started made no plan and has no such line, and neither has a copy on a round robin's board (P59.2).
 In a free-for-all and on each board of a round robin (section 16.8) the line stands under each player's line in the same way.
@@ -2356,7 +2632,7 @@ The next state follows section 4.1.
 
 **Contents.** No match top bar (section 10.1; Q194).
 At the top centre, where the banner goes, the line "NAME wants a rematch", shown only for players still in the match (Q199).
-"Match over"; the headline, the same on every client apart from wording: "You win" or "NAME wins the match" with the swatch; or "Draw"; or "Match ended: it could not be completed" (with the debug tools on: "Match ended: results could not be verified"; Q214); the reason: "NAME reached 0 LP in round n", "NAME surrendered", "NAME disconnected", "NAME ran out of waiting time", "NAME left the match", "NAME was disconnected: protocol error", "NAME sent a plan that breaks the rules", "Both players reached 0 LP in round n", "Both players sent a plan that breaks the rules"; only when some round was not verified or not confirmed, a line with a warning icon naming those rounds, as "Did not count: rounds 2, 4", and with the debug tools on as "Did not count: rounds 2 (not verified), 4 (not confirmed)" (in a replay: as the file records them); a table of rounds with each round's winner, where a round that did not count shows a warning sign and "Did not count", with the debug tools on followed by the same words in brackets (Q214), a timeout reads "Time ran out: draw" and a round that did not finish "Not finished"; the best packs of the match by damage dealt, damage soaked and kills, a tie going to the lower pack number and a value of 0 never best (it shows "None"); the match statistics (UI11, below); Rematch, Save match file, Send feedback, Settings, Main menu.
+"Match over"; in the tutorial's match, once step 14 was reached or passed, the line "Tutorial complete" above the headline (section 10.17; UI26); the headline, the same on every client apart from wording: "You win" or "NAME wins the match" with the swatch; or "Draw"; or "Match ended: it could not be completed" (with the debug tools on: "Match ended: results could not be verified"; Q214); the reason: "NAME reached 0 LP in round n", "NAME surrendered", "NAME disconnected", "NAME ran out of waiting time", "NAME left the match", "NAME was disconnected: protocol error", "NAME sent a plan that breaks the rules", "Both players reached 0 LP in round n", "Both players sent a plan that breaks the rules"; only when some round was not verified or not confirmed, a line with a warning icon naming those rounds, as "Did not count: rounds 2, 4", and with the debug tools on as "Did not count: rounds 2 (not verified), 4 (not confirmed)" (in a replay: as the file records them); a table of rounds with each round's winner, where a round that did not count shows a warning sign and "Did not count", with the debug tools on followed by the same words in brackets (Q214), a timeout reads "Time ran out: draw" and a round that did not finish "Not finished"; the best packs of the match by damage dealt, damage soaked and kills, a tie going to the lower pack number and a value of 0 never best (it shows "None"); the match statistics (UI11, below); Rematch, Save match file, Send feedback, Settings, Main menu.
 When no round reached a battle the screen says "No round reached a battle." and shows no charts (Q200, Q201).
 Focus starts on the first control, as section 10.1 says (Q198).
 
@@ -2367,16 +2643,16 @@ Focus starts on the first control, as section 10.1 says (Q198).
 A round that did not count has no statistics and shows as a gap in the army value chart and in the damage grid; in "Spending" it has its bar.
 - **Army value:** one line per player, the player's army value (R8.26) at the start of each round's battle.
 - **Spending (R18.12; Q436, A199):** where "Tech share" stood until the fourth milestone.
-  A player's spending up to a round is three sums over the plans of the rounds so far, that round's included: **units**, the cost of every pack placed, which is the army value, since a pack of an earlier round is never sold; **techs**, the cost of every tech purchase, a level of a tech counting as a purchase, each at the cost it had when bought (R8.22 step 4); **levels**, the cost of every pack level (R17.10).
-  A pack or tech sold in its build phase is in no plan and counts nowhere.
+  A player's spending up to a round is three sums over the plans of the rounds so far, that round's included: **units**, the price of every pack bought, that of a pack sold in a later round included, so it is more than the army value once a pack was sold; **techs**, the cost of every tech purchase, a level of a tech counting as a purchase, each at the cost it had when bought (R8.22 step 4); **levels**, the cost of every pack level (R17.10).
+  A pack or tech refunded in its build phase is in no plan and counts nowhere, and the gold a sell returns is no spending and takes none away.
   The chart has one row for each player, in slot order, the local player first, each headed by the player's swatch and name, and in each row one bar for each round.
   A bar's height is that player's total spending up to that round, on one scale for the whole chart, marked as the army value chart's is; it is stacked, from the bottom: units, techs, levels.
   The parts differ by fill, in the text colour, never by the player's colour: units filled, techs crossed by diagonal lines 2 points wide and 4 apart, levels an outline only; a legend names the three.
   The chart is one stop in the Tab order: Left and Right move from round to round, Up and Down between players, and the focused or hovered bar shows its values as text, as "Round 5 · NAME: units 1,000 (63%), techs 400 (25%), levels 200 (13%)", each share rounded to the nearest whole per cent of that bar's total; a bar of nothing reads "Round 1 · NAME: nothing spent".
   A round that did not count still has its bar, since its plans were bought.
   The legend's three names are "Units", "Techs" and "Levels".
+  In a match with reinforcement cards a fourth part stands on top of the three, **reinforcements**, the cost of every card taken, an outline filled with dots, named "Reinforcements" in the legend and last in the values, as ", reinforcements 300 (10%)"; and beside a player's name stands, in small muted text, "From reinforcements: +N", the gold skips and cards gave them in the match, left out at 0 (section 20.10; P71.15).
   Where the rows of many players would not fit the window, each row is drawn lower, with the name in small text and only 0 and the top of the scale written beside it; the scale's lines stay (P59.4).
-  A fourth part, for reinforcement cards, joins when they exist.
 - **Damage by unit kind:** for one player at a time, chosen with a row of player buttons, one stop in the Tab order whose arrow keys move between players, starting on the local player (Q197): a grid with one row per kind that player fielded (in the order of section 12.1) and one column per round; each cell holds a bar whose height is that kind's damage dealt in that round, on one scale for the whole grid.
   Above the grid stands the measure switch of section 10.7 (R18.14), one stop in the Tab order after the player buttons: with "Soaked" or "Kills" chosen the cells hold that measure, scaled by it, and the focused round's text gives its values.
   The grid's heading names the measure, "Damage dealt", "Damage soaked" or "Kills", followed by "by unit kind" (P59.1); every kind fielded keeps its row, also with a measure of 0.
@@ -2396,6 +2672,10 @@ A round that did not count has no statistics and shows as a gap in the army valu
 | Main menu | Escape, or Enter on the button | The main menu, at once; leaves the session |
 
 In a replay, Game over has one button: "Back to replays" for a replay started from the Replays screen, which returns there with that match chosen, and otherwise Main menu (section 13.3).
+
+In the tutorial's match (section 10.17) "Play against the AI" stands where Rematch stands, whether or not the tutorial is complete (P61.5): Enter on it leaves the match and opens the lobby against the AI, as the main menu's button does (section 10.2).
+No line "NAME wants a rematch" shows there, though the AI asks for one as after any match.
+The key of `gameover.rematch` does nothing there, and no rematch line shows.
 
 ### 10.9 Settings and display modes
 
@@ -2527,6 +2807,7 @@ In the first milestone the tilt is fixed at straight down.
   `camera.recentre` shows the whole field: focus = the centre of the arena, view height = the arena fit, rotation unchanged.
 - **Whose the mouse is (A123).** The wheel and the middle and right buttons act on the camera only while the cursor is on the arena view and nothing of the interface covers that point: a floating panel, card, chart or dialog, or a panel of a screen drawn over the arena such as the Build screen's info box.
   Over those the wheel scrolls what is under the cursor, where it scrolls, and the buttons do nothing to the camera.
+  On the Build screen a press and release of the right or the middle button without a drag is also a click, which acts on the selection or on grabbed packs (section 10.5, "The right and the middle click"; brief B0.23); the camera treats the press as the start of a drag all the same.
   A drag that started on open arena goes on when the cursor passes over the interface.
 - **Zoom (CA2).** Each wheel notch or `camera.zoom_in` / `camera.zoom_out` press multiplies the target view height by 4/5 or 5/4 (raised to the zoom speed setting).
   A zoom key steps at once when pressed and, held, repeats 8 times a second; holding both zoom keys cancels out; on a touchpad, 40 pixels of scrolling count as one notch.
@@ -2675,14 +2956,14 @@ Files are listed in that order, logs by date.
 
 ### 10.15 Units
 
-A short guide to every unit kind: its stats, its range against the other kinds and how it is played (Q232).
+A short guide to every unit kind: its stats, its range against the other kinds and how it is played (Q232); and to every reinforcement card (section 20.10).
 It is opened and closed by one icon button, the Units icon, an open book drawn by `ui`, whose tooltip reads "Units".
 The icon is on the main menu, in its top right corner (section 10.2), on the escape menu (section 10.10) and at the right end of the Build screen's top bar (section 10.5; Q233).
 It shows the same in every place: what it shows comes from the data tables of section 12 and from this section's texts, never from the match, and the stats are each kind's before techs (Q234).
 
 **Contents.** A panel anchored to the window's top right corner, 16 points from each edge, as wide as 1,000 points or the window less 32 points, whichever is less, and as tall as the window less 32 points.
-Its header holds the heading "Units", the line "Every kind, before techs" in small muted text, and at its top right the Units icon drawn pressed in (section 10.1), so on the main menu and the Build screen it lies over the icon that opened it.
-Below, two columns:
+Its header holds two buttons, "Units" and "Cards", the page shown drawn chosen, beside them in small muted text the line "Every kind, before techs" or, on Cards, "Every reinforcement card; one is offered from its first round on", and at its top right the Units icon drawn pressed in (section 10.1), so on the main menu and the Build screen it lies over the icon that opened it.
+Below, on the page Units, two columns:
 - The list, at the left: the 15 kinds in the order of section 12.2, under the headings "Tier 1", "Tier 2" and "Tier 3", each item the kind's shape in the local player's team colour (the first team entry outside a match) and the kind's name.
   A kind banned in the match is listed as any other.
   The chosen kind is drawn as a selected item.
@@ -2723,11 +3004,12 @@ Below, two columns:
 | Control | Mouse | Keys |
 | --- | --- | --- |
 | Open | click the Units icon | Tab to the icon, Enter |
+| Choose a page | click "Units" or "Cards" | Tab to the buttons, Left and Right |
 | Choose a kind | click it in the list | arrow keys in the list (section 10.1) |
 | Scroll the chosen kind | wheel over it, or its scroll bar | Up and Down while the right column has focus |
 | Close | click the pressed icon at the panel's top right | Escape, or Enter on the pressed icon |
 
-The panel's Tab order is the pressed icon, the list, then the right column; Tab stays inside it (section 10.1), and focus starts on the list, on the chosen kind.
+The panel's Tab order is the pressed icon, the page buttons, the list, then the right column; Tab stays inside it (section 10.1), and focus starts on the list, on the chosen kind.
 Closing returns focus to the icon that opened the guide (R11.6).
 
 ### 10.16 Replays
@@ -2773,6 +3055,128 @@ Each row is one match file:
 
 The Tab order is the list, Watch, Save, Open data folder, Back.
 Nothing on this screen deletes a file: a player deletes one from the data folder.
+
+### 10.17 The tutorial
+
+A guided match against the AI (UI26; Q438, A201), started with Tutorial on the main menu or "Play the tutorial" on its offer line (section 10.2).
+treemom: "about time for a simple tutorial in the next major build, i think".
+
+**It is a real match.**
+- The tutorial is a match against the AI on the duel layout, with the settings a lobby against the AI starts with (section 4.4) whatever the settings file remembers: no walls, no draft, the build timer at No limit.
+  It opens on Build 1; no lobby is shown, and the remembered match settings and the remembered AI level (section 12.11) are neither used nor written.
+- The opponent is an AI at Easy (section 8.12), set by `game` and not by a lobby.
+- Its `match_id` is fixed, a constant of `game`: the 16 bytes of the text `mgd-tutorial-001`.
+  `session` draws a match ID from the random source it was handed (R5.3), and for this match `game` hands it those bytes.
+  The AI's plan of round 1 is then the same every time on one game version (R8.31); later rounds differ with the battles, whose seeds take the player's nonce (R7.10), so no step's text or condition depends on what the opponent fields.
+- Nothing in `sim`, `session` or the protocol knows the match is a tutorial: every rule holds, the escape menu pauses and leaves as in any match against the AI, the match file is written, and it replays as any match.
+  Each run of the tutorial writes a match file of its own, named by its own start time, although every run has the same match ID (section 13.3; P61.10).
+- The tutorial is not offered inside a replay, and a replay of the tutorial's match file shows no coach: the coach belongs to the match `game` started as the tutorial, not to the match ID.
+
+**The coach.** A panel 320 points wide in the upper left corner of the arena view, 10 points from its edges, over the field and its marks and under the info box.
+- **Contents.** "Tutorial · step k of 14" in small muted text; the step's text, at normal size, wrapped inside the panel, which is as high as its contents: at 100% the longest texts take four lines, not the three of R18.22 (P61.3); on a checklist step, its rows; the buttons "Skip step" and "Leave tutorial".
+  On steps 1 and 14, which only the button ends, and on a checklist step once its rows are done, "Skip step" reads "Next" and is filled in the accent colour, as the primary button is.
+- **Checklists (treemom, brief B0.23).** Steps 2, 4 and 5 list things to try, a row each, under the step's text: a box 14 points square, empty until the row is done and then holding a tick, and the row's text beside it, wrapped.
+  A row is done when the player does what it names while the step shows, with no menu, dialog or guide over the screen, and what was done took effect; once done it stays done.
+  The rows can be done in any order.
+  A row whose text ends "(optional)" need not be done.
+  To assistive technology a row is a check box, checked or not, that cannot be operated; it is no stop in the Tab order.
+  A checklist step is never passed over as already met.
+  When every row that is not optional is done the step does not end by itself: the button reads "Next", and the player presses it when ready, so the last tick is seen and the optional rows can still be tried (treemom: "allow the checklists to be done in any order, just show the player the checklist and check things off when they're completed. when all required actions are completed, propose a next step button."; brief B0.23; P61.16).
+  A checklist that is done also ends with its screen: a player who locks in without pressing "Next" is not shown it again.
+- **The highlight.** The control or area the step is about carries an outline 2 points wide in the focus ring colour (section 12.12), drawn 3 points outside it.
+  With reduced motion off it fades between full and half opacity once a second; with reduced motion on it stays at full opacity.
+  Where the bar or the view the target stands in ends less than 5 points from it, the outline is drawn at that edge, so it shows whole: an area of the field is cut at the arena view's edges.
+  A target that is not on screen, such as the info box while no pack is selected, carries no highlight; no highlight is drawn while a menu, a dialog or the Units guide is open over the screen (P61.8).
+- **How a step ends.** A step ends when its condition is met by what the player does, or by "Skip step"; nothing else is blocked, so a player may do anything the screen allows at any step.
+  A step whose condition is already met when it is reached is passed over.
+  A condition is read as a state of the build phase wherever it can be, as the table says; steps 2, 4, 5, 6, 8, 10 and 11 count only what happens while their step shows, and their seconds do not run while a menu, a dialog or the Units guide is open over the screen (P61.2).
+- **The selection.** Buying a pack selects it; when step 4 first shows, whatever is selected is deselected and a grab or drag under way is dropped, so the step starts with no pack selected (treemom: "when the next tool tip comes up, automatically de-select the unit"; brief B0.23; P61.11).
+  The same happens when step 6 first shows, whose text asks the player to select a pack: a box grab in step 5 leaves packs selected, and the step would end by itself (P61.15).
+  And when step 10 first shows, which an enemy pack still selected from an earlier round would end at once.
+  No other step changes the selection: a pack the player selected stays selected when step 11 comes up, and counts for it.
+- **A step waits for its screen.** While the step reached belongs to another screen, or to a later round, neither the panel nor a highlight is shown, and the step stays as it is.
+  A round in the table is the first round the step shows in, so a step never lapses: a player who locks in during step 6 sees step 6 again in the next build phase (P61.1).
+  Only steps 4, 5, 7, 8, 9 and 13, and a checklist that is done, end with their screen, once they have shown: the build phase is over, the battle has ended, the Round result has closed.
+  Steps 4 and 5 are among them because the packs of an earlier round cannot be moved (R8.27): shown again in a later round they could have no pack to grab, so the build phase after the one they showed in starts at the step after them (P61.12).
+- **Leave tutorial** asks "Leave the tutorial?" with Leave and "Keep playing" (section 10.1, "Dialogs": focus on "Keep playing", which Escape answers), and Leave leads to the main menu as the escape menu's "Leave match" does.
+  While the question is asked the match is paused, as it is under the escape menu against the AI (section 10.10); "Keep playing" resumes it (P61.14).
+- **Keyboard.** The panel is one stop in the Tab order: Left and Right move between its two buttons and Enter presses.
+  On the Build screen it comes after the field and the info box and before the toolbar (section 10.5); on the Battle and Round result screens it is the last stop (P61.6).
+  When the panel goes away while one of its buttons has focus, as after "Skip step" on a step after which the coach waits or "Next" on step 14, focus is not left on nothing (section 10.1, "Focus"; A155): on the Build screen it goes to the field, on the Battle screen to the speed control, on the button of the player's own choice, and on the Round result to Continue (P61.13).
+- **With the screen's own panels.** The info box is drawn over the coach where a small window makes them meet, and so is the Round result's panel (P61.6).
+  In a round with an offer of reinforcement cards the coach stands below the offer or its tab (section 20.10).
+- After step 14 the coach panel is gone and the match goes on as any other.
+  Game over shows no coach (section 10.8).
+
+**The steps.** The texts are in the text table; the wording is ours, for treemom to read.
+Steps 2 to 5 and 11 are as treemom asked on 2026-12-22 (brief B0.23; our readings are in the decision note of that day on the tutorial).
+
+| # | Screen | Text | Highlight | Ends when |
+| --- | --- | --- | --- | --- |
+| 1 | Build, from round 1 | "Two armies fight on their own. You choose what to field and where it stands. The first to run out of life points loses." | every player's life points in the top bar | "Next" is pressed |
+| 2 | Build | "Try the camera.", and the rows of the camera checklist | none | "Next" is pressed, which the button reads once each row that can be done is done |
+| 3 | Build | "Buy 3 packs of Chaff. You can deploy 3 packs each round, and a deployment you do not use is lost, so aim to use them all." | the shop's Chaff item and "Packs k / m" in the toolbar | the player can buy no pack: the round's packs are bought, or no kind is affordable, or none has room (R8.25) |
+| 4 | Build | "Handle your packs.", and the rows of the packs checklist | the local player's deploy zone | "Next" is pressed, which the button reads once each row that is not optional is done, or the build phase the step showed in is over |
+| 5 | Build | "Handle several, and turn them.", and the rows of the second packs checklist | the local player's deploy zone | "Next" is pressed, which the button reads once both rows are done, or the build phase the step showed in is over |
+| 6 | Build | "Select a pack. The box shows its stats; point at one to see what it means. The dashed circle is its range." | the info box | while the step shows, a pack has been selected for 3 seconds, or a stat card of the info box was shown (section 10.5) |
+| 7 | Build | "Lock in when you are ready. The battle starts when both sides have." | Lock in | the plan is locked in |
+| 8 | Battle | "The battle runs by itself. The buttons at the lower right set its speed." | none | the step has shown for 10 seconds, or the battle ends |
+| 9 | Round result | "The loser pays life points for the enemy units left standing, by their value. Units you bought stay for the whole match." | the players' life point lines | Continue is pressed, or the Round result closes |
+| 10 | Build, from round 2 | "You can now see what the enemy fielded. Click one of their packs to inspect it. The book in the corner explains every unit." | the opponent's deploy zone | while the step shows, an enemy pack is selected, or the Units guide is opened |
+| 11 | Build, from round 2 | "Select one of your packs. The arrow points at the enemy it will head for when the battle starts." | the local player's deploy zone | while the step shows, one of the player's own packs has been selected for 2 seconds while an enemy pack stands on the field |
+| 12 | Build, from round 2 | "Techs improve every unit of one kind. Select one of your packs and buy a tech from its box." | the info box's tiles | the player owns a tech, this phase's purchases included |
+| 13 | Build, from round 3 | "Units earn experience from kills. When a pack shows a green arrow, it can level up: its HP, damage and armour rise by the kind's own again." | the first of the player's packs, in purchase order, that can level, or else none | one of the player's packs is above level 1, this phase's levels included, or the plan is locked in |
+| 14 | Build | "That is everything. Play the match out, or leave when you like." | none | "Next" is pressed |
+
+The numbers of step 3 are the match's packs per round (section 4.4), 3 in the tutorial; three packs of Chaff cost the 300 gold of round 1.
+treemom: "have the player buy chaff, as it will allow them to use all their deploys turn 1. it is important the player understands that deployments are a valuable resource, and they should strive to spend them all each turn."
+The step counts packs of any kind, since nothing is blocked.
+
+**The camera checklist (step 2).**
+
+| Row | Done when |
+| --- | --- |
+| "Move: W A S D" | a pan action is held (`camera.pan_up`, `camera.pan_down`, `camera.pan_left`, `camera.pan_right`) and the camera takes it |
+| "Move: drag with the right button" | a drag of the right or the middle button on the arena has moved the cursor 6 logical pixels or more from where it was pressed |
+| "Zoom: mouse wheel" | the camera takes a wheel notch, or a press of `camera.zoom_in` or `camera.zoom_out` |
+| "Turn: Q and E" | `camera.rotate_left` or `camera.rotate_right` is held and the camera takes it |
+| "Whole field: Space" | `camera.recentre` is pressed |
+
+What ticks a row is what `game` gave the camera that frame (section 10.12), so a key pressed while a text box has the keyboard, or a wheel turned over a panel, ticks nothing.
+The keys named are the ones bound at that moment (section 12.10), the first binding of each action, in the order up, left, down, right and left, right; two keys read "Q and E".
+A row whose actions have no key at all reads "unbound" in place of the keys, and does not hold the step: "Next" comes when every other row is done (P61.7).
+The right button and the wheel cannot be rebound.
+
+**The packs checklist (step 4).**
+
+| Row | Done when |
+| --- | --- |
+| "Click a pack: select it" | a left click on a pack that was not selected selects it, Shift held or not |
+| "Right click: deselect" | a right click clears a selection (section 10.5) |
+| "Click a selected pack: grab it" | a click on a selected pack grabs packs |
+| "Click again: place it" | the click or release that ends a grab places the packs, or leaves them where they were with an offset of 0; a spot where the move is refused does not count |
+| "Right click while grabbing: put it back (optional)" | a right click or Escape puts grabbed packs back |
+| "Hold and drag a pack: drop it elsewhere (optional)" | a drag with the left button held ends with the packs moved |
+
+The rows are in the order a player can do them in: a pack is selected before it can be deselected.
+A drag does not tick the first row, and Escape or a click on empty ground does not tick the second: each row teaches its own control.
+
+**The second packs checklist (step 5).**
+
+| Row | Done when |
+| --- | --- |
+| "While grabbing or dragging a pack, press R or middle click: turn it" | grabbed or dragged packs are turned, by `build.rotate`, by the toolbar or by a middle click, and the plan accepts it |
+| "Drag a box around packs: grab them all" | a drag box grabs at least one pack |
+
+The key named is the one bound to `build.rotate` at that moment; with none bound the row reads "While grabbing or dragging a pack, middle click: turn it" (P61.7).
+
+**The arrow (step 11).** treemom: "a selected unit will draw an aggression arrow to its intended target during build phase, indicating where its units will head at the start of the round."
+The arrow is the focus line of section 10.5 (UI17), from a selected pack to each enemy pack its units target first.
+One is drawn only while an enemy pack is shown, which is from round 2 on; so the step stands after step 10, and its seconds run only while an enemy pack stands on the field.
+
+**The setting.** `tutorial_seen` (section 12.11) is set by "Not now" on the offer line, when step 14 is reached, which is the tutorial finished, and when the player leaves the tutorial's match for the main menu by any way: "Leave tutorial", the escape menu's "Leave match", or a button of Game over (P61.4).
+Step 14 can be reached while another screen shows, as when step 13 ends with its build phase and the battle starts: the setting is set at that moment, whatever screen shows, and not when the step's panel first shows.
+Closing the game during the tutorial before step 14 is reached sets nothing.
 
 ## 11. Accessibility rules
 
@@ -2901,7 +3305,7 @@ Every other tech has one level.
 | 13 | `fortify` | Fortify | stat | Dragoon | Maximum HP +250 and armour +15. |
 | 14 | `fortress_mode` | Fortress Mode | stat | Shield | Barrier HP +1,500; move speed becomes 0. |
 | 15 | `pierce` | Pierce | behaviour | Ranger | Each shot can pass through two more units (R8.8). |
-| 16 | `evasion` | Evasion | behaviour | Scout | 25% chance to dodge each projectile that would hit it directly (R8.8). |
+| 16 | `evasion` | Evasion | behaviour | Scout | 25% chance to dodge each projectile that would hit it directly (R21.8). |
 | 17 | `cleave` | Cleave | behaviour | Bruiser | Its splash damage ignores armour (the main target still uses armour). |
 | 18 | `slow_shells` | Slow Shells | behaviour | Artillery, Echo | Every unit its shell hits, directly or by splash, is slowed for 60 ticks (R8.5). |
 | 19 | `overwhelm` | Overwhelm | behaviour | Chaff | Damage +3 for each other living Chaff of the same owner within 50, counting at most 6. |
@@ -2971,6 +3375,10 @@ Every number below lives once and is read from there by rules and interface alik
 | Gold granted at the start of round n | 200 x n, the value a lobby starts at; the host's setting | R8.20 |
 | Starting gold | 100, the value a lobby starts at; the host's setting | R8.20, R17.13 (A151) |
 | Packs a player may buy per round | 3, the value a lobby starts at; the host's setting | R8.22 |
+| Packs per round from cards | + 1 for each Extra Deployment held, + 2 for each Rapid Deployment taken this round | R20.20 |
+| Moves of packs of earlier rounds | 2 with Redeploy taken this round, + 1 with Mobile Command held | R20.23 |
+| Sells per round | 1, + 2 with Recycler held | R20.24 (Q452) |
+| Beacon | a circle of radius 80; a point of the path is reached within 20 | R20.25 |
 | Tech cost | 200 + 200 x techs and tech levels already owned for that kind | R8.22 |
 | Bans per player | 2, the value a lobby starts at; the host's setting | R8.29 |
 | Ticks per second | 30 | R6.4 |
@@ -2996,7 +3404,8 @@ Every number below lives once and is read from there by rules and interface alik
 | Lifesteal | 3/10 of HP removed x missing-HP fraction | R8.11 |
 | Berserker rage | rate x (1 + 3/2 x missing-HP fraction) | R8.11 |
 | Unstoppable | below half HP: no slow, speed x 6/5 | R8.4 |
-| Evasion | 4,194,304 in 16,777,216 (25%) | R8.8 |
+| Evasion | 25 points of chance in 100, for a shot; rolled as 4,194,304 in 16,777,216 | R21.8 |
+| Elusive | 2 points of chance in 100 per stack, for a shot or a melee blow; shrouded at 7 stacks; the roll is of the points of both techs together | R21.7, R21.8 (A216) |
 | Reflective Barrier | 3/20 of the projectile's damage | R8.9 |
 | Interception | 100 points of chance in 100, less 20 for each rocket the Interceptor has shot down in this battle, never under 20; rolled as 13,421,773 (80%), 10,066,330 (60%), 6,710,886 (40%) or 3,355,443 (20%) in 16,777,216, with no roll at 100 | R8.7 (A186) |
 | Aftershock | a delayed blast 30 ticks after the pulse's splash, with 1/2 of the pulse's damage | R8.8 (A148) |
@@ -3004,10 +3413,19 @@ Every number below lives once and is read from there by rules and interface alik
 | Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
 | Incendiary Rounds | 5,033,165 in 16,777,216 (30%) for each hit | R8.8 (A152) |
 | Burn | 90 ticks from the newest; each 15 ticks, 10, ignoring armour | R8.11 (A152) |
+| Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP | R21.11 (A216) |
 | Ground | lies 60 ticks; a unit standing on it has `slow_ticks` of at least 2 | R17.18, R17.19 (A159) |
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
 | Burning ground | each 15 ticks of standing on it, 20, ignoring armour | R17.19 (A159) |
 | Freezing ground | after 45 ticks of standing on it, frozen for 22 ticks | R17.19, R17.20 (A159) |
+| Corrosive Darts, Rending Blades | 2 and 5 armour lost with each hit | R20.26 (section 8.5) |
+| Tracer Rounds, Hunter's Mark | a mark of + 15 in 100 for 90 ticks, and of + 25 in 100 for 150 ticks | R20.27 |
+| Chill | Cryo Rounds 3 points and 90 ticks, Frost Bolts 5 points and 120 ticks; at 15 points frozen for 22 ticks, then no chill for 90 ticks | R20.28 |
+| Shock Hammer | every 3rd attack freezes its target for 15 ticks | R20.30 |
+| Toxic ground | a stack of poison after each 30 ticks of standing on it | R20.29 (section 8.6) |
+| Toxic Swarm | a toxic ground of radius 10 for 300 ticks | R20.29 |
+| Toxic Pulse | a toxic ground for 90 ticks | R20.29 |
+| Incendiary Shells | a burning ground for 60 ticks | R20.30 |
 | Death Throes | 250 damage within 60 | R8.10 (A131) |
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
@@ -3017,6 +3435,12 @@ Every number below lives once and is read from there by rules and interface alik
 | Retribution | 5,033,165 in 16,777,216 (30%) for each time it is struck from within its attack range | R21.5, R8.11 |
 | Toxic Skin | 8,388,608 in 16,777,216 (50%) for each time it is struck: a stack of poison for the attacker | R21.9, R8.11 |
 | Bulk Up | at or below 1/2 of maximum HP, once a battle: for 300 ticks, amounts taken x 7/10, + 30 damage, and 10 HP each 15 ticks | R21.10, R8.12, R8.11 |
+| Opening Volley | the first attack x 3/2 | R8.11 (R20.21) |
+| Attrition Doctrine | from tick 900 on, the damage of an attack x 5/4 | R8.11 (R20.21) |
+| Adrenaline | for the first 150 ticks of a battle, rate x 5/4 | section 8.5 (R20.21) |
+| Deployment Shields | a shield of 1/10 of maximum HP | R8.14, R8.12 (R20.21) |
+| Last Stand | below 3/10 of maximum HP, amounts taken x 3/4 | R8.12 (R20.21) |
+| Field Repairs | after 90 ticks without damage, each 15 ticks, maximum HP x 1/100 | R8.11 (R20.21) |
 | Summoning | a Summoner summons one Thrall each 210 ticks | R21.14 (A216) |
 | A Thrall, where a rule reads a pack's numbers | unit value 15; tier 1; 30 experience x its level for its death | R21.13 (A216) |
 | Soul Link | + 1/20 of maximum HP, armour and damage for each other living spawn of the owner | R21.19 (A216) |
@@ -3238,11 +3662,13 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `camera.recentre` | Space; none (Q156) | Build, Battle, Result |
 | `camera.reset_rotation` | End; none | Build, Battle, Result |
 | `build.rotate` | R; none | Build |
-| `build.sell` | Z; none (Q159) | Build; on a focused tile or Level up of the info box it sells that purchase (section 10.5) |
+| `build.refund` | Z; none (Q159) | Build; on a focused tile or Level up of the info box it refunds that purchase (section 10.5). A settings file that names it `build.sell`, as it was called until package 71, is read as naming it |
+| `build.sell_pack` | X; none (P71.6) | Build: it sells the selected pack, or presses the Sell button over the field (section 20.10). It is newer than settings files players have: one that does not name it and gives its default key to another action leaves it unbound |
 | `build.undo` | Ctrl+Z; none | Build |
 | `build.toggle_grid` | G; none | Build, also after Lock in |
 | `build.next_pack`, `build.previous_pack` | . and ,; none | Build, also after Lock in |
 | `build.lock_in` | Ctrl+Enter; none | Build |
+| `build.cards` | C; none | Build, also after Lock in: it folds and opens the offer of reinforcement cards (section 20.10) |
 | `battle.speed_up`, `battle.speed_down` | ] and [; none | Battle |
 | `battle.inspect_next`, `battle.inspect_previous` | . and ,; none | Battle |
 | `battle.next_board`, `battle.previous_board` | Page Down and Page Up; none | Battle (section 16.8: a round robin's board tabs; nothing in another mode) |
@@ -3254,7 +3680,7 @@ On screen a key is shown by its name in the text table, such as "Page Down" or "
 | `debug.panel` | F4; none | everywhere but in an online match, when debug tools are on |
 
 For the camera actions "Build" includes the time after Lock in and the wait for plans.
-For a build action "Build" ends when the local player locks in, unless its entry says "also after Lock in": `build.toggle_grid`, `build.next_pack` and `build.previous_pack` stay active until the battle starts, and the build actions that edit do not (Q130, A192).
+For a build action "Build" ends when the local player locks in, unless its entry says "also after Lock in": `build.toggle_grid`, `build.next_pack`, `build.previous_pack` and `build.cards` stay active until the battle starts, and the build actions that edit do not (Q130, A192).
 
 Fixed keys and buttons, shown in the list but not rebindable, because they are how the interface itself is operated (W1).
 Space and the arrow keys also hold default bindings, and W, A, S and D also move through menus:
@@ -3276,7 +3702,7 @@ Space and the arrow keys also hold default bindings, and W, A, S and D also move
   They are not fixed keys: they can be bound to actions like any key, and a binding of them fires where no focused control uses them.
 - Shift is a modifier with fixed meanings and is never part of a binding: with the arrow keys moving packs it makes the step 1; with `build.next_pack` and `build.previous_pack` it adds to the selection; with a click or a drag box it adds to the selection.
   A binding fires whether or not Shift is held.
-- Mouse: the left button buys from the shop, selects, drags and grabs; a left drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click places what is grabbed (section 10.5; A123); in battle the left button selects a unit and keeps its card shown (section 10.6; A124); the middle button and the right button drag the camera (A123, in place of Q172's "the right button has no use"), and a right click on a tile or on Level up of the Build screen's info box sells what was bought there this build phase (section 10.5; A195); the wheel scrolls the panel, list or chart under the cursor and zooms the camera over open arena (section 10.12; A123).
+- Mouse: the left button buys from the shop, selects, drags and grabs; a left drag that starts on empty ground draws the selection box; a click on a selected pack grabs it, and the next click places what is grabbed (section 10.5; A123); in battle the left button selects a unit and keeps its card shown (section 10.6; A124); the middle button and the right button drag the camera (A123, in place of Q172's "the right button has no use"); on the Build field a right click, with no drag, clears the selection or puts grabbed packs back, and a middle click turns the packs that are grabbed or dragged (section 10.5; brief B0.23); a right click on a tile or on Level up of the Build screen's info box refunds what was bought there this build phase (section 10.5; A195); the wheel scrolls the panel, list or chart under the cursor and zooms the camera over open arena (section 10.12; A123).
 
 How a key press is matched: a binding fires when its key goes down with exactly the Ctrl and Alt state the binding names.
 Bindings with Ctrl or Alt whose action is active in the current state are matched before the interface sees the key (section 5.4), so Ctrl+Enter locks in and does not activate the focused control.
@@ -3329,6 +3755,7 @@ health_bars = "damaged"      # "always", "damaged", "never"
 damage_numbers = false
 pack_names = true            # the Build screen writes each pack's name above it
 timer_alert = true           # the large countdown for a timer's last 15 seconds
+tutorial_seen = false        # the main menu no longer offers the tutorial
 
 [network]
 display_name = ""            # the first start fills in "Player" and four digits
@@ -3343,6 +3770,9 @@ network_diagnostics = false
 [lobby]
 ai_level = "medium"          # "easy", "medium", "hard": the level a new AI seat starts at
 ```
+
+`tutorial_seen` (UI26) is written at once when it is set, as a changed display name is; nothing sets it back, and Apply on the Settings screen keeps it as it is.
+A missing key takes its default, so `version` did not rise for it.
 
 `ai_level` (R19.2) is the level the local player, as host or against the AI, last gave an AI seat; one key serves the online lobbies and those against the AI (our reading, P63.3).
 The game writes it when the player changes an AI seat's level, at once, as it writes a changed display name.
@@ -3403,6 +3833,7 @@ A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they
 | Interface | Damage numbers (section 10.6) | on, off | off | yes |
 | Interface | Pack names (section 10.5; A196) | on, off: off, a pack's label carries its name only while the pack is hovered, selected, dragged or grabbed | on | yes, with the line "On the Build screen, write each pack's name above it" |
 | Interface | Timer alert (section 10.1) | on, off | on | yes, with the line "A large countdown for the last 15 seconds of a timer" |
+| Interface | Tutorial offer (sections 10.2 and 10.17) | seen, not seen | not seen | no: the main menu and the tutorial set it |
 | Network | Display name | up to 24 characters; a longer one found in the settings file is replaced by the default (Q74) | "Player" and four digits, made at the first start | yes |
 | Network | Relay address (under Advanced) | empty, or a relay URL | empty | yes |
 | Logging | Game event level | normal, detail | normal | yes |
@@ -3509,9 +3940,9 @@ The numbers were recomputed by hand for this check (S7).
 | 6. Unit value = cost / size, rounded down | 12.2: 100/18 = 5, 100/12 = 8, 100/6 = 16, 100/1 = 100, 200/3 = 66, 200/2 = 100, 200/4 = 50, 200/1 = 200, 300/2 = 150, 300/1 = 300 |
 | 7. A tech lists its kinds; owned at most once per kind, or up to three times for a tech with levels | 12.3 "Applies to" and its list of the techs with levels; R8.22 step 4 |
 | 8. Tech cost = 200 + 200 x owned for that kind, each level counted | R8.22 step 4; example 14 of 8.13 |
-| 9. Stats = base stats with the owner's techs in purchase order | R8.1 |
+| 9. Stats = base stats with the owner's techs in purchase order, then the owner's held cards in the order taken | R8.1, R20.19 |
 | 10. Melee means projectile "none", with projectile speed 0; minimum range < range | 12.1: the five kinds with projectile "none" have speed 0, and the only other kind with speed 0 is the Sniper, whose projectile is "instant" (ranged, R8.11); the Seeder's "canister" is ranged too, with speed 250 (R17.17); the Summoner's "summon" is ranged, attacks nothing and has speed 0 (R21.12); the Thrall, the sixth melee row, has speed 0, and 350 as a bullet's with Ranged Spawns (R21.15); Artillery 150 < 400, Sniper 150 < 500 (75 with Stabilizer) |
-| 11. HP between 0 and maximum; dead units never act; a reviving unit is alive with 0 HP | R8.12 (HP never below 0; the fall of R21.6), R8.11 (Lifesteal capped; the reviving unit's HP and Bulk Up's healing capped), section 6.6 |
+| 11. HP between 0 and maximum; dead units never act; a reviving unit is alive with 0 HP | R8.12 (HP never below 0; the fall of R21.6), R8.11 (Lifesteal capped; the reviving unit's HP, Bulk Up's healing and Field Repairs capped), section 6.6 |
 | 12. Gold never negative; the match's gold per round x n, 200 x n to start, plus unspent | R8.20, R8.22 step 5; the ledger of 12.8 |
 | 13. LP starts at the match's starting life points, 3,000 to start, and only falls; out at 0 or below; all out in the same round is a draw | R8.20, R8.16 (LP is only ever subtracted), R8.30; example 17 of 8.13 |
 | 14. Round damage = value of the winner's survivors | R8.16; example 15 of 8.13 |
@@ -3851,6 +4282,7 @@ The 20 newest are kept, checked at start and after every write of a match file (
 "Newest" is by file name, which sorts by start time, and the file just written is never deleted.
 The temporary file is `NAME.tmp` beside the real one, renamed over it (mismatch reports are written the same way); one left by a crash is not cleaned up.
 A match kept and then saved again is written in `kept/`; a save for a match whose `match_started` this log never saw is named by the time of the save; keeping a match that is unknown or already kept writes no event.
+Each `match_started` event the log is handed begins a new file name, from its own time, also for a match ID the log has met: every run of the tutorial has the same match ID (section 10.17), and a later run is never written over an earlier run's file, kept or not (P61.10).
 A match file or report that cannot be written gives a warn line in the diagnostics file, with no path in it.
 
 The file is the 12 header bytes of R7.2 with type 100 (a type that is never sent; on the wire it is an unknown type), followed by a payload that may be up to 16 MiB.
@@ -4044,8 +4476,12 @@ The debug screens are in English only, are not in the text table, and are outsid
   Each of those effects is seen in its run: a delayed blast, poison, a burn, a ground that lies 180 ticks within 55 of its centre, its fire, which damages an enemy, and a freeze.
   The fourth milestone adds Chaff Bay to the small scenario `kinds-striker-vs-sentinel`: the player who fields its Sentinels owns Chaff Bay, the one tech owned in a `kinds` scenario, and loses Sentinels in the run, so the spawn is seen to fire, five `Spawned` events at a Sentinel's death (A194).
   `techs-sentinel`, whose player owns every tech of the Sentinel, owns Chaff Bay too, but loses no Sentinel.
+  The reinforcement cards add the small scenario `cards-1`, listed after the wall layouts and before `ffa4-1`: a duel in which both players hold every army-wide card that acts in battle and player 0 also the eight kind cards that change a stat, each for a kind it fields (R20.19, R20.21); its run lasts past tick 900, so Attrition Doctrine acts in it, and a shield, Last Stand's share of HP and a heal of Field Repairs are seen.
+  Package 68 adds `variants-1`, listed after `ffa4-1`: a duel on the open arena in which each player has one pack of every kind but the Summoner and holds all fifteen variant cards, so that every status of section 8.5's variant rules and every ground of R20.29 and R20.30 is in play, each seen in its run (AC125).
+  The cards are held without an offer or a cost, as the techs of a scenario are owned without gold.
+  Package 69 adds `beacon-1`, listed after `variants-1`: a duel on wall layout 1 in which both players have a beacon (R20.25), with followers that fight on the way, follow the field round the wall, and reach the end of their path.
   The Summoner has its four as each kind has: `kinds-summoner-vs-striker`, `kinds-summoner-vs-sentinel`, `kinds-summoner-vs-ranger` and `techs-summoner`, in which Thralls are summoned, with Ranged Spawns and Soul Link in the last.
-  The scenarios written before it keep the fifteen kinds they had: `walls-1` to `walls-5`, `ffa-8` and `ffa4-1` field no Summoner, and the players of `duel-2000`, `ffa-5000` and `rr8-4000` own no tech of the Summoner (section 21.12), so each ends as it did, on the same tick with the same units.
+  The scenarios written before it keep the fifteen kinds they had: `walls-1` to `walls-5`, `ffa-8`, `ffa4-1` and `variants-1` field no Summoner, and the players of `duel-2000`, `ffa-5000` and `rr8-4000` own no tech of the Summoner (section 21.12), so each ends as it did, on the same tick with the same units.
   The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
   They are not committed (A144): `main`'s are the regression pins, worked out by CI on each system from `main` itself, and a pull request's digests are compared with them.
   They differ only when the pull request says it changes the simulation: its work file's `Sim: yes` or its log entry's `Compatibility` holding `sim` (`context/log/README.md`).
@@ -4189,7 +4625,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC15 | First | Each worked example of section 8.13 passes as a test with the numbers printed there. | UN9, S7 |
 | AC16 | First | The ledger of section 12.8 passes as a test: gold, tech prices, the pack limit, round damage and timeout damage. | UN7 |
 | AC17 | First | A scripted match walks every transition of section 4.1, including the ban phase, a replay and each way of reaching Game over. | UN4 |
-| AC18 | First | In the build phase a player can buy (the pack drops into the deploy zone at the free spot nearest its centre), move, rotate, sell and undo, select with a drag box and by keyboard; packs from earlier rounds cannot be moved, rotated or sold, and techs for their kinds can still be bought; selling the last pack of a teched kind keeps the tech; Undo retraces every edit of the build phase, a sale included; a move or rotation onto another pack, a wall or outside the deploy zone is not applied and shows the warning colour and a cross; the timer locks in automatically. | UN8, UN16 |
+| AC18 | First | In the build phase a player can buy (the pack drops into the deploy zone at the free spot nearest its centre), move, rotate, sell and undo, select with a drag box and by keyboard; packs from earlier rounds cannot be moved or rotated without a card (R20.23) and are sold only as R20.24 says, and techs for their kinds can still be bought; selling the last pack of a teched kind keeps the tech; Undo retraces every edit of the build phase, a sale included; a move or rotation onto another pack, a wall or outside the deploy zone is not applied and shows the warning colour and a cross; the timer locks in automatically. | UN8, UN16 |
 | AC19 | First | With draft/ban on, each player bans up to 2 kinds, the bans are revealed together, and banned kinds are absent from both shops; with it off the phase is skipped. | UN10, UI2 |
 | AC20 | First | With each wall layout, units path around walls, shots stop at them, units behind them are not targeted while others are visible, no unit attacks a target it has no line of sight to, and a pack cannot be placed on one; with walls off there are none. | UN11 |
 | AC21 | First | A full match against the AI can be played from the main menu at each level, Easy, Medium and Hard (section 8.12); every AI plan passes validation; the same match file replays to the same AI plans. | UN12 |
@@ -4280,7 +4716,7 @@ Nothing here is started until treemom opens the next milestone.
 - Destructible cover.
 - Artillery that fires over cover: it needs range but not line of sight.
 - Player commands during a battle (the plan exchange extends to timed inputs).
-- Entities that are placed rather than moved, several of which Shift could place in a row; selling packs from earlier rounds, for example one sale per turn as a spell or an ability, which would let a player sell out of a kind they bought techs for (treemom's notes on Q136, Q150 and Q151).
+- Entities that are placed rather than moved, several of which Shift could place in a row (treemom's note on Q136).
 - Camera tilt; unit models and a 3D look in place of flat shapes; a team marker on units.
 - Customisation beyond team colour.
 - Sound.
@@ -4612,13 +5048,14 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   "Unpaired in round n - 1" goes by that round's pairs, fought or not.
 - **R16.5 Fighting a copy (Q244).** An unpaired player fights a copy of another player's army on the next board.
   Whose army is drawn from the same generator, after the shuffle: one of the other players who are not out, in ascending slot order, by `next value % (k - 1)`; the value is drawn once the shuffle to use is known, straight after that shuffle when it is the first that passes, and after the hundredth when none does.
-  The copy is that player's army as it stands for this round's battle: every pack they have placed, this round's included, and their techs.
+  The copy is that player's army as it stands for this round's battle: every pack they have placed, this round's included, their techs, the cards they hold and the beacon of their plan.
   The unpaired player takes board seat 0 and the copy seat 1, with the copied player's slot and team.
   Only the real player's LP can change: if the copy wins the board, the real player loses the value of the copy's survivors as R8.16 says; if the real player wins, nobody else loses LP; a timeout costs the real player 1 LP per living unit of the copy.
   The copy's statistics count for nobody.
 - **R16.6 The battles.** Each pair's battle is created by R8.14 on the duel arena with the round's walls, from that pair's two players only, or from the player and the copy.
   A board is fought under the match's settings (section 4.4), as the one battle of the other modes is: it ends at the match's longest battle (R8.15), not always at 2,700 ticks (A174).
   The player in board seat 1 has their army turned a half turn about the arena's centre: every unit that R8.23 places at (x, y) in that player's plans stands at (1,440 - x, 2,520 - y).
+  The three points of that player's beacon (R20.25) are turned the same way, and so are the paths of its followers: each `route_offset` changes sign.
   Plans are validated in the planning frame (R8.24), before the turn.
   Each battle has its own seed: the first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/board/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, the board number as one byte, the N of the pair's two players in slot order, or for a copy the N of the real player and then that of the copied player); a player with no plan applied this round adds no N. The pairs stand for the whole round: a player who goes out after they were worked out has no units on their board (R8.14), which is fought all the same, and a copy of such a player is still their army as it stood.
   The battles are independent states: `session` steps every board once per tick, in board order, and may step them on separate threads, because no board reads another.
@@ -4753,7 +5190,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
   In a round robin its file name gains the board, `reports/mismatch-XXXXXXXX-rN-aM-bB.json`, so that two boards of one round do not write the same file; in the other modes the name is that of section 13.4.
   The re-run of a round robin's board is handed, besides the match file and the digests, two things the client holds, which the match file records too (below): the round's pairs (R16.4, R16.5) and the players who were out when that attempt's boards were created (R16.6), a player who went out during the build phase, during attempt 0's battle or on its Result screen included.
   It applies the plans of the file's rounds up to this one, in order, as a replay does (a player whose plan is not valid is out, R7.11), then puts out the players it was handed and creates the board of the pair it was handed, by R16.6.
-  Gold does not depend on any result (R8.20), so no earlier round's pairs are worked out and no earlier board is run; the fault injection (13.7) applies to the board that is run again and to nothing else.
+  What a later plan may buy depends on the battles before it, on their experience (R17.9) and on the gold of cards (R20.11), so in every mode the verified attempt of each earlier round is run again first and counted, in a round robin on the boards of that round's `pairs` in the file, with the fault injection (13.7), as they ran on this client.
   The report's fields stay those of section 13.4 with `board`, and the pairs and the players who were out are in its `match_file`; a re-run that is not handed the board's pair gives the empty window of section 13.4.
   Outside a round robin the re-run is handed neither: before it creates the battle of an attempt, the one asked for or an earlier one it runs again, it puts out the players of that attempt's `out` in the file.
 - In the match file (13.3) an attempt of a round robin holds, as `final_tick`, the tick on which its last board ended and, as `digest`, the first 16 bytes of BLAKE3(`mgd/round/1`, every board's final digest in board order, 16 bytes each); the round's result code (R6.27) is the start of that digest.
@@ -4815,7 +5252,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
   - `rr8-1` is built by the harness and not by `sim`, because the pairs and the board seeds are `session`'s and `protocol`'s: its match ID is the 16 bytes of the text `mgd/golden/rr8-1`, the player in slot s has the nonce of 32 bytes s + 1, the plans are applied as round 1's (R8.24), the pairs are those of R16.4 and the boards those of R16.6 for attempt 0.
     Like every golden scenario outside section 9.3, its plans are chosen by the build.
   - The two benchmark scenarios above join the golden set for their first 300 ticks, as those of section 9.3 do (13.8).
-    `mech-harness scenario --list` names the new scenarios after those of the first milestone, in this order: `ffa4-1`, `ffa4-3000`, `rr8-4000`, `rr8-1`.
+    `mech-harness scenario --list` names the new scenarios after those of the first milestone, in this order: `ffa4-1`, `ffa4-3000`, `rr8-4000`, `rr8-1`; scenarios of later packages stand where section 13.8 puts them.
   - A scenario of several boards (`rr8-4000`, `rr8-1`) prints its boards one after another in board order, each as section 13.5 prints a scenario, with the board's number as one more word at the end of every line: `digest NAME TICK HEX BOARD` and `result NAME TICK OUTCOME WINNER_TEAM BOARD`.
 
 ### 16.10 Acceptance criteria
@@ -5332,6 +5769,12 @@ Where this section and those differ, they hold.
 The pack's label, with its round mark, and the key `pack_names` are moved by package 57 (section 18.5); the key `tutorial_seen` is not moved: it is package 61's.
 AC106 and AC112 stay in section 18.12.
 
+**Moved by package 61.** R18.20 to R18.24 (section 18.10) now live in section 10.2 (the button Tutorial and the offer line), in the new section 10.17 (the match, the coach and its steps, fourteen since treemom's word of 2026-12-22 in place of R18.23's twelve), in sections 10.5 (the coach's stop in the Tab order) and 10.8 (Game over), with the flow of section 10.1; the key `tutorial_seen` and its rows of section 18.11 in section 12.11, whatever the note above says of that key; with the readings package 61 made while building them (P61.1 to P61.18).
+Where this section and those differ, they hold.
+The table of R18.23 below is the twelve steps as first specified: the player now buys Chaff, three steps are checklists of controls, a step shows a pack's arrow, and the battle's step names the speed buttons (brief B0.23).
+Step 6's second ending, "a stat card was shown", is met in the frame after the info box shows a stat's card (section 10.5).
+AC116 stays in section 18.12.
+
 ### 18.1 The Build screen after Lock in
 
 Decision A192.
@@ -5559,7 +6002,7 @@ treemom: "post round stats and post match stats could be improved. economy share
   The parts differ by fill, in the text colour, never by the player's colour: units filled, techs crossed by diagonal lines 2 points wide and 4 apart, levels an outline only; a legend names the three.
   The chart is one stop in the Tab order: Left and Right move from round to round, Up and Down between players, and the focused or hovered bar shows its values as text, as "Round 5 · NAME: units 1,000 (63%), techs 400 (25%), levels 200 (13%)", each share rounded to the nearest whole per cent of that bar's total.
   A round that did not count still has its bar, since its plans were bought.
-  A fourth part, for reinforcement cards, joins when they exist.
+  A fourth part, for reinforcement cards, joins in a match with them (section 20.10).
 - **R18.13 Spent this round.** The Round result panel (section 10.7) shows, under each player's line, in small muted text: "Spent: units N · techs N · levels N", the costs of that player's plan of the round.
 - **R18.14 Dealt, soaked, kills (Q437).** "Damage this round" on the Round result and "Damage by unit kind" on Game over each gain a row of three choices above the chart, one stop in the Tab order whose arrow keys choose: "Dealt", "Soaked", "Kills", starting on "Dealt".
   The chart shows the chosen measure of the same statistics (section 8.8): rows ranked, segments divided and cells scaled by it, and its heading reads "Damage dealt", "Damage soaked" or "Kills".
@@ -5755,7 +6198,7 @@ AC100 to AC105 belong to the AI's levels (section 19).
 | AC113 | Fourth | For a scripted match, the Spending chart's bars equal the plans' costs summed by hand for units, techs and levels, a sold tech counting nowhere; the Round result shows each player's spending of the round; with "Soaked" and "Kills" chosen the charts rank and scale by those statistics. | UI25 |
 | AC114 | Fourth | The experience form saves a file of format 2 with `form` `experience`, `kind` `EXP` and the four texts, and the balance form one with `form` `balance`, `kind` `BAL` and the kinds ticked; Send posts exactly the saved file's bytes to `/v1/feedback` of a local test server and shows "Sent" on 201 and "Could not send it" on 500 and on no answer, the file being saved in each case; a saved file over 8 MiB is not posted; with no press nothing is posted. | LG7 |
 | AC115 | Fourth | The service's program, run locally, stores a valid body and one index row and answers 201; it answers 413 over 8 MiB, 400 for a body that is not a format 2 object, and 404 for every other method and path; nothing it stores holds a header or an address of the request. | LG7 |
-| AC116 | Playtest | A person who has never played finishes the tutorial's twelve steps without help; each step's highlight is on the control its text names; the match that follows plays to Game over. | UI26 |
+| AC116 | Playtest | A person who has never played finishes the tutorial's fourteen steps without help; each step's highlight is on the control its text names; the match that follows plays to Game over. | UI26 |
 | AC117 | Fourth | `mech-harness balance` passes the counter checks with the Echo as one unit, and its reports before and after the milestone's numbers, with the `techs` rows of Chaff Bay, are in package 55's pull request. | UN28, UN29 |
 | AC118 | Playtest | On a Windows machine, "Send on GitHub" opens the browser on a new issue filled in from the form, for a short text and for texts at their limits. | LG7 |
 
@@ -5994,38 +6437,18 @@ Package 72 measures them with `mech-harness balance` before the milestone is rel
 
 **Moved by package 65.** R20.1 (the setting) now lives in section 4.4; R20.2 to R20.7 (when, the pool, the draw, template cards, taking or skipping, held cards) in section 8.9, after R8.20; R20.8 (the plan's fields) in section 8.9, after R8.21, with the bytes of a plan in section 7.2.
 Where this section and those differ, they hold.
-Readings made in building it, for treemom to confirm, each written where its rule now stands: P65.2, P65.3, P65.5 and P65.6 (`context/open-questions/P65.md`).
+Readings made in building it, for treemom to confirm, each written where its rule now stands: P65.2, P65.3 and P65.5 (`context/open-questions/P65.md`); treemom answered P65.6 (A231).
 ### 20.2 Checking a plan with a card
 
 **Moved by package 65.** R20.9 (what is paid is what is refunded) now lives in section 8.9, after R17.10, and R8.25 reads it; of R20.10, step 0a (the card), the skip and the card's cost in step 5 live in R8.22.
-The rest of R20.10 stays here for the packages that build it (66 and 69); until they do, R8.22 rejects a plan that fills `drops`, `moves`, `sells` or `beacon`.
+**Moved by package 66.** Of R20.10, the drops of steps 2 and 3, the prices of step 4, step 5 and the cards that act when taken live in R8.22; R20.11 (gold from cards) lives in section 8.9, after R8.20, with `salvage` in section 6.5 and R8.12.
 
 - **R20.10 The order of checks.** R8.22 gains steps before its step 1, and its other steps read what they set.
   A plan that fails one is rejected with the reason named and, for a list, the index of the entry.
   - **0a, the card (`card`).** `card` is 0 to 4 and no more than the offer's length; the card can be taken (R20.7); `card_kind`, `card_tech` and `card_pack` hold what the card's row asks for (R20.14, R20.18) and "none" otherwise; the card is added to the player's held cards.
     In a round with an offer, `card` 0 is a skip and adds 50 to the player's gold.
-    A card that acts on packs when taken (Drill, Battlefield Promotion, War College, Veteran) acts here, on packs placed in earlier rounds only.
-  - **0b, sells (`sell`), then moves (`move`).** R20.24 and R20.23; a pack sold cannot be moved.
-  - **1.** The packs per round are the match's plus those of the player's cards (R20.20); `drops` are not counted.
-  - **2 and 3.** These hold for `packs` and `drops` together (`drop` for an entry of `drops`): each list's unit IDs ascend, every one is at or above the player's next free ID at the start of the round, and no two entries of the two lists overlap; the next free ID becomes the highest used plus 1.
-    The entries of `drops` are those the player's cards give this round (R20.14, R20.17), or fewer: each one given and not in the list was sold, counts as one of the round's sells (R20.24), and adds its `paid` (R20.9) to the player's gold.
-    Of the drops of one kind, those sold are of the lowest levels (R20.8, P65.6).
-  - **4.** Techs and levels as written, at the prices of R20.16.
-  - **4b, the beacon (`beacon`).** R20.25.
-  - **5.** The cost of the card is added to the packs', the techs' and the levels'; the total is not more than the player's gold, the skip's 50 and the refunds of sells included.
-- **R20.11 Gold from cards.** At the start of a round, after the grant of R8.20, for each held card in the order taken:
-  - **Supply Line:** +40, from the round after it was taken.
-  - **War Chest:** +100, from the round after it was taken.
-  - **Investment:** +300 once, at the start of the round two after the one it was taken in.
-  - **Interest:** a tenth, rounded down, of the gold the player held when the round before ended, after-battle gold included and before this round's grants, at most 50.
-
-  When a round result is applied (R8.16), for a round that counts (R7.12):
-  - **Salvage Rights:** each player gains `salvage` (`u32`) in the battle state's header, 0 at the start: when a unit dies and its killer (R8.12) belongs to another team, the killer's owner's `salvage` rises by the unit value of the dead unit's kind (section 12.2, whatever its level; a unit spawned by a tech counts as its kind does).
-    The holder gains `salvage` / 10, rounded down, at most 75; in a round robin, from their own board.
-  - **Consolation Fund:** +50 when the battle on the holder's board ended with living units of exactly one team, and not theirs.
-    A draw, a timeout and a free-for-all give none.
-
-  A player who is out receives none of it.
+  - **0b, 1 and 4b.** Moved by package 69 into R8.22: the sells, then the moves, the packs per round of R20.20, in which `drops` are not counted, and the beacon.
+  - **2 to 5.** Moved by package 66 into R8.22.
 
 ### 20.3 Costs and first rounds
 
@@ -6035,132 +6458,37 @@ The rest of R20.10 stays here for the packages that build it (66 and 69); until 
 **Moved by package 65.** The 72 rows now live in section 12.17, as data (`crates/sim/src/data/cards.rs`) that a test compares with them (AC124); wherever this section says "section 20.4", read section 12.17.
 ### 20.5 Unit drops
 
-- **R20.14 A drop.** A drop is a pack the player places in the round its card is taken, as an entry of `drops`: it does not count towards the packs per round, it is placed and checked like a bought pack (R8.24), it cannot be refunded, but it can be sold (R20.24), in the round it arrives too, for the `paid` of R20.9 (treemom, 2026-12-22: "it is fine to sell the units that have been gifted"; "they just have to spend their sell on the drop"); a sold drop leaves the plan's `drops`, and the check credits its `paid` (R20.10); from the battle on it is a pack like any other.
-  Its level is the card's (1 unless the text says more), with `xp` 0.
-  A card that asks for a kind takes one of the tier it names that is not banned; Twin Drop gives two entries of the one kind.
-  Heavy Drop's tech is one tech of section 12.3 for the chosen kind, added to the player's techs at its first level without payment; it counts as owned for later costs (R8.22 step 4).
-  Heavy Drop's tech is one the player does not own; a kind whose every tech they own cannot be chosen.
-  Taking a drop card places each of its packs at once, at the spot R8.25 gives a bought pack, and the player moves them from there; with no room for all of them the edit is refused, so a draft never holds a drop that is not placed.
-- **R20.15 Wild Drop (A206).** treemom: "random for each player seeded on their id or something, it's cool for variance to happen here".
-  Its kind is picked for each player apart: one of the tier 2 kinds that are not banned, in the order of section 12.1, picked at random with a generator seeded as R20.4's with the player's slot as one more byte at the end.
-  The offer shows each player their own kind.
+**Moved by package 66.** R20.14 (a drop) and R20.15 (Wild Drop) now live in section 8.9, after R20.9 and the prices of R20.16; where this section and those differ, they hold.
 
 ### 20.6 Prices and experience
 
-- **R20.16 Prices.** A price is worked out in this order, each step on the result of the one before:
-  - **A pack:** the cost of section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100 with Mass-Produced for its kind; then x 3/2 with Elite for its kind, so an Elite pack of tier 2 costs 300, and 150 when it is Mass-Produced as well.
-  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 for each unused Field Research, each of which is used up by the purchase (its `used` becomes yes), the plan's techs taking them in the order bought; never below 100.
-  - **A level (R17.10):** the pack's cost of section 12.2, halved with Field Academy.
-  Each step is rounded down to whole gold: a tier 1 Elite pack with Surplus Stock costs 112.
-  The price a pack or a level was bought at is what its `paid` gains (R20.9).
-- **R20.17 Bulk Order (A207).** treemom: "every third time a player purchases a tier 1 pack, a free copy of the last one arrives".
-  The match state gains, per player, `bulk_count` (`u32`): the tier 1 packs bought since the card was taken, those of the plan that takes it included; selling one bought this round takes it off the count again.
-  Each time the count reaches a multiple of 3, the pack that brought it there gives one drop of its kind (R20.14), placed at once as a drop card's is; with no room for it the purchase is refused.
-  A free copy is not a purchase: it is not counted, and it does not count towards the packs per round.
-- **R20.18 Experience and levels from cards.** Drill, War College, Battlefield Promotion and Veteran act on packs placed in earlier rounds only, before the plan's `levels` (R20.10), and a pack already at the highest level cannot be chosen for a level.
-  Drill adds half of the chosen pack's next threshold (R17.10), rounded down, to its `xp`; War College adds 360 to every pack the player owns.
-  Battlefield Promotion and Veteran add 1 to a pack's `level` without taking experience from it; Elite sets the `level` of a pack to 2 when it is bought.
-  Veteran's cost is three quarters of the cost of section 12.2 (75, 150 or 225) for each pack of the kind the player has placed in earlier rounds; with none it costs nothing and does nothing (Q448).
-  Drilled Crews multiplies the experience a pack receives after a battle (R17.9) by 5/4, rounded down.
-  Mastery sets one tech the player owns for the chosen kind, one that has levels and is below level 3, to level 3: the levels it adds are applied at the end of the kind's purchase order and count as owned for later costs.
-  Prototype adds one tech that section 12.3 lists for the chosen kind and the player does not own, at its first level, whose price for the player (R20.16, an unused Field Research not counted and not used up) is 400 or less, without payment; it counts as owned.
-  Cross-Training lets the chosen kind buy the chosen tech, at the usual price, though section 12.3 does not list the kind for it; the held card's `tech` records it for the match: one of Range (ranged kinds only), Armour, Hardened Frame, Overdrive and High-Caliber.
+**Moved by package 66.** R20.16 (prices), R20.17 (Bulk Order) and R20.18 (experience, levels and techs from cards) now live in section 8.9, after R20.9, and Drilled Crews in R17.9 as well.
+The readings made in building them, P66.1 to P66.4, are in `context/open-questions/P66.md`.
 
 ### 20.7 Kind upgrades and army-wide cards
 
-- **R20.19 Card changes to stats.** After the level (R17.7) and the techs (R8.1), a unit's stats are changed by its owner's held cards, in the order taken, with the fractions of R6.10:
+**Moved by package 67.** R20.19 (card changes to stats) now lives in section 8.1, with its table; the cards held in the battle state's header and the three unit fields of R20.21 in section 6.5; R20.21 in R8.11 (Opening Volley, Attrition Doctrine), in the attack rate of section 8.5 (Adrenaline), in R8.12 (Last Stand, the shield), in R8.14 (Deployment Shields) and in step 4 of R8.11 (Field Repairs), with its numbers in section 12.4; the count of Chaff Bay with cards in R8.10; and worked example 25 in section 8.13.
+Where this section and those differ, they hold.
+Readings made in building it, for treemom to confirm, each written where its rule now stands: P67.1 to P67.6 (`context/open-questions/P67.md`).
+A round robin's copy fights with the copied player's cards (R16.5), and with that player's beacon (R20.25), turned for board seat 1 as R16.6 says.
+Every field section 20 adds to a unit, a ground or a player is written after the last field of its struct in section 6.5; the package that merges first takes the first numbers.
 
-  | Card | Change |
-  | --- | --- |
-  | Reinforced, Hardened Army | maximum HP x 11/10 |
-  | Swift | move speed x 23/20 |
-  | Forced March | move speed x 11/10 |
-  | Sharpened, Munitions | damage x 11/10 |
-  | Extended | attack range + 30 |
-  | Rapid | attacks per second x 23/20 |
-  | Improved | maximum HP x 6/5, damage x 11/10 |
-  | Plated | armour + 20 |
-  | Mass-Produced | maximum HP x 7/10, damage x 7/10 |
-  | Combined Arms | maximum HP and damage x (100 + 3 x k) / 100, k being the different kinds among the player's placed packs when the battle is created, at most 6 |
-  | Spearhead | for the kind the player has the most placed packs of when the battle is created (the first in the order of section 12.1 on a tie): maximum HP x 5/4, damage x 5/4 |
-
-  A kind card changes the units of its kind; an army-wide card every unit of the player; a unit spawned by Scavenge is changed as its kind is.
-  Mass-Produced changes every unit of the kind the player owns, those of packs bought before the card too.
-  The inputs of a battle (R8.14) gain each player's held cards and beacon, and the battle state's header (section 6.5) gains, per player and after its last field, the held cards as a `u32` count and then (`card` `u8`, `kind` `u8`, `tech` `u8`) each, so the digest covers them.
-  A copy in a round robin (R16.5) fights with the copied player's cards and beacon, and for board seat 1 a beacon's three points are turned as R16.6 turns units.
-  Every field this section adds to a unit, a ground or a player is written after the last field of its struct in section 6.5, in the order of this section's rules.
-- **R20.20 Packs per round.** A player's packs per round are the match's, plus 1 for each Extra Deployment held, plus 2 for each Rapid Deployment taken this round.
-  treemom made Extra Deployment repeatable without a limit.
-- **R20.21 Army-wide rules in battle.** Each holds for every unit of a player who holds the card.
-  - **Opening Volley:** each unit gains `attacked` (`u8`), 0 at the start and 1 after its first attack in step 6 (a canister launch and an interception not counting); the damage of that first attack is x 3/2, splash and pass-through included.
-  - **Attrition Doctrine:** from tick 900 on, the damage of the unit's attacks made in step 6 is x 5/4; poison, burn, grounds, Flak Burst and Death Throes are not changed.
-  - Both are applied in R8.11 after Charge and every other change to an attack's damage, Opening Volley first.
-  - **Adrenaline:** while the battle's `tick` is below 150, the unit's attacks per second are x 5/4, applied after every other change to its rate (rage, Entrench, Expendable).
-  - **Deployment Shields:** each unit gains `shield_hp` (`Fx`), set to maximum HP / 10 when the battle is created; the shield never comes back.
-  - **Last Stand:** holds for a unit whose HP is below 3/10 of its maximum when the damage arrives.
-  - **Damage, in order (R8.12):** the amount is multiplied by the target's mark (R20.27); armour is taken off, with the least damage of a hit as R8.12 has it; Last Stand makes it x 3/4, never below 1; `shield_hp` takes what it can; the rest is removed from HP.
-    Damage that ignores armour skips only the armour step.
-    What the shield takes counts for the victim's `damage_soaked` and for nothing else.
-  - **Field Repairs:** each unit gains `unhit_ticks` (`u16`), 0 at the start, set to 0 whenever damage reaches the unit, its shield included; when it is 90 or more and a multiple of 15, the unit's HP rises by maximum HP / 100, up to maximum HP.
-- **R20.22 The order in step 4.** Cooldowns and Expendable; poison; burn; grounds (slow, fire, frost, then toxic, R20.29); Static Barrier; `mark_ticks`, `chill_ticks` and `chill_immune` fall; then `unhit_ticks` rises by 1 for a unit no damage has reached since the last step 4, and Field Repairs heals.
+- **R20.22 The order in step 4.** Cooldowns and Expendable; poison; burn; grounds (slow, fire, frost, then toxic, R20.29); Static Barrier; `mark_ticks`, `chill_ticks` and `chill_immune` fall; then Field Repairs, as R8.11 has it.
+  Of a hit's amount (R8.12), the mark (R20.27) and the armour lost (R20.26) stand in section 8.5: the mark multiplies the amount before armour is taken off.
 
 ### 20.8 Deployment
 
 The deploy zones of a duel are the two halves of the arena (section 12.5), so no card grows a zone or places a pack outside it (A209).
 
-- **R20.23 Moving packs of earlier rounds.** With Redeploy taken this round a plan's `moves` may hold up to 2 entries, and with Mobile Command held 1 more.
-  Each names a pack the player placed in an earlier round, no pack twice, and gives it a new centre and rotation; the moves are applied before the round's packs are checked, and the board after them must be valid (R8.24).
-  R8.27's lock otherwise holds.
-- **R20.24 Refunding and selling (A211).** treemom: "I wanted to rethink how sell worked, such that it was not just a mis-named targetted 'undo this specific action this turn' button"; "making the 'sell' a battlefield power that could be used 1-2 times per turn".
-  What R8.25 and section 18 call selling, for a pack, a tech or a level bought in this build phase, is named a **refund**: it undoes that one purchase, returns what was paid, has no limit and leaves no trace in the plan.
-  Refunding a card takes back what it gave, its drops with it.
-  **Selling** is a power: a player may sell 1 pack a round (Q452), and 2 more with Recycler held.
-  A sell removes a pack of the player's, placed in an earlier round (an entry of `sells`) or in this one, and returns its `paid` (R20.9).
-  A pack bought this round can be sold, which spends a sell where a refund would not; a drop of this round can only be sold.
-  The sells of a round are the entries of `sells` plus the drops sold (R20.10), and are not more than the player may make.
-  A pack sold leaves the army with its level and experience, and its statistics stay in the match's totals; the player keeps the techs of its kind (R8.25).
-  R8.27's lock holds for everything else.
-- **R20.25 Beacons (A209).** treemom: "draw a line with one angle allowed that governs the movement path of units contained within some area, either as a single-use card or a reusable power each round".
-  With Mobile Beacon taken this round, or Command Beacon held, a plan may hold one beacon: a circle of radius 80 whose centre lies in the player's deploy zone, and a path of two straight legs, from the centre to the bend and from the bend to the end, both points inside the arena.
-  Neither leg may cross a wall's blocked rectangle (R8.2).
-  Each unit of the player that starts the battle within 80 of the centre gains `route_left` (`u8`: 2, then 1, then 0; 0 for every other unit) and `route_offset` (two `Fx`, x and y: where it starts less the circle's centre; 0 for every other unit); the two points are read from the beacon in the header.
-  Each follower has a path of its own, the beacon's path moved to where the unit starts, with the same directions and lengths (treemom, P71.7: "they should all follow identical shape relative to their starting position, defined by the shape of the core line"): a unit's own bend and end are the beacon's plus its `route_offset`, each clamped so that the unit lies inside the arena; where that place is inside a wall's blocked rectangle (R8.2), the beacon's own point is used.
-  In step 3 a unit whose wish by R8.4 is to hold or to step away does so; any other wish, while `route_left` is above 0, is replaced: the unit moves at its speed straight towards its own next point, or, when its walking line to the point is not clear (R8.4), follows the distance field for that tick.
-  Within 20 of that point `route_left` falls by 1.
-  A route ends only when the unit reaches its end (treemom, Q446: "route ends when units reach its end").
-  A beacon is shown to every player from the reveal on, in its owner's colour.
+**Moved by package 69.** R20.23 (moving packs of earlier rounds), R20.24 (refunding and selling) and R20.25 (beacons) now live in section 8.9, after R8.27, with what a beacon does in battle in section 8.4, before the uniform grid; R20.20 (packs per round) in section 8.9, after R8.20; their checks in R8.22, their edits in R8.25, their numbers in section 12.4.
 
 ### 20.9 Variants
 
-A variant changes what the units of its kind do, for the player who holds it, and stacks with the kind's techs.
-Three statuses are new; poison, burn, slow, freeze and grounds are those of R8.5, R8.11 and R17.14 to R17.20.
+**Moved by package 68.** R20.26 (armour loss), R20.27 (the mark), R20.28 (chill) and R20.30 (the other variants) now live in section 8.5, after R8.11, and R20.29 (toxic ground) in section 8.6, after R17.21; the fields are in section 6.5, their part of R20.22 in R8.11 and section 6.6, the slows in R8.5, the mark and the armour loss in R8.12, Toxic Swarm's pool in R8.10, the numbers in section 12.4 and the golden scenario in section 13.8.
+Where this section and those differ, they hold.
+Readings made in building it, for treemom to confirm, are in `context/open-questions/P68.md`.
+The looks stay here for package 71, which reads them from the unit's `mark_ticks`, `armour_lost` and `chill` and the ground's `toxic`.
 
-- **R20.26 Armour loss.** Each unit gains `armour_lost` (`Fx`), 0 at the start of a battle; its armour in R8.12 is its stat less `armour_lost`, never below 0.
-  A hit by a Skirmisher with Corrosive Darts adds 2, and a blow by a Berserker with Rending Blades adds 5 to its target (treemom: "should have armor shred instead, 5 per hit"), after the hit's damage.
-- **R20.27 Mark.** Each unit gains `mark_ticks` (`u16`) and `mark_pct` (`u8`), 0 at the start.
-  A hit by a Scout with Tracer Rounds sets them to 90 and 15, and a Sniper's shot with Hunter's Mark to 150 and 25, after the hit's damage; a mark is not replaced by a weaker one while it lasts.
-  `mark_ticks` falls by 1 in step 4; while it is above 0 every amount of damage the unit takes is x (100 + `mark_pct`) / 100 before armour.
-- **R20.28 Chill.** Each unit gains `chill` (`u8`), `chill_ticks` (`u16`) and `chill_immune` (`u16`), 0 at the start.
-  A chill, while `chill_immune` is 0, adds points to `chill` and raises `chill_ticks` to at least its number: a Striker's hit with Cryo Rounds 3 points and 90 ticks, a Ranger's with Frost Bolts 5 points and 120 ticks, for every unit the shot hits (treemom: "should be able to trigger freeze").
-  At 15 points the unit's `frozen_ticks` becomes at least 22 (R17.20), `chill` 0 and `chill_immune` 90.
-  In step 4 `chill_ticks` and `chill_immune` fall by 1, and `chill` becomes 0 when `chill_ticks` reaches 0.
-  Frost Bolts also sets the `slow_ticks` of each unit hit to 60 (R8.5).
-- **R20.29 Toxic ground (A208).** A ground (R17.18) gains `toxic` (yes or no) and `slows` (yes or no).
-  A Seeder's ground has `slows` yes; a ground a card creates (Toxic Swarm, Toxic Pulse, Incendiary Shells) has `slows` no, and R17.19's slow reads the field.
-  Each unit gains `toxic_stand` (`u16`): in step 4, while it stands on a toxic ground of any player it rises by 1, and each time it reaches 30 it becomes 0 and the unit gains a stack of poison as Toxin gives one (R17.14), its `poison_by` the `attacker` of the first toxic ground in list order that holds the unit; off such ground it is 0.
-  Like every ground it acts on both sides, and R17.21 also covers poison damage whose `poison_by` is a unit of the victim's own team.
-  - **Toxic Swarm:** treemom: "leave toxic pool on the ground, poisoning units that walk thru it. pool lasts 10 seconds and affects allies."
-    When a Chaff of a holder dies, a spawned one included, a toxic ground of radius 10 is created where it was when R8.10 handles the death, after the kind's own death techs, with `delay` 0, lying 300 ticks.
-  - **Toxic Pulse:** treemom: "let this leave a poison pool for 3 seconds".
-    When a holder's pulse lands its splash, by a hit or at the end of its flight (as R8.8 has it for Aftershock), the unit hit and every unit the splash reaches, if still alive, gain a stack of poison, and a toxic ground of the pulse's splash radius is created at the splash's centre with `delay` 1, so it lies its full 90 ticks from the next tick; an Aftershock blast gives neither.
-  - **Toxic Canisters:** a holder's Seeder grounds are toxic, beside what their techs make them.
-- **R20.30 The other variants.**
-  - **Scorch Flak, Flame Lance:** a hit on a unit by a holder's Interceptor or Dragoon sets its burn as Incendiary Rounds does on a success (R17.14), without a roll.
-  - **Concussive Blows:** a holder's Sentinel sets the `slow_ticks` of its target and of every unit its splash reaches to 60.
-  - **Shock Hammer:** each Bruiser gains `blows` (`u8`), raised by 1 with each attack; on every third the target's `frozen_ticks` becomes at least 15 if the blow did not kill it.
-  - **Static Barrier:** in step 4 (R20.22), an enemy unit within the barrier radius of a holder's Shield that has a barrier has `slow_ticks` of at least 2, as on a ground (R17.19).
-  - **Incendiary Shells:** when a holder's Artillery shell lands its splash, by a hit or at the end of its flight, a burning ground (R17.19) of the shell's splash radius is created at the splash's centre with `delay` 1, so it lies its full 60 ticks from the next tick.
-  A status a variant gives counts for the statistics and the experience of the unit that gave it, as R17.15 has it.
 - **Looks.** A marked unit shows a small ring above its health bar, a unit that has lost armour a broken chevron at the bar's middle, both in the light marks colour; a toxic ground is drawn as a ground with a dotted edge; none relies on colour.
   The unit card (section 10.6) names them: "Marked", "Armour -N", "Chilled".
 
@@ -6173,6 +6501,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   It lies at the top in every mode, over the other players' packs, until it is folded (A223; treemom, P71.1).
   In a match of more than two players it covers the folded standings (section 16.8), and its tab stands to the right of the standings list, folded or open.
   While the panel is open the timer alert (section 10.1) shows below it.
+  In the tutorial the coach panel (section 10.17) stands below the panel, and below its tab while it is folded (P71.10).
   A card shows its name (with its kind for a template or a variant, and the kind's shape), its category, its cost as a bare number or "Free", and its text.
   Nothing is marked when it opens.
   Clicking a card takes it; clicking Skip marks Skip and adds its 50 to the Gold shown (R20.8); clicking what is marked unmarks it, which leaves nothing chosen.
@@ -6183,18 +6512,66 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   The panel folds to a tab that names the card taken, or "Skip · +50", or "Choose a card" while nothing is chosen, and opens again with a click or `build.cards` (C by default); it folds by itself at the first purchase after a choice.
   Arrow keys move between the cards and Skip; Space or Enter takes; Escape folds the panel.
   After Lock in the panel shows the choice and nothing in it can be changed.
+  - Our readings (P71.9), made in building it:
+    - The screen still opens with focus on the field (Q216); in the order of Tab the panel comes after the Units guide's icon and before the shop, its fold button first, then the cards and Skip as one group, then the choices of a card that waits for one.
+    - A card that waits for its choice has the outline of a focused choice and is named by the tab as "Choose a card"; clicking it again, or Escape, drops the wait, and Escape folds the panel only when no choice waits.
+    - The kinds and the techs offered as choices are those the plan's check accepts (R20.14, R20.18); one whose card the player cannot pay for is refused as the card is.
+    - While a card waits for a pack, a click on the field chooses a pack and selects nothing, a click that hits none of the packs that can be chosen changes nothing, `build.next_pack` and `build.previous_pack` step through those packs and Enter on the field chooses the one stepped to.
+    - A purchase is a pack, a tech or a level bought; the panel folds by itself once a round.
+    - After Lock in a card tried says "Locked in", as the other controls that edit do (A192).
+    - After Lock in with nothing chosen the panel and its tab show Skip as marked and the Gold counts its 50, as locking in without a choice is a skip (R20.8).
+    - A card that starts to wait for a pack moves the focus to the field, so that Enter and the keys that step work at once; a kind or a tech that completes a choice gives the focus back to its card.
+    - Escape first ends a drag, then drops the waiting choice, then folds the panel, and only then clears the selection.
+    - While the panel is open in a match of more than two players the folded standings under it are not drawn.
+    - A card for which the player has nothing to choose is faded and says "Nothing you can choose for it".
+    - Another card or Skip tried while the draft uses what the card taken gives, a move, a sell or a beacon, is refused with "Undo what the card you have was used for first".
+    - A card stops waiting, and the screen says why, once it could no longer be taken, as when its gold was spent on a pack.
+    - Undo while a card waits only drops the wait, unless choosing the card unmarked something; then it marks that again.
+    - Space takes a card only where section 10.1 lets it activate a control on this screen (Q216); Enter always does.
+    - A player who is out sees no panel and no tab (R20.2).
+    - In a small window (section 10.13) the cards stand two by two, the panel leaves the lowest part of the field free and scrolls inside, and while a card waits only that card and its question show.
+      The panel also ends above the info box where it can; where the window is too low for both, the info box is not drawn until the panel folds.
 - **Drops** land in the deploy zone when their card is taken, marked as drops, and are moved and sold like a pack of this round.
+  The mark is the icon of the category Unit drops, an arrow onto a line, in the success colour before the name in the pack's label; it shows also where the name does not, and goes with the round.
+- **The board as the draft leaves it.** Wherever the Build screen shows or counts the player's packs, it counts them with the draft's `sells` and `moves` made (R20.23, R20.24): on the field, for the first targets of R17.16, in the army value (R8.26), and in the packs bought, whose limit is the player's packs per round (R20.20).
+  Our readings (P71.11):
+  - Prices are the player's own (R20.16): on the shop's items and in its stat block, on Level up and on the tiles; an item's stat block shows the stats after cards of a pack as it would arrive, so at level 2 with Elite held.
+  - The info box and the labels show a pack at the level the plan leaves it, a level given by the card taken included.
+  - The outline and tint of a pack that can be moved show on the packs of this round and on those of earlier rounds the draft has moved, not on every pack that a move left could still move, so the round's own packs stay told apart.
+  - A move or a turn of more earlier packs than there are moves left is refused with "Not enough moves left this round"; with no move left at all the packs of earlier rounds stay where they are, as before the cards, and nothing is said (P69.2).
+    A sale with no sell left is refused with "No sell left this round", and so is giving up a card whose sells were made.
+  - The info box has a tile for a tech Cross-Training allows for the pack's kind, after the kind's own techs, and the pack's label shows the tech once it is owned.
+  - A drag box still selects the packs of this round only.
 - **Refund and Sell.** The info box of a pack, a tech or a level bought this round has "Refund · N" where it had Sell, with what was paid, and `build.sell` becomes `build.refund`.
   Dragging a pack bought this round back onto the shop refunds it too.
   The info box of any pack of the player's has "Sell · N" with its `paid` while a sell is left, and the top bar shows the sells left as "Sell 1/1"; with none left the button is faded and says why when tried.
   A button "Sell" floats over the field too, in the lower left corner of the arena view beside the shop, with an icon of stacked coins and the sells left; the chat (section 10.11) stands above it (A223; treemom: "put the sell button in the lower left of the battlefield hud, and give it a money icon of some sort"; "sell should have a button on the battlefield window (HUD style) that, when clicked, allows you to select a unit to sell by clicking on it. When you click the sell button, unit values should show up above packs").
   Pressing it clears the selection, moves the focus to the field and leaves the button pressed: every pack of the player's shows its `paid` in gold above its label, or beside it where a neighbouring pack is in the way, and a click on one of them sells it; the button is released by the last sell, by a click on it, by Escape or by Lock in.
   `build.sell_pack` (X by default, a new action of section 12.10; P71.6) sells the selected pack, and with none selected presses or releases the button; while it is pressed the key only releases it, `build.next_pack` and `build.previous_pack` step through the player's own packs without selecting them, and Enter sells the one stepped to.
+  Our readings (P71.12):
+  - The button over the field and the counts in the top bar show in every match, with cards off too, as a sell needs no card; the count of moves shows only in a round that has any.
+  - `build.sell_pack` with several packs or another player's selected presses the button, as it does with none.
+  - Only one thing takes the next click on a pack: pressing the button drops a card's wait for a pack, a card that starts to wait for one releases the button, and so does buying a pack, which becomes the selection.
+  - While the button is pressed nothing is selected or dragged, a click elsewhere does nothing, and the hint line says "Sell: click a pack to sell it for the gold above it · Esc or X: stop".
+  - The order of Tab is the field, the Sell button over it, then the info box; in the box Level up, Refund, Sell, then the tiles.
+    A pack refunded or sold from the box takes the box with it, and the focus goes to the field.
+  - A pack dragged onto the shop is refunded when the button of the mouse is let go there, and until then the shop says "Refund · N"; of several packs those bought this round are refunded and the others stay where they were.
 - **Moves and beacons.** With a move left, a pack of an earlier round can be grabbed and turned as one of this round; with a beacon, the button "Beacon" in the top bar starts drawing: a click sets the circle, a second the bend, a third the end, and Escape drops the last point.
   A first click on one of the player's packs sets the circle's centre, where the line starts, on the centre of that pack; one on open ground sets it there.
   In battle every beacon's band stays for the whole battle, fainter, with arrowheads along its middle in place of the line and the chevrons, in the owner's colour, on the lowest layer of the field, under grounds, walls, units and every mark (treemom: "keep the glow active during battle, but reduce it and render it on the most bottom layer of the field so that it doesn't interfere with other information").
   Along the path, from the circle on, a see-through band as wide as the circle shows the shape of the paths the units will follow (A223; treemom: "show a transparent width indicator around the line the radius of the beacon, to show where units will actually travel"); chevrons across the whole band, in the band's own colour, point along each leg the way the units go, and the circles at the start and the bend stay plain; where the two legs overlap, each keeps the side nearer its own line (treemom: "apply a directional chevron texture to the transparent layer, which points in the direction of the line drawing it"); the line itself ends in one arrowhead; a label at the circle counts the units that follow.
   The top bar shows the moves left as "Move 1/1"; a moved pack leaves its old place as a dashed outline until Lock in.
+  Our readings (P71.13):
+  - The button stays pressed while the beacon is drawn; pressing it clears the selection, releases the Sell button, drops a card's wait for a pack and moves the focus to the field, and a second press stops the drawing.
+    Only one of the three takes the next click on the field.
+  - The point to be set follows the pointer, or the arrow keys, by 10 or by 1 with Shift, whatever "Arrow keys move packs" says; `build.next_pack` and `build.previous_pack` bring it to the centres of the player's own packs, and Enter sets it, as a click does.
+    With the grid shown it snaps to the grid, but for the centre of a pack.
+  - The leg that is not set yet is dashed; where it cannot be, it is in the warning colour, and a click there sets nothing and says why: "A beacon starts in your deploy zone", "The path stays inside the arena" or "The path cannot cross a wall".
+  - Escape and a right click drop the last point, and with none set they stop the drawing.
+  - The third point puts the beacon in the draft, in place of one drawn before, which shows until then; Undo takes it back.
+  - The label "N units follow" has a button "Remove" beside it while the plan can still be changed, for a beacon in the draft; both are a stop after the field in the order of Tab.
+  - The band is drawn where the arena is, and nowhere outside it.
+  - After Lock in the beacon shows as it was drawn and the button is faded; the button shows only while the player has a beacon to draw (R20.25).
 - **Held cards.** Each player's cards show as a row of small tiles beside their name, on the Build, Battle and Round result screens, in the order taken; hovering or focusing a tile opens the card with the round it was taken in.
   A tile shows the icon of the card's category, and before it the kind's shape for a card about one kind (A223; treemom, P71.2).
   A row holds the newest eight; a tile before them, as "+4", counts the rest and opens the list of all the player's cards (P71.4).
@@ -6202,11 +6579,49 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   Hovering or focusing the icon opens the list of that player's cards, each with its icon, name, text, cost and round (treemom: "I'd like to be able to hover over an icon for each player indicating "reinforcements" that, when hovered, will show a list of the reinforcements and their descriptions").
   An info box's stats are those after cards, and its tech row gains the kind's variant, when held, as a tile.
   Where the top bar has no room (section 10.13), a duel's rows give way to the same icon, and then the counts of sells and moves are left out, as the Sell button shows its own.
-  In the order of Tab, the Beacon button, then each player's row or icon as one group, come after the Units guide's icon.
+  In the order of Tab, each player's row or icon as one group, then the Beacon button, come after the Units guide's icon.
+  Our readings (P71.14):
+  - On the Build screen the local player's row holds the card taken in the draft too, as the draft leaves them (P71.11); the other players' are those of the rounds before.
+  - A player who holds no card has no row and no icon.
+  - A card opened from its tile has its kind's shape, its name, its cost, its category with the kind chosen for it or that its name leaves unsaid, its text and "Taken in round N"; the cost is the card's own, with no price of the player's in it.
+  - The list has the player's swatch and name and the word "Reinforcements", then the cards in the order taken, each with its tile, and stands in two columns or more where it would be higher than the window.
+  - A duel's rows show where they leave the left of the bar the room its items need; where a larger match has no such room its icons are left out of the top bar, as the standings list has them.
+  - In a free-for-all the standings list has a row of tiles for each player while it is open and takes at most a third of the arena's width with them, and the icon where it would take more; in a round robin it always has the icon.
+  - In a round robin the opponent's icon stands beside their name on the Build screen's top bar, and only in the standings list on the others.
+  - The variant's tile stands under the info box's tech tiles, with the category's icon, the card's name and the word "Card"; it opens the card as a held tile does, and is the last item of the box's group.
 - **Statistics.** The spending shares of the Round result and Game over screens count the gold spent on cards as a part of its own, named "Reinforcements", and the gold from skips and cards as income, "From reinforcements: +N", left out at 0 (A223; treemom: "call them "Reinforcements"").
+  Our readings (P71.15):
+  - In a match with the cards off nothing of them shows: no fourth part, no name of it in the legend, no "reinforcements 0".
+  - The gold from reinforcements is the skips' 50, what economy cards give at the start of a round, and what they give after a battle; a price a card lowers and a pack sold are not in it.
+  - A round's is what came in between the start of the battle before and the start of the round's own, so gold given after a battle counts in the next round, where it can be spent; Game over's is the sum up to the last battle's start.
+  - Where a Round result's line does not fit, as on a round robin's boards, it goes on in a line below.
 - **Lobby (section 10.3).** "Reinforcement cards: On / Off", the last under "More settings"; rulesets (R20.4) may later stand there too.
   A match setting with three or more values that are not steps of one quantity, which are Mode and Terrain walls, opens a list of all its values (A224; treemom: "clicking on the setting bar should open up a dropdown with the available options (so you can see them all rather than having to scroll through them)").
+  Our readings (P71.16):
+  - The list stands under the bar, as wide as it, and over the bar where there is no room below; it lies over the settings under it.
+  - The bar keeps the focus while its list is open, and moving the focus away closes it; so do a second click on the bar and choosing.
+    The value to be chosen is marked by its background, the current one by a tick, and the pointer moves that mark as Up and Down do, which go round at the ends.
+  - A mode that cannot be chosen now (section 16.5) is in the list in muted text; Up and Down step over it and a click on it does nothing.
+  - Left and Right change the value while the list is open too, and it stays open with the new value marked.
+  - The heading of the fold names Reinforcement cards when they are off, as it names every other setting changed.
 - **Units guide (section 10.15).** The guide's header has two buttons, "Units" and "Cards". The page "Cards" lists every card by category with its text, cost and first round.
+  Our readings (P71.17):
+  - The page stands in the same two columns as Units: at the left the seven categories in the order of section 12.17, each with its icon, its name and how many cards it has; at the right the chosen one's name and a line about it (below), over its cards in the order of section 12.17, in columns headed "Cost" and "From round".
+  - A card's row has its name, its cost as on a held card ("Free" for 0, "75% per pack" for Veteran), its first round, and its text under them; a card that names a kind has the kind's shape before its name, and a variant the kind's name after it in small muted text.
+  - The guide is the same whether the match has cards or not, and names a banned kind's cards as any other.
+  - The first time the guide opens in a run it shows Units, after that the page last shown, with each page's choice kept.
+  - The buttons are one stop, between the icon and the list, whose Left and Right keys choose; focus starts on the list, and the list and the right column work as those of Units do.
+
+| Category | Its line in the guide |
+| --- | --- |
+| Unit drops | Packs that land at once, besides those you may buy. |
+| Kind upgrades | Each is offered for one kind, named with it. |
+| Economy | Gold and lower prices; most pay back over several rounds. |
+| Deployment | More packs, sells and moves, and beacons. |
+| Army-wide | For every unit you have. |
+| Variants | Each changes what one kind does. Offered to everyone, also for a kind you do not own yet. |
+| Tech and veterancy | Techs, experience and levels. |
+
 - **Texts.** Every card name and text is a row of the text table (section 5.5), from the columns of section 12.17.
 
 ### 20.11 Protocol, files, the AI and tools
@@ -6214,7 +6629,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
 - **Protocol.** `Lobby`'s settings gain `cards` (yes/no) and `card_ruleset` (`u8`), and the round plan the fields of R20.8.
   The protocol version is raised by one from whatever it is when package 65 is built (R7.2).
   Moved by package 65: the fields are in section 7.2, the version is 7 (sections 4.4 and 7.2), budget 9 is in section 9.3, the match file's two settings in section 13.3, the remembered setting in section 12.11 and the two events in section 13.2.
-  Budget 9 of section 9.3 becomes "a round plan that buys no pack level is under 700 bytes with the five packs a host can allow and three drops, plus 16 for each further pack or drop and 5 for each level bought": the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 16 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 146 in all.
+  Budget 9 of section 9.3 becomes "a round plan that buys no pack level is under 700 bytes with the five packs a host can allow and three drops, plus 16 for each further pack, 17 for each further drop and 5 for each level bought": the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 17 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 149 in all.
 - **The match file (section 13.3)** records the two settings; the plans carry the rest, and a replay works every offer out again.
   A file of an older version is told apart by its version, as before.
 - **Logging.** `card_offered` (round, the four card numbers and kinds) and `card_taken` (round, slot, card, kind, or a skip), written at the reveal.
@@ -6245,7 +6660,7 @@ Their mark is "Cards".
 | AC119 | Cards | With the setting on, every round from 2 offers the same four cards to every player on every client, and a replay of the match file works out the same offers; with it off no offer shows, and every golden scenario ends on the same tick with the same survivors, HP and statistics as before this section was built. | UN31, UI27 |
 | AC120 | Cards | A plan that takes a card pays its cost; a plan that takes none gains 50 gold; a plan naming a card that cannot be taken is rejected with the reason `card`. | UN31 |
 | AC121 | Cards | A card of every cost step is in no offer before its first round, a card naming a banned kind is in none, and over 1,000 seeds every card of the pool is drawn. | UN31 |
-| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a sold pack returns the gold paid for it and its levels; a sold drop returns its kind's cost of section 12.2, and a granted level returns nothing; a second sell in a round without Recycler is rejected with the reason `sell`, and a refund is never counted. | UN32 |
+| AC122 | Cards | Selling a pack bought at a discount returns the discounted price; a sold pack returns the gold paid for it and its levels; a sold drop returns its kind's cost of section 12.2 times its level, and a level granted to a pack the player already has returns nothing; a second sell in a round without Recycler, of a pack or of a drop, is rejected with the reason `sell`, and a refund is never counted. | UN32 |
 | AC123 | Cards | A test per card of sections 20.5 to 20.9 against a value worked by hand from this section. | UN33, UN34, UN35 |
 | AC124 | Cards | The data tables hold the 72 rows of section 12.17, and a test compares them. | UN33 |
 | AC125 | Cards | A battle with every status of section 20.9 in play gives the same digest on Windows and Linux. | UN35, HR2 |
@@ -6301,7 +6716,7 @@ So a timer set to 60 in tick T is above 0 for the rest of tick T, for the whole 
 In step 4 the whole list of R20.22 and of this section runs for one unit before the next, in ID order, as R8.11 has it.
 
 **Moved by package 73.** The rules of R21.1 to R21.6, R21.9 and R21.10 now act from the sections they belong to: the rolls in section 6.4, the seven unit fields in section 6.5, the tick's steps in section 6.6, targets in R8.3, haste in R8.4, damage, the amount, the fall, the shares of HP and being struck in R8.12, the timers, the counters and Toxic Skin in R8.11, shots and areas in R8.8, the fall's kill effects in R8.10, the end of a battle in R8.15, grounds in R17.19, the numbers in section 12.4 and domain rule 11 in section 12.14; where this section and those differ, they hold.
-The cards' parts of R21.2 (the mark, armour loss, Last Stand, the shield) and the acid's are not built: each takes its place in R8.12 with its package.
+Of the cards' parts of R21.2, Last Stand and the shield are in R8.12 (package 67); the mark, armour loss and the acid's parts are not built: each takes its place there with its package.
 Package 73's own readings, for treemom to confirm, are in `context/open-questions/P73.md`.
 
 ### 21.1 Words this section uses
@@ -6366,6 +6781,8 @@ Package 73's own readings, for treemom to confirm, are in `context/open-question
 
 ### 21.3 The Scout: Elusive
 
+**Moved by package 74.** R21.7 and R21.8 now live in section 8.5, the dodge's places in R8.8 and R8.11, its rolls in section 6.4, the unit's two fields in section 6.5 and the numbers in section 12.4; where this section and those differ, they hold.
+
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
 | 44 | `elusive` | Elusive | behaviour | Scout | Each attack gives a stack: +2% chance to dodge a shot or a blow aimed at it. At 7 stacks it is shrouded: it dodges the next one for certain, and the stacks start again. |
@@ -6400,6 +6817,8 @@ treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% incre
   As she answered (Q460): resistance applies after armour; the 30 is doubled by Charge.
 
 ### 21.5 Regeneration
+
+**Moved by package 74.** R21.11 now lives in section 8.5, its place in the tick in section 6.6 and R8.11, and its number in section 12.4; where this section and those differ, they hold.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
@@ -6549,7 +6968,7 @@ The screens, the looks, the guide, the AI and the benchmark scenario below are p
   Domain rule 3 (`context/domain.md`) becomes: sixteen kinds have a pack, and one, the Thrall, is spawned.
 - **Section 12.3** has 52 techs; a `tech` field allows 1 to 52; the tech levels of a kind are 52 `u8` for each of the 16 kinds that can be bought.
 - **The battle state (section 6.5):** the fields `summon_ticks`, `summoned`, `essence` and `acid_ticks` at the end of a unit's, `copied` after them, `acid` at the end of a ground's, `spawns` in the header, and each player's effective stats for 17 kinds.
-- **The largest round plan** names 219 purchases with the Summoner's fourteen: 28 bytes more than with the techs of section 21.6: 3 x 16 + 219 x 2 + 4 + 146 = 636 bytes with the cards' fields, so budget 9 as section 20.11 words it, "under 700 bytes at 3 packs a round", holds.
+- **The largest round plan** names 219 purchases with the Summoner's fourteen: 28 bytes more than with the techs of section 21.6: 3 x 16 + 219 x 2 + 4 + 149 = 639 bytes with the cards' fields, so budget 9 as section 20.11 words it, "under 700 bytes at 3 packs a round", holds.
 - **Entity counts (section 9.2).** A Summoner adds at most 12 Thralls in a battle of 90 seconds and 25 in the longest a host can set, 5,400 ticks (section 4.4), and Necromancy adds copies; `duel-2000` and `ffa-5000` are not changed, and package 79 adds a scenario of 100 Summoners a side with every tech and measures budgets 1 to 4 on it.
 - **The Draft/ban screen (section 10.4)** shows 16 cards; package 78 makes a mockup of it first, and treemom reviews it.
 - **Looks (section 12.9).** The Summoner is a hollow square with a filled dot at its centre, radius 15; the Thrall a teardrop pointing the way it faces, radius 6, never smaller than 3 pixels.

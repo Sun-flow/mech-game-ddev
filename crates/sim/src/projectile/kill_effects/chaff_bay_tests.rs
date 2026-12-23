@@ -186,6 +186,8 @@ fn killed_by_ground_fire(with_tech: bool) -> BattleState {
         ticks_left: 1_000,
         burns: true,
         freezes: false,
+        toxic: false,
+        slows: true,
     }];
     state
 }
@@ -282,6 +284,8 @@ fn r8_10_killed_by_its_own_sides_burning_ground_it_leaves_5_living_chaff() {
             ticks_left: 1_000,
             burns: true,
             freezes: false,
+            toxic: false,
+            slows: true,
         }];
         state
     };
@@ -715,4 +719,17 @@ fn r8_10_what_the_chaff_of_the_bay_do_counts_for_the_sentinels_pack_and_a_surviv
         unit.hp = Fx::ZERO;
     }
     assert_eq!(loss_of_player_1(&state), [5]);
+}
+
+// ---- With cards (R20.19) ----
+
+#[test]
+fn r8_10_the_count_follows_the_maximum_hp_after_the_cards() {
+    // Improved: 2,640 x 5 / 2,200 = 6. Mass-Produced: 1,540, 3.5, so 3.
+    for (max_hp, chaff) in [(2_640, 6), (1_540, 3), (2_420, 5)] {
+        let mut state = fallen_sentinel(Vec::new());
+        state.players[0].stats[UnitKind::Sentinel as usize].max_hp = whole(max_hp);
+        run(&mut state, vec![death(SENTINEL, FOE)]);
+        assert_eq!(spawned_units(&state).len(), chaff, "{max_hp} HP");
+    }
 }

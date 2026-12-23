@@ -1112,12 +1112,14 @@ texts! {
             "Reset camera rotation",
         ),
         entry("settings.action.build_rotate", "Rotate pack"),
-        entry("settings.action.build_sell", "Sell pack"),
+        entry("settings.action.build_refund", "Refund pack"),
+        entry("settings.action.build_sell_pack", "Sell pack"),
         entry("settings.action.build_undo", "Undo"),
         entry("settings.action.build_toggle_grid", "Show or hide grid"),
         entry("settings.action.build_next_pack", "Next pack"),
         entry("settings.action.build_previous_pack", "Previous pack"),
         entry("settings.action.build_lock_in", "Lock in"),
+        entry("settings.action.build_cards", "Show or hide cards"),
         entry("settings.action.battle_speed_up", "Battle speed up"),
         entry("settings.action.battle_speed_down", "Battle speed down"),
         entry("settings.action.battle_inspect_next", "Inspect next unit"),
@@ -1188,11 +1190,17 @@ texts! {
         ),
         (
             entry("settings.fixed.middle_button", "Middle button"),
-            entry("settings.fixed.middle_button.meaning", "Drag the camera"),
+            entry(
+                "settings.fixed.middle_button.meaning",
+                "Drag the camera; a click turns the packs you are grabbing or dragging",
+            ),
         ),
         (
             entry("settings.fixed.right_button", "Right button"),
-            entry("settings.fixed.right_button.meaning", "Drag the camera"),
+            entry(
+                "settings.fixed.right_button.meaning",
+                "Drag the camera; on the Build screen a click clears the selection, or sets grabbed packs back where they were",
+            ),
         ),
         (
             entry("settings.fixed.wheel", "Wheel"),

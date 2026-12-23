@@ -17,7 +17,7 @@ Numbers live in the `SPECS.md` data tables once it exists; until then the baseli
 | Phase | A state of the match flow (lobby, draft/ban, build, waiting, battle, round result, game over). | Match |
 | Unit kind | One of the 17 kinds, 16 with a pack and the spawned Thrall, with its base stats and shape. | Data table |
 | Pack | The purchasable form of a unit kind: a grid of rows x columns units for a gold cost. One pack per kind that can be bought. | Unit kind |
-| Placed pack | A pack a player has bought and positioned in their deploy zone, with its rotation, the round it was placed, and the IDs of its units. Locked once its round's battle starts. | Player, pack |
+| Placed pack | A pack a player has bought and positioned in their deploy zone, with its rotation, the round it was placed, and the IDs of its units. Locked once its round's battle starts, but for the moves and sells of `SPECS.md` R20.23 and R20.24. | Player, pack |
 | Unit | One simulated entity in a battle, with an ID, a kind, an owner, stats after techs, and state (position, HP, target, cooldowns, timers). | Placed pack (or spawned in battle), player |
 | Tech | An upgrade a player buys for one unit kind. Either changes stats at spawn or changes behaviour in combat. | Unit kind, player |
 | Projectile | A shot in flight, with an owner, damage, position and velocity. | Unit that fired it |
@@ -48,7 +48,7 @@ Any data, example or fixture must satisfy all of these.
 6. **Value of one unit = pack cost / pack size, rounded down** to a whole number of gold.
 7. **A tech lists the unit kinds it applies to;** a player can own a tech only for a kind on that list, and at most once per kind, or up to three times for a tech with levels (`SPECS.md` R8.1).
 8. **Tech cost for a kind = 200 + 200 x (techs and tech levels already owned for that kind).**
-9. **A unit's stats = its kind's base stats with its owner's techs for that kind applied,** in purchase order.
+9. **A unit's stats = its kind's base stats with its owner's techs for that kind applied,** in purchase order, and then its owner's held reinforcement cards, in the order taken (R20.19).
    Nothing else changes stats at spawn.
    A Thrall's are its row with its owner's techs for the Summoner (`SPECS.md` R21.13), and Soul Link changes a spawn's maximum HP, armour and damage in battle (R21.19).
 10. **Melee means projectile "none", with projectile speed 0.** An instant shot (the Sniper's) also has speed 0 and is ranged.

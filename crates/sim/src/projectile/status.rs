@@ -33,9 +33,7 @@ pub(super) fn roll_statuses(state: &mut BattleState, projectile: &Projectile, vi
         state.units[index].gain_poison_stack(projectile.attacker);
     }
     if projectile.burns && state.rng.chance(constants.incendiary_chance) {
-        let unit = &mut state.units[index];
-        unit.burn_ticks = constants.burn_ticks;
-        unit.burn_by = projectile.attacker;
+        state.units[index].start_burning(projectile.attacker);
     }
 }
 

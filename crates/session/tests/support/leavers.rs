@@ -14,15 +14,15 @@ use protocol::hash::plan_commitment;
 use protocol::match_file::{AttemptStatus, FileRound};
 use protocol::message::{self as wire, PhaseKind};
 use protocol::{MatchFile, Message, Nonce};
-use sim::data::{Asks, CardCost, card_row, techs_for};
-use sim::rules::{Offer, validate_plan};
+use sim::data::{Asks, CardCategory, CardCost, card_row, techs_for};
+use sim::rules::{MatchState, Offer, validate_plan};
 use sim::{LayoutId, PackId, Slot, UnitKind};
 
 use super::super::api::draft::DraftEdit;
 use super::super::api::replay::{Stepper, stop_tick};
 use super::super::api::view::{Confirmation, PhaseView};
 use super::super::api::{Command, SessionConfig};
-use super::{FRAME_MS, Table, VERSION, Wire, config, fixed_delay};
+use super::{FRAME_MS, Seeded, Table, VERSION, Wire, config, fixed_delay};
 
 /// The tick at which client 3 of [`free_for_all_with_a_leaver`] corrupts
 /// its battles (section 13.7): late enough that a battle of one army, over
@@ -101,10 +101,26 @@ pub fn live_end(table: &Table) -> LiveEnd {
 /// A lobby on `layout` with a person in every seat, started: client n is in
 /// slot n, in Build 1.
 fn started(seed: u64, delay: DelayModel, layout: LayoutId, configs: Vec<SessionConfig>) -> Table {
+    started_drawing_from(None, seed, delay, layout, configs)
+}
+
+/// As [`started`], with the host's random bytes from `source`, where one is
+/// given: another match ID and other nonces, and so other offers (R20.4).
+fn started_drawing_from(
+    source: Option<Seeded>,
+    seed: u64,
+    delay: DelayModel,
+    layout: LayoutId,
+    configs: Vec<SessionConfig>,
+) -> Table {
     let mut table = Table::new(seed);
     table.network.set_delay(delay);
     let mut configs = configs.into_iter();
-    let host = table.add_with(configs.next().expect("a config for the host"));
+    let config = configs.next().expect("a config for the host");
+    let host = match source {
+        Some(source) => table.add_drawing_from(config, source),
+        None => table.add_with(config),
+    };
     let invite = table.host(host, "Player 1");
     table.ok(host, Command::SetLayout(layout));
     for (n, config) in (2..).zip(configs) {
@@ -231,17 +247,26 @@ pub fn gold_left(table: &Table, client: usize) -> u32 {
 /// The offer of every round of `file` as `session`'s stepper works it out
 /// (section 13.3: "a replay works each round's offer out again from the
 /// match ID, the nonces and the attempts the file holds, and from the
-/// round's `out_at_build`"), each with its round. Every attempt is run and
-/// counted on the way, as a replay does.
+/// round's `out_at_build`"), each with its round.
 pub fn stepped_offers(file: &MatchFile) -> Vec<(u32, Option<Offer>)> {
-    let mut stepper = Stepper::start(file, None).expect("a known layout");
     let mut offers = Vec::new();
+    step_through(file, |round, state| {
+        offers.push((round, state.offer.clone()))
+    });
+    offers
+}
+
+/// The match state of `session`'s stepper after the last round of `file`,
+/// every attempt of which is run and counted on the way, as a replay does.
+/// `begun` gets each round's number with the state its plans left.
+pub fn step_through(file: &MatchFile, mut begun: impl FnMut(u32, &MatchState)) -> MatchState {
+    let mut stepper = Stepper::start(file, None).expect("a known layout");
     for file_round in &file.rounds {
-        let begun = stepper.begin_round(file_round).expect("rounds in order");
-        offers.push((file_round.round, stepper.state().offer.clone()));
+        let round = stepper.begin_round(file_round).expect("rounds in order");
+        begun(file_round.round, stepper.state());
         for held in &file_round.attempts {
             let mut boards = stepper
-                .attempt_boards(&begun, held)
+                .attempt_boards(&round, held)
                 .expect("a round with a battle");
             for board in &mut boards {
                 board.run.run_to(stop_tick(held), |_| {});
@@ -255,7 +280,7 @@ pub fn stepped_offers(file: &MatchFile) -> Vec<(u32, Option<Offer>)> {
             }
         }
     }
-    offers
+    stepper.state().clone()
 }
 
 /// The offer `session`'s stepper works out for the round after the last
@@ -264,6 +289,12 @@ pub fn stepped_offers(file: &MatchFile) -> Vec<(u32, Option<Offer>)> {
 /// starts. The round has no plans, no attempts and no pairs, which is
 /// enough to work its offer out in every mode.
 pub fn next_offer(file: &MatchFile, out_at_build: &[u8]) -> Option<Offer> {
+    next_build(file, out_at_build).offer
+}
+
+/// The stepper's match state when the build phase after the last round of
+/// `file` starts, as [`next_offer`] reaches it.
+pub fn next_build(file: &MatchFile, out_at_build: &[u8]) -> MatchState {
     let round = file.rounds.last().map_or(1, |last| last.round + 1);
     let mut with_next = file.clone();
     with_next.rounds.push(FileRound {
@@ -273,8 +304,7 @@ pub fn next_offer(file: &MatchFile, out_at_build: &[u8]) -> Option<Offer> {
         attempts: Vec::new(),
         out_at_build: out_at_build.to_vec(),
     });
-    let offers = stepped_offers(&with_next);
-    offers.last().and_then(|(_, offer)| offer.clone())
+    step_through(&with_next, |_, _| {})
 }
 
 /// A card of an offer that a test has a client take: its position (R20.8:
@@ -291,7 +321,8 @@ pub struct Take {
 /// works out for the round decides whether the plan of `client` is valid:
 /// one of [`takes_for_whole_hundreds`] in the offer the clients hold, where the
 /// offer the file `tamper` makes of what client 0 has written so far holds
-/// a card that costs more or asks for something else; `None` when the two
+/// a card that costs more, and brings no drop to sell, or that asks for
+/// something else; `None` when the two
 /// offers have no such position. `out_at_build` is who was out when the
 /// build phase started, and `tampered_out` who the tampered file says was.
 ///
@@ -326,8 +357,11 @@ pub fn card_only_the_right_offer_allows(
                 return false;
             };
             let (ours, theirs) = (card_row(ours.card), card_row(theirs.card));
+            // A drop the plan does not hold was sold (R8.22), and its gold
+            // would pay for a dearer drop card.
+            let sells_a_drop = theirs.category == CardCategory::UnitDrop;
             let dearer = match (ours.cost, theirs.cost) {
-                (CardCost::Gold(ours), CardCost::Gold(theirs)) => theirs > ours,
+                (CardCost::Gold(ours), CardCost::Gold(theirs)) => theirs > ours && !sells_a_drop,
                 _ => false,
             };
             dearer || theirs.asks != ours.asks
@@ -414,9 +448,16 @@ pub fn take_card_and_spend_all(table: &mut Table, client: usize, take: Take) {
 }
 
 /// The client spends every piece of gold its draft leaves, which must be
-/// whole hundreds: on techs, of each kind in the order of section 12.1,
-/// while 200 or more is left, then on Sniper packs.
+/// whole hundreds, as [`spend_down`] does.
 pub fn spend_all(table: &mut Table, client: usize) {
+    spend_down(table, client);
+    assert_eq!(gold_left(table, client), 0, "client {client} spent it all");
+}
+
+/// The client spends the gold its draft leaves until less than 100 is left:
+/// on techs, of each kind in the order of section 12.1, while 200 or more is
+/// left, then on Sniper packs.
+pub fn spend_down(table: &mut Table, client: usize) {
     let round = table.in_match(client, |view| view.state.round);
     'techs: for kind in UnitKind::ALL {
         for &tech in techs_for(kind) {
@@ -436,7 +477,6 @@ pub fn spend_all(table: &mut Table, client: usize) {
         }
         table.buy(client, UnitKind::Sniper, 60 + 30 * column, row);
     }
-    assert_eq!(gold_left(table, client), 0, "client {client} spent it all");
 }
 
 /// A free-for-all of four people in which a player goes out before a round
@@ -462,7 +502,10 @@ pub fn free_for_all_with_a_leaver_and(at_build: AtBuild<'_>) -> Table {
         corrupt_tick: Some(CORRUPT_TICK),
     };
     let configs = vec![config(), config(), config(), corrupting];
-    let mut table = started(0xA134, fixed_delay(0), LayoutId::Ffa4, configs);
+    // As in [`free_for_all_whose_only_owner_leaves`], a source for the host
+    // that deals a card only its own offer allows.
+    let (source, layout) = (Some(Seeded(0)), LayoutId::Ffa4);
+    let mut table = started_drawing_from(source, 0xA134, fixed_delay(0), layout, configs);
 
     table.buy(0, UnitKind::Sniper, 100, 40);
     table.buy(1, UnitKind::Sniper, 100, 40);
@@ -533,11 +576,15 @@ pub enum OwnerLeaves {
 /// and slot 0 wins.
 pub fn free_for_all_whose_only_owner_leaves(leaves: OwnerLeaves, at_build: AtBuild<'_>) -> Table {
     let configs = (0..4).map(|_| config()).collect();
-    let seed = match leaves {
-        OwnerLeaves::BeforeBuild2 => 0x65_01,
-        OwnerLeaves::DuringBuild2 => 0x65_02,
+    // A test of the harness needs a card in Build 2's offer that only that
+    // offer allows (`card_only_the_right_offer_allows`). Where a change to
+    // the cards takes it away, another source for the host brings it back.
+    let (seed, source) = match leaves {
+        OwnerLeaves::BeforeBuild2 => (0x65_01, Some(Seeded(0))),
+        OwnerLeaves::DuringBuild2 => (0x65_02, None),
     };
-    let mut table = started(seed, fixed_delay(0), LayoutId::Ffa4, configs);
+    let layout = LayoutId::Ffa4;
+    let mut table = started_drawing_from(source, seed, fixed_delay(0), layout, configs);
 
     table.buy(1, UnitKind::Sniper, 100, 40);
     match leaves {

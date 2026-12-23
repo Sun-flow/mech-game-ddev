@@ -1,9 +1,10 @@
 //! The round plan: validating, applying and placing (SPECS.md rules R8.21 to
 //! R8.24, with the card fields of R20.8 and the card's step of R20.10).
 
-use super::cards::{self, deployment, drops, prices};
+use super::cards::kind_upgrades::bought_level;
+use super::cards::{self, deployment, drops, prices, tech_applies_for};
 use super::experience::{check_levels, levels_cost};
-use super::{MatchState, OwnedTech, PlacedPack, PlayerState, is_banned};
+use super::{GoldSpent, MatchState, OwnedTech, PlacedPack, PlayerState, is_banned};
 use crate::data::{Tech, UnitKind, WallLayoutId, layout, pack, wall_layout};
 use crate::field::blocked_rect;
 use crate::num::{Fx, PackId, Rect, Slot, UnitId, Vec2};
@@ -35,8 +36,8 @@ pub struct RoundPlan {
     /// for one; [`RoundPlan::NO_PACK`] otherwise.
     pub card_pack: UnitId,
     /// R20.8: the packs that arrive without a purchase this round
-    /// (R20.14).
-    pub drops: Vec<PlannedPack>,
+    /// (R20.14), each with its level.
+    pub drops: Vec<PlannedDrop>,
     /// R20.8: the packs of earlier rounds moved this round (R20.23).
     pub moves: Vec<PlannedMove>,
     /// R20.8: the packs of earlier rounds sold this round (R20.24), each
@@ -95,7 +96,7 @@ pub struct PlannedMove {
 }
 
 /// The beacon of a round plan (R20.8, R20.25): three points.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PlannedBeacon {
     /// The circle's centre.
     pub centre: Vec2,
@@ -138,6 +139,16 @@ impl PlannedPack {
     }
 }
 
+/// One drop of a round plan (R20.8, R20.14): a pack that arrives without a
+/// purchase, "followed by its `level`, so that every drop is told apart".
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PlannedDrop {
+    /// The pack: its kind, where it stands and the ID of its first unit.
+    pub pack: PlannedPack,
+    /// The level it arrives at, 1 or more when valid.
+    pub level: u8,
+}
+
 /// One tech purchase of a round plan (R8.21).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PlannedTech {
@@ -153,8 +164,8 @@ pub struct PlannedTech {
 pub struct PlanError {
     /// What failed.
     pub fault: PlanFault,
-    /// The index of the failing entry in `packs`, `techs` or `levels` (or in
-    /// the ban list), or `None` when the failure is not about one entry.
+    /// The index of the failing entry in `packs`, `drops`, `techs` or
+    /// `levels` (or in the ban list), or `None` when the failure is not about one entry.
     pub index: Option<u32>,
 }
 
@@ -170,15 +181,15 @@ pub enum PlanFault {
     /// offer.
     Card,
     /// R20.10 step 0b: a sell that cannot be made (R20.24).
-    Sell,
+    Sell(SellFault),
     /// R20.10 step 0b: a move that cannot be made (R20.23).
-    Move,
-    /// R8.22 step 1: more than 3 packs.
+    Move(MoveFault),
+    /// R8.22 step 1: more packs than the player's packs per round.
     PackCount,
     /// R8.22 step 1: a kind that is not one of the 15, or is banned.
     Kind,
-    /// R20.10 steps 2 and 3: an entry of `drops` the player's cards do
-    /// not give (R20.14).
+    /// R8.22 steps 2 and 3: an entry of `drops` the player's cards do not
+    /// give (R20.14).
     Drop,
     /// R8.22 step 2: a first unit ID with the wrong slot or a counter outside
     /// its range.
@@ -191,7 +202,7 @@ pub enum PlanFault {
     /// (R17.10).
     Level(LevelFault),
     /// R20.10 step 4b: a beacon that cannot be drawn (R20.25).
-    Beacon,
+    Beacon(BeaconFault),
     /// R8.22 step 5: the packs, techs, levels and the card cost more than
     /// the player's gold.
     Gold,
@@ -210,6 +221,46 @@ pub enum PlacementFault {
     OverlapsPack,
     /// The pack's box overlaps a wall's blocked rectangle (R8.2).
     OverlapsWall,
+}
+
+/// Why a sell cannot be made (R20.24; R8.22 step 0).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SellFault {
+    /// The entries before it used up the player's sells of the round.
+    NoneLeft,
+    /// The entry names no pack the player placed in an earlier round, or
+    /// one an entry before it sold.
+    NoSuchPack,
+}
+
+/// Why a pack of an earlier round cannot be moved (R20.23; R8.22 step 0).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum MoveFault {
+    /// The entries before it used up the player's moves of the round.
+    NoneLeft,
+    /// The entry names no pack the player placed in an earlier round, or
+    /// one the plan sells.
+    NoSuchPack,
+    /// An entry before it names the same pack.
+    MovedTwice,
+    /// The pack may not stand where it was moved to (R8.24).
+    Placement(PlacementFault),
+}
+
+/// Why a beacon cannot be drawn (R20.25; R8.22, the step between 4 and 5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum BeaconFault {
+    /// The plan holds more than one.
+    TooMany,
+    /// The player neither took Mobile Beacon this round nor holds Command
+    /// Beacon.
+    NoCard,
+    /// The circle's centre does not lie in the player's deploy zone.
+    OutsideDeployZone,
+    /// The bend or the end does not lie in the arena.
+    OutsideArena,
+    /// A leg of the path touches a wall's blocked rectangle (R8.2).
+    MeetsWall,
 }
 
 /// Why a tech cannot be bought (R8.22 step 4).
@@ -325,13 +376,15 @@ fn check_step_0(
 /// The later steps of the check read this player and nothing of the
 /// player in `state` ("its other steps read what they set"), so whoever
 /// asks what a purchase of this plan would cost ([`pack_price`] and the
-/// other prices of R20.16), how many packs or sells the plan may hold
-/// ([`packs_per_round`], [`sells_per_round`]) or where a pack may stand
+/// other prices of R20.16), how many packs, sells or moves the plan may
+/// hold ([`packs_per_round`], [`sells_per_round`], [`moves_per_round`]) or
+/// where a pack may stand
 /// ([`check_placement_for`], [`pack_boxes_of`]) asks it of this player.
 ///
 /// [`pack_price`]: crate::rules::pack_price
 /// [`packs_per_round`]: crate::rules::packs_per_round
 /// [`sells_per_round`]: crate::rules::sells_per_round
+/// [`moves_per_round`]: crate::rules::moves_per_round
 pub fn player_for_plan(
     state: &MatchState,
     slot: Slot,
@@ -342,16 +395,29 @@ pub fn player_for_plan(
     Ok(player)
 }
 
+/// R8.22: the player in `slot` as [`apply_plan`] would leave them, or why
+/// the plan is rejected: the card held, the packs sold gone, the packs
+/// moved, bought and dropped where the plan has them, the techs owned, the
+/// levels bought and the gold spent. The state is not changed.
+///
+/// Whoever shows a plan in the making (section 20.10, "The board as the
+/// draft leaves it") reads the player's packs, techs and cards here.
+pub fn player_after_plan(
+    state: &MatchState,
+    slot: Slot,
+    plan: &RoundPlan,
+) -> Result<PlayerState, PlanError> {
+    check_plan(state, slot, plan).map(|accepted| accepted.player)
+}
+
 /// R8.22: the checks in the rule's order: the card, the sells and the
 /// moves (step 0), the five numbered ones, and the levels between 4 and 5.
 ///
 /// Step 0 is checked first and "its other steps read what they set"
 /// (R20.10): from step 0 on every check reads `player`, a copy of the
-/// player's state that holds the card taken and the skip's gold, and
-/// nothing of the player in `state`. Until the packages that build the
-/// cards fill their files in, the copy differs from the state's player
-/// only by the card held and the skip's gold: no card changes a price, a
-/// limit or a pack yet.
+/// player's state that holds the card taken, the skip's gold and the packs
+/// as the sells and the moves leave them, and nothing of the player in
+/// `state`.
 fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<AcceptedPlan, PlanError> {
     let mut player = state.player(slot).ok_or(NO_PLAYER_IN_SLOT)?.clone();
     let StepZero {
@@ -365,9 +431,11 @@ fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Accept
     check_placements(state, &player, &plan.packs, &kinds, &dropped)?;
     let techs = check_techs(&player, &plan.techs)?;
     let levelled = check_levels(&player, &plan.levels)?;
-    deployment::check_beacon(state, &player, plan)?;
-    let gold_after = gold_after_buying(&player, &kinds, &techs, &plan.levels, card_cost)
-        .ok_or(PlanError::of_whole_plan(PlanFault::Gold))?;
+    let beacon = deployment::check_beacon(state, &player, plan)?;
+    let no_gold = PlanError::of_whole_plan(PlanFault::Gold);
+    let spent = gold_spent(&player, &kinds, &techs, &plan.levels, card_cost).ok_or(no_gold)?;
+    let cost = spent.total().ok_or(no_gold)?;
+    let gold_after = player.gold.checked_sub(cost).ok_or(no_gold)?;
 
     // R20.9: each level adds its price to what was paid for its pack.
     for &named in &plan.levels {
@@ -384,13 +452,15 @@ fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Accept
             placed.xp = levelled.xp;
         }
     }
-    // R20.9: a pack is placed with the price it was checked at.
+    // R20.9: a pack is placed with the price it was checked at, and by
+    // R20.18 at level 2 when Elite is held for its kind.
     let bought: Vec<PlacedPack> = plan
         .packs
         .iter()
         .zip(&kinds)
         .map(|(planned, &kind)| PlacedPack {
             paid: prices::pack_price(&player, kind),
+            level: bought_level(&player, kind),
             ..planned.placed(kind, state.round)
         })
         .collect();
@@ -404,8 +474,14 @@ fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Accept
     player.packs.extend(bought);
     player.packs.extend(dropped);
     player.techs.extend_from_slice(&techs);
+    if !techs.is_empty() {
+        prices::use_up_field_research(&mut player);
+    }
+    drops::count_bulk_order(&mut player, &plan.packs);
     player.next_unit_counter = next_unit_counter;
     player.gold = gold_after;
+    player.beacon = beacon;
+    player.spent.add(spent);
     Ok(AcceptedPlan {
         player,
         placed,
@@ -546,7 +622,7 @@ fn check_tech(
     bought: &[OwnedTech],
     planned: &PlannedTech,
 ) -> Result<OwnedTech, TechFault> {
-    let wanted = tech_for_kind(planned).ok_or(TechFault::NotForKind)?;
+    let wanted = tech_for_kind(player, planned).ok_or(TechFault::NotForKind)?;
     let owned = player
         .techs
         .iter()
@@ -560,28 +636,31 @@ fn check_tech(
 }
 
 /// The tech and kind a plan's entry names, when both numbers exist and the
-/// tech applies to the kind (section 12.3).
-fn tech_for_kind(planned: &PlannedTech) -> Option<OwnedTech> {
+/// tech applies to the kind for `player`: by section 12.3, or by a
+/// Cross-Training they hold (R20.18).
+fn tech_for_kind(player: &PlayerState, planned: &PlannedTech) -> Option<OwnedTech> {
     let kind = UnitKind::from_number(planned.kind)?;
     let tech = Tech::from_number(planned.tech)?;
-    tech.applies_to(kind).then_some(OwnedTech { kind, tech })
+    tech_applies_for(player, kind, tech).then_some(OwnedTech { kind, tech })
 }
 
-/// R8.22 step 5: the player's gold, the skip's 50 included, less the price
-/// of the plan's packs, techs and levels (R20.16) and the cost of the card
-/// taken, or `None` when they cost more than the player has.
-fn gold_after_buying(
+/// R8.22 step 5: what the plan costs the player: the price of its packs,
+/// techs and levels (R20.16) and the cost of the card taken, or `None` when
+/// one of the sums does not fit. Step 5 takes their total from the player's
+/// gold, and the statistics add them up (R18.12).
+fn gold_spent(
     player: &PlayerState,
     bought_kinds: &[UnitKind],
     bought_techs: &[OwnedTech],
     bought_levels: &[UnitId],
     card_cost: u32,
-) -> Option<u32> {
-    let cost = packs_cost(player, bought_kinds)?
-        .checked_add(prices::techs_price(player, bought_techs)?)?
-        .checked_add(levels_cost(player, bought_levels)?)?
-        .checked_add(card_cost)?;
-    player.gold.checked_sub(cost)
+) -> Option<GoldSpent> {
+    Some(GoldSpent {
+        units: packs_cost(player, bought_kinds)?,
+        techs: prices::techs_price(player, bought_techs)?,
+        levels: levels_cost(player, bought_levels)?,
+        cards: card_cost,
+    })
 }
 
 /// The summed price for `player` of one pack of each of `kinds` (section
@@ -640,8 +719,8 @@ fn rect_inside(inner: &Rect, outer: &Rect) -> bool {
 /// and `earlier`, the packs already in this round's plan.
 ///
 /// The plan's own check asks [`check_placement_for`], of the player as
-/// step 0 of R8.22 leaves them ([`player_for_plan`]); the two differ once
-/// a plan can sell or move a pack of an earlier round (R20.23, R20.24).
+/// step 0 of R8.22 leaves them ([`player_for_plan`]); the two differ when
+/// a plan sells or moves a pack of an earlier round (R20.23, R20.24).
 pub fn check_placement(
     state: &MatchState,
     slot: Slot,
@@ -668,6 +747,21 @@ pub fn check_placement_for(
     let others = pack_boxes_of(player, earlier);
     let placed = pack_box(kind, centre, rotated);
     placement_clear_of(state, player.slot, others, &placed)
+}
+
+/// [`check_placement`] against any boxes: whether the player in `slot` may
+/// place a pack of `kind` at `centre` with `others`, the boxes of their
+/// other packs. A pack that is moved is checked so (R20.23), because it must
+/// not be in its own way.
+pub fn check_placement_with(
+    state: &MatchState,
+    slot: Slot,
+    others: impl Iterator<Item = Rect>,
+    kind: UnitKind,
+    centre: Vec2,
+    rotated: bool,
+) -> Result<(), PlacementFault> {
+    placement_clear_of(state, slot, others, &pack_box(kind, centre, rotated))
 }
 
 /// R8.24 for the box `placed` of a pack of the player in `slot`, in the
@@ -1788,7 +1882,7 @@ mod tests {
             validate_plan(&state, Slot(0), &plan(&[], &[on_strikers])),
             rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
         );
-        // Tech 40, Chaff Bay, the last, is for Sentinels (A194) and for no
+        // Tech 40, Chaff Bay, is for Sentinels (A194) and for no
         // other kind.
         let sentinels = planned_pack(UnitKind::Sentinel, 0, 4, point(100, 100));
         let bay = planned_tech(UnitKind::Sentinel, Tech::ChaffBay);
@@ -1802,6 +1896,33 @@ mod tests {
             validate_plan(&state, Slot(0), &plan(&[], &[bay_on_strikers])),
             rejected(PlanFault::Tech(TechFault::NotForKind), Some(0))
         );
+        // Tech 44, Elusive, is for Scouts and tech 47, Regeneration, the
+        // last, for four kinds (A216); each has one level and is for no
+        // other kind.
+        for (tech, kinds) in [
+            (Tech::Elusive, &[UnitKind::Scout][..]),
+            (
+                Tech::Regeneration,
+                &[
+                    UnitKind::Bruiser,
+                    UnitKind::Sentinel,
+                    UnitKind::Dragoon,
+                    UnitKind::Seeder,
+                ],
+            ),
+        ] {
+            for kind in UnitKind::ALL {
+                let fault = validate_plan(&state, Slot(0), &plan(&[], &[planned_tech(kind, tech)]))
+                    .err()
+                    .map(|error| error.fault);
+                let not_for_kind = Some(PlanFault::Tech(TechFault::NotForKind));
+                assert_eq!(
+                    fault != not_for_kind,
+                    kinds.contains(&kind),
+                    "{tech:?} for {kind:?}"
+                );
+            }
+        }
         // Tech 33, Toxin, is for Rangers and tech 34, Incendiary Rounds, for
         // Skirmishers (A152); neither is for the other, and
         // each has one level.

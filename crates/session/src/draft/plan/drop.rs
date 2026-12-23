@@ -24,7 +24,7 @@
 
 use sim::data::wall_layout;
 use sim::field::blocked_rect;
-use sim::rules::pack_box;
+use sim::rules::{pack_box, pack_boxes_of, player_for_plan};
 use sim::{Direction, Fx, MatchState, Rect, RoundPlan, Slot, UnitKind, Vec2};
 
 use super::edits::deploy_zone;
@@ -50,8 +50,8 @@ pub(super) fn drops_rotated(camera_up: Direction) -> bool {
 /// player in `slot` buys it with `plan` as the draft stands: the free spot
 /// nearest the centre of the deploy zone, or `None` when the zone has no
 /// room for it. Free is valid by R8.24: inside the deploy zone, clear of
-/// the player's packs from earlier rounds and of this plan's packs, and
-/// clear of every wall's blocked rectangle.
+/// the player's packs from earlier rounds and of this plan's packs and
+/// drops, and clear of every wall's blocked rectangle.
 pub(super) fn drop_spot(
     state: &MatchState,
     slot: Slot,
@@ -61,16 +61,11 @@ pub(super) fn drop_spot(
 ) -> Option<Vec2> {
     let zone = deploy_zone(state, slot)?;
     let half_size = pack_box(kind, Vec2::ZERO, rotated).max;
-    let from_earlier_rounds = state
-        .player(slot)
-        .into_iter()
-        .flat_map(|player| &player.packs)
-        .map(|placed| pack_box(placed.kind, placed.centre, placed.rotated));
-    let from_this_plan = plan.packs.iter().filter_map(|planned| {
-        let kind = UnitKind::from_number(planned.kind)?;
-        Some(pack_box(kind, planned.centre, planned.rotated))
-    });
-    let packs: Vec<Rect> = from_earlier_rounds.chain(from_this_plan).collect();
+    // The packs of earlier rounds as step 0 of R8.22 leaves them: without
+    // those the plan sells, and where it moves them (R20.23, R20.24).
+    let player = player_for_plan(state, slot, plan).ok()?;
+    let drops = plan.drops.iter().filter_map(|drop| drop.pack.pack_box());
+    let packs: Vec<Rect> = pack_boxes_of(&player, &plan.packs).chain(drops).collect();
     let walls: Vec<Rect> = wall_layout(state.wall_layout)
         .into_iter()
         .flat_map(|row| row.walls)

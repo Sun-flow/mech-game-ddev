@@ -163,7 +163,6 @@ impl UnitKind {
     /// Whether the kind attacks in melee by its row: its projectile is "none"
     /// (section 8.1, domain rule 10). A unit's own answer, which Ranged
     /// Spawns changes for a Thrall, is [`crate::state::BattleState::projectile_of`].
-    #[cfg(test)]
     pub(crate) fn is_melee(self) -> bool {
         unit_stats(self).projectile.is_none()
     }

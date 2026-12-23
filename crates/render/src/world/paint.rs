@@ -4,11 +4,12 @@
 
 use super::arena::{self, ArenaPlan};
 use super::battle;
+use super::beacon;
 use super::canvas::{Canvas, ClipRect, DrawList, ScreenTransform, Vertex};
 use super::debug;
 use super::memory::Memory;
 use super::planning;
-use super::unit_look::UnitLooks;
+use super::unit_look::{UnitLooks, team_paint};
 use crate::frame::{FrameInput, Scene};
 
 /// The world of `input` on a surface of `surface` (width, height) physical
@@ -49,6 +50,13 @@ pub(super) fn paint(
             planning::paint(&mut canvas, looks, memory, weight, world, scene, &arena);
         }
         Scene::Battle(scene) => {
+            // Section 20.10: "on the lowest layer of the field".
+            for player in &scene.state.players {
+                if let Some(beacon) = &player.beacon {
+                    let owner = team_paint(&world.team_entries, player.slot, 1.0);
+                    beacon::paint_battle_band(&mut canvas, beacon, owner.fill.rgb(), &arena);
+                }
+            }
             debug::paint_under(&mut canvas, scene.state, &input.debug);
             arena::paint_lines(&mut canvas, &arena);
             arena::paint_walls(&mut canvas, &arena);

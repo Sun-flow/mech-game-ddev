@@ -1,5 +1,5 @@
 //! Army-wide cards (SPECS.md section 20.7): what the cards of this category need, accept and do
-//! when taken. Package 67 builds them in the battle (R20.19, R20.21); Drilled Crews (R20.18) is package 66's.
+//! when taken. They act in the battle: their stat changes when it is created (R20.19, `state/stats.rs`), their rules during it (R20.21, `attack/`). Drilled Crews (R20.18) is in `rules/experience.rs`.
 
 use super::{CardChoice, HeldCard, OfferedCard};
 use crate::rules::{MatchState, PlayerState};

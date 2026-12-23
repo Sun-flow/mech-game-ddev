@@ -10,8 +10,8 @@ use protocol::match_file::{
 use protocol::message::{AiLevel, MatchSettings};
 use protocol::plan::{encode_ban_list, encode_round_plan};
 use protocol::{MatchFile, MatchId, Nonce, StateDigest};
-use sim::data::layout;
-use sim::rules::{apply_plan, begin_round, new_match, put_out, round_result};
+use sim::data::{Card, layout};
+use sim::rules::{HeldCard, apply_plan, begin_round, new_match, put_out, round_result};
 use sim::state::create_battle;
 use sim::{
     BattleState, Fx, LayoutId, MatchState, PlannedPack, RoundPlan, Slot, TeamId, UnitId, UnitKind,
@@ -943,11 +943,10 @@ fn r16_3_a_replayed_free_for_all_round_lists_no_life_point_loss() {
     );
 }
 
-/// The life points of every player after round 1 of a match on
-/// `layout_id` is counted without being shown, as the re-run counts the
-/// rounds before the one it wants: slot 0 fielded a Sniper against nobody,
-/// and the round was verified.
-fn life_points_after_a_round_counted_unseen(layout_id: LayoutId) -> Vec<i32> {
+/// The stepper after round 1 of a match on `layout_id` is counted without
+/// being shown, as the re-run counts the rounds before the one it wants:
+/// slot 0 fielded a Sniper against nobody, and the round was verified.
+fn after_a_round_counted_unseen(layout_id: LayoutId) -> Stepper {
     let seats = layout(layout_id).seats.len() as u8;
     let file = file_on(
         layout_id,
@@ -958,28 +957,113 @@ fn life_points_after_a_round_counted_unseen(layout_id: LayoutId) -> Vec<i32> {
     let begun = stepper.begin_round(&file.rounds[0]).expect("round 1");
     stepper.count_round(&begun, &file.rounds[0]);
     assert!(slots_out(&stepper).is_empty());
-    // Nothing was run for a free-for-all: it has gained no points either.
-    assert!(points(&stepper).iter().all(|points| *points == 0));
-    life_points(&stepper)
+    stepper
 }
 
-/// R16.3: "In a free-for-all no player has LP, R8.16's LP losses and
-/// R8.30's rule on 0 LP do not apply": nothing of an earlier round shapes
-/// a later battle, and the re-run runs no earlier battle of one again. On
-/// a layout with life points the same round costs every other player the
-/// Sniper's 100 (R8.16).
+/// Section 16.9: "in every mode the verified attempt of each earlier round is
+/// run again first and counted". A free-for-all gives slot 0 the points of
+/// its Sniper, 100, and takes no life points (R16.3); on a layout with life
+/// points the same round costs every other player 100 (R8.16).
 #[test]
-fn r16_3_no_earlier_round_of_a_free_for_all_is_run_again_for_a_later_battle() {
-    assert_eq!(
-        life_points_after_a_round_counted_unseen(LayoutId::Ffa4),
-        [3_000, 3_000, 3_000, 3_000]
-    );
+fn section_16_9_an_earlier_round_is_counted_unseen_in_a_free_for_all_too() {
+    let stepper = after_a_round_counted_unseen(LayoutId::Ffa4);
+    assert_eq!(life_points(&stepper), [3_000; 4]);
+    assert_eq!(points(&stepper), [100, 0, 0, 0]);
+    let stepper = after_a_round_counted_unseen(LayoutId::Test8);
     let mut with_life_points = vec![2_900; 8];
     with_life_points[0] = 3_000;
-    assert_eq!(
-        life_points_after_a_round_counted_unseen(LayoutId::Test8),
-        with_life_points
+    assert_eq!(life_points(&stepper), with_life_points);
+}
+
+/// The players of `stepper` in `slots` hold `card` since round 1.
+fn give(stepper: &mut Stepper, card: Card, slots: &[usize]) {
+    for slot in slots {
+        stepper.state.players[*slot].cards.push(HeldCard {
+            card,
+            kind: None,
+            tech: None,
+            round: 1,
+            used: false,
+        });
+    }
+}
+
+fn gold(stepper: &Stepper) -> Vec<u32> {
+    stepper.state().players.iter().map(|p| p.gold).collect()
+}
+
+/// R20.11: Consolation Fund gives "50 when the battle on the holder's board
+/// ended with living units of exactly one team, and not theirs", in a round
+/// robin on the board the player fights on as themselves, and only after an
+/// attempt that counts. Section 16.9: an earlier round counted for a
+/// re-run gives it too.
+///
+/// Slots 0, 2, 4 and 6 field a Sniper and the others nothing. Slot 0 fights
+/// slot 1 and slot 2 slot 3; slot 4 fights a copy of slot 1, who has lost on
+/// their own board already and gets nothing more for the copy.
+#[test]
+fn r20_11_a_round_robins_loser_gets_the_consolation_of_their_own_board_once() {
+    let pairs = vec![
+        pair(1, 0, 1, false),
+        pair(2, 2, 3, false),
+        pair(3, 4, 1, true),
+    ];
+    let mut round = robin_round(0..5, pairs, Vec::new());
+    for plan in &mut round.plans {
+        let sniper = plan.slot % 2 == 0;
+        *plan = revealed(plan.slot, 1, &plan_of(LayoutId::Rr8, plan.slot, sniper));
+    }
+    let file = file_on(LayoutId::Rr8, Vec::new(), vec![round]);
+    let started = || {
+        let mut stepper = Stepper::start(&file, None).expect("a round robin");
+        let begun = stepper.begin_round(&file.rounds[0]).expect("round 1");
+        give(&mut stepper, Card::ConsolationFund, &[0, 1, 2, 3, 4]);
+        (stepper, begun)
+    };
+    // Slots 1 and 3 lost: 50 each.
+    let (mut stepper, begun) = started();
+    let mut expected = gold(&stepper);
+    expected[1] += 50;
+    expected[3] += 50;
+    let held = &file.rounds[0].attempts[0];
+    let mut boards = stepper.boards(&begun, held).expect("three boards");
+    for board in &mut boards {
+        board.run.run_to_end();
+    }
+    let ended: Vec<_> = boards
+        .iter()
+        .map(|board| (board.pair, board.run.battle()))
+        .collect();
+    let before = gold(&stepper);
+    stepper.count_boards(AttemptStatus::NotVerified, &ended);
+    assert_eq!(gold(&stepper), before);
+    stepper.count_boards(AttemptStatus::Verified, &ended);
+    assert_eq!(gold(&stepper), expected);
+
+    let (mut unseen, begun) = started();
+    unseen.count_round(&begun, &file.rounds[0]);
+    assert_eq!(gold(&unseen), expected);
+    assert_eq!(unseen.state(), stepper.state());
+}
+
+/// R20.11: Consolation Fund "gives nothing after a draw, a timeout and in a
+/// free-for-all"; Salvage Rights gives in every mode, here nothing, because
+/// slot 0's Sniper destroyed nothing.
+#[test]
+fn r20_11_a_free_for_all_gives_no_consolation() {
+    let file = file_on(
+        LayoutId::Ffa4,
+        Vec::new(),
+        vec![sniper_round(LayoutId::Ffa4, 0..4)],
     );
+    let mut stepper = Stepper::start(&file, None).expect("a free-for-all");
+    let begun = stepper.begin_round(&file.rounds[0]).expect("round 1");
+    give(&mut stepper, Card::ConsolationFund, &[0, 1, 2, 3]);
+    give(&mut stepper, Card::SalvageRights, &[0, 1, 2, 3]);
+    let before = gold(&stepper);
+    stepper.count_round(&begun, &file.rounds[0]);
+    assert_eq!(points(&stepper), [100, 0, 0, 0]);
+    assert_eq!(gold(&stepper), before);
 }
 
 // ---------------------------------------------------------------------------
@@ -1143,9 +1227,6 @@ fn r16_6_a_board_is_created_from_the_pair_and_the_players_out_handed_in() {
     // The player who is out has no units on the board; the other does.
     assert!(run.battle().units.iter().all(|unit| unit.owner != Slot(5)));
     assert!(!run.battle().units.is_empty());
-    // No earlier round is counted for a board (section 16.9).
-    stepper.count_round(&begun, &file.rounds[0]);
-    assert_eq!(life_points(&stepper), [3_000; 8]);
 }
 
 // ---------------------------------------------------------------------------

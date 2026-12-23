@@ -31,6 +31,8 @@
 
 mod boards;
 mod chat;
+pub(crate) mod coach;
+mod held;
 mod standings;
 mod timer_alert;
 
@@ -46,9 +48,14 @@ pub(crate) use chat::ChatState;
 #[cfg(test)]
 use chat::chat_players;
 pub(crate) use chat::closed_chat_top;
-pub(crate) use chat::set_closed_chat_left;
+pub(crate) use chat::set_chat_corner;
 pub(crate) use chat::show_chat;
 pub(crate) use chat::show_docked_chat;
+pub(crate) use held::Style as HeldStyle;
+pub(crate) use held::TILE_HEIGHT as HELD_TILE_HEIGHT;
+pub(crate) use held::cost_of;
+pub(crate) use held::variant_tile;
+pub(crate) use held::{held_icon_of, held_icon_width};
 pub use standings::copy_of;
 pub use standings::is_larger;
 pub use standings::standings;
@@ -64,7 +71,7 @@ use render::look::{Rgb, Triangle};
 use render::team::{Pattern, TeamRow};
 use session::view::{Banner, MatchView, Place, View};
 use settings::{KeyChord, TeamPatterns};
-use sim::{Fx, Slot, UnitKind};
+use sim::{Fx, HeldCard, Slot, UnitKind};
 
 use super::context::{ScreenContext, text};
 use super::focus;
@@ -104,6 +111,27 @@ texts! {
     /// Section 16.8: after every player's points in a free-for-all's top
     /// bar, the points that win (R16.3).
     pub const OF_POINTS: TextEntry = entry("base.of_points", "of N");
+
+    /// Section 20.10: the heading of the list of a player's cards, and of
+    /// their column in the standings list.
+    pub(crate) const REINFORCEMENTS: TextEntry = entry("base.reinforcements", "Reinforcements");
+    /// Section 20.10: the name of the control that opens a player's cards,
+    /// N of them.
+    pub(crate) const HELD_LIST: TextEntry = entry("base.held.list", "Reinforcements of NAME: N");
+    /// Section 20.10: before a player's newest cards, how many more they
+    /// hold.
+    pub(crate) const HELD_COUNT: TextEntry = entry("base.held.count", "+N");
+    /// Section 20.10: a tile of a held card, for a screen reader.
+    pub(crate) const HELD_TILE: TextEntry = entry("base.held.tile", "NAME, round N");
+    /// Section 20.10: on the info box's tile of a variant.
+    pub(crate) const HELD_CARD: TextEntry = entry("base.held.card", "Card");
+    /// Section 20.10, "Statistics": the gold skips and cards gave a player.
+    pub(crate) const FROM_REINFORCEMENTS: TextEntry =
+        entry("base.from_reinforcements", "From reinforcements: +N");
+    /// Section 20.10: in the list, the round a card was taken in.
+    pub(crate) const HELD_ROUND: TextEntry = entry("base.held.round", "round N");
+    /// Section 20.10: on a held card, the round it was taken in.
+    pub(crate) const HELD_TAKEN: TextEntry = entry("base.held.taken", "Taken in round N");
 
     /// Section 16.8: the heading of the standings list, which folds it.
     pub const STANDINGS: TextEntry = entry("base.standings", "Standings");
@@ -169,6 +197,140 @@ texts! {
     /// and over or beside the time left.
     pub(crate) const TIMER_ALERT_WORDS: TextEntry =
         entry("base.timer_alert", "Time is running out");
+
+    /// Section 10.17: the coach panel's first line, with the step's number
+    /// and how many steps there are.
+    pub(crate) const COACH_STEP_OF: TextEntry =
+        entry("base.coach.step_of", "Tutorial · step K of N");
+
+    /// Section 10.17, "The steps": the fourteen texts, in order. `N` in the
+    /// third is how many packs a round allows.
+    pub(crate) const COACH_STEPS: [TextEntry; 14] = [
+        entry(
+            "base.coach.step.1",
+            "Two armies fight on their own. You choose what to field and where it stands. The first to run out of life points loses.",
+        ),
+        entry("base.coach.step.2", "Try the camera."),
+        entry(
+            "base.coach.step.3",
+            "Buy N packs of Chaff. You can deploy N packs each round, and a deployment you do not use is lost, so aim to use them all.",
+        ),
+        entry("base.coach.step.4", "Handle your packs."),
+        entry("base.coach.step.5", "Handle several, and turn them."),
+        entry(
+            "base.coach.step.6",
+            "Select a pack. The box shows its stats; point at one to see what it means. The dashed circle is its range.",
+        ),
+        entry(
+            "base.coach.step.7",
+            "Lock in when you are ready. The battle starts when both sides have.",
+        ),
+        entry(
+            "base.coach.step.8",
+            "The battle runs by itself. The buttons at the lower right set its speed.",
+        ),
+        entry(
+            "base.coach.step.9",
+            "The loser pays life points for the enemy units left standing, by their value. Units you bought stay for the whole match.",
+        ),
+        entry(
+            "base.coach.step.10",
+            "You can now see what the enemy fielded. Click one of their packs to inspect it. The book in the corner explains every unit.",
+        ),
+        entry(
+            "base.coach.step.11",
+            "Select one of your packs. The arrow points at the enemy it will head for when the battle starts.",
+        ),
+        entry(
+            "base.coach.step.12",
+            "Techs improve every unit of one kind. Select one of your packs and buy a tech from its box.",
+        ),
+        entry(
+            "base.coach.step.13",
+            "Units earn experience from kills. When a pack shows a green arrow, it can level up: its HP, damage and armour rise by the kind's own again.",
+        ),
+        entry(
+            "base.coach.step.14",
+            "That is everything. Play the match out, or leave when you like.",
+        ),
+    ];
+
+    /// Section 10.17, "Checklists": the rows of step 2. `KEY` is the keys
+    /// bound to the row's actions.
+    pub(crate) const COACH_ROWS_CAMERA: [TextEntry; 5] = [
+        entry("base.coach.row.pan_keys", "Move: KEY"),
+        entry("base.coach.row.pan_drag", "Move: drag with the right button"),
+        entry("base.coach.row.zoom", "Zoom: mouse wheel"),
+        entry("base.coach.row.turn_camera", "Turn: KEY"),
+        entry("base.coach.row.whole_field", "Whole field: KEY"),
+    ];
+
+    /// Section 10.17, "Checklists": the rows of step 4.
+    pub(crate) const COACH_ROWS_PACKS: [TextEntry; 6] = [
+        entry("base.coach.row.select", "Click a pack: select it"),
+        entry("base.coach.row.deselect", "Right click: deselect"),
+        entry("base.coach.row.grab", "Click a selected pack: grab it"),
+        entry("base.coach.row.place", "Click again: place it"),
+        entry(
+            "base.coach.row.put_back",
+            "Right click while grabbing: put it back",
+        ),
+        entry(
+            "base.coach.row.drag_drop",
+            "Hold and drag a pack: drop it elsewhere",
+        ),
+    ];
+
+    /// Section 10.17, "Checklists": the rows of step 5. `KEY` is the key
+    /// bound to `build.rotate`.
+    pub(crate) const COACH_ROWS_SEVERAL: [TextEntry; 2] = [
+        entry(
+            "base.coach.row.turn_pack",
+            "While grabbing or dragging a pack, press KEY or middle click: turn it",
+        ),
+        entry(
+            "base.coach.row.box_grab",
+            "Drag a box around packs: grab them all",
+        ),
+    ];
+
+    /// Section 10.17: the row of turning packs while `build.rotate` has no
+    /// key.
+    pub(crate) const COACH_ROW_TURN_NO_KEY: TextEntry = entry(
+        "base.coach.row.turn_pack.no_key",
+        "While grabbing or dragging a pack, middle click: turn it",
+    );
+
+    /// Section 10.17: what follows the text of a row that does not hold
+    /// its step.
+    pub(crate) const COACH_OPTIONAL: TextEntry = entry("base.coach.row.optional", "(optional)");
+
+    /// Section 10.17: where a row's keys would be, while its actions have
+    /// none.
+    pub(crate) const COACH_UNBOUND: TextEntry = entry("base.coach.row.unbound", "unbound");
+
+    /// Section 10.17: two keys of one row, as "Q and E".
+    pub(crate) const COACH_KEYS_TWO: TextEntry = entry("base.coach.row.keys_two", "KEY and OTHER");
+
+    /// Section 10.17: the coach's first button.
+    pub(crate) const COACH_SKIP: TextEntry = entry("base.coach.skip", "Skip step");
+
+    /// Section 10.17: the first button on a step that only it ends.
+    pub(crate) const COACH_NEXT: TextEntry = entry("base.coach.next", "Next");
+
+    /// Section 10.17: the coach's second button.
+    pub(crate) const COACH_LEAVE: TextEntry = entry("base.coach.leave", "Leave tutorial");
+
+    /// Section 10.17: the question of "Leave tutorial".
+    pub(crate) const COACH_LEAVE_QUESTION: TextEntry =
+        entry("base.coach.leave.question", "Leave the tutorial?");
+
+    /// Section 10.17: the question's button that leaves.
+    pub(crate) const COACH_LEAVE_CONFIRM: TextEntry = entry("base.coach.leave.confirm", "Leave");
+
+    /// Section 10.17: the question's button that stays.
+    pub(crate) const COACH_LEAVE_STAY: TextEntry =
+        entry("base.coach.leave.stay", "Keep playing");
 
     /// Section 10.10: a confirmation's second button.
     pub(crate) const CANCEL: TextEntry = entry("base.cancel", "Cancel");
@@ -871,17 +1033,90 @@ pub(crate) fn hud_order<'v>(view: &'v MatchView<'v>) -> Vec<&'v session::view::P
     players
 }
 
+/// How the top bar shows the players' reinforcement cards (section 20.10,
+/// "Held cards"; P71.14).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum HeldShown {
+    /// A duel's: a row of tiles for each player.
+    Rows,
+    /// The Reinforcements icon for each player.
+    Icons,
+    /// Nothing: a larger match without the room, whose standings list has
+    /// them.
+    Nothing,
+}
+
+/// How the cards show in a bar `width` wide whose own items need `left`,
+/// and whether that leaves those items the room: a duel shows rows where it
+/// can and the icons where it cannot; a larger match icons where it can.
+fn held_shown(
+    ui: &Ui,
+    view: &MatchView<'_>,
+    own: Option<&[HeldCard]>,
+    width: f32,
+    left: f32,
+) -> (HeldShown, bool) {
+    let players = hud_order(view);
+    let shown = if view.is_round_robin() {
+        1
+    } else {
+        players.len()
+    };
+    let players = &players[..shown.min(players.len())];
+    let names: Vec<(String, String)> = players
+        .iter()
+        .map(|player| {
+            let standing = thousands(view.standing(player.slot));
+            let words = if view.scores_points() {
+                standing
+            } else {
+                fill(&LIFE_POINTS, &[(NUMBER, &standing)])
+            };
+            (display_name(player.name, player.slot), words)
+        })
+        .collect();
+    let cards = || {
+        players
+            .iter()
+            .map(|player| held::cards_of(view, player.slot, own))
+    };
+    let gap = ITEM_SPACING_POINTS;
+    let rows: f32 = cards()
+        .filter(|cards| !cards.is_empty())
+        .map(|cards| held::row_width(cards) + gap)
+        .sum();
+    let icons: f32 = cards()
+        .filter(|cards| !cards.is_empty())
+        .map(|_| held::ICON_WIDTH + gap)
+        .sum();
+    let free = width - left - held::strip_width(ui, &names);
+    if is_larger(view) {
+        if icons <= free {
+            (HeldShown::Icons, free >= 0.0)
+        } else {
+            (HeldShown::Nothing, false)
+        }
+    } else if rows <= free {
+        (HeldShown::Rows, free >= 0.0)
+    } else {
+        (HeldShown::Icons, false)
+    }
+}
+
 /// Adds the LP strip: for each player, local first, the swatch, the name
 /// and the life points ("Kestrel 2,602 LP"), laid out in the direction of
 /// `ui`'s layout. Section 16.8: in a round robin the local player's LP
 /// only; in a free-for-all every player's points, local first and the
-/// others in slot order, then "of 3,000".
-pub fn lp_strip(
+/// others in slot order, then "of 3,000". After each player's LP come their
+/// reinforcement cards, as `held` says (section 20.10).
+fn lp_strip(
     ui: &mut Ui,
     looks: &Looks,
     view: &MatchView<'_>,
     weight: TeamPatterns,
+    held: (HeldShown, Option<&[HeldCard]>),
 ) -> Response {
+    let (held_shown, own_cards) = held;
     let mut players = hud_order(view);
     if view.is_round_robin() {
         players.truncate(1);
@@ -903,38 +1138,66 @@ pub fn lp_strip(
     let small_of_points = |ui: &mut Ui| {
         ui.label(small_muted(of_points.as_str()));
     };
-    ui.scope(|ui| {
-        if points && ui.layout().prefer_right_to_left() {
-            small_of_points(ui);
-            ui.add_space(ITEM_SPACING_POINTS);
-        }
-        for player in order {
-            let standing = thousands(view.standing(player.slot));
-            let lp_text = if points {
-                standing
-            } else {
-                fill(&LIFE_POINTS, &[(NUMBER, &standing)])
-            };
-            let name = display_name(player.name, player.slot);
-            ui.scope(|ui| {
-                ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
-                if ui.layout().prefer_right_to_left() {
-                    ui.label(lp_text);
-                    ui.label(name);
-                    team_swatch(ui, looks, player.colour, weight);
+    let strip = ui
+        .scope(|ui| {
+            if points && ui.layout().prefer_right_to_left() {
+                small_of_points(ui);
+                ui.add_space(ITEM_SPACING_POINTS);
+            }
+            for player in order {
+                let standing = thousands(view.standing(player.slot));
+                let lp_text = if points {
+                    standing
                 } else {
-                    team_swatch(ui, looks, player.colour, weight);
-                    ui.label(name);
-                    ui.label(lp_text);
-                }
-            });
-            ui.add_space(ITEM_SPACING_POINTS * 3.0);
-        }
-        if points && !ui.layout().prefer_right_to_left() {
-            small_of_points(ui);
-        }
-    })
-    .response
+                    fill(&LIFE_POINTS, &[(NUMBER, &standing)])
+                };
+                let name = display_name(player.name, player.slot);
+                let style = HeldStyle { looks, weight };
+                let cards = held::cards_of(view, player.slot, own_cards);
+                let salt = Id::unique("top_bar_held").with(player.slot.0);
+                let add_cards = |ui: &mut Ui| {
+                    let holder = held::Holder {
+                        name: &name,
+                        entry: player.colour,
+                        cards,
+                    };
+                    match held_shown {
+                        HeldShown::Rows => held::held_row(ui, style, holder, salt),
+                        HeldShown::Icons => held::held_icon(ui, style, holder),
+                        HeldShown::Nothing => {}
+                    }
+                };
+                ui.scope(|ui| {
+                    ui.spacing_mut().item_spacing.x = ITEM_SPACING_POINTS;
+                    if ui.layout().prefer_right_to_left() {
+                        add_cards(ui);
+                        ui.label(lp_text);
+                        ui.label(name.as_str());
+                        team_swatch(ui, looks, player.colour, weight);
+                    } else {
+                        team_swatch(ui, looks, player.colour, weight);
+                        ui.label(name.as_str());
+                        ui.label(lp_text);
+                        add_cards(ui);
+                    }
+                });
+                ui.add_space(ITEM_SPACING_POINTS * 3.0);
+            }
+            if points && !ui.layout().prefer_right_to_left() {
+                small_of_points(ui);
+            }
+        })
+        .response;
+    // Section 10.17: the tutorial's first step points here.
+    coach::mark(ui, coach::Target::LifePoints, strip.rect);
+    strip
+}
+
+/// Section 20.10, "Statistics": "From reinforcements: +N", left out at 0 and
+/// in a match without reinforcement cards (P71.15).
+pub(crate) fn from_reinforcements(with_cards: bool, gold: u32) -> Option<String> {
+    let shown = with_cards && gold > 0;
+    shown.then(|| fill(&FROM_REINFORCEMENTS, &[(NUMBER, &thousands(gold.into()))]))
 }
 
 /// Paints the warning sign that goes with an alert (R11.4): a triangle
@@ -1017,17 +1280,41 @@ pub(crate) fn match_top_bar(
     context: &mut ScreenContext<'_, '_>,
     left: impl FnOnce(&mut Ui),
 ) -> Response {
-    match_top_bar_with(context, false, left).0
+    let extras = TopBar {
+        units_icon: false,
+        own_cards: None,
+        left_width: LEFT_POINTS,
+    };
+    match_top_bar_with(context, extras, |ui, _| left(ui)).0
 }
 
-/// The same top bar, with the Units icon at its right end when
-/// `units_icon` (section 10.5, the Build screen; section 10.15). Returns
-/// the bar and whether the icon was pressed.
+/// The room the Battle and Round result screens' own items take in the top
+/// bar, in points: the round and the battle clock.
+const LEFT_POINTS: f32 = 280.0;
+
+/// What a screen adds to the match top bar.
+#[derive(Clone, Copy)]
+pub(crate) struct TopBar<'a> {
+    /// Whether the Units icon stands at the bar's right end (section 10.5,
+    /// the Build screen; section 10.15).
+    pub(crate) units_icon: bool,
+    /// The cards of the local player, where the match state's are not what
+    /// the screen shows (section 20.10, P71.14).
+    pub(crate) own_cards: Option<&'a [HeldCard]>,
+    /// The width the screen's own items need at the left.
+    pub(crate) left_width: f32,
+}
+
+/// The same top bar with what `extras` adds. `left` is told whether the
+/// screen's items have the room they need, beside the players and their
+/// cards. Returns the bar and whether the Units icon was pressed.
 pub(crate) fn match_top_bar_with(
     context: &mut ScreenContext<'_, '_>,
-    units_icon: bool,
-    left: impl FnOnce(&mut Ui),
+    extras: TopBar<'_>,
+    left: impl FnOnce(&mut Ui, bool),
 ) -> (Response, bool) {
+    let units_icon = extras.units_icon;
+    let mut roomy = true;
     let mut icon_pressed = false;
     let view = context.input.view;
     let looks = context.looks;
@@ -1054,7 +1341,17 @@ pub(crate) fn match_top_bar_with(
                                 icon_pressed = units_icon_button(ui, false).clicked();
                                 ui.add_space(ITEM_SPACING_POINTS);
                             }
-                            lp_strip(ui, &looks, in_match, weight);
+                            let width = ui.available_width();
+                            let (shown, room) = held_shown(
+                                ui,
+                                in_match,
+                                extras.own_cards,
+                                width,
+                                extras.left_width,
+                            );
+                            roomy = room;
+                            let held = (shown, extras.own_cards);
+                            lp_strip(ui, &looks, in_match, weight, held);
                         },
                     )
                     .response;
@@ -1084,7 +1381,7 @@ pub(crate) fn match_top_bar_with(
                         .layout(Layout::left_to_right(Align::Center)),
                     |ui| {
                         ui.set_clip_rect(left_rect);
-                        left(ui);
+                        left(ui, roomy);
                     },
                 )
                 .response

@@ -28,7 +28,8 @@ pub fn half_turned(width: Fx, height: Fx, point: Vec2) -> Vec2 {
 /// round's walls, from that pair's two players only, or from the player and
 /// the copy." The copy has "the copied player's slot and team" and is "that
 /// player's army as it stands for this round's battle: every pack they have
-/// placed, this round's included, and their techs" (R16.5).
+/// placed, this round's included, their techs and the cards they hold"
+/// (R16.5).
 ///
 /// "The player in board seat 1 has their army turned a half turn about the
 /// arena's centre: every unit that R8.23 places at (x, y) in that player's
@@ -101,6 +102,17 @@ pub fn create_board(
             unit.pos = half_turned(width, height, unit.pos);
             unit.start_pos = unit.pos;
             unit.anchor = unit.pos;
+            // R20.25: the path is turned with its beacon.
+            unit.route_offset = Vec2::ZERO - unit.route_offset;
+        }
+    }
+    for player in &mut battle.players {
+        if player.slot == pair.seat1
+            && let Some(beacon) = &mut player.beacon
+        {
+            for point in [&mut beacon.centre, &mut beacon.bend, &mut beacon.end] {
+                *point = half_turned(width, height, *point);
+            }
         }
     }
     // R8.14: "every team's distance field is built", from where the units

@@ -197,6 +197,7 @@ const INTERFACE: &[Key<Settings>] = keys! {
     "damage_numbers" => interface.damage_numbers;
     "pack_names" => interface.pack_names, "# the Build screen writes each pack's name above it";
     "timer_alert" => interface.timer_alert, "# the large countdown for a timer's last 15 seconds";
+    "tutorial_seen" => interface.tutorial_seen, "# the main menu no longer offers the tutorial";
 };
 
 const NETWORK: &[Key<Settings>] = keys! {
@@ -444,10 +445,27 @@ fn read_slot_pair(value: &Value) -> Option<[Option<KeyChord>; 2]> {
 
 fn read_bindings(table: &Table, bindings: &mut Bindings) {
     for (name, value) in table {
+        // Section 12.10: `build.refund` was called `build.sell` until
+        // package 71, and a file with the old name is read as naming it.
+        let name = match name.as_str() {
+            "build.sell" if !table.contains_key("build.refund") => "build.refund",
+            name => name,
+        };
         let (Some(action), Some(pair)) = (Action::from_name(name), read_slot_pair(value)) else {
             continue;
         };
         bindings.slots[action as usize] = pair;
+    }
+    // `build.sell_pack` is newer than files players have: its default gives
+    // way to a key such a file gives another action (section 12.10).
+    let sell = Action::BuildSellPack;
+    if !table.contains_key(sell.name())
+        && let Some(chord) = bindings.of(sell)[0].clone()
+        && bindings
+            .find_conflict(sell, &chord, false, |_| true)
+            .is_some()
+    {
+        bindings.slots[sell as usize][0] = None;
     }
     empty_unusable_slots(bindings);
 }

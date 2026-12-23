@@ -7,6 +7,8 @@
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_tutorial;
 
 use egui::{
     Align, Area, Event, Frame, Id, Key, Layout, Order, Rect, RichText, ScrollArea, Ui, UiBuilder,
@@ -34,6 +36,9 @@ use crate::frame::AppRequest;
 pub struct State {
     /// The Display name field's text.
     name: String,
+    /// "Not now" took the tutorial's offer away: focus goes to Host match
+    /// once the line is gone (section 10.2).
+    focus_host: bool,
     /// The display name of the settings as the field last took it, so a
     /// change made elsewhere (the Settings screen) reaches the field.
     name_from_settings: Option<String>,
@@ -245,6 +250,12 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
     let mut open_crash_feedback = false;
     let mut open_sandbox = false;
     let mut open_replays = false;
+    let mut start_tutorial = false;
+    let offer = !input.settings.interface.tutorial_seen;
+    let start_on_offer = offer && context.opened && focus::focused(context.egui).is_none();
+    if start_on_offer {
+        focus::start_on_nothing(context.egui);
+    }
     let whole = context.ui.max_rect().shrink(PANEL_MARGIN_POINTS);
     let width = COLUMN_POINTS.min(whole.width());
     let mut column = whole;
@@ -276,6 +287,28 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                             open_crash_feedback = true;
                         }
                     }
+                    // Section 10.2 (UI26): the tutorial is offered until
+                    // it has been finished, left or declined, and the
+                    // menu's focus starts on "Play the tutorial".
+                    if offer {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(text(&TUTORIAL_OFFER));
+                            let play = ui.button(text(&TUTORIAL_PLAY));
+                            focus::scroll_into_view(&play);
+                            if start_on_offer {
+                                play.request_focus();
+                            }
+                            if play.clicked() {
+                                start_tutorial = true;
+                            }
+                            let not_now = ui.button(text(&TUTORIAL_NOT_NOW));
+                            focus::scroll_into_view(&not_now);
+                            if not_now.clicked() {
+                                requests.push(AppRequest::TutorialSeen);
+                                state.focus_host = true;
+                            }
+                        });
+                    }
                     ui.add_space(ITEM_SPACING_POINTS);
                     // A button of the column: as wide as the column, and
                     // brought into view when it takes focus.
@@ -293,8 +326,12 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                         });
                     };
                     let hosting = online.hosting;
-                    if button(ui, hosting != HostingState::Starting, text(&HOST)).clicked() {
+                    let host_button = button(ui, hosting != HostingState::Starting, text(&HOST));
+                    if host_button.clicked() {
                         host(&mut commands);
+                    }
+                    if !offer && std::mem::take(&mut state.focus_host) {
+                        host_button.request_focus();
                     }
                     if hosting == HostingState::Failed {
                         alert_line(ui, text(&HOST_FAILED));
@@ -313,6 +350,9 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                         commands.push(Command::PlayAgainstAi {
                             name: state.name.clone(),
                         });
+                    }
+                    if button(ui, true, text(&TUTORIAL)).clicked() {
+                        start_tutorial = true;
                     }
                     open_replays = button(ui, true, text(&REPLAYS)).clicked();
                     open_settings = button(ui, true, text(&SETTINGS)).clicked();
@@ -345,6 +385,12 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                         Rect::from_min_size(whole.min, egui::vec2(width, ui.min_rect().height()));
                 });
         });
+    if start_tutorial {
+        // Section 10.17: `game` starts the tutorial's match.
+        requests.push(AppRequest::StartTutorial {
+            name: state.name.clone(),
+        });
+    }
     context.out.commands.extend(commands);
     context.out.requests.extend(requests);
     if let Some(opener) = open_join {
@@ -672,6 +718,20 @@ texts! {
     pub(crate) const JOIN: TextEntry = entry("main_menu.join", "Join match");
     /// Play against the AI.
     pub(crate) const PLAY_AI: TextEntry = entry("main_menu.play_ai", "Play against the AI");
+    /// Tutorial (section 10.17).
+    pub(crate) const TUTORIAL: TextEntry = entry("main_menu.tutorial", "Tutorial");
+    /// Section 10.2 (UI26): the line that offers the tutorial until it has
+    /// been finished, left or declined.
+    pub(crate) const TUTORIAL_OFFER: TextEntry = entry(
+        "main_menu.tutorial.offer",
+        "New here? The tutorial takes about five minutes.",
+    );
+    /// The offer's first button.
+    pub(crate) const TUTORIAL_PLAY: TextEntry =
+        entry("main_menu.tutorial.play", "Play the tutorial");
+    /// The offer's second button.
+    pub(crate) const TUTORIAL_NOT_NOW: TextEntry =
+        entry("main_menu.tutorial.not_now", "Not now");
     /// Replays (section 10.16).
     pub(crate) const REPLAYS: TextEntry = entry("main_menu.replays", "Replays");
     /// Settings.

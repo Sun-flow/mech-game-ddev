@@ -1,7 +1,7 @@
 //! The launch of a Seeder and its canisters (SPECS.md rules R17.17 and
 //! R17.18).
 
-use crate::data::{Tech, rule_constants};
+use crate::data::{Card, Tech, rule_constants};
 use crate::field::has_line_of_sight;
 use crate::num::{Fx, Vec2, closer_than, len};
 use crate::state::{BattleEvent, BattleState, Ground, TickFrame, UniformGrid, Unit};
@@ -87,6 +87,8 @@ fn create_canister(state: &mut BattleState, frame: &mut TickFrame, index: usize,
         ticks_left: ground_ticks(level),
         burns: state.unit_has_tech(seeder, Tech::IncendiaryCanisters),
         freezes: state.unit_has_tech(seeder, Tech::CryoCanisters),
+        toxic: state.holds_card(seeder.owner, Card::ToxicCanisters),
+        slows: true,
     };
     frame.events.push(BattleEvent::Attacked {
         attacker: seeder.id,
@@ -460,6 +462,8 @@ mod tests {
                 ticks_left: 60,
                 burns: false,
                 freezes: false,
+                toxic: false,
+                slows: true,
             }]
         );
         assert!(!state.grounds[0].lies());
@@ -566,6 +570,8 @@ mod tests {
             ticks_left,
             burns: false,
             freezes: false,
+            toxic: false,
+            slows: true,
         }
     }
 

@@ -8,20 +8,25 @@
 //! comes from the data tables of section 12 and from the texts below, never
 //! from the match: the stats are each kind's before techs (Q234). The
 //! one-line summary of each kind is also the shop's (section 10.5).
+//!
+//! Its second page, Cards (section 20.10, P71.17), is in `cards.rs`.
 
+mod cards;
 #[cfg(test)]
 mod tests;
 
 use egui::{
-    Align, Align2, Area, Color32, EventFilter, Id, Key, Layout, Margin, Modifiers, Order, Rect,
-    Response, RichText, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
+    Align, Align2, Area, Color32, EventFilter, Id, Key, Layout, Margin, Modifiers, Order, Painter,
+    Rect, Response, RichText, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
     UiBuilder, UiKind, Vec2, WidgetInfo,
 };
 use session::view::Place;
-use sim::data::{pack, techs_for, unit_stats};
+use sim::data::{CardCategory, pack, techs_for, unit_stats};
 use sim::{Fx, UnitKind};
 
+use crate::base::card_texts::category_name;
 use crate::base::context::{ScreenContext, text};
+use crate::base::controls::choice_button;
 use crate::base::focus::{self, Group, GroupAxis};
 use crate::base::pieces::{
     ICON_BUTTON_POINTS, NAME, NUMBER, OFFERED_KINDS, divider, fill, kind_icon, kind_name, number,
@@ -35,23 +40,52 @@ use crate::base::theme::{
 use crate::screens::build::{stat_meanings, stats, tech_effect, tech_name, unit_count};
 
 /// What the guide keeps from one frame to the next, and from one opening to
-/// the next until the game closes: the chosen kind, and how far its
-/// details are scrolled.
+/// the next until the game closes: the page shown, the chosen kind
+/// and the chosen category of cards, and how far the right column is
+/// scrolled.
 #[derive(Debug, Default)]
 pub(crate) struct State {
+    /// The buttons "Units" and "Cards"; the current one's page is shown.
+    pages: Group,
+    /// The list of categories of the page Cards; its current item is the
+    /// chosen one.
+    categories: Group,
     /// The list of kinds; its current item is the chosen kind, Chaff at
     /// first (Q232).
     list: Group,
-    /// The kind whose details were shown last, to scroll a newly chosen
-    /// kind back to its top.
-    shown: Option<UnitKind>,
-    /// How far the details are scrolled, in points, as last drawn.
+    /// What the right column showed last, to scroll something newly chosen
+    /// back to its top.
+    shown: Option<Subject>,
+    /// How far the right column is scrolled, in points, as last drawn.
     offset: f32,
-    /// The most they can be scrolled, as last drawn.
+    /// The most it can be scrolled, as last drawn.
     max_offset: f32,
 }
 
+/// What the right column is about.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Subject {
+    /// A kind, on the page Units.
+    Kind(UnitKind),
+    /// A category, on the page Cards.
+    Cards(CardCategory),
+}
+
 impl State {
+    /// Whether the page Cards is shown.
+    fn on_cards(&self) -> bool {
+        self.pages.current() == 1
+    }
+
+    /// What the right column is about: the chosen kind or category.
+    fn subject(&self) -> Subject {
+        if self.on_cards() {
+            Subject::Cards(cards::category_at(self.categories.current()))
+        } else {
+            Subject::Kind(self.chosen())
+        }
+    }
+
     /// The chosen kind.
     pub(crate) fn chosen(&self) -> UnitKind {
         offered_pack_kinds().map(pack)[self.list.current().min(OFFERED_KINDS - 1)].kind
@@ -142,7 +176,7 @@ pub(crate) fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             );
             ui.set_min_size(inner);
             ui.set_max_size(inner);
-            close = header(ui);
+            close = header(ui, state);
             let rest = ui.available_rect_before_wrap();
             let list_width = LIST_POINTS.min(rest.width() * 0.35);
             let list_rect = Rect::from_min_size(rest.min, egui::vec2(list_width, rest.height()));
@@ -151,7 +185,11 @@ pub(crate) fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 rest.max,
             );
             ui.scope_builder(UiBuilder::new().max_rect(list_rect), |ui| {
-                list(ui, state, &looks, fill_colour, opening);
+                if state.on_cards() {
+                    cards::list(ui, &mut state.categories, opening);
+                } else {
+                    list(ui, state, &looks, fill_colour, opening);
+                }
             });
             ui.scope_builder(UiBuilder::new().max_rect(detail_rect), |ui| {
                 details(ui, state, &looks, fill_colour);
@@ -177,9 +215,9 @@ fn icon_fill(context: &ScreenContext<'_, '_>) -> Color32 {
     (context.looks.team)(entry).map_or(colour(COLOURS.text), |row| colour(row.colour))
 }
 
-/// The header: the heading, the line under it, and the pressed icon at the
-/// right. Returns whether the icon was pressed.
-fn header(ui: &mut Ui) -> bool {
+/// The header: the buttons of the two pages, the line beside them, and the
+/// pressed icon at the right. Returns whether the icon was pressed.
+fn header(ui: &mut Ui, state: &mut State) -> bool {
     let (bar, _) = ui.allocate_exact_size(
         egui::vec2(ui.available_width(), HEADER_POINTS),
         Sense::hover(),
@@ -194,8 +232,22 @@ fn header(ui: &mut Ui) -> bool {
             ui.add_space(ITEM_SPACING_POINTS);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
-                ui.label(RichText::new(text(&HEADING)).heading());
-                ui.label(small_muted(text(&BEFORE_TECHS)));
+                let names = [&HEADING, &CARDS];
+                let chosen = state.pages.current();
+                for (index, name) in names.into_iter().enumerate() {
+                    let id = Id::unique(("units_page", index));
+                    let group = &mut state.pages;
+                    group.item(ui, index, 2, GroupAxis::Horizontal, |ui, sense| {
+                        choice_button(ui, sense, id, text(name), index == chosen)
+                    });
+                }
+                ui.add_space(ITEM_SPACING_POINTS);
+                let line = if state.on_cards() {
+                    &EVERY_CARD
+                } else {
+                    &BEFORE_TECHS
+                };
+                ui.label(small_muted(text(line)));
             });
         },
     );
@@ -212,6 +264,34 @@ fn list(
     fill_colour: Color32,
     opening: bool,
 ) {
+    list_box(ui, "units_list", |ui| {
+        let mut tier_shown = 0;
+        for (index, row) in offered_pack_kinds().map(pack).into_iter().enumerate() {
+            if row.tier != tier_shown {
+                tier_shown = row.tier;
+                ui.add_space(ITEM_SPACING_POINTS / 2.0);
+                ui.label(small_muted(fill(&TIER, &[(NUMBER, &row.tier.to_string())])));
+            }
+            let chosen = index == state.list.current();
+            let response = state.list.item(
+                ui,
+                index,
+                OFFERED_KINDS,
+                GroupAxis::Vertical,
+                |ui, sense| list_item(ui, sense, row.kind, chosen, looks, fill_colour),
+            );
+            if chosen && opening {
+                // Section 10.15: focus starts on the list, on the chosen
+                // kind. The router's own start does not reach a dialog
+                // in the frame it first appears.
+                response.request_focus();
+            }
+        }
+    });
+}
+
+/// The box of the left column, scrolling where its items do not fit.
+fn list_box(ui: &mut Ui, salt: &str, add: impl FnOnce(&mut Ui)) {
     let rect = ui.max_rect();
     ui.painter()
         .rect_filled(rect, CORNER_RADIUS_POINTS, colour(COLOURS.background));
@@ -219,36 +299,12 @@ fn list(
     let mut inner_ui = ui.new_child(UiBuilder::new().max_rect(inner));
     inner_ui.set_clip_rect(inner.intersect(ui.clip_rect()));
     ScrollArea::vertical()
-        .id_salt("units_list")
+        .id_salt(salt)
         .auto_shrink([false, false])
-        .show(&mut inner_ui, |ui| {
-            let mut tier_shown = 0;
-            for (index, row) in offered_pack_kinds().map(pack).into_iter().enumerate() {
-                if row.tier != tier_shown {
-                    tier_shown = row.tier;
-                    ui.add_space(ITEM_SPACING_POINTS / 2.0);
-                    ui.label(small_muted(fill(&TIER, &[(NUMBER, &row.tier.to_string())])));
-                }
-                let chosen = index == state.list.current();
-                let response = state.list.item(
-                    ui,
-                    index,
-                    OFFERED_KINDS,
-                    GroupAxis::Vertical,
-                    |ui, sense| list_item(ui, sense, row.kind, chosen, looks, fill_colour),
-                );
-                if chosen && opening {
-                    // Section 10.15: focus starts on the list, on the chosen
-                    // kind. The router's own start does not reach a dialog
-                    // in the frame it first appears.
-                    response.request_focus();
-                }
-            }
-        });
+        .show(&mut inner_ui, add);
 }
 
-/// One item of the list: the kind's shape and name; the chosen kind is
-/// drawn raised with an outline in the text colour.
+/// One item of the list: the kind's shape and name.
 fn list_item(
     ui: &mut Ui,
     sense: Sense,
@@ -257,9 +313,23 @@ fn list_item(
     looks: &crate::base::pieces::Looks,
     fill_colour: Color32,
 ) -> Response {
+    item_box(ui, sense, kind_name(kind), chosen, |painter, icon| {
+        crate::base::pieces::paint_kind_icon(painter, icon, &(looks.kind)(kind), fill_colour);
+    })
+}
+
+/// An item of either page's list: the icon `paint_icon` draws in its square,
+/// and the name; the chosen item is drawn raised with an outline in the text
+/// colour.
+fn item_box(
+    ui: &mut Ui,
+    sense: Sense,
+    name: &str,
+    chosen: bool,
+    paint_icon: impl FnOnce(&Painter, Rect),
+) -> Response {
     let height = crate::base::theme::CONTROL_HEIGHT_POINTS + ITEM_SPACING_POINTS / 2.0;
     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), sense);
-    let name = kind_name(kind);
     response.widget_info(|| WidgetInfo::selected(Role::ListItem, true, chosen, name));
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
@@ -276,7 +346,7 @@ fn list_item(
             egui::pos2(rect.left() + 20.0, rect.center().y),
             Vec2::splat(crate::base::theme::BODY_POINTS),
         );
-        crate::base::pieces::paint_kind_icon(painter, icon, &(looks.kind)(kind), fill_colour);
+        paint_icon(painter, icon);
         painter.text(
             egui::pos2(rect.left() + 40.0, rect.center().y),
             Align2::LEFT_CENTER,
@@ -288,17 +358,17 @@ fn list_item(
     response
 }
 
-/// The chosen kind's details, scrolling where they do not fit: one stop,
-/// which Up and Down scroll while it has focus.
+/// The right column, about the chosen kind or category, scrolling where it
+/// does not fit: one stop, which Up and Down scroll while it has focus.
 fn details(
     ui: &mut Ui,
     state: &mut State,
     looks: &crate::base::pieces::Looks,
     fill_colour: Color32,
 ) {
-    let kind = state.chosen();
-    if state.shown != Some(kind) {
-        state.shown = Some(kind);
+    let subject = state.subject();
+    if state.shown != Some(subject) {
+        state.shown = Some(subject);
         state.offset = 0.0;
     }
     let rect = ui.max_rect();
@@ -324,17 +394,24 @@ fn details(
         }
     }
     let stop = ui.interact(rect, id, Sense::focusable_noninteractive());
-    let label = fill(&ABOUT, &[(NAME, kind_name(kind))]);
+    let name = match subject {
+        Subject::Kind(kind) => kind_name(kind),
+        Subject::Cards(category) => category_name(category),
+    };
+    let label = fill(&ABOUT, &[(NAME, name)]);
     stop.widget_info(|| WidgetInfo::labeled(Role::ScrollView, true, &label));
     let mut scroll = ScrollArea::vertical()
-        .id_salt(("units_details_scroll", kind as u8))
+        .id_salt(("units_details_scroll", subject))
         .auto_shrink([false, false]);
     if let Some(offset) = wanted {
         scroll = scroll.vertical_scroll_offset(offset);
     }
     let output = scroll.show(ui, |ui| {
         ui.set_width(ui.available_width());
-        detail_body(ui, kind, looks, fill_colour);
+        match subject {
+            Subject::Kind(kind) => detail_body(ui, kind, looks, fill_colour),
+            Subject::Cards(category) => cards::page(ui, category, looks, fill_colour),
+        }
     });
     state.offset = output.state.clamped_offset().y;
     state.max_offset = (output.content_size.y - output.inner_rect.height()).max(0.0);
@@ -518,9 +595,47 @@ texts! {
     /// The guide's part of the text table.
     pub(crate) const TEXT;
 
-    /// The guide's heading.
+    /// The button of the page of unit kinds.
     pub(crate) const HEADING: TextEntry = entry("units.heading", "Units");
-    /// The line beside the heading.
+    /// The button of the page of reinforcement cards (section 20.10).
+    pub(crate) const CARDS: TextEntry = entry("units.cards", "Cards");
+    /// The line beside the buttons on the page Cards.
+    pub(crate) const EVERY_CARD: TextEntry = entry(
+        "units.every_card",
+        "Every reinforcement card; one is offered from its first round on",
+    );
+    /// The headings of a card's cost and of the first round it is offered in.
+    pub(crate) const CARD_COST: TextEntry = entry("units.card_cost", "Cost");
+    pub(crate) const CARD_ROUND: TextEntry = entry("units.card_round", "From round");
+    /// The line about each category (P71.17), in the order of section 12.17.
+    pub(crate) const CATEGORY_LINES: [TextEntry; 7] = [
+        entry(
+            "units.category.unit_drops",
+            "Packs that land at once, besides those you may buy.",
+        ),
+        entry(
+            "units.category.kind_upgrades",
+            "Each is offered for one kind, named with it.",
+        ),
+        entry(
+            "units.category.economy",
+            "Gold and lower prices; most pay back over several rounds.",
+        ),
+        entry(
+            "units.category.deployment",
+            "More packs, sells and moves, and beacons.",
+        ),
+        entry("units.category.army_wide", "For every unit you have."),
+        entry(
+            "units.category.variants",
+            "Each changes what one kind does. Offered to everyone, also for a kind you do not own yet.",
+        ),
+        entry(
+            "units.category.tech_and_veterancy",
+            "Techs, experience and levels.",
+        ),
+    ];
+    /// The line beside the button on the page Units.
     pub(crate) const BEFORE_TECHS: TextEntry = entry("units.before_techs", "Every kind, before techs");
     /// The heading of a tier in the list.
     pub(crate) const TIER: TextEntry = entry("units.tier", "Tier N");

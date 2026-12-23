@@ -28,6 +28,7 @@ use sim::{BattleEvent, BattleState, Fx, Unit, UnitId, UnitKind};
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::paint_tick;
 use crate::base::focus::{self, Group, GroupAxis};
+use crate::base::pieces::coach;
 use crate::base::pieces::{
     BoardTabs, NAME, NUMBER, alert_words, board_tabs, clock, closed_chat_top, copy_of, fill, hp,
     hud_order, kind_name, match_entry, match_name, match_top_bar, raw_sum, small_muted, standings,
@@ -68,6 +69,15 @@ pub struct State {
     /// The board shown in a round robin: another board starts with no
     /// numbers and no card.
     board: Option<u8>,
+}
+
+impl State {
+    /// Section 10.17, "Keyboard": the tutorial's coach panel went away
+    /// while it had focus, and on this screen focus goes to the speed
+    /// control, on the button of the player's own choice.
+    pub(crate) fn focus_speed(&mut self) {
+        self.speed.focus_current();
+    }
 }
 
 /// A card asked for by key (section 10.6): it closes on Escape and on any
@@ -606,7 +616,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
 
     status_row(context, in_match, battle, status, state);
     unit_counts(context, battle.battle, arena, pair);
-    let _ = standings(context, arena, false);
+    let _ = standings(context, arena, false, None);
     let world = World {
         camera: context.input.camera,
         view: arena_view,
@@ -902,7 +912,10 @@ fn select(
     if ctx
         .layer_id_at(at)
         .is_some_and(|layer| layer.order != Order::Background)
+        || coach::covers(ctx, at)
     {
+        // The click is of what is drawn there: a card, the chat panel, or
+        // the tutorial's coach panel (section 10.17).
         return;
     }
     state.selected = unit_under(ctx, world, arena, at);
@@ -920,7 +933,7 @@ fn unit_under(
         return None;
     }
     let on_top = ctx.layer_id_at(pointer);
-    if on_top.is_some_and(|layer| layer.order != Order::Background) {
+    if on_top.is_some_and(|layer| layer.order != Order::Background) || coach::covers(ctx, pointer) {
         return None;
     }
     let at = world.to_world(pointer);

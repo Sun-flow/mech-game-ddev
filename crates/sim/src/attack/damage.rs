@@ -1,10 +1,12 @@
 //! Damage (SPECS.md rule R8.12), with what a blow can set off: the fall of
 //! Undying, Final Stand and Bulk Up, and being struck (rules R21.2 to R21.6,
-//! R21.9 and R21.10).
+//! R21.9 and R21.10), and what the cards Last Stand and Deployment Shields
+//! change (R20.21).
 
 use super::experience::{note_damager, share_kill_experience};
-use crate::data::{Tech, UnitKind, rule_constants};
+use crate::data::{Card, Tech, UnitKind, rule_constants};
 use crate::num::{Fx, Ratio, UnitId};
+use crate::rules::unit_value;
 use crate::state::{BattleEvent, BattleState, Death, TickFrame};
 use crate::summon::spawn_died;
 
@@ -29,7 +31,7 @@ pub(crate) struct Blow {
     /// Reflective Barrier and a counterattack do not.
     pub strikes: bool,
     /// Whether k has the credit. It has not for the fire of a ground on its
-    /// own side (R17.21): nothing for k's `damage_dealt` and `kills`, no
+    /// own side, nor for the poison of a toxic one (R17.21): nothing for k's `damage_dealt` and `kills`, no
     /// entry in v's `damagers`, and no experience for anyone.
     pub credited: bool,
 }
@@ -68,7 +70,7 @@ impl Blow {
 /// What a blow did.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Dealt {
-    /// `removed` of R8.12: the HP taken.
+    /// `removed` of R8.12: the HP taken, without what a shield took.
     pub removed: Fx,
     /// Whether the victim was struck by the attacker (R21.2).
     pub struck: bool,
@@ -104,6 +106,11 @@ pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: 
 /// attacker among the victim's `damagers`, and a kill's experience is
 /// shared out (R17.8).
 ///
+/// Section 20: below 3/10 of its maximum HP a victim whose owner holds Last
+/// Stand takes 3/4 of the amount, and its shield, if it has one left, takes
+/// what it can before the HP does; that part counts for the victim's
+/// `damage_soaked` and for nothing else (R20.21).
+///
 /// Section 21: a bulked-up victim takes 7/10 of the amount (R21.10); a
 /// Berserker with Undying whose HP reaches 0 for the first time falls and
 /// does not die (R21.6); a blow that leaves the victim alive at or below a
@@ -121,24 +128,42 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
     }
     let constants = rule_constants();
     let stats = state.stats_of(victim);
-    let (max_hp, armour) = (stats.max_hp, stats.armour);
+    let max_hp = stats.max_hp;
+    let armour = state.armour_of(victim);
     let (victim_hp, victim_pos, kind) = (victim.hp, victim.pos, victim.kind);
 
+    // R20.27: a mark raises every amount, before armour and also when armour
+    // is ignored.
+    let marked = if victim.is_marked() {
+        blow.amount.ratio(100 + i64::from(victim.mark_pct), 100)
+    } else {
+        blow.amount
+    };
     // R8.12: armour reduces a hit, but never below the least damage of a
     // hit (1), nor above the hit itself: max(x - armour, min(1, x)).
     let mut amount = if blow.ignores_armour {
-        blow.amount
+        marked
     } else {
-        (blow.amount - armour).max(constants.least_damage.min(blow.amount))
+        (marked - armour).max(constants.least_damage.min(marked))
     }
     .max(Fx::ZERO);
-    // R21.2, the order of the amount: Bulk Up's resistance comes after
-    // armour, with the same floor, also when armour is ignored (R21.10).
-    if victim.is_bulked_up() {
-        amount = amount
-            .scaled(constants.bulk_up_taken)
-            .max(constants.least_damage.min(amount));
+    // R21.2, the order of the amount: after armour, also when armour is
+    // ignored, Last Stand, Bulk Up's resistance (R21.10), each with armour's
+    // floor, and then the shield.
+    let lowered_to =
+        |amount: Fx, taken: Ratio| amount.scaled(taken).max(constants.least_damage.min(amount));
+    if below(victim_hp, max_hp, constants.last_stand_below)
+        && state.holds_card(victim.owner, Card::LastStand)
+    {
+        amount = lowered_to(amount, constants.last_stand_taken);
     }
+    if victim.is_bulked_up() {
+        amount = lowered_to(amount, constants.bulk_up_taken);
+    }
+    // R20.21: any damage ends the quiet time of Field Repairs.
+    let reached = amount > Fx::ZERO;
+    let shielded = amount.min(victim.shield_hp);
+    amount -= shielded;
     let removed = amount.min(victim_hp);
     let hp_left = victim_hp - removed;
     let emptied = hp_left <= Fx::ZERO;
@@ -172,11 +197,16 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
         && kind == UnitKind::Berserker
         && state.unit_has_tech(victim, Tech::Retribution);
     let removed_raw = i64::from(removed.raw());
+    let soaked_raw = removed_raw + i64::from(shielded.raw());
 
     if let Some(unit) = state.unit_mut(blow.victim) {
         unit.hp = hp_left;
-        unit.damage_soaked = unit.damage_soaked.saturating_add(removed_raw);
+        unit.shield_hp -= shielded;
+        unit.damage_soaked = unit.damage_soaked.saturating_add(soaked_raw);
         unit.alive = !died;
+        if reached {
+            unit.unhit_ticks = 0;
+        }
         if removed > Fx::ZERO && blow.credited {
             note_damager(unit, blow.attacker);
         }
@@ -212,6 +242,7 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
         }
     }
     if died {
+        add_salvage(state, blow.victim, blow.attacker);
         // A fall under Undying is no death: the unit stays a living spawn
         // (R21.19).
         spawn_died(state, blow.victim);
@@ -246,10 +277,33 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
     Dealt { removed, struck }
 }
 
+/// R8.12, R20.11: `victim` has died and `killer` is credited with it. When
+/// the two are of different teams, the `salvage` of the killer's owner
+/// increases by the victim's unit value (section 12.2), "whether or not
+/// they hold a card".
+fn add_salvage(state: &mut BattleState, victim: UnitId, killer: UnitId) {
+    let (Some(dead), Some(killer)) = (state.unit(victim), state.unit(killer)) else {
+        return;
+    };
+    if killer.team == dead.team {
+        return;
+    }
+    let (value, owner) = (unit_value(dead), killer.owner);
+    if let Some(player) = state.players.iter_mut().find(|player| player.slot == owner) {
+        player.salvage = player.salvage.saturating_add(value);
+    }
+}
+
 /// R21.3: whether `hp` is at or below the `share` of `max_hp`, on raw
 /// values in `i64`: hp x d <= maximum HP x n.
 fn at_or_below(hp: Fx, max_hp: Fx, share: Ratio) -> bool {
     i64::from(hp.raw()) * share.d <= i64::from(max_hp.raw()) * share.n
+}
+
+/// R20.21: whether `hp` is below the `share` of `max_hp`, on raw values in
+/// `i64`: hp x d < maximum HP x n.
+fn below(hp: Fx, max_hp: Fx, share: Ratio) -> bool {
+    i64::from(hp.raw()) * share.d < i64::from(max_hp.raw()) * share.n
 }
 
 /// R21.9, Toxic Skin: `victim` has been struck by `attacker`. If the victim
@@ -385,6 +439,54 @@ mod tests {
         let removed = deal_damage(&mut state, &mut frame, piercing);
         assert_eq!(removed, Fx::from_int(800));
         assert_eq!(hp(&state, SENTINEL), Fx::from_int(1_239));
+    }
+
+    #[test]
+    fn r20_11_a_kill_adds_the_victims_unit_value_to_the_salvage_of_the_killers_owner() {
+        let mut state = two_sides();
+        let mut frame = frame_of(&state);
+        let salvage = |state: &BattleState| [state.players[0].salvage, state.players[1].salvage];
+        // A blow that does not kill gives nothing.
+        deal_damage(&mut state, &mut frame, blow(SENTINEL, STRIKER, 220));
+        assert_eq!(salvage(&state), [0, 0]);
+        // Section 12.2: a Sentinel is worth 100 and a Chaff 5, whatever
+        // their level.
+        state.unit_mut(UnitId(ENEMY_CHAFF)).unwrap().level = 3;
+        deal_damage(&mut state, &mut frame, blow(SENTINEL, SNIPER, 9_000));
+        assert_eq!(salvage(&state), [100, 0]);
+        deal_damage(&mut state, &mut frame, blow(ENEMY_CHAFF, STRIKER, 9_000));
+        assert_eq!(salvage(&state), [105, 0]);
+        // The dead are not killed again, and a dead unit's late hit counts
+        // for its owner: a Striker is worth 66.
+        deal_damage(&mut state, &mut frame, blow(ENEMY_CHAFF, STRIKER, 9_000));
+        deal_damage(&mut state, &mut frame, blow(STRIKER, SENTINEL, 9_000));
+        assert_eq!(salvage(&state), [105, 66]);
+        // A kill on its own side gives nothing.
+        deal_damage(&mut state, &mut frame, blow(CHAFF, SNIPER, 9_000));
+        assert!(!state.unit(UnitId(CHAFF)).unwrap().alive);
+        assert_eq!(salvage(&state), [105, 66]);
+    }
+
+    #[test]
+    fn r20_11_a_fall_under_undying_is_no_death_for_salvage_and_the_next_death_is() {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                unit(STRIKER, UnitKind::Striker, point(100, 100)),
+                unit(SENTINEL, UnitKind::Berserker, point(300, 100)),
+            ],
+        );
+        give_techs(&mut state, 1, UnitKind::Berserker, &[Tech::Undying]);
+        let mut frame = frame_of(&state);
+        deal_damage(&mut state, &mut frame, blow(SENTINEL, STRIKER, 9_000));
+        assert!(state.unit(UnitId(SENTINEL)).unwrap().alive, "it fell");
+        assert_eq!(state.players[0].salvage, 0);
+        let risen = state.unit_mut(UnitId(SENTINEL)).unwrap();
+        risen.revive_ticks = 0;
+        risen.hp = Fx::from_int(10);
+        deal_damage(&mut state, &mut frame, blow(SENTINEL, STRIKER, 9_000));
+        // Section 12.2: a Berserker is worth 66.
+        assert_eq!(state.players[0].salvage, 66);
     }
 
     #[test]

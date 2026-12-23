@@ -75,6 +75,8 @@ pub(crate) fn app_status() -> AppStatus<'static> {
         match_file_unreadable: false,
         timings: DebugTimings::default(),
         crash_offer: false,
+        tutorial: false,
+        camera_input: camera::CameraInput::default(),
         feedback: FeedbackStatus::default(),
         replays: ReplaysStatus::default(),
     }
@@ -1035,6 +1037,10 @@ impl SampleMatch {
             techs: Vec::new(),
             next_unit_counter: 1,
             cards: Vec::new(),
+            bulk_count: 0,
+            beacon: None,
+            spent: sim::GoldSpent::default(),
+            gold_from_cards: 0,
         };
         SampleMatch {
             state: sim::MatchState {
@@ -1151,6 +1157,10 @@ impl LargerMatch {
             techs: Vec::new(),
             next_unit_counter: 1,
             cards: Vec::new(),
+            bulk_count: 0,
+            beacon: None,
+            spent: sim::GoldSpent::default(),
+            gold_from_cards: 0,
         }
     }
 

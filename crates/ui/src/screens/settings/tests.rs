@@ -977,7 +977,17 @@ fn section_12_10_the_fixed_keys_name_no_ghost() {
     // A123: the right button drags the camera as the middle button does,
     // in place of Q172's "the right button has no use"; the wheel belongs
     // to what is under the cursor.
-    assert_eq!(meaning("Right button"), Some("Drag the camera"));
+    // Package 61: a click of either, which is no drag, acts on the packs.
+    assert_eq!(
+        meaning("Middle button"),
+        Some("Drag the camera; a click turns the packs you are grabbing or dragging")
+    );
+    assert_eq!(
+        meaning("Right button"),
+        Some(
+            "Drag the camera; on the Build screen a click clears the selection, or sets grabbed packs back where they were"
+        )
+    );
     assert_eq!(
         meaning("Wheel"),
         Some("Scroll the panel or list under the cursor; zoom over the arena")
@@ -1364,10 +1374,10 @@ fn section_12_10_change_stages_the_captured_key() {
 fn section_12_10_escape_cancels_the_wait() {
     let view = menu_view();
     let mut harness = harness(&view, Fixture::default(), on_page(Page::Controls));
-    change_button(&mut harness, Action::BuildSell, 1);
+    change_button(&mut harness, Action::BuildRefund, 1);
     assert!(has_text(
         &harness,
-        "Press a key for Sell pack. Escape cancels."
+        "Press a key for Refund pack. Escape cancels."
     ));
     press(&mut harness, Modifiers::NONE, Key::Escape);
     assert_eq!(

@@ -104,6 +104,10 @@ pub struct TickFrame {
     /// grounds it stands on do to it in step 4 of this tick; empty when no
     /// ground lies. Step 4 fills it before its first unit.
     pub(crate) on_ground: Vec<crate::ground::OnGround>,
+    /// R20.30: for each unit, by its place in the unit list, whether an
+    /// enemy's Static Barrier slows it in step 4 of this tick; empty when
+    /// none does. Step 4 fills it before its first unit.
+    pub(crate) in_static_barrier: Vec<bool>,
     /// R21.5: the pending counters, pairs (Berserker, attacker) in the
     /// order the Berserkers were struck. Steps 5, 6 and 7 each go through
     /// the list at their end and empty it.
@@ -118,6 +122,7 @@ impl TickFrame {
         self.deaths.clear();
         self.intercepted.clear();
         self.on_ground.clear();
+        self.in_static_barrier.clear();
         self.counters.clear();
     }
 }

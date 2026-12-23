@@ -7,7 +7,8 @@
 //! no pair's (section 16.5); a round robin has one board per pair of the
 //! round. These functions say which boards a round has, which of them a
 //! player's screens start on, how a board's battle is created, what its
-//! result is, which units a round counts and which digest an attempt has,
+//! result is, which units a round counts, which gold the players' cards
+//! give after it and which digest an attempt has,
 //! and which opponent an AI reads for a round ([`ai_opponent`], R19.5).
 //!
 //! The live match (`fight.rs` and `fight/boards.rs`) and the stepper that
@@ -22,7 +23,7 @@ use ai::Opponent;
 use protocol::event::PairingBoard;
 use protocol::hash::{card_offer_seed, round_digest, round_seed, wild_drop_seed};
 use protocol::{MatchId, Nonce, StateDigest};
-use sim::rules::{MatchState, RoundResult, deal_offer, round_result};
+use sim::rules::{MatchState, RoundResult, deal_offer, grant_card_gold, round_result};
 use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot};
 
@@ -214,6 +215,24 @@ pub fn counted<'a>(boards: &[Fought<'a>]) -> Cow<'a, BattleState> {
                 .iter()
                 .filter_map(|(pair, battle)| Some((pair.as_ref()?, *battle))),
         )),
+    }
+}
+
+/// R20.11: the gold the players' cards give after a round that counts, from
+/// each board it was fought on and that board's result ([`result_on`]). A
+/// copy earns nothing: a player's gold comes from the board they fight on
+/// as themselves (R16.5).
+///
+/// Called by the live match and by the stepper, each once per round and
+/// after the results of every board are applied: "Life points are changed
+/// first, for every board of the round, and then this gold is given".
+pub(crate) fn give_gold_of_cards<'a>(
+    state: &mut MatchState,
+    boards: impl IntoIterator<Item = (Fought<'a>, &'a RoundResult)>,
+) {
+    for ((pair, battle), result) in boards {
+        let copy = pair.filter(|pair| pair.copy).map(|pair| pair.seat1);
+        grant_card_gold(state, battle, result, copy);
     }
 }
 

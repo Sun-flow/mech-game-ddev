@@ -1,11 +1,12 @@
-//! Effective stats (SPECS.md rule R8.1).
+//! Effective stats (SPECS.md rules R8.1, R17.7 and R20.19).
 
 use super::{EffectiveStats, TechLevels};
 use crate::data::{
-    Stat, StatChange, Tech, UnitKind, UnitStats, changes_at_level, rule_constants, unit_stats,
+    CardEffect, Stat, StatChange, Tech, UnitKind, UnitStats, card_effect, changes_at_level,
+    rule_constants, unit_stats,
 };
-use crate::num::Fx;
-use crate::rules::OwnedTech;
+use crate::num::{Fx, Ratio};
+use crate::rules::{OwnedTech, PlacedPack, PlayerState};
 
 /// The techs of `kind` among a player's owned techs, in purchase order: the
 /// order R8.1 applies them in. `owned` is the player's techs, or those with
@@ -53,7 +54,78 @@ pub fn stats_at_level(kind: UnitKind, techs: &[Tech], level: u8) -> UnitStats {
     stats
 }
 
-/// Makes one change of the table of R8.1 to `stats`.
+/// R8.1, R17.7 and R20.19, before the division into per-tick speeds: the
+/// stats of the units of `kind` that `player` has at `level`: the kind's row
+/// at that level, the player's techs for it in purchase order, then the
+/// cards the player holds, in the order taken. Its placed packs are those
+/// Combined Arms and Spearhead count, so for a plan in the making pass the
+/// player with the plan's packs, techs and card. The interface is to show
+/// these for a player's own packs (package 71).
+pub fn player_stats(player: &PlayerState, kind: UnitKind, level: u8) -> UnitStats {
+    let mut stats = stats_at_level(kind, &techs_of_kind(&player.techs, kind.tech_kind()), level);
+    for held in &player.cards {
+        // A kind card acts on its kind, an army-wide card on every kind.
+        if held.kind.is_none_or(|of| of == kind) {
+            apply_card(&mut stats, card_effect(held.card), kind, &player.packs);
+        }
+    }
+    stats
+}
+
+/// R20.19: makes the changes of one held card to `stats`, those of `kind`,
+/// for a player with the placed packs `packs`.
+fn apply_card(stats: &mut UnitStats, effect: CardEffect, kind: UnitKind, packs: &[PlacedPack]) {
+    match effect {
+        CardEffect::Always(changes) => {
+            for &change in changes {
+                apply_change(stats, change);
+            }
+        }
+        CardEffect::ForEachKindPlaced {
+            stats: changed,
+            per_kind,
+            most_kinds,
+        } => {
+            let kinds = packs_by_kind(packs).iter().filter(|&&n| n > 0).count();
+            let counted = (kinds as i64).min(i64::from(most_kinds));
+            let by = Ratio {
+                n: per_kind.d + per_kind.n * counted,
+                d: per_kind.d,
+            };
+            for &stat in changed {
+                apply_change(stats, StatChange::Scale(stat, by));
+            }
+        }
+        CardEffect::MostPlacedKind(changes) => {
+            if most_placed_kind(packs) == Some(kind) {
+                for &change in changes {
+                    apply_change(stats, change);
+                }
+            }
+        }
+    }
+}
+
+/// How many of `packs` are of each kind, in the order of section 12.1.
+fn packs_by_kind(packs: &[PlacedPack]) -> [usize; UnitKind::COUNT] {
+    let mut counts = [0; UnitKind::COUNT];
+    for placed in packs {
+        counts[placed.kind as usize] += 1;
+    }
+    counts
+}
+
+/// R20.19, Spearhead: the kind with the most of `packs`, the first in the
+/// order of section 12.1 on a tie; `None` without a pack.
+fn most_placed_kind(packs: &[PlacedPack]) -> Option<UnitKind> {
+    let counts = packs_by_kind(packs);
+    let most = counts.into_iter().max().filter(|&n| n > 0)?;
+    UnitKind::ALL
+        .into_iter()
+        .find(|&kind| counts[kind as usize] == most)
+}
+
+/// Makes one change of the table of R8.1 or of R20.19 to `stats`.
 fn apply_change(stats: &mut UnitStats, change: StatChange) {
     match change {
         StatChange::Add(stat, amount) => {
@@ -97,7 +169,19 @@ pub fn effective_stats(kind: UnitKind, techs: &[Tech]) -> EffectiveStats {
 /// who bought `techs` for the kind in that order: [`stats_at_level`], then
 /// the speeds divided as [`effective_stats`] divides them.
 pub fn effective_stats_at_level(kind: UnitKind, techs: &[Tech], level: u8) -> EffectiveStats {
-    let stats = stats_at_level(kind, techs, level);
+    per_tick(stats_at_level(kind, techs, level))
+}
+
+/// The effective stats a unit of `kind` at `level` fights with for `player`:
+/// [`player_stats`], then the speeds divided as [`effective_stats`] divides
+/// them.
+pub fn player_effective_stats(player: &PlayerState, kind: UnitKind, level: u8) -> EffectiveStats {
+    per_tick(player_stats(player, kind, level))
+}
+
+/// R8.1, the last step: `stats` with move speed and projectile speed divided
+/// by the whole number 30 (R6.11).
+fn per_tick(stats: UnitStats) -> EffectiveStats {
     // 30 ticks per second: never zero, and far inside `i32`.
     let ticks_per_second = rule_constants().ticks_per_second.cast_signed();
     EffectiveStats {

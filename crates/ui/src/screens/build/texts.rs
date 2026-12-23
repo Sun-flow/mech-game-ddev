@@ -80,13 +80,144 @@ texts! {
     /// Toolbar.
     pub(crate) const ROTATE: TextEntry = entry("build.rotate", "Rotate");
     /// Toolbar.
+    pub(crate) const REFUND: TextEntry = entry("build.refund", "Refund");
+    /// The button over the field, and the count in the top bar.
     pub(crate) const SELL: TextEntry = entry("build.sell", "Sell");
+    /// The count of moves left in the top bar.
+    pub(crate) const MOVE: TextEntry = entry("build.move", "Move");
+    /// In the info box, and over the shop while a pack is dragged onto it:
+    /// N is the gold a refund gives back.
+    pub(crate) const REFUND_FOR: TextEntry = entry("build.refund_for", "Refund · N");
+    /// In the info box: N is the gold a sale returns.
+    pub(crate) const SELL_FOR: TextEntry = entry("build.sell_for", "Sell · N");
+    /// In place of the hint line while the Sell button is pressed; KEY is
+    /// that of `build.sell_pack`.
+    pub(crate) const SELLING_HINT: TextEntry = entry(
+        "build.selling_hint",
+        "Sell: click a pack to sell it for the gold above it · Esc or KEY: stop",
+    );
+    /// The button of the top bar that draws a beacon (section 20.10).
+    pub(crate) const BEACON: TextEntry = entry("build.beacon", "Beacon");
+    /// What the button does.
+    pub(crate) const BEACON_TIP: TextEntry = entry(
+        "build.beacon_tip",
+        "Draw a path with one bend: the units that start inside its circle follow it",
+    );
+    /// In place of the hint line while the circle is set.
+    pub(crate) const BEACON_CIRCLE_HINT: TextEntry = entry(
+        "build.beacon_circle_hint",
+        "Beacon: click a pack or the ground to set the circle · Esc: stop",
+    );
+    /// In place of the hint line while the bend is set.
+    pub(crate) const BEACON_BEND_HINT: TextEntry = entry(
+        "build.beacon_bend_hint",
+        "Beacon: click to set the bend · Esc: drop the last point · a leg cannot cross a wall",
+    );
+    /// In place of the hint line while the end is set.
+    pub(crate) const BEACON_END_HINT: TextEntry = entry(
+        "build.beacon_end_hint",
+        "Beacon: click to set the end · Esc: drop the last point · a leg cannot cross a wall",
+    );
+    /// Why a beacon's circle cannot be set.
+    pub(crate) const BEACON_OUTSIDE_ZONE: TextEntry = entry(
+        "build.beacon_outside_zone",
+        "A beacon starts in your deploy zone",
+    );
+    /// Why a point of a beacon's path cannot be set.
+    pub(crate) const BEACON_OUTSIDE_ARENA: TextEntry = entry(
+        "build.beacon_outside_arena",
+        "The path stays inside the arena",
+    );
+    /// Why a point of a beacon's path cannot be set.
+    pub(crate) const BEACON_MEETS_WALL: TextEntry =
+        entry("build.beacon_meets_wall", "The path cannot cross a wall");
+    /// Under a beacon's circle: N is how many units start inside it.
+    pub(crate) const UNITS_FOLLOW: TextEntry = entry("build.units_follow", "N units follow");
+    /// Under a beacon's circle with one unit inside it.
+    pub(crate) const ONE_UNIT_FOLLOWS: TextEntry =
+        entry("build.one_unit_follows", "1 unit follows");
+    /// Beside that count: takes the beacon out of the draft.
+    pub(crate) const REMOVE_BEACON: TextEntry = entry("build.remove_beacon", "Remove");
     /// Toolbar.
     pub(crate) const LOCK_IN: TextEntry = entry("build.lock_in", "Lock in");
     /// Section 10.5, "Locked in": what Lock in reads once the plan is locked
     /// in, and what a try at a control that edits shows in place of the hint
     /// line.
     pub(crate) const LOCKED_IN: TextEntry = entry("build.locked_in", "Locked in");
+    // The offer of reinforcement cards (section 20.10); the cards' own names
+    // and texts are the base's (`base/card_texts.rs`).
+
+    /// The heading of the panel, also the first word of its tab.
+    pub(crate) const OFFER_HEADING: TextEntry = entry("build.offer.heading", "Reinforcements");
+    /// Beside the heading while no card waits for a choice.
+    pub(crate) const OFFER_NOTE: TextEntry =
+        entry("build.offer.note", "Take one card, or skip.");
+    /// The skip: N is its gold.
+    pub(crate) const OFFER_SKIP: TextEntry = entry("build.offer.skip", "Skip · +N");
+    /// On the tab while nothing is chosen.
+    pub(crate) const OFFER_CHOOSE: TextEntry = entry("build.offer.choose", "Choose a card");
+    /// The name of the tab for the Tab order: CHOICE is what it shows.
+    pub(crate) const OFFER_TAB: TextEntry = entry("build.offer.tab", "Reinforcements: CHOICE");
+    /// A card taken with a kind chosen for it.
+    pub(crate) const OFFER_TAKEN_KIND: TextEntry = entry("build.offer.taken_kind", "CARD: KIND");
+    /// A card taken with a kind and a tech chosen for it.
+    pub(crate) const OFFER_TAKEN_TECH: TextEntry =
+        entry("build.offer.taken_tech", "CARD: KIND, TECH");
+    /// On the card taken.
+    pub(crate) const OFFER_TAKEN: TextEntry = entry("build.offer.taken", "Taken");
+    /// On a card that waits for its choice.
+    pub(crate) const OFFER_CHOOSE_BELOW: TextEntry =
+        entry("build.offer.choose_below", "Choose below");
+    /// Beside the heading while a card waits for a kind.
+    pub(crate) const OFFER_NEEDS_KIND: TextEntry =
+        entry("build.offer.needs_kind", "CARD is taken once you choose a kind.");
+    /// Beside the heading while a card waits for a kind and a tech.
+    pub(crate) const OFFER_NEEDS_KIND_AND_TECH: TextEntry = entry(
+        "build.offer.needs_kind_and_tech",
+        "CARD is taken once you choose a kind and a tech.",
+    );
+    /// Beside the heading while a card waits for a pack.
+    pub(crate) const OFFER_NEEDS_PACK: TextEntry =
+        entry("build.offer.needs_pack", "CARD is taken once you choose a pack.");
+    /// Before the kinds of a card that asks for one of a tier.
+    pub(crate) const OFFER_ASK_TIER: TextEntry =
+        entry("build.offer.ask_tier", "Choose a tier N kind");
+    /// Before the kinds of a card that asks for any.
+    pub(crate) const OFFER_ASK_KIND: TextEntry = entry("build.offer.ask_kind", "Choose a kind");
+    /// Before the techs of the kind chosen.
+    pub(crate) const OFFER_ASK_TECH: TextEntry = entry("build.offer.ask_tech", "Choose its tech");
+    /// While a card waits for a pack.
+    pub(crate) const OFFER_ASK_PACK: TextEntry = entry(
+        "build.offer.ask_pack",
+        "Choose a pack: click one of yours on the field.",
+    );
+    /// At the pointer: what a card that gives a level does to the pack.
+    pub(crate) const OFFER_GAINS_LEVEL: TextEntry =
+        entry("build.offer.gains_level", "NAME: level N to M");
+    /// At the pointer: what Drill does to the pack.
+    pub(crate) const OFFER_GAINS_XP: TextEntry = entry("build.offer.gains_xp", "NAME: +N XP");
+    /// Said when a card is tried for which the player has nothing to choose.
+    pub(crate) const OFFER_NO_CHOICE: TextEntry =
+        entry("build.offer.no_choice", "Nothing you can choose for it");
+    /// Said when another card is tried while the draft uses what the card
+    /// taken gives: its moves, its sells or its beacon.
+    pub(crate) const OFFER_IN_USE: TextEntry = entry(
+        "build.offer.in_use",
+        "Undo what the card you have was used for first",
+    );
+
+    /// Section 20.10: why a pack cannot be sold.
+    pub(crate) const NO_SELL_LEFT: TextEntry =
+        entry("build.no_sell_left", "No sell left this round");
+    /// Section 20.10: why packs of earlier rounds cannot be moved.
+    pub(crate) const NO_MOVE_LEFT: TextEntry =
+        entry("build.no_move_left", "Not enough moves left this round");
+    /// Section 10.5: what a refused rotation shows in place of the hint
+    /// line.
+    pub(crate) const NO_ROOM_TO_TURN: TextEntry = entry(
+        "build.no_room_to_turn",
+        "No room to turn where they stand: try open ground, or fewer packs",
+    );
     /// A toolbar button's tooltip, with the key bound to it.
     pub(crate) const WITH_KEY: TextEntry = entry("build.with_key", "ACTION (KEY)");
 
@@ -108,6 +239,8 @@ texts! {
     /// What a hint's control does.
     pub(crate) const HINT_ROTATE: TextEntry = entry("build.hint.rotate", "rotate");
     /// What a hint's control does.
+    pub(crate) const HINT_REFUND: TextEntry = entry("build.hint.refund", "refund");
+    /// The effect of `build.sell_pack`.
     pub(crate) const HINT_SELL: TextEntry = entry("build.hint.sell", "sell");
     /// What a hint's control does.
     pub(crate) const HINT_GRID: TextEntry = entry("build.hint.grid", "grid");
@@ -263,10 +396,10 @@ texts! {
     /// On a tech's card: no further level of it can be bought.
     pub(crate) const OWNED: TextEntry = entry("build.owned", "Owned");
     /// The last line of the card of a tile with a level bought this build
-    /// phase, while planning (A195); N is the gold the sale gives back.
-    pub(crate) const SELL_TECH: TextEntry = entry(
-        "build.box.sell_tech",
-        "Bought this round. Right click to sell: +N gold",
+    /// phase, while planning (A195); N is the gold the refund gives back.
+    pub(crate) const REFUND_TECH: TextEntry = entry(
+        "build.box.refund_tech",
+        "Bought this round. Right click to refund: +N gold",
     );
 
     /// The panel with several packs selected: their number.

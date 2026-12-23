@@ -11,8 +11,8 @@ use protocol::message::BattleSpeed;
 use protocol::plan::PlanDecodeError;
 use protocol::report::report_file_name;
 use sim::{
-    Card, LevelFault, OfferedCard, PlacementFault, PlanFault, RoundOutcome, RoundPlan, Slot,
-    TechFault, UnitId, UnitKind,
+    BeaconFault, Card, LevelFault, MoveFault, OfferedCard, PlacementFault, PlanFault, RoundOutcome,
+    RoundPlan, SellFault, Slot, TechFault, UnitId, UnitKind,
 };
 
 /// One event of every kind with the name section 13.2 gives it, in the
@@ -364,10 +364,19 @@ fn r7_11_plan_faults_name_the_failed_check() {
         (PlanFault::BanList, PlanInvalidReason::BanList),
         // Section 13.2: the reasons of R8.22 step 0 (R20.10).
         (PlanFault::Card, PlanInvalidReason::Card),
-        (PlanFault::Sell, PlanInvalidReason::Sell),
-        (PlanFault::Move, PlanInvalidReason::Move),
+        (
+            PlanFault::Sell(SellFault::NoneLeft),
+            PlanInvalidReason::Sell,
+        ),
+        (
+            PlanFault::Move(MoveFault::NoneLeft),
+            PlanInvalidReason::Move,
+        ),
         (PlanFault::Drop, PlanInvalidReason::Drop),
-        (PlanFault::Beacon, PlanInvalidReason::Beacon),
+        (
+            PlanFault::Beacon(BeaconFault::NoCard),
+            PlanInvalidReason::Beacon,
+        ),
     ];
     assert_eq!(PlanInvalidReason::Level.name(), "level");
     assert_eq!(PlanInvalidReason::Card.name(), "card");

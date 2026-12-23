@@ -1,11 +1,11 @@
 //! Builders the unit tests of this crate share. A folder keeps a `testing`
 //! module of its own only for what no other folder needs.
 
-use crate::data::{Tech, UnitKind, Wall, WallLayoutId, wall_layout};
+use crate::data::{Card, Tech, UnitKind, Wall, WallLayoutId, wall_layout};
 use crate::num::{Fx, PackId, Rng, Slot, TeamId, UnitId, Vec2};
 use crate::state::{
-    BattlePlayer, BattleState, EffectiveStats, TechLevels, TickFrame, Unit, effective_stats,
-    tech_levels,
+    BattleCard, BattlePlayer, BattleState, EffectiveStats, TechLevels, TickFrame, Unit,
+    effective_stats, tech_levels,
 };
 
 /// Added to a counter, it gives a unit ID of slot 1: `SLOT_1 | 1` is the
@@ -126,6 +126,21 @@ pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit
         haste_ticks: 0,
         bulk_used: false,
         bulk_ticks: 0,
+        elusive: 0,
+        shrouded: false,
+        attacked: false,
+        shield_hp: Fx::ZERO,
+        unhit_ticks: 0,
+        armour_lost: Fx::ZERO,
+        mark_ticks: 0,
+        mark_pct: 0,
+        chill: 0,
+        chill_ticks: 0,
+        chill_immune: 0,
+        toxic_stand: 0,
+        blows: 0,
+        route_left: 0,
+        route_offset: Vec2::ZERO,
         summon_ticks: if kind == UnitKind::Summoner { 210 } else { 0 },
         summoned: 0,
         copied: false,
@@ -145,6 +160,9 @@ pub(crate) fn player(slot: u8, team: u8) -> BattlePlayer {
         stats: UnitKind::EVERY.map(|kind| effective_stats(kind, &[])),
         techs: UnitKind::ALL.map(|_| tech_levels(&[])),
         levelled: Vec::new(),
+        cards: Vec::new(),
+        beacon: None,
+        salvage: 0,
     }
 }
 
@@ -170,6 +188,9 @@ pub(crate) fn bare_player(slot: u8, team: u8) -> BattlePlayer {
         stats: [no_stats; UnitKind::TOTAL],
         techs: [TechLevels::NONE; UnitKind::COUNT],
         levelled: Vec::new(),
+        cards: Vec::new(),
+        beacon: None,
+        salvage: 0,
     }
 }
 
@@ -245,6 +266,18 @@ pub(crate) fn count_spawns(state: &mut BattleState) {
             state.spawns[usize::from(unit.owner.0)] += 1;
         }
     }
+}
+
+/// Gives the player in `slot` the cards `cards`, each held with no kind and
+/// no tech, after those already held. Neither the player's stats nor the
+/// units already in the state change.
+pub(crate) fn give_cards(state: &mut BattleState, slot: u8, cards: &[Card]) {
+    let held = cards.iter().map(|&card| BattleCard {
+        card,
+        kind: None,
+        tech: None,
+    });
+    state.players[usize::from(slot)].cards.extend(held);
 }
 
 /// A frame whose grid holds the units of `state` where they stand now, as

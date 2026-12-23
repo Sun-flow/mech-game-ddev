@@ -27,9 +27,9 @@ use sim::{RoundOutcome, Slot, TeamId};
 use super::battle::{report_arena, shown_round_board, sync_words, top_bar, unit_counts};
 use crate::base::context::{ScreenContext, text};
 use crate::base::pieces::{
-    BOARD, BoardTabs, Looks, NAME, NUMBER, TIME, alert_words, clock, fill, kind_name, match_entry,
-    match_name, paint_entry_swatch, paint_kind_icon, player_swatch, small_muted, standings,
-    thousands, warning_sign,
+    BOARD, BoardTabs, Looks, NAME, NUMBER, TIME, alert_words, clock, fill, from_reinforcements,
+    kind_name, match_entry, match_name, paint_entry_swatch, paint_kind_icon, player_swatch,
+    small_muted, standings, text_width, thousands, warning_sign,
 };
 use crate::base::scale::{CHART_SEGMENT_GAP_POINTS, DAMAGE_CHART_ROWS_SHOWN};
 use crate::base::text::{TextEntry, entry, texts};
@@ -69,6 +69,9 @@ pub struct State {
     /// A round robin's board tabs, which stay in the top bar (section
     /// 16.8).
     tabs: BoardTabs,
+    /// Focus was asked onto Continue for this frame
+    /// ([`State::focus_continue`]).
+    focus_asked: bool,
 }
 
 impl State {
@@ -79,6 +82,14 @@ impl State {
     /// "Dealt" (R18.14).
     pub(crate) fn opens(&mut self) {
         self.measure_for = None;
+    }
+
+    /// Section 10.17, "Keyboard": the tutorial's coach panel went away
+    /// while it had focus, and on this screen focus goes to Continue. While
+    /// Continue cannot be pressed nothing takes it, and Continue does when
+    /// it can be pressed again, as after the checking.
+    pub(crate) fn focus_continue(&mut self) {
+        self.focus_asked = true;
     }
 }
 
@@ -195,6 +206,11 @@ texts! {
     pub(crate) const SPENT: TextEntry = entry(
         "round_result.spent",
         "Spent: units UNITS · techs TECHS · levels LEVELS",
+    );
+    /// Section 20.10, "Statistics": the same in a match with cards.
+    pub(crate) const SPENT_WITH_CARDS: TextEntry = entry(
+        "round_result.spent_with_cards",
+        "Spent: units UNITS · techs TECHS · levels LEVELS · reinforcements CARDS",
     );
 
     /// Section 10.7, the measure switch (R18.14): its three choices, in
@@ -544,21 +560,37 @@ pub(crate) fn status_sentences(
     }
 }
 
+/// What stands between two parts of the "Spent" line.
+const SEPARATOR: &str = " · ";
+
 /// Section 10.7, "Spent this round" (R18.13): the line under the line of
 /// the player in `slot`: "Spent: units N · techs N · levels N". `None` for
 /// a player who made no plan in the round: one who was out when the battle
-/// started (P59.2).
-pub(crate) fn spent_words(result: &ResultView<'_>, slot: Slot) -> Option<String> {
+/// started (P59.2). In a match with reinforcement cards (`with_cards`) it
+/// names what the card cost, and ends in the gold skips and cards gave
+/// (section 20.10; P71.15).
+pub(crate) fn spent_words(result: &ResultView<'_>, slot: Slot, with_cards: bool) -> Option<String> {
     let spent = result.spent.iter().find(|spent| spent.slot == slot)?;
     let gold = |gold: u32| thousands(i64::from(gold));
-    Some(fill(
-        &SPENT,
+    let entry = if with_cards {
+        &SPENT_WITH_CARDS
+    } else {
+        &SPENT
+    };
+    let mut words = fill(
+        entry,
         &[
             ("UNITS", &gold(spent.units)),
             ("TECHS", &gold(spent.techs)),
             ("LEVELS", &gold(spent.levels)),
+            ("CARDS", &gold(spent.cards)),
         ],
-    ))
+    );
+    if let Some(given) = from_reinforcements(with_cards, spent.from_cards) {
+        words.push_str(SEPARATOR);
+        words.push_str(&given);
+    }
+    Some(words)
 }
 
 /// Section 10.7 (P59.1): the chart's heading for a measure: "Damage dealt",
@@ -712,7 +744,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         result.into(),
     );
     unit_counts(context, board.battle, arena, board.pair);
-    let list = standings(context, arena, false);
+    let list = standings(context, arena, false, None);
 
     // Section 10.7 (R18.14): the switch "starts on "Dealt" each time the
     // screen opens": for each round's and each attempt's result, not when
@@ -724,9 +756,11 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     }
     let can_continue =
         matches!(result.clock, ResultClock::Running { .. }) && state.continued != Some(key);
+    let focus_asked = std::mem::take(&mut state.focus_asked);
     let focus_continue = can_continue
-        && (context.opened || !state.continue_was_enabled)
-        && crate::base::focus::focused(context.egui).is_none();
+        && (focus_asked
+            || ((context.opened || !state.continue_was_enabled)
+                && crate::base::focus::focused(context.egui).is_none()));
     state.continue_was_enabled = can_continue;
 
     // Section 16.8: the panel stands beside the standings list when there is
@@ -860,7 +894,13 @@ fn contents(
         ui.label(words);
     }
     ui.add_space(ITEM_SPACING_POINTS);
-    lines_grid(ui, parts, result);
+    let lines = ui.scope(|ui| lines_grid(ui, parts, result)).response.rect;
+    // Section 10.17: the tutorial's eighth step points here.
+    crate::base::pieces::coach::mark(
+        ui,
+        crate::base::pieces::coach::Target::LifePointLines,
+        lines,
+    );
     if let Some(words) = reached_line(parts.in_match, result) {
         ui.add_space(ITEM_SPACING_POINTS);
         ui.label(RichText::new(words).strong());
@@ -873,19 +913,37 @@ fn contents(
     headed_chart(ui, parts, rows, room, 3.5, chart);
 }
 
-/// A line of small muted words in the first column of a grid that does not
-/// widen the column: the words run on under the columns beside it, up to
-/// `right`, and are cut short with an ellipsis where they do not fit.
-fn under_row(ui: &mut Ui, words: String, right: f32) {
+/// Lines of small muted words in the first column of a grid that do not widen
+/// the column: the words run on under the columns beside it, up to `right`.
+/// Where they do not fit they go on in a line below from one of their " · "
+/// on, and a part too long for a line of its own is cut short with an
+/// ellipsis. Each line ends its row of the grid.
+fn under_rows(ui: &mut Ui, words: &str, right: f32) {
+    let small = crate::base::theme::font(&TextStyle::Small);
+    let room = right - ui.next_widget_position().x;
+    let mut lines: Vec<String> = Vec::new();
+    for part in words.split(SEPARATOR) {
+        if let Some(line) = lines.last_mut() {
+            let longer = format!("{line}{SEPARATOR}{part}");
+            if text_width(ui, &longer, small.clone()) <= room {
+                *line = longer;
+                continue;
+            }
+        }
+        lines.push(part.to_string());
+    }
     let height = ui.text_style_height(&TextStyle::Small);
-    let (cell, _) = ui.allocate_exact_size(Vec2::new(0.0, height), Sense::hover());
-    let room = Rect::from_min_max(cell.min, Pos2::new(right.max(cell.left()), cell.bottom()));
-    let mut wide = ui.new_child(
-        UiBuilder::new()
-            .max_rect(room)
-            .layout(Layout::left_to_right(Align::Center)),
-    );
-    wide.add(egui::Label::new(small_muted(words)).truncate());
+    for line in lines {
+        let (cell, _) = ui.allocate_exact_size(Vec2::new(0.0, height), Sense::hover());
+        let room = Rect::from_min_max(cell.min, Pos2::new(right.max(cell.left()), cell.bottom()));
+        let mut wide = ui.new_child(
+            UiBuilder::new()
+                .max_rect(room)
+                .layout(Layout::left_to_right(Align::Center)),
+        );
+        wide.add(egui::Label::new(small_muted(line)).truncate());
+        ui.end_row();
+    }
 }
 
 /// Sections 10.7 and 16.8: each player's line under the headings "Before",
@@ -924,9 +982,10 @@ fn lines_grid(ui: &mut Ui, parts: Parts<'_, '_>, result: &ResultView<'_>) {
                     ui.label(small_muted(line.under));
                     ui.end_row();
                 }
-                if let Some(words) = spent_words(result, line.slot) {
-                    under_row(ui, words, right);
-                    ui.end_row();
+                if let Some(words) =
+                    spent_words(result, line.slot, parts.in_match.state.rules.cards)
+                {
+                    under_rows(ui, &words, right);
                 }
             }
         });
@@ -1062,12 +1121,14 @@ fn board_block(
                             }
                         }
                         ui.end_row();
-                        let spent = Some(slot)
-                            .filter(|slot| !pair.has_copy_of(*slot))
-                            .and_then(|slot| spent_words(&over, slot));
+                        let spent =
+                            Some(slot)
+                                .filter(|slot| !pair.has_copy_of(*slot))
+                                .and_then(|slot| {
+                                    spent_words(&over, slot, parts.in_match.state.rules.cards)
+                                });
                         if let Some(words) = spent {
-                            under_row(ui, words, right);
-                            ui.end_row();
+                            under_rows(ui, &words, right);
                         }
                     }
                 });
