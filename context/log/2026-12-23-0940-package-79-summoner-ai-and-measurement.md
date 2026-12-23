@@ -1,7 +1,7 @@
 # Package 79: the AI, the harness and the measurement with the Summoner
 
 - Date and who: 2026-12-23, Claude (Opus 5.6 at high effort for the measurement and the spec text, then Fable 5.2; the summoning in groups and the faster step 8 by a Fable subagent at medium effort; read a second time by Opus at high effort) for treemom
-- PR and branch: opened from `claude/project-thread-in1uun`, built on pull request 200's head 50645e8c; it merges after 200
+- PR and branch: https://github.com/Sun-flow/mech-game-ddev/pull/210, `claude/project-thread-in1uun`, built on pull request 200's head 50645e8c; it merges after 200
 - Input: `SPECS.md` section 21, package 79; treemom's numbers for the Thrall after the measurement ([note](../decisions/2026-12-23-summoner-numbers.md), A239).
 - Changed:
   - `SPECS.md`, in commits before the code: the group of 4 and the first tick in R21.14 and R8.14, the Thrall's row in 12.1 and 12.13, the Summoner in the AI's category, row depth and counter table (R8.33, R19.10, 12.15, 12.16), four counter checks and the Summoner's line in 13.5, `summoners-200` in 9.3, 13.6 and 13.8, the texts of 10.5 and 10.15.
