@@ -1286,14 +1286,15 @@ struct AskRow {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Tile {
     Kind(UnitKind),
-    Tech(Tech),
+    /// A tech for the kind chosen.
+    Tech(Tech, UnitKind),
 }
 
 impl Tile {
     fn name(self) -> &'static str {
         match self {
             Tile::Kind(kind) => kind_name(kind),
-            Tile::Tech(tech) => texts::tech_name(tech),
+            Tile::Tech(tech, _) => texts::tech_name(tech),
         }
     }
 }
@@ -1320,8 +1321,11 @@ impl Ask {
         let kinds: Vec<Tile> = kinds.into_iter().map(Tile::Kind).collect();
         let chosen = wait.kind.map(Tile::Kind);
         ask.add(painter, width, &question, &kinds, chosen);
-        if wait.kind.is_some() {
-            let techs: Vec<Tile> = techs.into_iter().map(Tile::Tech).collect();
+        if let Some(kind) = wait.kind {
+            let techs: Vec<Tile> = techs
+                .into_iter()
+                .map(|tech| Tile::Tech(tech, kind))
+                .collect();
             ask.add(painter, width, text(&texts::OFFER_ASK_TECH), &techs, None);
         }
         ask
@@ -1350,7 +1354,7 @@ impl Ask {
             let name = line(painter, tile.name(), &TextStyle::Body, false);
             let shape = match tile {
                 Tile::Kind(_) => SHAPE + LINE_GAP,
-                Tile::Tech(_) => 0.0,
+                Tile::Tech(..) => 0.0,
             };
             let tile_width = 2.0 * MARGIN + shape + name.size().x;
             if at.x + tile_width > width && at.x > start {
@@ -1392,7 +1396,7 @@ impl Ask {
                         let id = Id::unique("build_offer_kind").with(kind as u8);
                         (&mut state.offer.kinds, id)
                     }
-                    Tile::Tech(tech) => {
+                    Tile::Tech(tech, _) => {
                         let id = Id::unique("build_offer_tech").with(tech as u8);
                         (&mut state.offer.techs, id)
                     }
@@ -1413,12 +1417,14 @@ impl Ask {
                 paint_line(ui.painter(), left, rect.center().y, name);
                 let response = match tile {
                     Tile::Kind(_) => response,
-                    Tile::Tech(tech) => focus::tooltip(response, texts::tech_effect(tech)),
+                    Tile::Tech(tech, kind) => {
+                        focus::tooltip(response, texts::tech_effect(tech, kind))
+                    }
                 };
                 if response.clicked() {
                     clicked = Some(match tile {
                         Tile::Kind(kind) => Clicked::Kind(kind),
-                        Tile::Tech(tech) => Clicked::Tech(tech),
+                        Tile::Tech(tech, _) => Clicked::Tech(tech),
                     });
                 }
             }
