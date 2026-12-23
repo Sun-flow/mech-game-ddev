@@ -444,7 +444,7 @@ fn section_13_3_the_offer_finds_a_match_file_by_what_it_holds() {
     let other = MatchId([0xff; 16]);
     write("the lost one.mgm", match_id(), now_ms - 3_600_000);
     write(
-        "Kestrel_duel-vs-ai_2026-12-21.mgm",
+        "Kestrel_duel-vs-ai_2026-12-21_v0.7.0.mgm",
         other,
         now_ms - 7_200_000,
     );
@@ -459,7 +459,7 @@ fn section_13_3_the_offer_finds_a_match_file_by_what_it_holds() {
     // just now.
     write("the lost one.mgm", match_id(), now_ms - 2 * DAY * 1_000);
     write(
-        "Kestrel_duel-vs-ai_2026-12-21.mgm",
+        "Kestrel_duel-vs-ai_2026-12-21_v0.7.0.mgm",
         other,
         now_ms - 2 * DAY * 1_000,
     );
@@ -739,7 +739,7 @@ fn a133_a_feedback_file_holds_no_display_name() {
     // The file's own name holds the names too (A236).
     let named_path = folders
         .matches
-        .join("Kestrel0-Kestrel1_duel_2026-12-11.mgm");
+        .join("Kestrel0-Kestrel1_duel_2026-12-11_v0.7.0.mgm");
     fs::write(&named_path, &named_bytes).unwrap();
     let broken_path = folders.matches.join("match-20261211-111500-0b010203.mgm");
     fs::write(&broken_path, &named_bytes[..named_bytes.len() - 3]).unwrap();
@@ -977,7 +977,7 @@ fn section_13_2_feedback_saved_is_written_with_the_file() {
             },
             FeedbackSource {
                 kind: AttachmentType::Match,
-                path: PathBuf::from("Kestrel-Halcyon_duel_2026-12-11.mgm"),
+                path: PathBuf::from("Kestrel-Halcyon_duel_2026-12-11_v0.7.0.mgm"),
             },
         ]))
         .unwrap();

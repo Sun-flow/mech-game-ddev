@@ -109,7 +109,7 @@ fn section_13_3_a_renamed_file_stays_in_the_list() {
     };
     write("that time I won.MGM", "2026-12-20T10:00:00Z");
     write(
-        "Kestrel-Halcyon_duel_2026-12-21.mgm",
+        "Kestrel-Halcyon_duel_2026-12-21_v0.7.0.mgm",
         "2026-12-21T09:15:00Z",
     );
     // The name of the older form says another time than the file does.
@@ -121,7 +121,7 @@ fn section_13_3_a_renamed_file_stays_in_the_list() {
         names,
         [
             OLDER,
-            "Kestrel-Halcyon_duel_2026-12-21.mgm",
+            "Kestrel-Halcyon_duel_2026-12-21_v0.7.0.mgm",
             "that time I won.MGM"
         ]
     );

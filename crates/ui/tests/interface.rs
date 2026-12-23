@@ -341,7 +341,7 @@ fn what_only_game_knows_is_handed_in() {
         exclusive_available: true,
         display_confirmation_s: Some(10),
         log_dir_custom: false,
-        kept_match_file: Some("Kestrel_duel-vs-ai_2026-12-10.mgm"),
+        kept_match_file: Some("Kestrel_duel-vs-ai_2026-12-10_v0.7.0.mgm"),
         match_file_unreadable: false,
         timings: DebugTimings::default(),
         crash_offer: true,
