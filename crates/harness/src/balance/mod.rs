@@ -1,4 +1,5 @@
-//! `mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]`
+//! `mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]
+//! [--card NAME[:KIND]] [--card-b NAME[:KIND]]`
 //! (SPECS.md section 13.5): runs a balance suite of headless battles and
 //! prints its tables.
 //!
@@ -18,7 +19,7 @@ pub(crate) mod table;
 use std::path::PathBuf;
 
 use crate::{fail, option_pairs, print_all, usage};
-use army::NoPlace;
+use army::{NoPlace, SideCard};
 use run::{BattleResult, run_battle};
 use suites::{Options, Suite};
 
@@ -27,6 +28,9 @@ struct BalanceArgs {
     suite: String,
     options: Options,
     csv: Option<PathBuf>,
+    /// The cards every side A holds (`--card`), and every side B
+    /// (`--card-b`).
+    cards: [Vec<SideCard>; 2],
 }
 
 /// `mech-harness balance ...`: status 0, or 1 when a file cannot be read or
@@ -36,7 +40,7 @@ pub fn balance_command(args: &[String]) -> u8 {
     let Some(asked) = parse(args) else {
         return usage();
     };
-    let suite = match suites::built_in(&asked.suite, asked.options) {
+    let mut suite = match suites::built_in(&asked.suite, asked.options) {
         Some(suite) => suite,
         None => {
             let Ok(text) = std::fs::read_to_string(&asked.suite) else {
@@ -53,6 +57,12 @@ pub fn balance_command(args: &[String]) -> u8 {
             }
         }
     };
+    // Section 13.5: "the command line's come after" a suite file's own.
+    let [for_a, for_b] = asked.cards;
+    for matchup in &mut suite.matchups {
+        for_a.iter().for_each(|&card| matchup.a.hold(card));
+        for_b.iter().for_each(|&card| matchup.b.hold(card));
+    }
     let (results, per_matchup) = match run_suite(&suite) {
         Ok(run) => run,
         Err(error) => return fail(&error),
@@ -70,7 +80,8 @@ pub fn balance_command(args: &[String]) -> u8 {
     0
 }
 
-/// Reads the options, in any order, each at most once.
+/// Reads the options, in any order, each at most once but `--card` and
+/// `--card-b`, which may come more than once.
 fn parse(args: &[String]) -> Option<BalanceArgs> {
     let (suite, rest) = args.split_first()?;
     let mut options = Options {
@@ -79,6 +90,7 @@ fn parse(args: &[String]) -> Option<BalanceArgs> {
         walls: None,
     };
     let mut csv = None;
+    let mut cards = [Vec::new(), Vec::new()];
     for (option, value) in option_pairs(rest)? {
         match option {
             "--seeds" if options.seeds.is_none() => {
@@ -89,6 +101,8 @@ fn parse(args: &[String]) -> Option<BalanceArgs> {
             }
             "--walls" if options.walls.is_none() => options.walls = Some(value.parse().ok()?),
             "--csv" if csv.is_none() => csv = Some(PathBuf::from(value)),
+            "--card" => cards[0].push(SideCard::named(value).ok()?),
+            "--card-b" => cards[1].push(SideCard::named(value).ok()?),
             _ => return None,
         }
     }
@@ -96,6 +110,7 @@ fn parse(args: &[String]) -> Option<BalanceArgs> {
         suite: suite.clone(),
         options,
         csv,
+        cards,
     })
 }
 
