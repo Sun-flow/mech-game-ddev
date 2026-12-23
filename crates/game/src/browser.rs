@@ -1,5 +1,5 @@
 //! Opening the issue page in the system's browser (SPECS.md section 13.10,
-//! R18.25; A240), for "Send on GitHub" on the Feedback screen.
+//! R18.25; A244), for "Send on GitHub" on the Feedback screen.
 
 use std::io;
 use std::process::{Command, Stdio};

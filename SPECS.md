@@ -68,7 +68,7 @@ A version changes only together with this table.
 | `win-msgbox` | 0.2.2 | The message box when the game cannot start; Windows only (section 13.1) | A132 (Q296) |
 | `reqwest` | 0.13.5 | The feedback upload (in `game` only; default features off, features `blocking` and `rustls-no-provider`) | A200 (P60.3) |
 | `rustls` | 0.23.48 | The crypto provider `game` gives the feedback upload's client (in `game` only; default features off, features `ring` and `std`) | A200 (P60.3) |
-| `webbrowser` | 1.2.8 | Opening the issue page in the system's browser (in `game` only; feature `hardened`: web addresses only) | A240 (P60.2) |
+| `webbrowser` | 1.2.8 | Opening the issue page in the system's browser (in `game` only; feature `hardened`: web addresses only) | A244 (P60.2) |
 | `proptest` | 1.12.0 | Property tests (development only) | D15 |
 | `kira` | 0.12.6 | Sound [Later] | D16 |
 
@@ -4594,7 +4594,7 @@ What leaves the machine with an upload is R18.19, in section 7.11.
 **Sending it by hand (Q226, B0.5).** "Send it myself" starts the system's file manager as "Open data folder" does (section 13.1): on Windows `explorer` with the two arguments `/select,` and the file's path joined as one (`/select,PATH`), so the file is shown selected; on Linux `xdg-open` with the `feedback` folder.
 "Send on GitHub" opens the address `https://github.com/Sun-flow/mech-game-ddev/issues/new?title=TITLE&body=BODY` in the system's browser, the two values percent-encoded as UTF-8 (every byte but the unreserved characters of RFC 3986).
 
-- **R18.25 Opening the issue page (Q432, P60.2; A240).** The address is handed to the crate `webbrowser`, never to `explorer`, which opens a folder window for an address that holds a query.
+- **R18.25 Opening the issue page (Q432, P60.2; A244).** The address is handed to the crate `webbrowser`, never to `explorer`, which opens a folder window for an address that holds a query.
   On Windows the crate starts the program Windows names as the default browser, with the address as its argument.
   On Linux it tries the browsers of the variable `BROWSER`, then the desktop's own setting, then the opener of the desktop in use, then `x-www-browser`, and takes the first that starts; when none does, `game` starts `xdg-open` with the address, which the crate does not try.
   Its feature `hardened` makes it refuse any address that is not `http` or `https`.
@@ -6031,7 +6031,7 @@ treemom: "submitting feedback files seems to have issues with the "through GitHu
 Decision A200, from her answers to Q432 to Q435.
 
 **Moved by package 60.** This section's rules now live in the sections they belong to, under their own numbers: the three forms, their controls, Send, "Save only" and the states in section 10.14, with the crash offer's form in section 10.2; the feedback file of format 2, R18.15 (the request), R18.16 (the address), R18.17 (the service), R18.18 (`/v1/match`), R18.25 (opening the issue page), the issue's body and `mech-harness feedback`'s output in section 13.10; R18.19 (what leaves the machine) in section 7.11, with R7.17 and section 2.4's bullet on network traffic; the HTTPS client's rows in section 2.2, with `game`'s row in section 5.1 and the worker thread in section 5.3; the `feedback_sent` event in section 13.2; and section 15.2's list; where this section and those differ, they hold.
-They differ in what package 60 settled while building it, each a question treemom answered on 2026-12-23: the service's limit is 5 requests in 60 seconds, not 30 an hour (P60.1); the issue page is opened through the crate `webbrowser`, with no `windows-sys` row in section 2.2 (P60.2, A240); the client is `reqwest` with the features of section 2.2 and `rustls` beside it for the crypto provider (P60.3); and the readings P60.4 to P60.7.
+They differ in what package 60 settled while building it, each a question treemom answered on 2026-12-23: the service's limit is 5 requests in 60 seconds, not 30 an hour (P60.1); the issue page is opened through the crate `webbrowser`, with no `windows-sys` row in section 2.2 (P60.2, A244); the client is `reqwest` with the features of section 2.2 and `rustls` beside it for the crypto provider (P60.3); and the readings P60.4 to P60.7.
 AC114, AC115 and AC118 stay in section 18.12, and AC69 and AC71 of section 14 are reworded for the three forms.
 
 **The defect, and its repair (Q432).** "Send on GitHub" starts `explorer` with the address as its argument on Windows (section 13.10).

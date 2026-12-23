@@ -35,5 +35,5 @@ treemom answered P60.1 to P60.9: eight as built, and P60.2 changed to the browse
 
 ## What it changes
 
-- A240: `SPECS.md` sections 2.2, 5.1 and 13.10 (R18.25).
+- A244: `SPECS.md` sections 2.2, 5.1 and 13.10 (R18.25).
 - P60.1 to P60.9 are answered in [questions-answered/](../questions-answered/README.md).
