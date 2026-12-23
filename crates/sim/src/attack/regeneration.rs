@@ -5,7 +5,8 @@ use crate::state::BattleState;
 
 /// R21.11, in step 4 of tick T: when T is a multiple of 15, the unit at
 /// `index`, if it is alive and its owner has Regeneration for its kind,
-/// gains 2/100 of its own maximum HP (at its level, R17.7), never above it.
+/// gains 2/100 of its own maximum HP (at its level, R17.7), a Sentinel 1/100
+/// (A234), never above it.
 pub(super) fn regenerate(state: &mut BattleState, index: usize) {
     let constants = rule_constants();
     if !state.tick.is_multiple_of(constants.regeneration_ticks) {
@@ -16,8 +17,9 @@ pub(super) fn regenerate(state: &mut BattleState, index: usize) {
         return;
     }
     let max_hp = state.stats_of(unit).max_hp;
+    let healed = max_hp.scaled(constants.regeneration.of(unit.kind));
     let unit = &mut state.units[index];
-    unit.hp = (unit.hp + max_hp.scaled(constants.regeneration)).min(max_hp);
+    unit.hp = (unit.hp + healed).min(max_hp);
 }
 
 #[cfg(test)]
@@ -29,10 +31,11 @@ mod tests {
     use crate::testing::{SLOT_1, battle, frame_of, give_techs, of, point, unit, whole};
 
     /// The four kinds of section 12.3 with 2/100 of their maximum HP at
-    /// level 1, by hand from section 12.1: 1,500, 2,200, 900 and 900.
+    /// level 1, the Sentinel with 1/100 (A234), by hand from section 12.1:
+    /// 1,500, 2,200, 900 and 900.
     const HEALED: [(UnitKind, i32); 4] = [
         (UnitKind::Bruiser, 30),
-        (UnitKind::Sentinel, 44),
+        (UnitKind::Sentinel, 22),
         (UnitKind::Dragoon, 18),
         (UnitKind::Seeder, 18),
     ];
@@ -55,7 +58,7 @@ mod tests {
     }
 
     #[test]
-    fn r21_11_each_of_the_four_kinds_gains_2_hundredths_of_its_maximum_hp() {
+    fn r21_11_a_sentinel_gains_1_hundredth_of_its_maximum_hp_and_the_others_2() {
         for (kind, heals) in HEALED {
             let mut state = hurt(kind);
             step_4_of(&mut state, 15);
@@ -76,7 +79,7 @@ mod tests {
         }
         // T is `state.tick` when the tick is stepped, so 0 counts.
         assert_eq!(healed_in, [0, 15, 30, 45, 60]);
-        assert_eq!(of(&state, 1).hp, whole(100 + 5 * 44));
+        assert_eq!(of(&state, 1).hp, whole(100 + 5 * 22));
     }
 
     #[test]
@@ -99,7 +102,7 @@ mod tests {
             stats: effective_stats_at_level(UnitKind::Sentinel, &[Tech::Regeneration], 2),
         }];
         step_4_of(&mut state, 15);
-        assert_eq!(of(&state, 1).hp, whole(100 + 88));
+        assert_eq!(of(&state, 1).hp, whole(100 + 44));
     }
 
     #[test]
@@ -118,25 +121,25 @@ mod tests {
         give_techs(&mut state, 1, UnitKind::Sentinel, &[Tech::Regeneration]);
         step_4_of(&mut state, 15);
         assert_eq!(of(&state, 1).hp, whole(100));
-        assert_eq!(of(&state, SLOT_1 | 1).hp, whole(144));
+        assert_eq!(of(&state, SLOT_1 | 1).hp, whole(122));
     }
 
     #[test]
-    fn r21_11_it_cancels_two_stacks_of_poison_and_comes_after_them() {
+    fn r21_11_it_cancels_one_stack_of_poison_and_comes_after_it() {
         let mut state = hurt(UnitKind::Sentinel);
         let sentinel = &mut state.units[0];
-        sentinel.hp = whole(44);
-        sentinel.poison_stacks = 2;
-        // Falls to 15, a multiple of 15, so its damage of 44 is due.
+        sentinel.hp = whole(22);
+        sentinel.poison_stacks = 1;
+        // Falls to 15, a multiple of 15, so its damage of 22 is due.
         sentinel.poison_ticks = 16;
         step_4_of(&mut state, 15);
-        // The poison comes first and takes the last 44 HP: a dead unit is
+        // The poison comes first and takes the last 22 HP: a dead unit is
         // not healed.
         assert!(!of(&state, 1).alive);
         assert_eq!(of(&state, 1).hp, Fx::ZERO);
 
         let mut state = hurt(UnitKind::Sentinel);
-        state.units[0].poison_stacks = 2;
+        state.units[0].poison_stacks = 1;
         state.units[0].poison_ticks = 16;
         step_4_of(&mut state, 15);
         assert_eq!(of(&state, 1).hp, whole(100));
@@ -157,10 +160,10 @@ mod tests {
             of(state, 1).hp
         };
         // The first call of `step` is tick 0, the sixteenth tick 15.
+        assert_eq!(hp_after(1, &mut state, &mut frame), whole(122));
+        assert_eq!(hp_after(14, &mut state, &mut frame), whole(122));
         assert_eq!(hp_after(1, &mut state, &mut frame), whole(144));
-        assert_eq!(hp_after(14, &mut state, &mut frame), whole(144));
-        assert_eq!(hp_after(1, &mut state, &mut frame), whole(188));
-        assert_eq!(hp_after(15, &mut state, &mut frame), whole(232));
+        assert_eq!(hp_after(15, &mut state, &mut frame), whole(166));
     }
 
     #[test]

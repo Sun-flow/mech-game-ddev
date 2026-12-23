@@ -116,6 +116,17 @@ impl<const N: usize> Declared<[(&'static str, TextEntry); N]> {
     }
 }
 
+/// A tech and a kind it applies to, with the tech's text for that kind.
+impl<const N: usize> Declared<[((sim::Tech, sim::UnitKind), TextEntry); N]> {
+    pub(crate) const fn count(&self) -> usize {
+        N
+    }
+
+    pub(crate) const fn text(&self, index: usize) -> TextEntry {
+        self.0[index].1
+    }
+}
+
 /// Pairs of texts: both texts of the first pair, then of the second.
 impl<const N: usize> Declared<[(TextEntry, TextEntry); N]> {
     pub(crate) const fn count(&self) -> usize {
