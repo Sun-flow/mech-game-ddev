@@ -6812,7 +6812,7 @@ The two packages share that move, as the code numbers techs without a gap; each 
 This section belongs to the work treemom opened on 2026-12-22 with her list of new techs and a new unit (brief B0.22; A216, A225).
 It is not built until it is merged.
 Her words are quoted where a rule comes from them; everything outside this section that it does not change holds as written.
-It has two parts, which ship apart (treemom, 2026-12-22: "techs can probably go in now. summoner is likely to have to wait until next release, but we can start building it now"): sections 21.1 to 21.6, seven techs for the kinds of today, one of them shared by four kinds, for version 0.7.0; and sections 21.7 to 21.13, the Summoner, for the release after it.
+It has two parts, planned to ship apart (treemom, 2026-12-22) and now both for version 0.7.0 (A236; treemom, 2026-12-23: "if summoner is ready, we can add it for 0.7.0"): sections 21.1 to 21.6, seven techs for the kinds of today, one of them shared by four kinds, and sections 21.7 to 21.13, the Summoner.
 
 **How this section meets the rest of the spec.** As in sections 17, 18 and 20: each package of section 21.16 moves the rules and numbers it builds from this section into the sections they belong to (6.5, 6.6, 8, 10, 12, 13), in its own pull request, in a commit before its code.
 Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
@@ -7104,7 +7104,7 @@ The AI and the benchmark scenario below are package 79's.
 - **The Units guide (section 10.15)** gains the Summoner: summary "Summons a fighter every seven seconds."; how it is played: "Stands behind the line and grows an army the longer the battle lasts. It cannot fight for itself, so anything that reaches it kills it. Its techs choose what its Thralls are for."
   The wording is ours, for treemom to read in package 78's pull request.
 - **The AI.** The Summoner's category is support (R8.33) and its role Support (section 12.15); package 79 runs the counter table again with it (section 12.16).
-- **Compatibility.** The Summoner changes the simulation, the plan's allowed values and the match file's contents, so the release that first carries it raises the game version, and no package of sections 21.7 to 21.11 merges before 0.7.0 is tagged (treemom, 2026-12-22).
+- **Compatibility.** The Summoner changes the simulation, the plan's allowed values and the match file's contents, so the release that first carries it, 0.7.0 (A236), raises the game version.
 
 ### 21.13 What is not in this section
 
@@ -7144,7 +7144,7 @@ Her note to Q470 offered the name "Acidic Retort" for the tech her list called a
 ### 21.16 Build plan
 
 Packages 73 to 79, on the rules of section 15.6 and of "Parallel branches" in `context/setup.md`.
-Packages 73 to 75 are the techs, for version 0.7.0; packages 76 to 79 are the Summoner, which may be built at once on their branches and merge only after 0.7.0 is tagged.
+Packages 73 to 75 are the techs and packages 76 to 79 the Summoner, all for version 0.7.0 (A236); packages 76 to 78 reach `main` in one pull request, and package 79 follows.
 Packages 73, 74, 76 and 77 change the simulation and say so in their work files.
 All of them need package 55 (Chaff Bay, tech 40, and its offsets) merged.
 The techs need nothing of the Summoner, and nothing of the reinforcement cards but the order of R21.2: a package that merges after package 67 or 68 (section 20.14) takes `main` first and places its part of a hit's amount where R21.2 says.

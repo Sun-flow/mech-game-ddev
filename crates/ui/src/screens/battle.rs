@@ -1231,7 +1231,9 @@ fn unit_card(
 ) {
     let stats = world.battle.battle.stats_of(unit);
     let regenerates = (world.battle.battle.player(unit.owner))
-        .is_some_and(|owner| owner.techs[unit.kind as usize].has(Tech::Regeneration));
+        // Nobody owns a tech for the Thrall (R21.13).
+        .and_then(|owner| owner.techs.get(unit.kind as usize))
+        .is_some_and(|levels| levels.has(Tech::Regeneration));
     let at = world.to_points(world.unit_at(unit))
         + egui::vec2(
             world.radius(unit) * world.points_per_unit() + ITEM_SPACING_POINTS * 2.0,
