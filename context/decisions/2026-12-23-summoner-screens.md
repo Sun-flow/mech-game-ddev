@@ -19,7 +19,7 @@ On P78.1: "shop line seems unclear, since "summon a xx" is written twice".
 
 ## Decision
 
-A232:
+A233:
 
 - The Thralls' stats of a placed Summoner are in a card on pointing at the line "Summons a Thrall every 7 s".
 - The Summoner is a hollow square with a filled circle at its centre, the Thrall a teardrop.

@@ -1540,11 +1540,12 @@ Geometry follows section 6.2 exactly.
   Effects 6 and 7 act for every spawn, not Thralls alone (A228; treemom: "most effects should apply to all of summoners summons, whether they are specifically thralls or not"): a copied Sentinel that dies explodes for 100, leaves acid and heals its allies within 60 by its own maximum HP, 2,200 at level 1 before Soul Link.
   Toxic Swarm stands before them, as the last of the effects of v's own kind (P77.2).
 - **R21.16 Necromancy (A216, Q465; treemom: "whenever a unit (allied or enemy) dies within summoner's range, gain a stack of "soul essence". At 15 stacks, spawn a copy of the next unit to die in range").** Each unit has `essence` (`u8`), 0 at the start of a battle.
-  Effect 8 of R8.10: for each death (victim v), for every Summoner s other than v that is alive when this effect begins for v and whose owner has Necromancy, in ID order, with v's position within s's attack range of s (R6.12): if s's `essence` is below 15 it rises by 1; otherwise, if s may still make a copy in this tick and no Summoner of the same owner has made a copy of v, it becomes 0 and a **copy** of v appears for s's owner; otherwise it stays 15.
-  A Summoner makes at most one copy in a tick, and one that appeared in this tick makes none in it (P77.1): without that, two sides with sixteen Summoners each and Acidic Retort could kill and copy each other's spawns in one step without end.
-  So one death gives each player at most one copy, made by that player's Summoner of lowest ID that stands at 15 and may make one.
-  Over many ticks nothing bounds the copies, since a copy's death counts too: with about 20 or more Summoners a side the copies can outnumber the dead (P77.7).
-  Every death counts, of any team, s's own Thralls and copies included; a frozen Summoner gathers essence and copies as any other.
+  Effect 8 of R8.10: for each death (victim v), for every Summoner s other than v that is alive when this effect begins for v and whose owner has Necromancy, in ID order, with v's position within s's attack range of s (R6.12): if s's `essence` is below 15 it rises by 1; otherwise, if no Summoner of the same owner has made a copy of v, it becomes 0 and a **copy** of v appears for s's owner; otherwise it stays 15.
+  So one death gives each player at most one copy, made by that player's Summoner of lowest ID that stands at 15.
+  Every death counts, of any team, s's own Thralls included, but for a copy's: **a raised unit rises only once** (A232; treemom chose it of the two on 2026-12-23).
+  When v is a copy (`copied` = 1), whoever's it is, its death, and its fall under Undying, give no essence and leave no copy; effects 1 to 7 act for it as for any unit.
+  So the copies are at most one a player for each unit that was placed, summoned or left by Scavenge or Chaff Bay, and the copies made in one step 8 come to an end.
+  A frozen Summoner gathers essence and copies as any other.
   The copy is a unit of v's kind and v's level, with the effective stats and the techs of **s's owner** for that kind at that level, not those of v's owner; it appears at v's position, moved and created as Scavenge creates a unit, by the radius of its own kind, with s's `owner`, `team` and `pack_id`, `level` = v's, `copied` = 1, full HP at the count of R21.19 that includes it, `barrier_hp` = its barrier HP stat, `summon_ticks` as R21.14 has it, and zero in every other field, so its once-a-battle techs are unused.
   If its owner holds Deployment Shields it has a shield of 1/10 of the HP it appears with (R20.21; P77.3), which a summoned Thrall and a spawned Chaff do not have.
   A copy is a unit of its kind for every rule: its unit value and the experience it gives are those of a unit of its kind's pack at the copy's level (a Thrall's as R21.13 has them), a copied Summoner summons and gathers essence, and its damage, kills and experience count for s's pack.
@@ -2377,7 +2378,7 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
   While the pointer rests on a shop item, faded or not, a small panel shows beside the pointer, below and to the right of it, moved inside the window where it would not fit; while a shop item has keyboard focus and the pointer is not on an item, it shows beside that item, at its right.
   It holds the kind's shape, the pack's name, its unit count and cost; the kind's one-line summary (section 10.15); and the pack's effective stats with the info box's icons, in its grid of three columns and in its order, DPS and projectile speed included (UI16; A171, A172), counting the local player's techs for that kind, those bought this round included, at level 1, as a pack is bought, with a changed stat's base value beside it in small muted text (Q138, Q139).
   Under the Summoner's stats, after a thin line, it holds the Thrall's shape, the words "Each Thrall" and the Thrall's effective stats in the same grid, with the local player's techs and cards for the Summoner counted (R21.13), at the level a Summoner's pack is bought at.
-  The time between two Thralls is in the one-line summary above and is not written a second time (A232).
+  The time between two Thralls is in the one-line summary above and is not written a second time (A233).
   It never shows the gains of a level, and its stats show no cards (R18.9): it follows the pointer and takes none.
   It holds no control and takes no click; it goes as soon as the pointer leaves the item or focus leaves the shop.
   It shows after Lock in as it does while planning (A192).
@@ -3381,7 +3382,7 @@ Every other tech has one level.
 | 46 | `bulk_up` | Bulk Up | behaviour | Bruiser | The first time it falls to 50% of its HP, for 10 seconds it takes 30% less damage, heals 20 HP a second and deals 30 more damage (R21.10). |
 | 47 | `regeneration` | Regeneration | behaviour | Bruiser, Sentinel, Dragoon, Seeder | It heals 4% of its maximum HP a second (R21.11). |
 | 48 | `ranged_spawns` | Ranged Spawns | stat | Summoner | Its Thralls shoot: attack range 140. |
-| 49 | `necromancy` | Necromancy | behaviour | Summoner | Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side. |
+| 49 | `necromancy` | Necromancy | behaviour | Summoner | Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side. A risen unit rises only once. |
 | 50 | `acidic_retort` | Acidic Retort | behaviour | Summoner | A Thrall or a Necromancy copy that dies explodes: 100 damage within 60, and acid on the ground there for 6 seconds that halves armour and adds 20% to damage taken. |
 | 51 | `healing_spawns` | Healing Spawns | behaviour | Summoner | A Thrall or a Necromancy copy that dies heals allies within 60 by its maximum HP. |
 | 52 | `soul_link` | Soul Link | behaviour | Summoner | Each of your Thralls and Necromancy copies has +5% HP, armour and damage for every other one of yours alive. |
@@ -6961,17 +6962,17 @@ The Summoner's row of section 12.2; the Thrall has none:
 
 ### 21.9 Necromancy
 
-**Moved by package 77.** The tech's row now lives in section 12.3, R21.16 in section 8.7 as effect 8 of R8.10, `essence` in section 6.5 and its number in section 12.4; where this section and those differ, they hold: a Summoner makes at most one copy in a tick (P77.1).
+**Moved by package 77.** The tech's row now lives in section 12.3, R21.16 in section 8.7 as effect 8 of R8.10, `essence` in section 6.5 and its number in section 12.4; where this section and those differ, they hold.
 The unit card's line now lives in section 10.6.
 
 | # | Identifier | Name | Type | Applies to | Effect |
 | --- | --- | --- | --- | --- | --- |
-| 49 | `necromancy` | Necromancy | behaviour | Summoner | Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side. |
+| 49 | `necromancy` | Necromancy | behaviour | Summoner | Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side. A risen unit rises only once. |
 
 - **R21.16 (treemom: "whenever a unit (allied or enemy) dies within summoner's range, gain a stack of "soul essence". At 15 stacks, spawn a copy of the next unit to die in range").** Each unit gains `essence` (`u8`), 0 at the start.
   A kill effect of R8.10, after the kind's own (Death Throes, Expendable, Scavenge, Chaff Bay, and R21.17 and R21.18): for each death (victim v), for every Summoner s other than v that is alive when this effect begins for v and whose owner has Necromancy, in ID order, with v's position within s's attack range of s: if s's `essence` is below 15 it rises by 1; otherwise, if no Summoner of the same owner has made a copy of v, it becomes 0 and a **copy** of v appears for s's owner; otherwise it stays 15.
   So one death gives each player at most one copy, made by that player's Summoner of lowest ID that stands at 15, and a field of Summoners cannot multiply the dead.
-  Every death counts, of any team, s's own Thralls and copies included.
+  Every death counts, of any team, s's own Thralls included, but for a copy's: a raised unit rises only once (A232).
   The copy is a unit of v's kind and v's level, with the effective stats and the techs of **s's owner** for that kind, not those of v's owner; it appears at v's position, moved and created as Scavenge creates a unit, with s's `owner`, `team` and `pack_id`, `level` = v's, full HP, `barrier_hp` = its barrier HP stat, `summon_ticks` as R21.14 has it, a shield of R20.21 if its owner holds that card, and zero in every other field, so its once-a-battle techs are unused.
   A copy is a unit of its kind for every rule: its unit value and the experience it gives are those of a unit of its kind's pack at the copy's level (a Thrall's as R21.13 has them), a copied Summoner summons, and its damage, kills and experience count for s's pack.
   Two players' Summoners at 15 each make a copy of the same death.
@@ -7036,7 +7037,7 @@ The AI and the benchmark scenario below are package 79's.
 - **The Draft/ban screen (section 10.4)** shows 16 cards; package 78 makes a mockup of it first, and treemom reviews it.
 - **Looks (section 12.9).** The Summoner is a hollow square with a filled dot at its centre, radius 15; the Thrall a teardrop pointing the way it faces, radius 6, never smaller than 3 pixels.
   An acid ground is drawn as a ground with a zigzag edge; a unit on acid shows a small zigzag under its health bar; the unit card says "On acid", and a spawn's with Soul Link "Soul Link +N%".
-  The Summoner's info box shows a dash for damage and for attacks per second, and the line "Summons a Thrall every 7 s"; its stat block shows the Thrall's row under its own, headed "Each Thrall" (A232).
+  The Summoner's info box shows a dash for damage and for attacks per second, and the line "Summons a Thrall every 7 s"; its stat block shows the Thrall's row under its own, headed "Each Thrall" (A233).
 - **The Units guide (section 10.15)** gains the Summoner: summary "Summons a fighter every seven seconds."; how it is played: "Stands behind the line and grows an army the longer the battle lasts. It cannot fight for itself, so anything that reaches it kills it. Its techs choose what its Thralls are for."
   The wording is ours, for treemom to read in package 78's pull request.
 - **The AI.** The Summoner's category is support (R8.33) and its role Support (section 12.15); package 79 runs the counter table again with it (section 12.16).
@@ -7064,7 +7065,7 @@ Their mark is "Techs" for the first part and "Summoner" for the second.
 | AC138 | Techs | Each state of section 21.6 is drawn with its mark and named on the unit card, none told apart by colour alone; `mech-harness balance techs` has a row for each of the seven, and its reports are in package 75's pull request. | UI29, UN40 |
 | AC139 | Summoner | The data tables hold the Summoner's and the Thrall's rows, the Summoner's pack and techs 48 to 52, and a test compares them; a plan or a ban naming the Thrall is rejected. | UN38 |
 | AC140 | Summoner | A Summoner alone summons a Thrall at the end of its 210th tick, its 420th and each 210 after, at the offsets of R21.14, with its `pack_id` and its level; a surviving Thrall counts 15 life points, a killed one gives 30 experience x its level and one Chaff to Scavenge, and its kills count for the Summoner's pack; a frozen Summoner's timer stands still; the Summoner never attacks; a Thrall of a player with Armour, Hardened Frame and High-Caliber for the Summoner has the stats worked by hand, and with Ranged Spawns shoots a bullet from 140. | UN38 |
-| AC141 | Summoner | A Summoner with Necromancy gains one essence for each death within 200 of it, an ally's too, and none for one at 201; at 15 the next death there leaves a copy of that kind and level on its side with its owner's techs, and its essence is 0; two Summoners of one player at 15 make one copy and the second keeps 15; a copied Summoner summons 210 ticks later and a copied Shield has its barrier. | UN39 |
+| AC141 | Summoner | A Summoner with Necromancy gains one essence for each death within 200 of it, an ally's too, and none for one at 201; at 15 the next death there leaves a copy of that kind and level on its side with its owner's techs, and its essence is 0; two Summoners of one player at 15 make one copy and the second keeps 15; a copied Summoner summons 210 ticks later and a copied Shield has its barrier; a copy's death gives no essence and leaves no copy. | UN39 |
 | AC142 | Summoner | A Thrall, and a copied Sentinel, that dies with Acidic Retort deals 100 less armour to each enemy within 60 and leaves a ground of radius 60 for 180 ticks on which a unit of either side has half its armour and takes 6/5 of each amount; with Healing Spawns each ally within 60 gains the dead unit's maximum HP, up to its own. | UN39 |
 | AC143 | Summoner | With Soul Link, three living Thralls and a copied Sentinel each have 23/20 of their HP, armour and damage; when one dies the others have 22/20 and no HP above their maximum; another player's spawns change nothing. | UN39 |
 | AC144 | Summoner | A battle with Summoners and every tech of sections 21.8 to 21.11 gives the same digest on Windows and Linux; budgets 1 to 4 hold on the scenario of 100 Summoners a side. | UN38, UN39, HR2 |

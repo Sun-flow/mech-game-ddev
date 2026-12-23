@@ -785,7 +785,7 @@ fn section_10_5_the_screens_texts() {
     // two lines that offer a sale (A195), the two reasons for no sell and
     // no move left (R20.23, R20.24), eleven of the beacon (20.10),
     // what a Summoner summons (R21.12) and the shop's heading of its
-    // Thralls (A232), three numerals, a name and an
+    // Thralls (A233), three numerals, a name and an
     // effect per tech (52, the Summoner's five of its own among them), 13
     // effects of a later level and 36 pairs of letters.
     assert_eq!(TEXT.len(), 105 + 20 + 4 + 2 * 52 + 13 + 36);
@@ -3651,7 +3651,7 @@ fn r21_13_the_summoners_box_shows_its_thralls() {
 /// Section 10.5, the shop (R21.13; AC145): the Summoner is the last item,
 /// and its stat block holds, under its own stats and the heading "Each
 /// Thrall", a Thrall's stats. The time between two Thralls is in the summary
-/// and is not said again (A232).
+/// and is not said again (A233).
 #[test]
 fn r21_13_the_shops_stat_block_of_the_summoner() {
     let mut harness = started(|_| {});

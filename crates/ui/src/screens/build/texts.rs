@@ -303,7 +303,7 @@ texts! {
     /// the time between two Thralls in seconds (R21.14).
     pub(crate) const SUMMONS: TextEntry = entry("build.summons", "Summons a Thrall every N s");
     /// Section 10.5, the shop: the heading of the Thrall's stats under the
-    /// Summoner's in the stat block (A232).
+    /// Summoner's in the stat block (A233).
     pub(crate) const EACH_THRALL: TextEntry = entry("build.each_thrall", "Each Thrall");
     /// A stat.
     pub(crate) const RANGE: TextEntry = entry("build.stat.range", "Range");
@@ -639,7 +639,7 @@ texts! {
         ),
         entry(
             "build.effect.necromancy",
-            "Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side.",
+            "Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side. A risen unit rises only once.",
         ),
         entry(
             "build.effect.acidic_retort",

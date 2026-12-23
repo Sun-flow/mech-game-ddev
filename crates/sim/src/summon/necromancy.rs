@@ -13,10 +13,6 @@ struct Necromancer {
     /// Its attack range, which nothing changes during a battle: read once,
     /// not for every death.
     range: Fx,
-    /// Whether it may still make a copy in this tick: it has made none, and
-    /// it did not appear in it (P77.1). Every chain of deaths and copies in
-    /// one step 8 ends because of this.
-    may_copy: bool,
 }
 
 /// The Summoners that gather essence in one step 8, in ID order. A dead one
@@ -39,7 +35,6 @@ impl Necromancers {
             .map(|unit| Necromancer {
                 id: unit.id,
                 range: state.stats_of(unit).attack_range,
-                may_copy: true,
             });
         Necromancers(list.collect())
     }
@@ -48,18 +43,23 @@ impl Necromancers {
     /// of the list that has the place of the death within its attack range,
     /// in ID order, gains one soul essence, or at 15 makes a copy of the
     /// victim and starts again from 0. One death gives each player at most
-    /// one copy; a Summoner at 15 that makes none stays at 15. Returns
-    /// whether a unit was added, which the frame's grid does not hold yet.
+    /// one copy; a Summoner at 15 that makes none stays at 15. A copy's own
+    /// death gives nothing (A232), so the copies of one step 8 come to an
+    /// end. Returns whether a unit was added, which the frame's grid does not
+    /// hold yet.
     pub(crate) fn gather(
         &mut self,
         state: &mut BattleState,
         frame: &mut TickFrame,
         victim: &Unit,
     ) -> bool {
+        if victim.copied {
+            return false;
+        }
         let full = rule_constants().necromancy_essence;
         let mut copy_made = [false; Slot::COUNT];
         let mut new_summoners = Vec::new();
-        for necromancer in &mut self.0 {
+        for necromancer in &self.0 {
             let Some(index) = state.unit_index(necromancer.id) else {
                 continue;
             };
@@ -75,21 +75,20 @@ impl Necromancers {
                 continue;
             }
             let slot = usize::from(summoner.owner.0);
-            if !necromancer.may_copy || copy_made[slot] {
+            if copy_made[slot] {
                 continue;
             }
             let summoner = summoner.clone();
             // The Summoner's place, taken before the copy moves it.
             state.units[index].essence = 0;
-            necromancer.may_copy = false;
             copy_made[slot] = true;
             let copy = raise_copy(state, frame, &summoner, victim);
             if victim.kind.summons() {
                 new_summoners.extend(copy);
             }
         }
-        // A copied Summoner gathers from the next death on, and makes no
-        // copy and no Thrall in this tick (P77.1, R21.14).
+        // A copied Summoner gathers from the next death on, and its timer
+        // does not fall in this tick (R21.14).
         for &id in &new_summoners {
             let Some(unit) = state.unit(id) else {
                 continue;
@@ -97,7 +96,6 @@ impl Necromancers {
             let necromancer = Necromancer {
                 id,
                 range: state.stats_of(unit).attack_range,
-                may_copy: false,
             };
             let place = self.0.partition_point(|other| other.id < id);
             self.0.insert(place, necromancer);
