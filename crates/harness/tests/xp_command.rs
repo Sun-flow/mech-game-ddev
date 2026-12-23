@@ -406,8 +406,11 @@ fn section_13_5_xp_prints_a_round_robins_round_once_after_its_boards() {
     let mut expected: Vec<(String, String, String)> = Vec::new();
     for round in &file.rounds {
         for plan in &round.plans {
-            let packs = decode_round_plan(&plan.plan).expect("a plan").packs;
-            placed.extend(packs.iter().map(|pack| (plan.slot, pack.first_unit_id.0)));
+            // The drops of a card are placed after the packs bought (R8.22).
+            let decoded = decode_round_plan(&plan.plan).expect("a plan");
+            let dropped = decoded.drops.iter().map(|drop| &drop.pack);
+            let packs = decoded.packs.iter().chain(dropped);
+            placed.extend(packs.map(|pack| (plan.slot, pack.first_unit_id.0)));
         }
         assert_eq!(round.attempts.len(), 1);
         assert_eq!(round.attempts[0].status, AttemptStatus::Verified);

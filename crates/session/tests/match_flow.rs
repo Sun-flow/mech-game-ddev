@@ -3284,9 +3284,10 @@ fn of_round<'a>(events: &'a [GameEvent], round: u32, name: &str) -> Vec<&'a Even
 /// R20.2, R20.4, R20.6, R20.7 and section 13.2, in a match against the AI:
 /// round 1 has no offer; round 2 has one of four cards, which is logged as
 /// `card_offered` before the plans; the local player takes a card and holds
-/// it; the AI names none, which is a skip for 50 gold; each plan's
-/// `card_taken` follows its `plan_revealed`; and the match file reproduces
-/// all of it, with `sim` alone and with the stepper (DV4).
+/// it, and so does the AI (R20.31); each plan's `card_taken` follows its
+/// `plan_revealed`; and the match file reproduces all of it, with `sim`
+/// alone and with the stepper (DV4). In round 3 the player names none, which
+/// is a skip for 50 gold.
 #[test]
 fn r20_4_a_round_from_the_second_has_an_offer_and_a_card_taken_is_held_and_replayed() {
     let mut run = Run::started();
@@ -3316,6 +3317,16 @@ fn r20_4_a_round_from_the_second_has_an_offer_and_a_card_taken_is_held_and_repla
         pack: None,
     }));
     let file = run.quick_round();
+    let ai_plan = of_round(&run.events, 2, "plan_revealed")
+        .into_iter()
+        .find_map(|kind| match kind {
+            EventKind::PlanRevealed { player, plan, .. } if *player == Slot(1) => {
+                Some(plan.clone())
+            }
+            _ => None,
+        })
+        .expect("the AI's plan");
+    let ai_takes = *offer.at(ai_plan.card).expect("the AI takes a card");
 
     // Section 13.2: one `card_offered`, before the first `plan_revealed`.
     let round_2: Vec<&'static str> = run
@@ -3351,18 +3362,15 @@ fn r20_4_a_round_from_the_second_has_an_offer_and_a_card_taken_is_held_and_repla
             },
             &EventKind::CardTaken {
                 player: Slot(1),
-                card: None,
-                kind: None,
+                card: Some(ai_takes.card),
+                kind: ai_takes.kind,
             },
         ]
     );
 
-    // What each plan left: the player paid the card and got no skip gold;
-    // the AI's plan names no card and ends 50 above what the same plan
-    // leaves without an offer.
+    // What each plan left: the player paid the card and got no skip gold,
+    // and the AI's plan leaves what the check says.
     let revealed = of_round(&run.events, 2, "plan_revealed");
-    let mut without_offer = before.clone();
-    without_offer.offer = None;
     for kind in revealed {
         let EventKind::PlanRevealed {
             player,
@@ -3376,17 +3384,12 @@ fn r20_4_a_round_from_the_second_has_an_offer_and_a_card_taken_is_held_and_repla
             assert_eq!(plan.card, position);
             assert_eq!(*gold_after, before.players[0].gold - cost);
         } else {
-            assert_eq!(plan.card, RoundPlan::NO_CARD);
-            let plain = RoundPlan {
-                card: RoundPlan::NO_CARD,
-                ..plan.clone()
-            };
-            let gold = validate_plan(&without_offer, *player, &plain).expect("a valid plan");
-            assert_eq!(*gold_after, gold + SKIP_GOLD);
+            let gold = validate_plan(&before, *player, plan).expect("a valid plan");
+            assert_eq!(*gold_after, gold);
         }
     }
 
-    // R20.7: the card is held from round 2 on, by the player who took it.
+    // R20.7: a card is held from round 2 on, by the player who took it.
     let now = run.state();
     assert_eq!(now.round, 3);
     assert_eq!(
@@ -3399,7 +3402,12 @@ fn r20_4_a_round_from_the_second_has_an_offer_and_a_card_taken_is_held_and_repla
             used: false,
         }]
     );
-    assert!(now.players[1].cards.is_empty());
+    let held_by_the_ai: Vec<(Card, Option<UnitKind>, u32)> = now.players[1]
+        .cards
+        .iter()
+        .map(|held| (held.card, held.kind, held.round))
+        .collect();
+    assert_eq!(held_by_the_ai, [(ai_takes.card, ai_takes.kind, 2)]);
     // Round 3 has its own offer, worked out again.
     assert!(now.offer.is_some());
 
@@ -3411,6 +3419,26 @@ fn r20_4_a_round_from_the_second_has_an_offer_and_a_card_taken_is_held_and_repla
     begin_round(&mut expected);
     deal_offer_of_round(&mut expected, &file.match_id, seed_of_round_before);
     assert_eq!(now, expected);
+
+    // R20.6: in round 3 the player buys nothing and names no card.
+    run.quick_round();
+    assert_eq!(
+        of_round(&run.events, 3, "card_taken")[0],
+        &EventKind::CardTaken {
+            player: Slot(0),
+            card: None,
+            kind: None,
+        }
+    );
+    let EventKind::PlanRevealed {
+        player: Slot(0),
+        gold_after,
+        ..
+    } = of_round(&run.events, 3, "plan_revealed")[0]
+    else {
+        panic!("slot 0's plan comes first");
+    };
+    assert_eq!(*gold_after, now.players[0].gold + SKIP_GOLD);
 }
 
 /// A match in Build 2 whose offer holds `card`, with the card's place in it:

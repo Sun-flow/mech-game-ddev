@@ -8,6 +8,7 @@ use sim::{DelayedBlast, EffectiveStats, Ground, Projectile, ProjectileKind, Unit
 use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
 use super::memory::{MarkKind, Memory};
 use super::planning::{paint_min_range, paint_range_circles};
+use super::state_marks::{paint_intangible, paint_state_marks};
 use super::unit_look::{UnitAt, UnitLooks, paint_level_outline, paint_unit, team_paint};
 use crate::frame::{BattleScene, World};
 use crate::look::{Rgb, Triangle, look, proportions, world_colours};
@@ -151,8 +152,9 @@ pub(super) fn paint(
         }
     }
     // Section 12.9 (A188): every level outline lies under every unit, so
-    // that in a close formation no outline covers a neighbour.
-    for drawn in units {
+    // that in a close formation no outline covers a neighbour. An
+    // intangible unit has none: it is its outline only.
+    for drawn in units.iter().filter(|drawn| !drawn.unit.is_intangible()) {
         let unit = UnitAt {
             kind: drawn.unit.kind,
             centre: drawn.centre,
@@ -162,18 +164,27 @@ pub(super) fn paint(
     }
     for drawn in units {
         let mut paint = team_paint(&world.team_entries, drawn.unit.owner, 1.0);
-        if motion && memory.is_flashing(drawn.unit.id) {
-            paint.fill = Rgba::opaque(lightened(paint.fill.rgb()));
-        }
         let unit = UnitAt {
             kind: drawn.unit.kind,
             centre: drawn.centre,
             facing: drawn.facing,
         };
+        if drawn.unit.is_intangible() {
+            paint_intangible(canvas, looks, &unit, paint.fill);
+            continue;
+        }
+        if motion && memory.is_flashing(drawn.unit.id) {
+            paint.fill = Rgba::opaque(lightened(paint.fill.rgb()));
+        }
         paint_unit(canvas, looks, settings.team_patterns, &unit, &paint);
     }
-    for drawn in units.iter().filter(|drawn| drawn.unit.is_frozen()) {
+    // A reviving unit is frozen too, but has its own look (section 12.9).
+    for drawn in units.iter().filter(|drawn| drawn.unit.frozen_ticks > 0) {
         paint_frozen_ring(canvas, drawn);
+    }
+    for drawn in units {
+        let team = team_paint(&world.team_entries, drawn.unit.owner, 1.0).fill;
+        paint_state_marks(canvas, looks, drawn, team, motion.then(|| memory.now_ms()));
     }
     for projectile in &scene.state.projectiles {
         paint_projectile(canvas, world, projectile, scene.tick_fraction);
@@ -540,6 +551,8 @@ fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) ->
 /// outside it, is whole at half HP and above, and notched below. A poisoned
 /// unit's mark stands at its left end and a burning unit's at its right,
 /// and the zigzag of a unit on acid under it.
+/// An intangible unit's bar is hollow: nothing is inside it but a line
+/// where the HP ends; a reviving unit's fills over nothing as its HP rises.
 fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &EffectiveStats) {
     let p = proportions();
     let radius = look(drawn.unit.kind).radius * canvas.pixels_per_unit();
@@ -555,16 +568,19 @@ fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &Effectiv
     }
     let share = share_of(fx(drawn.unit.hp), fx(stats.max_hp));
     let light = Rgba::opaque(world_colours().light);
-    canvas.screen_rect(
-        left,
-        top,
-        right,
-        bottom,
-        Rgba::opaque(world_colours().pattern_ink),
-    );
-    canvas.screen_rect(left, top, left + width * share, bottom, light);
-
     let line = canvas.px(BAR_OUTLINE);
+    let hp_end = left + width * share;
+    if !drawn.unit.is_intangible() {
+        let ink = Rgba::opaque(world_colours().pattern_ink);
+        canvas.screen_rect(left, top, right, bottom, ink);
+    }
+    let hp_start = if drawn.unit.is_intangible() && !drawn.unit.is_reviving() {
+        (hp_end - line).max(left)
+    } else {
+        left
+    };
+    canvas.screen_rect(hp_start, top, hp_end, bottom, light);
+
     canvas.screen_rect(left - line, top - line, left, bottom + line, light);
     canvas.screen_rect(right, top - line, right + line, bottom + line, light);
     let notches = if share < 0.5 {

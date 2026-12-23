@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 mod balance;
+mod cards;
 mod compare;
 mod feedback;
 mod ladder;
@@ -42,12 +43,17 @@ usage:
       [--starting-gold G]                  play a match of AI players (A and B: random,
                                            easy, medium or hard; L: duel, ffa-4 or rr-8;
                                            G: 0, 100 or 200) and write its match file
+  mech-harness cards --seed S --rounds N   print the reinforcement cards offered in the match
+                                           play plays with seed S and two medium builders
   mech-harness ladder [--seeds N]          play duels between every two of random, easy,
                                            medium and hard, N seeds each (100 unless
                                            given), and print the table of who won
   mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]
+      [--card NAME[:KIND]] [--card-b NAME[:KIND]]
                                            run a balance suite (matrix, techs, mixes or a
-                                           JSON file) of headless battles and print its tables
+                                           JSON file) of headless battles and print its tables;
+                                           --card gives side A a card (improved:Ranger,
+                                           munitions), --card-b side B
 ";
 
 /// The game's version: every crate of the workspace shares it (section 7.2).
@@ -72,6 +78,7 @@ fn main() -> ExitCode {
             "feedback" => feedback::feedback_command(rest),
             "scenario" => scenario_command(rest),
             "play" => play::play_command(rest),
+            "cards" => cards::cards_command(rest),
             "ladder" => ladder::ladder_command(rest),
             "balance" => balance::balance_command(rest),
             _ => usage(),
@@ -95,8 +102,8 @@ fn fail(message: &str) -> u8 {
 }
 
 /// The options of a command line as (option, value) pairs, in order, for
-/// the commands whose options each take one value (`play`, `ladder`,
-/// `balance`);
+/// the commands whose options each take one value (`play`, `cards`,
+/// `ladder`, `balance`);
 /// `None` when the last option has no value.
 fn option_pairs(args: &[String]) -> Option<Vec<(&str, &str)>> {
     args.chunks(2)

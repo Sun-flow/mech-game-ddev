@@ -15,6 +15,7 @@ mod rows;
 use sim::UnitKind;
 
 pub use rows::inside_rim_mesh;
+pub(crate) use rows::kind_edges;
 pub use rows::kind_mesh;
 pub use rows::look;
 pub use rows::look_table;
@@ -215,6 +216,12 @@ pub struct Proportions {
     pub canister_min_px: f32,
     /// The radius of the ring round a frozen unit, in r: 5/4.
     pub frozen_ring: f32,
+    /// How large the dotted ring of a shrouded unit and the second outline
+    /// of a bulked-up one are, in r: 3/2 (section 21.6).
+    pub state_outline: f32,
+    /// Those two are never less than this many logical pixels outside the
+    /// circle of the unit's radius: 4.
+    pub state_outline_min_px: f32,
     /// An instant shot is a line this wide, in pixels: 2 (R8.11).
     pub shot_line_px: f32,
     /// How long an instant shot's line is drawn, in milliseconds: 150.

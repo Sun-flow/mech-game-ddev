@@ -58,6 +58,11 @@ Tier 3 kinds and narrow kinds are allowed to be poor value outside their niche (
 3. Put the proposal to treemom on a decision page: one row per kind or tech, each with the before and after worth, matrix mean and counter results.
 4. With her answers, follow [../balance/README.md](../balance/README.md) on a branch of its own: decision note, `SPECS.md` first, data tables, tests, golden digests, patch notes, balance entry. Paste the after tables into the pull request.
 
+### Measuring a card
+
+`--card NAME[:KIND]` gives side A of every matchup a reinforcement card and `--card-b` side B, and a side of a suite file may list `cards` (`SPECS.md` 13.5).
+Run a suite with and without the card and compare the win percentages and the margins: the card's gold is not in the tables, so set the difference against what its cost adds in packs, as `techs` does for a tech.
+
 ### Steps for a new kind or tech
 
 1. Write its role in one sentence and name what it should beat and what should beat it, as reference-balance does for the 13 kinds.

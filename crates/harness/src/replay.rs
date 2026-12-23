@@ -44,13 +44,14 @@ use session::match_flow::{
     ai_opponent, board_result, counted_units, create_board, match_bans, points_decision,
     points_gained,
 };
+use sim::data::{CardCost, card_row};
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
     begin_round, deal_offer, grant_card_gold, level_threshold, match_decision, new_match_with,
     put_out, record_experience, round_result, validate_ban_list_up_to,
 };
 use sim::state::{BattleStatus, TickFrame, create_battle, step};
-use sim::{BattleState, LayoutId, Slot, TeamId, WallLayoutId};
+use sim::{BattleState, Card, LayoutId, Slot, TeamId, WallLayoutId};
 
 /// What a replay gave: the lines `run` prints, and every difference from
 /// what the file recorded, which `verify` reports.
@@ -63,6 +64,9 @@ pub struct Replay {
     /// The output of `xp` (section 13.5): one line per placed pack after
     /// each round that counted, each with its line ending.
     pub xp: String,
+    /// The output of `cards` (section 13.5): the offer of each round that
+    /// has one, one line per card, each with its line ending.
+    pub offers: String,
 }
 
 /// The match file cannot be replayed to its end: its rounds do not follow
@@ -237,6 +241,40 @@ impl Replaying<'_> {
             card_offer_seed(&id, round, before),
             |slot| wild_drop_seed(&id, round, before, slot.0),
         );
+        self.offer_lines();
+    }
+
+    /// Section 13.5, `mech-harness cards`: for "each card of its offer in
+    /// order", one line `offer ROUND POSITION CARD KIND COST`, and after a
+    /// Wild Drop's "one line `wild ROUND SLOT KIND` for each player who is
+    /// not out, in slot order".
+    fn offer_lines(&mut self) {
+        let Some(offer) = &self.state.offer else {
+            return;
+        };
+        let round = self.state.round;
+        for (position, offered) in (1..).zip(&offer.cards) {
+            let kind = offered
+                .kind
+                .map_or_else(|| "-".to_string(), |kind| kind.name().to_lowercase());
+            let cost = match card_row(offered.card).cost {
+                CardCost::Gold(gold) => gold.to_string(),
+                CardCost::PerPackOfKind { .. } => "-".to_string(),
+            };
+            self.out.offers.push_str(&format!(
+                "offer {round} {position} {} {kind} {cost}\n",
+                offered.card.identifier()
+            ));
+            if offered.card == Card::WildDrop {
+                for (slot, kind) in &offer.wild_kinds {
+                    self.out.offers.push_str(&format!(
+                        "wild {round} {} {}\n",
+                        slot.0,
+                        kind.name().to_lowercase()
+                    ));
+                }
+            }
+        }
     }
 
     /// R20.4: "the round seed of round n - 1 ... that of its last attempt":

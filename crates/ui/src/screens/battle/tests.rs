@@ -582,29 +582,32 @@ fn section_10_6_the_card_names_the_units_statuses() {
     let sample = SampleMatch::new();
     let battle = sample_battle(&sample);
     let mut unit = battle.unit(UnitId(HALCYON_FIRST)).expect("a unit").clone();
-    assert_eq!(statuses(&unit), None, "no status, no line");
+    assert_eq!(statuses(&unit, false), None, "no status, no line");
     // What builds up to a status is not one: frost before it freezes, the
     // fire of a burning ground, a slow.
     unit.frost_ticks = 44;
     unit.fire_ticks = 14;
     unit.slow_ticks = 2;
-    assert_eq!(statuses(&unit), None);
+    assert_eq!(statuses(&unit, false), None);
     unit.frozen_ticks = 22;
-    assert_eq!(statuses(&unit).as_deref(), Some("Frozen"));
+    assert_eq!(statuses(&unit, false).as_deref(), Some("Frozen"));
     unit.poison_stacks = 3;
-    assert_eq!(statuses(&unit).as_deref(), Some("Poison x3 · Frozen"));
+    assert_eq!(
+        statuses(&unit, false).as_deref(),
+        Some("Poison x3 · Frozen")
+    );
     unit.burn_ticks = 1;
     assert_eq!(
-        statuses(&unit).as_deref(),
+        statuses(&unit, false).as_deref(),
         Some("Poison x3 · Burning · Frozen")
     );
     unit.poison_stacks = 0;
     unit.frozen_ticks = 0;
-    assert_eq!(statuses(&unit).as_deref(), Some("Burning"));
+    assert_eq!(statuses(&unit, false).as_deref(), Some("Burning"));
     unit.frozen_ticks = 3;
     unit.acid_ticks = 1;
     assert_eq!(
-        statuses(&unit).as_deref(),
+        statuses(&unit, false).as_deref(),
         Some("Burning · Frozen · On acid")
     );
     for entry in [&CARD_POISON, &CARD_BURNING, &CARD_FROZEN, &CARD_ON_ACID] {
@@ -728,6 +731,87 @@ fn section_10_6_the_card_shows_what_soul_link_adds() {
     harness.run_ok();
     assert!(shows(&harness, "Thrall"));
     assert!(shows(&harness, "Poison x2 · Soul Link +10%"));
+}
+
+/// Section 10.6 (UI29, AC138): after "Frozen" the card names the states of
+/// the new techs, in this order: "Intangible" when the unit is intangible
+/// "and it is not reviving", "Reviving", "Elusive xN", "Shrouded", "Bulked
+/// up", "Haste", and "Regenerating" for a unit whose owner has the tech.
+#[test]
+fn section_10_6_the_card_names_the_states_of_the_new_techs() {
+    let sample = SampleMatch::new();
+    let battle = sample_battle(&sample);
+    let plain = battle.unit(UnitId(HALCYON_FIRST)).expect("a unit").clone();
+    let line = |change: fn(&mut Unit)| {
+        let mut unit = plain.clone();
+        change(&mut unit);
+        statuses(&unit, false).unwrap_or_default()
+    };
+    assert_eq!(line(|unit| unit.intangible_ticks = 1), "Intangible");
+    assert_eq!(line(|unit| unit.revive_ticks = 1), "Reviving");
+    assert_eq!(
+        line(|unit| (unit.frozen_ticks, unit.revive_ticks) = (4, 60)),
+        "Frozen · Reviving"
+    );
+    assert_eq!(line(|unit| unit.elusive = 3), "Elusive x3");
+    assert_eq!(line(|unit| unit.shrouded = true), "Shrouded");
+    assert_eq!(line(|unit| unit.bulk_ticks = 300), "Bulked up");
+    assert_eq!(line(|unit| unit.haste_ticks = 180), "Haste");
+    assert_eq!(statuses(&plain, true).as_deref(), Some("Regenerating"));
+    // What is used up is no state.
+    let used = |unit: &mut Unit| {
+        unit.final_stand_used = true;
+        unit.undying_used = true;
+        unit.bulk_used = true;
+    };
+    assert_eq!(line(used), "");
+    // Together, in the order of section 10.6.
+    let mut unit = plain.clone();
+    unit.poison_stacks = 2;
+    unit.burn_ticks = 9;
+    unit.acid_ticks = 9;
+    unit.intangible_ticks = 9;
+    unit.elusive = 6;
+    unit.shrouded = true;
+    unit.bulk_ticks = 9;
+    unit.haste_ticks = 9;
+    assert_eq!(
+        statuses(&unit, true).as_deref(),
+        Some(
+            "Poison x2 · Burning · On acid · Intangible · Elusive x6 · Shrouded · Bulked up · Haste · Regenerating"
+        )
+    );
+    for entry in [
+        &CARD_INTANGIBLE,
+        &CARD_REVIVING,
+        &CARD_ELUSIVE,
+        &CARD_SHROUDED,
+        &CARD_BULKED_UP,
+        &CARD_HASTE,
+        &CARD_REGENERATING,
+    ] {
+        assert!(TEXT.contains(entry), "{}", entry.key);
+    }
+
+    // On screen: the hovered Sentinel of a player who owns Regeneration for
+    // the Sentinel, and the same battle without the tech.
+    for owned in [true, false] {
+        let mut battle = sample_battle(&sample);
+        let sentinel = battle.unit(UnitId(HALCYON_FIRST)).expect("a Sentinel");
+        let (owner, kind) = (sentinel.owner, sentinel.kind);
+        if owned {
+            let player = battle.players.iter_mut().find(|p| p.slot == owner);
+            let player = player.expect("its owner");
+            player.techs[kind as usize] = sim::state::tech_levels(&[Tech::Regeneration]);
+        }
+        let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
+        let mut harness = driven_harness(&view, fixture(), show);
+        let arena = harness.state().state.arena_view;
+        harness.hover_at(on_screen(arena, unit_pos(&battle, HALCYON_FIRST)));
+        harness.run_ok();
+        assert!(shows(&harness, "Sentinel"));
+        assert_eq!(shows(&harness, "Regenerating"), owned);
+    }
 }
 
 /// Section 10.6 (R8.7, A186): "for an Interceptor the line "Interception

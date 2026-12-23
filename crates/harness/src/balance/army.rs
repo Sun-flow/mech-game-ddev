@@ -2,11 +2,11 @@
 //! stand. The battle is created exactly as a match creates one (R8.14),
 //! from a match state that holds both sides.
 
-use sim::data::{layout, pack, techs_for};
-use sim::rules::{MatchState, OwnedTech, check_placement, new_match, tech_cost};
+use sim::data::{CardCategory, card_row, layout, pack, techs_for};
+use sim::rules::{HeldCard, MatchState, OwnedTech, check_placement, new_match, tech_cost};
 use sim::scenario::place_pack;
 use sim::state::create_battle;
-use sim::{BattleState, Fx, LayoutId, Rng, Slot, Tech, UnitKind, Vec2, WallLayoutId};
+use sim::{BattleState, Card, Fx, LayoutId, Rng, Slot, Tech, UnitKind, Vec2, WallLayoutId};
 
 /// Packs of one kind that a side fields alike: at one level, in the kind's
 /// line or on the flank.
@@ -50,9 +50,86 @@ pub struct Side {
     /// Owned techs, in the order given; a tech the kind cannot have is
     /// dropped when the battle is built.
     pub techs: Vec<(UnitKind, Tech)>,
+    /// Reinforcement cards it holds, in the order taken (section 13.5).
+    pub cards: Vec<SideCard>,
+}
+
+/// A reinforcement card a side holds, with its kind for a template
+/// (section 13.5). It costs nothing here: `balance` measures what a card
+/// adds to an army, not what it costs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SideCard {
+    /// The card.
+    pub card: Card,
+    /// The kind a template is held for, `None` for any other card.
+    pub kind: Option<UnitKind>,
+}
+
+impl SideCard {
+    /// The card a text `NAME[:KIND]` names; the error says what is wrong
+    /// with it. "KIND [is] a kind the template is open to, which a template
+    /// needs and no other card may have", and "only a card that changes a
+    /// battle by being held is accepted".
+    pub fn named(text: &str) -> Result<SideCard, String> {
+        let (name, kind) = match text.split_once(':') {
+            Some((name, kind)) => (name, Some(kind)),
+            None => (text, None),
+        };
+        let card = Card::ALL
+            .into_iter()
+            .find(|card| card.identifier() == name)
+            .ok_or_else(|| format!("no card \"{name}\""))?;
+        if !changes_a_battle(card) {
+            return Err(format!(
+                "the card {name} changes no battle by being held: write what it gives as packs, levels or techs"
+            ));
+        }
+        let kind = kind
+            .map(|kind| kind_named(kind).ok_or_else(|| format!("no kind \"{kind}\"")))
+            .transpose()?;
+        match (card_row(card).open_to, kind) {
+            (Some(_), None) => Err(format!("the card {name} needs a kind, as {name}:KIND")),
+            (None, Some(_)) => Err(format!("the card {name} takes no kind")),
+            (Some(open_to), Some(kind)) if !open_to.holds(kind) => Err(format!(
+                "the card {name} is not open to {}",
+                kind.name().to_lowercase()
+            )),
+            _ => Ok(SideCard { card, kind }),
+        }
+    }
+
+    /// The card as a label writes it: `improved:Ranger`, `munitions`.
+    fn label(&self) -> String {
+        let name = self.card.identifier();
+        self.kind.map_or_else(
+            || name.to_string(),
+            |kind| format!("{name}:{}", kind.name()),
+        )
+    }
+}
+
+/// Section 13.5: whether holding `card` changes a battle: "the kind
+/// upgrades but Elite and Veteran, Mass-Produced, the army-wide cards but
+/// Drilled Crews, and the variants".
+fn changes_a_battle(card: Card) -> bool {
+    match card_row(card).category {
+        CardCategory::KindUpgrade => !matches!(card, Card::Elite | Card::Veteran),
+        CardCategory::ArmyWide => card != Card::DrilledCrews,
+        CardCategory::Variant => true,
+        CardCategory::Economy => card == Card::MassProduced,
+        CardCategory::UnitDrop | CardCategory::Deployment | CardCategory::TechAndVeterancy => false,
+    }
 }
 
 impl Side {
+    /// Gives the side `card`: "a side holds one once for each kind: a card
+    /// given again adds nothing".
+    pub fn hold(&mut self, card: SideCard) {
+        if !self.cards.contains(&card) {
+            self.cards.push(card);
+        }
+    }
+
     /// The side with `packs`, each kind in its own line, and no techs.
     pub fn of_packs(packs: Vec<(UnitKind, u32)>) -> Side {
         Side {
@@ -81,7 +158,8 @@ impl Side {
     }
 
     /// A short label: `3xStriker+Striker:range_boost`; packs above level
-    /// 1 end in `.L` and their level, packs on the flank in `.flank`.
+    /// 1 end in `.L` and their level, packs on the flank in `.flank`. Its
+    /// cards come last, as `improved:Ranger`.
     pub fn label(&self) -> String {
         let mut parts: Vec<String> = self
             .packs
@@ -102,6 +180,7 @@ impl Side {
                 .iter()
                 .map(|&(kind, tech)| format!("{}:{}", kind.name(), tech.identifier())),
         );
+        parts.extend(self.cards.iter().map(SideCard::label));
         parts.join("+")
     }
 }
@@ -229,6 +308,7 @@ pub fn build_battle(
         place_side(&mut state, slot, side, &mut rng)?;
         if let Some(player) = state.player_mut(slot) {
             player.techs = owned_techs(side);
+            player.cards = held_cards(side);
         }
     }
     Ok(create_battle(&state, seed))
@@ -248,6 +328,20 @@ fn owned_techs(side: &Side) -> Vec<OwnedTech> {
         .iter()
         .filter(|&&(kind, tech)| techs_for(kind).contains(&tech))
         .map(|&(kind, tech)| OwnedTech { kind, tech })
+        .collect()
+}
+
+/// The side's cards, "held as if taken this round" (section 13.5).
+fn held_cards(side: &Side) -> Vec<HeldCard> {
+    side.cards
+        .iter()
+        .map(|&SideCard { card, kind }| HeldCard {
+            card,
+            kind,
+            tech: None,
+            round: ROUND,
+            used: false,
+        })
         .collect()
 }
 
