@@ -1,7 +1,7 @@
 # Small fixes to the reinforcement cards
 
 - Date and who: 2026-12-23, an agent session for treemom
-- PR and branch: the pull request of `claude/project-thread-pukv6j`
+- PR and branch: [pull request 209](https://github.com/Sun-flow/mech-game-ddev/pull/209), `claude/project-thread-pukv6j`
 - Input: treemom, project thread, 2026-12-23, after a review of all the card work: "put the small card fixes into 0.7.0, and we can revisit the balance in the next build" ([decision note](../decisions/2026-12-23-card-small-fixes.md), A243).
 - Changed:
   - `SPECS.md`, in commits before the code: R20.3 leaves Consolation Fund out of a free-for-all's pool; R20.16 has each tech of a plan use up one unused Field Research; R20.14 limits Heavy Drop's tech to one that would cost 400 or less; eight texts of 12.17 (rows 9, 18, 43, 52, 55, 61, 63, 64); section 21's sentence on what is built.
