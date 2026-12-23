@@ -312,3 +312,176 @@ fn section_13_5_a_flank_pack_with_no_place_gives_status_1_and_names_the_matchup(
          place in the arena (wall layout 0, seed 1).\n"
     );
 }
+
+/// A suite of one matchup of equal Rangers, side A holding `cards` (a JSON
+/// list) in the file.
+fn even_suite(name: &str, cards: &str) -> String {
+    let path = scratch(name);
+    let text = format!(
+        r#"{{"name": "even", "seeds": 2, "walls": [0], "matchups": [
+            {{"id": "rangers",
+              "a": {{"packs": [["Ranger", 3]], "cards": {cards}}},
+              "b": {{"packs": [["Ranger", 3]]}}}}]}}"#
+    );
+    std::fs::write(&path, text).expect("the suite is written");
+    path.to_string_lossy().into_owned()
+}
+
+/// The report of `balance` with `args`, and its CSV file.
+fn report_and_csv(name: &str, args: &[&str]) -> (String, String) {
+    let csv = scratch(name);
+    let csv_path = csv.to_str().expect("a path");
+    let mut all = vec!["balance"];
+    all.extend(args);
+    all.extend(["--csv", csv_path]);
+    let output = harness(&all);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{args:?}: {errors}");
+    let report = String::from_utf8(output.stdout).expect("text");
+    (report, std::fs::read_to_string(csv).expect("the CSV file"))
+}
+
+/// Section 13.5: "`--card` gives side A of every matchup a reinforcement
+/// card, held as if taken this round, and `--card-b` gives side B one": the
+/// battles are others than without, the label names the card, and giving it
+/// in the file is the same as on the command line.
+#[test]
+fn section_13_5_a_card_given_to_a_side_changes_its_battles_and_its_label() {
+    let suite = even_suite("cards-none.json", "[]");
+    let (plain, plain_csv) = report_and_csv("cards-none.csv", &[&suite]);
+    let given = ["--card", "improved:Ranger", "--card", "munitions"];
+    let (with_a, csv_a) = report_and_csv("cards-a.csv", &[&[suite.as_str()], &given[..]].concat());
+    let (with_b, csv_b) = report_and_csv("cards-b.csv", &[&suite, "--card-b", "improved:ranger"]);
+    assert_ne!(plain_csv, csv_a);
+    assert_ne!(plain_csv, csv_b);
+    assert_ne!(csv_a, csv_b);
+    assert!(!plain.contains("improved"), "{plain}");
+    assert!(
+        with_a.contains("3xranger+improved:ranger+munitions"),
+        "{with_a}"
+    );
+    assert!(with_b.contains("3xranger+improved:ranger"), "{with_b}");
+
+    let in_file = even_suite("cards-file.json", r#"["improved:Ranger", "munitions"]"#);
+    let (from_file, csv_file) = report_and_csv("cards-file.csv", &[&in_file]);
+    assert_eq!((from_file, csv_file), (with_a.clone(), csv_a.clone()));
+    // "The command line's come after them", and "a card given again adds
+    // nothing".
+    let first = even_suite("cards-first.json", r#"["improved:Ranger"]"#);
+    let args = [&[first.as_str()], &given[..]].concat();
+    let again = report_and_csv("cards-again.csv", &args);
+    assert_eq!(again, (with_a, csv_a));
+}
+
+/// Section 13.5: "its cost and its pack gold do not count them": a side's
+/// gold is the same with a card as without. The kinds that Improved is not
+/// held for fight as without it.
+#[test]
+fn section_13_5_a_card_costs_a_side_nothing_and_leaves_other_kinds_alone() {
+    let suite = even_suite("cards-gold.json", "[]");
+    let (plain, plain_csv) = report_and_csv("cards-gold.csv", &[&suite]);
+    let (_, other) = report_and_csv(
+        "cards-gold-other.csv",
+        &[&suite, "--card", "improved:Sniper"],
+    );
+    assert_eq!(other, plain_csv);
+    let gold_of = |csv: &str| -> Vec<Vec<String>> {
+        let mut lines = csv.lines().map(|line| line.split(','));
+        let header: Vec<&str> = lines.next().expect("a header").collect();
+        let wanted: Vec<usize> = (0..header.len())
+            .filter(|&n| header[n].contains("cost") || header[n].contains("gold"))
+            .collect();
+        assert!(!wanted.is_empty(), "{header:?}");
+        lines
+            .map(|line| {
+                let words: Vec<&str> = line.collect();
+                wanted.iter().map(|&n| words[n].to_string()).collect()
+            })
+            .collect()
+    };
+    let massed = ["--card", "mass_produced:Ranger"];
+    let (_, csv) = report_and_csv(
+        "cards-gold-massed.csv",
+        &[&[suite.as_str()], &massed[..]].concat(),
+    );
+    assert_ne!(csv, plain_csv);
+    assert_eq!(gold_of(&csv), gold_of(&plain_csv));
+    assert!(plain.contains("rangers"));
+}
+
+/// Section 13.5: which cards `balance` accepts, and "a card the command line
+/// names wrongly is an argument not understood; in a suite file it is an
+/// error like any other".
+#[test]
+fn section_13_5_a_card_that_cannot_be_given_is_refused() {
+    let refused = [
+        "nothing",
+        "improved",
+        "improved:Nobody",
+        "improved:Seeder",
+        "improved:",
+        "munitions:Ranger",
+        "plated:Ranger",
+        "mass_produced:Chaff",
+        "elite:Ranger",
+        "veteran:Ranger",
+        "drilled_crews",
+        "swarm_drop",
+        "supply_line",
+        "rapid_deployment",
+        "field_research",
+        "Munitions",
+    ];
+    let suite = even_suite("cards-refused.json", "[]");
+    for card in refused {
+        for option in ["--card", "--card-b"] {
+            usage_of(&["balance", &suite, option, card]);
+        }
+        let in_file = even_suite("cards-refused-file.json", &format!("[\"{card}\"]"));
+        let output = harness(&["balance", &in_file]);
+        assert_eq!(output.status.code(), Some(1), "{card}");
+        let errors = String::from_utf8(output.stderr).expect("text");
+        assert!(
+            errors.starts_with("The suite file is not valid: rangers: "),
+            "{errors}"
+        );
+        assert!(output.stdout.is_empty());
+    }
+    let not_texts = even_suite("cards-number.json", "[1]");
+    let output = harness(&["balance", &not_texts]);
+    assert_eq!(output.status.code(), Some(1));
+}
+
+/// Section 13.5: every card of the accepted groups can be given: 7 kind
+/// upgrades, Mass-Produced, 11 army-wide cards and 15 variants.
+#[test]
+fn section_13_5_every_card_that_changes_a_battle_can_be_given() {
+    use sim::data::{CardCategory, card_row};
+    use sim::{Card, UnitKind};
+
+    let suite = even_suite("cards-all.json", "[]");
+    let mut given = 0;
+    for card in Card::ALL {
+        let row = card_row(card);
+        let accepted = match row.category {
+            CardCategory::KindUpgrade => !matches!(card, Card::Elite | Card::Veteran),
+            CardCategory::ArmyWide => card != Card::DrilledCrews,
+            CardCategory::Variant => true,
+            _ => card == Card::MassProduced,
+        };
+        if !accepted {
+            continue;
+        }
+        let kind = row.open_to.and_then(|open| {
+            UnitKind::ALL
+                .into_iter()
+                .find(|&kind| open.holds(kind))
+                .map(|kind| format!(":{}", kind.name()))
+        });
+        let text = format!("{}{}", card.identifier(), kind.unwrap_or_default());
+        let output = harness(&["balance", &suite, "--seeds", "1", "--card", &text]);
+        assert_eq!(output.status.code(), Some(0), "{text}");
+        given += 1;
+    }
+    assert_eq!(given, 7 + 1 + 11 + 15);
+}

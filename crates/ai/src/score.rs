@@ -6,7 +6,7 @@ use std::cmp::Reverse;
 use protocol::message::AiLevel;
 use sim::UnitKind;
 use sim::data::{category, counter, pack};
-use sim::rules::{PlannedPack, PlayerState};
+use sim::rules::{PlannedDrop, PlannedPack, PlayerState};
 
 use crate::category::share;
 use crate::opponent::{Opponent, OpponentPack};
@@ -19,13 +19,15 @@ const NEED: i64 = 6;
 const REPEAT: i64 = 4;
 
 /// R19.17: what a kind is scored against: the level that scores, the
-/// opponent it reads, and the AI's packs, placed and bought this round.
+/// opponent it reads, and the AI's packs: those of earlier rounds, those
+/// bought this round and the drops of this round (R20.34).
 #[derive(Clone, Copy)]
 pub(crate) struct Scoring<'a> {
     pub(crate) level: AiLevel,
     pub(crate) opponent: &'a Opponent,
     pub(crate) player: &'a PlayerState,
     pub(crate) bought: &'a [PlannedPack],
+    pub(crate) drops: &'a [PlannedDrop],
 }
 
 impl Scoring<'_> {
@@ -92,13 +94,17 @@ impl Scoring<'_> {
         if below { NEED } else { 0 }
     }
 
-    /// The kinds of the AI's packs, placed and bought this round.
+    /// The kinds of the AI's packs, placed and bought this round, its
+    /// drops and free copies among them (R20.34).
     fn own_kinds(&self) -> impl Iterator<Item = UnitKind> + '_ {
         let placed = self.player.packs.iter().map(|placed| placed.kind);
-        placed.chain(self.bought.iter().filter_map(PlannedPack::kind))
+        let bought = self.bought.iter().filter_map(PlannedPack::kind);
+        let dropped = self.drops.iter().filter_map(|drop| drop.pack.kind());
+        placed.chain(bought).chain(dropped)
     }
 
-    /// R19.17 step 3: the packs of `kind` bought earlier this round.
+    /// R19.17 step 3: the packs of `kind` bought earlier this round; a drop
+    /// "is no purchase" (R20.34).
     fn bought_of(&self, kind: UnitKind) -> i64 {
         let count = self
             .bought
@@ -115,7 +121,7 @@ mod tests {
     use crate::opponent::{Opponent, OpponentPack};
     use crate::testing::{give, match_on, pack_at, point};
     use protocol::message::AiLevel;
-    use sim::rules::{MatchState, PlannedPack};
+    use sim::rules::{MatchState, PlannedDrop, PlannedPack};
     use sim::{LayoutId, Slot, UnitId, UnitKind};
 
     const AI: Slot = Slot(1);
@@ -167,6 +173,7 @@ mod tests {
             opponent: &opponent,
             player: state.player(AI).unwrap(),
             bought,
+            drops: &[],
         }
         .score(kind)
     }
@@ -293,6 +300,29 @@ mod tests {
         assert_eq!(striker(&bought(&[UnitKind::Ranger])), 0);
     }
 
+    /// R20.34: a drop of this round counts for the need of R19.17 step 2
+    /// and "is no purchase" for the repeat of step 3.
+    #[test]
+    fn r20_34_a_drop_counts_for_the_need_and_is_no_repeat() {
+        let state = match_on(LayoutId::Duel);
+        let nothing = Opponent::nothing();
+        let dropped: Vec<PlannedDrop> = bought(&[UnitKind::Striker])
+            .into_iter()
+            .map(|pack| PlannedDrop { pack, level: 1 })
+            .collect();
+        let scoring = Scoring {
+            level: AiLevel::Hard,
+            opponent: &nothing,
+            player: state.player(AI).unwrap(),
+            bought: &[],
+            drops: &dropped,
+        };
+        // Ranged holds 200 of 200: 20,000 < 35 x 400 is false. Bought, the
+        // Strikers would take 4 more.
+        assert_eq!(scoring.score(UnitKind::Striker), 0);
+        assert_eq!(scoring.score(UnitKind::Sentinel), 6);
+    }
+
     #[test]
     fn r19_17_the_score_is_counter_plus_need_less_repeats() {
         // Against Sentinels and Chaff (above): Striker's counter is 6. With
@@ -324,6 +354,7 @@ mod tests {
             opponent: &nothing,
             player: state.player(AI).unwrap(),
             bought: &[],
+            drops: &[],
         };
         // Every score is 6: the packs of 300, then of 200, then of 100,
         // each group in the order of section 12.1.

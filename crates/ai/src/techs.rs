@@ -1,7 +1,6 @@
 //! Buying techs (SPECS.md rule R8.32).
 
-use sim::data::techs_for;
-use sim::rules::{OwnedTech, PlayerState, tech_cost};
+use sim::rules::{OwnedTech, PlayerState, next_tech_price, tech_applies_for};
 use sim::{Tech, UnitKind};
 
 use crate::draws::Draws;
@@ -21,7 +20,7 @@ pub(crate) struct TechPurchases {
 /// rule: what it holds after the levels (R17.10). The budget is a third of
 /// that gold, rounded down. Each of five attempts picks one of the kinds it
 /// has a placed pack of at random, and buys one of that kind's techs it can
-/// still buy a level of at random, when the cost of R8.22 step 4 fits both
+/// still buy a level of at random, when its price (R20.16) fits both
 /// its remaining gold and the budget.
 pub(crate) fn buy_techs(player: &PlayerState, gold: u32, draws: &mut Draws) -> TechPurchases {
     let budget = gold / 3;
@@ -38,15 +37,13 @@ pub(crate) fn buy_techs(player: &PlayerState, gold: u32, draws: &mut Draws) -> T
             break;
         };
         let owned = owned_techs(player, &bought.techs, kind);
-        let buyable: Vec<Tech> = techs_for(kind)
-            .iter()
-            .copied()
+        let buyable: Vec<Tech> = techs_open_to(player, kind)
             .filter(|&tech| levels_owned(&owned, tech) < usize::from(tech.levels()))
             .collect();
         if buyable.is_empty() {
             continue;
         }
-        let cost = tech_cost(u32::try_from(owned.len()).unwrap_or(u32::MAX));
+        let cost = next_tech_price(player, &bought.techs, kind);
         let remaining_gold = gold.saturating_sub(bought.spent);
         if cost > remaining_gold || bought.spent.saturating_add(cost) > budget {
             continue;
@@ -68,14 +65,22 @@ fn kinds_with_a_placed_pack(player: &PlayerState) -> Vec<UnitKind> {
         .collect()
 }
 
+/// The techs that apply to `kind` for `player`, in the order of section
+/// 12.3: "one that Cross-Training opened stands in its place" (R20.34).
+pub(crate) fn techs_open_to(player: &PlayerState, kind: UnitKind) -> impl Iterator<Item = Tech> {
+    Tech::ALL
+        .into_iter()
+        .filter(move |&tech| tech_applies_for(player, kind, tech))
+}
+
 /// How many levels of `tech` are among `owned`, the purchases for one kind.
-fn levels_owned(owned: &[Tech], tech: Tech) -> usize {
+pub(crate) fn levels_owned(owned: &[Tech], tech: Tech) -> usize {
     owned.iter().filter(|&&other| other == tech).count()
 }
 
 /// The techs the player owns for `kind`, one entry per purchase: from
 /// earlier rounds and `bought` this round.
-fn owned_techs(player: &PlayerState, bought: &[OwnedTech], kind: UnitKind) -> Vec<Tech> {
+pub(crate) fn owned_techs(player: &PlayerState, bought: &[OwnedTech], kind: UnitKind) -> Vec<Tech> {
     player
         .techs
         .iter()
