@@ -20,7 +20,7 @@ It answers one request: `POST /v1/feedback`, with a feedback file of format 2 as
 | Case | Answer |
 | --- | --- |
 | The file is stored and indexed | 201 |
-| The body does not unpack, is not UTF-8 JSON, not a JSON object, its `format` is not 2, or its `game_version` is not a version text such as `0.7.0` | 400 |
+| The start of the body does not unpack, or the body is not UTF-8 JSON, not a JSON object, its `format` is not 2, or its `game_version` is not a version text such as `0.7.0` | 400 |
 | The body is larger than 8 MiB (8,388,608 bytes) as sent | 413 |
 | More than 5 requests in 60 seconds came from one address | 429 |
 | The storage or the index failed | 500 |

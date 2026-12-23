@@ -105,7 +105,8 @@ async function unpackHead(packed) {
     }
   })();
   // A stream piped in would be unpacked to its end, whatever is read of it,
-  // so each slice is written only while the head still wants more.
+  // so each slice is written only while the head still wants more. The host
+  // may take some slices ahead of the reading; they are small for that.
   const writing = (async () => {
     for (let at = 0; at < packed.length && size < HEAD_LIMIT; at += PACKED_SLICE) {
       await writer.write(packed.subarray(at, at + PACKED_SLICE));

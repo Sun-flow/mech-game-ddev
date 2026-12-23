@@ -12,4 +12,4 @@
 | Area | Issue | Workaround |
 | --- | --- | --- |
 | Screens | Send needs a direct internet connection: behind a proxy it reads "Could not send it". | Press "Send on GitHub" or "Send it myself" on that message. |
-| Screens | A feedback file over 8 MB, which several ticked logs can make, is saved but not sent. | Untick a log and press Send again, or send the file yourself. |
+| Screens | A feedback file is compressed before it is sent, so about 25 MB of ticked logs fit; one still over 8 MB compressed is saved but not sent. | Untick a log and press Send again, or send the file yourself. |

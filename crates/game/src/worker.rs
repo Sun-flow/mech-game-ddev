@@ -5,7 +5,7 @@
 //! (R18.15), and the match files of the Replays screen are read (section
 //! 10.16); the outcomes come back to the main thread. The jobs are done one
 //! at a time, so one that arrives during an upload waits for it, at most
-//! the upload's 30 seconds.
+//! the packing and the upload's 30 seconds.
 
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
