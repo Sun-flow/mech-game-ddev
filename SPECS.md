@@ -4248,7 +4248,7 @@ A replay, the bench scene and the sandbox write `app_started` and display events
 
 ### 13.3 The match file
 
-Every match is recorded as it is played, in a file of `matches/` whose name says who played, what and when (A236): `PLAYERS_MODE_DATE.mgm`, as `rikuriku-Zob_duel_2026-12-21.mgm`.
+Every match is recorded as it is played, in a file of `matches/` whose name says who played, what, when and in which version (A236, A240): `PLAYERS_MODE_DATE_vVERSION.mgm`, as `rikuriku-Zob_duel_2026-12-21_v0.7.0.mgm`.
 
 - **PLAYERS:** the display names of the people in the match, in slot order, joined by `-`.
   AI seats are left out.
@@ -4257,7 +4257,8 @@ Every match is recorded as it is played, in a file of `matches/` whose name says
   A match with no person in it has `AI` here.
 - **MODE:** `duel`, `duel-vs-ai` (a duel with an AI seat), `free-for-all` or `round-robin`, from the file's `layout`.
 - **DATE:** the day the match started, `YYYY-MM-DD`, in the computer's local time, as the Replays screen shows it.
-- **A name that is taken.** When `matches/` or `matches/kept/` already holds a file of that name, the local start time is added, `_HHMM`, as `rikuriku-Zob_duel_2026-12-21_0448.mgm`; when that is taken too, `-2`, `-3` and so on follow it.
+- **VERSION:** the version of the game that recorded the match, the file's `game_version`: a match is replayed only by that version (section 10.16).
+- **A name that is taken.** When `matches/` or `matches/kept/` already holds a file of that name, the local start time is added after the date, `_HHMM`, as `rikuriku-Zob_duel_2026-12-21_0448_v0.7.0.mgm`; when that is taken too, `-2`, `-3` and so on follow the time.
   The name is chosen at the match's first write and stays the same for its later ones.
   "Save match file" moves the file under its name, and under the next free name by the same rule should `matches/kept/` have gained a file of that name since.
 
@@ -4691,7 +4692,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC83 | Playtest | Automated: a lobby's match settings of section 4.4 reach every client in `Lobby` and `Start` and the match file; with each non-starting value the match uses it (the build timer and No limit, the ban timer following it, the last player timer, starting life points including a custom value, points to win, bans per player, gold, packs and the longest battle), a replay of its match file gives the same digests, and at the starting values the golden digests are unchanged. | UI15 |
 | AC84 | Playtest | In the lobby the host changes each setting of section 4.4, the others see it disabled, "More settings" opens and closes, and a match started with changed settings is remembered: the next lobby of that mode, online or against the AI, opens with them. | UI15 |
 | AC82 | Playtest | From the main menu, Replays lists the saved and the recent match files, a renamed one too, with the players' names; Watch plays the chosen one in the game and returns to the list; Save moves a recent one to Saved; a file from another version is listed, disabled. | UI14 |
-| AC148 | Playtest | Automated: a match's file is named by the people who played, the mode and the local date; a second match of the same people, mode and day gets its start time too, and neither file is written over; characters a file name cannot hold are left out, and eight long names stay within 100 bytes; a renamed file is listed, watched, saved and offered with feedback; the clean-up deletes no file with a name of the player's own; no log line and no feedback file holds a match file's name. | UI14, HR7 |
+| AC148 | Playtest | Automated: a match's file is named by the people who played, the mode, the local date and the game's version; a second match of the same people, mode, day and version gets its start time too, and neither file is written over; characters a file name cannot hold are left out, and eight long names stay within 100 bytes; a renamed file is listed, watched, saved and offered with feedback; the clean-up deletes no file with a name of the player's own; no log line and no feedback file holds a match file's name. | UI14, HR7 |
 
 ## 15. Milestones and out of scope
 

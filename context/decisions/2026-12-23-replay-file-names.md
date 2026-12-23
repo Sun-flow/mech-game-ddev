@@ -11,12 +11,15 @@ status: stable
 
 ## Summary
 
-A match file is named by who played, the mode and the date, not by a time and an ID.
-`SPECS.md` 13.3 and A236 hold the rule.
+A match file is named by who played, the mode, the date and the game's version, not by a time and an ID.
+`SPECS.md` 13.3, A236 and A240 hold the rule.
 
 ## Her words
 
 Asked for on three saved replays, and then for all to come: "name it in the format [players]_[game_mode]_[date]. I think going forward, we should update to a replay name schema that is human-readable like this."
+
+Later the same day, once she knew that a replay plays only in the version that recorded it: "maybe we should add the version number to the file name as well" (A240).
+That it stands last, after a start time, and is written `v0.7.0` are our readings.
 
 ## What changes
 
