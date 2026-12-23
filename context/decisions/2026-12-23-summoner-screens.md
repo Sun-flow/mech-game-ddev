@@ -1,8 +1,8 @@
 ---
-title: treemom's answers on the Summoner's screens (P78.1, P78.3, P78.4)
+title: treemom's answers on the Summoner's screens (P78.1 to P78.4)
 topic: decision
 sources:
-  - treemom, the page "Summoner screens (package 78)", 2026-12-23 07:03 to 07:04 UTC
+  - treemom, the page "Summoner screens (package 78)", 2026-12-23 07:03 to 07:28 UTC
 updated: 2026-12-23
 status: stable
 ---
@@ -11,11 +11,15 @@ status: stable
 
 ## Summary
 
-treemom approved the proposals of P78.1, P78.3 and P78.4 from pictures of the running game, and found the shop's stat block unclear.
+treemom chose the proposals of P78.1 to P78.4 from pictures of the running game, with three changes: the shop's stat block, the rows of the Draft/ban screen and the Thrall's part of the Units guide.
 
 ## Her words
 
 On P78.1: "shop line seems unclear, since "summon a xx" is written twice".
+
+On P78.2, choosing "B, Lined up and centred": "I think I like all of the size of the images where the boxes are larger. let them be centered overall, but also center the rows inside of the table. the headings for tier can be above the units".
+
+On P78.4, approving the text: "put thrall's info on a card/box inside of that page, so it's clearly grouped".
 
 ## Decision
 
@@ -28,8 +32,13 @@ A233:
   The second line becomes "Each Thrall".
   The new words are our choice; that the line must not repeat the first is hers.
 
-The Units guide shows both lines too, further apart; it is left as she approved it.
+A234:
+
+- The Draft/ban screen has the larger cards of proposal B, 128 x 104 points, in one block in the middle of the window.
+  Each tier's cards are centred in the block, and so is the tier's name above them; that the name is centred too is our reading.
+- The Units guide shows the Thrall's stats in a box with an outline.
+  Its heading is "Each Thrall", as in the shop, for the same reason; that is our choice.
 
 ## Open questions
 
-P78.2, the layout of the Draft/ban screen.
+None.
