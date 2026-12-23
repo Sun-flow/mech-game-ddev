@@ -50,7 +50,8 @@ pub(super) fn can_take(state: &MatchState, player: &PlayerState, offered: &Offer
 /// card's row asks for, is one `offered` accepts from `player`: "a card
 /// that asks for a kind takes one of the tier it names ... that is not
 /// banned", and Heavy Drop's tech is "one tech of section 12.3 for the
-/// chosen kind" that the player does not own (R20.14).
+/// chosen kind" that the player does not own and "whose price for the
+/// player ... is 400 or less" (R20.14).
 pub(super) fn accepts(
     state: &MatchState,
     player: &PlayerState,

@@ -44,7 +44,7 @@ texts! {
         (entry("base.card.line_drop", "Line Drop"), entry("base.card.line_drop.text", "One tier 2 pack of your choice.")),
         (entry("base.card.twin_drop", "Twin Drop"), entry("base.card.twin_drop.text", "Two packs of one tier 2 kind of your choice.")),
         (entry("base.card.veteran_drop", "Veteran Drop"), entry("base.card.veteran_drop.text", "One tier 2 pack of your choice at level 2.")),
-        (entry("base.card.heavy_drop", "Heavy Drop"), entry("base.card.heavy_drop.text", "One tier 3 pack of your choice, with one tech for its kind that would cost you 400 or less.")),
+        (entry("base.card.heavy_drop", "Heavy Drop"), entry("base.card.heavy_drop.text", "One tier 3 pack of your choice, with one free tech for its kind that would cost you 400 or less.")),
         (entry("base.card.elite_drop", "Elite Drop"), entry("base.card.elite_drop.text", "One tier 2 pack of your choice at level 3.")),
         (entry("base.card.reinforced", "Reinforced"), entry("base.card.reinforced.text", "Maximum HP +10%.")),
         (entry("base.card.swift", "Swift"), entry("base.card.swift.text", "Move speed +15%.")),

@@ -53,7 +53,7 @@ pub(crate) const STANDARDIZED_TECH_STEP: u32 = 100;
 /// R20.16, Research Grant: "less 75".
 pub(crate) const RESEARCH_GRANT_LESS: u32 = 75;
 
-/// R20.16, Field Research: "less 100 for each unused Field Research".
+/// R20.16, Field Research: "less 100 with an unused Field Research".
 pub(crate) const FIELD_RESEARCH_LESS: u32 = 100;
 
 /// R20.16, a tech: "never below 100".

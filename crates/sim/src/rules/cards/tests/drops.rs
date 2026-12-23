@@ -339,7 +339,7 @@ fn r20_14_heavy_drops_tech_is_new_for_its_kind_free_and_counts_as_owned() {
     let one_tech = state.players[0].techs.clone();
     state.players[0].techs.push(OwnedTech {
         kind: artillery,
-        tech: Tech::RangeBoost,
+        tech: Tech::Overdrive,
     });
     assert!(!accepted(&state, artillery, Tech::SplashBoost));
     assert!(accepted(&state, shield, Tech::ArmourBoost));
