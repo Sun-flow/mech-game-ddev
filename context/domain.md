@@ -41,6 +41,7 @@ Any data, example or fixture must satisfy all of these.
 3. **Sixteen unit kinds have a pack**, named Striker, Sentinel, Ranger, Scout, Bruiser, Artillery, Chaff, Sniper, Skirmisher, Dragoon, Berserker, Shield, Interceptor, Echo, Seeder, Summoner (Q1; the Echo from `SPECS.md` 17.4, the Seeder from 17.9, the Summoner from 21.7).
    Each has exactly one pack.
    **One kind, the Thrall, is spawned:** it has no pack and exists only in a battle, summoned by a Summoner (`SPECS.md` R21.13).
+   A unit of any kind can also appear in a battle as a copy made by Necromancy (R21.16).
 4. **Pack size = rows x columns**, at least 1.
    A placed pack lists exactly that many unit IDs.
 5. **Tier = pack cost / 100** and is 1, 2 or 3.
