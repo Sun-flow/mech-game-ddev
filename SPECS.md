@@ -1851,9 +1851,9 @@ Geometry follows section 6.2 exactly.
 ### 8.12 The AI opponent
 
 The AI is a player whose plans are produced by code instead of a person (UN12).
-It follows every rule a player follows: its plan goes through R8.22 like any other, it may buy at most the match's packs per round, and its unspent gold carries over.
+It follows every rule a player follows: its plan goes through R8.22 like any other, it may buy at most its packs per round (R20.20), and its unspent gold carries over.
 Each AI seat plays at a level of its own: **Easy**, **Medium** or **Hard** (R19.1, R19.2).
-It never bans a kind, never chats, locks in as soon as every human player has locked in, continues at once on the Result screen, and always agrees to a rematch.
+It never bans a kind, never chats, never sells a pack (R20.24), locks in as soon as every human player has locked in, continues at once on the Result screen, and always agrees to a rematch.
 
 The rules numbered R19 were written in section 19 and moved here by package 62 under their own numbers; where section 19 and this section differ, this section holds.
 Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) is a first number from reasoning, not a measurement (section 19).
@@ -1864,8 +1864,9 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   Numbers, wherever a level is stored: 0 the random builder, 1 Easy, 2 Medium, 3 Hard, 4 reserved.
   The counter-picking builder that the first milestone had is removed.
 - **R19.4 What holds at every level (Q418).** The generator is R8.31's, and every random choice below is "pick one of n at random" of R8.31, drawn in the order the rules are written and only when a rule says so, so every client and every replay makes the same plans.
-- **In order.** The random builder and Easy buy before the packs: levels (the next bullet but one), then techs (R8.32); then packs (R8.33 for the random builder, R19.18 and R19.19 for Easy), each placed as it is bought (R8.34, R19.12).
-  Medium and Hard work out the anchor (R19.13), Hard then decides whether it saves (R19.19); then they buy packs (R19.18), each placed as it is bought (R19.15, R19.14); then levels and techs with the gold left (R19.21).
+- **In order.** Before anything else of a round with an offer, the AI chooses its card and places what the card drops (R20.31 to R20.33).
+  The random builder and Easy buy before the packs: levels (the next bullet but one), then techs (R8.32); then packs (R8.33 for the random builder, R19.18 and R19.19 for Easy), each placed as it is bought (R8.34, R19.12).
+  Medium and Hard work out the anchor (R19.13; it draws nothing, so a drop is placed by it too), Hard then decides whether it saves (R19.19); then they buy packs (R19.18), each placed as it is bought (R19.15, R19.14); then levels and techs with the gold left (R19.21).
 - **R8.31 Its own generator.** For each round the AI uses a separate xoshiro256++ generator (R6.23, R6.24) seeded with the first 8 bytes, read as a little-endian `u64`, of BLAKE3(`mgd/ai/1`, the 16-byte match ID, the round as `u32` little-endian, the AI's slot as one byte).
   "Pick one of n at random" means index `next value % n` into the list in the stated order; a value is drawn also when n is 1.
   Its plans are therefore the same on every replay of the match file.
@@ -1878,7 +1879,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   List the techs for that kind it can still buy a level of (in the order of section 12.3; R8.22 step 4, counting the techs bought so far this round); if the list is empty, continue.
   Let the cost be that of R8.22 step 4; if the cost is more than its remaining gold (G less the techs bought so far this round), or spent + cost is more than the budget, continue.
   Otherwise pick one tech from the list at random and buy it.
-- **R8.33 Packs of the random builder, and the categories.** While the random builder has bought fewer than the match's packs per round: it lists the kinds that are not banned and cost no more than its remaining gold, in the order of section 12.1; if there is none, it stops; it picks one of them at random and places it (R8.34); if no position is found, it stops (techs already bought stay in the plan).
+- **R8.33 Packs of the random builder, and the categories.** While the random builder has bought fewer than its packs per round (R20.20): it lists the kinds that are not banned and cost no more than its remaining gold, in the order of section 12.1; if there is none, it stops; it picks one of them at random and places it (R8.34); if no position is found, it stops (techs already bought stay in the plan).
   No level checks the unit-counter limit of R8.22 step 2, which no match reaches.
   The kinds belong to four **categories** (a data table in `sim`, which the interface also reads): frontline (Sentinel, Bruiser, Dragoon), ranged (Striker, Ranger, Artillery, Sniper, Echo), support (Shield, Interceptor, Seeder), swarm (Chaff, Skirmisher, Scout, Berserker).
   Their **shares** are frontline 35, ranged 35, support 15, swarm 15; Easy's choice (R19.18) and the need of a kind's score (R19.17) read them.
@@ -1919,7 +1920,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
 - **R19.10 Roles.** A data table in `sim`, beside the categories: each kind's role and each role's row depth, and the fast kinds, in section 12.15.
   A kind's **row depth** is its role's when the kind is melee.
   A kind that is not melee (its projectile in section 12.1 is not "none") has the row depth 110 + (r - 100) x 5/4, rounded down, whatever its role: it stands behind the Front row by its range past 100 and a quarter more, which leaves more room between the layers (A215, A226).
-  There r is the **range the AI reads** for the kind: the range the kind has for the AI with the levels of Range it owns (R8.1); where the kind can buy Range (section 12.3) and the AI owns no level of it, the first level is counted as if owned, so the kind already stands where it will after the AI buys its first level (R19.21; A226).
+  There r is the **range the AI reads** for the kind: the range the kind has for the AI with the levels of Range it owns (R8.1) and the cards it holds (R20.34); where the kind can buy Range (section 12.3) and the AI owns no level of it, the first level is counted as if owned, so the kind already stands where it will after the AI buys its first level (R19.21; A226).
   It was the range of section 12.1 plus 10 from A215 until A226.
   A kind is **long-range** when its range of section 12.1 is 250 or more; this reads the row of section 12.1 alone, not a Range tech the opponent owns.
   The 5/4 and the 250 are readings (Q455, Q472).
@@ -1957,7 +1958,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
      For Hard it is cost x level x (2 + the tech levels the opponent owns for its kind) / 2.
   2. **Need.** Plus 6 if the kind's category (R8.33) is below its share: 100 x the cost of the AI's packs of that category is less than the share x (the cost of all the AI's packs + this kind's cost), counting packs placed and bought this round.
   3. **Repeat.** Less 4 for each pack of this kind bought earlier this round.
-- **R19.18 Choosing (Q422).** While the AI has bought fewer than the match's packs per round: list the kinds that are not banned and cost no more than its remaining gold, in the order of section 12.1; if there is none, stop.
+- **R19.18 Choosing (Q422).** While the AI has bought fewer than its packs per round (R20.20): list the kinds that are not banned and cost no more than its remaining gold, in the order of section 12.1; if there is none, stop.
   - **Easy:** after the round's first pack, the pick of R19.19 comes here.
     Then the category with the largest value of (share x B - 100 x gold spent on packs of that category this round; techs do not count), B being its gold when the pack buying starts, preferring frontline, ranged, support, swarm in that order on a tie; then one of the affordable kinds of that category at random, or of all affordable kinds if it has none.
   - **Medium:** order the list by score, highest first, the dearer kind first on a tie and then the order of section 12.1; pick one of the first three at random (of all, if fewer).
@@ -1977,6 +1978,37 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   For each in turn: every pack of the kind from an earlier round, in purchase order, that can level and whose level costs no more than the gold left, gets one level; then the kind's techs that can still be bought a level of, in the order of section 12.3, are bought while the cost (R8.22 step 4) is no more than the gold left, at most two for the kind this round.
   The techs are taken in one pass down that order, one level each (our reading, P62.7).
   A round in which Hard saves (R19.19) buys none.
+
+**Reinforcement cards.** Written in section 20.11 and moved here by package 70; the readings it made, for treemom to confirm, are P70.1 to P70.6.
+
+- **R20.31 The AI's card (Q441).** In a round with an offer (R20.2) the AI chooses with the generator of R8.31.
+  A card is one it **can take** when the rules let it (R20.3), the card's cost (R20.12) leaves it at least 200 of the gold it has, and the card is not Redeploy, Recycler, Mobile Command, Mobile Beacon or Command Beacon, which it has no use for.
+  - **The random builder** skips every offer and draws nothing for it (our reading, P70.1).
+  - **Easy** (treemom: "easy should randomly select, with a 30% chance to skip"): it picks one of ten at random and skips on the first three; otherwise it picks one of the cards it can take at random, in the order of the offer; with none it skips.
+  - **Medium and Hard** (our proposal, the same for both): of the cards they can take, they leave out a template or a variant for a kind they have placed no pack of, and take the one with the highest cost, the first in the offer on a tie; with none they skip.
+
+  No level reads the cards an opponent holds.
+- **R20.32 What a card asks for.** Only choices the plan's check accepts (R20.14, R20.18) are considered.
+  - **A kind.** Easy picks one at random, in the order of section 12.1.
+    Medium and Hard take the first in the order of R19.18, by the score of R19.17 with nothing bought yet; Medium does not pick among three here (our reading, P70.2).
+    With a card that asks for a tech as well, only kinds with a tech to choose are considered.
+  - **A tech.** Every level picks one of those the card accepts for the kind at random, in the order of section 12.3.
+  - **A pack.** Easy picks one at random, in purchase order; Medium and Hard take the one with the highest level, the first in purchase order on a tie.
+- **R20.33 Drops and free copies.** A drop (R20.14) is placed straight after the card is chosen, and a free copy of Bulk Order (R20.17) straight after the pack that brings it, each as the level places a bought pack: R19.12 for Easy; R19.15 and R19.14 for Medium and Hard, a drop sent to a flank being the round's one pack there.
+  When a drop finds no place the card is not taken, and the AI skips; it tries no other card (our reading, P70.3).
+  When a free copy finds none, the pack that brings it is not bought, and no more packs are bought this round.
+  The values drawn for either stay drawn.
+  Every drop stays in the plan, because one left out would count as sold.
+- **R20.34 What the rules above read with cards.**
+  - **The player.** They read the player as the card leaves them (step 0 of R8.22): with the card held, the levels, experience and techs it gives, and as gold what is left once its cost is paid or the skip's 50 is added.
+  - **What it pays.** Where a rule of this section asks what a pack, a tech or a level costs the AI (what it can afford, the gold left, the budget of R8.32, the gold spent per category of R19.18, what Hard saves for), it reads the prices of R20.16.
+    Where a cost stands for what a pack is worth (the mass of R19.9, the weights and the need of R19.17, "the dearer kind first", the order of the kinds of R19.21), it stays the cost of section 12.2 (our reading, P70.4).
+  - **Drops among the packs.** A drop or a free copy of this round counts wherever these rules count the AI's packs placed or bought this round (R19.11, R19.17 step 2, R19.21).
+    It is no purchase: it does not count towards the packs per round, the repeat of R19.17, Easy's spending, or Easy's "round's first pack" (our reading, P70.5).
+    From the next round on nothing tells it from a bought pack, so for R19.19 a drop of the round before counts as a pack bought in it.
+  - **Techs and range.** The techs for a kind are those that apply to it for the AI: one that Cross-Training opened stands in its place in the order of section 12.3.
+    The range the AI reads for a kind (R19.10) includes what its cards add, which is Extended's 30 (our reading, P70.6).
+  - **Hard saving (R19.19).** A round in which Hard saves keeps its card and its drops; it buys no pack, level or tech.
 
 ### 8.13 Worked examples
 
@@ -2571,7 +2603,7 @@ With several packs selected the box, in the same corner, reads "N packs selected
 
 **Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (1:30 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
 At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99).
-The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting: with Impaired, only above a unit that has lost HP or is poisoned, burning or frozen; A169), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned and one at its right end while it burns (section 12.9); around a unit of level 2 or more, a level outline in silver, gold or ruby (section 12.9; A188); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
+The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting: with Impaired, only above a unit that has lost HP or is poisoned, burning or frozen; A169), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned and one at its right end while it burns (section 12.9); around a unit of level 2 or more, a level outline in silver, gold or ruby (section 12.9; A188); the marks of an intangible, a reviving, a shrouded, a bulked-up and a hasted unit (section 12.9; UI29); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
 A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, by a heavier frame and the tick of section 10.1 (Q294), the speed in use, and who has chosen slower (R7.18).
 Each speed button has a tooltip naming the keys of `battle.speed_up` and `battle.speed_down` as bound at that moment, shown on hover and on keyboard focus as the Build toolbar's tooltips are (section 10.5); as the keys step the speed up and down rather than choose one speed each, all three buttons carry the same tooltip, "Faster: KEY · Slower: KEY", which with the default keys reads "Faster: ] · Slower: [".
 The key follows a colon and is not in brackets, as the default keys are brackets themselves.
@@ -2579,7 +2611,7 @@ An action with no key shows "unbound" where its key would be (Q301).
 The chat panel (not against the AI).
 The debug overlay when on (section 13.7).
 
-**States.** Fighting; waiting for the other player's check and results differ (both shown only with the debug tools on, section 10.1); other player disconnected (banner; the battle continues); a unit hovered or focused, or selected with a click, shows a card with its kind, its pack's level as "Lv N" (the unit's own `level`, so 1 for a spawned unit; R17.7), HP of maximum, barrier HP if any, a line naming its statuses when it has any, in this order and separated by " · ": "Poison xN" with N its `poison_stacks` when that is above 0, "Burning" when its `burn_ticks` is above 0, "Frozen" when its `frozen_ticks` is above 0 (A152, A159), for an Interceptor the line "Interception N%" with N its chance to shoot down the next rocket it shoots at, max(20, 100 - 20 x `intercepts`) (R8.7; A186), so "Interception 100%" at the start of a battle and "Interception 60%" after two rockets, owner swatch and name, its damage dealt, soaked and kills this round, and a line with its pack's damage dealt and kills for this round so far and for the match, this round included, for any player's unit, so a player can see which of an opponent's packs do the most (UI16); such a unit also shows a range circle about it in the arena: a dashed circle at its attack range in its owner's effective stats (R8.1), in the light marks colour, and where its minimum range is above 0 a disc of that radius filled with the minimum range colour at a quarter of full opacity and outlined by a solid line in that colour (section 12.12; A128).
+**States.** Fighting; waiting for the other player's check and results differ (both shown only with the debug tools on, section 10.1); other player disconnected (banner; the battle continues); a unit hovered or focused, or selected with a click, shows a card with its kind, its pack's level as "Lv N" (the unit's own `level`, so 1 for a spawned unit; R17.7), HP of maximum, barrier HP if any, a line naming its statuses when it has any, in this order and separated by " · ": "Poison xN" with N its `poison_stacks` when that is above 0, "Burning" when its `burn_ticks` is above 0, "Frozen" when its `frozen_ticks` is above 0 (A152, A159), "Intangible" when its `intangible_ticks` is above 0 and it is not reviving, "Reviving" when its `revive_ticks` is above 0, "Elusive xN" with N its `elusive` when that is above 0, "Shrouded" when its `shrouded` is 1, "Bulked up" when its `bulk_ticks` is above 0, "Haste" when its `haste_ticks` is above 0, and "Regenerating" when its owner has Regeneration for its kind (UI29), for an Interceptor the line "Interception N%" with N its chance to shoot down the next rocket it shoots at, max(20, 100 - 20 x `intercepts`) (R8.7; A186), so "Interception 100%" at the start of a battle and "Interception 60%" after two rockets, owner swatch and name, its damage dealt, soaked and kills this round, and a line with its pack's damage dealt and kills for this round so far and for the match, this round included, for any player's unit, so a player can see which of an opponent's packs do the most (UI16); such a unit also shows a range circle about it in the arena: a dashed circle at its attack range in its owner's effective stats (R8.1), in the light marks colour, and where its minimum range is above 0 a disc of that radius filled with the minimum range colour at a quarter of full opacity and outlined by a solid line in that colour (section 12.12; A128).
 HP is shown rounded up, so a living unit never shows 0, and summed statistics rounded down (Q202).
 
 **Controls.** Camera (section 10.12); hover a unit to see its card; click a unit to select it: its card stays beside it, also while the camera moves, until another unit is clicked, a click lands on the arena away from any unit, Escape is pressed or the unit dies, and hovering another unit meanwhile shows that unit's card too (A124); `battle.inspect_next` and `battle.inspect_previous`: the first press shows the card of the living unit nearest the centre of the view (lower ID on a tie), further presses step through the living units inside the view in the order of their IDs, going round from the last to the first, and Escape, any camera movement or the unit's death closes the card (Q202); the speed buttons or `battle.speed_up` and `battle.speed_down`, a focused button pressed with Enter; Space recentres the camera also while a button has focus, unless the setting "Arrow keys move packs" is on (section 12.10; Q216); Escape opens the escape menu.
@@ -3646,6 +3678,17 @@ A delayed blast (R8.8) shows a thin ring at its splash radius that closes to its
 A canister in flight (a ground whose `delay` is above 0; R17.18) is a square 4 across, never smaller than 3 pixels, that travels from the Seeder to the ground's `pos` over its `delay`: it is drawn at the point `delay` x the Seeder's projectile speed per tick from `pos` towards the Seeder, and no nearer the Seeder than the Seeder itself (A159).
 A ground that lies is a disc at its `radius` outlined in its team's colour: a plain outline when it only slows, crossed by diagonal lines when it burns, dotted when it freezes, both when both, so the kinds of ground do not rely on colour; its lines drift slowly across it, and with reduced motion they do not move.
 A frozen unit (`frozen_ticks` above 0) is drawn with a ring around it, at 5/4 of its radius, in the light marks colour.
+The states that techs 41 to 47 give (section 21.6; UI29) are read from the unit's fields and drawn with these marks, which differ by their shape and never by colour alone:
+- An intangible unit (R21.1) is drawn as its outline only: every edge of its shape as a dashed line in its team's colour, 1.5 pixels wide, with no fill, no pattern and no level outline.
+  Its health bar is hollow: the bar's outline with nothing inside but a line a pixel wide where its HP ends.
+- A reviving unit (R21.6) is drawn the same, with its health bar filling: the bar's outline, and its HP in the light marks colour as it rises, over nothing.
+  It has no ring of a frozen unit, unless its `frozen_ticks` is above 0 too.
+- A shrouded unit (`shrouded` 1) has a dotted ring just outside its own shape, at 3/2 of its radius, in its team's colour.
+- A bulked-up unit (`bulk_ticks` above 0) has a second outline of its own shape just outside its own, 3/2 as large, in its team's colour: for a Bruiser a second hexagon.
+- A unit with haste (`haste_ticks` above 0) shows two small open chevrons behind it, one after the other, pointing the way it faces, in the light marks colour; they drift back from it, and with reduced motion they stand still.
+  The first starts 5/4 of the unit's radius from its centre, never less than 4 pixels outside the shape, and each is 4/5 of the radius across, never less than 6 pixels.
+- The dotted ring and the second outline are never less than 4 pixels outside the shape, so they stay clear of a level outline at a far zoom, and are 1.5 pixels wide.
+- They are drawn whatever the Health bars setting is, and change nothing of when a health bar is drawn.
 An instant shot (R8.11) is a line 2 pixels wide from the attacker to the point where the shot ended, in the attacker's team colour, drawn for 150 ms and fading out over that time; with reduced motion on it is drawn for the same time without fading (A146).
 
 ### 12.10 Input actions and default keys
@@ -4391,11 +4434,17 @@ A headless command-line program (DV1, DV4):
   `mech-harness scenario --list` prints their names, one per line.
 - `mech-harness play --seed N --rounds R --builder A --builder B --out FILE`: plays an offline match between two AI players on the `duel` layout, walls random, without draft/ban, until it is decided or R rounds were played, and writes its match file.
   With no person in the match the battles run at 1x and each Result screen ends in the same update (Q91).
+  Every setting but Starting gold is where a lobby against the AI starts (section 4.4), so reinforcement cards are on, and the builders choose them by R20.31.
   A and B are `random`, `easy`, `medium` or `hard`, for slot 0 and slot 1, each written as its seat's `builder` in the file (section 13.3); `counter` is no longer understood (R19.1).
   Everything follows from N: the random source handed to `session` is a generator of section 6.4 seeded with N, giving each of its values as 8 bytes, little-endian; `session` draws the match ID first (16 bytes), then in each round the nonces in slot order (32 bytes each).
   The options come in any order, each once, and `--builder` exactly twice, the first for slot 0; `--rounds 0` is an argument not understood.
   `--starting-gold G` may be given once: it sets the Starting gold setting (R17.13) to G, which is 0, 100 or 200, and any other value is an argument not understood; without it the setting is 100, the value a lobby starts at.
   It stops at the first match file that is decided or holds the asked rounds, and writes it; it gives up with status 1 after 10,000 updates without a new match file; it writes no event log and prints nothing when it works (Q191).
+- `mech-harness cards --seed S --rounds N`: prints the offers (R20.4) of the match that `play --seed S --rounds N --builder medium --builder medium` plays (our reading, P70.7): an offer depends on the packs placed, the cards held and the nonces of the rounds before it, so it exists only within a match.
+  For each round from 2 on, and each card of its offer in order, it prints one line `offer ROUND POSITION CARD KIND COST`: POSITION is 1 to 4, CARD the card's identifier (section 12.17), KIND the kind a template was drawn with, by the name the event log uses, or `-`, and COST the row's gold, or `-` for Veteran, whose cost each player's packs set.
+  A Wild Drop's kind differs by player (R20.15), so its line is followed by one line `wild ROUND SLOT KIND` for each player who is not out, in slot order.
+  N is at least 1, and a match decided sooner prints the rounds it had; the options come in either order, each once.
+  Its output is the same on every run; a match that reaches no match file is answered as `ladder` answers it.
 - `mech-harness ladder [--seeds N]` (Q425): plays duels between every two of the four builders `random`, `easy`, `medium` and `hard`, each match as `play` plays one: on the `duel` layout, walls random, without draft/ban, at the settings a lobby starts at, Starting gold 100 among them.
   Each of the six pairs plays the seeds 1 to N, each seed twice, once with either one in slot 0, so a pair plays 2N matches; a seed is what `play` takes as `--seed`.
   N is 100 unless `--seeds N` is given, once; `--seeds 0`, a value that is not a decimal number and any other argument are arguments not understood.
@@ -4406,12 +4455,19 @@ A headless command-line program (DV1, DV4):
   A match that reaches no match file, as `play` gives up on one, prints "The match did not reach a match file." to the error stream and no table, and the command exits with status 1.
   No share is a pass mark (Q425), and it is not run by CI.
 
-- `mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE]`: runs a balance suite of headless battles and prints its tables in Markdown (a developer tool for balance work, outside the match flow; `context/balance/README.md` gives the procedure it serves).
+- `mech-harness balance SUITE [--seeds N] [--budget G] [--walls W] [--csv FILE] [--card NAME[:KIND]] [--card-b NAME[:KIND]]`: runs a balance suite of headless battles and prints its tables in Markdown (a developer tool for balance work, outside the match flow; `context/balance/README.md` gives the procedure it serves).
   SUITE is `matrix` (each kind against each kind, itself included, each side G gold of packs of its one kind, default 1,200), `techs` (each kind's army, two packs of Sentinels and 600 gold of the kind, against three reference armies of 1,000 gold, as it is, with each of its techs, and with 200 gold more of its packs, so that what a tech adds stands beside what its price in packs adds), `mixes` (N pairs of random armies of G gold each, default 200 pairs of 2,000, with a least-squares fit of each kind's worth per 100 gold to the results) or the path of a JSON suite file, which lists matchups, each with two sides (packs, techs, and optionally the line a kind stands in) and optional expected bands for side A's win percentage and its share of value lost.
   The reference armies of `techs` are four: `line` (2 packs of Sentinels, 2 of Strikers, 1 of Rangers), `swarm` (4 of Chaff, 2 of Scouts, 2 of Bruisers), `siege` (2 of Dragoons, 2 of Artillery) and `melee` (2 of Sentinels, 3 of Bruisers), a slow melee army that must cross the ground a Seeder lays; `techs` measures the first level of each tech.
   The random armies of `mixes` draw from all 16 kinds that can be bought, so their pairs are not those of the runs before the Summoner.
   In a suite file an item of a side's `packs` is `["Kind", count]` or, for packs above level 1 or on the flank, `{"kind": "Kind", "count": count, "level": N, "flank": true}`: `count` is 1 when left out, `level` (1 to 9) is 1 and `flank` is false; any other field is an error.
   Packs with a level are created at that level (R17.7), and cost their pack's cost once per level (R17.10).
+  **Cards.** `--card NAME[:KIND]` gives side A of every matchup a reinforcement card, held as if taken this round, and `--card-b` gives side B one; each may be given more than once, for several cards in the order taken (our reading, P70.8).
+  A side of a suite file may have a list `cards` of the same texts, as `"cards": ["improved:Ranger", "munitions"]`, so one suite can fight a board with and without a card; the command line's come after them.
+  NAME is the card's identifier (section 12.17), and KIND a kind the template is open to, which a template needs and no other card may have.
+  Only a card that changes a battle by being held is accepted: the kind upgrades but Elite and Veteran, Mass-Produced, the army-wide cards but Drilled Crews, and the variants; Elite and Veteran are measured with packs at a level, and what the others give is gold, packs or orders, which a suite writes as its packs and techs.
+  None of these is repeatable, so a side holds one once for each kind: a card given again adds nothing.
+  A side's label names its cards; its cost and its pack gold do not count them, and a Mass-Produced pack counts at its cost of section 12.2.
+  A card the command line names wrongly is an argument not understood; in a suite file it is an error like any other.
   Each matchup is run for seeds 1 to N (default 4; for `mixes`, N is the number of pairs) and each wall layout (W, default none; a file lists its own), once with side A in slot 0 and once in slot 1, on the `duel` layout as round 1.
   The packs are placed rotated in three lines (front: melee kinds, the Dragoon and the Scout; middle: the Striker, Skirmisher, Interceptor, Shield and Seeder; back: the Ranger, Artillery, Sniper and Echo), each line centred along the front, its centre moved by up to 40 by the seed, the front lines starting 160 apart; techs apply without gold or the limits of R8.22, and the battle is created with the seed as round seed and run as R8.14 to R8.16 run it.
   Packs on the flank stand beside the lines, as a player rushing a back line places them (Q369, A167): in a row of their own at the front line's depth, on the side of larger y, the first pack's near edge 300 beyond the furthest any line of their side reaches along the front towards larger y, and each further pack 10 beyond the one before.
@@ -4483,6 +4539,8 @@ The debug screens are in English only, are not in the text table, and are outsid
   Package 68 adds `variants-1`, listed after `ffa4-1`: a duel on the open arena in which each player has one pack of every kind but the Summoner and holds all fifteen variant cards, so that every status of section 8.5's variant rules and every ground of R20.29 and R20.30 is in play, each seen in its run (AC125).
   The cards are held without an offer or a cost, as the techs of a scenario are owned without gold.
   Package 69 adds `beacon-1`, listed after `variants-1`: a duel on wall layout 1 in which both players have a beacon (R20.25), with followers that fight on the way, follow the field round the wall, and reach the end of their path.
+  The techs of section 21 add one small scenario each, listed after `sim`'s other scenarios: `tech-final-stand`, `tech-undying`, `tech-retribution`, `tech-elusive`, `tech-toxic-skin`, `tech-bulk-up` and `tech-regeneration`.
+  Each is a duel without walls in which player 0 owns that one tech, for every kind that may have it and that player 0 fields, player 1 owns none, and the tech is seen to fire in the run.
   The Summoner has its four as each kind has: `kinds-summoner-vs-striker`, `kinds-summoner-vs-sentinel`, `kinds-summoner-vs-ranger` and `techs-summoner`, in which Thralls are summoned, with Ranged Spawns and Soul Link in the last.
   The scenarios written before it keep the fifteen kinds they had: `walls-1` to `walls-5`, `ffa-8`, `ffa4-1` and `variants-1` field no Summoner, and the players of `duel-2000`, `ffa-5000` and `rr8-4000` own no tech of the Summoner (section 21.12), so each ends as it did, on the same tick with the same units.
   The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
@@ -6636,16 +6694,10 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
 - **The match file (section 13.3)** records the two settings; the plans carry the rest, and a replay works every offer out again.
   A file of an older version is told apart by its version, as before.
 - **Logging.** `card_offered` (round, the four card numbers and kinds) and `card_taken` (round, slot, card, kind, or a skip), written at the reveal.
-- **The AI (section 8.12, section 19).** The card is chosen with the AI's generator (R8.31), before anything else of the round.
-  An AI can take a card when it can pay for it and keep 200 gold; it never takes Redeploy, Recycler, Mobile Command or a beacon card, and it never sells.
-  - **Easy** (treemom, Q441: "easy should randomly select, with a 30% chance to skip"): it first rolls a skip, 3 chances in 10; otherwise it picks one of the cards it can take at random, and skips with none.
-  - **Medium and Hard** (our proposal, as she asked for one; the two may be alike for now): of the cards they can take, they leave out a template or a variant for a kind they have placed no pack of, and take the one with the highest cost, the first in the offer on a tie; with none they skip.
-  A choice a card asks for is made at random among the valid ones by Easy; Medium and Hard choose a kind as R19's buying does (the best counter score), a pack as the one with the highest level, and a tech at random.
-  A drop is placed straight after the card is chosen, and a free copy straight after the purchase that brings it, as a bought pack is (section 19.4); where no place is found the card is not taken, or the purchase not made.
-  Wherever section 8.12 or 19 names a cost or the packs per round, the AI reads R20.16 and R20.20.
-- **The harness (section 13.5).** `mech-harness play` and `verify` handle cards as the game does.
-  `mech-harness cards --seed S --rounds N` prints the offers of a match.
-  `mech-harness balance` gains `--card NAME[:KIND]` for either side, so a suite can fight a board with and without a card.
+
+**Moved by package 70.** The AI's part now lives in section 8.12 as R20.31 (which card), R20.32 (the choices), R20.33 (drops and free copies) and R20.34 (what its other rules read with cards); the harness's `cards` and `balance --card` in section 13.5.
+Where this section and those differ, they hold.
+Readings made in building it, for treemom to confirm, each written where its rule now stands: P70.1 to P70.8 (`context/open-questions/P70.md`).
 
 ### 20.12 What is not in this section
 
@@ -6721,6 +6773,9 @@ In step 4 the whole list of R20.22 and of this section runs for one unit before 
 **Moved by package 73.** The rules of R21.1 to R21.6, R21.9 and R21.10 now act from the sections they belong to: the rolls in section 6.4, the seven unit fields in section 6.5, the tick's steps in section 6.6, targets in R8.3, haste in R8.4, damage, the amount, the fall, the shares of HP and being struck in R8.12, the timers, the counters and Toxic Skin in R8.11, shots and areas in R8.8, the fall's kill effects in R8.10, the end of a battle in R8.15, grounds in R17.19, the numbers in section 12.4 and domain rule 11 in section 12.14; where this section and those differ, they hold.
 Of the cards' parts of R21.2, Last Stand and the shield are in R8.12 (package 67); the mark, armour loss and the acid's parts are not built: each takes its place there with its package.
 Package 73's own readings, for treemom to confirm, are in `context/open-questions/P73.md`.
+
+**Moved by package 75.** The looks and the unit card's lines of section 21.6 now live in sections 10.6 and 12.9, with the measures it left open, and the golden scenario of each tech in section 13.8; where this section and those differ, they hold.
+Package 75's own readings, for treemom to confirm, are in `context/open-questions/P75.md`.
 
 ### 21.1 Words this section uses
 

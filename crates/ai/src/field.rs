@@ -1,11 +1,12 @@
 //! The field as the AI measures it (SPECS.md rules R19.7, R19.9 and R19.11)
 //! and where Medium and Hard place a pack (R19.13 to R19.15).
 
-use sim::data::{Tech, layout, pack, row_depth, techs_for};
+use sim::data::{Tech, layout, pack, row_depth};
 use sim::rules::{
-    MatchState, PlannedPack, check_placement, own_pack_boxes, pack_box, rects_overlap,
+    MatchState, OwnedTech, PlannedPack, check_placement, own_pack_boxes, pack_box, rects_overlap,
+    tech_applies_for,
 };
-use sim::state::{stats_with_techs, techs_of_kind};
+use sim::state::player_stats;
 use sim::{Fx, PlayerState, Rect, Slot, UnitKind, Vec2};
 
 use crate::placement::{half_rounded_up, whole_part, whole_point};
@@ -187,7 +188,7 @@ pub(crate) fn anchor(field: &Field, state: &MatchState, slot: Slot, opposite: Op
 }
 
 /// What a placement is checked against: the match, the AI's slot and the
-/// packs it bought earlier this round.
+/// packs it bought or was dropped earlier this round.
 #[derive(Clone, Copy)]
 pub(crate) struct Board<'a> {
     pub(crate) state: &'a MatchState,
@@ -246,15 +247,18 @@ pub(crate) fn row_places(field: &Field, anchor: i64, ha: i64) -> Vec<i64> {
 pub(crate) type Place = (Vec2, bool);
 
 /// R19.10 (A226): the range the AI `player` reads for `kind`: the range the
-/// kind has for it with the levels of Range it owns (R8.1), the first level
-/// counted as if owned where the kind can buy Range and the player owns
-/// none.
+/// kind has for it with the levels of Range it owns (R8.1) and the cards it
+/// holds (R20.34), the first level counted as if owned where the kind can
+/// buy Range and the player owns none.
 pub(crate) fn range_read(player: &PlayerState, kind: UnitKind) -> Fx {
-    let mut techs = techs_of_kind(&player.techs, kind);
-    if !techs.contains(&Tech::RangeBoost) && techs_for(kind).contains(&Tech::RangeBoost) {
-        techs.push(Tech::RangeBoost);
+    let tech = Tech::RangeBoost;
+    // No level changes a range (R17.7).
+    if player.tech_level_of(kind, tech) > 0 || !tech_applies_for(player, kind, tech) {
+        return player_stats(player, kind, 1).range;
     }
-    stats_with_techs(kind, &techs).range
+    let mut with_the_first = player.clone();
+    with_the_first.techs.push(OwnedTech { kind, tech });
+    player_stats(&with_the_first, kind, 1).range
 }
 
 /// R19.14 (A226): how many whole depths a pack's depth is drawn from: its

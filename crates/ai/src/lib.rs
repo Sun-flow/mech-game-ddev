@@ -6,6 +6,10 @@
 //! random builder that tests and the harness keep. The plan goes through
 //! `sim`'s validation (R8.22) like any other player's.
 //!
+//! In a round with an offer the AI first chooses its card (R20.31, R20.32)
+//! and places the card's drops (R20.33); everything after reads the player as
+//! the card leaves them (R20.34).
+//!
 //! | Level | Before the packs | Packs | Placement | After the packs |
 //! | --- | --- | --- | --- | --- |
 //! | Random builder | levels (R17.10), techs (R8.32) | R8.33 | R8.34, not rotated | nothing |
@@ -24,9 +28,11 @@
 //! | Module | Holds |
 //! | --- | --- |
 //! | `draws` | The round's generator and "pick one of n at random" (R8.31) |
+//! | `cards` | The round's card and its choices, and the player it leaves (R20.31, R20.32, R20.34) |
 //! | `levels` | Buying pack levels before the techs (R17.10, R19.20) |
 //! | `techs` | Buying techs before the packs (R8.32) |
-//! | `packs` | Buying packs at each level (R8.33, R19.18, R19.19) |
+//! | `packs` | Buying packs at each level (R8.33, R19.18, R19.19), drops and free copies (R20.33) |
+//! | `placer` | Which placing a level uses for a pack (R8.34, R19.12, R19.14, R19.15) |
 //! | `category` | The categories' shares and Easy's choice (R8.33, R19.18) |
 //! | `score` | A kind's score and the order by it (R19.17) |
 //! | `opponent` | The opponent an AI reads (R19.5, R19.6, R19.8) |
@@ -38,6 +44,7 @@
 #![deny(clippy::float_arithmetic)]
 #![warn(missing_docs)]
 
+mod cards;
 mod category;
 mod draws;
 mod field;
@@ -45,6 +52,7 @@ mod levels;
 mod opponent;
 mod packs;
 mod placement;
+mod placer;
 mod score;
 mod techs;
 #[cfg(test)]
@@ -60,10 +68,15 @@ pub use placement::find_position;
 use protocol::hash::MatchId;
 use protocol::message::AiLevel;
 use sim::Slot;
-use sim::rules::{MatchState, OwnedTech, PlannedPack, PlannedTech, PlayerState, RoundPlan};
+use sim::rules::{MatchState, OwnedTech, PlannedTech, PlayerState, RoundPlan};
 
+use crate::cards::{choose_card, player_with_card};
 use crate::levels::buy_levels;
-use crate::packs::{buy_packs_at_random, buy_packs_by_score, buy_packs_easy, hard_saves};
+use crate::packs::{
+    Purchases, RoundPacks, buy_packs_at_random, buy_packs_by_score, buy_packs_easy, hard_saves,
+    price_of,
+};
+use crate::placer::Placer;
 use crate::techs::buy_techs;
 use crate::upgrades::buy_upgrades;
 
@@ -86,12 +99,78 @@ pub fn plan_round(
         return RoundPlan::default();
     };
     let mut draws = Draws::for_round(match_id, state.round, slot);
-    match level {
-        AiLevel::Random | AiLevel::Easy => {
-            plan_with_upgrades_first(state, player, level, &mut draws)
+    let taking = choose_card(state, player, level, opponent, &mut draws);
+    let round = Round {
+        state,
+        slot,
+        level,
+        opponent,
+    };
+    let plan = round.plan(taking, &mut draws);
+    // R20.33: "When a drop finds no place the card is not taken, and the AI
+    // skips": the plan without a card has no drop to place.
+    plan.or_else(|| round.plan(RoundPlan::default(), &mut draws))
+        .unwrap_or_default()
+}
+
+/// The round the AI in `slot` plans at `level`.
+struct Round<'a> {
+    state: &'a MatchState,
+    slot: Slot,
+    level: AiLevel,
+    opponent: &'a Opponent,
+}
+
+impl Round<'_> {
+    /// The round's plan with the card `taking` takes, or its skip; `None`
+    /// when a drop of that card has no place (R20.33).
+    fn plan(&self, taking: RoundPlan, draws: &mut Draws) -> Option<RoundPlan> {
+        let player = player_with_card(self.state, self.slot, &taking)?;
+        let placer = Placer::new(self.state, &player, self.level, self.opponent)?;
+        let buying = Purchases::start(self.state, &player, placer, draws)?;
+        Some(match self.level {
+            AiLevel::Random | AiLevel::Easy => {
+                plan_with_upgrades_first(taking, &player, buying, self.level, draws)
+            }
+            AiLevel::Medium | AiLevel::Hard => {
+                self.plan_with_packs_first(taking, &player, buying, draws)
+            }
+        })
+    }
+
+    /// Medium and Hard: Hard's saving (R19.19), the packs (R19.18), then
+    /// levels and techs with the gold left (R19.21).
+    fn plan_with_packs_first(
+        &self,
+        taking: RoundPlan,
+        player: &PlayerState,
+        mut buying: Purchases<'_>,
+        draws: &mut Draws,
+    ) -> RoundPlan {
+        // R19.19: "it buys nothing this round", and R19.21: "A round in
+        // which Hard saves buys none"; its card and its drops stay (R20.34).
+        if self.level == AiLevel::Hard
+            && hard_saves(self.state, player, buying.drops(), self.opponent)
+        {
+            return RoundPlan {
+                drops: buying.finish().drops,
+                ..taking
+            };
         }
-        AiLevel::Medium | AiLevel::Hard => {
-            plan_with_packs_first(state, player, level, opponent, &mut draws)
+        buy_packs_by_score(&mut buying, self.level, self.opponent, draws);
+        let RoundPacks {
+            packs,
+            drops,
+            placed,
+        } = buying.finish();
+        let gold = player.gold.saturating_sub(price_of(player, &packs));
+        let upgrades = buy_upgrades(player, &placed, gold);
+        RoundPlan {
+            packs,
+            drops,
+            techs: planned_techs(&upgrades.techs),
+            levels: upgrades.levels,
+            ..taking
         }
     }
 }
@@ -99,8 +178,9 @@ pub fn plan_round(
 /// The random builder and Easy: levels (R17.10, R19.20), then techs
 /// (R8.32), then packs with the gold left.
 fn plan_with_upgrades_first(
-    state: &MatchState,
+    taking: RoundPlan,
     player: &PlayerState,
+    mut buying: Purchases<'_>,
     level: AiLevel,
     draws: &mut Draws,
 ) -> RoundPlan {
@@ -109,51 +189,19 @@ fn plan_with_upgrades_first(
     let gold_after_levels = player.gold.saturating_sub(levels.spent);
     let techs = buy_techs(player, gold_after_levels, draws);
     let gold_after_techs = gold_after_levels.saturating_sub(techs.spent);
-    let packs = if level == AiLevel::Easy {
-        buy_packs_easy(state, player, gold_after_techs, draws)
+    if level == AiLevel::Easy {
+        buy_packs_easy(&mut buying, gold_after_techs, draws);
     } else {
-        buy_packs_at_random(state, player, gold_after_techs, draws)
-    };
+        buy_packs_at_random(&mut buying, gold_after_techs, draws);
+    }
+    let RoundPacks { packs, drops, .. } = buying.finish();
     RoundPlan {
         packs,
+        drops,
         techs: planned_techs(&techs.techs),
         levels: levels.levels,
-        ..RoundPlan::default()
+        ..taking
     }
-}
-
-/// Medium and Hard: Hard's saving (R19.19), the packs (R19.18), then levels
-/// and techs with the gold left (R19.21).
-fn plan_with_packs_first(
-    state: &MatchState,
-    player: &PlayerState,
-    level: AiLevel,
-    opponent: &Opponent,
-    draws: &mut Draws,
-) -> RoundPlan {
-    // R19.19: "it buys nothing this round", and R19.21: "A round in which
-    // Hard saves buys none."
-    if level == AiLevel::Hard && hard_saves(state, player, opponent) {
-        return RoundPlan::default();
-    }
-    let packs = buy_packs_by_score(state, player, level, opponent, draws);
-    let upgrades = buy_upgrades(player, &packs, player.gold.saturating_sub(cost_of(&packs)));
-    RoundPlan {
-        packs,
-        techs: planned_techs(&upgrades.techs),
-        levels: upgrades.levels,
-        ..RoundPlan::default()
-    }
-}
-
-/// The summed cost of the packs of a plan.
-fn cost_of(packs: &[PlannedPack]) -> u32 {
-    packs
-        .iter()
-        .filter_map(PlannedPack::kind)
-        .fold(0, |cost, kind| {
-            cost.saturating_add(sim::data::pack(kind).cost)
-        })
 }
 
 /// Techs as a plan carries them.
