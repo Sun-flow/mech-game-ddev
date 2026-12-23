@@ -77,9 +77,9 @@ pub(crate) const DRILLED_CREWS_XP: Ratio = ratio(5, 4);
 /// Section 12.17, Battlefield Promotion: "one tier 1 or tier 2 pack".
 pub(crate) const PROMOTION_HIGHEST_TIER: u32 = 2;
 
-/// R20.18, Prototype: a tech "whose price for the player ... is 400 or
-/// less".
-pub(crate) const PROTOTYPE_MOST: u32 = 400;
+/// R20.14 and R20.18, Heavy Drop's tech and Prototype's: a tech "whose
+/// price for the player ... is 400 or less".
+pub(crate) const FREE_TECH_MOST: u32 = 400;
 
 /// R20.18, Cross-Training: the techs it can open to a kind: "one of Range
 /// (ranged kinds only), Armour, Hardened Frame, Overdrive and
