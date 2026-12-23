@@ -235,7 +235,12 @@ pub fn line_of(kind: UnitKind) -> usize {
         | UnitKind::Skirmisher
         | UnitKind::Interceptor
         | UnitKind::Shield
-        | UnitKind::Seeder => 1,
+        | UnitKind::Seeder
+        // The Summoner stands in the middle line, with the Shield, as its
+        // role says (section 13.5).
+        | UnitKind::Summoner => 1,
+        // No side places a Thrall (R21.13); its row is the front's.
+        UnitKind::Thrall => 0,
         // The Echo stands in the back line with the Ranger (section 17.11).
         UnitKind::Ranger | UnitKind::Artillery | UnitKind::Sniper | UnitKind::Echo => 2,
     }

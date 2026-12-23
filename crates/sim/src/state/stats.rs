@@ -24,7 +24,8 @@ pub fn techs_of_kind<'a>(
 
 /// R8.1, before the division into per-tick speeds: the row of `kind` in
 /// section 12.1 with `techs` applied in the order given, which is the order
-/// the player bought them. A tech named again is its next level: each
+/// the player bought them. For a Thrall `techs` are the player's techs for
+/// the Summoner (R21.13, [`UnitKind::tech_kind`]). A tech named again is its next level: each
 /// purchase makes the change of its level at its place in the order.
 /// Behaviour techs change nothing here. This is what the interface shows
 /// beside the base value.
@@ -58,21 +59,24 @@ pub fn stats_at_level(kind: UnitKind, techs: &[Tech], level: u8) -> UnitStats {
 /// at that level, the player's techs for it in purchase order, then the
 /// cards the player holds, in the order taken. Its placed packs are those
 /// Combined Arms and Spearhead count, so for a plan in the making pass the
-/// player with the plan's packs, techs and card. The interface is to show
+/// player with the plan's packs, techs and card. A Thrall has the techs and
+/// the cards of the Summoner (R21.13). The interface is to show
 /// these for a player's own packs (package 71).
 pub fn player_stats(player: &PlayerState, kind: UnitKind, level: u8) -> UnitStats {
-    let mut stats = stats_at_level(kind, &techs_of_kind(&player.techs, kind), level);
+    let source = kind.tech_kind();
+    let mut stats = stats_at_level(kind, &techs_of_kind(&player.techs, source), level);
     for held in &player.cards {
         // A kind card acts on its kind, an army-wide card on every kind.
-        if held.kind.is_none_or(|of| of == kind) {
-            apply_card(&mut stats, card_effect(held.card), kind, &player.packs);
+        if held.kind.is_none_or(|of| of == source) {
+            apply_card(&mut stats, card_effect(held.card), source, &player.packs);
         }
     }
     stats
 }
 
-/// R20.19: makes the changes of one held card to `stats`, those of `kind`,
-/// for a player with the placed packs `packs`.
+/// R20.19: makes the changes of one held card to `stats`, those of `kind`
+/// (for a Thrall `kind` is the Summoner), for a player with the placed packs
+/// `packs`.
 fn apply_card(stats: &mut UnitStats, effect: CardEffect, kind: UnitKind, packs: &[PlacedPack]) {
     match effect {
         CardEffect::Always(changes) => {
@@ -136,6 +140,7 @@ fn apply_change(stats: &mut UnitStats, change: StatChange) {
             *value = value.scaled(by);
         }
         StatChange::Set(stat, to) => *stat_of(stats, stat) = to,
+        StatChange::Shoots(projectile) => stats.projectile = Some(projectile),
     }
 }
 
@@ -152,6 +157,7 @@ fn stat_of(stats: &mut UnitStats, stat: Stat) -> &mut Fx {
         Stat::SplashRadius => &mut stats.splash_radius,
         Stat::BarrierRadius => &mut stats.barrier_radius,
         Stat::BarrierHp => &mut stats.barrier_hp,
+        Stat::ProjectileSpeed => &mut stats.projectile_speed,
     }
 }
 

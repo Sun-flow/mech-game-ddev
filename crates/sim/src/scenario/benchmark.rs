@@ -1,9 +1,10 @@
 //! The benchmark scenarios, built exactly as written: `duel-2000` and
 //! `ffa-5000` of section 9.3, and `ffa4-3000` and `rr8-4000`, which section
-//! 16.9 adds for the second milestone.
+//! 16.9 adds for the second milestone, and `summoners-200` of section 9.3
+//! (AC144).
 
 use super::Scenario;
-use super::armies::{add_army, finish, own_every_tech_of, point};
+use super::armies::{FIFTEEN_KINDS, add_army, finish, own_every_tech_of, point};
 use crate::data::{LayoutId, UnitKind, WallLayoutId, layout};
 use crate::num::{Fx, Slot, Vec2};
 use crate::rules::new_match;
@@ -18,6 +19,11 @@ pub(super) const FFA_5000: &str = "ffa-5000";
 pub(super) const FFA4_3000: &str = "ffa4-3000";
 /// The name of the round-robin benchmark of the second milestone.
 pub(super) const RR8_4000: &str = "rr8-4000";
+
+/// The name of the Summoner's benchmark (section 9.3, AC144).
+pub(super) const SUMMONERS_200: &str = "summoners-200";
+/// Each player of `summoners-200` has this many Summoners.
+const SUMMONERS_200_ARMY: [(UnitKind, u32); 1] = [(UnitKind::Summoner, 100)];
 
 /// Every benchmark runs this many ticks, or until the battle ends.
 const TICKS: u32 = 900;
@@ -95,7 +101,8 @@ pub(super) fn duel_2000() -> Scenario {
 
 /// The battle of `duel-2000` and of each board of `rr8-4000`: the two
 /// players of `pair` alone (R16.6) on `layout`, whose arena is the duel's,
-/// with wall layout 2 and round seed 1; both own every tech of every kind,
+/// with wall layout 2 and round seed 1; both own every tech of every kind
+/// but the Summoner (section 21.12),
 /// and each has the first `count` units of the army of `duel-2000`, the
 /// first of the pair standing as slot 0 of `duel-2000` and the second as
 /// its slot 1.
@@ -105,7 +112,7 @@ fn battle_in_duel_columns(layout: LayoutId, pair: [Slot; 2], count: u32) -> Batt
         .players
         .retain(|player| pair.contains(&player.slot));
     for slot in pair {
-        for kind in UnitKind::ALL {
+        for kind in FIFTEEN_KINDS {
             own_every_tech_of(&mut match_state, slot, kind);
         }
     }
@@ -119,7 +126,19 @@ fn battle_in_duel_columns(layout: LayoutId, pair: [Slot; 2], count: u32) -> Batt
 /// player in `slot`, in 64-unit columns from the back edge of the duel's
 /// slot 0, or `mirrored` as its slot 1 stands.
 fn add_duel_columns(state: &mut BattleState, slot: Slot, mirrored: bool, count: u32) {
-    add_army(state, slot, &DUEL_2000_ARMY, count, |p| {
+    add_columns_of(state, slot, mirrored, &DUEL_2000_ARMY, count);
+}
+
+/// Section 9.3: the first `count` units of `army` in the places of
+/// `duel-2000`, as [`add_duel_columns`] has them.
+fn add_columns_of(
+    state: &mut BattleState,
+    slot: Slot,
+    mirrored: bool,
+    army: &[(UnitKind, u32)],
+    count: u32,
+) {
+    add_army(state, slot, army, count, |p| {
         // p is at most 1,000, so these are small whole numbers.
         let column = (p / 64) as i32;
         let row = (p % 64) as i32;
@@ -130,6 +149,24 @@ fn add_duel_columns(state: &mut BattleState, slot: Slot, mirrored: bool, count: 
         };
         point(x, 84 + 24 * row)
     });
+}
+
+/// Section 9.3, `summoners-200` (AC144): the `duel` layout with wall layout
+/// 2 and round seed 1; each player has 100 Summoners and nothing else, in
+/// the first 100 places of `duel-2000`, slot 1 the mirror image of slot 0;
+/// both own every tech of every kind, the Summoner's among them.
+pub(super) fn summoners_200() -> Scenario {
+    let mut match_state = new_match(LayoutId::Duel, WallLayoutId(2));
+    for slot in [Slot(0), Slot(1)] {
+        for kind in UnitKind::ALL {
+            own_every_tech_of(&mut match_state, slot, kind);
+        }
+    }
+    let mut state = create_battle(&match_state, ROUND_SEED);
+    for (slot, mirrored) in [(Slot(0), false), (Slot(1), true)] {
+        add_columns_of(&mut state, slot, mirrored, &SUMMONERS_200_ARMY, 100);
+    }
+    benchmark(SUMMONERS_200, state)
 }
 
 /// Where unit `p` (from 0) stands in the pattern of `ffa-5000`, in a zone

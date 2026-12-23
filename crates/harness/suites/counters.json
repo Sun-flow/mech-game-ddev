@@ -23,6 +23,10 @@
     {"id": "echo-v-skirmisher", "a": {"packs": [["Sentinel", 2], ["Echo", 3]]}, "b": {"packs": [["Sentinel", 2], ["Skirmisher", 6]]}, "expect": {"a_win_min": 65}},
     {"id": "striker-v-echo", "a": {"packs": [["Striker", 3]]}, "b": {"packs": [["Echo", 3]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
     {"id": "dragoon-v-echo", "a": {"packs": [["Dragoon", 3]]}, "b": {"packs": [["Echo", 3]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
-    {"id": "berserker-v-echo", "a": {"packs": [["Berserker", 3]]}, "b": {"packs": [["Echo", 3]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}}
+    {"id": "berserker-v-echo", "a": {"packs": [["Berserker", 3]]}, "b": {"packs": [["Echo", 3]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "scout-v-summoner", "a": {"packs": [["Sentinel", 2], ["Scout", 6]]}, "b": {"packs": [["Sentinel", 2], ["Summoner", 2]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "striker-v-summoner", "a": {"packs": [["Sentinel", 2], ["Striker", 3]]}, "b": {"packs": [["Sentinel", 2], ["Summoner", 2]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "echo-v-summoner", "a": {"packs": [["Sentinel", 2], ["Echo", 3]]}, "b": {"packs": [["Sentinel", 2], ["Summoner", 2]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}},
+    {"id": "summoner-v-sniper", "a": {"packs": [["Sentinel", 2], ["Summoner", 2]]}, "b": {"packs": [["Sentinel", 2], ["Sniper", 6]]}, "expect": {"a_win_min": 65, "a_lost_min": 15}}
   ]
 }

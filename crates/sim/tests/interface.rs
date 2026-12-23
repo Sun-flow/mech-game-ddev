@@ -22,13 +22,22 @@ fn unit_kinds_are_numbered_in_the_order_of_section_12_1() {
         (UnitKind::Interceptor, 12),
         (UnitKind::Echo, 13),
         (UnitKind::Seeder, 14),
+        (UnitKind::Summoner, 15),
+        (UnitKind::Thrall, 16),
     ];
-    assert_eq!(UnitKind::COUNT, 15);
-    assert_eq!(table.len(), UnitKind::COUNT);
+    // Sixteen kinds can be bought; the Thrall is the spawned kind (R21.12).
+    assert_eq!(UnitKind::COUNT, 16);
+    assert_eq!(UnitKind::TOTAL, 17);
+    assert_eq!(table.len(), UnitKind::TOTAL);
     for (index, (kind, number)) in table.into_iter().enumerate() {
         assert_eq!(kind as u8, number, "{kind:?}");
-        assert_eq!(UnitKind::ALL[index], kind, "ALL[{index}]");
+        assert_eq!(UnitKind::EVERY[index], kind, "EVERY[{index}]");
+        if index < UnitKind::COUNT {
+            assert_eq!(UnitKind::ALL[index], kind, "ALL[{index}]");
+        }
     }
+    assert_eq!(UnitKind::from_number(15), Some(UnitKind::Summoner));
+    assert_eq!(UnitKind::from_number(16), None);
 }
 
 #[test]
@@ -81,12 +90,22 @@ fn techs_are_numbered_as_in_section_12_3() {
         (Tech::ToxicSkin, 45),
         (Tech::BulkUp, 46),
         (Tech::Regeneration, 47),
+        (Tech::RangedSpawns, 48),
+        (Tech::Necromancy, 49),
+        (Tech::AcidicRetort, 50),
+        (Tech::HealingSpawns, 51),
+        (Tech::SoulLink, 52),
     ];
-    assert_eq!(Tech::COUNT, 47);
-    assert_eq!(table.len(), Tech::COUNT);
-    for (index, (tech, number)) in table.into_iter().enumerate() {
+    assert_eq!(Tech::COUNT, 52);
+    assert_eq!(table.len(), 52);
+    for (tech, number) in table {
         assert_eq!(tech as u8, number, "{tech:?}");
-        assert_eq!(Tech::ALL[index], tech, "ALL[{index}]");
+        assert_eq!(
+            Tech::ALL[usize::from(number) - 1],
+            tech,
+            "ALL[{number} - 1]"
+        );
+        assert_eq!(Tech::from_number(number), Some(tech));
     }
 }
 
@@ -109,10 +128,12 @@ fn unit_kinds_have_the_lower_case_names_of_section_12_1() {
         "interceptor",
         "echo",
         "seeder",
+        "summoner",
+        "thrall",
     ];
     assert_eq!(UnitKind::NAMES, names);
     assert_eq!(UnitKind::NAMES[UnitKind::Chaff as usize], "chaff");
-    for (kind, name) in UnitKind::ALL.iter().zip(names) {
+    for (kind, name) in UnitKind::EVERY.iter().zip(names) {
         assert_eq!(format!("{kind:?}").to_lowercase(), name);
     }
 }
@@ -168,6 +189,11 @@ fn techs_have_the_identifiers_of_section_12_3() {
         "toxic_skin",
         "bulk_up",
         "regeneration",
+        "ranged_spawns",
+        "necromancy",
+        "acidic_retort",
+        "healing_spawns",
+        "soul_link",
     ];
     assert_eq!(Tech::IDENTIFIERS, identifiers);
     assert_eq!(

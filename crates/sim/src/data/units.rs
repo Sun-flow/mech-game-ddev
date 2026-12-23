@@ -46,7 +46,7 @@ pub fn unit_stats(kind: UnitKind) -> &'static UnitStats {
 }
 
 /// In the order of section 12.1, so the index is the kind's number.
-static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
+static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
     UnitStats {
         hp: whole(600),
         damage: whole(210),
@@ -272,6 +272,36 @@ static UNIT_STATS: [UnitStats; UnitKind::COUNT] = [
         barrier_radius: whole(0),
         barrier_hp: whole(0),
     }, // Seeder
+    UnitStats {
+        hp: whole(1_200),
+        damage: whole(0),
+        range: whole(200),
+        min_range: whole(0),
+        attacks_per_second: whole(0),
+        projectile: Some(ProjectileKind::Summon),
+        projectile_speed: whole(0),
+        move_speed: whole(60),
+        radius: whole(15),
+        armour: whole(0),
+        splash_radius: whole(0),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Summoner
+    UnitStats {
+        hp: whole(400),
+        damage: whole(120),
+        range: whole(30),
+        min_range: whole(0),
+        attacks_per_second: Fx::from_decimal(1, 1),
+        projectile: None,
+        projectile_speed: whole(0),
+        move_speed: whole(130),
+        radius: whole(6),
+        armour: whole(0),
+        splash_radius: whole(0),
+        barrier_radius: whole(0),
+        barrier_hp: whole(0),
+    }, // Thrall
 ];
 
 #[cfg(test)]
@@ -299,8 +329,8 @@ mod tests {
     }
 
     #[rustfmt::skip]
-    fn section_12_1() -> [Expected; 15] {
-        use ProjectileKind::{Bullet, Canister, InstantShot, Laser, Pulse, Rocket};
+    fn section_12_1() -> [Expected; 17] {
+        use ProjectileKind::{Bullet, Canister, InstantShot, Laser, Pulse, Rocket, Summon};
         let row = |kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp| Expected {
             kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp,
         };
@@ -320,6 +350,8 @@ mod tests {
             row(UnitKind::Interceptor, 600, 120, 250, 0, (6, 5), Some(Bullet), 450, 100, 10, 0, 0, 0, 0),
             row(UnitKind::Echo, 1800, 280, 200, 0, (1, 1), Some(Pulse), 250, 75, 12, 0, 25, 0, 0),
             row(UnitKind::Seeder, 900, 0, 220, 0, (1, 4), Some(Canister), 250, 70, 12, 0, 40, 0, 0),
+            row(UnitKind::Summoner, 1200, 0, 200, 0, (0, 1), Some(Summon), 0, 60, 15, 0, 0, 0, 0),
+            row(UnitKind::Thrall, 400, 120, 30, 0, (1, 1), None, 0, 130, 6, 0, 0, 0, 0),
         ]
     }
 
@@ -370,16 +402,19 @@ mod tests {
     }
 
     /// Domain rule 10 as section 12.14 checks it: a melee kind (projectile
-    /// "none") has projectile speed 0, and so has an instant shot, which is
-    /// the only other kind with speed 0 (the Sniper).
+    /// "none") has projectile speed 0, and so have an instant shot (the
+    /// Sniper) and the Summoner's "summon", the only other kinds with speed
+    /// 0.
     #[test]
-    fn speed_is_zero_exactly_for_the_five_melee_kinds_and_the_instant_shot() {
+    fn speed_is_zero_exactly_for_the_six_melee_rows_the_instant_shot_and_the_summoner() {
         let mut melee_kinds = 0;
         let mut instant_kinds = Vec::new();
-        for kind in UnitKind::ALL {
+        for kind in UnitKind::EVERY {
             let stats = unit_stats(kind);
-            let has_no_flight =
-                matches!(stats.projectile, None | Some(ProjectileKind::InstantShot));
+            let has_no_flight = matches!(
+                stats.projectile,
+                None | Some(ProjectileKind::InstantShot | ProjectileKind::Summon)
+            );
             assert_eq!(
                 has_no_flight,
                 stats.projectile_speed == Fx::ZERO,
@@ -393,7 +428,7 @@ mod tests {
             }
             assert!(stats.min_range < stats.range, "{kind:?}");
         }
-        assert_eq!(melee_kinds, 5);
+        assert_eq!(melee_kinds, 6);
         assert_eq!(instant_kinds, [UnitKind::Sniper]);
     }
 
@@ -411,7 +446,7 @@ mod tests {
     }
 
     #[rustfmt::skip]
-    fn section_12_13() -> [Derived; 15] {
+    fn section_12_13() -> [Derived; 16] {
         let row = |kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_hundredths, rate_is_exact, unit_value, pack_hp| Derived {
             kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_hundredths, rate_is_exact, unit_value, pack_hp,
         };
@@ -431,6 +466,10 @@ mod tests {
             row(UnitKind::Interceptor, 78_643, 1_638_404, 218_453, Some(983_040), 14400, false, 66, 1800),
             row(UnitKind::Echo, 65_536, 1_966_080, 163_840, Some(546_133), 28000, true, 200, 1800),
             row(UnitKind::Seeder, 16_384, 7_864_320, 152_917, Some(546_133), 0, true, 100, 1800),
+            // The Summoner has no interval (R21.12): the 0 stands for the
+            // table's "-". The Thrall, which has no pack, is in
+            // `summon/data_tests.rs`.
+            row(UnitKind::Summoner, 0, 0, 131_072, None, 0, true, 300, 1200),
         ]
     }
 
@@ -445,11 +484,16 @@ mod tests {
                 expected.rate_raw,
                 "{kind:?} rate"
             );
-            assert_eq!(
-                (Fx::from_int(30) / stats.attacks_per_second).raw(),
-                expected.interval_raw,
-                "{kind:?} interval"
-            );
+            if expected.rate_raw == 0 {
+                // A rate of 0 is never divided by: there is no interval.
+                assert_eq!(expected.interval_raw, 0, "{kind:?} interval");
+            } else {
+                assert_eq!(
+                    (Fx::from_int(30) / stats.attacks_per_second).raw(),
+                    expected.interval_raw,
+                    "{kind:?} interval"
+                );
+            }
             assert_eq!(
                 stats.move_speed.div_int(30).raw(),
                 expected.move_per_tick_raw,
@@ -462,9 +506,12 @@ mod tests {
                     "{kind:?} projectile per tick"
                 );
             } else {
-                // A melee kind's "-", or the instant shot's.
+                // A melee kind's "-", the instant shot's or the Summoner's.
                 assert!(
-                    matches!(stats.projectile, None | Some(ProjectileKind::InstantShot)),
+                    matches!(
+                        stats.projectile,
+                        None | Some(ProjectileKind::InstantShot | ProjectileKind::Summon)
+                    ),
                     "{kind:?}"
                 );
             }
@@ -531,10 +578,14 @@ mod tests {
         assert_eq!((row.cost, row.tier, row.unit_value), (200, 2, 200));
         assert_eq!(row.spacing, whole(30));
         assert_eq!((row.width, row.height), (whole(24), whole(24)));
-        // The Sniper's is the only other pack of one.
+        // The Sniper's and the Summoner's (A216) are the only other packs of
+        // one.
         let of_one = packs().iter().filter(|row| row.size == 1);
         let of_one: Vec<UnitKind> = of_one.map(|row| row.kind).collect();
-        assert_eq!(of_one, [UnitKind::Sniper, UnitKind::Echo]);
+        assert_eq!(
+            of_one,
+            [UnitKind::Sniper, UnitKind::Echo, UnitKind::Summoner]
+        );
     }
 
     /// AC107: the Echo's rows of the breakpoint tables of section 17.1,

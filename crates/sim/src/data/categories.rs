@@ -10,13 +10,14 @@ pub enum Category {
     Frontline,
     /// Striker, Ranger, Artillery, Sniper, Echo.
     Ranged,
-    /// Shield, Interceptor, Seeder.
+    /// Shield, Interceptor, Seeder, Summoner.
     Support,
     /// Chaff, Skirmisher, Scout, Berserker.
     Swarm,
 }
 
-/// The category of `kind` (R8.33).
+/// The category of `kind` (R8.33). The Thrall, a spawned kind, has none
+/// (R21.13): nothing asks for it, and it is answered as its Summoner.
 pub fn category(kind: UnitKind) -> Category {
     match kind {
         UnitKind::Sentinel | UnitKind::Bruiser | UnitKind::Dragoon => Category::Frontline,
@@ -25,7 +26,11 @@ pub fn category(kind: UnitKind) -> Category {
         | UnitKind::Artillery
         | UnitKind::Sniper
         | UnitKind::Echo => Category::Ranged,
-        UnitKind::Shield | UnitKind::Interceptor | UnitKind::Seeder => Category::Support,
+        UnitKind::Shield
+        | UnitKind::Interceptor
+        | UnitKind::Seeder
+        | UnitKind::Summoner
+        | UnitKind::Thrall => Category::Support,
         UnitKind::Chaff | UnitKind::Skirmisher | UnitKind::Scout | UnitKind::Berserker => {
             Category::Swarm
         }
@@ -54,6 +59,8 @@ mod tests {
             (UnitKind::Interceptor, Category::Support),
             (UnitKind::Echo, Category::Ranged),
             (UnitKind::Seeder, Category::Support),
+            // Section 21.12.
+            (UnitKind::Summoner, Category::Support),
         ];
         for (kind, category_expected) in expected {
             assert_eq!(category(kind), category_expected, "{kind:?}");
@@ -61,7 +68,7 @@ mod tests {
     }
 
     #[test]
-    fn category_sizes_are_three_five_three_four() {
+    fn category_sizes_are_three_five_four_four() {
         let count = |wanted: Category| {
             UnitKind::ALL
                 .iter()
@@ -70,7 +77,8 @@ mod tests {
         };
         assert_eq!(count(Category::Frontline), 3);
         assert_eq!(count(Category::Ranged), 5);
-        assert_eq!(count(Category::Support), 3);
+        // The Summoner is the fourth (section 21.12).
+        assert_eq!(count(Category::Support), 4);
         assert_eq!(count(Category::Swarm), 4);
     }
 }

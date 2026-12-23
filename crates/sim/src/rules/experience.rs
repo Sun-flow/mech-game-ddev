@@ -21,6 +21,12 @@ pub fn pack_experience(kind: UnitKind) -> u32 {
 /// (what its pack gives in all at level 1) x `level` / the size of its pack,
 /// rounded down.
 pub fn kill_experience(kind: UnitKind, level: u8) -> u32 {
+    if kind.is_spawned_kind() {
+        // R21.13: a Thrall has no pack; its death gives 30 x its level.
+        return rule_constants()
+            .thrall_experience
+            .saturating_mul(u32::from(level));
+    }
     let in_all = u64::from(pack_experience(kind)) * u64::from(level);
     let each = in_all / u64::from(pack(kind).size.max(1));
     u32::try_from(each).unwrap_or(u32::MAX)

@@ -352,7 +352,7 @@ impl OpenTo {
         match self {
             OpenTo::EveryKind => true,
             OpenTo::EveryKindButSeeder => kind != UnitKind::Seeder,
-            OpenTo::RangedKinds => !kind.is_melee(),
+            OpenTo::RangedKinds => unit_stats(kind).projectile.is_some(),
             OpenTo::ArmouredKinds => unit_stats(kind).armour > Fx::ZERO,
             OpenTo::TierTwoAndThree => pack(kind).tier >= 2,
         }
@@ -1394,14 +1394,18 @@ mod tests {
                 (Card::MarksmanDrop, UnitKind::Sniper),
             ]
         );
-        // "all fifteen" (Q440): one variant for each kind.
+        // "all fifteen" (Q440): one variant for each kind but the Summoner,
+        // which has none (section 21.13).
         let mut variants: Vec<UnitKind> = cards()
             .iter()
             .filter(|row| row.category == CardCategory::Variant)
             .map(|row| row.names.expect("a variant names a kind"))
             .collect();
         variants.sort_unstable();
-        assert_eq!(variants, UnitKind::ALL);
+        let but_summoner = UnitKind::ALL
+            .into_iter()
+            .filter(|&kind| kind != UnitKind::Summoner);
+        assert_eq!(variants, but_summoner.collect::<Vec<_>>());
     }
 
     #[test]
@@ -1450,7 +1454,14 @@ mod tests {
                 .collect()
         };
         assert_eq!(open(OpenTo::EveryKind), UnitKind::ALL);
-        assert_eq!(open(OpenTo::EveryKindButSeeder), UnitKind::ALL[..14]);
+        // The Summoner is taken as any kind is (section 21.13).
+        let but_seeder = UnitKind::ALL
+            .into_iter()
+            .filter(|&kind| kind != UnitKind::Seeder);
+        assert_eq!(
+            open(OpenTo::EveryKindButSeeder),
+            but_seeder.collect::<Vec<_>>()
+        );
         // Section 12.1: the kinds whose projectile is not "none".
         assert_eq!(
             open(OpenTo::RangedKinds),
@@ -1465,6 +1476,7 @@ mod tests {
                 UnitKind::Interceptor,
                 UnitKind::Echo,
                 UnitKind::Seeder,
+                UnitKind::Summoner,
             ]
         );
         // Section 12.1: Sentinel 60, Bruiser 25, Dragoon 35, Berserker 15,
@@ -1480,7 +1492,7 @@ mod tests {
             ]
         );
         let tier_2_and_3 = open(OpenTo::TierTwoAndThree);
-        assert_eq!(tier_2_and_3.len(), 11);
+        assert_eq!(tier_2_and_3.len(), 12);
         assert!(tier_2_and_3.iter().all(|&kind| pack(kind).cost >= 200));
     }
 

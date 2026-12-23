@@ -1,6 +1,6 @@
 //! Creating a projectile (SPECS.md rule R8.8, "Creation").
 
-use crate::data::{ProjectileKind, Tech, UnitKind, rule_constants, unit_stats};
+use crate::data::{ProjectileKind, Tech, UnitKind, rule_constants};
 use crate::num::{Fx, ProjectileId, UnitId, Vec2, len, step_towards};
 use crate::state::{BattleEvent, BattleState, Projectile, TickFrame};
 
@@ -21,7 +21,7 @@ pub(crate) fn create_projectile(
         .unit(attacker)
         .expect("the attacker of a projectile is a unit of the battle")
         .clone();
-    let stats = *state.stats_of(&unit);
+    let stats = state.stats_of(&unit);
 
     let speed = stats.projectile_speed_per_tick;
     let step = if target_pos == unit.pos {
@@ -36,11 +36,9 @@ pub(crate) fn create_projectile(
     let distance = len(to_target.x, to_target.y);
 
     let id = ProjectileId(state.next_projectile_id);
-    // Only ranged kinds attack with a projectile; a melee kind's would be a
+    // Only ranged units attack with a projectile; a melee unit's would be a
     // bullet.
-    let kind = unit_stats(unit.kind)
-        .projectile
-        .unwrap_or(ProjectileKind::Bullet);
+    let kind = state.projectile_of(&unit).unwrap_or(ProjectileKind::Bullet);
     let projectile = Projectile {
         id,
         team: unit.team,

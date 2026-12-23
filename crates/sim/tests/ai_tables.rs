@@ -104,6 +104,12 @@ fn every_kind_has_the_role_and_row_depth_of_section_12_15() {
             seen.push(kind);
         }
     }
+    // The Summoner's role is Support, and it is not melee (R21.12): it
+    // stands by its range of 200, not in its role's row.
+    assert_eq!(role(UnitKind::Summoner), Role::Support);
+    let range = unit_stats(UnitKind::Summoner).range;
+    assert_eq!(range, Fx::from_int(200));
+    assert_eq!(row_depth(UnitKind::Summoner, range), 235);
     seen.sort();
     assert_eq!(seen, UnitKind::ALL, "every kind has one role");
 }
@@ -139,6 +145,7 @@ fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
         (Dragoon, "the Dragoon 185"),
         (Striker, "the Striker and the Skirmisher 235"),
         (Skirmisher, "the Striker and the Skirmisher 235"),
+        (Summoner, "the Summoner 235"),
         (Echo, "the Echo 285"),
         (Seeder, "the Seeder 310"),
         (Interceptor, "the Interceptor 347"),
@@ -153,7 +160,8 @@ fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
         let read = unit_stats(kind).range + Fx::from_int(if can_buy_range { 40 } else { 0 });
         assert_eq!(row_depth(kind, read), depth, "{kind:?}");
     }
-    // The eight kinds of the Range tech's row in section 12.3.
+    // The eight kinds of the Range tech's row in section 12.3; the
+    // Summoner, the Echo and the Seeder cannot buy it.
     let with_range = named
         .iter()
         .filter(|(kind, _)| techs_for(*kind).contains(&Tech::RangeBoost))
@@ -178,14 +186,23 @@ fn the_ranged_kinds_have_the_row_depths_section_12_15_names() {
 #[test]
 fn every_number_of_the_counter_table_is_that_of_section_12_16() {
     let rows = table_rows(&section("### 12.16 The AI's counter table"));
-    assert_eq!(rows.len(), UnitKind::COUNT, "{rows:?}");
+    // The sixteen kinds that can be bought; the Thrall, a spawned kind,
+    // has no row and no column, and reads 0 (R21.13).
+    const RUN: usize = UnitKind::COUNT;
+    assert_eq!(RUN, 16);
+    assert_eq!(rows.len(), RUN, "{rows:?}");
+    for kind in UnitKind::EVERY {
+        let thrall = UnitKind::Thrall;
+        assert_eq!(counter(kind, thrall), 0, "{kind:?} against the Thrall");
+        assert_eq!(counter(thrall, kind), 0, "the Thrall against {kind:?}");
+    }
     for (row, kind) in rows.iter().zip(UnitKind::ALL) {
         assert_eq!(
             kind_named(&row[0]),
             kind,
             "the rows are in the order of 12.1"
         );
-        assert_eq!(row.len(), UnitKind::COUNT + 1, "{row:?}");
+        assert_eq!(row.len(), RUN + 1, "{row:?}");
         for (cell, against) in row[1..].iter().zip(UnitKind::ALL) {
             let wanted: i8 = cell.trim_start_matches('+').parse().expect("a number");
             assert_eq!(

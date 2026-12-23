@@ -25,6 +25,8 @@ pub(crate) use info_box::stats;
 // Its group "What the stats mean" lists the texts of the stats' cards
 // (R18.9).
 pub(crate) use info_box::stat_meanings;
+pub(crate) use info_box::summons_words;
+pub(crate) use texts::EACH_THRALL;
 pub(crate) use texts::tech_effect;
 pub(crate) use texts::tech_name;
 

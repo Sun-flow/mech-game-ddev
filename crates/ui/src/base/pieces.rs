@@ -406,8 +406,9 @@ texts! {
     pub(crate) const KEY_NUMPAD: TextEntry = entry("base.key.numpad", "Numpad N");
 
     /// The kind names of section 12.1, in the order of the kinds (`kind as
-    /// usize`): what every screen calls a kind.
-    pub(crate) const KIND_NAMES: [TextEntry; UnitKind::COUNT] = [
+    /// usize`): what every screen calls a kind. The last is the Thrall, a
+    /// spawned kind, which a unit in a battle can be (R21.13).
+    pub(crate) const KIND_NAMES: [TextEntry; UnitKind::TOTAL] = [
         entry("base.kind.striker", "Striker"),
         entry("base.kind.sentinel", "Sentinel"),
         entry("base.kind.ranger", "Ranger"),
@@ -423,6 +424,8 @@ texts! {
         entry("base.kind.interceptor", "Interceptor"),
         entry("base.kind.echo", "Echo"),
         entry("base.kind.seeder", "Seeder"),
+        entry("base.kind.summoner", "Summoner"),
+        entry("base.kind.thrall", "Thrall"),
     ];
 
     /// The pack names of section 12.2, in the order of the kinds (`kind as
@@ -443,6 +446,7 @@ texts! {
         entry("base.pack.interceptor", "Interceptors"),
         entry("base.pack.echo", "Echo"),
         entry("base.pack.seeder", "Seeders"),
+        entry("base.pack.summoner", "Summoner"),
     ];
 
     /// Section 13.1 (Q296): the message box when the window or the graphics
@@ -468,7 +472,10 @@ pub(crate) fn kind_name(kind: UnitKind) -> &'static str {
 /// The name of a kind's pack, as the interface shows it: "Strikers"
 /// (section 12.2).
 pub(crate) fn pack_name(kind: UnitKind) -> &'static str {
-    text(&PACK_NAMES[kind as usize])
+    // The Thrall, a spawned kind, has no pack (R21.13): its own name.
+    PACK_NAMES
+        .get(kind as usize)
+        .map_or_else(|| kind_name(kind), text)
 }
 
 // ---------------------------------------------------------------------------

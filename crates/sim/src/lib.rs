@@ -48,6 +48,7 @@ pub(crate) mod projectile;
 pub mod rules;
 pub mod scenario;
 pub mod state;
+pub(crate) mod summon;
 #[cfg(test)]
 pub(crate) mod testing;
 

@@ -811,7 +811,8 @@ fn section_16_9_the_rerun_of_a_replay_knows_who_went_out_after_attempt_0() {
     }));
     rig.ok(Command::LockIn);
     rig.until_battle();
-    let with_host = own_board(&rig.boards(), Slot(0)).battle.units.len();
+    let battle_with_host = own_board(&rig.boards(), Slot(0)).battle.clone();
+    let with_host = battle_with_host.units.len();
     assert_eq!(boards_created_from(&rig.session), (pairs.clone(), vec![]));
     rig.until_result();
     settle_round(&mut rig.session, AttemptStatus::NotVerified);
@@ -842,20 +843,40 @@ fn section_16_9_the_rerun_of_a_replay_knows_who_went_out_after_attempt_0() {
             .iter()
             .all(|unit| unit.owner != Slot(0))
     );
-    let without_host = replayed.battle.units.len();
+    let battle_without_host = replayed.battle.clone();
+    let without_host = battle_without_host.units.len();
     assert!(without_host < with_host);
     rig.until_result();
 
     let file = match_file(&rig.session);
     assert_eq!(file.rounds[0].plans.len(), 8, "the host's plan is in it");
     assert_eq!(file.rounds[0].attempts.len(), 2);
-    for (attempt, out, units) in [(0, vec![], with_host), (1, vec![Slot(0)], without_host)] {
+    // The units of a board after `tick` ticks: a Summoner's first Thralls
+    // appear in the first (R21.14).
+    let units_at = |battle: &sim::BattleState, tick: u32| {
+        let mut battle = battle.clone();
+        let mut frame = sim::state::TickFrame::default();
+        assert!(battle.tick <= tick);
+        while battle.tick < tick {
+            sim::state::step(&mut battle, &mut frame);
+        }
+        battle.units.len()
+    };
+    for (attempt, out, battle) in [
+        (0, vec![], &battle_with_host),
+        (1, vec![Slot(0)], &battle_without_host),
+    ] {
         for board in 1..=4u8 {
             let report = rig.rerun_of((1, attempt, board), &pairs, &out);
             assert!(report.self_consistent, "attempt {attempt} board {board}");
         }
         let report = rig.rerun_of((1, attempt, own), &pairs, &out);
-        assert_eq!(report.window[0].units.len(), units, "attempt {attempt}");
+        let first = &report.window[0];
+        assert_eq!(
+            first.units.len(),
+            units_at(battle, first.tick),
+            "attempt {attempt}"
+        );
     }
     // Handed the wrong players, the re-run builds another board.
     assert!(!rig.rerun_of((1, 1, own), &pairs, &[]).self_consistent);

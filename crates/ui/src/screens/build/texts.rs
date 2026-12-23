@@ -296,8 +296,16 @@ texts! {
     );
 
     /// Section 10.5: what stands where the damage would, for a kind whose
-    /// damage is 0, the Seeder (A159).
+    /// damage is 0, the Seeder and the Summoner (A159), and the Summoner's
+    /// attacks per second, as it never attacks (R21.12).
     pub(crate) const NO_DAMAGE: TextEntry = entry("build.stat.no_damage", "-");
+    /// Section 10.5, "Summoning": the line under the Summoner's stats;
+    /// COUNT is the Thralls of a group and N the time between two groups in
+    /// seconds (R21.14).
+    pub(crate) const SUMMONS: TextEntry = entry("build.summons", "Summons COUNT Thralls every N s");
+    /// The heading of the Thrall's stats under the Summoner's in the shop's
+    /// stat block (section 10.5; A233) and the Units guide (10.15; A238).
+    pub(crate) const EACH_THRALL: TextEntry = entry("build.each_thrall", "Each Thrall");
     /// A stat.
     pub(crate) const RANGE: TextEntry = entry("build.stat.range", "Range");
     /// Its card's text (R18.9; section 10.5, "What a stat means").
@@ -461,6 +469,11 @@ texts! {
         entry("build.tech.toxic_skin", "Toxic Skin"),
         entry("build.tech.bulk_up", "Bulk Up"),
         entry("build.tech.regeneration", "Regeneration"),
+        entry("build.tech.ranged_spawns", "Ranged Spawns"),
+        entry("build.tech.necromancy", "Necromancy"),
+        entry("build.tech.acidic_retort", "Acidic Retort"),
+        entry("build.tech.healing_spawns", "Healing Spawns"),
+        entry("build.tech.soul_link", "Soul Link"),
     ];
 
     /// The effects of section 12.3, in the order of the table, without the
@@ -621,6 +634,26 @@ texts! {
             "build.effect.regeneration",
             "It heals 4% of its maximum HP a second.",
         ),
+        entry(
+            "build.effect.ranged_spawns",
+            "Its Thralls shoot: attack range 140.",
+        ),
+        entry(
+            "build.effect.necromancy",
+            "Each unit that dies within its range gives it soul essence. At 15, the next unit to die there rises again on its side. A risen unit rises only once.",
+        ),
+        entry(
+            "build.effect.acidic_retort",
+            "A Thrall or a Necromancy copy that dies explodes: 100 damage within 60, and acid on the ground there for 6 seconds that halves armour and adds 20% to damage taken.",
+        ),
+        entry(
+            "build.effect.healing_spawns",
+            "A Thrall or a Necromancy copy that dies heals allies within 60 by its maximum HP.",
+        ),
+        entry(
+            "build.effect.soul_link",
+            "Each of your Thralls and Necromancy copies has +5% HP, armour and damage for every other one of yours alive.",
+        ),
     ];
 
     /// The effects that differ by kind (A234): for the kind named, the text
@@ -681,7 +714,7 @@ texts! {
 
     /// The two letters a behaviour tech's tile shows in place of an icon
     /// (section 10.5, "Icons"), each with the tech's name in the data.
-    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 32] = [
+    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 36] = [
         ("pierce", entry("build.letters.pierce", "Pi")),
         ("evasion", entry("build.letters.evasion", "Ev")),
         ("cleave", entry("build.letters.cleave", "Cl")),
@@ -714,6 +747,10 @@ texts! {
         ("toxic_skin", entry("build.letters.toxic_skin", "TS")),
         ("bulk_up", entry("build.letters.bulk_up", "BU")),
         ("regeneration", entry("build.letters.regeneration", "Rg")),
+        ("necromancy", entry("build.letters.necromancy", "Ne")),
+        ("acidic_retort", entry("build.letters.acidic_retort", "AR")),
+        ("healing_spawns", entry("build.letters.healing_spawns", "HS")),
+        ("soul_link", entry("build.letters.soul_link", "SL")),
     ];
 }
 
@@ -750,8 +787,7 @@ fn of_kind(
 /// The name of `tech` in the data, the last part of its keys in the text
 /// table: "range_boost".
 fn data_name(tech: Tech) -> &'static str {
-    let key = TECH_NAMES[tech as usize - 1].key;
-    key.rsplit('.').next().unwrap_or(key)
+    tech.identifier()
 }
 
 /// The effect of level `level` of `tech` for `kind` (R8.1): the tech's text

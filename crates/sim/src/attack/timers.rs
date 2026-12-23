@@ -6,7 +6,7 @@ use super::regeneration::regenerate;
 use super::variants::{count_down_variants, mark_units_in_static_barriers};
 use super::{Blow, deal_damage};
 use crate::data::{Card, rule_constants};
-use crate::ground::{mark_units_on_grounds, stand_on_grounds};
+use crate::ground::{mark_units_on_grounds, stand_on_acid, stand_on_grounds};
 use crate::num::Fx;
 use crate::state::{BattleState, TickFrame, Unit};
 
@@ -15,8 +15,9 @@ use crate::state::{BattleState, TickFrame, Unit};
 /// after unit in ID order (R8.11); then, for the same unit if it is still
 /// alive, the grounds it stands on act on it (R17.19), Static Barrier slows
 /// it and its mark and its chill count down (R20.22), Field Repairs heals it
-/// (R20.21), its timers of section 21 count down (R8.11), and last
-/// Regeneration heals it (R21.11).
+/// (R20.21), its timers of section 21 count down (R8.11), Regeneration heals
+/// it (R21.11), and last its time on acid counts down and starts again on an
+/// acid ground (R21.17).
 pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) {
     mark_units_on_grounds(state, frame);
     mark_units_in_static_barriers(state, frame);
@@ -49,6 +50,7 @@ pub(crate) fn count_down_timers(state: &mut BattleState, frame: &mut TickFrame) 
         field_repairs(state, index);
         count_down_tech_timers(state, index, before);
         regenerate(state, index);
+        stand_on_acid(state, frame, index);
     }
 }
 
@@ -122,11 +124,7 @@ fn count_down_tech_timers(state: &mut BattleState, index: usize, before: Fired) 
     let mut haste_is_new = false;
     if unit.revive_ticks > 0 && now.undying == before.undying {
         unit.revive_ticks -= 1;
-        // Two R6.10 ratios in this order: x 3/10, then x the part of the
-        // time that has passed.
-        let whole = i64::from(constants.undying_revive_ticks);
-        let passed = whole - i64::from(unit.revive_ticks);
-        unit.hp = max_hp.scaled(constants.undying_hp).ratio(passed, whole);
+        unit.hp = unit.revived_hp(max_hp);
         if unit.revive_ticks == 0 {
             unit.haste_ticks = constants.undying_haste_ticks;
             haste_is_new = true;
@@ -586,8 +584,8 @@ mod tests {
             vec![Death {
                 victim: UnitId(FOE),
                 killer: UnitId(RANGER),
-                by_death_throes: false,
                 fall: false,
+                max_hp: Fx::from_int(110),
             }]
         );
         let pos = point(800, 800);
@@ -636,8 +634,8 @@ mod tests {
                 vec![Death {
                     victim: UnitId(FOE),
                     killer: UnitId(SKIRMISHER),
-                    by_death_throes: false,
                     fall: false,
+                    max_hp: Fx::from_int(600),
                 }]
             );
         }

@@ -114,7 +114,8 @@ fn seen_in_the_tick(before: &BattleState, after: &BattleState) -> Vec<Card> {
 }
 
 /// Section 13.8: a duel without walls in which each player has one pack of
-/// every kind and holds the fifteen variant cards, and nothing else.
+/// every kind but the Summoner and holds the fifteen variant cards, and
+/// nothing else.
 #[test]
 fn section_13_8_variants_1_has_every_kind_and_every_variant_on_both_sides() {
     assert!(scenario::names().contains(&"variants-1"));
@@ -123,7 +124,7 @@ fn section_13_8_variants_1_has_every_kind_and_every_variant_on_both_sides() {
     assert_starts_as_a_battle(name, &state);
     assert!(state.walls.is_empty());
     let variants = variants();
-    assert_eq!(variants.len(), UnitKind::COUNT);
+    assert_eq!(variants.len(), 15);
     for slot in [Slot(0), Slot(1)] {
         let player = state.player(slot).expect("a player of the duel");
         let held: Vec<Card> = player.cards.iter().map(|held| held.card).collect();
@@ -134,7 +135,8 @@ fn section_13_8_variants_1_has_every_kind_and_every_variant_on_both_sides() {
             .filter(|unit| unit.owner == slot)
             .map(|unit| unit.kind)
             .collect();
-        assert_eq!(kinds.len(), UnitKind::COUNT);
+        assert_eq!(kinds.len(), 15);
+        assert!(!kinds.contains(&UnitKind::Summoner));
     }
 }
 

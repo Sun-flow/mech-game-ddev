@@ -139,7 +139,8 @@ impl<'a> Purchases<'a> {
 }
 
 /// R8.33, R19.18: the kinds that are not banned and whose price (R20.16) for
-/// `player` is no more than `gold`, in the order of section 12.1.
+/// `player` is no more than `gold`, in the order of section 12.1: the
+/// sixteen kinds that can be bought, the Summoner among them.
 fn affordable(state: &MatchState, player: &PlayerState, gold: u32) -> Vec<UnitKind> {
     UnitKind::ALL
         .into_iter()

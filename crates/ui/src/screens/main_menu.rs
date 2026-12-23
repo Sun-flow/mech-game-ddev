@@ -17,7 +17,6 @@ use protocol::event::JoinFailure;
 use protocol::invite::parse_invite;
 use session::Command;
 use session::view::{HostingState, JoinState};
-use sim::UnitKind;
 
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
@@ -26,8 +25,8 @@ use crate::base::focus;
 use crate::base::pieces::{CANCEL, MAX_NAME_CHARS, NUMBER, fill, kind_icon, small_muted};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
-    COLOURS, CONTROL_HEIGHT_POINTS, HEADING_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
-    colour,
+    BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, HEADING_POINTS, ITEM_SPACING_POINTS,
+    PANEL_MARGIN_POINTS, colour,
 };
 use crate::frame::AppRequest;
 
@@ -269,7 +268,12 @@ fn draw_menu(context: &mut ScreenContext<'_, '_>, state: &mut State) -> Rect {
                 .show(ui, |ui| {
                     ui.set_width(width);
                     ui.horizontal_wrapped(|ui| {
-                        for kind in UnitKind::ALL {
+                        // Every kind in one row, as wide as the column.
+                        let kinds = sim::UnitKind::COUNT as f32;
+                        let gap = (width - kinds * BODY_POINTS) / (kinds - 1.0);
+                        let spacing = &mut ui.spacing_mut().item_spacing.x;
+                        *spacing = spacing.min(gap.floor()).max(0.0);
+                        for kind in sim::UnitKind::ALL {
                             kind_icon(ui, &looks, kind, colour(COLOURS.muted_text));
                         }
                     });

@@ -6,8 +6,8 @@
 use super::{BattleEvent, BattleState, TeamsLeft, UniformGrid};
 use crate::data::rule_constants;
 use crate::field::rebuild_field;
-use crate::num::UnitId;
-use crate::{attack, movement, projectile};
+use crate::num::{Fx, UnitId};
+use crate::{attack, movement, projectile, summon};
 
 /// Whether the battle goes on after a tick.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -72,12 +72,13 @@ pub struct Death {
     pub victim: UnitId,
     /// The unit credited with the kill.
     pub killer: UnitId,
-    /// Whether Death Throes killed it: such a death starts no Death Throes
-    /// of its own and no Scavenge (R8.10).
-    pub by_death_throes: bool,
     /// Whether it is a fall under Undying (R21.6): the victim is alive and
     /// reviving, and step 8 handles the entry as a death all the same.
     pub fall: bool,
+    /// The victim's maximum HP when it was killed or felled, with the count
+    /// of Soul Link before it left it (R8.10): Chaff Bay and Healing Spawns
+    /// read it.
+    pub max_hp: Fx,
 }
 
 /// The working memory of one tick: what its steps hand to each other and to
@@ -112,6 +113,9 @@ pub struct TickFrame {
     /// order the Berserkers were struck. Steps 5, 6 and 7 each go through
     /// the list at their end and empty it.
     pub(crate) counters: Vec<(UnitId, UnitId)>,
+    /// R21.14: the Summoners that Necromancy copied in step 8 of this tick;
+    /// their timers are first lowered in the next one.
+    pub(crate) copied_summoners: Vec<UnitId>,
 }
 
 impl TickFrame {
@@ -124,6 +128,7 @@ impl TickFrame {
         self.on_ground.clear();
         self.in_static_barrier.clear();
         self.counters.clear();
+        self.copied_summoners.clear();
     }
 }
 
@@ -183,6 +188,8 @@ pub fn step_with(
     after(TickPart::Projectiles);
     // 8. Kill effects.
     projectile::process_kill_effects(state, frame);
+    // At the end of step 8, after every kill effect (R21.14).
+    summon::summon_thralls(state, frame);
     after(TickPart::KillEffects);
 
     // 9. End.
@@ -331,8 +338,8 @@ mod tests {
             vec![Death {
                 victim: UnitId(berserker),
                 killer: UnitId(2),
-                by_death_throes: false,
                 fall: false,
+                max_hp: Fx::from_int(1000),
             }]
         );
     }
@@ -559,8 +566,8 @@ mod tests {
         frame.deaths.push(Death {
             victim: UnitId(1),
             killer: UnitId(2),
-            by_death_throes: false,
             fall: false,
+            max_hp: Fx::ZERO,
         });
         frame.intercepted.push(UnitId(3));
         frame.reset();
@@ -574,8 +581,8 @@ mod tests {
         frame.deaths.push(Death {
             victim: UnitId(1),
             killer: UnitId(2),
-            by_death_throes: true,
             fall: false,
+            max_hp: Fx::ZERO,
         });
         frame.intercepted.push(UnitId(3));
         // One side only: nothing the other steps do can add an event.

@@ -42,7 +42,7 @@ pub(crate) enum Stat {
 /// behaviour tech, whose tile shows two letters.
 pub(super) fn tech_stat(tech: Tech) -> Option<Stat> {
     let stat = match tech {
-        Tech::RangeBoost => Stat::Range,
+        Tech::RangeBoost | Tech::RangedSpawns => Stat::Range,
         Tech::ArmourBoost => Stat::Armour,
         Tech::SplashBoost | Tech::BlastRadius | Tech::WideCanisters => Stat::Splash,
         Tech::HardenedFrame | Tech::Fortify => Stat::Hp,

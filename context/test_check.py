@@ -432,6 +432,22 @@ class ParallelBranchTest(unittest.TestCase):
         failures, _ = check.claim_findings({"Q412"}, branches, set(), written)
         self.assertEqual(len(failures), 1)
 
+    def test_the_rows_a_stacked_branch_carries_are_no_second_claim(self):
+        # claude/above is built on this branch: it carries A232 and P77.2 from
+        # where the two parted, and A233 is its own.
+        mine = {"A232", "P77.2"}
+        others = {"claude/above": {"A232", "A233", "P77.2"}, "claude/other": {"A231"}}
+        shared = {"claude/above": {"A232", "P77.2"}}
+        left = check.without_shared(others, shared)
+        self.assertEqual(left, {"claude/above": {"A233"}, "claude/other": {"A231"}})
+        self.assertEqual(check.claim_findings({"A232"}, left, set(), mine), ([], []))
+        # A number both take after they parted still fails, and so does one
+        # that a branch with no shared row takes.
+        failures, _ = check.claim_findings({"A233"}, left, set(), {"A233"})
+        self.assertEqual(failures, ["this branch and claude/above both claim or write A233"])
+        failures, _ = check.claim_findings({"A231"}, left, set(), {"A231"})
+        self.assertEqual(failures, ["this branch and claude/other both claim or write A231"])
+
     def test_next_free(self):
         self.assertEqual(check.next_free("A", {"A9", "A134", "Q400"}), "A135")
         self.assertEqual(check.next_free("Q", set()), "Q1")

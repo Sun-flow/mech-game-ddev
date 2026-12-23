@@ -37,7 +37,9 @@ use crate::base::theme::{
     COLOURS, CORNER_RADIUS_POINTS, DIVIDER, ITEM_SPACING_POINTS, OUTLINE_POINTS,
     PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font, panel_frame,
 };
-use crate::screens::build::{stat_meanings, stats, tech_effect, tech_name, unit_count};
+use crate::screens::build::{
+    EACH_THRALL, stat_meanings, stats, tech_effect, tech_name, unit_count,
+};
 
 /// What the guide keeps from one frame to the next, and from one opening to
 /// the next until the game closes: the page shown, the chosen kind
@@ -444,6 +446,24 @@ fn detail_body(
     divider(ui);
     ui.label(text(&STATS));
     stats(ui, "units_stats", kind, &[]);
+    if kind == UnitKind::Summoner {
+        // The Thrall has no page of its own (R21.13): its stats stand in a
+        // box, so that they read as one group (A238).
+        ui.add_space(ITEM_SPACING_POINTS);
+        egui::Frame::new()
+            .fill(colour(COLOURS.background))
+            .stroke(Stroke::new(OUTLINE_POINTS, colour(DIVIDER)))
+            .corner_radius(CORNER_RADIUS_POINTS)
+            .inner_margin(PANEL_MARGIN_POINTS / 2.0)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    kind_icon(ui, looks, UnitKind::Thrall, fill_colour);
+                    ui.label(text(&EACH_THRALL));
+                });
+                stats(ui, "units_stats_thrall", UnitKind::Thrall, &[]);
+            });
+    }
     divider(ui);
     ui.horizontal_wrapped(|ui| {
         ui.label(text(&RANGE));
@@ -570,12 +590,14 @@ fn range_chart(ui: &mut Ui, chosen: UnitKind) {
 /// A kind's one-line summary (section 10.15), also shown in the shop's
 /// stat block (section 10.5).
 pub(crate) fn summary(kind: UnitKind) -> &'static str {
-    text(&SUMMARIES[packs().iter().position(|row| row.kind == kind).unwrap_or(0)])
+    let row = packs().iter().position(|row| row.kind == kind);
+    row.map_or("", |row| text(&SUMMARIES[row]))
 }
 
 /// A kind's playstyle (section 10.15).
 fn playstyle(kind: UnitKind) -> &'static str {
-    text(&PLAYSTYLES[packs().iter().position(|row| row.kind == kind).unwrap_or(0)])
+    let row = packs().iter().position(|row| row.kind == kind);
+    row.map_or("", |row| text(&PLAYSTYLES[row]))
 }
 
 // ---------------------------------------------------------------------------
@@ -710,6 +732,10 @@ texts! {
             "units.summary.shield",
             "Projects a barrier that stops shots aimed at the units inside it.",
         ),
+        entry(
+            "units.summary.summoner",
+            "Summons four fighters at once, and four more every seven seconds.",
+        ),
     ];
 
     /// Each kind's playstyle, in the order of section 12.2.
@@ -773,6 +799,10 @@ texts! {
         entry(
             "units.play.shield",
             "A Shield's barrier absorbs bullets, lasers, rockets and Sniper shots until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves.",
+        ),
+        entry(
+            "units.play.summoner",
+            "Stands behind the line and grows an army the longer the battle lasts. It cannot fight for itself, so anything that reaches it kills it. Its techs choose what its Thralls are for.",
         ),
     ];
 }

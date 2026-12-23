@@ -12,7 +12,7 @@ pub enum Role {
     Screen,
     /// Sentinel, Bruiser, Dragoon, Berserker, Scout.
     Front,
-    /// Shield.
+    /// Shield, Summoner.
     Support,
     /// Striker, Ranger, Skirmisher, Interceptor, Echo, Seeder.
     Line,
@@ -47,15 +47,19 @@ const LONG_RANGE: i32 = 250;
 /// the front edge of the AI's deploy zone (R19.7) at which a pack of it is
 /// tried (R19.14). A melee kind has its role's; a kind that is not melee has
 /// 110 + (r - 100) x 5/4, rounded down, whatever its role, where r is
-/// `range`, the range the AI reads for the kind.
+/// `range`, the range the AI reads for the kind. The Summoner, which is
+/// not melee though it attacks nothing (R21.12), stands by the range it
+/// holds at as every such kind does: at 235, not in the row of its role.
 pub fn row_depth(kind: UnitKind, range: Fx) -> i32 {
-    match (unit_stats(kind).projectile, role(kind).row_depth()) {
-        (None, Some(depth)) => depth,
+    let melee = unit_stats(kind).projectile.is_none();
+    match (melee, role(kind).row_depth()) {
+        (true, Some(depth)) => depth,
         _ => FRONT_DEPTH + ((range.floor() - FRONT_RANGE) * 5).div_euclid(4),
     }
 }
 
-/// Section 12.15: the role of `kind`.
+/// Section 12.15: the role of `kind`. The Thrall, a spawned kind, has none
+/// (R21.13): nothing asks for it, and it is answered as its Summoner.
 pub fn role(kind: UnitKind) -> Role {
     match kind {
         UnitKind::Chaff => Role::Screen,
@@ -64,7 +68,7 @@ pub fn role(kind: UnitKind) -> Role {
         | UnitKind::Dragoon
         | UnitKind::Berserker
         | UnitKind::Scout => Role::Front,
-        UnitKind::Shield => Role::Support,
+        UnitKind::Shield | UnitKind::Summoner | UnitKind::Thrall => Role::Support,
         UnitKind::Striker
         | UnitKind::Ranger
         | UnitKind::Skirmisher
@@ -94,27 +98,37 @@ pub fn is_long_range(kind: UnitKind) -> bool {
 /// Section 12.16: the counter table's number for `kind` against `against`,
 /// from -2 to +2, and 0 against itself (R19.16).
 pub fn counter(kind: UnitKind, against: UnitKind) -> i8 {
-    COUNTERS[kind as usize][against as usize]
+    // The Thrall has no row and no column (R21.13).
+    COUNTERS
+        .get(kind as usize)
+        .and_then(|row| row.get(against as usize))
+        .copied()
+        .unwrap_or(0)
 }
 
 /// The table of section 12.16: a row per kind and a column per kind, both
 /// in the order of section 12.1. It is banded from `mech-harness balance
 /// matrix --seeds 2`, and a balance change runs the matrix again (R19.16).
+/// The Summoner's row and column are those of the run with the numbers of
+/// A239.
 static COUNTERS: [[i8; UnitKind::COUNT]; UnitKind::COUNT] = [
-    // Str Sen Ran Sco Bru Art Cha Sni Ski Dra Ber Shi Int Ech See
-    [0, 2, 0, -2, 2, -2, -2, -2, -2, 0, -2, 2, 2, 2, 2],
-    [-2, 0, -2, -2, -2, 2, 2, 0, 2, -2, -2, 2, 2, 0, 2],
-    [0, 2, 0, -2, 2, -2, -2, 2, -2, -2, -2, 2, 2, 2, 2],
-    [2, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2],
-    [-2, 2, -2, -2, 0, 2, 2, 2, 2, -2, -2, 2, 2, 2, 2],
-    [2, -2, 2, -2, -2, 0, -2, -2, 0, -2, -2, -2, -2, 2, 2],
-    [2, -2, 2, -2, -2, 2, 0, 2, 2, -2, -2, 2, 2, -2, 2],
-    [2, 0, -2, -2, -2, 2, -2, 0, -2, -2, -2, 2, 2, 2, 2],
-    [2, -2, 2, 0, -2, 0, -2, 2, 0, -2, -2, 2, 2, -2, 2],
-    [0, 2, 2, -2, 2, 2, 2, 2, 2, 0, -2, 2, 2, 2, 2],
-    [2, 2, 2, -2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2],
-    [-2, -2, -2, -2, -2, 2, -2, -2, -2, -2, -2, 0, -2, -2, 2],
-    [-2, -2, -2, -2, -2, 2, -2, -2, -2, -2, -2, 2, 0, 2, 2],
-    [-2, 0, -2, -2, -2, -2, 2, -2, 2, -2, -2, 2, -2, 0, 2],
-    [-2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, 0],
+    // Str Sen Ran Sco Bru Art Cha Sni Ski Dra Ber Shi Int Ech See Sum
+    [0, 2, 0, -2, 2, -2, -2, -2, -2, 0, -2, 2, 2, 2, 2, 2],
+    [-2, 0, -2, -2, -2, 2, 2, 0, 2, -2, -2, 2, 2, 0, 2, -2],
+    [0, 2, 0, -2, 2, -2, -2, 2, -2, -2, -2, 2, 2, 2, 2, 2],
+    [2, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2],
+    [-2, 2, -2, -2, 0, 2, 2, 2, 2, -2, -2, 2, 2, 2, 2, 2],
+    [2, -2, 2, -2, -2, 0, -2, -2, 0, -2, -2, -2, -2, 2, 2, 2],
+    [2, -2, 2, -2, -2, 2, 0, 2, 2, -2, -2, 2, 2, -2, 2, 2],
+    [2, 0, -2, -2, -2, 2, -2, 0, -2, -2, -2, 2, 2, 2, 2, 2],
+    [2, -2, 2, 0, -2, 0, -2, 2, 0, -2, -2, 2, 2, -2, 2, 2],
+    [0, 2, 2, -2, 2, 2, 2, 2, 2, 0, -2, 2, 2, 2, 2, 2],
+    [2, 2, 2, -2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2],
+    [-2, -2, -2, -2, -2, 2, -2, -2, -2, -2, -2, 0, -2, -2, 2, -2],
+    [-2, -2, -2, -2, -2, 2, -2, -2, -2, -2, -2, 2, 0, 2, 2, 2],
+    [-2, 0, -2, -2, -2, -2, 2, -2, 2, -2, -2, 2, -2, 0, 2, 2],
+    [
+        -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, 0, -2,
+    ],
+    [-2, 2, -2, -2, -2, -2, -2, -2, -2, -2, -2, 2, -2, -2, 2, 0],
 ];

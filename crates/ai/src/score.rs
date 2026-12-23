@@ -479,6 +479,7 @@ mod tests {
             vec![
                 Artillery,
                 Shield,
+                Summoner,
                 Striker,
                 Sentinel,
                 Ranger,
@@ -505,10 +506,15 @@ mod tests {
             opponent: &them,
             ..scoring
         };
+        // Then the kinds at 6: +2 against the Sentinels' 200 and -2 against
+        // the Chaff's 100 is 2,000 / 300, cut, as is 0 and +2: the Summoner
+        // at 300 before the Striker and the Sentinel at 200.
         let ordered = scoring.ordered(&UnitKind::ALL);
         assert_eq!(
-            &ordered[..6],
-            &[Bruiser, Dragoon, Berserker, Scout, Striker, Sentinel]
+            &ordered[..7],
+            &[
+                Bruiser, Dragoon, Berserker, Scout, Summoner, Striker, Sentinel
+            ]
         );
         // Only the kinds given are ordered.
         assert_eq!(

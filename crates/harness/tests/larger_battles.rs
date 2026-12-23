@@ -164,12 +164,16 @@ fn section_16_9_a_free_for_all_is_played_to_its_end_and_replays_the_same() {
                 .iter()
                 .filter(|unit| unit.alive && unit.owner == Slot(slot))
                 .map(|unit| {
-                    let kind = if unit.id.is_spawned() {
-                        UnitKind::Chaff
+                    // R8.16: a Thrall is worth 15 (R21.13), a copy what
+                    // its kind is, and a Chaff of Scavenge or Chaff Bay
+                    // what a Chaff is.
+                    if unit.kind == UnitKind::Thrall {
+                        15
+                    } else if unit.id.is_spawned() && !unit.copied {
+                        pack(UnitKind::Chaff).unit_value
                     } else {
-                        unit.kind
-                    };
-                    pack(kind).unit_value
+                        pack(unit.kind).unit_value
+                    }
                 })
                 .sum::<u32>()
                 .to_string()

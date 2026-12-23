@@ -428,7 +428,7 @@ fn section_12_18_veteran_is_worth_four_thirds_of_what_it_costs_the_ai() {
 #[test]
 fn r20_31_a_round_without_an_offer_draws_nothing_for_a_card() {
     // The first value goes to Easy's first pack, as in a match without
-    // cards: with all 15 kinds affordable and frontline wanted first, one
+    // cards: with all 16 kinds affordable and frontline wanted first, one
     // of the frontline kinds.
     let state = duel(3, 5_000);
     assert_eq!(state.offer, None);
@@ -531,8 +531,8 @@ fn r20_32_easy_chooses_a_kind_and_a_tech_at_random() {
         assert_eq!(plan.card_kind, kind as u8, "match {id}");
         assert_eq!(dropped(&plan), vec![(kind, 1), (kind, 1)], "match {id}");
     }
-    // Heavy Drop: d2 % 2 the tier 3 kind, Artillery or Shields, then d3 one
-    // of the techs section 12.3 lists for it, 6 or 5.
+    // Heavy Drop: d2 % 3 the tier 3 kind, Artillery, Shields or Summoners,
+    // then d3 one of the techs section 12.3 lists for it, 6, 5 or 8.
     offer_plain(&mut state, &[Card::HeavyDrop]);
     let artillery = [
         Tech::ArmourBoost,
@@ -549,12 +549,22 @@ fn r20_32_easy_chooses_a_kind_and_a_tech_at_random() {
         Tech::FortressMode,
         Tech::ReflectiveBarrier,
     ];
+    let summoner = [
+        Tech::ArmourBoost,
+        Tech::HardenedFrame,
+        Tech::HighCaliber,
+        Tech::RangedSpawns,
+        Tech::Necromancy,
+        Tech::AcidicRetort,
+        Tech::HealingSpawns,
+        Tech::SoulLink,
+    ];
     for id in ids_easy_takes_on(5) {
         let d = draws(id, 5, AI, 4);
-        let (kind, techs) = if d[2].is_multiple_of(2) {
-            (UnitKind::Artillery, &artillery[..])
-        } else {
-            (UnitKind::Shield, &shield[..])
+        let (kind, techs) = match d[2] % 3 {
+            0 => (UnitKind::Artillery, &artillery[..]),
+            1 => (UnitKind::Shield, &shield[..]),
+            _ => (UnitKind::Summoner, &summoner[..]),
         };
         let index = usize::try_from(d[3]).unwrap() % techs.len();
         let plan = easy_plan(&state, id);

@@ -694,6 +694,7 @@ fn section_10_5_the_screens_texts() {
         "Seeders",
         "Artillery",
         "Shields",
+        "Summoner",
     ];
     assert_eq!(packs.len(), shop::SHOP_ORDER.len());
     for (kind, name) in shop::SHOP_ORDER.into_iter().zip(packs) {
@@ -785,10 +786,13 @@ fn section_10_5_the_screens_texts() {
     // "Attacks per second" (R18.9), the level of a pack from level 6 whose
     // name does not show new and the label with its round gone (A196), the
     // two lines that offer a sale (A195), the two reasons for no sell and
-    // no move left (R20.23, R20.24), eleven of the beacon (20.10), three numerals, a name and an
-    // effect per tech, 13 effects of a later level, the four effects that
-    // differ by kind (A234) and 32 pairs of letters.
-    assert_eq!(TEXT.len(), 104 + 20 + 3 + 2 * 47 + 13 + 4 + 32);
+    // no move left (R20.23, R20.24), eleven of the beacon (20.10),
+    // what a Summoner summons (R21.12) and the shop's heading of its
+    // Thralls (A233), three numerals, a name and an
+    // effect per tech (52, the Summoner's five of its own among them), 13
+    // effects of a later level, the four effects that differ by kind (A234)
+    // and 36 pairs of letters.
+    assert_eq!(TEXT.len(), 105 + 20 + 4 + 2 * 52 + 13 + 4 + 36);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -2810,7 +2814,7 @@ fn a171_dps_is_damage_times_attacks_per_second() {
 
 /// Sections 10.5 and 10.15 (A172): every kind that is not melee has a
 /// projectile speed, the number of section 12.1; the Sniper's reads
-/// "instant"; a melee kind has none.
+/// "instant"; a melee kind and the Summoner have none.
 #[test]
 fn a172_projectile_speed_in_every_stat_list() {
     for kind in UnitKind::ALL {
@@ -2821,7 +2825,10 @@ fn a172_projectile_speed_in_every_stat_list() {
         ] {
             let line = stat_of(&lines, icons::Stat::ProjectileSpeed);
             match stats.projectile {
-                None => assert_eq!(line, None, "{kind:?}"),
+                // The Summoner shoots nothing (R21.12).
+                None | Some(sim::ProjectileKind::Summon) => {
+                    assert_eq!(line, None, "{kind:?}");
+                }
                 Some(sim::ProjectileKind::InstantShot) => {
                     assert_eq!(line, Some(("instant", None, None)), "{kind:?}");
                 }
@@ -3552,11 +3559,12 @@ fn q294_attacks_per_second_reads_1_0_in_the_panel_and_the_stat_block() {
     assert!(!painted.iter().any(|text| text.words == "1"));
 }
 
-/// Section 10.5 (A159): "A kind whose damage is 0, the Seeder, shows a
-/// dash, "-", where its damage would stand and where its DPS would, here
-/// and in the shop's stat block"; every other kind's damage is its number.
+/// Section 10.5 (A159): a kind whose damage is 0, the Seeder and the
+/// Summoner, shows a dash, "-", where its damage would stand and where its
+/// DPS would, here and in the shop's stat block; every other kind's damage
+/// is its number.
 #[test]
-fn a159_the_seeders_damage_is_a_dash_in_the_info_box_and_the_stat_block() {
+fn a159_a_damage_of_0_is_a_dash_in_the_info_box_and_the_stat_block() {
     let damage = |lines: &[info_box::StatLine]| {
         lines
             .iter()
@@ -3588,13 +3596,10 @@ fn a159_the_seeders_damage_is_a_dash_in_the_info_box_and_the_stat_block() {
         );
     }
     for kind in UnitKind::ALL {
-        if kind != UnitKind::Seeder {
-            let lines = info_box::stat_lines(kind, &[], 1);
-            assert_ne!(
-                damage(&lines).map(|(value, _)| value),
-                Some("-".to_string())
-            );
-        }
+        let lines = info_box::stat_lines(kind, &[], 1);
+        let dash = damage(&lines).is_some_and(|(value, _)| value == "-");
+        let none = matches!(kind, UnitKind::Seeder | UnitKind::Summoner);
+        assert_eq!(dash, none, "{kind:?}");
     }
     assert!(TEXT.contains(&texts::NO_DAMAGE));
 
@@ -3613,6 +3618,125 @@ fn a159_the_seeders_damage_is_a_dash_in_the_info_box_and_the_stat_block() {
     harness.run_ok();
     let painted = painted_texts(&harness);
     assert!(painted.iter().any(|text| text.words == "-"), "{painted:?}");
+}
+
+/// Section 10.5 (R21.12): the Summoner's box and stat block have a dash for
+/// its damage, its DPS and its attacks per second, and no projectile speed.
+#[test]
+fn r21_12_the_summoners_stats() {
+    let lines = info_box::box_stats(UnitKind::Summoner, &[], 1);
+    let shown: Vec<(&str, &str)> = lines
+        .iter()
+        .map(|line| (line.name, line.value.as_str()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("Damage", "-"),
+            ("Attacks/s", "-"),
+            ("DPS", "-"),
+            ("HP", "1,200"),
+            ("Armour", "0"),
+            ("Move speed", "60"),
+            ("Range", "200"),
+        ]
+    );
+    // Another kind's attacks per second is never a dash.
+    for kind in UnitKind::ALL {
+        let lines = info_box::stat_lines(kind, &[], 1);
+        let dash = lines
+            .iter()
+            .any(|line| line.name == "Attacks/s" && line.value == "-");
+        assert_eq!(dash, kind == UnitKind::Summoner, "{kind:?}");
+    }
+}
+
+/// Section 10.5, "Summoning" (R21.13, P78.1): the box of a Summoner says what
+/// it summons, and while the pointer is on that line a card shows the stats
+/// of its Thralls, at the pack's level and with its owner's techs; no other
+/// kind's box has the line.
+#[test]
+fn r21_13_the_summoners_box_shows_its_thralls() {
+    let words = "Summons 4 Thralls every 7 s";
+    let state = |techs: &[Tech]| {
+        let mut player = Driver::new().match_state.players[0].clone();
+        player.techs = techs
+            .iter()
+            .map(|tech| sim::OwnedTech {
+                kind: UnitKind::Summoner,
+                tech: *tech,
+            })
+            .collect();
+        player
+    };
+    let value = |lines: &[info_box::StatLine], name: &str| {
+        let line = lines.iter().find(|line| line.name == name);
+        line.map(|line| line.value.clone()).expect("the stat")
+    };
+    let plain = info_box::thrall_box_stats(&state(&[]), UnitKind::Summoner, 1).expect("a card");
+    assert_eq!(value(&plain, "HP"), "400");
+    assert_eq!(value(&plain, "Damage"), "120");
+    let grown = info_box::thrall_box_stats(
+        &state(&[Tech::HardenedFrame, Tech::RangedSpawns]),
+        UnitKind::Summoner,
+        2,
+    )
+    .expect("a card");
+    // 400 x 2 x 6/5, and the range of Ranged Spawns.
+    assert_eq!(value(&grown, "HP"), "960");
+    assert_eq!(value(&grown, "Range"), "140");
+    assert!(info_box::thrall_box_stats(&state(&[]), UnitKind::Seeder, 1).is_none());
+
+    let mut harness = started(|driver| {
+        driver.edit(buy(UnitKind::Summoner));
+        driver.screen.selection = vec![FIRST_NEW];
+    });
+    assert!(harness.query_by_label("Thrall").is_none());
+    let line = harness.get_by_label(words).rect();
+    hover(&mut harness, line.center());
+    let card = harness.get_by_label("Thrall").rect();
+    assert!(card.right() < line.left(), "beside the box: {card:?}");
+    for value in ["120", "1.0", "120.0", "400", "130", "30"] {
+        assert!(harness.query_all_by_label(value).count() >= 1, "{value}");
+    }
+
+    let harness = started(|driver| {
+        driver.edit(buy(UnitKind::Seeder));
+        driver.screen.selection = vec![FIRST_NEW];
+    });
+    assert!(harness.query_by_label(words).is_none());
+}
+
+/// Section 10.5, the shop (R21.13; AC145): the Summoner is the last item,
+/// and its stat block holds, under its own stats and the heading "Each
+/// Thrall", a Thrall's stats. The time between two Thralls is in the summary
+/// and is not said again (A233).
+#[test]
+fn r21_13_the_shops_stat_block_of_the_summoner() {
+    let mut harness = started(|_| {});
+    harness.get_by_label("Summoner").scroll_to_me();
+    harness.run_ok();
+    harness.get_by_label("Summoner").hover();
+    harness.run_ok();
+    let painted = painted_texts(&harness);
+    let last = |words: &str| {
+        painted
+            .iter()
+            .rfind(|text| text.words == words)
+            .unwrap_or_else(|| panic!("{words} in {painted:?}"))
+            .rect
+    };
+    let line = last("Each Thrall");
+    let summons = painted.iter().filter(|text| text.words.contains("ummons"));
+    assert_eq!(summons.count(), 1, "{painted:?}");
+    assert!(last("1,200").bottom() <= line.top());
+    for value in ["120", "1.0", "120.0", "400", "130", "30"] {
+        assert!(last(value).top() >= line.bottom() - 1.0, "{value}");
+    }
+    let dashes = painted.iter().filter(|text| text.words == "-").count();
+    assert_eq!(dashes, 3, "damage, attacks per second and DPS");
+    let window = harness.ctx.content_rect();
+    assert!(last("30").bottom() <= window.bottom());
 }
 
 /// Section 10.5 with 10.1, "Times" (Q300, A198): the build timer in the

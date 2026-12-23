@@ -3,7 +3,7 @@
 
 use super::experience::record_experience;
 use super::{MatchState, StatTotals};
-use crate::data::{UnitKind, pack};
+use crate::data::{UnitKind, unit_value_of};
 use crate::num::{Slot, TeamId};
 use crate::state::{BattlePlayer, BattleState, TeamsLeft, Unit, teams_left};
 
@@ -122,15 +122,16 @@ fn living_units_value(units: &[Unit], team: TeamId) -> i32 {
 }
 
 /// R8.16: the unit value of a unit (section 12.2); one spawned by Scavenge
-/// or by Chaff Bay counts as Chaff. The round result sums it for the winner's living units,
-/// and `session` for the points of a free-for-all (R16.3).
+/// or by Chaff Bay counts as Chaff, and a spawn (R21.19) as its own kind: a
+/// Thrall 15 (R21.13). The round result sums it for the winner's living
+/// units, and `session` for the points of a free-for-all (R16.3).
 pub fn unit_value(unit: &Unit) -> u32 {
-    let counted_as = if unit.id.is_spawned() {
+    let counted_as = if unit.id.is_spawned() && !unit.is_spawn() {
         UnitKind::Chaff
     } else {
         unit.kind
     };
-    pack(counted_as).unit_value
+    unit_value_of(counted_as)
 }
 
 /// R8.16: how many living units are enemies of `team`.
@@ -326,7 +327,7 @@ mod tests {
     fn r8_16_each_living_unit_of_the_winner_counts_its_unit_value() {
         // One unit of each kind, with the unit values of section 12.2:
         // 66 + 100 + 66 + 16 + 100 + 150 + 5 + 100 + 8 + 50 + 66 + 150 + 66 +
-        // 200 + 100.
+        // 200 + 100 + 300.
         let survivors: Vec<Unit> = UnitKind::ALL
             .into_iter()
             .zip(1u32..)
@@ -334,7 +335,7 @@ mod tests {
             .collect();
         assert_eq!(
             round_result(&battle(600, &[0, 1], survivors)),
-            win(1, &[1_243, 0])
+            win(1, &[1_543, 0])
         );
     }
 

@@ -205,6 +205,18 @@ texts! {
     /// Section 10.6: a unit's card, a frozen unit's status (A159).
     pub(crate) const CARD_FROZEN: TextEntry = entry("battle.card.frozen", "Frozen");
 
+    /// Section 10.6: a unit's card, the status of a unit on acid (R21.17).
+    pub(crate) const CARD_ON_ACID: TextEntry = entry("battle.card.on_acid", "On acid");
+
+    /// Section 10.6: a unit's card, the soul essence of a Summoner whose
+    /// owner has Necromancy (R21.16).
+    pub(crate) const CARD_ESSENCE: TextEntry =
+        entry("battle.card.essence", "Soul essence N / MAX");
+
+    /// Section 10.6: a unit's card, what Soul Link adds to a spawn's HP,
+    /// armour and damage, N in percent (R21.19).
+    pub(crate) const CARD_SOUL_LINK: TextEntry = entry("battle.card.soul_link", "Soul Link +N%");
+
     /// Section 10.6 (UI29): a unit's card, nothing can target or harm the
     /// unit (R21.1).
     pub(crate) const CARD_INTANGIBLE: TextEntry = entry("battle.card.intangible", "Intangible");
@@ -256,7 +268,8 @@ const SPEED_PLACEHOLDER: &str = "SPEED";
 /// The placeholder of a unit's stacks: "Poison xN", "Elusive xN".
 const STACKS: &str = "xN";
 
-/// The placeholder of an Interceptor's chance: "Interception N%".
+/// The placeholder of an Interceptor's chance, "Interception N%", and of
+/// what Soul Link adds.
 const CHANCE: &str = "N%";
 
 /// The placeholder of a maximum: "HP N of MAX".
@@ -272,8 +285,8 @@ pub(crate) const SPEEDS: [BattleSpeed; 3] = [BattleSpeed::X1, BattleSpeed::X2, B
 /// Section 10.6: the line of a unit's card "naming its statuses when it has
 /// any, in this order and separated by " · ": "Poison xN" with N its
 /// `poison_stacks` when that is above 0, "Burning" when its `burn_ticks` is
-/// above 0, "Frozen" when its `frozen_ticks` is above 0" (A152, A159), then
-/// the states of the new techs (UI29), "Regenerating" for a unit whose
+/// above 0, "Frozen" when its `frozen_ticks` is above 0" (A152, A159), "On
+/// acid" when its `acid_ticks` is above 0 (R21.17), then the states of the new techs (UI29), "Regenerating" for a unit whose
 /// owner has the tech (`regenerates`);
 /// `None` for a unit with none of them, whose card has no such line.
 pub(crate) fn statuses(unit: &Unit, regenerates: bool) -> Option<String> {
@@ -289,6 +302,7 @@ pub(crate) fn statuses(unit: &Unit, regenerates: bool) -> Option<String> {
         ),
         (unit.burn_ticks > 0, plain(&CARD_BURNING)),
         (unit.frozen_ticks > 0, plain(&CARD_FROZEN)),
+        (unit.is_on_acid(), plain(&CARD_ON_ACID)),
         (intangible, plain(&CARD_INTANGIBLE)),
         (unit.is_reviving(), plain(&CARD_REVIVING)),
         (unit.elusive > 0, stacked(&CARD_ELUSIVE, unit.elusive)),
@@ -302,6 +316,35 @@ pub(crate) fn statuses(unit: &Unit, regenerates: bool) -> Option<String> {
         .filter_map(|(holds, name)| holds.then_some(name))
         .collect();
     (!names.is_empty()).then(|| names.join(" · "))
+}
+
+/// Section 10.6: ""Soul Link +N%" for a spawn whose owner has Soul Link, N
+/// being 5 for each other living spawn of its owner and the words left out
+/// while there is none" (R21.19).
+pub(crate) fn soul_link(battle: &BattleState, unit: &Unit) -> Option<String> {
+    let others = battle.soul_link_of(unit).filter(|others| *others > 0)?;
+    let share = sim::data::rule_constants().soul_link_per_spawn;
+    let percent = format!("{}%", i64::from(others) * 100 * share.n / share.d);
+    Some(fill(&CARD_SOUL_LINK, &[(CHANCE, &percent)]))
+}
+
+/// Section 10.6: "for a Summoner whose owner has Necromancy the line "Soul
+/// essence N / 15" with N its `essence` and 15 the essence of a copy"
+/// (R21.16). `None` for any other unit, whose card has no such line.
+pub(crate) fn soul_essence(battle: &BattleState, unit: &Unit) -> Option<String> {
+    let owner = battle.player(unit.owner)?;
+    let collects = unit.kind == UnitKind::Summoner
+        && owner.techs[UnitKind::Summoner as usize].has(Tech::Necromancy);
+    collects.then(|| {
+        let most = sim::data::rule_constants().necromancy_essence;
+        fill(
+            &CARD_ESSENCE,
+            &[
+                (NUMBER, &unit.essence.to_string()),
+                (MAX, &most.to_string()),
+            ],
+        )
+    })
 }
 
 /// Section 10.6: "for an Interceptor the line "Interception N%" with N its
@@ -1188,7 +1231,9 @@ fn unit_card(
 ) {
     let stats = world.battle.battle.stats_of(unit);
     let regenerates = (world.battle.battle.player(unit.owner))
-        .is_some_and(|owner| owner.techs[unit.kind as usize].has(Tech::Regeneration));
+        // Nobody owns a tech for the Thrall (R21.13).
+        .and_then(|owner| owner.techs.get(unit.kind as usize))
+        .is_some_and(|levels| levels.has(Tech::Regeneration));
     let at = world.to_points(world.unit_at(unit))
         + egui::vec2(
             world.radius(unit) * world.points_per_unit() + ITEM_SPACING_POINTS * 2.0,
@@ -1247,8 +1292,16 @@ fn unit_card(
                             ));
                         }
                     });
-                    if let Some(statuses) = statuses(unit, regenerates) {
-                        ui.label(statuses);
+                    let link = soul_link(world.battle.battle, unit);
+                    let states: Vec<String> = statuses(unit, regenerates)
+                        .into_iter()
+                        .chain(link)
+                        .collect();
+                    if !states.is_empty() {
+                        ui.label(states.join(" · "));
+                    }
+                    if let Some(essence) = soul_essence(world.battle.battle, unit) {
+                        ui.label(essence);
                     }
                     if let Some(interception) = interception(unit) {
                         ui.label(interception);
