@@ -325,7 +325,7 @@ pub enum FeedbackSave<'a> {
         /// Its size on disk.
         bytes: u64,
     },
-    /// Written, but larger than the upload limit, so not uploaded.
+    /// Written, but larger than the upload limit once packed, so not uploaded.
     TooLarge {
         /// The file name only.
         file: &'a str,

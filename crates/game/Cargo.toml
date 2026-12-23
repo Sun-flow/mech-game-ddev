@@ -31,6 +31,9 @@ chrono.workspace = true
 # R18.15: the feedback upload, and the crypto provider its client is given.
 reqwest.workspace = true
 rustls.workspace = true
+flate2.workspace = true
+# R18.25: the issue page in the system's browser.
+webbrowser.workspace = true
 tracing.workspace = true
 
 # Section 13.1 (Q296): the message box when the game cannot start.

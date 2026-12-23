@@ -68,11 +68,16 @@ A version changes only together with this table.
 | `win-msgbox` | 0.2.2 | The message box when the game cannot start; Windows only (section 13.1) | A132 (Q296) |
 | `reqwest` | 0.13.5 | The feedback upload (in `game` only; default features off, features `blocking` and `rustls-no-provider`) | A200 (P60.3) |
 | `rustls` | 0.23.48 | The crypto provider `game` gives the feedback upload's client (in `game` only; default features off, features `ring` and `std`) | A200 (P60.3) |
+| `flate2` | 1.1.11 | Packing a feedback file with gzip before its upload (in `game` only; default features off, feature `rust_backend`: no C library) | A248 |
+| `webbrowser` | 1.2.8 | Opening the issue page in the system's browser (in `game` only; feature `hardened`: web addresses only) | A244 (P60.2) |
 | `proptest` | 1.12.0 | Property tests (development only) | D15 |
 | `kira` | 0.12.6 | Sound [Later] | D16 |
 
 The three graphics and interface libraries are one set: egui 0.38 needs winit 0.30 and wgpu 30, so none of them is upgraded alone.
 The interfaces of `wgpu` and `iroh` change between releases: read the source of the pinned version before writing code against them.
+
+`webbrowser` was already in `Cargo.lock` and in the build through `egui-winit`, so naming it in `game` added no crate; it is MIT or Apache-2.0.
+`flate2` was there too, with this feature, through the interface library's clipboard images; it is MIT or Apache-2.0.
 
 **The feedback upload's two crates (R18.15; P60.3).** `Cargo.lock` already held `reqwest` 0.13.5 and `rustls` 0.23.48 through `iroh`, which uses them with the same TLS features, so naming them in `game` added no crate to the lock file.
 The lock file gained three lines: `reqwest` and `rustls` among `game`'s dependencies, and `futures-channel` 0.3.34 (MIT or Apache-2.0), which it already held, among `reqwest`'s, for the `blocking` feature.
@@ -262,7 +267,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `camera` | The camera value and its maths (section 10.12), with no window | none | none |
 | `render` | The wgpu renderer, and the two tables that say how things look: the look table (section 12.9) and the team table (section 12.6). It creates the graphics device and surface for the window `game` hands it. It draws everything that lives in the world: ground, grid, centre and deploy-zone lines, walls, units with their patterns, health bars, barrier rings, projectiles, splash and death marks, hit flashes, pack outlines and the ground tint of this round's packs, the selection, range circles, the packs being dragged, and the debug views | `sim` (read-only types), `camera`, `settings` | `wgpu` |
 | `ui` | Every screen of section 10 in egui; the theme (section 12.12); the text table (all player-facing text, Q21). It draws everything that lives on the screen: panels, cards, the drag box, the unit card, damage numbers, and kind icons and team swatches, which it paints from `render`'s two tables | `sim`, `protocol`, `session`, `settings`, `camera`, `render` (the two tables only, read through `render`'s functions; `ui` keeps its own copies of the dragged-pack and debug-view types, so it names nothing else of `render`) | `egui` |
-| `game` | The binary `mech-game`: window, event loop, input layer, the frame loop, the clock, the random source, the clipboard, the first-run display name, the worker thread of section 5.3; the feedback upload's client and the service address (R18.15, R18.16); the keep-or-revert countdown of a display change and the key capture of the Controls page (section 10.9); the view of a replay and of the sandbox (sections 13.3 and 13.7) | every crate above | `winit`, `egui-winit`, `egui-wgpu`, `arboard`, `pollster`, `getrandom`, `reqwest`, `rustls`; on Windows only, `win-msgbox` |
+| `game` | The binary `mech-game`: window, event loop, input layer, the frame loop, the clock, the random source, the clipboard, the first-run display name, the worker thread of section 5.3; the feedback upload's client and the service address (R18.15, R18.16); the keep-or-revert countdown of a display change and the key capture of the Controls page (section 10.9); the view of a replay and of the sandbox (sections 13.3 and 13.7) | every crate above | `winit`, `egui-winit`, `egui-wgpu`, `arboard`, `pollster`, `getrandom`, `reqwest`, `rustls`, `flate2`, `webbrowser`; on Windows only, `win-msgbox` |
 | `harness` | The binary `mech-harness` (section 13.5) | `sim`, `protocol`, `ai`, `session`, `net`, `gamelog` | `serde_json` |
 | `bench` | The binary `mech-bench` (section 13.6) | `sim`, `protocol` | none |
 
@@ -310,8 +315,8 @@ Dropping the transport closes every connection with code 0, waiting at most 3 s 
 - `gamelog` writes files on a background thread.
 - `game` has one worker thread for the re-run that a mismatch report needs (section 13.4), which also reads the match files the Replays screen lists (section 10.16).
   It works on its own copy of the round's inputs and hands the finished report data to `gamelog`.
-  It also gathers a feedback file's contents (section 10.14) and makes the feedback upload (R18.15), one job at a time, so a job that arrives during an upload waits for it, at most the upload's 30 seconds.
-  Closing the game waits for the job that is running, so the process may stay up to the upload's 30 seconds after the window is gone, and a start in that time runs as a second instance, under the next instance name (section 13.2).
+  It also gathers a feedback file's contents (section 10.14) and packs and makes the feedback upload (R18.15), one job at a time, so a job that arrives during an upload waits for it, at most the packing and the upload's 30 seconds.
+  Closing the game waits for the job that is running, so the process may stay up to the packing and the upload's 30 seconds after the window is gone, and a start in that time runs as a second instance, under the next instance name (section 13.2).
   `reqwest`'s blocking client runs a thread of its own for as long as the client lives.
 - `game` starts hosting on a short-lived thread, which makes the network transport, waits for its sockets and hands the transport and its answer back to the main thread; the answer reaches `session` at the first update after it is in (section 5.2; Q298).
 - A battle state is only ever touched by one thread, and no battle is computed in parallel.
@@ -2905,7 +2910,7 @@ Files are listed in that order, logs by date.
 - Sent: the message line reads "Sent. Thank you. A copy is saved as FILE.", where FILE is the file name only, and the buttons are replaced by Done, with focus on it.
 - Not sent: the message line reads "Could not send it. It is saved as FILE."; the buttons are replaced by "Try again", "Send on GitHub", "Send it myself" and Done, with focus on "Try again".
   "Try again" uploads the same file again, through Sending.
-- Too large: a saved file larger than the upload limit (R18.15) is not uploaded.
+- Too large: a saved file that is over the upload limit once packed (R18.15) is not uploaded.
   The message line reads "Saved as FILE, but it is too large to send. Send it yourself, or untick a log and send again."
   The buttons are Send, "Send on GitHub", "Send it myself" and Done; the form's answers stay and can be changed, and Send saves a new file and sends that (P60.5).
 - Saving: "Save only" gathers and writes the file the same way and sends nothing; the message line reads "Saving..." and the three buttons are disabled.
@@ -4574,23 +4579,29 @@ Network addresses appear only in a diagnostics log that holds them and that the 
 
 **Uploading it (Q432, Q433; A200).**
 
-- **R18.15 The request.** One HTTPS `POST` to the service address plus `/v1/feedback`, with the feedback file's bytes as the body, `Content-Type: application/json`, and the header `X-Game-Version` holding the game version.
+- **R18.15 The request.** One HTTPS `POST` to the service address plus `/v1/feedback`, with the feedback file's bytes packed with gzip (RFC 1952) as the body, `Content-Type: application/gzip`, and the header `X-Game-Version` holding the game version.
+  The body is a packed file and not a packed way of sending one, so there is no `Content-Encoding`, and nothing on the way unpacks it (A248).
+  The saved file itself stays as it is, one JSON object, for GitHub and for sending by hand.
   It is made on the worker thread (section 5.3), once for each press of Send or "Try again", with a 30 second limit for the whole exchange, follows no redirect, and checks the server's certificate with the client's own verifier, against the system's roots (section 2.2).
   A response with status 201 is success; anything else, and any failure to connect, is "Not sent" (section 10.14), with one diagnostics line holding the status or the kind of failure, never the address of the player's machine.
   Each attempt ends with a `feedback_sent` event (section 13.2).
-  The upload limit is 8 MiB, the size of the file as saved; a larger file is not sent, and no event is written for it.
+  The upload limit is 8 MiB, the size of the packed body; a file that packs to more is not sent, and no event is written for it.
+  Logs and reports pack to between a third and a seventh of their size, so a saved file of about 25 MiB of them fits (A248).
   The client is given its address by its caller, so a test hands it a server on the test's own machine (AC114).
 - **R18.16 The address.** A constant of `game`, of the form `https://HOST`: `https://mech-game-uploads.botmech.workers.dev`, the service treemom made on 2026-12-22; it is public and may be committed.
   No setting changes it, so a changed settings file cannot send a player's file elsewhere.
   A build whose constant is empty offers no Send (section 10.14).
 - **R18.17 The service.** A Cloudflare Worker on an account treemom owns, with a bucket of object storage and an index database.
   Its program is in the repository under `server/`, with a README of the steps to deploy it; it is not part of the cargo workspace or the game's zip.
-  For `POST /v1/feedback` it refuses a body over 8 MiB (status 413) and one that is not a JSON object whose `format` is 2 and whose `game_version` is a version text (400); otherwise it stores the body as one object, `feedback/YYYY/MM/DD/ID.json`, ID being 16 random hexadecimal digits, adds one index row (the time received, ID, `game_version`, `form`, `kind`, `screen`, the six ratings, the size in bytes) and answers 201.
+  For `POST /v1/feedback` it takes the file packed, as R18.15 sends it, or plain; a body that starts with gzip's two bytes, 1F 8B, is a packed one.
+  It refuses a body over 8 MiB as sent (status 413) and one that is not a JSON object whose `format` is 2 and whose `game_version` is a version text (400); otherwise it stores the body as sent as one object, `feedback/YYYY/MM/DD/ID.json`, ID being 16 random hexadecimal digits, adds one index row (the time received, ID, `game_version`, `form`, `kind`, `screen`, the six ratings, the size of the body in bytes) and answers 201.
+  Of a packed file it unpacks and checks only the start, up to the key `files` and at most 64 KiB, because the host's free plan gives a request 10 ms of processor time (A248); what follows is checked when the file is fetched.
   Every other method and path is answered 404.
   It keeps no sender address, no header of the request and no log of them.
   One address may make 5 requests in 60 seconds; a request over that is answered 429 and stored nowhere, and the game shows it as "Not sent" like any other failure.
   The limit is counted by the host's own rate limiting, bound to the Worker, which stores nothing of ours (P60.1).
-  Nothing can be read through the service: files are fetched by treemom's account only, with the script `server/fetch.py`, which lists the index rows after a date and writes each object to a folder, where `mech-harness feedback` reads it.
+  Nothing can be read through the service: files are fetched by treemom's account only, with the script `server/fetch.py`, which lists the index rows after a date and writes each object to a folder, unpacked, where `mech-harness feedback` reads it.
+  It refuses an object that does not unpack, or unpacks to more than 256 MiB.
   The Worker's name and the game's address change together, in one pull request: a test, `server/test_address.py`, fails when the address is not the Worker's.
   A merge to `main` that changes `server/` or the address deploys the service and checks that the address answers as it (P60.9).
 - **R18.18 One service for both uploads.** The path `/v1/match` is kept for uploading each match file at Game over, a later stage of the AI builder work that treemom approved in outline on 2026-12-21 and that is specified when it is opened: it is sent without a press, so it needs a consent setting that feedback does not.
@@ -4602,10 +4613,12 @@ What leaves the machine with an upload is R18.19, in section 7.11.
 **Sending it by hand (Q226, B0.5).** "Send it myself" starts the system's file manager as "Open data folder" does (section 13.1): on Windows `explorer` with the two arguments `/select,` and the file's path joined as one (`/select,PATH`), so the file is shown selected; on Linux `xdg-open` with the `feedback` folder.
 "Send on GitHub" opens the address `https://github.com/Sun-flow/mech-game-ddev/issues/new?title=TITLE&body=BODY` in the system's browser, the two values percent-encoded as UTF-8 (every byte but the unreserved characters of RFC 3986).
 
-- **R18.25 Opening the issue page (Q432).** On Windows the address is handed to the shell's `open` action, never to `explorer`, which opens a folder window for an address that holds a query: `game` starts the program `rundll32` with the two arguments `url.dll,FileProtocolHandler` and the address (P60.2).
-  That needs no `unsafe` (section 2.4) and no crate.
-  On Linux it starts `xdg-open` with the address.
-  The address is at most 2,000 characters, which the shell's action takes.
+- **R18.25 Opening the issue page (Q432, P60.2; A244).** The address is handed to the crate `webbrowser`, never to `explorer`, which opens a folder window for an address that holds a query.
+  On Windows the crate starts the program Windows names as the default browser, with the address as its argument.
+  On Linux it tries the browsers of the variable `BROWSER`, then the desktop's own setting, then the opener of the desktop in use, then `x-www-browser`, and takes the first that starts; when none does, `game` starts `xdg-open` with the address, which the crate does not try.
+  Its feature `hardened` makes it refuse any address that is not `http` or `https`.
+  It is called on a thread of its own, because a text browser named in `BROWSER` holds its caller until it is closed: an answer that has not come after 2 seconds counts as started.
+  The address is at most 2,000 characters.
   That it opens the browser on a real Windows machine is a playtest check (AC118), as the screen's other looks are (AC69 to AC71).
 
 The repository's address is a constant of `game`.
@@ -6037,7 +6050,7 @@ treemom: "submitting feedback files seems to have issues with the "through GitHu
 Decision A200, from her answers to Q432 to Q435.
 
 **Moved by package 60.** This section's rules now live in the sections they belong to, under their own numbers: the three forms, their controls, Send, "Save only" and the states in section 10.14, with the crash offer's form in section 10.2; the feedback file of format 2, R18.15 (the request), R18.16 (the address), R18.17 (the service), R18.18 (`/v1/match`), R18.25 (opening the issue page), the issue's body and `mech-harness feedback`'s output in section 13.10; R18.19 (what leaves the machine) in section 7.11, with R7.17 and section 2.4's bullet on network traffic; the HTTPS client's rows in section 2.2, with `game`'s row in section 5.1 and the worker thread in section 5.3; the `feedback_sent` event in section 13.2; and section 15.2's list; where this section and those differ, they hold.
-They differ in what package 60 settled while building it, each a question for treemom: the service's limit is 5 requests in 60 seconds, not 30 an hour (P60.1); on Windows the issue page is opened through `rundll32`, with no `windows-sys` row in section 2.2 (P60.2); the client is `reqwest` with the features of section 2.2 and `rustls` beside it for the crypto provider (P60.3); and the readings P60.4 to P60.7.
+They differ in what package 60 settled while building it, each a question treemom answered on 2026-12-23: the service's limit is 5 requests in 60 seconds, not 30 an hour (P60.1); the issue page is opened through the crate `webbrowser`, with no `windows-sys` row in section 2.2 (P60.2, A244); the client is `reqwest` with the features of section 2.2 and `rustls` beside it for the crypto provider (P60.3); the file is packed with gzip before it is sent, and the 8 MiB count the packed body (A248); and the readings P60.4 to P60.7.
 AC114, AC115 and AC118 stay in section 18.12, and AC69 and AC71 of section 14 are reworded for the three forms.
 
 **The defect, and its repair (Q432).** "Send on GitHub" starts `explorer` with the address as its argument on Windows (section 13.10).
@@ -6216,8 +6229,8 @@ AC100 to AC105 belong to the AI's levels (section 19).
 | AC111 | Playtest | Resting the pointer on each stat of the info box shows its name and text, armour's with its example; the Units guide lists all twelve texts. | UI23 |
 | AC112 | Fourth | With a build timer running, the top bar's warning and, with Timer alert on, the alert show from 0:15 to 0:00 and not before; the alert stands in the upper middle until the timer shows 0:12 and in the upper right corner from half a second later, at once with reduced motion; the alert is not shown after Lock in, not with the setting off, and a click at its place reaches the field. | UI24 |
 | AC113 | Fourth | For a scripted match, the Spending chart's bars equal the plans' costs summed by hand for units, techs and levels, a sold tech counting nowhere; the Round result shows each player's spending of the round; with "Soaked" and "Kills" chosen the charts rank and scale by those statistics. | UI25 |
-| AC114 | Fourth | The experience form saves a file of format 2 with `form` `experience`, `kind` `EXP` and the four texts, and the balance form one with `form` `balance`, `kind` `BAL` and the kinds ticked; Send posts exactly the saved file's bytes to `/v1/feedback` of a local test server and shows "Sent" on 201 and "Could not send it" on 500 and on no answer, the file being saved in each case; a saved file over 8 MiB is not posted; with no press nothing is posted. | LG7 |
-| AC115 | Fourth | The service's program, run locally, stores a valid body and one index row and answers 201; it answers 413 over 8 MiB, 400 for a body that is not a format 2 object, and 404 for every other method and path; nothing it stores holds a header or an address of the request. | LG7 |
+| AC114 | Fourth | The experience form saves a file of format 2 with `form` `experience`, `kind` `EXP` and the four texts, and the balance form one with `form` `balance`, `kind` `BAL` and the kinds ticked; Send posts a body that unpacks to exactly the saved file's bytes to `/v1/feedback` of a local test server and shows "Sent" on 201 and "Could not send it" on 500 and on no answer, the file being saved in each case; a saved file over 8 MiB that packs to less is posted, and one that packs to more than 8 MiB is not; with no press nothing is posted. | LG7 |
+| AC115 | Fourth | The service's program, run locally, stores a valid body, packed or plain, as sent, and one index row and answers 201; it answers 413 for a body over 8 MiB, 400 for one that is not a format 2 object or whose start does not unpack, and 404 for every other method and path; nothing it stores holds a header or an address of the request. | LG7 |
 | AC116 | Playtest | A person who has never played finishes the tutorial's fourteen steps without help; each step's highlight is on the control its text names; the match that follows plays to Game over. | UI26 |
 | AC117 | Fourth | `mech-harness balance` passes the counter checks with the Echo as one unit, and its reports before and after the milestone's numbers, with the `techs` rows of Chaff Bay, are in package 55's pull request. | UN28, UN29 |
 | AC118 | Playtest | On a Windows machine, "Send on GitHub" opens the browser on a new issue filled in from the form, for a short text and for texts at their limits. | LG7 |

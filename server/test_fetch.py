@@ -4,11 +4,14 @@
 """
 
 import contextlib
+import gzip
 import io
 import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -179,6 +182,62 @@ class Table(unittest.TestCase):
         self.assertEqual(len(text.split("\n")), 2)
         self.assertNotIn("\x1b", text)
         self.assertNotIn("\r", text)
+
+
+class Unpacking(unittest.TestCase):
+    TEXT = b'{"format":2,"details":"caf\xc3\xa9"}'
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+
+    def unpacked(self, sent, **limit):
+        source, target = os.path.join(self.folder, "sent"), os.path.join(self.folder, "file")
+        with open(source, "wb") as out:
+            out.write(sent)
+        fetch.unpack(source, target, **limit)
+        with open(target, "rb") as file:
+            return file.read()
+
+    def test_packed_and_plain_files_come_out_the_same(self):
+        self.assertEqual(self.unpacked(gzip.compress(self.TEXT)), self.TEXT)
+        self.assertEqual(self.unpacked(self.TEXT), self.TEXT)
+
+    def test_a_damaged_file_is_refused(self):
+        packed = gzip.compress(os.urandom(5000))
+        wrong_sum = packed[:-8] + bytes(8)
+        for sent in (packed[:-1], packed[:2000], wrong_sum, b"\x1f\x8b", b"\x1f\x8bxxxxxxxxxxxx",
+                     packed[:100] + bytes(200) + packed[300:]):
+            with self.subTest(size=len(sent)), self.assertRaises(fetch.Refused):
+                self.unpacked(sent)
+
+    def test_the_limit(self):
+        self.assertEqual(len(self.unpacked(gzip.compress(bytes(5000)), limit=5000)), 5000)
+        with self.assertRaises(fetch.Refused):
+            self.unpacked(gzip.compress(bytes(5001)), limit=5000)
+
+    def test_the_folder_gets_the_file_unpacked_and_no_other(self):
+        rows = [row(), row(id="f" * 16)]
+        sent = {rows[0]["id"]: gzip.compress(self.TEXT), rows[1]["id"]: gzip.compress(self.TEXT)[:-9]}
+
+        def wrangler(arguments, capture):
+            if capture:
+                return json.dumps([{"results": rows, "success": True}])
+            with open(arguments[-1], "wb") as out:
+                out.write(next(body for ident, body in sent.items() if ident in arguments[-1]))
+            return ""
+
+        out = os.path.join(self.folder, "out")
+        printed, errors = io.StringIO(), io.StringIO()
+        with mock.patch.object(fetch, "wrangler", wrangler), contextlib.redirect_stdout(printed), \
+                contextlib.redirect_stderr(errors):
+            self.assertEqual(fetch.main(["--since", "2026-12-01", "--out", out]), 1)
+        self.assertEqual(os.listdir(out), [rows[0]["id"] + ".json"])
+        with open(os.path.join(out, rows[0]["id"] + ".json"), "rb") as file:
+            self.assertEqual(file.read(), self.TEXT)
+        self.assertIn("1 written, 0 already there, 1 failed", printed.getvalue())
+        self.assertIn("row " + "f" * 16 + ": does not unpack", errors.getvalue())
 
 
 class Arguments(unittest.TestCase):
