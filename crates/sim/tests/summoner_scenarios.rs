@@ -261,3 +261,43 @@ fn section_13_8_summoners_1_shows_the_copies_the_acid_and_the_healing() {
     assert!(seen.healed.contains(&true));
     assert_eq!(seen.essence, [15, 15]);
 }
+
+/// Section 9.3, `summoners-200` (AC144): the `duel` layout with wall layout
+/// 2; each player has 100 Summoners and nothing else, in the first 100
+/// places of `duel-2000` with its IDs, and owns every tech of every kind;
+/// round seed 1; 900 ticks. It is no golden scenario of `sim`'s list: the
+/// harness lists it last (section 13.8).
+#[test]
+fn section_9_3_summoners_200_is_built_as_written() {
+    let scenario = build("summoners-200");
+    let duel = build("duel-2000");
+    assert_eq!(scenario.ticks, 900);
+    assert!(!scenario::names().contains(&"summoners-200"));
+    let state = &scenario.state;
+    assert_eq!((state.tick, state.rng), (0, duel.state.rng));
+    assert_eq!(state.walls, duel.state.walls);
+    assert_eq!(state.units.len(), 200);
+    for slot in [Slot(0), Slot(1)] {
+        let own = |state: &BattleState| -> Vec<_> {
+            let units = state.units.iter().filter(|unit| unit.owner == slot);
+            units.take(100).map(|unit| (unit.id, unit.pos)).collect()
+        };
+        assert_eq!(own(state), own(&duel.state), "{slot:?}");
+        let player = state.player(slot).expect("a player");
+        for kind in UnitKind::ALL {
+            let levels = &player.techs[kind as usize];
+            let all = sim::data::techs_for(kind);
+            assert!(all.iter().all(|&tech| levels.has(tech)), "{kind:?}");
+        }
+    }
+    assert!(
+        state
+            .units
+            .iter()
+            .all(|unit| unit.kind == UnitKind::Summoner)
+    );
+    // The first groups come in the first tick: 4 for each Summoner.
+    let mut state = scenario.state.clone();
+    step(&mut state, &mut TickFrame::default());
+    assert_eq!(state.units.len(), 200 + 800);
+}

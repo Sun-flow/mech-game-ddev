@@ -2,7 +2,7 @@
 
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::{field_cell, has_line_of_sight};
-use crate::num::{Fx, UnitId, dist_sq};
+use crate::num::{Fx, TeamId, UnitId, dist_sq};
 use crate::state::{BattleState, TickFrame, UniformGrid, Unit};
 
 /// Step 2, targets: every living unit chooses its target (R8.3), reading
@@ -22,6 +22,9 @@ pub(crate) fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
     if taunt_in_play {
         taunting.rebuild_with(state, |unit| taunts(state, unit));
     }
+    // Where each team's units that can be found stand, so that a unit far
+    // from every enemy does not search a crowd of its own side.
+    let teams = TeamBounds::of(state);
     // The rule reads positions, who is alive and the unit's own old target,
     // and step 2 changes targets only, so writing each target as it is chosen
     // cannot change another unit's choice.
@@ -30,7 +33,7 @@ pub(crate) fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
         if !unit.alive {
             continue;
         }
-        let target = choose_target(state, &frame.grid, &taunting, unit);
+        let target = choose_target(state, &frame.grid, &taunting, &teams, unit);
         state.units[index].target = target;
     }
 }
@@ -48,6 +51,7 @@ fn choose_target(
     state: &BattleState,
     grid: &UniformGrid,
     taunting: &UniformGrid,
+    teams: &TeamBounds,
     unit: &Unit,
 ) -> UnitId {
     let constants = rule_constants();
@@ -67,7 +71,9 @@ fn choose_target(
 
     // 3. Search.
     let reach = state.stats_of(unit).attack_range + constants.target_search_margin;
-    if let Some(found) = nearest_candidate(state, grid, unit, reach) {
+    if teams.an_enemy_may_be_within(unit, reach)
+        && let Some(found) = nearest_candidate(state, grid, unit, reach)
+    {
         return found;
     }
     if old_target_alive {
@@ -80,6 +86,53 @@ fn choose_target(
         label
     } else {
         UnitId::NONE
+    }
+}
+
+/// The smallest rectangle along the axes that holds every unit of a team
+/// that a search can find (R21.1), for each team that has one, in raw
+/// fixed-point numbers. It only saves work: a unit farther than its reach
+/// from every other team's rectangle has no enemy within its reach, so its
+/// search of R8.3 step 3 would find nothing, and is not made.
+struct TeamBounds {
+    /// A team and its rectangle: lowest x, highest x, lowest y, highest y.
+    /// At most one for each player (R7.1), in the order the teams are met.
+    teams: Vec<(TeamId, [i64; 4])>,
+}
+
+impl TeamBounds {
+    /// The rectangles of `state` as it is now.
+    fn of(state: &BattleState) -> TeamBounds {
+        let mut teams: Vec<(TeamId, [i64; 4])> = Vec::new();
+        for unit in state.units.iter().filter(|unit| unit.can_be_reached()) {
+            let (x, y) = (i64::from(unit.pos.x.raw()), i64::from(unit.pos.y.raw()));
+            match teams.iter_mut().find(|(team, _)| *team == unit.team) {
+                Some((_, bounds)) => {
+                    bounds[0] = bounds[0].min(x);
+                    bounds[1] = bounds[1].max(x);
+                    bounds[2] = bounds[2].min(y);
+                    bounds[3] = bounds[3].max(y);
+                }
+                None => teams.push((unit.team, [x, x, y, y])),
+            }
+        }
+        TeamBounds { teams }
+    }
+
+    /// Whether a unit of another team than `unit`'s that a search can find
+    /// may stand within `reach` of it: `false` only when none does.
+    fn an_enemy_may_be_within(&self, unit: &Unit, reach: Fx) -> bool {
+        let reach = i64::from(reach.raw());
+        let (x, y) = (i64::from(unit.pos.x.raw()), i64::from(unit.pos.y.raw()));
+        self.teams
+            .iter()
+            .any(|&(team, [low_x, high_x, low_y, high_y])| {
+                team != unit.team
+                    && x >= low_x - reach
+                    && x <= high_x + reach
+                    && y >= low_y - reach
+                    && y <= high_y + reach
+            })
     }
 }
 
@@ -193,6 +246,49 @@ mod tests {
     const ENEMY_3: u32 = SLOT_1 | 3;
 
     // ---- Step 3 of R8.3: the search ----
+
+    /// The rectangles of the teams only save work: with them every unit
+    /// chooses the target a search of everyone within its reach gives, for
+    /// units at many places, one of them at the very edge of its reach.
+    #[test]
+    fn r8_3_the_teams_rectangles_change_no_choice() {
+        let mut rng = Rng::from_seed(79);
+        for round in 0..40 {
+            let mut units = vec![
+                unit(1, UnitKind::Striker, point(100, 100)),
+                // Exactly 160 + 50 away along x, and along y.
+                unit(ENEMY_1, UnitKind::Chaff, point(310, 100)),
+                unit(2, UnitKind::Striker, point(900, 100)),
+                unit(ENEMY_2, UnitKind::Chaff, point(900, 310)),
+            ];
+            for n in 3..40u32 {
+                let x = 20 + (rng.next_u64() % 1_400) as i32;
+                let y = 20 + (rng.next_u64() % 300) as i32 * (1 + round % 3);
+                let id = if n % 2 == 0 { n } else { SLOT_1 | n };
+                let kind = if n % 3 == 0 {
+                    UnitKind::Sniper
+                } else {
+                    UnitKind::Chaff
+                };
+                units.push(unit(id, kind, point(x, y)));
+            }
+            units.sort_by_key(|unit| unit.id);
+            let mut state = battle(Vec::new(), units);
+            run(&mut state);
+            for chooser in &state.units {
+                let reach = state.stats_of(chooser).attack_range + Fx::from_int(50);
+                let nearest = state
+                    .units
+                    .iter()
+                    .filter(|other| other.team != chooser.team)
+                    .filter(|other| within(chooser.pos, other.pos, reach))
+                    .map(|other| (dist_sq(chooser.pos, other.pos), other.id))
+                    .min();
+                let expected = nearest.map_or(UnitId::NONE, |(_, id)| id);
+                assert_eq!(chooser.target, expected, "round {round}, {:?}", chooser.id);
+            }
+        }
+    }
 
     #[test]
     fn r8_3_a_unit_without_a_target_takes_the_nearest_enemy_in_search_range() {
