@@ -9,9 +9,10 @@ use crate::state::{BattleState, TickFrame};
 /// Summoner that is not frozen, in ID order, the list being the Summoners
 /// alive at this moment but for the copies this step has made (R21.16),
 /// whose timers first fall in the next tick: `summon_ticks` falls by 1, and
-/// at 0 it becomes 210 and the Summoner summons one Thrall. A frozen
-/// Summoner's timer stands still. The frame's grid is left holding the new
-/// units too.
+/// at 0 it becomes 210 and the Summoner summons a group of 4 Thralls, one
+/// after another. The timer is 1 when a Summoner is created, so its first
+/// group comes in the first tick it counts. A frozen Summoner's timer
+/// stands still. The frame's grid is left holding the new units too.
 pub(crate) fn summon_thralls(state: &mut BattleState, frame: &mut TickFrame) {
     let summoners: Vec<UnitId> = state
         .units
@@ -34,21 +35,27 @@ pub(crate) fn summon_thralls(state: &mut BattleState, frame: &mut TickFrame) {
         if summoner.summon_ticks > 0 {
             continue;
         }
-        summoner.summon_ticks = rule_constants().summon_ticks;
-        let summoner = summoner.clone();
-        // Offset number (`summoned` mod 20) + 1 of the Chaff Bay table.
-        let offset = chaff_bay_offset(u32::from(summoner.summoned) + 1);
-        let thrall = NewSpawn {
-            kind: UnitKind::Thrall,
-            level: summoner.level,
-            near: summoner.pos + offset,
-            copied: false,
-        };
-        if create_spawn(state, frame, &summoner, thrall).is_some() {
-            summoned_any = true;
-        }
-        if let Some(summoner) = state.unit_mut(id) {
+        let constants = rule_constants();
+        summoner.summon_ticks = constants.summon_ticks;
+        let mut summoner = summoner.clone();
+        for _ in 0..constants.summon_group {
+            // Offset number (`summoned` mod 20) + 1 of the Chaff Bay table.
+            let offset = chaff_bay_offset(u32::from(summoner.summoned) + 1);
+            let thrall = NewSpawn {
+                kind: UnitKind::Thrall,
+                level: summoner.level,
+                near: summoner.pos + offset,
+                copied: false,
+            };
+            if create_spawn(state, frame, &summoner, thrall).is_some() {
+                summoned_any = true;
+            }
+            // It stays at 65,535 once there.
             summoner.summoned = summoner.summoned.saturating_add(1);
+        }
+        let summoned = summoner.summoned;
+        if let Some(summoner) = state.unit_mut(id) {
+            summoner.summoned = summoned;
         }
     }
     if summoned_any {

@@ -1,9 +1,9 @@
-//! AC140, the summoning (SPECS.md rule R21.14): when a Summoner summons,
-//! where the Thrall appears, what it is created with, the spawn IDs, and
-//! the Summoners that do not summon.
+//! AC140, the summoning (SPECS.md rule R21.14): when a Summoner summons
+//! its groups of four Thralls, where each Thrall appears, what it is created
+//! with, the spawn IDs, and the Summoners that do not summon.
 
 use super::thralls::summon_thralls;
-use crate::data::{Tech, UnitKind, chaff_bay_offset};
+use crate::data::{Tech, UnitKind, chaff_bay_offset, rule_constants};
 use crate::field::build_fields;
 use crate::num::{PackId, Slot, TeamId, UnitId, Vec2};
 use crate::state::{
@@ -62,8 +62,8 @@ fn summon(state: &mut BattleState) -> Vec<BattleEvent> {
     frame.events
 }
 
-/// The Summoner 9 is one tick from its next Thrall, having summoned
-/// `summoned` so far.
+/// The Summoner 9 is one tick from its next group, having summoned
+/// `summoned` Thralls so far.
 fn about_to_summon(state: &mut BattleState, summoned: u16) {
     let index = at(state, SUMMONER);
     state.units[index].summon_ticks = 1;
@@ -72,13 +72,14 @@ fn about_to_summon(state: &mut BattleState, summoned: u16) {
 
 // ---- When ----
 
-/// AC140: a Summoner alone summons a Thrall at the end of its 210th tick
-/// (T = 209), its 420th and each 210 after, at its position plus offsets 1,
-/// 2 and 3 of the Chaff Bay table. (A Thrall that appears inside the
-/// Summoner's circle is pushed apart from it by R8.4 in the ticks after, so
-/// the position is the Summoner's of that tick.)
+/// AC140: a Summoner alone summons a group of four Thralls at the end of
+/// the battle's first tick (T = 0), of its 211th and each 210 after, the
+/// n-th Thrall at its position plus offset n of the Chaff Bay table. (A
+/// Thrall that appears inside the Summoner's circle is pushed apart from it
+/// by R8.4 in the ticks after, so the position is the Summoner's of that
+/// tick.)
 #[test]
-fn ac140_a_lone_summoner_summons_in_its_210th_tick_and_each_210_after() {
+fn ac140_a_lone_summoner_summons_four_in_the_first_tick_and_each_210_after() {
     let mut state = lone_summoner();
     let mut frame = frame_of(&state);
     let mut seen = Vec::new();
@@ -98,55 +99,116 @@ fn ac140_a_lone_summoner_summons_in_its_210th_tick_and_each_210_after() {
             assert_eq!(of(&state, unit.0).pos, *pos);
             seen.push((tick, *unit));
         }
-        if tick == 209 {
-            // Until its first Thrall the Summoner has stood still, and the
+        if tick == 0 {
+            // Before its first group the Summoner has stood still, and the
             // first offset of the table is 10 to the right.
             assert_eq!(of(&state, SUMMONER).pos, point(480, 800));
             assert_eq!(of(&state, SPAWN_1).pos, point(490, 800));
         }
     }
 
-    assert_eq!(
-        seen,
-        vec![
-            (209, UnitId(SPAWN_1)),
-            (419, UnitId(SPAWN_1 + 1)),
-            (629, UnitId(SPAWN_1 + 2)),
-        ]
-    );
-    assert_eq!(of(&state, SUMMONER).summoned, 3);
-    // 700 ticks are 70 into the fourth count of 210.
-    assert_eq!(of(&state, SUMMONER).summon_ticks, 140);
-    assert_eq!(state.spawn_count[0], 3);
-    assert_eq!(state.spawns, [3, 0, 0, 0, 0, 0, 0, 0]);
+    // Four groups, in T = 0, 210, 420 and 630, with the spawn IDs 1 to 16.
+    let expected: Vec<(u32, UnitId)> = (0..16)
+        .map(|n| (n / 4 * 210, UnitId(SPAWN_1 + n)))
+        .collect();
+    assert_eq!(seen, expected);
+    assert_eq!(of(&state, SUMMONER).summoned, 16);
+    // It became 210 at the end of T = 630 and fell in the 69 ticks after.
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 141);
+    assert_eq!(state.spawn_count[0], 16);
+    assert_eq!(state.spawns, [16, 0, 0, 0, 0, 0, 0, 0]);
 }
 
-/// R21.14: the timer counts from the start of the battle, one a tick.
+/// R21.14: the timer is 1 when a Summoner is created, so the first tick it
+/// counts summons; then it counts 210, one a tick.
 #[test]
-fn r21_14_the_timer_falls_by_one_a_tick_and_becomes_210_again() {
+fn r21_14_the_timer_starts_at_1_and_becomes_210_at_each_group() {
     let mut state = lone_summoner();
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 1);
+    assert_eq!(spawned_in(&mut state, 1).len(), 4);
     assert_eq!(of(&state, SUMMONER).summon_ticks, 210);
+    assert_eq!(of(&state, SUMMONER).summoned, 4);
     assert!(spawned_in(&mut state, 1).is_empty());
     assert_eq!(of(&state, SUMMONER).summon_ticks, 209);
     assert!(spawned_in(&mut state, 208).is_empty());
     assert_eq!(of(&state, SUMMONER).summon_ticks, 1);
-    assert_eq!(spawned_in(&mut state, 1).len(), 1);
+    assert_eq!(spawned_in(&mut state, 1).len(), 4);
     assert_eq!(of(&state, SUMMONER).summon_ticks, 210);
-    assert_eq!(of(&state, SUMMONER).summoned, 1);
+    assert_eq!(of(&state, SUMMONER).summoned, 8);
 }
 
-/// R21.14: without a limit; a battle of 90 seconds, 2,700 ticks, is at most
-/// 12 Thralls a Summoner (the 13th would come in tick 2,729).
+/// Section 12.4: the three numbers of Summoning, and a Summoner as R8.14
+/// creates it has the first of them.
 #[test]
-fn r21_14_a_battle_of_2700_ticks_is_twelve_thralls_a_summoner() {
+fn r21_14_a_created_summoner_has_the_first_tick_of_section_12_4() {
+    let constants = rule_constants();
+    assert_eq!(
+        (
+            constants.summon_group,
+            constants.summon_first_ticks,
+            constants.summon_ticks
+        ),
+        (4, 1, 210)
+    );
+    for kind in UnitKind::EVERY {
+        let stats = crate::state::effective_stats(kind, &[]);
+        let created = Unit::at_full_strength(
+            UnitId(1),
+            Slot(0),
+            TeamId(0),
+            kind,
+            PackId(1),
+            point(1, 1),
+            &stats,
+        );
+        let expected = if kind == UnitKind::Summoner { 1 } else { 0 };
+        assert_eq!(created.summon_ticks, expected, "{kind:?}");
+        assert_eq!(created.summoned, 0);
+    }
+}
+
+/// R21.14: without a limit; a battle of 90 seconds, 2,700 ticks, is 13
+/// groups, 52 Thralls, a Summoner: in T = 0, 210 and on to 2,520 (the 14th
+/// would come in T = 2,730).
+#[test]
+fn r21_14_a_battle_of_2700_ticks_is_thirteen_groups_a_summoner() {
     let mut state = lone_summoner();
     let seen = spawned_in(&mut state, 2_700);
-    assert_eq!(seen.len(), 12);
-    assert_eq!(seen[11].0, 209 + 11 * 210);
-    assert_eq!(of(&state, SUMMONER).summoned, 12);
+    assert_eq!(seen.len(), 52);
+    assert_eq!(seen[48].0, 12 * 210);
+    assert_eq!(seen[51].0, 12 * 210);
+    assert_eq!(of(&state, SUMMONER).summoned, 52);
     let thralls = state.units.iter().filter(|u| u.kind == UnitKind::Thrall);
-    assert_eq!(thralls.count(), 12);
+    assert_eq!(thralls.count(), 52);
     assert!(state.units.is_sorted_by_key(|unit| unit.id));
+}
+
+/// R21.14: the four of a group come one after another: each with the next
+/// spawn ID and the next offset, and under Soul Link each at full HP at the
+/// count that includes it, the earlier ones rising with it (R21.19): all
+/// four end at 600 x 23/20 = 690.
+#[test]
+fn r21_14_the_four_of_a_group_come_one_after_another() {
+    let mut state = lone_summoner();
+    give_techs(&mut state, 0, UnitKind::Summoner, &[Tech::SoulLink]);
+    about_to_summon(&mut state, 0);
+
+    let events = summon(&mut state);
+
+    let home = point(480, 800);
+    let expected: Vec<BattleEvent> = (0..4)
+        .map(|n| BattleEvent::Spawned {
+            unit: UnitId(SPAWN_1 + n),
+            pos: home + chaff_bay_offset(n + 1),
+        })
+        .collect();
+    assert_eq!(events, expected);
+    assert_eq!(state.spawns[0], 4);
+    for n in 0..4 {
+        assert_eq!(of(&state, SPAWN_1 + n).hp, whole(690), "Thrall {n}");
+    }
+    assert_eq!(of(&state, SUMMONER).summoned, 4);
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 210);
 }
 
 // ---- What a Thrall is created with ----
@@ -169,29 +231,35 @@ fn ac140_a_thrall_has_its_summoners_pack_and_level_and_zero_elsewhere() {
 
         let events = summon(&mut state);
 
-        let pos = point(490, 800);
-        assert_eq!(
-            events,
-            vec![BattleEvent::Spawned {
-                unit: UnitId(SPAWN_1),
-                pos
-            }]
-        );
-        let expected = Unit {
-            owner: Slot(0),
-            team: TeamId(0),
-            pack_id: PackId(PACK),
-            level,
-            hp: whole(300 * i32::from(level)),
-            ..unit(SPAWN_1, UnitKind::Thrall, pos)
-        };
-        assert_eq!(of(&state, SPAWN_1), expected);
-        assert_eq!(expected.start_pos, pos);
-        assert_eq!(expected.anchor, pos);
-        assert_eq!((expected.summon_ticks, expected.copied), (0, false));
-        assert!(expected.alive && expected.is_spawn());
-        // After the Summoner in the list: the list stays in ID order.
-        assert_eq!(at(&state, SPAWN_1), 1);
+        assert_eq!(events.len(), 4);
+        for n in 0..4u32 {
+            let id = SPAWN_1 + n;
+            let pos = point(480, 800) + chaff_bay_offset(n + 1);
+            assert_eq!(
+                events[n as usize],
+                BattleEvent::Spawned {
+                    unit: UnitId(id),
+                    pos
+                }
+            );
+            let expected = Unit {
+                owner: Slot(0),
+                team: TeamId(0),
+                pack_id: PackId(PACK),
+                level,
+                hp: whole(600 * i32::from(level)),
+                ..unit(id, UnitKind::Thrall, pos)
+            };
+            assert_eq!(of(&state, id), expected);
+            assert_eq!(expected.start_pos, pos);
+            assert_eq!(expected.anchor, pos);
+            assert_eq!((expected.summon_ticks, expected.copied), (0, false));
+            assert!(expected.alive && expected.is_spawn());
+            // After the Summoner in the list: the list stays in ID order.
+            assert_eq!(at(&state, id), n as usize + 1);
+        }
+        // The first offset of the table is 10 to the right.
+        assert_eq!(of(&state, SPAWN_1).pos, point(490, 800));
     }
 }
 
@@ -209,36 +277,43 @@ fn r21_13_a_thrall_has_full_hp_with_its_owners_techs_for_the_summoner() {
     about_to_summon(&mut state, 0);
     summon(&mut state);
     let thrall = of(&state, SPAWN_1);
-    assert_eq!(thrall.hp, whole(360));
+    // 600 x 6/5, and the Armour tech's 30.
+    assert_eq!(thrall.hp, whole(720));
     assert_eq!(state.stats_of(&thrall).armour, whole(30));
 }
 
 // ---- Where ----
 
-/// R21.14: offset number (`summoned` mod 20) + 1: the 21st Thrall appears
-/// where the first did, and the count stays at 65,535 once there.
+/// R21.14: offset number (`summoned` mod 20) + 1 for each Thrall of a
+/// group, `summoned` rising between them: the 21st Thrall appears where the
+/// first did, and the count stays at 65,535 once there.
 #[test]
 fn r21_14_the_offset_is_summoned_mod_20_plus_1() {
     let home = point(480, 800);
-    for (summoned, offset, after) in [
-        (0u16, 1u32, 1u16),
-        (7, 8, 8),
-        (19, 20, 20),
-        (20, 1, 21),
-        (45, 6, 46),
-        // 65,535 = 3,276 x 20 + 15.
-        (65_535, 16, 65_535),
+    for (summoned, offsets, after) in [
+        (0u16, [1u32, 2, 3, 4], 4u16),
+        (7, [8, 9, 10, 11], 11),
+        (18, [19, 20, 1, 2], 22),
+        (19, [20, 1, 2, 3], 23),
+        (20, [1, 2, 3, 4], 24),
+        (45, [6, 7, 8, 9], 49),
+        // 65,533 = 3,276 x 20 + 13; the count stops at 65,535, whose
+        // offset the fourth Thrall takes again.
+        (65_533, [14, 15, 16, 16], 65_535),
+        (65_535, [16, 16, 16, 16], 65_535),
     ] {
         let mut state = lone_summoner();
         about_to_summon(&mut state, summoned);
 
         summon(&mut state);
 
-        assert_eq!(
-            of(&state, SPAWN_1).pos,
-            home + chaff_bay_offset(offset),
-            "after {summoned}"
-        );
+        for (n, offset) in (0u32..).zip(offsets) {
+            assert_eq!(
+                of(&state, SPAWN_1 + n).pos,
+                home + chaff_bay_offset(offset),
+                "after {summoned}, Thrall {n}"
+            );
+        }
         assert_eq!(of(&state, SUMMONER).summoned, after);
     }
     // The table's two rings: 10 and 20 from the Summoner.
@@ -257,12 +332,19 @@ fn r21_14_a_thrall_is_kept_inside_the_arena_by_its_radius() {
 
         summon(&mut state);
 
-        let wanted = corner + chaff_bay_offset(number);
-        let expected = Vec2 {
-            x: wanted.x.max(whole(6)),
-            y: wanted.y.max(whole(6)),
-        };
-        assert_eq!(of(&state, SPAWN_1).pos, expected, "offset {number}");
+        // The four of the group take this offset and the three after it.
+        for n in 0u32..4 {
+            let wanted = corner + chaff_bay_offset((number - 1 + n) % 20 + 1);
+            let expected = Vec2 {
+                x: wanted.x.max(whole(6)),
+                y: wanted.y.max(whole(6)),
+            };
+            assert_eq!(
+                of(&state, SPAWN_1 + n).pos,
+                expected,
+                "offset {number}, Thrall {n}"
+            );
+        }
     }
 }
 
@@ -314,37 +396,39 @@ fn r21_14_summoners_summon_in_id_order_with_their_owners_next_spawn_ids() {
 
     let events = summon(&mut state);
 
-    let first = UnitId(SPAWN_1 + 5);
-    let second = UnitId(SPAWN_1 + 6);
-    let theirs = UnitId(SLOT_1 | SPAWN_1);
-    assert_eq!(
-        events,
-        vec![
-            BattleEvent::Spawned {
-                unit: first,
-                pos: point(110, 200)
-            },
-            BattleEvent::Spawned {
-                unit: second,
-                pos: point(310, 200)
-            },
-            BattleEvent::Spawned {
-                unit: theirs,
-                pos: point(610, 1_400)
-            },
-        ]
-    );
-    let ids: Vec<UnitId> = state.units.iter().map(|unit| unit.id).collect();
-    assert_eq!(
-        ids,
-        [UnitId(2), UnitId(5), first, second, UnitId(other), theirs]
-    );
-    assert_eq!(state.spawn_count, [7, 1, 0, 0, 0, 0, 0, 0]);
-    assert_eq!(state.spawns, [2, 1, 0, 0, 0, 0, 0, 0]);
-    assert_eq!(of(&state, theirs.0).team, TeamId(1));
-    assert_eq!(of(&state, theirs.0).owner, Slot(1));
-    assert_eq!(of(&state, first.0).pack_id, PackId(2));
-    assert_eq!(of(&state, second.0).pack_id, PackId(5));
+    // Four for the Summoner 2, four for the Summoner 5, then the other
+    // player's four.
+    let groups = [
+        (SPAWN_1 + 5, point(100, 200)),
+        (SPAWN_1 + 9, point(300, 200)),
+        (SLOT_1 | SPAWN_1, point(600, 1_400)),
+    ];
+    let expected: Vec<BattleEvent> = groups
+        .iter()
+        .flat_map(|&(first, home)| {
+            (0..4).map(move |n| BattleEvent::Spawned {
+                unit: UnitId(first + n),
+                pos: home + chaff_bay_offset(n + 1),
+            })
+        })
+        .collect();
+    assert_eq!(events, expected);
+    assert_eq!(expected.len(), 12);
+    let ids: Vec<u32> = state.units.iter().map(|unit| unit.id.0).collect();
+    let mut expected_ids = vec![2, 5];
+    expected_ids.extend(SPAWN_1 + 5..SPAWN_1 + 13);
+    expected_ids.push(other);
+    expected_ids.extend((0..4).map(|n| (SLOT_1 | SPAWN_1) + n));
+    assert_eq!(ids, expected_ids);
+    assert_eq!(state.spawn_count, [13, 4, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(state.spawns, [8, 4, 0, 0, 0, 0, 0, 0]);
+    let theirs = SLOT_1 | SPAWN_1;
+    assert_eq!(of(&state, theirs).team, TeamId(1));
+    assert_eq!(of(&state, theirs).owner, Slot(1));
+    for n in 0..4 {
+        assert_eq!(of(&state, SPAWN_1 + 5 + n).pack_id, PackId(2));
+        assert_eq!(of(&state, SPAWN_1 + 9 + n).pack_id, PackId(5));
+    }
 }
 
 /// R21.14: a Thrall acts from the next tick: in the tick it appears it has
@@ -363,7 +447,7 @@ fn r21_14_a_thrall_acts_from_the_next_tick() {
 
     let seen = spawned_in(&mut state, 1);
 
-    assert_eq!(seen.len(), 1);
+    assert_eq!(seen.len(), 4);
     let thrall = of(&state, SPAWN_1);
     assert_eq!(thrall.pos, seen[0].2);
     assert_eq!(thrall.target, UnitId::NONE);
@@ -381,7 +465,8 @@ fn r21_14_a_thrall_acts_from_the_next_tick() {
 
 /// AC140: a frozen Summoner's timer stands still. Frozen for 10 ticks, it
 /// is frozen at the end of step 8 in nine of them (step 4 of the tenth ends
-/// it), so its first Thrall comes nine ticks late: in T = 218.
+/// it), so its first group comes nine ticks late, in T = 9, and its second
+/// 210 ticks after that.
 #[test]
 fn ac140_a_frozen_summoners_timer_stands_still() {
     let mut state = lone_summoner();
@@ -389,14 +474,14 @@ fn ac140_a_frozen_summoners_timer_stands_still() {
     state.units[index].frozen_ticks = 10;
 
     assert!(spawned_in(&mut state, 9).is_empty());
-    assert_eq!(of(&state, SUMMONER).summon_ticks, 210);
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 1);
     assert_eq!(of(&state, SUMMONER).frozen_ticks, 1);
 
     let seen = spawned_in(&mut state, 300);
     let ticks: Vec<u32> = seen.iter().map(|(tick, ..)| *tick).collect();
-    assert_eq!(ticks, [218]);
+    assert_eq!(ticks, [9, 9, 9, 9, 219, 219, 219, 219]);
 
-    // The end of step 8 alone: one tick from its Thrall, and frozen.
+    // The end of step 8 alone: one tick from its group, and frozen.
     let mut frozen = lone_summoner();
     about_to_summon(&mut frozen, 0);
     let index = at(&frozen, SUMMONER);
@@ -447,7 +532,7 @@ fn r21_14_a_summoner_killed_in_the_tick_does_not_summon_in_it() {
 
     // With 1,200 HP it lives and summons in that tick.
     let mut lives = scene(1_200);
-    assert_eq!(spawned_in(&mut lives, 1).len(), 1);
+    assert_eq!(spawned_in(&mut lives, 1).len(), 4);
     assert!(of(&lives, SUMMONER).alive);
     assert_eq!(of(&lives, SUMMONER).hp, whole(1_115));
 }

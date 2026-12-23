@@ -57,7 +57,10 @@ fn a_battle_with_summoners_run_twice_gives_the_same_state_at_every_tick() {
         let scenario = build(name);
         let first = run(scenario.state.clone(), scenario.ticks);
         let second = run(build(name).state, scenario.ticks);
-        assert!(first.states.len() > 210, "{name} ended before a Thrall");
+        assert!(
+            first.states.len() > 211,
+            "{name} ended before a second group"
+        );
         assert_eq!(first.states.len(), second.states.len(), "{name}: the ticks");
         for (tick, (a, b)) in first.states.iter().zip(&second.states).enumerate() {
             assert!(a == b, "{name}: the states differ after {tick} ticks");
@@ -73,26 +76,35 @@ fn a_battle_with_summoners_run_twice_gives_the_same_state_at_every_tick() {
     }
 }
 
-/// R21.14: the first Thralls appear in the 210th tick (T = 209), one for
-/// each Summoner alive then, and none before. (A copy can come earlier.)
+/// R21.14: the first Thralls appear in the battle's first tick (T = 0), a
+/// group of four for each Summoner, with the first spawn IDs of their
+/// owners; no unit dies in that tick, so nothing else is spawned in it.
 #[test]
-fn the_first_thralls_appear_in_the_210th_tick() {
+fn the_first_thralls_appear_in_the_first_tick_four_a_summoner() {
     for name in WITH_A_SUMMONER {
         let scenario = build(name);
+        let start = scenario.state.clone();
+        let summoners = start.units.iter().filter(|u| u.kind == UnitKind::Summoner);
+        let summoners = summoners.count();
         let result = run(scenario.state, scenario.ticks);
-        let first = result
+        let first: Vec<_> = result
             .events
             .iter()
-            .find_map(|(tick, event)| match event {
-                BattleEvent::Spawned { unit, .. } => {
-                    let unit = result.last.unit(*unit).expect("the spawned unit");
-                    (unit.kind == UnitKind::Thrall && !unit.copied).then_some((*tick, unit.id))
-                }
+            .filter_map(|(tick, event)| match event {
+                BattleEvent::Spawned { unit, .. } if *tick == 0 => Some(*unit),
                 _ => None,
             })
-            .expect("a Thrall is summoned");
-        assert_eq!(first.0, 209, "{name}");
-        assert!(first.1.is_spawned());
+            .collect();
+        assert_eq!(first.len(), 4 * summoners, "{name}");
+        for id in first {
+            let unit = result.last.unit(id).expect("the spawned unit");
+            assert_eq!(
+                (unit.kind, unit.copied),
+                (UnitKind::Thrall, false),
+                "{name}"
+            );
+            assert!(id.is_spawned());
+        }
     }
 }
 

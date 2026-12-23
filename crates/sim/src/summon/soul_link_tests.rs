@@ -29,8 +29,8 @@ const COPY: u32 = THRALL + 3;
 /// The first unit of player 1.
 const FOE: u32 = SLOT_1 | 1;
 
-/// 51.75, a Thrall's damage of 45 x 23/20.
-const DAMAGE_23_20: Fx = Fx::from_raw(3_391_488);
+/// 172.5, a Thrall's damage of 150 x 23/20.
+const DAMAGE_23_20: Fx = Fx::from_raw(11_304_960);
 
 /// A Thrall with the spawn ID `id`, at a place of its own.
 fn thrall(id: u32) -> Unit {
@@ -93,7 +93,7 @@ fn summon(state: &mut BattleState) -> UnitId {
 
 /// AC143: with Soul Link, three living Thralls and a copied Sentinel each
 /// have 23/20 of their HP, armour and damage: n is 3 for each of the four.
-/// A Thrall: 300 x 23/20 = 345 HP, 45 x 23/20 = 51.75 damage, armour 0. A
+/// A Thrall: 600 x 23/20 = 690 HP, 150 x 23/20 = 172.5 damage, armour 0. A
 /// Sentinel (2,200 HP, armour 60, 85 damage): 2,530, 69 and 97.75.
 #[test]
 fn ac143_three_thralls_and_a_copied_sentinel_each_have_23_twentieths() {
@@ -104,7 +104,7 @@ fn ac143_three_thralls_and_a_copied_sentinel_each_have_23_twentieths() {
         let unit = of(&state, id);
         assert_eq!(state.soul_link_of(&unit), Some(3));
         let stats = state.stats_of(&unit);
-        assert_eq!(stats.max_hp, whole(345));
+        assert_eq!(stats.max_hp, whole(690));
         assert_eq!(stats.damage, DAMAGE_23_20);
         assert_eq!(stats.armour, whole(0));
     }
@@ -142,7 +142,7 @@ fn ac143_three_thralls_and_a_copied_sentinel_each_have_23_twentieths() {
 }
 
 /// AC143: when one dies the others have 22/20 and no HP above their
-/// maximum: a Thrall at 345 comes down to 330, one at 100 stays, and the
+/// maximum: a Thrall at 690 comes down to 660, one at 100 stays, and the
 /// Sentinel has 2,420 HP and armour 66.
 #[test]
 fn ac143_when_one_dies_the_others_have_22_twentieths_and_no_hp_above_it() {
@@ -151,7 +151,7 @@ fn ac143_when_one_dies_the_others_have_22_twentieths_and_no_hp_above_it() {
         let index = at(state, id);
         state.units[index].hp = whole(hp);
     };
-    set_hp(&mut state, THRALL, 345);
+    set_hp(&mut state, THRALL, 690);
     set_hp(&mut state, THRALL + 1, 100);
     set_hp(&mut state, COPY, 2_530);
 
@@ -160,10 +160,10 @@ fn ac143_when_one_dies_the_others_have_22_twentieths_and_no_hp_above_it() {
     assert_eq!(state.spawns, [3, 0, 0, 0, 0, 0, 0, 0]);
     let first = of(&state, THRALL);
     assert_eq!(state.soul_link_of(&first), Some(2));
-    assert_eq!(state.stats_of(&first).max_hp, whole(330));
-    // 45 x 22/20 = 49.5.
-    assert_eq!(state.stats_of(&first).damage, Fx::from_raw(3_244_032));
-    assert_eq!(first.hp, whole(330));
+    assert_eq!(state.stats_of(&first).max_hp, whole(660));
+    // 150 x 22/20.
+    assert_eq!(state.stats_of(&first).damage, whole(165));
+    assert_eq!(first.hp, whole(660));
     assert_eq!(of(&state, THRALL + 1).hp, whole(100));
     let copy = of(&state, COPY);
     assert_eq!(state.stats_of(&copy).max_hp, whole(2_420));
@@ -175,7 +175,7 @@ fn ac143_when_one_dies_the_others_have_22_twentieths_and_no_hp_above_it() {
     // And when the copy dies, the two Thralls have 21/20.
     kill(&mut state, COPY);
     assert_eq!(state.spawns, [2, 0, 0, 0, 0, 0, 0, 0]);
-    assert_eq!(of(&state, THRALL).hp, whole(315));
+    assert_eq!(of(&state, THRALL).hp, whole(630));
     assert_eq!(of(&state, THRALL + 1).hp, whole(100));
 }
 
@@ -203,7 +203,7 @@ fn ac143_another_players_spawns_change_nothing() {
     // Player 0: one other spawn, its own.
     let mine = of(&state, THRALL);
     assert_eq!(state.soul_link_of(&mine), Some(1));
-    assert_eq!(state.stats_of(&mine).max_hp, whole(315));
+    assert_eq!(state.stats_of(&mine).max_hp, whole(630));
     // Player 1 has no Soul Link: its three have their row.
     let allys = of(&state, theirs(1, 0));
     assert_eq!(state.soul_link_of(&allys), None);
@@ -214,11 +214,11 @@ fn ac143_another_players_spawns_change_nothing() {
     // Player 2 has it and one spawn: n is 0.
     let enemys = of(&state, theirs(2, 0));
     assert_eq!(state.soul_link_of(&enemys), Some(0));
-    assert_eq!(state.stats_of(&enemys).max_hp, whole(300));
+    assert_eq!(state.stats_of(&enemys).max_hp, whole(600));
 
     // An ally's Thrall dies: player 0's keep their HP and their count.
     let index = at(&state, THRALL);
-    state.units[index].hp = whole(315);
+    state.units[index].hp = whole(630);
     let mut frame = frame_of(&state);
     let blow = Blow::new(
         UnitId(theirs(1, 1)),
@@ -228,8 +228,8 @@ fn ac143_another_players_spawns_change_nothing() {
     );
     deal_damage(&mut state, &mut frame, blow);
     assert_eq!(state.spawns, [2, 2, 1, 0, 0, 0, 0, 0]);
-    assert_eq!(of(&state, THRALL).hp, whole(315));
-    assert_eq!(state.stats_of(&of(&state, THRALL)).max_hp, whole(315));
+    assert_eq!(of(&state, THRALL).hp, whole(630));
+    assert_eq!(state.stats_of(&of(&state, THRALL)).max_hp, whole(630));
 }
 
 // ---- The count ----
@@ -269,10 +269,10 @@ fn r21_19_spawns_follows_each_spawn_created_and_each_that_dies() {
     let second = summon(&mut state);
     assert_eq!((first, second), (UnitId(THRALL), UnitId(THRALL + 1)));
     assert_eq!(state.spawns, [2, 0, 0, 0, 0, 0, 0, 0]);
-    // No Soul Link: the rows, and full HP of 300.
+    // No Soul Link: the rows, and full HP of 600.
     assert_eq!(state.soul_link_of(&of(&state, THRALL)), None);
-    assert_eq!(of(&state, THRALL).hp, whole(300));
-    assert_eq!(of(&state, THRALL + 1).hp, whole(300));
+    assert_eq!(of(&state, THRALL).hp, whole(600));
+    assert_eq!(of(&state, THRALL + 1).hp, whole(600));
 
     kill(&mut state, 2);
     assert_eq!(state.spawns, [2, 0, 0, 0, 0, 0, 0, 0]);
@@ -293,7 +293,7 @@ fn r21_19_spawns_follows_each_spawn_created_and_each_that_dies() {
 
 /// R21.19: a new spawn is created with full HP at the count that includes
 /// it, and when n rises by one each other spawn's HP rises by what its
-/// maximum HP rose by: 15 for a Thrall.
+/// maximum HP rose by: 30 for a Thrall.
 #[test]
 fn r21_19_hp_rises_with_each_spawn_that_is_created() {
     let mut state = battle(
@@ -307,20 +307,20 @@ fn r21_19_hp_rises_with_each_spawn_that_is_created() {
 
     // The first has no other: n = 0.
     summon(&mut state);
-    assert_eq!(of(&state, THRALL).hp, whole(300));
+    assert_eq!(of(&state, THRALL).hp, whole(600));
 
-    // The second is created at 21/20, and the first rises by 15.
+    // The second is created at 21/20, and the first rises by 30.
     summon(&mut state);
-    assert_eq!(of(&state, THRALL + 1).hp, whole(315));
-    assert_eq!(of(&state, THRALL).hp, whole(315));
+    assert_eq!(of(&state, THRALL + 1).hp, whole(630));
+    assert_eq!(of(&state, THRALL).hp, whole(630));
 
-    // A wounded one rises by the same 15, not to its maximum.
+    // A wounded one rises by the same 30, not to its maximum.
     let index = at(&state, THRALL);
     state.units[index].hp = whole(100);
     summon(&mut state);
-    assert_eq!(of(&state, THRALL + 2).hp, whole(330));
-    assert_eq!(of(&state, THRALL + 1).hp, whole(330));
-    assert_eq!(of(&state, THRALL).hp, whole(115));
+    assert_eq!(of(&state, THRALL + 2).hp, whole(660));
+    assert_eq!(of(&state, THRALL + 1).hp, whole(660));
+    assert_eq!(of(&state, THRALL).hp, whole(130));
     assert_eq!(state.spawns, [3, 0, 0, 0, 0, 0, 0, 0]);
 
     // A copy counts and gains: a copied Sentinel is created at 23/20 of
@@ -337,8 +337,8 @@ fn r21_19_hp_rises_with_each_spawn_that_is_created() {
     assert_eq!(id, UnitId(COPY));
     assert!(of(&state, COPY).copied);
     assert_eq!(of(&state, COPY).hp, whole(2_530));
-    assert_eq!(of(&state, THRALL + 2).hp, whole(345));
-    assert_eq!(of(&state, THRALL).hp, whole(130));
+    assert_eq!(of(&state, THRALL + 2).hp, whole(690));
+    assert_eq!(of(&state, THRALL).hp, whole(160));
     // The Summoner, no spawn, gained nothing.
     assert_eq!(of(&state, SUMMONER).hp, whole(1_200));
 }
@@ -348,13 +348,13 @@ fn r21_19_hp_rises_with_each_spawn_that_is_created() {
 #[test]
 fn r21_19_hp_falls_only_to_the_new_maximum() {
     let mut state = linked();
-    for (id, hp) in [(THRALL, 345), (THRALL + 1, 331), (COPY, 2_000)] {
+    for (id, hp) in [(THRALL, 690), (THRALL + 1, 661), (COPY, 2_000)] {
         let index = at(&state, id);
         state.units[index].hp = whole(hp);
     }
     kill(&mut state, THRALL + 2);
-    assert_eq!(of(&state, THRALL).hp, whole(330));
-    assert_eq!(of(&state, THRALL + 1).hp, whole(330));
+    assert_eq!(of(&state, THRALL).hp, whole(660));
+    assert_eq!(of(&state, THRALL + 1).hp, whole(660));
     assert_eq!(of(&state, COPY).hp, whole(2_000));
     assert_eq!(of(&state, THRALL + 2).hp, whole(0));
 }
@@ -376,7 +376,7 @@ fn r21_19_without_the_tech_no_stat_and_no_hp_moves() {
     );
     summon(&mut state);
     kill(&mut state, THRALL + 1);
-    assert_eq!(of(&state, THRALL).hp, whole(300));
+    assert_eq!(of(&state, THRALL).hp, whole(600));
     assert_eq!(of(&state, COPY).hp, whole(2_200));
 }
 
@@ -396,13 +396,13 @@ fn r21_19_a_copied_sentinel_beside_eleven_thralls_has_3410_hp_and_armour_93() {
     assert_eq!(state.soul_link_of(&copy), Some(11));
     assert_eq!(state.stats_of(&copy).max_hp, whole(3_410));
     assert_eq!(state.stats_of(&copy).armour, whole(93));
-    // 300 x 31/20.
-    assert_eq!(state.stats_of(&of(&state, THRALL)).max_hp, whole(465));
+    // 600 x 31/20.
+    assert_eq!(state.stats_of(&of(&state, THRALL)).max_hp, whole(930));
 }
 
 /// R21.19: the link is on the stats of R17.7, the owner's techs and the
-/// unit's level included: with Armour and Hardened Frame a Thrall has 360
-/// HP and armour 30, and with three others 414 and 34.5.
+/// unit's level included: with Armour and Hardened Frame a Thrall has 720
+/// HP and armour 30, and with three others 828 and 34.5.
 #[test]
 fn r21_19_the_link_is_on_the_stats_with_techs_and_level() {
     let mut state = linked();
@@ -413,7 +413,7 @@ fn r21_19_the_link_is_on_the_stats_with_techs_and_level() {
         &[Tech::SoulLink, Tech::ArmourBoost, Tech::HardenedFrame],
     );
     let stats = state.stats_of(&of(&state, THRALL));
-    assert_eq!(stats.max_hp, whole(414));
+    assert_eq!(stats.max_hp, whole(828));
     assert_eq!(stats.armour, Fx::from_raw(34 * 65_536 + 32_768));
     // The Summoner's own stats have its techs and no link.
     let summoner = state.stats_of(&of(&state, SUMMONER));
@@ -424,7 +424,7 @@ fn r21_19_the_link_is_on_the_stats_with_techs_and_level() {
 // ---- Where the rules read them ----
 
 /// R21.19: the damage of R8.11 is the linked one: a Thrall with three other
-/// spawns strikes for 51.75, and shoots a bullet of 51.75 with Ranged
+/// spawns strikes for 172.5, and shoots a bullet of 172.5 with Ranged
 /// Spawns.
 #[test]
 fn r21_19_a_linked_thrall_strikes_and_shoots_with_its_linked_damage() {
@@ -686,8 +686,8 @@ fn r21_19_unstoppable_is_below_half_of_the_linked_maximum_hp() {
 // ---- Levels, several deaths, and the end of a battle ----
 
 /// R21.19: the link comes after level and techs: a level 2 Thrall with
-/// Armour and Hardened Frame has 300 x 2 x 6/5 = 720 HP and armour 30, and
-/// with three others 828 and 34.5.
+/// Armour and Hardened Frame has 600 x 2 x 6/5 = 1,440 HP and armour 30,
+/// and with three others 1,656 and 34.5.
 #[test]
 fn r21_19_the_link_comes_after_a_level_2_thralls_level_and_techs() {
     let techs = [Tech::SoulLink, Tech::ArmourBoost, Tech::HardenedFrame];
@@ -701,7 +701,7 @@ fn r21_19_the_link_comes_after_a_level_2_thralls_level_and_techs() {
     let index = at(&state, THRALL);
     state.units[index].level = 2;
     let stats = state.stats_of(&of(&state, THRALL));
-    assert_eq!(stats.max_hp, whole(828));
+    assert_eq!(stats.max_hp, whole(1_656));
     assert_eq!(stats.armour, Fx::from_raw(34 * 65_536 + 32_768));
 }
 
@@ -731,28 +731,38 @@ fn r21_19_two_spawns_that_die_in_step_8_of_one_tick_both_leave_the_count() {
 
     assert!(!of(&state, THRALL).alive && !of(&state, THRALL + 1).alive);
     assert_eq!(state.spawns[0], 2);
-    assert_eq!(of(&state, THRALL + 2).hp, whole(315));
+    assert_eq!(of(&state, THRALL + 2).hp, whole(630));
     assert_eq!(of(&state, COPY).hp, whole(2_310));
 }
 
 /// R8.15, R8.16 and R21.12: a side whose only survivor is a Summoner, which
-/// cannot attack, still wins when the last enemy dies, and takes 300.
+/// cannot attack, still wins when the last enemy dies, and takes 300. The
+/// enemy dies in step 4 of the first tick: a Summoner whose group is not
+/// due in that tick is alone, and one as it is created summons its first
+/// group at the end of step 8, before the end is tested (section 6.6), so
+/// its four Thralls take 15 each as well (R21.13).
 #[test]
 fn r21_12_a_lone_summoner_wins_when_the_last_enemy_dies() {
-    let foe = Unit {
-        hp: whole(1),
-        poison_stacks: 1,
-        poison_ticks: 16,
-        poison_by: UnitId(SUMMONER),
-        ..unit(FOE, UnitKind::Striker, point(800, 1_500))
-    };
-    let summoner = unit(SUMMONER, UnitKind::Summoner, point(200, 200));
-    let mut state = battle(Vec::new(), vec![summoner, foe]);
-    build_fields(&mut state);
-    let mut frame = frame_of(&state);
-    assert_eq!(step(&mut state, &mut frame), BattleStatus::Over);
-    let result = round_result(&state);
-    assert_eq!(result.outcome, RoundOutcome::Win);
-    assert_eq!(result.winner_team, Some(TeamId(0)));
-    assert_eq!(result.lp_losses[1].loss, 300);
+    for (summon_ticks, units, loss) in [(100, 2, 300), (1, 6, 360)] {
+        let foe = Unit {
+            hp: whole(1),
+            poison_stacks: 1,
+            poison_ticks: 16,
+            poison_by: UnitId(SUMMONER),
+            ..unit(FOE, UnitKind::Striker, point(800, 1_500))
+        };
+        let summoner = Unit {
+            summon_ticks,
+            ..unit(SUMMONER, UnitKind::Summoner, point(200, 200))
+        };
+        let mut state = battle(Vec::new(), vec![summoner, foe]);
+        build_fields(&mut state);
+        let mut frame = frame_of(&state);
+        assert_eq!(step(&mut state, &mut frame), BattleStatus::Over);
+        assert_eq!(state.units.len(), units);
+        let result = round_result(&state);
+        assert_eq!(result.outcome, RoundOutcome::Win);
+        assert_eq!(result.winner_team, Some(TeamId(0)));
+        assert_eq!(result.lp_losses[1].loss, loss);
+    }
 }

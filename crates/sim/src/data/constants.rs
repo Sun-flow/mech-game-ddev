@@ -286,7 +286,13 @@ pub struct RuleConstants {
     /// Chaff Bay: the Chaff a Sentinel leaves at the maximum HP of its row
     /// of section 12.1: 5 (R8.10, A194).
     pub chaff_bay_count: u32,
-    /// Summoning: the ticks between two Thralls of a Summoner: 210
+    /// Summoning: the Thralls a Summoner summons at once, a group: 4
+    /// (R21.14, A239).
+    pub summon_group: u16,
+    /// Summoning: a Summoner's `summon_ticks` when it is created, so the
+    /// tick it counts in which its first group comes: 1 (R21.14, A239).
+    pub summon_first_ticks: u16,
+    /// Summoning: the ticks between two groups of a Summoner: 210
     /// (R21.14).
     pub summon_ticks: u16,
     /// A Thrall's unit value, where a rule reads one: 15 (R21.13).
@@ -478,6 +484,8 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     expendable_ticks: 90,
     expendable_rate_per_stack: ratio(3, 20),
     chaff_bay_count: 5,
+    summon_group: 4,
+    summon_first_ticks: 1,
     summon_ticks: 210,
     thrall_unit_value: 15,
     thrall_tier: 1,
@@ -694,11 +702,14 @@ mod tests {
         assert_eq!(constants.beacon_reach, Fx::from_int(20));
     }
 
-    /// Section 12.4, the rows of Necromancy, Acidic Retort, acid and Healing
-    /// Spawns (R21.16 to R21.18).
+    /// Section 12.4, the rows of Summoning, Necromancy, Acidic Retort, acid
+    /// and Healing Spawns (R21.14, R21.16 to R21.18).
     #[test]
     fn spawn_tech_constants_match_section_12_4() {
         let constants = rule_constants();
+        assert_eq!(constants.summon_group, 4);
+        assert_eq!(constants.summon_first_ticks, 1);
+        assert_eq!(constants.summon_ticks, 210);
         assert_eq!(constants.necromancy_essence, 15);
         assert_eq!(constants.acidic_retort_damage, Fx::from_int(100));
         assert_eq!(constants.acidic_retort_radius, Fx::from_int(60));

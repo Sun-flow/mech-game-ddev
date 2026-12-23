@@ -335,13 +335,14 @@ fn p77_2_the_explosion_comes_before_the_copy_of_the_same_death() {
             .filter(|unit| unit.owner.0 == 1 && unit.copied)
             .map(|unit| unit.hp)
             .collect();
-        assert_eq!(made, vec![whole(300); copies]);
+        // The copy of the Thrall has its row's 600.
+        assert_eq!(made, vec![whole(600); copies]);
         assert_eq!(of(&state, FOE).essence, if copies == 1 { 0 } else { 15 });
     }
 }
 
 /// R8.10: enemies and allies go by the team, not by the player: a team mate's
-/// unit is healed and not hurt.
+/// unit is healed, by the Thrall's 600, and not hurt.
 #[test]
 fn r8_10_a_team_mates_unit_is_healed_and_not_hurt() {
     const THIRD: u32 = (2 << 24) | 1;
@@ -352,7 +353,7 @@ fn r8_10_a_team_mates_unit_is_healed_and_not_hurt() {
             thrall(SPAWN, beside(0)),
             Unit {
                 hp: whole(200),
-                ..unit_on_team(FOE, 0, UnitKind::Striker, beside(30))
+                ..unit_on_team(FOE, 0, UnitKind::Sentinel, beside(30))
             },
             Unit {
                 hp: whole(200),
@@ -364,7 +365,7 @@ fn r8_10_a_team_mates_unit_is_healed_and_not_hurt() {
     give_techs(&mut state, 0, UnitKind::Summoner, &techs);
     count_spawns(&mut state);
     kill_by(&mut state, SPAWN, THIRD);
-    assert_eq!(hp_of(&state, FOE), whole(500));
+    assert_eq!(hp_of(&state, FOE), whole(800));
     assert_eq!(hp_of(&state, THIRD), whole(100));
 }
 
@@ -518,8 +519,8 @@ fn ac147_the_mark_then_the_acid_then_half_the_armour() {
 // ---- Healing Spawns ----
 
 /// AC142: with Healing Spawns each ally within 60 gains the dead Thrall's
-/// 300, up to its own maximum HP; an enemy, an ally at 61 and a shield or a
-/// barrier gain nothing.
+/// 600, up to its own maximum HP (a Striker's 600, a Thrall's 600); an
+/// enemy, an ally at 61 and a shield or a barrier gain nothing.
 #[test]
 fn ac142_a_dead_thrall_heals_each_ally_within_60_by_its_maximum_hp() {
     let hurt = |id, kind, pos, hp| Unit {
@@ -530,7 +531,7 @@ fn ac142_a_dead_thrall_heals_each_ally_within_60_by_its_maximum_hp() {
     shield.barrier_hp = whole(5);
     shield.shield_hp = whole(7);
     let units = vec![
-        hurt(ALLY, UnitKind::Striker, beside(60), 100),
+        hurt(ALLY, UnitKind::Sentinel, beside(60), 100),
         hurt(ALLY + 1, UnitKind::Striker, beside(-20), 450),
         hurt(ALLY + 2, UnitKind::Striker, beside(61), 100),
         shield,
@@ -540,13 +541,13 @@ fn ac142_a_dead_thrall_heals_each_ally_within_60_by_its_maximum_hp() {
     ];
     let mut state = scene(&[Tech::HealingSpawns], units);
     let frame = kill_by(&mut state, SPAWN, FOE);
-    assert_eq!(hp_of(&state, ALLY), whole(400));
+    assert_eq!(hp_of(&state, ALLY), whole(700));
     assert_eq!(hp_of(&state, ALLY + 1), whole(600));
     assert_eq!(hp_of(&state, ALLY + 2), whole(100));
-    assert_eq!(hp_of(&state, ALLY + 3), whole(400));
+    assert_eq!(hp_of(&state, ALLY + 3), whole(700));
     assert_eq!(of(&state, ALLY + 3).barrier_hp, whole(5));
     assert_eq!(of(&state, ALLY + 3).shield_hp, whole(7));
-    assert_eq!(hp_of(&state, SPAWN + 1), whole(300));
+    assert_eq!(hp_of(&state, SPAWN + 1), whole(600));
     assert_eq!(hp_of(&state, FOE), whole(100));
     assert!(!of(&state, SPAWN).alive);
     assert_eq!(hp_of(&state, SPAWN), Fx::ZERO);
@@ -556,7 +557,7 @@ fn ac142_a_dead_thrall_heals_each_ally_within_60_by_its_maximum_hp() {
 }
 
 /// R8.10 (A228): a copied Sentinel heals by its own 2,200, and a level 2
-/// Thrall by 600, whatever hurt it before.
+/// Thrall by 1,200, whatever hurt it before.
 #[test]
 fn ac142_a_copy_and_a_levelled_thrall_heal_by_their_own_maximum_hp() {
     let ally = || Unit {
@@ -583,12 +584,12 @@ fn ac142_a_copy_and_a_levelled_thrall_heal_by_their_own_maximum_hp() {
         stats: effective_stats_at_level(UnitKind::Thrall, &[], 2),
     }];
     kill_by(&mut state, SPAWN, FOE);
-    assert_eq!(hp_of(&state, ALLY), whole(601));
+    assert_eq!(hp_of(&state, ALLY), whole(1_201));
 }
 
 /// P77.4: the maximum HP is the one the spawn had when it was killed, its
-/// Soul Link included. Three linked Thralls have 300 x 22/20 = 330 each; the
-/// first dies with 330, the second, killed after it, with 315, though both
+/// Soul Link included. Three linked Thralls have 600 x 22/20 = 660 each; the
+/// first dies with 660, the second, killed after it, with 630, though both
 /// effects run after both deaths.
 #[test]
 fn p77_4_the_healing_reads_the_maximum_hp_at_the_kill() {
@@ -610,9 +611,10 @@ fn p77_4_the_healing_reads_the_maximum_hp_at_the_kill() {
         deal_damage(&mut state, &mut frame, blow);
     }
     let kept: Vec<Fx> = frame.deaths.iter().map(|death| death.max_hp).collect();
-    assert_eq!(kept, [whole(330), whole(315)]);
+    assert_eq!(kept, [whole(660), whole(630)]);
     process_kill_effects(&mut state, &mut frame);
-    assert_eq!(hp_of(&state, ALLY), whole(100 + 330 + 315));
+    // Under a Bruiser's 1,500.
+    assert_eq!(hp_of(&state, ALLY), whole(100 + 660 + 630));
 }
 
 /// P77.4: the Chaff of a copied Sentinel's Chaff Bay are counted from its

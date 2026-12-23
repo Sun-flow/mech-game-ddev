@@ -430,7 +430,7 @@ impl Unit {
     /// R8.14: a unit at full strength, as a battle creates it: alive, at
     /// `pos` with `start_pos` and `anchor` there too, with the full HP and
     /// the barrier HP of `stats`, at level 1, a Summoner's `summon_ticks` at
-    /// 210 (R21.14), and zero in every other field.
+    /// 1 (R21.14), and zero in every other field.
     pub fn at_full_strength(
         id: UnitId,
         owner: Slot,
@@ -497,7 +497,7 @@ impl Unit {
             route_left: 0,
             route_offset: Vec2::ZERO,
             summon_ticks: if kind.summons() {
-                rule_constants().summon_ticks
+                rule_constants().summon_first_ticks
             } else {
                 0
             },
