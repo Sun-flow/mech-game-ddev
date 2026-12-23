@@ -101,7 +101,8 @@ A template's row is the mean of the kinds it is open to; a variant's worth is in
 | Improved | 95 ± 6 | 195 ± 10 | |
 | Plated | 101 ± 10 | 162 ± 16 | |
 | Mass-Produced | -221 ± 10 | -447 ± 18 | |
-| Corrosive Darts | 364 ± 57 | 599 ± 74 | |
+| Corrosive Darts, as first built | 364 ± 57 | 599 ± 74 | |
+| Corrosive Darts at 20% a hit (A249) | | 341 ± 42 | 505 ± 95 |
 | Tracer Rounds | 61 ± 22 | 135 ± 32 | |
 | Scorch Flak | 27 ± 10 | 32 ± 6 | |
 | Rending Blades | 66 ± 23 | 174 ± 31 | |
@@ -127,6 +128,9 @@ What the table does not hold:
 - **The Summoner:** no card needs a rule or a number of its own for it.
 
 The cards that miss, with the numbers tried for them, are in [../open-questions/P72.md](../open-questions/P72.md).
+
+The AI's worth of each card (`SPECS.md` 12.18) was filled from this table, so a change to a card changes both.
+To judge a rule for the AI's choice, let Hard with the new rule play Hard with the old one from both sides on at least 60 seeds: differences under 5 points need 100 seeds or more.
 
 ### Steps for a new kind or tech
 
