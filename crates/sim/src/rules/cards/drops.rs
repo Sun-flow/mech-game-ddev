@@ -2,9 +2,9 @@
 //! cards of this category need, accept and do when taken, and the plan's
 //! `drops`, Bulk Order's free copies among them.
 
-use super::prices::drop_paid;
+use super::prices::{drop_paid, tech_price_without_field_research};
 use super::{CardChoice, HeldCard, OfferedCard};
-use crate::data::card_economy::BULK_ORDER_EVERY;
+use crate::data::card_economy::{BULK_ORDER_EVERY, FREE_TECH_MOST};
 use crate::data::{Card, Tech, UnitKind, card_row, pack};
 use crate::num::UnitId;
 use crate::rules::plan::{PlanError, PlanFault, PlannedDrop, PlannedPack, RoundPlan, SellFault};
@@ -34,7 +34,7 @@ impl GivenDrop {
 
 /// R20.3: whether `player` could take `offered`, a card of this
 /// category, gold aside: "Heavy Drop with a tier 3 kind that is not banned
-/// and has a tech they do not own" (R20.18). A drop whose every kind is
+/// and a tech the card accepts" (R20.18). A drop whose every kind is
 /// banned is not in the pool (R20.3).
 pub(super) fn can_take(state: &MatchState, player: &PlayerState, offered: &OfferedCard) -> bool {
     offered.card != Card::HeavyDrop
@@ -42,7 +42,7 @@ pub(super) fn can_take(state: &MatchState, player: &PlayerState, offered: &Offer
             brings(state, offered.card, kind)
                 && Tech::ALL
                     .into_iter()
-                    .any(|tech| is_new_tech(player, kind, tech))
+                    .any(|tech| is_free_tech(player, kind, tech))
         })
 }
 
@@ -50,7 +50,8 @@ pub(super) fn can_take(state: &MatchState, player: &PlayerState, offered: &Offer
 /// card's row asks for, is one `offered` accepts from `player`: "a card
 /// that asks for a kind takes one of the tier it names ... that is not
 /// banned", and Heavy Drop's tech is "one tech of section 12.3 for the
-/// chosen kind" that the player does not own (R20.14).
+/// chosen kind" that the player does not own and "whose price for the
+/// player ... is 400 or less" (R20.14).
 pub(super) fn accepts(
     state: &MatchState,
     player: &PlayerState,
@@ -61,7 +62,7 @@ pub(super) fn accepts(
         brings(state, offered.card, kind)
             && choice
                 .tech
-                .is_none_or(|tech| is_new_tech(player, kind, tech))
+                .is_none_or(|tech| is_free_tech(player, kind, tech))
     })
 }
 
@@ -75,6 +76,15 @@ fn brings(state: &MatchState, card: Card, kind: UnitKind) -> bool {
 /// (R20.18) add.
 pub(super) fn is_new_tech(player: &PlayerState, kind: UnitKind, tech: Tech) -> bool {
     tech.applies_to(kind) && player.tech_level_of(kind, tech) == 0
+}
+
+/// Whether `tech` is one Heavy Drop (R20.14) or Prototype (R20.18) can add
+/// for `kind` without payment: one "the player does not own, whose price
+/// for the player (R20.16, an unused Field Research not counted and not
+/// used up) is 400 or less".
+pub(super) fn is_free_tech(player: &PlayerState, kind: UnitKind, tech: Tech) -> bool {
+    is_new_tech(player, kind, tech)
+        && tech_price_without_field_research(player, kind) <= FREE_TECH_MOST
 }
 
 /// R20.10 step 0a: what `held`, a card of this category that `player`

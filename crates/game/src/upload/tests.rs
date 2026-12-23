@@ -5,16 +5,16 @@
 
 use std::time::{Duration, Instant};
 
-use super::test_support::{Answer, TestServer, refused_address};
+use super::test_support::{Answer, TestServer, noise, refused_address};
 use super::{
-    FEEDBACK_PATH, Failure, SERVICE_ADDRESS, Service, TIME_LIMIT, UPLOAD_LIMIT_BYTES,
+    FEEDBACK_PATH, Failure, PACKED_TYPE, SERVICE_ADDRESS, Service, TIME_LIMIT, UPLOAD_LIMIT_BYTES,
     VERSION_HEADER, post_feedback,
 };
 
 /// A time limit long enough for a server on this machine.
 const SOON: Duration = Duration::from_secs(20);
 
-fn body() -> Vec<u8> {
+fn file() -> Vec<u8> {
     br#"{"format":2,"game_version":"0.7.0","form":"experience"}"#.to_vec()
 }
 
@@ -55,7 +55,7 @@ fn a_test_cannot_post_to_the_games_own_service() {
         address: "https://service.invalid".to_string(),
         time_limit: Duration::from_millis(1),
     };
-    let _ = post_feedback(&service, body(), "0.7.0");
+    let _ = post_feedback(&service, &file(), "0.7.0");
 }
 
 /// R18.15: the limits and names of the request.
@@ -66,28 +66,36 @@ fn r18_15_the_limits_of_the_request() {
     assert_eq!(Service::of_the_game().time_limit, TIME_LIMIT);
     assert_eq!(FEEDBACK_PATH, "/v1/feedback");
     assert_eq!(VERSION_HEADER, "X-Game-Version");
+    assert_eq!(PACKED_TYPE, "application/gzip");
 }
 
-/// R18.15: one `POST` to the address plus `/v1/feedback`, the body exactly
-/// the bytes given, `Content-Type: application/json` and the game version
+/// R18.15: one `POST` to the address plus `/v1/feedback`, the body a gzip
+/// file that unpacks to exactly the bytes given, `Content-Type:
+/// application/gzip`, no `Content-Encoding`, and the game version
 /// in `X-Game-Version`; status 201 is success.
 #[test]
 fn r18_15_one_post_with_the_file_as_its_body() {
     let server = TestServer::start(vec![Answer::Status(201)]);
-    let sent = post_feedback(&server.service(SOON), body(), "0.7.0");
+    let sent = post_feedback(&server.service(SOON), &file(), "0.7.0");
     assert_eq!(sent, Ok(()));
     let requests = server.requests();
     assert_eq!(requests.len(), 1, "one request");
     let request = &requests[0];
     assert_eq!(request.method, "POST");
     assert_eq!(request.path, "/v1/feedback");
-    assert_eq!(request.header("content-type"), Some("application/json"));
+    assert_eq!(request.header("content-type"), Some("application/gzip"));
+    assert_eq!(request.header("content-encoding"), None);
     assert_eq!(request.header("x-game-version"), Some("0.7.0"));
     assert_eq!(
         request.header("content-length"),
-        Some(body().len().to_string().as_str())
+        Some(request.body.len().to_string().as_str())
     );
-    assert_eq!(request.body, body());
+    assert_eq!(
+        request.body[..2],
+        [0x1f, 0x8b],
+        "what the service knows it by"
+    );
+    assert_eq!(request.file(), file());
     // Nothing that names the player or the machine travels with it.
     for name in ["cookie", "authorization", "referer", "from"] {
         assert_eq!(request.header(name), None, "{name}");
@@ -100,7 +108,7 @@ fn r18_15_one_post_with_the_file_as_its_body() {
 fn r18_15_any_other_status_is_not_sent() {
     for status in [200, 204, 400, 404, 413, 429, 500, 503] {
         let server = TestServer::start(vec![Answer::Status(status), Answer::Status(201)]);
-        let sent = post_feedback(&server.service(SOON), body(), "0.7.0");
+        let sent = post_feedback(&server.service(SOON), &file(), "0.7.0");
         assert_eq!(sent, Err(Failure::Status(status)));
         assert_eq!(server.requests().len(), 1, "{status}: no second request");
     }
@@ -115,7 +123,7 @@ fn r18_15_a_redirect_is_not_followed() {
         Answer::Redirect(format!("{}/v1/feedback", elsewhere.address)),
         Answer::Status(201),
     ]);
-    let sent = post_feedback(&server.service(SOON), body(), "0.7.0");
+    let sent = post_feedback(&server.service(SOON), &file(), "0.7.0");
     assert_eq!(sent, Err(Failure::Status(302)));
     assert_eq!(server.requests().len(), 1);
     assert!(elsewhere.requests().is_empty(), "the redirect was followed");
@@ -125,7 +133,7 @@ fn r18_15_a_redirect_is_not_followed() {
         Answer::Redirect("/v1/feedback".to_string()),
         Answer::Status(201),
     ]);
-    let sent = post_feedback(&server.service(SOON), body(), "0.7.0");
+    let sent = post_feedback(&server.service(SOON), &file(), "0.7.0");
     assert_eq!(sent, Err(Failure::Status(302)));
     assert_eq!(server.requests().len(), 1);
 }
@@ -138,7 +146,7 @@ fn r18_15_no_connection_is_not_sent() {
         time_limit: SOON,
     };
     assert_eq!(
-        post_feedback(&service, body(), "0.7.0"),
+        post_feedback(&service, &file(), "0.7.0"),
         Err(Failure::Connect)
     );
 }
@@ -149,24 +157,34 @@ fn r18_15_no_connection_is_not_sent() {
 fn r18_15_no_answer_within_the_time_limit_is_not_sent() {
     let server = TestServer::start(vec![Answer::Silent]);
     let started = Instant::now();
-    let sent = post_feedback(&server.service(Duration::from_millis(400)), body(), "0.7.0");
+    let sent = post_feedback(
+        &server.service(Duration::from_millis(400)),
+        &file(),
+        "0.7.0",
+    );
     assert_eq!(sent, Err(Failure::TimedOut));
     assert!(started.elapsed() < Duration::from_secs(15));
     assert_eq!(server.requests().len(), 1);
 }
 
-/// R18.15: a file over 8 MiB is never sent; one of exactly 8 MiB is.
+/// R18.15: the limit counts the packed body. A file over 8 MiB that packs to
+/// less is sent, whole; one that packs to more is not.
 #[test]
-fn r18_15_a_file_over_the_limit_is_never_sent() {
+fn r18_15_the_limit_is_of_the_packed_file() {
     let limit = usize::try_from(UPLOAD_LIMIT_BYTES).unwrap();
     let server = TestServer::start(vec![Answer::Status(201)]);
-    let sent = post_feedback(&server.service(SOON), vec![b' '; limit + 1], "0.7.0");
+    // 6 bits in each byte: 12 MiB pack to a little over 9.
+    let sent = post_feedback(&server.service(SOON), &noise(12 * 1024 * 1024), "0.7.0");
     assert_eq!(sent, Err(Failure::TooLarge));
     assert!(server.requests().is_empty(), "nothing reached the server");
 
-    let sent = post_feedback(&server.service(SOON), vec![b' '; limit], "0.7.0");
+    // 10 MiB pack to about 7.5.
+    let large = noise(10 * 1024 * 1024);
+    let sent = post_feedback(&server.service(SOON), &large, "0.7.0");
     assert_eq!(sent, Ok(()));
-    assert_eq!(server.requests()[0].body.len(), limit);
+    let requests = server.requests();
+    assert!(requests[0].body.len() <= limit);
+    assert!(requests[0].file() == large, "the whole file");
 }
 
 /// R18.15: the diagnostics line holds the status or the kind of failure,

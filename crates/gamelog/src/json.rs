@@ -224,7 +224,7 @@ fn event_fields(kind: &EventKind) -> Value {
             "rounds": rounds,
             "placings": list(placings, placing_json),
         }),
-        EventKind::MatchFileSaved { file } => json!({"file": file}),
+        EventKind::MatchFileSaved { kept } => json!({"kept": kept}),
         EventKind::FeedbackSaved {
             file,
             kind,

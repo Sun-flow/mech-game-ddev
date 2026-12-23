@@ -8,7 +8,7 @@ use protocol::match_file::encode_match_file;
 use protocol::{EventContext, EventKind, EventLevel, GameEvent, MatchFile, MatchId};
 
 use super::test_support::{Entry, Recording, match_file, temp_folder};
-use super::{FileLog, LogSink, NoLog, hand_to_log, kept_file_name, levels_of, log_dir_of};
+use super::{FileLog, LogSink, NoLog, hand_to_log, levels_of, log_dir_of};
 
 fn phase(id: u8, phase: PhaseName) -> GameEvent {
     GameEvent {
@@ -23,7 +23,7 @@ fn phase(id: u8, phase: PhaseName) -> GameEvent {
 #[test]
 fn game_events_reach_the_log_in_order_and_before_the_match_files_of_the_update() {
     // `match_started` must reach the log before the first match file, so
-    // that the file is named by the start of the match (section 13.3).
+    // that the file is dated by the start of the match (section 13.3).
     let log = Recording::default();
     let events = vec![
         phase(7, PhaseName::Result),
@@ -92,49 +92,10 @@ fn the_command_line_wins_over_the_settings_for_the_log_folder() {
 }
 
 #[test]
-fn the_kept_file_of_a_match_is_found_by_the_digits_of_its_id() {
-    // `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`: the first 8 hexadecimal digits
-    // of the match ID (section 13.3).
-    let folder = temp_folder("kept-name");
-    let id = MatchId([0xAB, 0xCD, 0x01, 0x23, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9]);
-    assert_eq!(kept_file_name(&folder, &id), None);
-    for name in [
-        "match-20261211-101500-abcd0123.mgm",
-        "match-20261211-101500-abcd0124.mgm",
-        "match-20261211-101500-abcd0123.mgm.tmp",
-        "notes-abcd0123.mgm",
-        // Q390: a name that only begins and ends like a match file's is
-        // not one, though it sorts after the real one.
-        "match-notes-abcd0123.mgm",
-        "match-20261211-999999-abcd0123.mgm",
-    ] {
-        std::fs::write(folder.join(name), b"x").expect("a file in the test folder");
-    }
-    assert_eq!(
-        kept_file_name(&folder, &id).as_deref(),
-        Some("match-20261211-101500-abcd0123.mgm")
-    );
-    // Q390: the 8 digits count in either letter case, as a renamed file
-    // can have them; the newest by name is the one found.
-    let capitals = "match-20261212-101500-ABCD0123.mgm";
-    std::fs::write(folder.join(capitals), b"x").expect("a file in the test folder");
-    assert_eq!(kept_file_name(&folder, &id).as_deref(), Some(capitals));
-    let other = MatchId([0xFF; 16]);
-    assert_eq!(kept_file_name(&folder, &other), None);
-    let _ = std::fs::remove_dir_all(&folder);
-}
-
-#[test]
-fn a_folder_that_is_not_there_holds_no_kept_file() {
-    let folder = temp_folder("kept-missing").join("nowhere");
-    assert_eq!(kept_file_name(&folder, &MatchId([1; 16])), None);
-}
-
-#[test]
 fn a_game_with_no_log_carries_on() {
     let log = NoLog;
     log.event(phase(1, PhaseName::Build));
-    log.save_match_file(MatchId([1; 16]), vec![1, 2, 3]);
+    log.save_match_file(match_file(1));
     assert_eq!(log.keep_match_file(MatchId([1; 16])), None);
     assert_eq!(log.data_folder(), None);
     log.flush();
@@ -156,8 +117,9 @@ fn keeping_a_match_file_gives_its_name_and_moves_it() {
 
     hand_to_log(&log, Vec::new(), vec![file]);
     let name = log.keep_match_file(id).expect("the kept file's name");
-    assert!(name.starts_with("match-"), "{name}");
-    assert!(name.ends_with("-5a5a5a5a.mgm"), "{name}");
+    // The file of the test has no seats, so no people.
+    assert!(name.starts_with("AI_duel_"), "{name}");
+    assert!(name.ends_with(".mgm"), "{name}");
     assert!(data.join("matches").join("kept").join(&name).is_file());
     assert!(!data.join("matches").join(&name).exists());
     // Asked again, the name is the same.

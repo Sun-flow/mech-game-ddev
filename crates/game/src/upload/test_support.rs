@@ -9,6 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use flate2::read::GzDecoder;
+
 use super::Service;
 
 /// How the server answers one connection.
@@ -44,6 +46,31 @@ impl Request {
             .find(|(held, _)| held == name)
             .map(|(_, value)| value.as_str())
     }
+
+    /// The file the body holds, unpacked.
+    pub fn file(&self) -> Vec<u8> {
+        let mut file = Vec::new();
+        GzDecoder::new(self.body.as_slice())
+            .read_to_end(&mut file)
+            .expect("the body is packed with gzip");
+        file
+    }
+}
+
+/// Letters and digits in no order, which pack to no less than three
+/// quarters of their size: each holds 6 bits.
+pub fn noise(len: usize) -> Vec<u8> {
+    const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-";
+    let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+    std::iter::repeat_with(|| {
+        // Xorshift, by its usual three shifts.
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        SIGNS[usize::try_from(state >> 58).expect("6 bits")]
+    })
+    .take(len)
+    .collect()
 }
 
 /// The server: one thread that takes one connection after the other.

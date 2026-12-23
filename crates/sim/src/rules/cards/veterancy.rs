@@ -4,11 +4,11 @@
 //! and Mastery add techs, and Cross-Training opens one. Field Research and
 //! Standardized Manufacturing change what a tech costs (`prices.rs`).
 
-use super::drops::is_new_tech;
-use super::prices::{share_of, tech_price_without_field_research};
+use super::drops::is_free_tech;
+use super::prices::share_of;
 use super::{CardChoice, HeldCard, OfferedCard};
 use crate::data::card_economy::{
-    CROSS_TRAINING_TECHS, DRILL_SHARE, PROMOTION_HIGHEST_TIER, PROTOTYPE_MOST, WAR_COLLEGE_XP,
+    CROSS_TRAINING_TECHS, DRILL_SHARE, PROMOTION_HIGHEST_TIER, WAR_COLLEGE_XP,
 };
 use crate::data::{Card, Tech, UnitKind, pack};
 use crate::num::UnitId;
@@ -73,11 +73,7 @@ fn accepts_tech(
         // player does not own ... whose price for the player (R20.16, an
         // unused Field Research not counted and not used up) is 400 or
         // less".
-        Card::Prototype => {
-            !is_banned(state, kind)
-                && is_new_tech(player, kind, tech)
-                && tech_price_without_field_research(player, kind) <= PROTOTYPE_MOST
-        }
+        Card::Prototype => !is_banned(state, kind) && is_free_tech(player, kind, tech),
         Card::CrossTraining => !is_banned(state, kind) && can_be_cross_trained(kind, tech),
         // "one tech the player owns for the chosen kind, one that has
         // levels and is below level 3".

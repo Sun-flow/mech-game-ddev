@@ -15,9 +15,13 @@ use common::{
 };
 use gamelog::{DiagLevel, GameLog, Levels, data_folders, report_from_json};
 use protocol::event::{Os, PhaseName};
+use protocol::match_file::{
+    FileEndReason, FileSeat, MatchOutcome, OutReason, decode_match_file, encode_match_file,
+};
+use protocol::message::{AiLevel, MatchSettings, SeatKind};
 use protocol::report::ReportDigest;
 use protocol::{
-    EventContext, EventKind, EventLevel, GameEvent, MatchId, MismatchReport, StateDigest,
+    EventContext, EventKind, EventLevel, GameEvent, MatchFile, MatchId, MismatchReport, StateDigest,
 };
 use serde_json::{Value, json};
 use sim::{Slot, UnitId, UnitKind};
@@ -29,6 +33,46 @@ fn match_id(first: u8) -> MatchId {
     bytes[2] = 0x02;
     bytes[3] = 0x03;
     MatchId(bytes)
+}
+
+/// A duel of two people; `winner_team` tells one write from another.
+fn duel(id: MatchId, people: [&str; 2], winner_team: u8) -> MatchFile {
+    MatchFile {
+        game_version: "0.2.0".to_string(),
+        match_id: id,
+        layout: 0,
+        settings: MatchSettings {
+            walls: 0,
+            draft_ban: false,
+            ..MatchSettings::online_start()
+        },
+        walls_in_use: 0,
+        seats: (0..2u8)
+            .zip(people)
+            .map(|(slot, name)| FileSeat {
+                slot,
+                team: slot,
+                kind: SeatKind::Person,
+                colour: slot + 1,
+                builder: AiLevel::Random,
+                name: name.to_string(),
+            })
+            .collect(),
+        bans: Vec::new(),
+        rounds: Vec::new(),
+        outcome: MatchOutcome::Won,
+        placings: Vec::new(),
+        winner_team,
+        reason: FileEndReason::LifePoints,
+        out_slot: 255,
+        out_reason: OutReason::None,
+        out_at_end: Vec::new(),
+        started: 0,
+    }
+}
+
+fn read_match(folder: &Path, name: &str) -> MatchFile {
+    decode_match_file(&fs::read(folder.join(name)).unwrap()).unwrap()
 }
 
 fn app_started() -> GameEvent {
@@ -83,26 +127,6 @@ fn events_named<'a>(events: &'a [Value], name: &str) -> Vec<&'a Value> {
         .iter()
         .filter(|event| event["ev"] == json!(name))
         .collect()
-}
-
-/// Whether a name is `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm`; gives the
-/// seconds since 1970 of its time.
-fn match_file_seconds(name: &str, first_hex: &str) -> Option<u64> {
-    let rest = name.strip_prefix("match-")?.strip_suffix(".mgm")?;
-    let (date, rest) = rest.split_once('-')?;
-    let (time, hex) = rest.split_once('-')?;
-    if date.len() != 8 || time.len() != 6 || hex != first_hex {
-        return None;
-    }
-    let number = |text: &str| text.parse::<u64>().ok();
-    Some(seconds_of(
-        number(&date[0..4])?,
-        number(&date[4..6])?,
-        number(&date[6..8])?,
-        number(&time[0..2])?,
-        number(&time[2..4])?,
-        number(&time[4..6])?,
-    ))
 }
 
 fn write_file(folder: &Path, name: &str, contents: &[u8]) {
@@ -344,40 +368,148 @@ fn log_files_more_than_14_days_old_are_deleted_at_start() {
     remove_folders(&folders);
 }
 
+/// SPECS.md section 13.3 (A236): the name says who played, the mode and the
+/// date; the file is the whole match again on each write, with the time the
+/// match started; no line of the log holds the name or the players'.
 #[test]
-fn a_match_file_is_named_by_its_start_and_replaced_on_each_write() {
+fn section_13_3_a_match_file_is_named_by_players_mode_and_date() {
     let folders = temp_folders("match-file");
     let log = GameLog::start_in(folders.clone(), config("main")).unwrap();
     let id = match_id(0xc4);
     let before = now_seconds();
     log.event(match_started(id));
     let after = now_seconds();
-    log.save_match_file(id, b"first version".to_vec());
+    let people = ["Zob", "rikuriku"];
+    log.save_match_file(duel(id, people, 0));
     log.flush();
 
     let names = file_names(&folders.matches);
     assert_eq!(names.len(), 1, "{names:?}");
     let name = names[0].clone();
-    let seconds = match_file_seconds(&name, "c4010203").unwrap();
-    assert!(before <= seconds && seconds <= after, "{name}");
-    assert_eq!(
-        fs::read(folders.matches.join(&name)).unwrap(),
-        b"first version"
+    let date = name
+        .strip_prefix("Zob-rikuriku_duel_")
+        .and_then(|rest| rest.strip_suffix("_v0.2.0.mgm"))
+        .unwrap_or_else(|| panic!("{name}"));
+    // The date is the computer's own, at most a day from the UTC one.
+    let near = [before / 86_400 - 1, before / 86_400, before / 86_400 + 1];
+    assert!(
+        near.iter().any(|&day| hyphenated_date(day) == date),
+        "{name}"
     );
+    let file = read_match(&folders.matches, &name);
+    assert!(before <= file.started / 1_000 && file.started / 1_000 <= after);
 
-    log.save_match_file(id, b"second, longer version".to_vec());
-    log.save_match_file(id, b"third".to_vec());
+    log.save_match_file(duel(id, people, 1));
+    log.save_match_file(duel(id, people, 7));
     log.flush();
     assert_eq!(file_names(&folders.matches), vec![name.clone()]);
-    assert_eq!(fs::read(folders.matches.join(&name)).unwrap(), b"third");
+    let started = file.started;
+    assert_eq!(
+        read_match(&folders.matches, &name),
+        MatchFile {
+            started,
+            ..duel(id, people, 7)
+        }
+    );
 
+    assert_eq!(log.keep_match_file(id), Some(name));
+    log.flush();
     let events = read_events(&folders, "main");
     let saved = events_named(&events, "match_file_saved");
-    assert_eq!(saved.len(), 3);
+    let kept: Vec<&Value> = saved.iter().map(|event| &event["kept"]).collect();
+    assert_eq!(
+        kept,
+        [&json!(false), &json!(false), &json!(false), &json!(true)]
+    );
     for event in saved {
-        assert_eq!(event["file"], json!(name));
         assert_eq!(event["match"], json!("c40102035a5a5a5a5a5a5a5a5a5a5a5a"));
     }
+    for path in [events_path(&folders, "main"), diag_path(&folders, "main")] {
+        let text = fs::read_to_string(path).unwrap();
+        assert!(!text.contains("rikuriku") && !text.contains("Zob"));
+    }
+    drop(log);
+    remove_folders(&folders);
+}
+
+/// SPECS.md section 13.3 (A236, A245): a second match of the same people,
+/// mode, day and version gets its start time after the date, and a third in
+/// the same minute a number; a file of that name in `matches/kept/` counts as
+/// well, and none is written over.
+#[test]
+fn section_13_3_a_name_that_is_taken_gets_the_start_time() {
+    let folders = temp_folders("match-names");
+    let log = GameLog::start_in(folders.clone(), config("main")).unwrap();
+    let people = ["Zob", "rikuriku"];
+    let mut all = Vec::new();
+    for first in [1, 2, 3] {
+        let id = match_id(first);
+        log.event(match_started(id));
+        log.save_match_file(duel(id, people, first));
+        all.push(log.keep_match_file(id).expect("a kept file"));
+    }
+    assert!(file_names(&folders.matches).is_empty());
+    // A file the player sorted into a folder of their own counts too
+    // (section 10.16).
+    let own = folders.kept.join("Playtest 3");
+    fs::create_dir_all(&own).unwrap();
+    fs::rename(folders.kept.join(&all[0]), own.join(&all[0])).unwrap();
+    let id = match_id(4);
+    log.event(match_started(id));
+    log.save_match_file(duel(id, people, 4));
+    let fourth = log.keep_match_file(id).expect("a kept file");
+    assert!(!all.contains(&fourth), "{fourth}");
+    fs::rename(own.join(&all[0]), folders.kept.join(&all[0])).unwrap();
+    fs::remove_file(folders.kept.join(&fourth)).unwrap();
+    let stem = all[0].strip_suffix("_v0.2.0.mgm").unwrap();
+    let time = |name: &str| {
+        name.strip_prefix(stem)
+            .and_then(|rest| rest.strip_prefix('_'))
+            .and_then(|rest| rest.strip_suffix("_v0.2.0.mgm"))
+            .map(str::to_string)
+            .unwrap_or_else(|| panic!("{name} after {stem}"))
+    };
+    let (second, third) = (time(&all[1]), time(&all[2]));
+    assert_eq!(second.len(), 4, "{second}");
+    assert!(second.bytes().all(|byte| byte.is_ascii_digit()));
+    // The third is `HHMM-2`, or `HHMM` when a minute passed in between.
+    assert!(
+        third == format!("{second}-2") || third.len() == 4,
+        "{third}"
+    );
+    for (name, first) in all.iter().zip([1, 2, 3]) {
+        assert_eq!(read_match(&folders.kept, name).match_id, match_id(first));
+    }
+    drop(log);
+    remove_folders(&folders);
+}
+
+/// SPECS.md section 13.3: should `matches/kept/` have gained a file of the
+/// match's name since the match began, that file stays, and the match is
+/// kept under the next free name.
+#[test]
+fn section_13_3_keeping_writes_over_no_file() {
+    let folders = temp_folders("match-keep-taken");
+    let log = GameLog::start_in(folders.clone(), config("main")).unwrap();
+    let id = match_id(0x42);
+    log.event(match_started(id));
+    log.save_match_file(duel(id, ["Zob", "rikuriku"], 0));
+    log.flush();
+    let name = file_names(&folders.matches).remove(0);
+    write_file(&folders.kept, &name, b"the player's own");
+    let kept = log.keep_match_file(id).expect("a kept file");
+    assert_ne!(kept, name);
+    assert_eq!(
+        fs::read(folders.kept.join(&name)).unwrap(),
+        b"the player's own"
+    );
+    assert_eq!(read_match(&folders.kept, &kept).match_id, id);
+    // Later writes go to the kept file.
+    log.save_match_file(duel(id, ["Zob", "rikuriku"], 1));
+    log.flush();
+    assert_eq!(read_match(&folders.kept, &kept).winner_team, 1);
+    assert!(file_names(&folders.matches).is_empty());
+    assert_eq!(log.keep_match_file(match_id(0x43)), None, "never played");
     drop(log);
     remove_folders(&folders);
 }
@@ -392,7 +524,7 @@ fn a_match_started_again_under_the_same_id_begins_a_file_of_its_own() {
     let log = GameLog::start_in(folders.clone(), config("main")).unwrap();
     let id = match_id(0x7d);
     log.event(match_started(id));
-    log.save_match_file(id, b"the first run".to_vec());
+    log.save_match_file(duel(id, ["Zob", "rikuriku"], 0));
     log.keep_match_file(id);
     log.flush();
     let kept = file_names(&folders.kept);
@@ -400,19 +532,13 @@ fn a_match_started_again_under_the_same_id_begins_a_file_of_its_own() {
     assert!(file_names(&folders.matches).is_empty());
 
     log.event(match_started(id));
-    log.save_match_file(id, b"the second run".to_vec());
+    log.save_match_file(duel(id, ["Zob", "rikuriku"], 1));
     log.flush();
     assert_eq!(file_names(&folders.kept), kept, "the saved file stays");
-    assert_eq!(
-        fs::read(folders.kept.join(&kept[0])).unwrap(),
-        b"the first run"
-    );
+    assert_eq!(read_match(&folders.kept, &kept[0]).winner_team, 0);
     let recent = file_names(&folders.matches);
     assert_eq!(recent.len(), 1, "{recent:?}");
-    assert_eq!(
-        fs::read(folders.matches.join(&recent[0])).unwrap(),
-        b"the second run"
-    );
+    assert_eq!(read_match(&folders.matches, &recent[0]).winner_team, 1);
 
     // Keeping now keeps the second run's file.
     log.keep_match_file(id);
@@ -434,53 +560,53 @@ fn the_20_newest_match_files_are_kept_at_start_and_after_each_match() {
         write_file(&folders.matches, name, b"old");
     }
     write_file(&folders.matches, "readme.txt", b"not a match file");
+    // A name of the player's own: never deleted (A236), however old.
+    let own = encode_match_file(&MatchFile {
+        started: 1,
+        ..duel(match_id(9), ["Zob", "rikuriku"], 0)
+    });
+    write_file(&folders.matches, "my best match.mgm", &own);
     write_file(&folders.kept, "match-20190101-000000-aaaaaaaa.mgm", b"kept");
 
     let log = GameLog::start_in(folders.clone(), config("main")).unwrap();
     log.flush();
     let names = file_names(&folders.matches);
-    assert_eq!(names.len(), 21, "20 match files and the readme: {names:?}");
+    assert_eq!(names.len(), 22, "20 match files and two others: {names:?}");
     assert!(!names.contains(&old_names[0]));
     assert!(!names.contains(&old_names[1]));
     assert!(names.contains(&old_names[2]));
     assert!(names.contains(&"readme.txt".to_string()));
+    assert!(names.contains(&"my best match.mgm".to_string()));
 
     // One more match: the oldest left goes.
     let id = match_id(0x10);
     log.event(match_started(id));
-    log.save_match_file(id, b"new".to_vec());
+    log.save_match_file(duel(id, ["Zob", "rikuriku"], 0));
     log.flush();
     let names = file_names(&folders.matches);
-    assert_eq!(names.len(), 21, "{names:?}");
+    assert_eq!(names.len(), 22, "{names:?}");
     assert!(!names.contains(&old_names[2]));
     assert!(names.contains(&old_names[3]));
 
     // Keeping moves the file; a kept file is never deleted.
-    log.keep_match_file(id);
+    let kept_name = log.keep_match_file(id).expect("a kept file");
     log.flush();
     let kept_names = file_names(&folders.kept);
     assert_eq!(kept_names.len(), 2, "{kept_names:?}");
-    let kept_name = kept_names
-        .iter()
-        .find(|name| name.ends_with("-10010203.mgm"))
-        .unwrap()
-        .clone();
+    assert!(kept_names.contains(&kept_name));
     assert!(!file_names(&folders.matches).contains(&kept_name));
-    assert_eq!(fs::read(folders.kept.join(&kept_name)).unwrap(), b"new");
-    let events = read_events(&folders, "main");
-    let saved = events_named(&events, "match_file_saved");
-    assert_eq!(saved.len(), 2);
-    assert_eq!(saved[1]["file"], json!(kept_name));
+    assert_eq!(read_match(&folders.kept, &kept_name).match_id, id);
 
     for first in 0x20..0x35 {
         let id = match_id(first);
         log.event(match_started(id));
-        log.save_match_file(id, vec![first]);
+        log.save_match_file(duel(id, ["Zob", "rikuriku"], first));
     }
     log.flush();
     let names = file_names(&folders.matches);
-    assert_eq!(names.len(), 21, "{names:?}");
+    assert_eq!(names.len(), 22, "{names:?}");
     assert!(names.iter().all(|name| !name.starts_with("match-2020")));
+    assert!(names.contains(&"my best match.mgm".to_string()));
     assert_eq!(file_names(&folders.kept).len(), 2);
     drop(log);
 
@@ -565,7 +691,7 @@ fn no_event_line_holds_a_path() {
     let id = match_id(0x77);
     log.event(app_started());
     log.event(match_started(id));
-    log.save_match_file(id, b"bytes".to_vec());
+    log.save_match_file(duel(id, ["Zob", "rikuriku"], 0));
     log.keep_match_file(id);
     log.save_report(report());
     log.event(GameEvent {
@@ -586,6 +712,7 @@ fn no_event_line_holds_a_path() {
         assert!(!line.contains(&data_folder), "{line}");
         assert!(!line.contains(&temp_folder), "{line}");
         let value: Value = serde_json::from_str(line).unwrap();
+        assert!(!line.contains("rikuriku"), "{line}");
         if let Some(file) = value.get("file").and_then(Value::as_str) {
             assert!(!file.contains('/') && !file.contains('\\'), "{file}");
         }

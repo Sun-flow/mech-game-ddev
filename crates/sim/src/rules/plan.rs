@@ -474,9 +474,7 @@ fn check_plan(state: &MatchState, slot: Slot, plan: &RoundPlan) -> Result<Accept
     player.packs.extend(bought);
     player.packs.extend(dropped);
     player.techs.extend_from_slice(&techs);
-    if !techs.is_empty() {
-        prices::use_up_field_research(&mut player);
-    }
+    prices::use_up_field_research(&mut player, techs.len());
     drops::count_bulk_order(&mut player, &plan.packs);
     player.next_unit_counter = next_unit_counter;
     player.gold = gold_after;

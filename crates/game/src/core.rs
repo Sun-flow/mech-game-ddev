@@ -25,8 +25,8 @@ use settings::{Action, Bindings, DisplayMode, Settings};
 use sim::BattleEvent;
 use ui::debug::DebugViewChoices;
 use ui::frame::{
-    AppRequest, AppStatus, DebugTimings, FeedbackAnswers, Monitor, ReplaysMessage, UiInput,
-    UiOutput, WorldOverlay,
+    AppRequest, AppStatus, DebugTimings, FeedbackAnswers, Monitor, ReplayPlace, ReplaysMessage,
+    UiInput, UiOutput, WorldOverlay,
 };
 
 use crate::clock::{FrameTimes, TickTimes, micros_since};
@@ -1040,7 +1040,7 @@ impl Core {
                 self.replays.message = None;
                 self.read_replays(None);
             }
-            AppRequest::WatchReplay { name, saved } => self.watch_listed(&name, saved),
+            AppRequest::WatchReplay { name, place } => self.watch_listed(&name, &place),
             AppRequest::SaveReplay { name } => {
                 self.replays.message = None;
                 self.read_replays(Some(name));
@@ -1078,12 +1078,12 @@ impl Core {
     /// screen. A file that was moved or changed since the list was read
     /// gives "That match file could not be read." and the list is read
     /// again.
-    fn watch_listed(&mut self, name: &str, saved: bool) {
+    fn watch_listed(&mut self, name: &str, place: &ReplayPlace) {
         self.replays.message = None;
         let path = self
             .log
             .folders()
-            .and_then(|folders| replays::path_of(&folders, name, saved));
+            .and_then(|folders| replays::path_of(&folders, name, place));
         let file = path
             .as_deref()
             .and_then(|path| crate::tools::load(path, &self.game_version));

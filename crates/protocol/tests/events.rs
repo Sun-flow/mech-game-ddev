@@ -252,12 +252,7 @@ fn every_event() -> Vec<(EventKind, &'static str)> {
             },
             "match_ended",
         ),
-        (
-            EventKind::MatchFileSaved {
-                file: "match-20261210-120000-00000000.mgm".to_string(),
-            },
-            "match_file_saved",
-        ),
+        (EventKind::MatchFileSaved { kept: true }, "match_file_saved"),
         (
             EventKind::UnitDied {
                 unit: UnitId(0x0100_0001),
