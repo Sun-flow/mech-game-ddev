@@ -31,10 +31,12 @@ fn stdout_of(args: &[&str]) -> String {
 /// Section 16.9: "`mech-harness scenario --list` names the new scenarios
 /// after those of the first milestone, in this order: `ffa4-1`,
 /// `ffa4-3000`, `rr8-4000`, `rr8-1`". `sim` lists those of one battle that
-/// are golden, `ffa4-1` last.
+/// are golden, `ffa4-1` and, since section 13.8 adds them, those of the
+/// techs of section 21, `tech-regeneration` last.
 fn listed_names() -> Vec<&'static str> {
     let mut names = scenario::names();
-    assert_eq!(names.last(), Some(&"ffa4-1"));
+    assert!(names.contains(&"ffa4-1"));
+    assert_eq!(names.last(), Some(&"tech-regeneration"));
     names.extend(["ffa4-3000", "rr8-4000", "rr8-1"]);
     // Section 13.8: the third milestone's scenario comes last.
     names.push("third-1");
