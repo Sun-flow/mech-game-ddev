@@ -3,7 +3,8 @@
 // database (D1, binding DB) and the host's rate limiting binding (LIMITER).
 //
 // It takes one request, `POST /v1/feedback` with a feedback file of format 2
-// as the body (R18.15), stores the body as one object and adds one index row.
+// as the body (R18.15), packed with gzip as the game sends it or plain, stores
+// the body as one object and adds one index row.
 // Nothing can be read through it: every other method and path is answered
 // 404, and files are fetched by the owner's account only (`fetch.py`).
 //
@@ -13,8 +14,17 @@
 // The connecting address is read once, as the key of the host's rate limiter,
 // and goes nowhere else.
 
-// R18.15: the upload limit is 8 MiB.
+// R18.15: the upload limit is 8 MiB, of the body as sent.
 const MAX_BODY = 8 * 1024 * 1024;
+
+// A packed file can unpack to a hundred megabytes, which takes more processor
+// time than the host gives a request. So only its head is unpacked, at most
+// HEAD_LIMIT bytes: the fields before `files` (section 13.10's order), whose
+// texts have limits, fit in it. The packed bytes go in a slice at a time,
+// because the host unpacks a whole slice at once, up to a thousand times its
+// size.
+const HEAD_LIMIT = 64 * 1024;
+const PACKED_SLICE = 1024;
 
 // The game version: MAJOR.MINOR.PATCH, with an optional suffix after a
 // hyphen, at most 32 characters.
@@ -65,6 +75,86 @@ async function readBody(request, limit) {
   for (const chunk of chunks) {
     bytes.set(chunk, at);
     at += chunk.byteLength;
+  }
+  return bytes;
+}
+
+// A gzip stream starts with these two bytes, and no JSON text does.
+function isPacked(bytes) {
+  return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+}
+
+// The start of what `packed` unpacks to: all of it, or its first HEAD_LIMIT
+// bytes. Null when it does not unpack that far.
+async function unpackHead(packed) {
+  const stream = new DecompressionStream("gzip");
+  const writer = stream.writable.getWriter();
+  const reader = stream.readable.getReader();
+  const head = new Uint8Array(HEAD_LIMIT);
+  let size = 0;
+
+  const reading = (async () => {
+    while (size < HEAD_LIMIT) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      const part = value.subarray(0, HEAD_LIMIT - size);
+      head.set(part, size);
+      size += part.length;
+    }
+  })();
+  // A stream piped in would be unpacked to its end, whatever is read of it,
+  // so each slice is written only while the head still wants more. The host
+  // may take some slices ahead of the reading; they are small for that.
+  const writing = (async () => {
+    for (let at = 0; at < packed.length && size < HEAD_LIMIT; at += PACKED_SLICE) {
+      await writer.write(packed.subarray(at, at + PACKED_SLICE));
+    }
+    if (size < HEAD_LIMIT) {
+      await writer.close();
+    }
+  })();
+  // Once the head is full, what the writing still waits for is not wanted.
+  writing.catch(() => {});
+
+  try {
+    await reading;
+  } catch {
+    return null;
+  }
+  reader.cancel().catch(() => {});
+  return head.subarray(0, size);
+}
+
+// The bytes of a JSON object up to its own key `files`, closed there, so that
+// they parse without the files' contents. The bytes as they are when the
+// object has no such key.
+function withoutFiles(bytes) {
+  const QUOTE = 0x22;
+  const BACKSLASH = 0x5c;
+  const key = new TextEncoder().encode('"files":');
+  let depth = 0;
+  for (let i = 0; i < bytes.length; i += 1) {
+    const byte = bytes[i];
+    if (byte === QUOTE) {
+      if (depth === 1 && key.every((want, n) => bytes[i + n] === want)) {
+        const closed = new Uint8Array(i + key.length + 2);
+        closed.set(bytes.subarray(0, i + key.length));
+        closed.set([0x30, 0x7d], i + key.length); // 0}
+        return closed;
+      }
+      // To the end of this text.
+      for (i += 1; i < bytes.length && bytes[i] !== QUOTE; i += 1) {
+        if (bytes[i] === BACKSLASH) {
+          i += 1;
+        }
+      }
+    } else if (byte === 0x7b || byte === 0x5b) {
+      depth += 1;
+    } else if (byte === 0x7d || byte === 0x5d) {
+      depth -= 1;
+    }
   }
   return bytes;
 }
@@ -135,7 +225,9 @@ async function feedback(request, env) {
     return answer(413);
   }
 
-  const file = parseObject(bytes);
+  const packed = isPacked(bytes);
+  const head = packed ? await unpackHead(bytes) : bytes;
+  const file = head === null ? null : parseObject(packed ? withoutFiles(head) : head);
   if (file === null || file.format !== 2 || !isVersion(file.game_version)) {
     return answer(400);
   }
@@ -148,9 +240,10 @@ async function feedback(request, env) {
     received.slice(0, 4) + "/" + received.slice(5, 7) + "/" + received.slice(8, 10) +
     "/" + id + ".json";
 
-  // The body exactly as received.
+  // The body exactly as received: `fetch.py` unpacks a packed one, which it
+  // knows by its first two bytes, as here.
   await env.BUCKET.put(objectKey, bytes, {
-    httpMetadata: { contentType: "application/json" },
+    httpMetadata: { contentType: packed ? "application/gzip" : "application/json" },
   });
 
   // If this insert fails the answer is 500 and the object stays in the

@@ -253,6 +253,21 @@ fn r20_3_the_pool_of_round_2_with_no_packs_placed_holds_no_template() {
 }
 
 #[test]
+fn r20_3_consolation_fund_is_in_no_pool_of_a_free_for_all() {
+    // "Consolation Fund is left out in a free-for-all, where it gives
+    // nothing"; a duel and a round robin offer it from round 3.
+    for layout in [LayoutId::Duel, LayoutId::Ffa4, LayoutId::Rr8] {
+        let mut state = new_match(layout, WallLayoutId::NONE);
+        state.round = 3;
+        assert_eq!(
+            pool(&state).contains(&Card::ConsolationFund),
+            layout != LayoutId::Ffa4,
+            "{layout:?}"
+        );
+    }
+}
+
+#[test]
 fn ac121_a_card_that_names_a_banned_kind_is_in_no_pool() {
     let mut state = duel_with_packs(9, 0);
     state.banned = vec![UnitKind::Chaff, UnitKind::Sniper, UnitKind::Echo];

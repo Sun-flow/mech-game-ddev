@@ -46,10 +46,10 @@ const YEAR_10000_MS: u64 = 253_402_300_800_000;
 // The name.
 // ---------------------------------------------------------------------------
 
-/// The first name of a match's file, `PLAYERS_MODE_DATE.mgm`, or the next
-/// one after it, with the start time and then a number, that `taken` does
-/// not say is taken. The date and the time are those of `zone`. `None` when
-/// every name tried is taken or the start is no time.
+/// The first name of a match's file, `PLAYERS_MODE_DATE_vVERSION.mgm`, or the
+/// next one after it, with the start time and then a number after the date,
+/// that `taken` does not say is taken. The date and the time are those of
+/// `zone`. `None` when every name tried is taken or the start is no time.
 pub(crate) fn free_name<Z: TimeZone>(
     file: &MatchFile,
     start_ms: u64,
@@ -67,7 +67,7 @@ pub(crate) fn free_name<Z: TimeZone>(
     let timed = format!("{stem}_{}", start.format("%H%M"));
     std::iter::once(stem)
         .chain((1..=MOST_NAMES).map(|number| names::numbered(&timed, number)))
-        .map(|stem| format!("{stem}.mgm"))
+        .map(|stem| format!("{stem}_v{}.mgm", file.game_version))
         .find(|name| !taken(name))
 }
 
@@ -131,11 +131,15 @@ pub(crate) fn is_name_of_the_game(name: &str) -> bool {
     names::MatchFileName::parse(name).is_some() || is_readable_name(name)
 }
 
-/// Whether a name is `PLAYERS_MODE_DATE.mgm`, perhaps with `_HHMM` or
-/// `_HHMM-N` after the date.
+/// Whether a name is `PLAYERS_MODE_DATE_vVERSION.mgm`, perhaps with `_HHMM`
+/// or `_HHMM-N` after the date.
 fn is_readable_name(name: &str) -> bool {
     let parts = || {
-        let (rest, last) = name.strip_suffix(".mgm")?.rsplit_once('_')?;
+        let (rest, version) = name.strip_suffix(".mgm")?.rsplit_once("_v")?;
+        if !is_version(version) {
+            return None;
+        }
+        let (rest, last) = rest.rsplit_once('_')?;
         if is_date(last) {
             return Some(rest);
         }
@@ -145,6 +149,12 @@ fn is_readable_name(name: &str) -> bool {
     parts()
         .and_then(|rest| rest.rsplit_once('_'))
         .is_some_and(|(players, mode)| !players.is_empty() && MODES.contains(&mode))
+}
+
+/// Whether a text is a version of the game: three numbers with full stops
+/// between them.
+fn is_version(text: &str) -> bool {
+    text.split('.').count() == 3 && text.split('.').all(names::is_digits)
 }
 
 /// Whether a text is a date as `YYYY-MM-DD`.
@@ -195,6 +205,29 @@ pub fn match_file_names(folder: &Path) -> Vec<String> {
     let mut found = files::entry_names(folder);
     found.retain(|name| is_match_file_name(name));
     found
+}
+
+/// Section 10.16, "The player's folders": the names of the folders in
+/// `matches/kept/`, letter case aside in alphabetical order. A link to a
+/// folder is none of them.
+pub fn folder_names(kept: &Path) -> Vec<String> {
+    let mut found: Vec<String> = fs::read_dir(kept)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    found.sort_by_cached_key(|name| (name.to_lowercase(), name.clone()));
+    found
+}
+
+/// Every folder saved match files are in: `matches/kept/` and the player's
+/// folders in it.
+pub(crate) fn saved_folders(kept: &Path) -> Vec<PathBuf> {
+    std::iter::once(kept.to_path_buf())
+        .chain(folder_names(kept).iter().map(|name| kept.join(name)))
+        .collect()
 }
 
 /// Section 13.3, "When a match started", in milliseconds since 1970: the
@@ -354,13 +387,13 @@ mod tests {
     fn section_13_3_the_players_and_the_mode_of_each_layout() {
         assert_eq!(
             first_name(&people(0, &["rikuriku", "Zob"])),
-            "rikuriku-Zob_duel_2026-12-21.mgm"
+            "rikuriku-Zob_duel_2026-12-21_v0.7.0.mgm"
         );
         let ai = SeatKind::Ai;
         let person = SeatKind::Person;
         assert_eq!(
             first_name(&file(0, &[(person, "Zob"), (ai, "Halcyon")])),
-            "Zob_duel-vs-ai_2026-12-21.mgm"
+            "Zob_duel-vs-ai_2026-12-21_v0.7.0.mgm"
         );
         assert_eq!(
             first_name(&file(
@@ -372,20 +405,23 @@ mod tests {
                     (person, "Bo B")
                 ]
             )),
-            "Zob-Bo B_free-for-all_2026-12-21.mgm"
+            "Zob-Bo B_free-for-all_2026-12-21_v0.7.0.mgm"
         );
         assert_eq!(
             first_name(&people(3, &["a", "b", "c", "d", "e", "f", "g", "h"])),
-            "a-b-c-d-e-f-g-h_round-robin_2026-12-21.mgm"
+            "a-b-c-d-e-f-g-h_round-robin_2026-12-21_v0.7.0.mgm"
         );
         assert_eq!(
             first_name(&file(2, &[(ai, "Wren")])),
-            "AI_free-for-all_2026-12-21.mgm"
+            "AI_free-for-all_2026-12-21_v0.7.0.mgm"
         );
         // Slot order, whatever the file's.
         let mut turned = people(0, &["rikuriku", "Zob"]);
         turned.seats.reverse();
-        assert_eq!(first_name(&turned), "rikuriku-Zob_duel_2026-12-21.mgm");
+        assert_eq!(
+            first_name(&turned),
+            "rikuriku-Zob_duel_2026-12-21_v0.7.0.mgm"
+        );
     }
 
     #[test]
@@ -400,7 +436,7 @@ mod tests {
         ] {
             assert_eq!(
                 first_name(&people(0, &[name, "Zob"])),
-                format!("{part}-Zob_duel_2026-12-21.mgm")
+                format!("{part}-Zob_duel_2026-12-21_v0.7.0.mgm")
             );
         }
     }
@@ -411,18 +447,18 @@ mod tests {
         // Four of the longest names: 4 x 24 and 3 hyphens are 99 bytes.
         assert_eq!(
             first_name(&people(2, &[long; 4])),
-            format!("{long}-{long}-{long}-{long}_free-for-all_2026-12-21.mgm")
+            format!("{long}-{long}-{long}-{long}_free-for-all_2026-12-21_v0.7.0.mgm")
         );
         // Of eight, three and "+5" fit: 76 bytes; four and "+4" are 101.
         assert_eq!(
             first_name(&people(3, &[long; 8])),
-            format!("{long}-{long}-{long}+5_round-robin_2026-12-21.mgm")
+            format!("{long}-{long}-{long}+5_round-robin_2026-12-21_v0.7.0.mgm")
         );
         // 24 characters of 4 bytes each: one name and "+7" are 98.
         let wide = "𝄞".repeat(24);
         assert_eq!(
             first_name(&people(3, &[wide.as_str(); 8])),
-            format!("{wide}+7_round-robin_2026-12-21.mgm")
+            format!("{wide}+7_round-robin_2026-12-21_v0.7.0.mgm")
         );
     }
 
@@ -434,15 +470,15 @@ mod tests {
             free_name(&file, START, &hours(zone), |name| taken.contains(&name)).unwrap()
         };
         // 04:36 UTC is 20:36 of the day before, eight hours west.
-        assert_eq!(name(-8, &[]), format!("{base}0.mgm"));
+        assert_eq!(name(-8, &[]), format!("{base}0_v0.7.0.mgm"));
         let first = name(0, &[]);
-        assert_eq!(first, format!("{base}1.mgm"));
+        assert_eq!(first, format!("{base}1_v0.7.0.mgm"));
         let second = name(0, &[&first]);
-        assert_eq!(second, format!("{base}1_0436.mgm"));
+        assert_eq!(second, format!("{base}1_0436_v0.7.0.mgm"));
         let third = name(0, &[&first, &second]);
-        assert_eq!(third, format!("{base}1_0436-2.mgm"));
+        assert_eq!(third, format!("{base}1_0436-2_v0.7.0.mgm"));
         let fourth = name(0, &[&first, &second, &third]);
-        assert_eq!(fourth, format!("{base}1_0436-3.mgm"));
+        assert_eq!(fourth, format!("{base}1_0436-3_v0.7.0.mgm"));
         for name in [first, second, third, fourth] {
             assert!(is_name_of_the_game(&name), "{name}");
         }
@@ -456,19 +492,25 @@ mod tests {
         assert!(is_name_of_the_game("match-20261210-123456-abcd0123.mgm"));
         for own in [
             "my best match.mgm",
-            "Zob_duel.mgm",
-            "Zob_duel_2026-12-21 the good one.mgm",
-            "Zob_duel_2026-12-21_final.mgm",
-            "Zob_duel_2026-12-21_2436.mgm",
-            "Zob_duel_2026-12-21_0436-1.mgm",
-            "Zob_duel_2026-12-21_0436-.mgm",
-            "Zob_duel_2026-12-32.mgm",
-            "Zob_duel_20261221.mgm",
-            "Zob_ranked_2026-12-21.mgm",
-            "_duel_2026-12-21.mgm",
-            "duel_2026-12-21.mgm",
-            "Zob_duel_2026-12-21.mgm.tmp",
-            "Zob_duel_2026-12-21.json",
+            "Zob_duel_v0.7.0.mgm",
+            "Zob_duel_2026-12-21_v0.7.0 the good one.mgm",
+            "Zob_duel_2026-12-21_final_v0.7.0.mgm",
+            "Zob_duel_2026-12-21_2436_v0.7.0.mgm",
+            "Zob_duel_2026-12-21_0436-1_v0.7.0.mgm",
+            "Zob_duel_2026-12-21_0436-_v0.7.0.mgm",
+            "Zob_duel_2026-12-32_v0.7.0.mgm",
+            "Zob_duel_20261221_v0.7.0.mgm",
+            "Zob_ranked_2026-12-21_v0.7.0.mgm",
+            "_duel_2026-12-21_v0.7.0.mgm",
+            "duel_2026-12-21_v0.7.0.mgm",
+            "Zob_duel_2026-12-21_v0.7.0.mgm.tmp",
+            "Zob_duel_2026-12-21_v0.7.0.json",
+            "Zob_duel_2026-12-21.mgm",
+            "Zob_duel_2026-12-21_0.7.0.mgm",
+            "Zob_duel_2026-12-21_v0.7.mgm",
+            "Zob_duel_2026-12-21_v0.7.0.1.mgm",
+            "Zob_duel_2026-12-21_v0..0.mgm",
+            "Zob_duel_2026-12-21_vfinal.mgm",
         ] {
             assert!(!is_name_of_the_game(own), "{own}");
         }

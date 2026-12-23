@@ -268,7 +268,7 @@ pub mod test_support {
         }
         fn keep_match_file(&self, match_id: MatchId) -> Option<String> {
             self.push(Entry::Kept(match_id));
-            Some("Kestrel_duel-vs-ai_2026-12-11.mgm".to_string())
+            Some("Kestrel_duel-vs-ai_2026-12-11_v0.7.0.mgm".to_string())
         }
         fn save_report(&self, report: MismatchReport) {
             self.push(Entry::Report(report));

@@ -68,11 +68,16 @@ A version changes only together with this table.
 | `win-msgbox` | 0.2.2 | The message box when the game cannot start; Windows only (section 13.1) | A132 (Q296) |
 | `reqwest` | 0.13.5 | The feedback upload (in `game` only; default features off, features `blocking` and `rustls-no-provider`) | A200 (P60.3) |
 | `rustls` | 0.23.48 | The crypto provider `game` gives the feedback upload's client (in `game` only; default features off, features `ring` and `std`) | A200 (P60.3) |
+| `flate2` | 1.1.11 | Packing a feedback file with gzip before its upload (in `game` only; default features off, feature `rust_backend`: no C library) | A248 |
+| `webbrowser` | 1.2.8 | Opening the issue page in the system's browser (in `game` only; feature `hardened`: web addresses only) | A244 (P60.2) |
 | `proptest` | 1.12.0 | Property tests (development only) | D15 |
 | `kira` | 0.12.6 | Sound [Later] | D16 |
 
 The three graphics and interface libraries are one set: egui 0.38 needs winit 0.30 and wgpu 30, so none of them is upgraded alone.
 The interfaces of `wgpu` and `iroh` change between releases: read the source of the pinned version before writing code against them.
+
+`webbrowser` was already in `Cargo.lock` and in the build through `egui-winit`, so naming it in `game` added no crate; it is MIT or Apache-2.0.
+`flate2` was there too, with this feature, through the interface library's clipboard images; it is MIT or Apache-2.0.
 
 **The feedback upload's two crates (R18.15; P60.3).** `Cargo.lock` already held `reqwest` 0.13.5 and `rustls` 0.23.48 through `iroh`, which uses them with the same TLS features, so naming them in `game` added no crate to the lock file.
 The lock file gained three lines: `reqwest` and `rustls` among `game`'s dependencies, and `futures-channel` 0.3.34 (MIT or Apache-2.0), which it already held, among `reqwest`'s, for the `blocking` feature.
@@ -262,7 +267,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `camera` | The camera value and its maths (section 10.12), with no window | none | none |
 | `render` | The wgpu renderer, and the two tables that say how things look: the look table (section 12.9) and the team table (section 12.6). It creates the graphics device and surface for the window `game` hands it. It draws everything that lives in the world: ground, grid, centre and deploy-zone lines, walls, units with their patterns, health bars, barrier rings, projectiles, splash and death marks, hit flashes, pack outlines and the ground tint of this round's packs, the selection, range circles, the packs being dragged, and the debug views | `sim` (read-only types), `camera`, `settings` | `wgpu` |
 | `ui` | Every screen of section 10 in egui; the theme (section 12.12); the text table (all player-facing text, Q21). It draws everything that lives on the screen: panels, cards, the drag box, the unit card, damage numbers, and kind icons and team swatches, which it paints from `render`'s two tables | `sim`, `protocol`, `session`, `settings`, `camera`, `render` (the two tables only, read through `render`'s functions; `ui` keeps its own copies of the dragged-pack and debug-view types, so it names nothing else of `render`) | `egui` |
-| `game` | The binary `mech-game`: window, event loop, input layer, the frame loop, the clock, the random source, the clipboard, the first-run display name, the worker thread of section 5.3; the feedback upload's client and the service address (R18.15, R18.16); the keep-or-revert countdown of a display change and the key capture of the Controls page (section 10.9); the view of a replay and of the sandbox (sections 13.3 and 13.7) | every crate above | `winit`, `egui-winit`, `egui-wgpu`, `arboard`, `pollster`, `getrandom`, `reqwest`, `rustls`; on Windows only, `win-msgbox` |
+| `game` | The binary `mech-game`: window, event loop, input layer, the frame loop, the clock, the random source, the clipboard, the first-run display name, the worker thread of section 5.3; the feedback upload's client and the service address (R18.15, R18.16); the keep-or-revert countdown of a display change and the key capture of the Controls page (section 10.9); the view of a replay and of the sandbox (sections 13.3 and 13.7) | every crate above | `winit`, `egui-winit`, `egui-wgpu`, `arboard`, `pollster`, `getrandom`, `reqwest`, `rustls`, `flate2`, `webbrowser`; on Windows only, `win-msgbox` |
 | `harness` | The binary `mech-harness` (section 13.5) | `sim`, `protocol`, `ai`, `session`, `net`, `gamelog` | `serde_json` |
 | `bench` | The binary `mech-bench` (section 13.6) | `sim`, `protocol` | none |
 
@@ -310,8 +315,8 @@ Dropping the transport closes every connection with code 0, waiting at most 3 s 
 - `gamelog` writes files on a background thread.
 - `game` has one worker thread for the re-run that a mismatch report needs (section 13.4), which also reads the match files the Replays screen lists (section 10.16).
   It works on its own copy of the round's inputs and hands the finished report data to `gamelog`.
-  It also gathers a feedback file's contents (section 10.14) and makes the feedback upload (R18.15), one job at a time, so a job that arrives during an upload waits for it, at most the upload's 30 seconds.
-  Closing the game waits for the job that is running, so the process may stay up to the upload's 30 seconds after the window is gone, and a start in that time runs as a second instance, under the next instance name (section 13.2).
+  It also gathers a feedback file's contents (section 10.14) and packs and makes the feedback upload (R18.15), one job at a time, so a job that arrives during an upload waits for it, at most the packing and the upload's 30 seconds.
+  Closing the game waits for the job that is running, so the process may stay up to the packing and the upload's 30 seconds after the window is gone, and a start in that time runs as a second instance, under the next instance name (section 13.2).
   `reqwest`'s blocking client runs a thread of its own for as long as the client lives.
 - `game` starts hosting on a short-lived thread, which makes the network transport, waits for its sockets and hands the transport and its answer back to the main thread; the answer reaches `session` at the first update after it is in (section 5.2; Q298).
 - A battle state is only ever touched by one thread, and no battle is computed in parallel.
@@ -1561,6 +1566,7 @@ Geometry follows section 6.2 exactly.
   - a variant is in the pool whatever the armies hold (A208; treemom: "certain variant cards could be offered for unowned units, opening up new play strategies"; all fifteen, Q440);
   - a card that needs a kind of one tier (Heavy Drop tier 3; Surplus Stock and Bulk Order tier 1; the drops that ask for a tier 2 kind, and Wild Drop) is left out when every kind of that tier is banned;
   - a template card (R20.5) is left out when no kind is open to it;
+  - Consolation Fund is left out in a free-for-all, where it gives nothing (R20.11; A243);
   - a card is left out when some player who is not out could not take it, gold aside: above all a card that is not repeatable, once any player holds it, is offered to nobody again (A210; treemom: "in order for a card to show, all players need to meet the requirements for its choosing").
 - **R20.4 The draw (A203).** treemom: "default to truly random offers (of valid tiered cards for the round)".
   The offer of round n is drawn with a xoshiro256++ generator (R6.23, R6.24) seeded with the first 8 bytes, read as a little-endian `u64`, of BLAKE3(`mgd/cards/1`, the 16-byte match ID, n as `u32` little-endian, the round seed of round n - 1 as `u64` little-endian: that of its last attempt, R7.9).
@@ -1674,7 +1680,8 @@ Geometry follows section 6.2 exactly.
   This rule and R20.24 hold with the setting off as well, where `paid` is always the costs of sections 12.2 and R17.10.
 - **R20.16 Prices.** A price is worked out in this order, each step on the result of the one before:
   - **A pack:** the cost of section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100 with Mass-Produced for its kind; then x 3/2 with Elite for its kind, so an Elite pack of tier 2 costs 300, and 150 when it is Mass-Produced as well.
-  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 for each unused Field Research, each of which is used up by the purchase (its `used` becomes yes), the plan's techs taking them in the order bought; never below 100.
+  - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 with an unused Field Research, which that purchase uses up (its `used` becomes yes): each tech of the plan, in the order bought, takes one unused card, the one taken first, and a tech that finds none pays the whole price (A243); never below 100.
+    So two unused cards lower the plan's first two techs by 100 each, and with one tech bought the second card waits for a later round.
   - **A level (R17.10):** the pack's cost of section 12.2, halved with Field Academy.
   Each step is rounded down to whole gold: a tier 1 Elite pack with Surplus Stock costs 112.
   The price a pack or a level was bought at is what its `paid` gains (R20.9).
@@ -1684,7 +1691,7 @@ Geometry follows section 6.2 exactly.
   The cards that give drops, in the round they are taken: Swarm Drop a Chaff pack, Skirmish Drop a Skirmishers pack, Wild Drop a pack of the player's kind (R20.15), Recon Drop a Scouts pack at level 2, Marksman Drop a Sniper pack at level 2, Line Drop one pack of the kind chosen and Twin Drop two, Veteran Drop one at level 2 and Elite Drop one at level 3, Heavy Drop one; and Bulk Order its free copies (R20.17).
   A card that asks for a kind takes one of the tier it names (section 12.17) that is not banned; Twin Drop gives two entries of the one kind.
   Heavy Drop's tech is one tech of section 12.3 for the chosen kind, added to the player's techs at its first level without payment; it counts as owned for later costs (R8.22 step 4).
-  Heavy Drop's tech is one the player does not own; a kind whose every tech they own cannot be chosen.
+  Heavy Drop's tech is one the player does not own, whose price for the player (R20.16, an unused Field Research not counted and not used up) is 400 or less, as Prototype's is (R20.18; A243); a kind without such a tech cannot be chosen.
   Taking a drop card places each of its packs at once, at the spot R8.25 gives a bought pack, and the player moves them from there; with no room for all of them the edit is refused, so a draft never holds a drop that is not placed.
 - **R20.15 Wild Drop (A206).** treemom: "random for each player seeded on their id or something, it's cool for variance to happen here".
   Its kind is picked for each player apart: one of the tier 2 kinds that are not banned, in the order of section 12.1, picked at random with a generator seeded as R20.4's with the player's slot as one more byte at the end.
@@ -1707,7 +1714,7 @@ Geometry follows section 6.2 exactly.
     - **The highest level (P66.1).** R17.10 has no highest level, so no pack is ever at it: any pack may be chosen, but for the tier Battlefield Promotion names.
     - **Banned kinds (P66.2).** Prototype and Cross-Training take no banned kind, as a drop card takes none.
     - **Cross-Training and the Seeder (P66.4).** High-Caliber cannot be chosen for the Seeder, whose attack has no damage of its own to raise, as Sharpened and Improved are not open to it (section 12.17).
-    - **What "could take" adds (R20.3).** Gold aside, a player can take Drill with a pack of an earlier round; Battlefield Promotion with one of tier 1 or 2; Heavy Drop with a tier 3 kind that is not banned and has a tech they do not own; Prototype and Cross-Training with a kind and a tech the card accepts; Mastery with a tech that has levels, owned below level 3.
+    - **What "could take" adds (R20.3).** Gold aside, a player can take Drill with a pack of an earlier round; Battlefield Promotion with one of tier 1 or 2; Heavy Drop with a tier 3 kind that is not banned and a tech the card accepts (R20.14); Prototype and Cross-Training with a kind and a tech the card accepts; Mastery with a tech that has levels, owned below level 3.
       War College and Veteran need no pack: with none they do nothing (Q448).
 - **R8.23 Where a pack's units stand.** A pack has `rows` and `columns` from section 12.2 and `spacing` = 2.5 x the kind's radius.
   If the pack is rotated, swap `rows` and `columns` first.
@@ -2895,7 +2902,7 @@ On the problem form every box starts ticked, except a diagnostics log that holds
 On the experience and balance forms the match file and the settings box start ticked, and every log and mismatch report unticked.
 Until the player changes a tick, the ticks are those the form shown starts with; from the first change on they stay as they are, whichever form is shown (P60.4).
 
-**Which files are offered.** The match is the one the form was opened in (from a match screen, its escape menu or its Game over) or the one being replayed; from the main menu it is the newest match file in `matches/` and `matches/kept/` whose start time (section 13.3) is less than 24 hours old, and otherwise none.
+**Which files are offered.** The match is the one the form was opened in (from a match screen, its escape menu or its Game over) or the one being replayed; from the main menu it is the newest match file in `matches/`, `matches/kept/` and the player's folders in it (section 10.16) whose start time (section 13.3) is less than 24 hours old, and otherwise none.
 A match's file is found by the match ID it holds, whatever its name.
 Offered are: that match file as it stands; the mismatch reports in `reports/` whose names carry the match's 8 digits; and this instance's event and diagnostics files for each UTC day from the match's start to today, or with no match for today and the day before.
 From the crash offer the instance and the first day are those of the run that did not close (section 13.1).
@@ -2909,7 +2916,7 @@ Files are listed in that order, logs by date.
 - Sent: the message line reads "Sent. Thank you. A copy is saved as FILE.", where FILE is the file name only, and the buttons are replaced by Done, with focus on it.
 - Not sent: the message line reads "Could not send it. It is saved as FILE."; the buttons are replaced by "Try again", "Send on GitHub", "Send it myself" and Done, with focus on "Try again".
   "Try again" uploads the same file again, through Sending.
-- Too large: a saved file larger than the upload limit (R18.15) is not uploaded.
+- Too large: a saved file that is over the upload limit once packed (R18.15) is not uploaded.
   The message line reads "Saved as FILE, but it is too large to send. Send it yourself, or untick a log and send again."
   The buttons are Send, "Send on GitHub", "Send it myself" and Done; the form's answers stay and can be changed, and Send saves a new file and sends that (P60.5).
 - Saving: "Save only" gathers and writes the file the same way and sends nothing; the message line reads "Saving..." and the three buttons are disabled.
@@ -3004,7 +3011,7 @@ Closing returns focus to the icon that opened the guide (R11.6).
 The recorded matches, to watch in the game (A133).
 Opened with Replays on the main menu.
 
-**Contents.** The heading "Replays"; under it the line "Matches you saved stay until you delete them; the 20 newest of the others are kept."; a list in two groups, "Saved" (the match files in `matches/kept/`) and then "Recent" (those in `matches/`), each newest first by start time (section 13.3), equal ones by file name, each group with the column headings Played, Mode, Players, Rounds and Result; a message line under the list, empty unless an action failed; the buttons Watch, Save, Open data folder and Back.
+**Contents.** The heading "Replays"; under it the line "Matches you saved stay until you delete them; the 20 newest of the others are kept."; a list in two groups, "Saved" (the match files in `matches/kept/`) and then "Recent" (those in `matches/`), each newest first by start time (section 13.3), equal ones by file name, each group with the column headings Played, Mode, Players, Rounds and Result, and in Saved the player's folders (below); a message line under the list, empty unless an action failed; the buttons Watch, Save, Open data folder and Back.
 A group with no files shows "No saved matches yet." or "No recent matches yet." in place of its rows.
 The files are read on `game`'s worker thread (section 5.3) when the screen opens and after Save; until they are read the list shows "Reading matches...".
 
@@ -3019,8 +3026,16 @@ Each row is one match file, whatever its name: a file the player renamed stays i
   A file that cannot be read at all is a disabled row with Played and the Result "Cannot be read".
   Disabled rows cannot be chosen.
 
+**The player's folders (A246).** A player may sort saved matches into folders made inside `matches/kept/`.
+Each folder there that holds a match file is a part of the group Saved, after the files that are in no folder: the folder's name in strong text, on one line, cut with an ellipsis where it does not fit, then its rows, ordered as in any group.
+The folders are in the order of their names, letter case aside.
+A folder inside such a folder is not looked into, nor is a link to a folder, nor a folder in `matches/` other than `kept/`; a folder whose name is not text is left out.
+A row's name for assistive technology ends with its folder's name.
+"No saved matches yet." shows only when no folder holds a match file either; when only folders do, they follow the column headings.
+Watch works on these rows as on any; Save is disabled, as for every Saved match.
+
 **States.**
-- Default: the newest row that can be chosen is chosen, Saved before Recent, and focus is on the list.
+- Default: the first row from the top that can be chosen is chosen, so Saved comes before Recent, and focus is on the list.
   With no row that can be chosen, Watch and Save are disabled and focus is on Back.
 - Back from a replay started here: the match watched is chosen and focus is on the list.
 - A Saved match chosen: Save is disabled.
@@ -3028,7 +3043,7 @@ Each row is one match file, whatever its name: a file the player renamed stays i
   A replay that stops on an unreadable part (section 13.3) returns here with the same line.
 - Save failed, or a file of that name is already in `matches/kept/`: the message line reads "That match could not be saved." and nothing is overwritten.
 - The message line is cleared when the screen is opened from the main menu, and by Watch and Save.
-  The list is read again when the screen is opened from the main menu, after a Watch that failed and after Save, not on the way back from a replay; the chosen match is kept by file name.
+  The list is read again when the screen is opened from the main menu, after a Watch that failed and after Save, not on the way back from a replay; the chosen match is kept by its folder and file name, or by its file name alone when it is no longer in that folder.
 
 **Controls.**
 
@@ -4019,7 +4034,7 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | 6 | `line_drop` | Line Drop | 100 | 3 | yes | kind | One tier 2 pack of your choice. |
 | 7 | `twin_drop` | Twin Drop | 200 | 5 | no | kind | Two packs of one tier 2 kind of your choice. |
 | 8 | `veteran_drop` | Veteran Drop | 200 | 5 | no | kind | One tier 2 pack of your choice at level 2. |
-| 9 | `heavy_drop` | Heavy Drop | 200 | 5 | no | kind, tech | One tier 3 pack of your choice, with one tech for its kind. |
+| 9 | `heavy_drop` | Heavy Drop | 200 | 5 | no | kind, tech | One tier 3 pack of your choice, with one free tech for its kind that would cost you 400 or less. |
 | 10 | `elite_drop` | Elite Drop | 300 | 7 | no | kind | One tier 2 pack of your choice at level 3. |
 
 **Kind upgrades** (templates)
@@ -4033,7 +4048,7 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | 15 | `rapid` | Rapid | 100 | 3 | no | every kind | Attacks per second +15%. |
 | 16 | `improved` | Improved | 100 | 3 | no | every kind but the Seeder | Maximum HP +20% and damage +10%. |
 | 17 | `plated` | Plated | 100 | 3 | no | kinds whose row of section 12.1 has armour | Armour +20. |
-| 18 | `elite` | Elite | 300 | 5 | no | every kind | Every pack of this kind you buy from now on starts at level 2 and costs half as much again. |
+| 18 | `elite` | Elite | 300 | 5 | no | every kind | Every pack of this kind you buy from now on starts at level 2 and costs 50% more. |
 | 19 | `veteran` | Veteran | three quarters of the pack's cost for each pack of the kind you own | 7 | no | every kind | Every pack of this kind you own gains a level. |
 
 **Economy**
@@ -4073,7 +4088,7 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | 40 | `drilled_crews` | Drilled Crews | 50 | 2 | no | none | Your packs gain experience 25% faster. |
 | 41 | `deployment_shields` | Deployment Shields | 100 | 3 | no | none | Each unit starts a battle with a shield of 10% of its maximum HP. |
 | 42 | `adrenaline` | Adrenaline | 100 | 3 | no | none | Attacks per second +25% for the first 5 seconds of a battle. |
-| 43 | `last_stand` | Last Stand | 100 | 3 | no | none | A unit below 30% of its HP takes 25% less damage. |
+| 43 | `last_stand` | Last Stand | 100 | 3 | no | none | A unit below 30% of its maximum HP takes 25% less damage. |
 | 44 | `hardened_army` | Hardened Army | 200 | 5 | no | none | Maximum HP +10%. |
 | 45 | `munitions` | Munitions | 200 | 5 | no | none | Damage +10%. |
 | 46 | `field_repairs` | Field Repairs | 200 | 5 | no | none | A unit that has not been hit for 3 seconds heals 2% of its maximum HP a second. |
@@ -4087,19 +4102,19 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | --- | --- | --- | --- | --- | --- | --- |
 | 50 | `corrosive_darts` | Corrosive Darts | Skirmisher | 200 | 5 | Each hit has a 20% chance to lower the target's armour by 2 for the battle. |
 | 51 | `tracer_rounds` | Tracer Rounds | Scout | 50 | 2 | Each hit marks the target for 3 seconds: it takes +15% damage. |
-| 52 | `scorch_flak` | Scorch Flak | Interceptor | 50 | 2 | Each hit on a unit sets it burning. |
+| 52 | `scorch_flak` | Scorch Flak | Interceptor | 50 | 2 | Each hit on a unit sets it burning: 20 damage a second for 3 seconds. |
 | 53 | `rending_blades` | Rending Blades | Berserker | 100 | 3 | Each hit lowers the target's armour by 5 for the battle. |
 | 54 | `toxic_swarm` | Toxic Swarm | Chaff | 100 | 3 | A Chaff that dies leaves a toxic pool for 10 seconds. It poisons every unit in it, yours too. |
-| 55 | `flame_lance` | Flame Lance | Dragoon | 100 | 3 | Each hit sets the target burning. |
+| 55 | `flame_lance` | Flame Lance | Dragoon | 100 | 3 | Each hit sets the target burning: 20 damage a second for 3 seconds. |
 | 56 | `concussive_blows` | Concussive Blows | Sentinel | 100 | 3 | Each blow slows its target and every unit its splash reaches. |
 | 57 | `frost_bolts` | Frost Bolts | Ranger | 100 | 3 | Every unit the shot hits is slowed and chilled. Three chills freeze it. |
 | 58 | `shock_hammer` | Shock Hammer | Bruiser | 100 | 3 | Every third attack freezes its target for half a second. |
 | 59 | `cryo_rounds` | Cryo Rounds | Striker | 100 | 3 | Each hit chills the target. Five chills freeze it. |
 | 60 | `hunters_mark` | Hunter's Mark | Sniper | 100 | 3 | The shot marks its target for 5 seconds: it takes +25% damage. |
-| 61 | `toxic_canisters` | Toxic Canisters | Seeder | 100 | 3 | Its ground poisons the units standing on it. |
+| 61 | `toxic_canisters` | Toxic Canisters | Seeder | 100 | 3 | Its ground poisons the units standing on it, yours too. |
 | 62 | `static_barrier` | Static Barrier | Shield | 200 | 5 | Enemy units inside its barrier are slowed. |
-| 63 | `incendiary_shells` | Incendiary Shells | Artillery | 200 | 5 | Each shell leaves burning ground for 2 seconds. |
-| 64 | `toxic_pulse` | Toxic Pulse | Echo | 200 | 5 | Its burst poisons every unit it reaches and leaves a toxic pool for 3 seconds. |
+| 63 | `incendiary_shells` | Incendiary Shells | Artillery | 200 | 5 | Each shell leaves burning ground for 2 seconds. It burns every unit on it, yours too. |
+| 64 | `toxic_pulse` | Toxic Pulse | Echo | 200 | 5 | Its burst poisons every unit it reaches and leaves a toxic pool for 3 seconds. The pool poisons your units too. |
 
 No variant is repeatable and none asks for a choice.
 
@@ -4311,7 +4326,7 @@ A replay, the bench scene and the sandbox write `app_started` and display events
 
 ### 13.3 The match file
 
-Every match is recorded as it is played, in a file of `matches/` whose name says who played, what and when (A236): `PLAYERS_MODE_DATE.mgm`, as `rikuriku-Zob_duel_2026-12-21.mgm`.
+Every match is recorded as it is played, in a file of `matches/` whose name says who played, what, when and in which version (A236, A245): `PLAYERS_MODE_DATE_vVERSION.mgm`, as `rikuriku-Zob_duel_2026-12-21_v0.7.0.mgm`.
 
 - **PLAYERS:** the display names of the people in the match, in slot order, joined by `-`.
   AI seats are left out.
@@ -4320,11 +4335,12 @@ Every match is recorded as it is played, in a file of `matches/` whose name says
   A match with no person in it has `AI` here.
 - **MODE:** `duel`, `duel-vs-ai` (a duel with an AI seat), `free-for-all` or `round-robin`, from the file's `layout`.
 - **DATE:** the day the match started, `YYYY-MM-DD`, in the computer's local time, as the Replays screen shows it.
-- **A name that is taken.** When `matches/` or `matches/kept/` already holds a file of that name, the local start time is added, `_HHMM`, as `rikuriku-Zob_duel_2026-12-21_0448.mgm`; when that is taken too, `-2`, `-3` and so on follow it.
+- **VERSION:** the version of the game that recorded the match, the file's `game_version`: a match is replayed only by that version (section 10.16).
+- **A name that is taken.** When `matches/`, `matches/kept/` or a player's folder in it (section 10.16) already holds a file of that name, the local start time is added after the date, `_HHMM`, as `rikuriku-Zob_duel_2026-12-21_0448_v0.7.0.mgm`; when that is taken too, `-2`, `-3` and so on follow the time.
   The name is chosen at the match's first write and stays the same for its later ones.
   "Save match file" moves the file under its name, and under the next free name by the same rule should `matches/kept/` have gained a file of that name since.
 
-**What is a match file.** A file in `matches/` or `matches/kept/` is taken for a match file when its name ends in `.mgm`, in either letter case; what match it holds is read from its contents, never from its name.
+**What is a match file.** A file in `matches/`, in `matches/kept/` or in a player's folder in it (section 10.16) is taken for a match file when its name ends in `.mgm`, in either letter case; what match it holds is read from its contents, never from its name.
 The Replays screen (section 10.16), the files a feedback form offers (section 13.10) and "Save match file" all go by this, so a player may give a file any name.
 Only of a file that cannot be read do the 8 digits in a name of the older form (below) still say which match it is of.
 The clean-up of `matches/` alone looks at the rest of the name: it deletes only files named as the game names them, in the form above or in the older form, which builds up to 0.6.1 gave, `match-YYYYMMDD-HHMMSS-XXXXXXXX.mgm` (UTC start time and the first 8 hexadecimal digits of the match ID, in either letter case), so a file the player gave a name of their own is never deleted.
@@ -4626,23 +4642,29 @@ Network addresses appear only in a diagnostics log that holds them and that the 
 
 **Uploading it (Q432, Q433; A200).**
 
-- **R18.15 The request.** One HTTPS `POST` to the service address plus `/v1/feedback`, with the feedback file's bytes as the body, `Content-Type: application/json`, and the header `X-Game-Version` holding the game version.
+- **R18.15 The request.** One HTTPS `POST` to the service address plus `/v1/feedback`, with the feedback file's bytes packed with gzip (RFC 1952) as the body, `Content-Type: application/gzip`, and the header `X-Game-Version` holding the game version.
+  The body is a packed file and not a packed way of sending one, so there is no `Content-Encoding`, and nothing on the way unpacks it (A248).
+  The saved file itself stays as it is, one JSON object, for GitHub and for sending by hand.
   It is made on the worker thread (section 5.3), once for each press of Send or "Try again", with a 30 second limit for the whole exchange, follows no redirect, and checks the server's certificate with the client's own verifier, against the system's roots (section 2.2).
   A response with status 201 is success; anything else, and any failure to connect, is "Not sent" (section 10.14), with one diagnostics line holding the status or the kind of failure, never the address of the player's machine.
   Each attempt ends with a `feedback_sent` event (section 13.2).
-  The upload limit is 8 MiB, the size of the file as saved; a larger file is not sent, and no event is written for it.
+  The upload limit is 8 MiB, the size of the packed body; a file that packs to more is not sent, and no event is written for it.
+  Logs and reports pack to between a third and a seventh of their size, so a saved file of about 25 MiB of them fits (A248).
   The client is given its address by its caller, so a test hands it a server on the test's own machine (AC114).
 - **R18.16 The address.** A constant of `game`, of the form `https://HOST`: `https://mech-game-uploads.botmech.workers.dev`, the service treemom made on 2026-12-22; it is public and may be committed.
   No setting changes it, so a changed settings file cannot send a player's file elsewhere.
   A build whose constant is empty offers no Send (section 10.14).
 - **R18.17 The service.** A Cloudflare Worker on an account treemom owns, with a bucket of object storage and an index database.
   Its program is in the repository under `server/`, with a README of the steps to deploy it; it is not part of the cargo workspace or the game's zip.
-  For `POST /v1/feedback` it refuses a body over 8 MiB (status 413) and one that is not a JSON object whose `format` is 2 and whose `game_version` is a version text (400); otherwise it stores the body as one object, `feedback/YYYY/MM/DD/ID.json`, ID being 16 random hexadecimal digits, adds one index row (the time received, ID, `game_version`, `form`, `kind`, `screen`, the six ratings, the size in bytes) and answers 201.
+  For `POST /v1/feedback` it takes the file packed, as R18.15 sends it, or plain; a body that starts with gzip's two bytes, 1F 8B, is a packed one.
+  It refuses a body over 8 MiB as sent (status 413) and one that is not a JSON object whose `format` is 2 and whose `game_version` is a version text (400); otherwise it stores the body as sent as one object, `feedback/YYYY/MM/DD/ID.json`, ID being 16 random hexadecimal digits, adds one index row (the time received, ID, `game_version`, `form`, `kind`, `screen`, the six ratings, the size of the body in bytes) and answers 201.
+  Of a packed file it unpacks and checks only the start, up to the key `files` and at most 64 KiB, because the host's free plan gives a request 10 ms of processor time (A248); what follows is checked when the file is fetched.
   Every other method and path is answered 404.
   It keeps no sender address, no header of the request and no log of them.
   One address may make 5 requests in 60 seconds; a request over that is answered 429 and stored nowhere, and the game shows it as "Not sent" like any other failure.
   The limit is counted by the host's own rate limiting, bound to the Worker, which stores nothing of ours (P60.1).
-  Nothing can be read through the service: files are fetched by treemom's account only, with the script `server/fetch.py`, which lists the index rows after a date and writes each object to a folder, where `mech-harness feedback` reads it.
+  Nothing can be read through the service: files are fetched by treemom's account only, with the script `server/fetch.py`, which lists the index rows after a date and writes each object to a folder, unpacked, where `mech-harness feedback` reads it.
+  It refuses an object that does not unpack, or unpacks to more than 256 MiB.
   The Worker's name and the game's address change together, in one pull request: a test, `server/test_address.py`, fails when the address is not the Worker's.
   A merge to `main` that changes `server/` or the address deploys the service and checks that the address answers as it (P60.9).
 - **R18.18 One service for both uploads.** The path `/v1/match` is kept for uploading each match file at Game over, a later stage of the AI builder work that treemom approved in outline on 2026-12-21 and that is specified when it is opened: it is sent without a press, so it needs a consent setting that feedback does not.
@@ -4654,10 +4676,12 @@ What leaves the machine with an upload is R18.19, in section 7.11.
 **Sending it by hand (Q226, B0.5).** "Send it myself" starts the system's file manager as "Open data folder" does (section 13.1): on Windows `explorer` with the two arguments `/select,` and the file's path joined as one (`/select,PATH`), so the file is shown selected; on Linux `xdg-open` with the `feedback` folder.
 "Send on GitHub" opens the address `https://github.com/Sun-flow/mech-game-ddev/issues/new?title=TITLE&body=BODY` in the system's browser, the two values percent-encoded as UTF-8 (every byte but the unreserved characters of RFC 3986).
 
-- **R18.25 Opening the issue page (Q432).** On Windows the address is handed to the shell's `open` action, never to `explorer`, which opens a folder window for an address that holds a query: `game` starts the program `rundll32` with the two arguments `url.dll,FileProtocolHandler` and the address (P60.2).
-  That needs no `unsafe` (section 2.4) and no crate.
-  On Linux it starts `xdg-open` with the address.
-  The address is at most 2,000 characters, which the shell's action takes.
+- **R18.25 Opening the issue page (Q432, P60.2; A244).** The address is handed to the crate `webbrowser`, never to `explorer`, which opens a folder window for an address that holds a query.
+  On Windows the crate starts the program Windows names as the default browser, with the address as its argument.
+  On Linux it tries the browsers of the variable `BROWSER`, then the desktop's own setting, then the opener of the desktop in use, then `x-www-browser`, and takes the first that starts; when none does, `game` starts `xdg-open` with the address, which the crate does not try.
+  Its feature `hardened` makes it refuse any address that is not `http` or `https`.
+  It is called on a thread of its own, because a text browser named in `BROWSER` holds its caller until it is closed: an answer that has not come after 2 seconds counts as started.
+  The address is at most 2,000 characters.
   That it opens the browser on a real Windows machine is a playtest check (AC118), as the screen's other looks are (AC69 to AC71).
 
 The repository's address is a constant of `game`.
@@ -4754,7 +4778,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC83 | Playtest | Automated: a lobby's match settings of section 4.4 reach every client in `Lobby` and `Start` and the match file; with each non-starting value the match uses it (the build timer and No limit, the ban timer following it, the last player timer, starting life points including a custom value, points to win, bans per player, gold, packs and the longest battle), a replay of its match file gives the same digests, and at the starting values the golden digests are unchanged. | UI15 |
 | AC84 | Playtest | In the lobby the host changes each setting of section 4.4, the others see it disabled, "More settings" opens and closes, and a match started with changed settings is remembered: the next lobby of that mode, online or against the AI, opens with them. | UI15 |
 | AC82 | Playtest | From the main menu, Replays lists the saved and the recent match files, a renamed one too, with the players' names; Watch plays the chosen one in the game and returns to the list; Save moves a recent one to Saved; a file from another version is listed, disabled. | UI14 |
-| AC148 | Playtest | Automated: a match's file is named by the people who played, the mode and the local date; a second match of the same people, mode and day gets its start time too, and neither file is written over; characters a file name cannot hold are left out, and eight long names stay within 100 bytes; a renamed file is listed, watched, saved and offered with feedback; the clean-up deletes no file with a name of the player's own; no log line and no feedback file holds a match file's name. | UI14, HR7 |
+| AC148 | Playtest | Automated: a match's file is named by the people who played, the mode, the local date and the game's version; a second match of the same people, mode, day and version gets its start time too, and neither file is written over; characters a file name cannot hold are left out, and eight long names stay within 100 bytes; a renamed file is listed, watched, saved and offered with feedback; so is a file in a folder the player made in `matches/kept/`, under the folder's name (A246); the clean-up deletes no file with a name of the player's own; no log line and no feedback file holds a match file's name. | UI14, HR7 |
 
 ## 15. Milestones and out of scope
 
@@ -6089,7 +6113,7 @@ treemom: "submitting feedback files seems to have issues with the "through GitHu
 Decision A200, from her answers to Q432 to Q435.
 
 **Moved by package 60.** This section's rules now live in the sections they belong to, under their own numbers: the three forms, their controls, Send, "Save only" and the states in section 10.14, with the crash offer's form in section 10.2; the feedback file of format 2, R18.15 (the request), R18.16 (the address), R18.17 (the service), R18.18 (`/v1/match`), R18.25 (opening the issue page), the issue's body and `mech-harness feedback`'s output in section 13.10; R18.19 (what leaves the machine) in section 7.11, with R7.17 and section 2.4's bullet on network traffic; the HTTPS client's rows in section 2.2, with `game`'s row in section 5.1 and the worker thread in section 5.3; the `feedback_sent` event in section 13.2; and section 15.2's list; where this section and those differ, they hold.
-They differ in what package 60 settled while building it, each a question for treemom: the service's limit is 5 requests in 60 seconds, not 30 an hour (P60.1); on Windows the issue page is opened through `rundll32`, with no `windows-sys` row in section 2.2 (P60.2); the client is `reqwest` with the features of section 2.2 and `rustls` beside it for the crypto provider (P60.3); and the readings P60.4 to P60.7.
+They differ in what package 60 settled while building it, each a question treemom answered on 2026-12-23: the service's limit is 5 requests in 60 seconds, not 30 an hour (P60.1); the issue page is opened through the crate `webbrowser`, with no `windows-sys` row in section 2.2 (P60.2, A244); the client is `reqwest` with the features of section 2.2 and `rustls` beside it for the crypto provider (P60.3); the file is packed with gzip before it is sent, and the 8 MiB count the packed body (A248); and the readings P60.4 to P60.7.
 AC114, AC115 and AC118 stay in section 18.12, and AC69 and AC71 of section 14 are reworded for the three forms.
 
 **The defect, and its repair (Q432).** "Send on GitHub" starts `explorer` with the address as its argument on Windows (section 13.10).
@@ -6268,8 +6292,8 @@ AC100 to AC105 belong to the AI's levels (section 19).
 | AC111 | Playtest | Resting the pointer on each stat of the info box shows its name and text, armour's with its example; the Units guide lists all twelve texts. | UI23 |
 | AC112 | Fourth | With a build timer running, the top bar's warning and, with Timer alert on, the alert show from 0:15 to 0:00 and not before; the alert stands in the upper middle until the timer shows 0:12 and in the upper right corner from half a second later, at once with reduced motion; the alert is not shown after Lock in, not with the setting off, and a click at its place reaches the field. | UI24 |
 | AC113 | Fourth | For a scripted match, the Spending chart's bars equal the plans' costs summed by hand for units, techs and levels, a sold tech counting nowhere; the Round result shows each player's spending of the round; with "Soaked" and "Kills" chosen the charts rank and scale by those statistics. | UI25 |
-| AC114 | Fourth | The experience form saves a file of format 2 with `form` `experience`, `kind` `EXP` and the four texts, and the balance form one with `form` `balance`, `kind` `BAL` and the kinds ticked; Send posts exactly the saved file's bytes to `/v1/feedback` of a local test server and shows "Sent" on 201 and "Could not send it" on 500 and on no answer, the file being saved in each case; a saved file over 8 MiB is not posted; with no press nothing is posted. | LG7 |
-| AC115 | Fourth | The service's program, run locally, stores a valid body and one index row and answers 201; it answers 413 over 8 MiB, 400 for a body that is not a format 2 object, and 404 for every other method and path; nothing it stores holds a header or an address of the request. | LG7 |
+| AC114 | Fourth | The experience form saves a file of format 2 with `form` `experience`, `kind` `EXP` and the four texts, and the balance form one with `form` `balance`, `kind` `BAL` and the kinds ticked; Send posts a body that unpacks to exactly the saved file's bytes to `/v1/feedback` of a local test server and shows "Sent" on 201 and "Could not send it" on 500 and on no answer, the file being saved in each case; a saved file over 8 MiB that packs to less is posted, and one that packs to more than 8 MiB is not; with no press nothing is posted. | LG7 |
+| AC115 | Fourth | The service's program, run locally, stores a valid body, packed or plain, as sent, and one index row and answers 201; it answers 413 for a body over 8 MiB, 400 for one that is not a format 2 object or whose start does not unpack, and 404 for every other method and path; nothing it stores holds a header or an address of the request. | LG7 |
 | AC116 | Playtest | A person who has never played finishes the tutorial's fourteen steps without help; each step's highlight is on the control its text names; the match that follows plays to Game over. | UI26 |
 | AC117 | Fourth | `mech-harness balance` passes the counter checks with the Echo as one unit, and its reports before and after the milestone's numbers, with the `techs` rows of Chaff Bay, are in package 55's pull request. | UN28, UN29 |
 | AC118 | Playtest | On a Windows machine, "Send on GitHub" opens the browser on a new issue filled in from the form, for a short text and for texts at their limits. | LG7 |
@@ -6782,7 +6806,7 @@ So a timer set to 60 in tick T is above 0 for the rest of tick T, for the whole 
 In step 4 the whole list of R20.22 and of this section runs for one unit before the next, in ID order, as R8.11 has it.
 
 **Moved by package 73.** The rules of R21.1 to R21.6, R21.9 and R21.10 now act from the sections they belong to: the rolls in section 6.4, the seven unit fields in section 6.5, the tick's steps in section 6.6, targets in R8.3, haste in R8.4, damage, the amount, the fall, the shares of HP and being struck in R8.12, the timers, the counters and Toxic Skin in R8.11, shots and areas in R8.8, the fall's kill effects in R8.10, the end of a battle in R8.15, grounds in R17.19, the numbers in section 12.4 and domain rule 11 in section 12.14; where this section and those differ, they hold.
-Of the cards' parts of R21.2, Last Stand and the shield are in R8.12 (package 67); the mark, armour loss and the acid's parts are not built: each takes its place there with its package.
+Of the cards' parts of R21.2, Last Stand and the shield are in R8.12 (package 67), and so are the mark and armour loss (package 68); the acid's parts are not built: they take their place there with their package.
 Package 73's own readings, for treemom to confirm, are in `context/open-questions/P73.md`.
 
 **Moved by package 75.** The looks and the unit card's lines of section 21.6 now live in sections 10.6 and 12.9, with the measures it left open, and the golden scenario of each tech in section 13.8; where this section and those differ, they hold.

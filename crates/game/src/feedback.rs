@@ -36,8 +36,7 @@ mod tests;
 /// 13.10).
 pub const REPOSITORY: &str = "https://github.com/Sun-flow/mech-game-ddev";
 
-/// The longest address of a new issue, in characters, which the shell's
-/// `open` action takes (R18.25).
+/// The longest address of a new issue, in characters (R18.25).
 pub const ADDRESS_LIMIT: usize = 2_000;
 
 /// The Feedback screen's part that only `game` holds (section 10.14): the
@@ -79,7 +78,7 @@ pub enum Save {
     Sent(Box<SavedFeedback>),
     /// Written; the upload failed.
     NotSent(Box<SavedFeedback>),
-    /// Written, but over the upload limit: not uploaded.
+    /// Written, but over the upload limit once packed: not uploaded.
     TooLarge(Box<SavedFeedback>),
     /// It could not be written.
     NotSaved,
@@ -186,11 +185,9 @@ impl Form {
     }
 }
 
-/// What the system is asked to open.
+/// What the system's file manager is asked to open.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Launch {
-    /// The browser, on this address.
-    Browser(String),
     /// The file manager, showing this feedback file selected (on Linux: its
     /// folder).
     ShowFile(PathBuf),
@@ -389,25 +386,11 @@ pub fn issue_address(file: &FeedbackFile, file_name: &str) -> String {
 }
 
 /// The program and its arguments that open `launch` (sections 13.1 and
-/// 13.10). On Windows an address goes to the shell's `open` action through
-/// `rundll32` with the two arguments `url.dll,FileProtocolHandler` and the
-/// address (R18.25, P60.2), never to `explorer`, which opens a folder
-/// window for an address that holds a query; `explorer` gets `/select,PATH`
-/// as one argument, or the folder. On Linux `xdg-open` gets the address,
-/// the file's folder, or the folder.
+/// 13.10): on Windows `explorer` with `/select,PATH` as one argument, or the
+/// folder; on Linux `xdg-open` with the file's folder, or the folder.
 pub fn launch_command(launch: &Launch, windows: bool) -> (&'static str, Vec<OsString>) {
     let program = if windows { "explorer" } else { "xdg-open" };
     let argument = match launch {
-        Launch::Browser(address) if windows => {
-            return (
-                "rundll32",
-                vec![
-                    OsString::from("url.dll,FileProtocolHandler"),
-                    OsString::from(address),
-                ],
-            );
-        }
-        Launch::Browser(address) => OsString::from(address),
         Launch::ShowFile(path) if windows => {
             let mut select = OsString::from("/select,");
             select.push(path.as_os_str());

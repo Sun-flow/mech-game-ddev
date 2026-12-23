@@ -333,6 +333,17 @@ fn r20_14_heavy_drops_tech_is_new_for_its_kind_free_and_counts_as_owned() {
     }];
     assert!(!accepted(&state, artillery, Tech::ArmourBoost));
     assert!(accepted(&state, artillery, Tech::SplashBoost));
+    // "whose price for the player ... is 400 or less": with two techs
+    // owned the Artillery's next would cost 600, so none of its techs can
+    // be chosen, and the Shield's still can.
+    let one_tech = state.players[0].techs.clone();
+    state.players[0].techs.push(OwnedTech {
+        kind: artillery,
+        tech: Tech::Overdrive,
+    });
+    assert!(!accepted(&state, artillery, Tech::SplashBoost));
+    assert!(accepted(&state, shield, Tech::ArmourBoost));
+    state.players[0].techs = one_tech;
 
     // Splash arrives with the pack; the Artillery's third tech then costs
     // 200 + 200 x 2 = 600, and the card 200.
@@ -376,6 +387,22 @@ fn r20_18_heavy_drop_is_in_no_pool_without_a_tier_3_kind_that_has_a_tech_to_give
         .techs
         .extend(every_tech_of(UnitKind::Shield));
     assert!(!pool(&state).contains(&Card::HeavyDrop));
+    // Two techs of each tier 3 kind are enough: the next would cost 600,
+    // over the 400 of R20.14.
+    let tier_3 = || {
+        UnitKind::ALL
+            .into_iter()
+            .filter(|&kind| crate::data::pack(kind).tier == 3)
+    };
+    state.players[1].techs = tier_3()
+        .flat_map(|kind| every_tech_of(kind).into_iter().take(2))
+        .collect();
+    assert!(!pool(&state).contains(&Card::HeavyDrop));
+    state.players[1].techs.pop();
+    assert!(
+        pool(&state).contains(&Card::HeavyDrop),
+        "the second tech of the last tier 3 kind costs 400"
+    );
 }
 
 /// [`duel_with_packs`] in round 5 with Bulk Order held since round 4 and

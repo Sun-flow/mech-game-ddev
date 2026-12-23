@@ -956,11 +956,11 @@ fn section_10_8_save_settings_and_main_menu() {
     assert_eq!(commands(&harness), vec![Command::Leave]);
 
     let mut fixture = Fixture::default();
-    fixture.app.kept_match_file = Some("Kestrel_duel-vs-ai_2026-12-10.mgm");
+    fixture.app.kept_match_file = Some("Kestrel_duel-vs-ai_2026-12-10_v0.7.0.mgm");
     let harness = driven_harness(&view, fixture, show);
     assert!(shows(
         &harness,
-        "Saved as Kestrel_duel-vs-ai_2026-12-10.mgm"
+        "Saved as Kestrel_duel-vs-ai_2026-12-10_v0.7.0.mgm"
     ));
     // Section 10.8 (A155): the "Saved as" line does not change the buttons'
     // ids, so Save match file keeps focus after it is pressed.
@@ -988,7 +988,7 @@ fn section_10_8_a_long_file_name_stays_above_the_buttons() {
     const NAME: &str = concat!(
         "WWWWWWWWWWWWWWWWWWWWWWWW-WWWWWWWWWWWWWWWWWWWWWWWW-",
         "WWWWWWWWWWWWWWWWWWWWWWWW-WWWWWWWWWWWWWWWWWWWWWWWW",
-        "_free-for-all_2026-12-10_1015.mgm"
+        "_free-for-all_2026-12-10_1015_v0.7.0.mgm"
     );
     let mut fixture = Fixture::default();
     fixture.app.kept_match_file = Some(NAME);

@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { gzipSync } from "node:zlib";
 
 import worker from "./src/worker.js";
 
@@ -69,6 +70,12 @@ function validFile(extra = {}) {
     files: [],
     ...extra,
   };
+}
+
+// The file in the game's order: `files` is the last key (section 13.10).
+function filesLast(extra) {
+  const { files, ...rest } = validFile(extra);
+  return JSON.stringify({ ...rest, files });
 }
 
 function post(body, { url = URL_FEEDBACK, headers = {} } = {}) {
@@ -228,6 +235,93 @@ test("a body of exactly the limit is taken", async () => {
   assert.equal(response.status, 201);
   assert.equal(env.rows[0].at(-1), MAX_BODY);
   assert.equal([...env.objects.values()][0].bytes.byteLength, MAX_BODY);
+});
+
+test("a packed file is stored as sent, indexed from its head and answered 201", async () => {
+  // The texts and the settings hold what could be taken for the key `files`.
+  const text = filesLast({
+    details: 'a "files": [ \\ and } caf\u00e9 \u2713',
+    wanted: "files",
+    settings: { files: { files: 1 }, list: ["files", { files: [] }] },
+    files: [{ name: "events.jsonl", content: '{"format":1}\n'.repeat(9) }],
+  });
+  assert.ok(text.indexOf('"files":[{') > text.indexOf('"settings"'));
+  const sent = new Uint8Array(gzipSync(text));
+  const env = fakeEnv();
+  const response = await worker.fetch(post(sent, { headers: { "Content-Type": "application/gzip" } }), env);
+  await assertEmpty(response, 201);
+  const [[key, object]] = [...env.objects];
+  assert.match(key, /^feedback\/[0-9/]+\/[0-9a-f]{16}\.json$/);
+  assert.deepEqual(object.bytes, sent);
+  assert.deepEqual(object.options, { httpMetadata: { contentType: "application/gzip" } });
+  assert.deepEqual(env.rows[0].slice(2),
+    ["0.7.0", "experience", "EXP", "build", 3, 4, null, 5, 1, 2, sent.byteLength]);
+});
+
+test("a packed file far over the limit unpacked is taken, and little of it is unpacked", async (t) => {
+  let written = 0;
+  const real = globalThis.DecompressionStream;
+  t.after(() => { globalThis.DecompressionStream = real; });
+  globalThis.DecompressionStream = class {
+    constructor(format) {
+      const inner = new real(format);
+      const writer = inner.writable.getWriter();
+      this.readable = inner.readable;
+      this.writable = new WritableStream({
+        write(chunk) {
+          written += chunk.length;
+          return writer.write(chunk);
+        },
+        close: () => writer.close(),
+      });
+    }
+  };
+  let lines = "";
+  for (let i = 0; lines.length < 10 * 1024 * 1024; i += 1) {
+    lines += `{"t":${i},"v":"${(i * 2654435761 % 4294967296).toString(16)}"}\n`;
+  }
+  const sent = new Uint8Array(gzipSync(filesLast({ files: [{ content: lines }] })));
+  assert.ok(sent.length > 1024 * 1024);
+  const env = fakeEnv();
+  const response = await worker.fetch(post(sent), env);
+  await assertEmpty(response, 201);
+  assert.equal(env.rows[0].at(-1), sent.byteLength);
+  assert.ok(written < 128 * 1024, `unpacked ${written} packed bytes`);
+});
+
+test("a packed file of the longest texts fits the head", async () => {
+  // The experience form's limits (section 10.14), and more settings than the
+  // game has.
+  const env = fakeEnv();
+  const response = await worker.fetch(post(gzipSync(filesLast({
+    details: "\u{1f600}".repeat(1000), wanted: "\u{1f600}".repeat(500),
+    enjoyed: "\n".repeat(500), frustrated: '"'.repeat(500),
+    settings: Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`key_${i}`, "x".repeat(60)])),
+    files: [{ content: "x".repeat(100000) }],
+  }))), env);
+  await assertEmpty(response, 201);
+});
+
+test("400 for a packed body that is not a format 2 file", async () => {
+  const valid = gzipSync(JSON.stringify(validFile()));
+  const bodies = {
+    "format 1": gzipSync(JSON.stringify(validFile({ format: 1 }))),
+    "format only after the files": gzipSync('{"files":[],"format":2,"game_version":"0.7.0"}'),
+    "an array": gzipSync(JSON.stringify([validFile()])),
+    "not JSON": gzipSync("hello"),
+    "nothing": gzipSync(""),
+    "packed twice": gzipSync(valid),
+    "a head that never ends": gzipSync(JSON.stringify(validFile({ details: "x".repeat(1024 * 1024) }))),
+    "cut short in the head": valid.subarray(0, 40),
+    "not gzip after its first bytes": new Uint8Array([0x1f, 0x8b, 1, 2, 3]),
+    "the first bytes alone": new Uint8Array([0x1f, 0x8b]),
+  };
+  for (const [name, body] of Object.entries(bodies)) {
+    const env = fakeEnv();
+    const response = await worker.fetch(post(body), env);
+    assert.equal(response.status, 400, name);
+    assertNothingStored(env);
+  }
 });
 
 test("413 by the Content-Length header, without reading the body", async () => {

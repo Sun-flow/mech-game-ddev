@@ -7,7 +7,9 @@
 //! `protocol` makes: this crate has no hash.
 
 use super::{Offer, OfferedCard, can_take};
-use crate::data::{Card, CardRow, FIRST_OFFER_ROUND, OFFER_SIZE, UnitKind, card_row, cards, pack};
+use crate::data::{
+    Card, CardRow, FIRST_OFFER_ROUND, LayoutId, OFFER_SIZE, UnitKind, card_row, cards, pack,
+};
 use crate::num::{Rng, Slot};
 use crate::rules::{MatchState, PlayerState, is_banned};
 
@@ -116,6 +118,11 @@ fn in_pool(state: &MatchState, row: &CardRow) -> bool {
             .filter(|&kind| pack(kind).tier == tier)
             .all(|kind| is_banned(state, kind))
     }) {
+        return false;
+    }
+    // "Consolation Fund is left out in a free-for-all, where it gives
+    // nothing".
+    if row.card == Card::ConsolationFund && state.layout == LayoutId::Ffa4 {
         return false;
     }
     if row.is_template() {

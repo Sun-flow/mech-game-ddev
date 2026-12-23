@@ -564,9 +564,10 @@ impl Writer {
             .or_insert_with(|| MatchRecord::new(SystemTime::now()));
         file.started = clock::millis_since_epoch(record.start);
         if record.name.is_none() {
-            let folders = &self.folders;
+            let mut folders = matches::saved_folders(&self.folders.kept);
+            folders.push(self.folders.matches.clone());
             record.name = matches::free_name(&file, file.started, &Local, |name| {
-                folders.matches.join(name).exists() || folders.kept.join(name).exists()
+                folders.iter().any(|folder| folder.join(name).exists())
             });
         }
         let (name, kept) = (record.name.clone(), record.kept);
@@ -602,13 +603,14 @@ impl Writer {
             return Some(name);
         }
         let from = folders.matches.join(&name);
-        // The name was free in both folders when the match began to be
+        // The name was free in every folder when the match began to be
         // written; should a file of that name have come to `matches/kept/`
         // since, it is not written over.
+        let saved = matches::saved_folders(&folders.kept);
         let free = if folders.kept.join(&name).exists() {
             matches::read(&from).and_then(|file| {
                 matches::free_name(&file, file.started, &Local, |name| {
-                    folders.kept.join(name).exists()
+                    saved.iter().any(|folder| folder.join(name).exists())
                 })
             })
         } else {

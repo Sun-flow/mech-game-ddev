@@ -5,7 +5,7 @@
 //! (R18.15), and the match files of the Replays screen are read (section
 //! 10.16); the outcomes come back to the main thread. The jobs are done one
 //! at a time, so one that arrives during an upload waits for it, at most
-//! the upload's 30 seconds.
+//! the packing and the upload's 30 seconds.
 
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
@@ -61,7 +61,7 @@ pub enum Upload {
     Sent,
     /// Anything else: another status, or no connection or answer.
     NotSent,
-    /// The saved file is over the upload limit: nothing was sent.
+    /// The saved file packs to more than the upload limit: nothing was sent.
     TooLarge,
 }
 
@@ -292,16 +292,13 @@ fn upload_guarded(saved: &SavedFeedback, sending: &Sending, log: &dyn LogSink) -
 }
 
 /// R18.15: one attempt to upload a saved feedback file: its bytes as they
-/// are on disk go to the service. A file over the upload limit is not sent,
-/// and no event is written for it. Every other attempt ends with a
+/// are on disk go to the service, packed. A file that packs to more than
+/// the upload limit is not sent, and no event is written for it. Every other attempt ends with a
 /// `feedback_sent` event, and one that failed with one diagnostics line
 /// that holds the status or the kind of failure and no address or path.
 fn upload_saved(saved: &SavedFeedback, sending: &Sending, log: &dyn LogSink) -> Upload {
-    if saved.bytes > upload::UPLOAD_LIMIT_BYTES {
-        return Upload::TooLarge;
-    }
     let result = match std::fs::read(&saved.path) {
-        Ok(body) => upload::post_feedback(&sending.service, body, &sending.game_version),
+        Ok(file) => upload::post_feedback(&sending.service, &file, &sending.game_version),
         Err(_) => {
             tracing::warn!("a feedback file was not sent: it could not be read");
             log.event(sent_event(saved, false));
@@ -313,7 +310,6 @@ fn upload_saved(saved: &SavedFeedback, sending: &Sending, log: &dyn LogSink) -> 
             log.event(sent_event(saved, true));
             Upload::Sent
         }
-        // The file grew past the limit since it was saved.
         Err(Failure::TooLarge) => Upload::TooLarge,
         Err(failure) => {
             tracing::warn!("a feedback file was not sent: {}", failure.code());

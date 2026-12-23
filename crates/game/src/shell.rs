@@ -27,6 +27,7 @@ use winit::monitor::MonitorHandle;
 use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 use winit::window::{Fullscreen, Window, WindowId};
 
+use crate::browser;
 use crate::cannot_start::{Failure, Notice, logged_error};
 use crate::clock::{Clock, FramePacer};
 use crate::core::{Core, Effect, WindowInfo};
@@ -428,9 +429,9 @@ impl Shell {
                 // Section 10.14: "If the browser cannot be started, the
                 // message line reads 'Could not open the browser.' and a
                 // diagnostics line is written."
-                match launch(&Launch::Browser(address)) {
-                    Some(child) => self.opened.push(child),
-                    None => self.core.browser_failed(),
+                if let Err(error) = browser::open(address) {
+                    tracing::warn!(kind = ?error.kind(), "the browser could not be started");
+                    self.core.browser_failed();
                 }
             }
             Effect::ShowFile(path) => {
@@ -773,10 +774,9 @@ fn centred(monitor: &MonitorHandle, size: PhysicalSize<u32>) -> PhysicalPosition
     )
 }
 
-/// Starts the system's browser or file manager: for the feedback form
-/// (section 13.10) and for "Open data folder" (section 13.1). The address
-/// and the path are never logged: the path holds the user's name, so a
-/// failure is logged without it (section 13.2).
+/// Starts the system's file manager: for "Send it myself" (section 13.10)
+/// and for "Open data folder" (section 13.1). The path holds the user's
+/// name, so a failure is logged without it (section 13.2).
 fn launch(launch: &Launch) -> Option<Child> {
     let (program, arguments) = launch_command(launch, cfg!(windows));
     let started = Command::new(program)
@@ -788,11 +788,7 @@ fn launch(launch: &Launch) -> Option<Child> {
     match started {
         Ok(child) => Some(child),
         Err(error) => {
-            let what = match launch {
-                Launch::Browser(_) => "the browser",
-                Launch::ShowFile(_) | Launch::Folder(_) => "the file manager",
-            };
-            tracing::warn!(kind = ?error.kind(), "{what} could not be started");
+            tracing::warn!(kind = ?error.kind(), "the file manager could not be started");
             None
         }
     }

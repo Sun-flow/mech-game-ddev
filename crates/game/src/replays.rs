@@ -1,6 +1,6 @@
 //! The Replays screen's part that only `game` holds (SPECS.md section
-//! 10.16): the match files of `matches/kept/` (Saved) and `matches/`
-//! (Recent), read on the worker thread (section 5.3) and summed up as the
+//! 10.16): the match files of `matches/kept/` and the player's folders in
+//! it (Saved) and of `matches/` (Recent), read on the worker thread (section 5.3) and summed up as the
 //! list's rows, and Save, which moves a Recent file to `matches/kept/`.
 //!
 //! Every file and every name in the folders is outside input (R5.5): a
@@ -15,14 +15,14 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
 use gamelog::DataFolders;
-use gamelog::matches::{is_match_file_name, match_file_names, start_ms};
+use gamelog::matches::{folder_names, is_match_file_name, match_file_names, start_ms};
 use protocol::match_file::{MatchOutcome, decode_match_file, read_game_version};
 use protocol::message::SeatKind;
 use protocol::{EventContext, EventKind, GameEvent, MatchFile, MatchId};
 use sim::LayoutId;
 use ui::frame::{
-    LocalTime, ReplayMode, ReplayName, ReplayPlayers, ReplayResult, ReplayRow, ReplaySummary,
-    ReplaysMessage, ReplaysStatus,
+    LocalTime, ReplayMode, ReplayName, ReplayPlace, ReplayPlayers, ReplayResult, ReplayRow,
+    ReplaySummary, ReplaysMessage, ReplaysStatus,
 };
 
 use crate::logsink::LogSink;
@@ -76,7 +76,7 @@ impl Page {
 }
 
 /// One job of the worker for the Replays screen: an optional Save, then a
-/// reading of both folders.
+/// reading of the folders.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Job {
     /// This game's version: a file of another is listed, disabled.
@@ -127,17 +127,31 @@ pub fn work(job: &Job, log: &dyn LogSink) -> Read {
 }
 
 /// Section 10.16: the rows of the list: the match files of `matches/kept/`
-/// (Saved) and then those of `matches/` (Recent), each group newest first
-/// by start time, given in the time zone `zone`.
+/// and of each of the player's folders in it (Saved) and then those of
+/// `matches/` (Recent), each folder's newest first by start time, given in
+/// the time zone `zone`.
 pub fn list<Z: TimeZone>(folders: &DataFolders, game_version: &str, zone: Z) -> Vec<ReplayRow> {
-    let mut rows = group(&folders.kept, true, game_version, &zone);
-    rows.extend(group(&folders.matches, false, game_version, &zone));
-    rows
+    let own = folder_names(&folders.kept)
+        .into_iter()
+        .map(ReplayPlace::SavedFolder);
+    std::iter::once(ReplayPlace::Saved)
+        .chain(own)
+        .chain([ReplayPlace::Recent])
+        .flat_map(|place| group(folders, &place, game_version, &zone))
+        .collect()
 }
 
 /// The rows of one folder, newest first by start time, equal ones by name.
-fn group<Z: TimeZone>(folder: &Path, saved: bool, game_version: &str, zone: &Z) -> Vec<ReplayRow> {
-    let mut rows: Vec<(Option<u64>, ReplayRow)> = match_file_names(folder)
+fn group<Z: TimeZone>(
+    folders: &DataFolders,
+    place: &ReplayPlace,
+    game_version: &str,
+    zone: &Z,
+) -> Vec<ReplayRow> {
+    let Some(folder) = folder_of(folders, place) else {
+        return Vec::new();
+    };
+    let mut rows: Vec<(Option<u64>, ReplayRow)> = match_file_names(&folder)
         .into_iter()
         .map(|name| {
             let path = folder.join(&name);
@@ -149,7 +163,7 @@ fn group<Z: TimeZone>(folder: &Path, saved: bool, game_version: &str, zone: &Z) 
             let row = ReplayRow {
                 played: start.and_then(|start| local_time(start, zone)),
                 name,
-                saved,
+                place: place.clone(),
                 summary: bytes.map_or(ReplaySummary::Unreadable, |bytes| {
                     summary_of(&bytes, game_version)
                 }),
@@ -261,28 +275,36 @@ fn summed_up(file: &MatchFile) -> ReplaySummary {
     }
 }
 
-/// The path of a listed file: in `matches/kept/` when it is listed under
-/// Saved, otherwise in `matches/`. `None` for a name that is not a match
-/// file's or that holds a path, so the interface's text never names a file
-/// elsewhere.
-pub fn path_of(folders: &DataFolders, name: &str, saved: bool) -> Option<PathBuf> {
-    let plain = Path::new(name).file_name() == Some(OsStr::new(name));
-    if !plain || !is_match_file_name(name) {
+/// The path of a listed file, in the folder of its place. `None` for a name
+/// that is not a match file's, and for one of a file or folder that holds a
+/// path, so the interface's text never names a file elsewhere.
+pub fn path_of(folders: &DataFolders, name: &str, place: &ReplayPlace) -> Option<PathBuf> {
+    if !is_plain(name) || !is_match_file_name(name) {
         return None;
     }
-    let folder = if saved {
-        &folders.kept
-    } else {
-        &folders.matches
-    };
-    Some(folder.join(name))
+    Some(folder_of(folders, place)?.join(name))
+}
+
+/// The folder a place stands for; `None` for a player's folder whose name
+/// holds a path.
+fn folder_of(folders: &DataFolders, place: &ReplayPlace) -> Option<PathBuf> {
+    match place {
+        ReplayPlace::Saved => Some(folders.kept.clone()),
+        ReplayPlace::SavedFolder(name) => is_plain(name).then(|| folders.kept.join(name)),
+        ReplayPlace::Recent => Some(folders.matches.clone()),
+    }
+}
+
+/// Whether a text is the name of one file or folder and no path.
+fn is_plain(name: &str) -> bool {
+    Path::new(name).file_name() == Some(OsStr::new(name))
 }
 
 /// Save: moves the Recent file `name` to `matches/kept/` under the same
 /// name (section 10.16). Gives the match ID the file holds, when it can be
 /// read, for the `match_file_saved` event.
 pub fn keep(folders: &DataFolders, name: &str) -> io::Result<Option<MatchId>> {
-    let from = path_of(folders, name, false)
+    let from = path_of(folders, name, &ReplayPlace::Recent)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a match file name"))?;
     let to = folders.kept.join(name);
     if to.exists() {
