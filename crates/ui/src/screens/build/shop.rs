@@ -183,7 +183,7 @@ fn stat_block(
     });
     let mut stat_rows = lines.len().div_ceil(STAT_COLUMNS);
     if let Some(thrall) = &thrall {
-        // The line that names it, and its own grid.
+        // Its heading, and its own grid.
         stat_rows += 1 + thrall.len().div_ceil(STAT_COLUMNS);
     }
     let window = ctx.content_rect();
@@ -268,7 +268,7 @@ fn stat_block(
                 painter.text(
                     egui::pos2(left + BODY_POINTS + ITEM_SPACING_POINTS, y + 2.0),
                     Align2::LEFT_TOP,
-                    super::info_box::summons_words(),
+                    text(&texts::EACH_THRALL),
                     small.clone(),
                     text_colour,
                 );

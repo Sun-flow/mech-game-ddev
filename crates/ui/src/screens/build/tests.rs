@@ -784,10 +784,11 @@ fn section_10_5_the_screens_texts() {
     // name does not show new and the label with its round gone (A196), the
     // two lines that offer a sale (A195), the two reasons for no sell and
     // no move left (R20.23, R20.24), eleven of the beacon (20.10),
-    // what a Summoner summons (R21.12), three numerals, a name and an
+    // what a Summoner summons (R21.12) and the shop's heading of its
+    // Thralls (A232), three numerals, a name and an
     // effect per tech (52, the Summoner's five of its own among them), 13
     // effects of a later level and 36 pairs of letters.
-    assert_eq!(TEXT.len(), 105 + 20 + 3 + 2 * 52 + 13 + 36);
+    assert_eq!(TEXT.len(), 105 + 20 + 4 + 2 * 52 + 13 + 36);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -3648,8 +3649,9 @@ fn r21_13_the_summoners_box_shows_its_thralls() {
 }
 
 /// Section 10.5, the shop (R21.13; AC145): the Summoner is the last item,
-/// and its stat block holds, under its own stats, the line of what it
-/// summons and a Thrall's stats.
+/// and its stat block holds, under its own stats and the heading "Each
+/// Thrall", a Thrall's stats. The time between two Thralls is in the summary
+/// and is not said again (A232).
 #[test]
 fn r21_13_the_shops_stat_block_of_the_summoner() {
     let mut harness = started(|_| {});
@@ -3665,7 +3667,9 @@ fn r21_13_the_shops_stat_block_of_the_summoner() {
             .unwrap_or_else(|| panic!("{words} in {painted:?}"))
             .rect
     };
-    let line = last("Summons a Thrall every 7 s");
+    let line = last("Each Thrall");
+    let summons = painted.iter().filter(|text| text.words.contains("ummons"));
+    assert_eq!(summons.count(), 1, "{painted:?}");
     assert!(last("1,200").bottom() <= line.top());
     for value in ["45", "1.0", "45.0", "300", "130", "30"] {
         assert!(last(value).top() >= line.bottom() - 1.0, "{value}");
