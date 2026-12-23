@@ -6,11 +6,8 @@ use sim::UnitKind;
 use super::{LookRow, Proportions, Rgb, Shape, Triangle, WorldColours};
 use crate::mesh::{Corner, Outline, ROUND, at_least_px, circle, on_circle};
 
-/// The rows section 12.9 holds: the fifteen kinds before the Summoner.
-const WRITTEN_ROWS: usize = 15;
-
 /// Section 12.9, in the order of the kinds' numbers.
-static LOOK_TABLE: [LookRow; WRITTEN_ROWS] = [
+static LOOK_TABLE: [LookRow; UnitKind::TOTAL] = [
     row(UnitKind::Striker, Shape::Triangle, 10.0),
     row(UnitKind::Sentinel, Shape::Square, 20.0),
     row(UnitKind::Ranger, Shape::NarrowDiamond, 10.0),
@@ -26,16 +23,8 @@ static LOOK_TABLE: [LookRow; WRITTEN_ROWS] = [
     row(UnitKind::Interceptor, Shape::ThreeArms, 10.0),
     row(UnitKind::Echo, Shape::RingedDot, 12.0),
     row(UnitKind::Seeder, Shape::Semicircle, 12.0),
-];
-
-/// A stopgap of package 76, for package 78 to replace: the Summoner and the
-/// Thrall, kinds 15 and 16, are drawn with a shape another kind has, at
-/// their own radius, until package 78 writes their rows of section 12.9 (a
-/// hollow square with a filled dot, and a teardrop; section 21.12). They
-/// are not rows of [`look_table`].
-static UNWRITTEN_ROWS: [LookRow; UnitKind::TOTAL - WRITTEN_ROWS] = [
-    row(UnitKind::Summoner, Shape::Square, 15.0),
-    row(UnitKind::Thrall, Shape::Dot, 6.0),
+    row(UnitKind::Summoner, Shape::FramedDot, 15.0),
+    row(UnitKind::Thrall, Shape::Teardrop, 6.0),
 ];
 
 const fn row(kind: UnitKind, shape: Shape, radius: f32) -> LookRow {
@@ -53,6 +42,9 @@ static PROPORTIONS: Proportions = Proportions {
     ring_hole: 1.0 / 2.0,
     ringed_dot_centre: 1.0 / 2.0,
     ringed_dot_ring_width: 1.0 / 6.0,
+    framed_dot_centre: 1.0 / 3.0,
+    framed_dot_frame_width: 1.0 / 6.0,
+    teardrop_body: 3.0 / 5.0,
     arm_width: 1.0 / 3.0,
     star_inner: 1.0 / 2.0,
     trapezoid_top: 1.0 / 2.0,
@@ -80,6 +72,8 @@ static PROPORTIONS: Proportions = Proportions {
     canister_size: 4.0,
     canister_min_px: 3.0,
     frozen_ring: 5.0 / 4.0,
+    state_outline: 3.0 / 2.0,
+    state_outline_min_px: 4.0,
     shot_line_px: 2.0,
     shot_line_ms: 150,
 };
@@ -106,18 +100,15 @@ static WORLD_COLOURS: WorldColours = WorldColours {
 
 /// The row of `kind`.
 pub fn look(kind: UnitKind) -> &'static LookRow {
-    // The two tables together have one row per kind, in the order of the
-    // kinds' numbers, so a kind's number is always a row.
-    let number = kind as usize;
-    LOOK_TABLE
-        .get(number)
-        .unwrap_or_else(|| &UNWRITTEN_ROWS[number - WRITTEN_ROWS])
+    // One row per kind, in the order of the kinds' numbers, so a kind's
+    // number is always a row.
+    &LOOK_TABLE[kind as usize]
 }
 
 /// The whole table, in the order of section 12.9, which is the order of the
-/// kinds' numbers: `look_table()[kind as usize]` is the row of `kind`, for
-/// the fifteen kinds the section holds ([`look`] answers for every kind).
-pub fn look_table() -> &'static [LookRow; 15] {
+/// kinds' numbers: `look_table()[kind as usize]` is the row of `kind`, the
+/// Thrall's, a spawned kind's, among them.
+pub fn look_table() -> &'static [LookRow; UnitKind::TOTAL] {
     &LOOK_TABLE
 }
 
@@ -144,6 +135,16 @@ pub fn world_colours() -> &'static WorldColours {
 /// Every shape reaches the circle, so size shows the radius.
 pub fn kind_mesh(kind: UnitKind) -> Vec<Triangle> {
     shape_mesh(look(kind).shape, &PROPORTIONS)
+}
+
+/// The edges of `kind`'s shape as closed loops, in the frame of
+/// [`kind_mesh`], the outside edge first: what is left of a unit drawn as
+/// its outline only (section 12.9, an intangible unit).
+pub(crate) fn kind_edges(kind: UnitKind) -> Vec<Vec<[f32; 2]>> {
+    shape_parts(look(kind).shape, &PROPORTIONS)
+        .into_iter()
+        .flat_map(Outline::into_loops)
+        .collect()
 }
 
 /// Section 12.6: "A rim in the team's colour, r / 10 wide and never less
@@ -192,7 +193,8 @@ fn rim_and_inside(kind: UnitKind, radius_px: f32) -> (Vec<Triangle>, Vec<Triangl
     let mut rim = Vec::new();
     let mut inside = Vec::new();
     // Each part has its own rim: where one is too thin to hold a pattern,
-    // as the Echo's ring is, the others still show it.
+    // as the Echo's ring and the Summoner's frame are, the others still show
+    // it.
     if look(kind).shape == Shape::Semicircle {
         return semicircle_rim(width);
     }
@@ -213,12 +215,17 @@ fn shape_mesh(shape: Shape, p: &Proportions) -> Vec<Triangle> {
 }
 
 /// The parts `shape` is made of, which do not touch: one for every shape
-/// but the Echo's, whose ring and centre are two.
+/// but the Echo's and the Summoner's, whose ring or frame and centre are
+/// two.
 fn shape_parts(shape: Shape, p: &Proportions) -> Vec<Outline> {
     match shape {
         Shape::RingedDot => vec![
             ring(1.0 - p.ringed_dot_ring_width),
             Outline::convex(circle([0.0, 0.0], p.ringed_dot_centre, ROUND)),
+        ],
+        Shape::FramedDot => vec![
+            frame(p.framed_dot_frame_width),
+            Outline::convex(circle([0.0, 0.0], p.framed_dot_centre, ROUND)),
         ],
         _ => vec![shape_outline(shape, p)],
     }
@@ -277,6 +284,9 @@ fn shape_outline(shape: Shape, p: &Proportions) -> Outline {
         Shape::ThreeArms => three_arms(p.arm_width / 2.0),
         // Its two parts are in `shape_parts`; this is the ring.
         Shape::RingedDot => ring(1.0 - p.ringed_dot_ring_width),
+        // Its two parts are in `shape_parts`; this is the frame.
+        Shape::FramedDot => frame(p.framed_dot_frame_width),
+        Shape::Teardrop => Outline::convex(teardrop(p.teardrop_body)),
         // The front half of the disc: its round edge from a quarter turn on
         // one side of the facing to a quarter turn on the other, closed by
         // the diameter across the centre (A159).
@@ -411,6 +421,54 @@ fn ring(hole: f32) -> Outline {
         outline.push_triangle([hole_corner(k), outside_corner(k), outside_corner(next)]);
         outline.push_triangle([hole_corner(k), outside_corner(next), hole_corner(next)]);
     }
+    outline
+}
+
+/// The square with its corners on the circle and a side at the front, as a
+/// frame `width` wide: the ring of straight sides. The hole's edge runs the
+/// other way round, so the frame is on its left.
+fn frame(width: f32) -> Outline {
+    let square = regular(4, 1.0 / 8.0);
+    // The hole's sides are `width` nearer the centre than the square's.
+    let hole = 1.0 - width / std::f32::consts::FRAC_1_SQRT_2;
+    let mut outline = Outline::default();
+    let mut inside: Vec<[f32; 2]> = square.iter().map(|p| [p[0] * hole, p[1] * hole]).collect();
+    inside.reverse();
+    let corners = square.len();
+    let outside = outline.push_loop(square);
+    let inside = outline.push_loop(inside);
+    // Corner k of the hole, counted the way of growing angles.
+    let hole_corner = |k: usize| Corner::Loop {
+        which: inside,
+        index: corners - 1 - k,
+    };
+    let outside_corner = |k: usize| Corner::Loop {
+        which: outside,
+        index: k,
+    };
+    for k in 0..corners {
+        let next = (k + 1) % corners;
+        outline.push_triangle([hole_corner(k), outside_corner(k), outside_corner(next)]);
+        outline.push_triangle([hole_corner(k), outside_corner(next), hole_corner(next)]);
+    }
+    outline
+}
+
+/// The teardrop: a circle of radius `body` whose back touches the circle of
+/// radius 1, drawn out to a point at the front on that circle by the two
+/// lines from the point that touch the body. Its corners are the point and
+/// the body's round edge from one of those lines to the other.
+fn teardrop(body: f32) -> Vec<[f32; 2]> {
+    let centre = [body - 1.0, 0.0];
+    // The angle at the body's centre between the facing and the place where
+    // a line from the point touches the body, as a part of a full turn.
+    let touch = (body / (1.0 - centre[0])).acos() / std::f32::consts::TAU;
+    let round = 1.0 - 2.0 * touch;
+    let steps = (round * ROUND as f32).ceil();
+    let mut outline = vec![on(0.0)];
+    outline.extend(
+        (0..=steps as usize).map(|k| on_circle(centre, body, touch + round * k as f32 / steps)),
+    );
     outline
 }
 

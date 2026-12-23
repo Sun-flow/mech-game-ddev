@@ -15,8 +15,8 @@ use session::view::{HostingState, JoinState, OnlineView, Place, View};
 use super::*;
 use crate::base::access::harness::{
     Driven, Fixture, Shown, check_screen, click_button, commands, driven_harness_from,
-    focused_label, has_text, menu_view, press, requests, screen_harness, small_targets, tab_cycle,
-    unnamed_controls,
+    focused_label, has_text, menu_view, painted_shapes, press, requests, screen_harness,
+    small_targets, tab_cycle, unnamed_controls,
 };
 use crate::base::access::text_table_problems;
 use crate::base::context::ScreenRequest;
@@ -168,6 +168,28 @@ fn section_10_2_the_menu() {
             .is_some()
     );
     assert!(!has_text(&harness, "Sandbox"), "the debug tools are off");
+}
+
+/// Section 10.2: the kinds' shapes stand in one row above the title, no
+/// wider than the menu's buttons.
+#[test]
+fn section_10_2_the_shapes_stand_in_one_row() {
+    let view = view(OnlineView::default());
+    let harness = harness(&view, Fixture::default(), State::default());
+    let title = harness.get_by_label("Mech Game Dev").rect();
+    let button = harness.get_by_label("Host match").rect();
+    let shapes: Vec<Rect> = painted_shapes(&harness)
+        .iter()
+        .map(egui::Shape::visual_bounding_rect)
+        .filter(|rect| rect.is_positive() && rect.bottom() <= title.top())
+        .filter(|rect| rect.right() <= button.right() + BODY_POINTS)
+        .collect();
+    assert!(shapes.len() >= sim::UnitKind::COUNT, "{shapes:?}");
+    let row = shapes
+        .iter()
+        .fold(Rect::NOTHING, |row, shape| row.union(*shape));
+    assert!(row.height() <= BODY_POINTS + 1.0, "{row:?}");
+    assert!(row.right() <= button.right() + 1.0, "{row:?}");
 }
 
 /// Host match, Play against the AI and Quit; each command carries the

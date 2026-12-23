@@ -296,8 +296,15 @@ texts! {
     );
 
     /// Section 10.5: what stands where the damage would, for a kind whose
-    /// damage is 0, the Seeder (A159).
+    /// damage is 0, the Seeder and the Summoner (A159), and the Summoner's
+    /// attacks per second, as it never attacks (R21.12).
     pub(crate) const NO_DAMAGE: TextEntry = entry("build.stat.no_damage", "-");
+    /// Section 10.5, "Summoning": the line under the Summoner's stats; N is
+    /// the time between two Thralls in seconds (R21.14).
+    pub(crate) const SUMMONS: TextEntry = entry("build.summons", "Summons a Thrall every N s");
+    /// The heading of the Thrall's stats under the Summoner's in the shop's
+    /// stat block (section 10.5; A233) and the Units guide (10.15; A238).
+    pub(crate) const EACH_THRALL: TextEntry = entry("build.each_thrall", "Each Thrall");
     /// A stat.
     pub(crate) const RANGE: TextEntry = entry("build.stat.range", "Range");
     /// Its card's text (R18.9; section 10.5, "What a stat means").

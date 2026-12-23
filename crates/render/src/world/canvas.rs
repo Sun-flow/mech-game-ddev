@@ -292,7 +292,7 @@ pub(super) struct Placement {
 
 impl Placement {
     /// Where the frame's point `p` lands.
-    fn apply(&self, p: [f32; 2]) -> [f32; 2] {
+    pub(super) fn apply(&self, p: [f32; 2]) -> [f32; 2] {
         [
             self.centre[0] + p[0] * self.axis_x[0] + p[1] * self.axis_y[0],
             self.centre[1] + p[0] * self.axis_x[1] + p[1] * self.axis_y[1],
@@ -500,6 +500,64 @@ impl Canvas {
         while start < length {
             self.line(at(start), at((start + dash.on).min(length)), width, colour);
             start += period;
+        }
+    }
+
+    /// The closed line through `points`, in physical pixels.
+    pub(super) fn closed_line(&mut self, points: &[[f32; 2]], width: f32, colour: Rgba) {
+        for (k, &a) in points.iter().enumerate() {
+            self.line(a, points[(k + 1) % points.len()], width, colour);
+        }
+    }
+
+    /// The closed line through `points`, in physical pixels, dashed: as many
+    /// whole dashes as fit round it, a dash bending round the corners it
+    /// meets.
+    pub(super) fn dashed_closed_line(
+        &mut self,
+        points: &[[f32; 2]],
+        width: f32,
+        dash: Dash,
+        colour: Rgba,
+    ) {
+        let edges = || {
+            points
+                .iter()
+                .enumerate()
+                .map(|(k, &a)| (a, points[(k + 1) % points.len()]))
+        };
+        let length_of = |(a, b): ([f32; 2], [f32; 2])| (b[0] - a[0]).hypot(b[1] - a[1]);
+        let whole: f32 = edges().map(length_of).sum();
+        let period = dash.on + dash.off;
+        if !(whole.is_finite() && whole > 0.0 && period > 0.0) {
+            return;
+        }
+        let count = (whole / period).round().max(1.0);
+        let period = whole / count;
+        let on = period * dash.on / (dash.on + dash.off);
+        // Each edge draws the parts of the dashes that lie on it.
+        let mut before = 0.0;
+        for (a, b) in edges() {
+            let length = length_of((a, b));
+            if length <= 0.0 {
+                continue;
+            }
+            let at = |s: f32| {
+                [
+                    a[0] + (b[0] - a[0]) * s / length,
+                    a[1] + (b[1] - a[1]) * s / length,
+                ]
+            };
+            let first = (before / period).floor() as u32;
+            let last = ((before + length) / period).floor() as u32;
+            for k in first..=last {
+                let start = (k as f32 * period - before).max(0.0);
+                let end = (k as f32 * period + on - before).min(length);
+                if start < end {
+                    self.line(at(start), at(end), width, colour);
+                }
+            }
+            before += length;
         }
     }
 

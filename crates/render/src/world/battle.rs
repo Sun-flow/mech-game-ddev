@@ -8,6 +8,7 @@ use sim::{DelayedBlast, EffectiveStats, Ground, Projectile, ProjectileKind, Unit
 use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
 use super::memory::{MarkKind, Memory};
 use super::planning::{paint_min_range, paint_range_circles};
+use super::state_marks::{paint_intangible, paint_state_marks};
 use super::unit_look::{UnitAt, UnitLooks, paint_level_outline, paint_unit, team_paint};
 use crate::frame::{BattleScene, World};
 use crate::look::{Rgb, Triangle, look, proportions, world_colours};
@@ -43,6 +44,17 @@ const GROUND_MARK_INSET: f32 = 2.0;
 const GROUND_MARK_OPACITY: f32 = 0.6;
 /// "Its lines drift slowly across it": logical pixels per second.
 const GROUND_DRIFT_PER_S: f32 = 6.0;
+/// The zigzag edge of an acid ground, in logical pixels: its inner corners
+/// are this far inside the ground's radius, or a quarter of the radius where
+/// that is less, and a tooth is about this wide along the edge; a small
+/// ground has at least this many teeth.
+const ACID_TOOTH_DEPTH: f32 = 5.0;
+const ACID_TOOTH_WIDTH: f32 = 8.0;
+const ACID_TEETH_MIN: f32 = 8.0;
+/// The zigzag under the health bar of a unit on acid: how wide it is, in
+/// heights of the bar, and how thick, in logical pixels.
+const ACID_MARK_WIDTH: f32 = 4.0;
+const ACID_MARK_THICKNESS: f32 = 1.5;
 /// A death mark's lines are a quarter of the unit's radius wide, and never
 /// less than this, in logical pixels.
 const DEATH_MIN_WIDTH: f32 = 1.5;
@@ -140,8 +152,9 @@ pub(super) fn paint(
         }
     }
     // Section 12.9 (A188): every level outline lies under every unit, so
-    // that in a close formation no outline covers a neighbour.
-    for drawn in units {
+    // that in a close formation no outline covers a neighbour. An
+    // intangible unit has none: it is its outline only.
+    for drawn in units.iter().filter(|drawn| !drawn.unit.is_intangible()) {
         let unit = UnitAt {
             kind: drawn.unit.kind,
             centre: drawn.centre,
@@ -151,18 +164,27 @@ pub(super) fn paint(
     }
     for drawn in units {
         let mut paint = team_paint(&world.team_entries, drawn.unit.owner, 1.0);
-        if motion && memory.is_flashing(drawn.unit.id) {
-            paint.fill = Rgba::opaque(lightened(paint.fill.rgb()));
-        }
         let unit = UnitAt {
             kind: drawn.unit.kind,
             centre: drawn.centre,
             facing: drawn.facing,
         };
+        if drawn.unit.is_intangible() {
+            paint_intangible(canvas, looks, &unit, paint.fill);
+            continue;
+        }
+        if motion && memory.is_flashing(drawn.unit.id) {
+            paint.fill = Rgba::opaque(lightened(paint.fill.rgb()));
+        }
         paint_unit(canvas, looks, settings.team_patterns, &unit, &paint);
     }
-    for drawn in units.iter().filter(|drawn| drawn.unit.is_frozen()) {
+    // A reviving unit is frozen too, but has its own look (section 12.9).
+    for drawn in units.iter().filter(|drawn| drawn.unit.frozen_ticks > 0) {
         paint_frozen_ring(canvas, drawn);
+    }
+    for drawn in units {
+        let team = team_paint(&world.team_entries, drawn.unit.owner, 1.0).fill;
+        paint_state_marks(canvas, looks, drawn, team, motion.then(|| memory.now_ms()));
     }
     for projectile in &scene.state.projectiles {
         paint_projectile(canvas, world, projectile, scene.tick_fraction);
@@ -328,7 +350,8 @@ fn paint_canister(
 /// its team's colour: a plain outline when it only slows, crossed by
 /// diagonal lines when it burns, dotted when it freezes, both when both, so
 /// the kinds of ground do not rely on colour; its lines drift slowly across
-/// it, and with reduced motion they do not move."
+/// it, and with reduced motion they do not move." An acid ground has a
+/// zigzag for its outline (R21.17).
 fn paint_lying_ground(
     canvas: &mut Canvas,
     world: &World<'_>,
@@ -343,6 +366,10 @@ fn paint_lying_ground(
     }
     let owner = ground.attacker.owner();
     let outline = team_paint(&world.team_entries, owner, 1.0).fill;
+    if ground.acid {
+        paint_acid_edge(canvas, centre, radius, outline);
+        return;
+    }
     canvas.ring(centre, radius, canvas.px(GROUND_OUTLINE), outline);
     let marks = team_paint(&world.team_entries, owner, GROUND_MARK_OPACITY).fill;
     let inside = radius - canvas.exact_px(GROUND_MARK_INSET);
@@ -402,6 +429,34 @@ fn paint_lying_ground(
                 }
             }
         }
+    }
+}
+
+/// Section 12.9: the outline of an acid ground: "a closed line of straight
+/// strokes that goes in and out between the circle of its `radius` and one 5
+/// pixels inside it, or a quarter of the radius inside it where that is
+/// less, each tooth about 8 pixels wide along the circle and never fewer
+/// than 8 teeth"; in physical pixels.
+fn paint_acid_edge(canvas: &mut Canvas, centre: [f32; 2], radius: f32, colour: Rgba) {
+    let width = canvas.px(GROUND_OUTLINE);
+    // The line's own width stays inside the radius.
+    let outer = radius - width / 2.0;
+    let inner = outer - canvas.exact_px(ACID_TOOTH_DEPTH).min(radius / 4.0);
+    let around = std::f32::consts::TAU * radius;
+    let teeth = (around / canvas.exact_px(ACID_TOOTH_WIDTH))
+        .round()
+        .max(ACID_TEETH_MIN) as u32;
+    let corner = |index: u32| {
+        let turn = std::f32::consts::PI * index as f32 / teeth as f32;
+        let reach = if index.is_multiple_of(2) {
+            outer
+        } else {
+            inner
+        };
+        add(centre, [reach * turn.cos(), reach * turn.sin()])
+    };
+    for index in 0..2 * teeth {
+        canvas.line(corner(index), corner(index + 1), width, colour);
     }
 }
 
@@ -474,7 +529,8 @@ fn share_of(part: f32, whole: f32) -> f32 {
 }
 
 /// Sections 12.9 and 12.11, Health bars: "never, impaired, always". An
-/// impaired unit has lost HP, or is poisoned, burning or frozen (A169).
+/// impaired unit has lost HP, or is poisoned, burning, frozen or on acid
+/// (A169).
 fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) -> bool {
     match setting {
         HealthBars::Always => true,
@@ -483,6 +539,7 @@ fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) ->
                 || unit.poison_stacks > 0
                 || unit.burn_ticks > 0
                 || unit.frozen_ticks > 0
+                || unit.is_on_acid()
         }
         HealthBars::Never => false,
     }
@@ -492,7 +549,10 @@ fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) ->
 /// less than 3 pixels), r / 2 above the shape, upright on the screen. Its
 /// length shows HP: light on the ink of the pattern. Its outline, a pixel
 /// outside it, is whole at half HP and above, and notched below. A poisoned
-/// unit's mark stands at its left end and a burning unit's at its right.
+/// unit's mark stands at its left end and a burning unit's at its right,
+/// and the zigzag of a unit on acid under it.
+/// An intangible unit's bar is hollow: nothing is inside it but a line
+/// where the HP ends; a reviving unit's fills over nothing as its HP rises.
 fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &EffectiveStats) {
     let p = proportions();
     let radius = look(drawn.unit.kind).radius * canvas.pixels_per_unit();
@@ -508,16 +568,19 @@ fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &Effectiv
     }
     let share = share_of(fx(drawn.unit.hp), fx(stats.max_hp));
     let light = Rgba::opaque(world_colours().light);
-    canvas.screen_rect(
-        left,
-        top,
-        right,
-        bottom,
-        Rgba::opaque(world_colours().pattern_ink),
-    );
-    canvas.screen_rect(left, top, left + width * share, bottom, light);
-
     let line = canvas.px(BAR_OUTLINE);
+    let hp_end = left + width * share;
+    if !drawn.unit.is_intangible() {
+        let ink = Rgba::opaque(world_colours().pattern_ink);
+        canvas.screen_rect(left, top, right, bottom, ink);
+    }
+    let hp_start = if drawn.unit.is_intangible() && !drawn.unit.is_reviving() {
+        (hp_end - line).max(left)
+    } else {
+        left
+    };
+    canvas.screen_rect(hp_start, top, hp_end, bottom, light);
+
     canvas.screen_rect(left - line, top - line, left, bottom + line, light);
     canvas.screen_rect(right, top - line, right + line, bottom + line, light);
     let notches = if share < 0.5 {
@@ -549,6 +612,20 @@ fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &Effectiv
     if drawn.unit.burn_ticks > 0 {
         let mark = burn_mark([right + line + size / 2.0, middle], size);
         canvas.triangles(&mark, light);
+    }
+    if drawn.unit.is_on_acid() {
+        // "Its top a pixel under the bar's outline and its middle under the
+        // bar's": four strokes, down, up, down and up.
+        let stroke = ACID_MARK_WIDTH * height / 4.0;
+        let highest = bottom + 2.0 * line;
+        let corner = |index: u8| {
+            let low = if index % 2 == 1 { height } else { 0.0 };
+            [x + stroke * (f32::from(index) - 2.0), highest + low]
+        };
+        for index in 0..4 {
+            let thickness = canvas.px(ACID_MARK_THICKNESS);
+            canvas.line(corner(index), corner(index + 1), thickness, light);
+        }
     }
 }
 

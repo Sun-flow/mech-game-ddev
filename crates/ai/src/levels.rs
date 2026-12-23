@@ -1,8 +1,7 @@
 //! Buying levels (SPECS.md section 8.12, "Levels before techs"; R17.10).
 
 use sim::UnitId;
-use sim::data::pack;
-use sim::rules::{PlayerState, can_level};
+use sim::rules::{PlayerState, can_level, level_price};
 
 use crate::draws::Draws;
 
@@ -15,7 +14,7 @@ pub(crate) struct LevelPurchases {
 }
 
 /// Before R8.32: for each of the AI's placed packs in purchase order that
-/// can level and whose cost is not more than its gold, the AI picks one of
+/// can level and whose level costs (R20.16) no more than its gold, the AI picks one of
 /// two at random, and on the first it buys the level. A pack that cannot
 /// level, or costs more than the gold left, draws no value.
 pub(crate) fn buy_levels(player: &PlayerState, draws: &mut Draws) -> LevelPurchases {
@@ -24,7 +23,7 @@ pub(crate) fn buy_levels(player: &PlayerState, draws: &mut Draws) -> LevelPurcha
         spent: 0,
     };
     for placed in &player.packs {
-        let cost = pack(placed.kind).cost;
+        let cost = level_price(player, placed.kind);
         let gold_left = player.gold.saturating_sub(bought.spent);
         if !can_level(placed) || cost > gold_left {
             continue;

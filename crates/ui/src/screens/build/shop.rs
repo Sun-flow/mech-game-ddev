@@ -14,6 +14,7 @@ use sim::data::pack;
 use sim::rules::bought_level;
 use sim::rules::is_banned;
 
+use super::info_box::StatLine;
 use super::{Build, State, texts, unit_count};
 use crate::base::context::text;
 use crate::base::focus::GroupAxis;
@@ -23,14 +24,13 @@ use crate::base::pieces::{
 };
 use crate::base::scale::TIER_STRIPE_WIDTH_POINTS;
 use crate::base::theme::{
-    BODY_POINTS, COLOURS, CONTROL_OUTLINE, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS, colour, font,
-    outline_stroke, paint_control_box,
+    BODY_POINTS, COLOURS, CONTROL_OUTLINE, DIVIDER, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
+    colour, font, outline_stroke, paint_control_box,
 };
 
 /// The packs in the order of the table of section 12.2: by tier, and in
-/// each tier as the table lists them. The Summoner is not offered yet
-/// ([`crate::base::pieces::OFFERED_KINDS`]).
-pub(super) const SHOP_ORDER: [UnitKind; crate::base::pieces::OFFERED_KINDS] = [
+/// each tier as the table lists them.
+pub(super) const SHOP_ORDER: [UnitKind; UnitKind::COUNT] = [
     UnitKind::Chaff,
     UnitKind::Skirmisher,
     UnitKind::Scout,
@@ -46,6 +46,7 @@ pub(super) const SHOP_ORDER: [UnitKind; crate::base::pieces::OFFERED_KINDS] = [
     UnitKind::Seeder,
     UnitKind::Artillery,
     UnitKind::Shield,
+    UnitKind::Summoner,
 ];
 
 /// The height of a shop item, in points: two lines of text.
@@ -177,14 +178,21 @@ fn stat_block(
         .player(build.slot())
         .map(|player| super::info_box::player_box_stats(player, kind, bought_level(player, kind)))
         .unwrap_or_default();
-    let stat_rows = lines.len().div_ceil(STAT_COLUMNS);
+    let thrall = build.player(build.slot()).and_then(|player| {
+        super::info_box::thrall_box_stats(player, kind, bought_level(player, kind))
+    });
+    let mut stat_rows = lines.len().div_ceil(STAT_COLUMNS);
+    if let Some(thrall) = &thrall {
+        // Its heading, and its own grid.
+        stat_rows += 1 + thrall.len().div_ceil(STAT_COLUMNS);
+    }
     let window = ctx.content_rect();
     let text_colour = colour(COLOURS.text);
     let muted = colour(COLOURS.muted_text);
     let body = font(&TextStyle::Body);
     let small = font(&TextStyle::Small);
     let margin = PANEL_MARGIN_POINTS / 2.0;
-    let line = BODY_POINTS + 4.0;
+    let line = LINE_POINTS;
     egui::Area::new(egui::Id::unique("build_shop_stat_block"))
         .order(egui::Order::Tooltip)
         .interactable(false)
@@ -204,7 +212,12 @@ fn stat_block(
                 + line
                 + summary.size().y
                 + ITEM_SPACING_POINTS
-                + line * stat_rows as f32;
+                + line * stat_rows as f32
+                + if thrall.is_some() {
+                    ITEM_SPACING_POINTS
+                } else {
+                    0.0
+                };
             let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
             paint_control_box(
                 &painter,
@@ -236,51 +249,86 @@ fn stat_block(
             let summary_height = summary.size().y;
             painter.galley(egui::pos2(left, y), summary, text_colour);
             y += summary_height + ITEM_SPACING_POINTS;
-            // The stats with the info box's icons, in its grid of three
-            // columns (section 10.5; UI16).
-            let column = inner / STAT_COLUMNS as f32;
-            for (index, stat) in lines.into_iter().enumerate() {
-                let cell_left = left + column * (index % STAT_COLUMNS) as f32;
-                let cell_top = y + line * (index / STAT_COLUMNS) as f32;
-                let icon = Rect::from_min_size(
-                    egui::pos2(
-                        cell_left,
-                        cell_top + (line - super::icons::ICON_POINTS) / 2.0,
-                    ),
-                    egui::Vec2::splat(super::icons::ICON_POINTS),
+            let own_rows = lines.len().div_ceil(STAT_COLUMNS) as f32;
+            paint_stats(&painter, egui::pos2(left, y), inner, &lines);
+            y += line * own_rows;
+            // Under the Summoner's stats, after a thin line, those of the
+            // Thralls it summons (section 10.5; R21.13).
+            if let Some(thrall) = &thrall {
+                let middle = y + ITEM_SPACING_POINTS / 2.0;
+                painter.hline(
+                    left..=left + inner,
+                    middle,
+                    egui::Stroke::new(1.0, colour(DIVIDER)),
                 );
-                // DPS carries its letters where an icon would stand
-                // (A171).
-                let label = if stat.stat == super::icons::Stat::Dps {
-                    painter.text(
-                        egui::pos2(cell_left, cell_top + 2.0),
-                        Align2::LEFT_TOP,
-                        stat.name,
-                        small.clone(),
-                        muted,
-                    )
-                } else {
-                    super::icons::paint(&painter, icon, stat.stat, text_colour);
-                    icon
-                };
-                let shown = painter.text(
-                    egui::pos2(label.right() + ITEM_SPACING_POINTS / 2.0, cell_top),
+                y += ITEM_SPACING_POINTS;
+                let icon =
+                    Rect::from_min_size(egui::pos2(left, y + 2.0), egui::Vec2::splat(BODY_POINTS));
+                paint_kind_icon(&painter, icon, &(looks.kind)(UnitKind::Thrall), icon_fill);
+                painter.text(
+                    egui::pos2(left + BODY_POINTS + ITEM_SPACING_POINTS, y + 2.0),
                     Align2::LEFT_TOP,
-                    stat.value,
-                    body.clone(),
+                    text(&texts::EACH_THRALL),
+                    small.clone(),
                     text_colour,
                 );
-                if let Some(base) = stat.base {
-                    painter.text(
-                        egui::pos2(shown.right() + ITEM_SPACING_POINTS / 2.0, cell_top + 2.0),
-                        Align2::LEFT_TOP,
-                        base,
-                        small.clone(),
-                        muted,
-                    );
-                }
+                y += line;
+                paint_stats(&painter, egui::pos2(left, y), inner, thrall);
             }
         });
+}
+
+/// The height of a line of the stat block, in points.
+const LINE_POINTS: f32 = BODY_POINTS + 4.0;
+
+/// Paints `lines` with the info box's icons, in its grid of three columns
+/// (section 10.5; UI16), from `at` on and `width` wide.
+fn paint_stats(painter: &egui::Painter, at: egui::Pos2, width: f32, lines: &[StatLine]) {
+    let text_colour = colour(COLOURS.text);
+    let muted = colour(COLOURS.muted_text);
+    let body = font(&TextStyle::Body);
+    let small = font(&TextStyle::Small);
+    let column = width / STAT_COLUMNS as f32;
+    for (index, stat) in lines.iter().enumerate() {
+        let cell_left = at.x + column * (index % STAT_COLUMNS) as f32;
+        let cell_top = at.y + LINE_POINTS * (index / STAT_COLUMNS) as f32;
+        let icon = Rect::from_min_size(
+            egui::pos2(
+                cell_left,
+                cell_top + (LINE_POINTS - super::icons::ICON_POINTS) / 2.0,
+            ),
+            egui::Vec2::splat(super::icons::ICON_POINTS),
+        );
+        // DPS carries its letters where an icon would stand (A171).
+        let label = if stat.stat == super::icons::Stat::Dps {
+            painter.text(
+                egui::pos2(cell_left, cell_top + 2.0),
+                Align2::LEFT_TOP,
+                stat.name,
+                small.clone(),
+                muted,
+            )
+        } else {
+            super::icons::paint(painter, icon, stat.stat, text_colour);
+            icon
+        };
+        let shown = painter.text(
+            egui::pos2(label.right() + ITEM_SPACING_POINTS / 2.0, cell_top),
+            Align2::LEFT_TOP,
+            &stat.value,
+            body.clone(),
+            text_colour,
+        );
+        if let Some(base) = &stat.base {
+            painter.text(
+                egui::pos2(shown.right() + ITEM_SPACING_POINTS / 2.0, cell_top + 2.0),
+                Align2::LEFT_TOP,
+                base,
+                small.clone(),
+                muted,
+            );
+        }
+    }
 }
 
 /// A tier's heading, which names the tier. Each item shows its own price,

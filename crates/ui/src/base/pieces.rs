@@ -463,38 +463,6 @@ texts! {
     pub const CANNOT_START_LOG: TextEntry = entry("base.cannot_start.log", "The log is in FOLDER.");
 }
 
-/// How many kinds the screens offer: the fifteen of sections 10.4, 10.5,
-/// 10.14 and 10.15 as they stand.
-///
-/// A stand-in of package 76, for package 78 to remove: the Summoner, the
-/// sixteenth kind that can be bought, is not yet on the Draft/ban screen,
-/// in the shop, in the Units guide or on the feedback form, whose layouts
-/// and texts for it are package 78's (section 21.12). A Summoner or a
-/// Thrall in a battle is drawn and named all the same.
-pub(crate) const OFFERED_KINDS: usize = 15;
-
-/// The kinds the screens offer, in the order of section 12.1 (see
-/// [`OFFERED_KINDS`]).
-pub(crate) fn offered_kinds() -> [UnitKind; OFFERED_KINDS] {
-    let mut kinds = UnitKind::ALL.into_iter().filter(|kind| is_offered(*kind));
-    std::array::from_fn(|_| kinds.next().unwrap_or(UnitKind::Striker))
-}
-
-/// The kinds the screens offer, in the order of their packs in section
-/// 12.2 (see [`OFFERED_KINDS`]).
-pub(crate) fn offered_pack_kinds() -> [UnitKind; OFFERED_KINDS] {
-    let mut kinds = sim::data::packs()
-        .iter()
-        .map(|row| row.kind)
-        .filter(|kind| is_offered(*kind));
-    std::array::from_fn(|_| kinds.next().unwrap_or(UnitKind::Striker))
-}
-
-/// Whether the screens offer `kind` (see [`OFFERED_KINDS`]).
-pub(crate) fn is_offered(kind: UnitKind) -> bool {
-    kind != UnitKind::Summoner && !kind.is_spawned_kind()
-}
-
 /// The name of a kind, as the interface shows it: "Striker" (section
 /// 12.1).
 pub(crate) fn kind_name(kind: UnitKind) -> &'static str {

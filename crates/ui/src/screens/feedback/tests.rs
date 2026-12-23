@@ -414,8 +414,9 @@ fn section_10_14_the_balance_form_in_order() {
         "Interceptor",
         "Echo",
         "Seeder",
+        "Summoner",
     ];
-    assert_eq!(names.len(), crate::base::pieces::OFFERED_KINDS);
+    assert_eq!(names.len(), sim::UnitKind::COUNT);
     for group in ["Too strong", "Too weak"] {
         let mut tops_and_lefts = Vec::new();
         for name in names {
@@ -1066,14 +1067,14 @@ fn section_10_14_the_arrow_keys_move_between_the_boxes_of_kinds() {
     }
     assert_eq!(
         focused_label(&harness).as_deref(),
-        Some("Too strong: Interceptor")
+        Some("Too strong: Summoner")
     );
     for _ in 0..4 {
         press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     }
     assert_eq!(
         focused_label(&harness).as_deref(),
-        Some("Too strong: Seeder")
+        Some("Too strong: Summoner")
     );
 
     // Tab: the second group, on its own current box; then the first text.

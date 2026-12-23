@@ -89,6 +89,49 @@ fn section_10_15_the_details_of_artillery() {
     ));
 }
 
+/// Section 10.15 (R21.12, R21.13; AC145): the Summoner is the last kind of
+/// the list; it has dashes for what it does not do, and under its stats
+/// stand those of the Thralls it summons, which have no page of their own.
+#[test]
+fn section_10_15_the_summoners_page_shows_its_thralls() {
+    let view = menu_view();
+    let mut harness = driven_harness(&view, Fixture::default(), show);
+    assert!(!shows(&harness, "Each Thrall"));
+    for _ in 0..UnitKind::COUNT {
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown);
+    }
+    assert_eq!(harness.state().state.state.chosen(), UnitKind::Summoner);
+    assert!(shows(
+        &harness,
+        "Summoner pack · 1 unit · 300 gold · tier 3"
+    ));
+    let line = harness.get_by_label("Each Thrall").rect();
+    // Damage, attacks per second and DPS.
+    let dashes: Vec<f32> = harness
+        .query_all_by_label("-")
+        .map(|node| node.rect().top())
+        .collect();
+    assert_eq!(dashes.len(), 3);
+    assert!(dashes.iter().all(|top| *top < line.top()));
+    for value in ["1,200", "200", "60"] {
+        let above = harness
+            .query_all_by_label(value)
+            .any(|node| node.rect().bottom() <= line.top());
+        assert!(above, "the Summoner's {value}");
+    }
+    let chart = harness.get_by_label_contains("against every kind").rect();
+    for value in ["300", "45", "1.0", "45.0", "30", "130"] {
+        let below = harness
+            .query_all_by_label(value)
+            .any(|node| node.rect().top() >= line.bottom() && node.rect().bottom() < chart.top());
+        assert!(below, "the Thrall's {value}");
+    }
+    assert!(!has_stat_line(&harness, "Projectile speed"));
+    for tech in techs_for(UnitKind::Summoner) {
+        assert!(shows(&harness, tech_name(*tech)), "{tech:?}");
+    }
+}
+
 /// Section 10.15 (A171, A172): the guide lists DPS, damage x attacks per
 /// second, and a projectile speed for every kind that is not melee: the
 /// Artillery's rockets 300, the Sniper's "instant"; Chaff, melee, has none.
@@ -276,7 +319,7 @@ fn section_10_15_the_pressed_icon_closes() {
 #[test]
 fn section_10_15_the_range_chart_order() {
     let order = range_order();
-    assert_eq!(order.len(), OFFERED_KINDS);
+    assert_eq!(order.len(), UnitKind::COUNT);
     assert_eq!(order.first(), Some(&UnitKind::Chaff));
     assert_eq!(order.last(), Some(&UnitKind::Sniper));
     let hundred: Vec<UnitKind> = order
@@ -434,16 +477,10 @@ fn section_10_15_the_texts_are_the_specs() {
                 .map(str::trim)
                 .collect::<Vec<_>>()
         })
-        .filter(|cells| {
-            offered_pack_kinds()
-                .iter()
-                .any(|kind| kind_name(*kind) == cells[0])
-        })
+        .filter(|cells| packs().iter().any(|row| kind_name(row.kind) == cells[0]))
         .collect();
-    // The fifteen rows the section has until package 78 writes the
-    // Summoner's (section 21.12).
-    assert_eq!(rows.len(), OFFERED_KINDS);
-    for (index, row) in offered_pack_kinds().map(pack).iter().enumerate() {
+    assert_eq!(rows.len(), UnitKind::COUNT);
+    for (index, row) in packs().iter().enumerate() {
         assert_eq!(rows[index][0], kind_name(row.kind));
         assert_eq!(rows[index][1], text(&SUMMARIES[index]), "{:?}", row.kind);
         assert_eq!(rows[index][2], text(&PLAYSTYLES[index]), "{:?}", row.kind);

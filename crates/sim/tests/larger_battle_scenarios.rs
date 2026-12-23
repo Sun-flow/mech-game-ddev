@@ -272,9 +272,11 @@ fn rr8_4000_boards_run_the_same_twice() {
 #[test]
 fn section_16_9_ffa4_1_is_a_free_for_all_with_a_plan_per_seat() {
     let names = scenario::names();
-    // Section 13.8: `cards-1`, `variants-1`, `beacon-1` and `summoners-1`
-    // stand around it.
-    assert!(names.ends_with(&[
+    // Section 13.8: `cards-1`, `variants-1`, `beacon-1` and `summoners-1` stand
+    // around it, and the techs of section 21 have theirs after them.
+    let before_the_techs = names.split(|name| name.starts_with("tech-")).next();
+    let before_the_techs = before_the_techs.expect("the list is not empty");
+    assert!(before_the_techs.ends_with(&[
         "walls-5",
         "cards-1",
         "ffa4-1",

@@ -5,7 +5,7 @@ use serde_json::Value;
 use sim::data::{pack, techs_for};
 use sim::{Rng, Tech, UnitKind};
 
-use super::army::{Packs, Side, kind_named, tech_named, tech_price};
+use super::army::{Packs, Side, SideCard, kind_named, tech_named, tech_price};
 
 /// What a matchup is expected to give, from side A's point of view; every
 /// bound is optional.
@@ -402,7 +402,8 @@ pub fn from_json(text: &str) -> Result<Suite, String> {
 }
 
 /// A side: `{"packs": [...], "techs": [["Kind", "tech_id"], ...],
-/// "lines": [["Kind", line], ...]}`; a line is 0 (front) to 2 (back).
+/// "lines": [["Kind", line], ...], "cards": ["improved:Ranger", ...]}`; a
+/// line is 0 (front) to 2 (back).
 ///
 /// An item of `packs` is `["Kind", count]`, or, for packs above level 1
 /// or on the flank, `{"kind": "Kind", "count": count, "level": N,
@@ -448,6 +449,10 @@ fn side_from_json(value: &Value) -> Result<Side, String> {
             return Err(format!("{name} cannot have {tech_id}"));
         }
         side.techs.push((kind, tech));
+    }
+    for item in items("cards")? {
+        let text = item.as_str().ok_or("an item of \"cards\" is not a text")?;
+        side.hold(SideCard::named(text)?);
     }
     Ok(side)
 }

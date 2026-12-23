@@ -139,7 +139,7 @@ fn shape_of(kind: UnitKind) -> Vec<Triangle> {
 
 #[test]
 fn section_12_9_every_shape_is_inside_the_circle_and_reaches_it() {
-    for kind in UnitKind::ALL {
+    for kind in UnitKind::EVERY {
         let mesh = shape_of(kind);
         assert!(!mesh.is_empty(), "{kind:?}");
         let farthest = vertices(&mesh).map(norm).fold(0.0, f32::max);
@@ -150,7 +150,7 @@ fn section_12_9_every_shape_is_inside_the_circle_and_reaches_it() {
 
 #[test]
 fn section_12_9_every_shape_is_wound_one_way_and_covers_each_point_once() {
-    for kind in UnitKind::ALL {
+    for kind in UnitKind::EVERY {
         let mesh = shape_of(kind);
         assert_wound_and_whole(&mesh, &format!("{kind:?}"));
         assert_no_overlap(&mesh, &format!("{kind:?}"));
@@ -214,9 +214,6 @@ fn section_12_9_every_shape_has_the_area_of_its_proportions() {
 /// each shape is turned, no other kind's shape covers the same.
 #[test]
 fn section_12_9_no_two_kinds_are_the_same_shape_turned() {
-    // The kinds of the table of section 12.9: the Summoner and the Thrall
-    // have a stand-in look, another kind's shape, until package 78 writes
-    // their rows.
     let profiles: Vec<_> = render::look::look_table()
         .iter()
         .map(|row| (row.kind, turn_free_profile(&shape_of(row.kind))))
@@ -302,6 +299,103 @@ fn section_12_9_the_seeder_is_the_front_half_of_its_disc() {
     // Half the disc, less what the polygon cuts off.
     let want = std::f32::consts::PI / 2.0;
     assert!((area(&seeder) - want).abs() < 0.01, "{}", area(&seeder));
+}
+
+/// Section 12.9: the Summoner is "the Sentinel's square, a side at the front
+/// and its corners on the circle of radius r, as a frame r / 6 wide, with a
+/// filled circle of radius r / 3 at its centre" (A216).
+#[test]
+fn section_12_9_the_summoner_is_a_square_frame_round_a_filled_circle() {
+    let summoner = shape_of(UnitKind::Summoner);
+    let side = 0.5_f32.sqrt();
+    let hole = side - 1.0 / 6.0;
+    for k in 0..360 {
+        let degrees = k as f32 + 0.37;
+        for radius in [0.02, 0.2, 0.33] {
+            assert!(inked(&summoner, polar(radius, degrees)), "centre: {radius}");
+        }
+        for radius in [0.337, 0.45, hole - 0.003] {
+            assert!(!inked(&summoner, polar(radius, degrees)), "gap: {radius}");
+        }
+    }
+    // Across each side, from the hole's edge to the square's.
+    for across in [-0.5, -0.1, 0.0, 0.3, 0.6] {
+        for out in [hole + 0.003, 0.62, side - 0.003] {
+            for p in [[out, across], [-out, across], [across, out], [across, -out]] {
+                assert!(inked(&summoner, p), "frame: {p:?}");
+            }
+        }
+        let past = side + 0.003;
+        for p in [
+            [past, across],
+            [-past, across],
+            [across, past],
+            [across, -past],
+        ] {
+            assert!(!inked(&summoner, p), "outside: {p:?}");
+        }
+    }
+    for degrees in [45.0, 135.0, 225.0, 315.0] {
+        assert!(has_corner(&summoner, polar(1.0, degrees)), "{degrees}");
+    }
+    let want = 2.0 - 4.0 * hole * hole + PI / 9.0;
+    assert!((area(&summoner) - want).abs() < 0.01, "{}", area(&summoner));
+}
+
+/// Section 12.9: "the Thrall is a filled circle of radius 3 r / 5 whose back
+/// touches the circle of radius r, drawn out to a point at the front on that
+/// circle by the two straight lines that touch it" (A216). The unit faces
+/// +x.
+#[test]
+fn section_12_9_the_thrall_is_a_teardrop_that_points_ahead() {
+    let thrall = shape_of(UnitKind::Thrall);
+    let (body, centre) = (0.6_f32, -0.4_f32);
+    assert!(has_corner(&thrall, [1.0, 0.0]), "the point");
+    for k in 0..360 {
+        let [x, y] = polar(body - 0.005, k as f32 + 0.37);
+        assert!(inked(&thrall, [centre + x, y]), "the body at {k}");
+    }
+    // Behind the body nothing is drawn, and ahead of it only between the
+    // two lines, which lie `sin` = body / (1 - centre) from the axis.
+    let slope = (body / (1.0 - centre)).asin().tan();
+    for x in [0.1, 0.4, 0.7, 0.95] {
+        let half = (1.0 - x) * slope;
+        for side in [-1.0, 1.0] {
+            assert!(inked(&thrall, [x, side * (half - 0.004)]), "inside at {x}");
+            assert!(!inked(&thrall, [x, side * (half + 0.004)]), "beside at {x}");
+        }
+    }
+    for degrees in [90.0, 135.0, 170.0, 200.0, 260.0] {
+        let [x, y] = polar(body + 0.005, degrees);
+        assert!(!inked(&thrall, [centre + x, y]), "behind at {degrees}");
+    }
+}
+
+/// Section 12.6 on the two: the Summoner's frame, r / 6 wide, is all rim, as
+/// the Echo's ring is, and its centre holds the pattern; the Thrall's rim
+/// runs round its body and into its point.
+#[test]
+fn section_12_6_the_summoner_and_the_thrall_have_a_rim_and_room_for_a_pattern() {
+    let (rim_mesh, inside) = (
+        rim(UnitKind::Summoner, LARGE),
+        inside_rim(UnitKind::Summoner, LARGE),
+    );
+    for p in [[0.55, 0.1], [0.62, -0.5], [0.69, 0.3], [0.3, 0.02]] {
+        assert!(inked(&rim_mesh, p) && !inked(&inside, p), "rim: {p:?}");
+    }
+    for p in [[0.01, 0.02], [0.1, 0.15], [-0.2, 0.05]] {
+        assert!(inked(&inside, p) && !inked(&rim_mesh, p), "inside: {p:?}");
+    }
+    let (rim_mesh, inside) = (
+        rim(UnitKind::Thrall, LARGE),
+        inside_rim(UnitKind::Thrall, LARGE),
+    );
+    for p in [[-0.95, 0.01], [-0.4, 0.55], [-0.4, -0.55], [0.9, 0.01]] {
+        assert!(inked(&rim_mesh, p) && !inked(&inside, p), "rim: {p:?}");
+    }
+    for p in [[-0.85, 0.01], [-0.4, 0.45], [0.0, 0.1], [0.5, 0.01]] {
+        assert!(inked(&inside, p) && !inked(&rim_mesh, p), "inside: {p:?}");
+    }
 }
 
 /// Section 12.6 on the Seeder: its rim runs along its round edge and along
@@ -838,7 +932,7 @@ const RIM_SIZES: [f32; 4] = [LARGE, 8.0, 5.0, 1.0];
 /// the shape, each point covered once, both wound like the shape.
 #[test]
 fn section_12_6_the_rim_and_what_it_encloses_make_up_the_shape() {
-    for kind in UnitKind::ALL {
+    for kind in UnitKind::EVERY {
         let shape = shape_of(kind);
         for radius_px in RIM_SIZES {
             let what = format!("{kind:?} at {radius_px} px");
@@ -872,7 +966,7 @@ fn section_12_6_the_rim_runs_along_every_edge() {
             [p[0] + u[0], p[1] + u[1]]
         })
     };
-    for kind in UnitKind::ALL {
+    for kind in UnitKind::EVERY {
         let shape = shape_of(kind);
         for radius_px in RIM_SIZES {
             let what = format!("{kind:?} at {radius_px} px");
@@ -957,7 +1051,7 @@ fn section_12_6_a_shape_with_no_room_inside_its_rim_is_all_rim() {
         assert!(inside_rim(kind, 5.0).is_empty(), "{kind:?} at 5 px");
         assert!(!inside_rim(kind, 8.0).is_empty(), "{kind:?} at 8 px");
     }
-    for kind in UnitKind::ALL {
+    for kind in UnitKind::EVERY {
         assert!(inside_rim(kind, 1.0).is_empty(), "{kind:?} at 1 px");
         let (whole, rim) = (area(&shape_of(kind)), area(&rim(kind, 1.0)));
         assert!((whole - rim).abs() < 1e-4, "{kind:?}: {rim} of {whole}");
@@ -969,7 +1063,7 @@ fn section_12_6_a_shape_with_no_room_inside_its_rim_is_all_rim() {
 /// nonsense.
 #[test]
 fn section_12_6_the_rim_of_a_size_that_is_no_size_is_a_tenth_of_r() {
-    for kind in UnitKind::ALL {
+    for kind in UnitKind::EVERY {
         let want = area(&rim(kind, LARGE));
         for radius_px in [0.0, -1.0, f32::NAN, f32::INFINITY] {
             let got = area(&rim(kind, radius_px));
