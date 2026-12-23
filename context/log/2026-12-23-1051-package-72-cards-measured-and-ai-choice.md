@@ -20,6 +20,8 @@
   Corrosive Darts at 20%: worth 341 gold in round 5 and 505 in round 7.
   Fable at medium effort wrote the code and Opus read it.
   Not run: the game on a screen, Windows.
+  Then pull request 210 (packages 76 to 79) was merged into the branch, without a conflict, as it goes to `main` first: on the combined code `cargo test --workspace` gave 4,206 passed, 0 failed, 2 ignored, and the lints passed.
+  The cards were measured without the Summoner.
 - Open:
   - The 20% is ours and waits for treemom's word only if it plays wrong.
   - Medium and Hard now never take Rapid Deployment, Drill and Drilled Crews, whose worth does not pass the skip's 50 gold.
