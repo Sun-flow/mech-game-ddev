@@ -1,7 +1,7 @@
 # Package 71: the other screens of the reinforcement cards
 
 - Date and who: 2026-12-22, an agent session for treemom; the code read by a second agent
-- PR and branch: opened from `claude/project-thread-yy6zv2` once pull request 194, which has the same branch name, has merged
+- PR and branch: [pull request 194](https://github.com/Sun-flow/mech-game-ddev/pull/194), `claude/project-thread-yy6zv2`, with the offer panel and packages 66 to 69 (pull requests 197, 193, 196, 195) merged in
 - Input: `SPECS.md` section 20.10 and the row of package 71 in 20.14, after treemom's review of the mockups (A223, A224); the offer panel was the first part ([log](2026-12-22-1805-package-71-card-offer-panel.md)).
 - Changed:
   - `SPECS.md`, in commits before the code: the readings P71.11 to P71.17 in 20.10, Refund and Sell in 10.5, the actions `build.refund` and `build.sell_pack` in 12.10.
