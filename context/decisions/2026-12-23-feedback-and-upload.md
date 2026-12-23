@@ -31,7 +31,7 @@ treemom answered P60.1 to P60.9: eight as built, and P60.2 changed to the browse
 
 - **P60.2.** On Linux, yes: the crate tries several openers where the game tried `xdg-open` alone; it does not try `xdg-open` itself, so the game keeps that as the last resort. On Windows it is about equal: it starts the default browser itself, where `rundll32` asked the shell to. It also refuses anything that is not a web address.
 - **P60.3.** Not important now: a player behind a required proxy can still send on GitHub or by hand. It is worth adding if a tester reports it.
-- **P60.5.** It is possible. The 8 MiB is our own limit; Cloudflare's free plan takes a request of up to 100 MB. What holds it down is the 10 ms of processor time the free plan gives a request, as the service reads the whole file to check it. Compressing the file before sending would fit far larger logs in the same limit. Nothing is changed until she asks.
+- **P60.5.** It is possible. The 8 MiB is our own limit; Cloudflare's free plan takes a request of up to 100 MB. What holds it down is the 10 ms of processor time the free plan gives a request, as the service reads the whole file to check it. Compressing the file before sending would fit far larger logs in the same limit. She then asked for it ([decision note](2026-12-23-packed-feedback-upload.md)).
 
 ## What it changes
 
