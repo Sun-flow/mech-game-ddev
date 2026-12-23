@@ -49,7 +49,7 @@ What a feedback file itself may contain is set by `SPECS.md` section 13.10.
 The limit is 5 requests in 60 seconds for one address, enforced by the host's rate limiting binding (`[[ratelimits]]` in `wrangler.toml`).
 That is what `SPECS.md` R18.17 (section 13.10) says today.
 Section 18.9 first asked for 30 requests an hour, but the binding offers periods of 10 or 60 seconds only.
-Whether 5 in 60 seconds stays is open question `P60.1` for treemom; until she answers, it is what runs.
+treemom kept 5 in 60 seconds on 2026-12-23 (P60.1).
 The binding counts in each of the host's locations on its own and is not exact, so it slows a flood and is not a hard cap.
 
 ## Deploying it from a fresh Cloudflare account
@@ -127,7 +127,7 @@ curl -i -X POST -H "Content-Type: application/json" --data-binary @../big.json h
 
 The file is 8,380,053 bytes, just under the limit, and the first line of the answer is `HTTP/2 201`.
 If the answer is another status, or the connection breaks off, the Worker ran out of processor time.
-treemom then chooses between the paid Workers plan and a lower upload limit (open question `P60.8`); until she does, the limit stays 8 MiB.
+treemom then chooses between the paid Workers plan and a lower upload limit; on 2026-12-23 she kept the free plan and 8 MiB (P60.8).
 Delete `../big.json` afterwards.
 
 ### Measured at the deployment of 2026-12-22
@@ -144,7 +144,7 @@ On the free plan, with Wrangler 4.176.2, against `https://mech-game-uploads.botm
 | Quick posts in a row from one address | 27 accepted, the 28th answered 429 |
 | `fetch.py` on Windows | listed and downloaded every stored file |
 
-The rate limit let 27 posts through, not 5, because the binding counts in each location on its own and is not exact ("The rate limit" above; open question `P60.1`).
+The rate limit let 27 posts through, not 5, because the binding counts in each location on its own and is not exact ("The rate limit" above; P60.1).
 
 These checks use `curl`, so they do not check how the game verifies the service's certificate.
 The repository's tests post over plain HTTP to the test's own machine, so the first real Send from a release build is the check of the certificate path, and nothing else is.
