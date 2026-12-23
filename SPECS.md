@@ -450,6 +450,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   The Seeder's pick uses a next value whole, not a chance roll: index = (next value) % (the number of units to pick from).
   The fading interception adds the roll of an Interceptor's shot at a rocket (R8.7; A186).
   The techs of section 21 add the rolls of Retribution (R21.5) and of Toxic Skin (R21.9), both in section 8.5; a battle in which nobody owns either draws exactly as before.
+  The hits of a Skirmisher whose owner holds Corrosive Darts add another (R20.26), and only those.
   Elusive adds to the Evasion roll, which becomes the Scout's dodge (R21.8; A216), and draws in one new place: when a melee blow is aimed at a Scout whose owner has it and that has a stack and no shroud.
   All arithmetic below wraps at 64 bits.
 - **R6.23 Seeding.** The generator is seeded from the 64-bit round seed (rule R7.9) with SplitMix64: set z to the seed; four times, do `z += 0x9E3779B97F4A7C15`, then `x = z`, `x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9`, `x = (x ^ (x >> 27)) * 0x94D049BB133111EB`, and output `x ^ (x >> 31)`.
@@ -1288,7 +1289,8 @@ Geometry follows section 6.2 exactly.
   The card is read when the hit lands, from the slot in the attacker's ID, and counts also when the attacker has died.
   A status a variant gives counts for the statistics and the experience of the unit that gave it, as R17.15 has it: `poison_by` and `burn_by` name that unit.
 - **R20.26 Armour loss.** Each unit has `armour_lost`, 0 at the start of a battle; its armour in R8.12 is its stat less `armour_lost`, never below 0.
-  A hit by a Skirmisher with Corrosive Darts adds 2 to it, and a blow by a Berserker with Rending Blades adds 5 for its target, not for the units its splash reaches (treemom: "should have armor shred instead, 5 per hit").
+  A hit by a Skirmisher with Corrosive Darts adds 2 to it by chance (A246, treemom: "change it from being guaranteed to being a percent chance"): a roll of 3,355,443 in 16,777,216, which is 20% (R6.25), made when the card's status would be given, so only for a unit that is then alive and not intangible.
+  A blow by a Berserker with Rending Blades adds 5 for its target, not for the units its splash reaches (treemom: "should have armor shred instead, 5 per hit").
   It lasts for the battle and is counted also for a unit that has no armour left.
 - **R20.27 Mark.** Each unit has `mark_ticks` and `mark_pct`, 0 at the start.
   A hit by a Scout with Tracer Rounds sets them to 90 and 15, and a Sniper's shot with Hunter's Mark to 150 and 25; a mark is not replaced by a weaker one (a lower `mark_pct`) while it lasts, and one as strong starts its time again.
@@ -1930,7 +1932,9 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   A card is one it **can take** when the rules let it (R20.3), the card's cost (R20.12) leaves it at least 200 of the gold it has, and the card is not Redeploy, Recycler, Mobile Command, Mobile Beacon or Command Beacon, which it has no use for.
   - **The random builder** skips every offer and draws nothing for it (our reading, P70.1).
   - **Easy** (treemom: "easy should randomly select, with a 30% chance to skip"): it picks one of ten at random and skips on the first three; otherwise it picks one of the cards it can take at random, in the order of the offer; with none it skips.
-  - **Medium and Hard** (our proposal, the same for both): of the cards they can take, they leave out a template or a variant for a kind they have placed no pack of, and take the one with the highest cost, the first in the offer on a tie; with none they skip.
+  - **Medium and Hard** (A247, treemom: "make it smarter at being efficient with cards"; the same for both): of the cards they can take, they leave out a template or a variant for a kind they have placed no pack of, and work out for each of the others its **gain**, its worth in gold by section 12.18 less its cost.
+    They take the card with the highest gain, the first in the offer on a tie, if its gain is more than the 50 gold a skip gives; otherwise they skip.
+    Until then they took the card with the highest cost, which won 20% of the duels against this rule.
 
   No level reads the cards an opponent holds.
 - **R20.32 What a card asks for.** Only choices the plan's check accepts (R20.14, R20.18) are considered.
@@ -1938,7 +1942,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
     Medium and Hard take the first in the order of R19.18, by the score of R19.17 with nothing bought yet; Medium does not pick among three here (our reading, P70.2).
     With a card that asks for a tech as well, only kinds with a tech to choose are considered.
   - **A tech.** Every level picks one of those the card accepts for the kind at random, in the order of section 12.3.
-  - **A pack.** Easy picks one at random, in purchase order; Medium and Hard take the one with the highest level, the first in purchase order on a tie.
+  - **A pack.** Easy picks one at random, in purchase order; Medium and Hard take the one whose kind costs the most, as a level is worth the pack's cost, then the one with the highest level, then the first in purchase order (A247).
 - **R20.33 Drops and free copies.** A drop (R20.14) is placed straight after the card is chosen, and a free copy of Bulk Order (R20.17) straight after the pack that brings it, each as the level places a bought pack: R19.12 for Easy; R19.15 and R19.14 for Medium and Hard, a drop sent to a flank being the round's one pack there.
   When a drop finds no place the card is not taken, and the AI skips; it tries no other card (our reading, P70.3).
   When a free copy finds none, the pack that brings it is not bought, and no more packs are bought this round.
@@ -3390,7 +3394,8 @@ Every number below lives once and is read from there by rules and interface alik
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
 | Burning ground | each 15 ticks of standing on it, 20, ignoring armour | R17.19 (A159) |
 | Freezing ground | after 45 ticks of standing on it, frozen for 22 ticks | R17.19, R17.20 (A159) |
-| Corrosive Darts, Rending Blades | 2 and 5 armour lost with each hit | R20.26 (section 8.5) |
+| Corrosive Darts | 3,355,443 in 16,777,216 (20%) for each hit: 2 armour lost | R20.26 (section 8.5; A246) |
+| Rending Blades | 5 armour lost with each hit | R20.26 (section 8.5) |
 | Tracer Rounds, Hunter's Mark | a mark of + 15 in 100 for 90 ticks, and of + 25 in 100 for 150 ticks | R20.27 |
 | Chill | Cryo Rounds 3 points and 90 ticks, Frost Bolts 5 points and 120 ticks; at 15 points frozen for 22 ticks, then no chill for 90 ticks | R20.28 |
 | Shock Hammer | every 3rd attack freezes its target for 15 ticks | R20.30 |
@@ -4078,7 +4083,7 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 
 | # | Identifier | Name | Kind | Cost | First round | Text |
 | --- | --- | --- | --- | --- | --- | --- |
-| 50 | `corrosive_darts` | Corrosive Darts | Skirmisher | 50 | 2 | Each hit lowers the target's armour by 2 for the battle. |
+| 50 | `corrosive_darts` | Corrosive Darts | Skirmisher | 200 | 5 | Each hit has a 20% chance to lower the target's armour by 2 for the battle. |
 | 51 | `tracer_rounds` | Tracer Rounds | Scout | 50 | 2 | Each hit marks the target for 3 seconds: it takes +15% damage. |
 | 52 | `scorch_flak` | Scorch Flak | Interceptor | 50 | 2 | Each hit on a unit sets it burning. |
 | 53 | `rending_blades` | Rending Blades | Berserker | 100 | 3 | Each hit lowers the target's armour by 5 for the battle. |
@@ -4113,6 +4118,62 @@ No variant is repeatable and none asks for a choice.
 What the data holds of a row (AC124): its number, its identifier, its category, its cost, its first round, whether it is repeatable, what it asks, and for a template the kinds it is open to; for a card that names one kind, that kind, and for a card that needs a kind of one tier, that tier (R20.3).
 "Ranged kinds" are those whose projectile in section 12.1 is not "none".
 Names and texts are rows of the text table (section 5.5), which package 71 adds.
+
+### 12.18 What a card is worth to the AI
+
+What Medium and Hard take a card to be worth in gold when they choose from an offer (R20.31, A247); no battle reads it.
+Every worth is a whole number, a division rounded down.
+
+- **Gold N:** N.
+- **Rounds N:** N for each round from the next one up to round 7, so N x (7 - the round's number), and 0 from round 7 on: most matches end about then.
+- **Army P:** P in 100 of the **army's gold**: the sum over the AI's packs of the pack's cost (section 12.2) x its level, plus 100 x the round's number for the packs it is about to buy.
+- **Army by kinds P:** Army P, times the number of different kinds the AI has packs of, 6 at most.
+- **Kind P:** P in 100 of the **kind's gold**: the same sum over its packs of the card's kind, plus 50 x the round's number.
+- **Price:** four thirds of the card's cost.
+
+| Worth | Cards |
+| --- | --- |
+| Gold 600 | Elite Drop |
+| Gold 400 | Twin Drop, Veteran Drop, Heavy Drop |
+| Gold 300 | Mastery |
+| Gold 200 | Wild Drop, Recon Drop, Marksman Drop, Line Drop, Prototype, Battlefield Promotion |
+| Gold 100 | Swarm Drop, Skirmish Drop, Field Research, War College |
+| Gold 50 | Rapid Deployment |
+| Gold 40 | Drilled Crews, Drill |
+| Rounds 120 | Field Academy |
+| Rounds 100 | War Chest, Standardized Manufacturing |
+| Rounds 80 | Research Grant |
+| Rounds 75 | Investment |
+| Rounds 60 | Salvage Rights, Extra Deployment |
+| Rounds 50 | Bulk Order |
+| Rounds 40 | Supply Line |
+| Rounds 35 | Surplus Stock |
+| Rounds 25 | Consolation Fund |
+| Army 8 | Spearhead |
+| Army 7 | Adrenaline |
+| Army 5 | Opening Volley |
+| Army 4 | Deployment Shields, Hardened Army, Munitions |
+| Army 2 | Last Stand |
+| Army 1 | Field Repairs |
+| Army by kinds 2 | Combined Arms |
+| Kind 40 | Elite |
+| Kind 20 | Corrosive Darts, Toxic Canisters |
+| Kind 13 | Improved |
+| Kind 12 | Plated |
+| Kind 10 | Rending Blades |
+| Kind 9 | Tracer Rounds |
+| Kind 7 | Rapid, Frost Bolts |
+| Kind 6 | Toxic Pulse |
+| Kind 5 | Sharpened, Flame Lance |
+| Kind 4 | Reinforced |
+| Kind 3 | Extended, Scorch Flak |
+| Kind 2 | Hunter's Mark, Static Barrier |
+| Kind 1 | Concussive Blows, Shock Hammer, Cryo Rounds |
+| Price | Veteran |
+| Gold 0 | every other card: Swift, Mass-Produced, Forced March, Attrition Doctrine, Toxic Swarm, Incendiary Shells, Cross-Training, and the five the AI never takes (R20.31) |
+
+The worth of the kind upgrades but Elite and Veteran, the army-wide cards but Drilled Crews, and the variants is what package 72 measured in battles (`context/design/balance-testing.md`, "What a card is worth in gold"); that of a drop is what its packs cost; the others are from what the AI buys and keeps in its matches.
+A change to what a card does measures it again and changes this table with it.
 
 ## 13. Dev tools, logging and test environment
 
