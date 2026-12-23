@@ -2376,7 +2376,8 @@ The heading "Choose up to m kinds to ban", m being the bans per player (section 
 - The shop's stat block (Q232).
   While the pointer rests on a shop item, faded or not, a small panel shows beside the pointer, below and to the right of it, moved inside the window where it would not fit; while a shop item has keyboard focus and the pointer is not on an item, it shows beside that item, at its right.
   It holds the kind's shape, the pack's name, its unit count and cost; the kind's one-line summary (section 10.15); and the pack's effective stats with the info box's icons, in its grid of three columns and in its order, DPS and projectile speed included (UI16; A171, A172), counting the local player's techs for that kind, those bought this round included, at level 1, as a pack is bought, with a changed stat's base value beside it in small muted text (Q138, Q139).
-  Under the Summoner's stats, after a thin line, it holds the Thrall's shape, the line "Summons a Thrall every 7 s" (The info box, "Summoning", below) and the Thrall's effective stats in the same grid, with the local player's techs and cards for the Summoner counted (R21.13), at the level a Summoner's pack is bought at.
+  Under the Summoner's stats, after a thin line, it holds the Thrall's shape, the words "Each Thrall" and the Thrall's effective stats in the same grid, with the local player's techs and cards for the Summoner counted (R21.13), at the level a Summoner's pack is bought at.
+  The time between two Thralls is in the one-line summary above and is not written a second time (A232).
   It never shows the gains of a level, and its stats show no cards (R18.9): it follows the pointer and takes none.
   It holds no control and takes no click; it goes as soon as the pointer leaves the item or focus leaves the shop.
   It shows after Lock in as it does while planning (A192).
@@ -7035,7 +7036,7 @@ The AI and the benchmark scenario below are package 79's.
 - **The Draft/ban screen (section 10.4)** shows 16 cards; package 78 makes a mockup of it first, and treemom reviews it.
 - **Looks (section 12.9).** The Summoner is a hollow square with a filled dot at its centre, radius 15; the Thrall a teardrop pointing the way it faces, radius 6, never smaller than 3 pixels.
   An acid ground is drawn as a ground with a zigzag edge; a unit on acid shows a small zigzag under its health bar; the unit card says "On acid", and a spawn's with Soul Link "Soul Link +N%".
-  The Summoner's info box shows a dash for damage and for attacks per second, and the line "Summons a Thrall every 7 s"; its stat block shows the Thrall's row under its own.
+  The Summoner's info box shows a dash for damage and for attacks per second, and the line "Summons a Thrall every 7 s"; its stat block shows the Thrall's row under its own, headed "Each Thrall" (A232).
 - **The Units guide (section 10.15)** gains the Summoner: summary "Summons a fighter every seven seconds."; how it is played: "Stands behind the line and grows an army the longer the battle lasts. It cannot fight for itself, so anything that reaches it kills it. Its techs choose what its Thralls are for."
   The wording is ours, for treemom to read in package 78's pull request.
 - **The AI.** The Summoner's category is support (R8.33) and its role Support (section 12.15); package 79 runs the counter table again with it (section 12.16).
