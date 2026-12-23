@@ -1068,7 +1068,7 @@ Geometry follows section 6.2 exactly.
   | Combined Arms | maximum HP x (100 + 3 x k) / 100, damage x (100 + 3 x k) / 100, k being the different kinds among the player's placed packs, at most 6 |
   | Spearhead | maximum HP x 5/4, damage x 5/4, for the kind the player has the most placed packs of (the first in the order of section 12.1 on a tie) |
 
-  A kind card changes the units of its kind; an army-wide card every unit of the player; a unit spawned in battle is changed as its kind is.
+  A kind card changes the units of its kind; an army-wide card every unit of the player; a unit spawned in battle is changed as its kind is, a Thrall as the Summoner is (R21.13).
   Mass-Produced changes every unit of the kind the player owns, those of packs bought before the card too.
   The placed packs that Combined Arms and Spearhead count are those the battle is created from (R8.14), from every round so far, each pack once whatever its size or level; a unit that dies or appears during the battle changes neither.
   So a level 1 Striker with Hardened Frame whose owner holds Reinforced and then Hardened Army has 600 x 6/5 = 720, then 792, then 871.2 HP; a level 2 Striker with neither tech nor other card than Improved has 1,200 x 6/5 = 1,440 HP and 420 x 11/10 = 462 damage.
@@ -1088,6 +1088,9 @@ Geometry follows section 6.2 exactly.
   Armour and Hardened Frame change both the Summoner and its Thralls; High-Caliber changes the Thralls only, 15% more of 0 being 0.
 - **R21.13 The Thrall, a spawned kind (Q463).** A spawned kind has a row in section 12.1 and none in section 12.2: it is not in the shop, cannot be banned, placed or named by a plan (R8.22 and R8.29 reject its number as an unknown kind), and has no category or role.
   A Thrall's stats for a player are its row with that player's techs for the **Summoner** applied as R8.1 applies them, in the order the player bought them (treemom: "stat techs like damage, armor, and health apply to the spawns and the summoner"); no tech is bought for the Thrall, and a rule that asks whether a Thrall's owner has a tech for its kind is answered no.
+  The owner's held cards then change the row as R20.19 has them: an army-wide card as it changes every unit, and a card held with the Summoner, or Spearhead while the Summoner is the kind it acts on, as it changes the Summoner.
+  So a Thrall whose owner holds Hardened Army and Reinforced for the Summoner has 300 x 11/10 = 330, then 363 HP.
+  Extended adds its 30 to whatever range the row has at that place: 170 with Ranged Spawns, and 30 more reach for a Thrall that strikes in melee, as Range does for the Summoner of a player who holds Cross-Training with it (P76.9).
   The battle state's header holds them as the stats of kind 16 (section 6.5).
   Its level is the level of the Summoner that summoned it, at that moment (R17.7), so the level bought for a Summoner's pack doubles its Thralls' HP and damage as it doubles the Summoner's HP.
   Its unit value is 15 wherever a rule reads a unit value (life points, a free-for-all's points), and its tier is 1 where a rule reads a tier, so Scavenge leaves one Chaff for it; when it dies it gives 30 experience x its level (R17.8), a Skirmisher's.
@@ -6850,7 +6853,7 @@ treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% incre
 ### 21.7 The Summoner
 
 **Moved by package 76.** The two rows now live in section 12.1 with their derived values in section 12.13, the pack's row in section 12.2, the Summoner's techs in section 12.3, R21.12 and R21.13 in section 8.1, R21.14 in section 8.7 with its place in the tick in section 6.6, its fields in section 6.5 and R8.14, its numbers in section 12.4 and its offsets in section 12.7; a Thrall's level in R17.7, its experience in R17.8 and its unit value in R8.16; where this section and those differ, they hold.
-What a reinforcement card does for a Thrall (R20.19) is not built: the cards of section 20 were not merged when package 76 was built.
+What a reinforcement card does for a Thrall (R20.19) is in R21.13 there.
 
 treemom: "summoner (T3) -- creates some sort of spawned unit, with various playstyles deriving from techs. summoned unit should be a melee unit to start, with around 300 hp. summoned every 7 seconds (provisional number)", and "the summoner (which does not have an attack projectile of its own)".
 

@@ -50,7 +50,7 @@ Any data, example or fixture must satisfy all of these.
 8. **Tech cost for a kind = 200 + 200 x (techs and tech levels already owned for that kind).**
 9. **A unit's stats = its kind's base stats with its owner's techs for that kind applied,** in purchase order, and then its owner's held reinforcement cards, in the order taken (R20.19).
    Nothing else changes stats at spawn.
-   A Thrall's are its row with its owner's techs for the Summoner (`SPECS.md` R21.13), and Soul Link changes a spawn's maximum HP, armour and damage in battle (R21.19).
+   A Thrall's are its row with its owner's techs and cards for the Summoner (`SPECS.md` R21.13), and Soul Link changes a spawn's maximum HP, armour and damage in battle (R21.19).
 10. **Melee means projectile "none", with projectile speed 0.** An instant shot (the Sniper's) also has speed 0 and is ranged.
     So has the Summoner's "summon", which is ranged and attacks nothing (R21.12).
     A kind with a minimum range has minimum range < attack range.
