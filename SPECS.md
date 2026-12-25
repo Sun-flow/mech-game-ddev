@@ -1904,7 +1904,7 @@ Each AI seat plays at a level of its own: **Easy**, **Medium** or **Hard** (R19.
 It never bans a kind, never chats, never sells a pack (R20.24), locks in as soon as every human player has locked in, continues at once on the Result screen, and always agrees to a rematch.
 
 The rules numbered R19 were written in section 19 and moved here by package 62 under their own numbers; where section 19 and this section differ, this section holds.
-Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) is a first number from reasoning, not a measurement (section 19).
+Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) is a first number from reasoning, not a measurement (section 19); the worths of section 12.19 and the counter table of section 12.16 are measured.
 
 - **R19.1 The levels (Q413, Q415).** An AI seat plays at one of three levels, Easy, Medium or Hard.
   A fourth level above Hard is kept for a builder that fights its candidate boards: its number is reserved, it has no name yet and no lobby offers it.
@@ -2035,7 +2035,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   The packs come first because the packs per round (R20.20) are what a round cannot buy back; what a level or a tech is worth is our measure, hers to change.
   - **The options.** A **level** for each pack of the AI from an earlier round that can level and has not been given one this round: it is worth the pack's cost (section 12.2) and costs the level's price.
     A **tech** for each kind the AI has a pack of, placed or bought this round, and each tech of that kind it can still buy a level of (R8.22 step 4, counting those bought this round), while it has bought fewer than two techs this round: it costs the kind's next tech price and is worth W x G / 75 gold, rounded down.
-    There W is the tech's worth for the kind in section 12.19, halved and rounded down for a second or third level of the tech, and G is the **kind's gold**: the sum over the AI's packs of the kind, placed and bought this round, of the pack's cost x its level, a level bought this round counted.
+    There W is the tech's worth for the kind in section 12.19, halved and rounded down for a second or third level of the tech, and G is the **kind's gold**: the sum over the AI's packs of the kind, placed and bought this round, of the pack's cost x its level, a level bought this round counted; a pack bought this round has the level it is placed at (R20.18).
   - **The rate** of an option is 100 x its worth / its price, rounded down; an option with a price of 0 has the rate 100 x its worth.
     An option that costs more than the gold left, or whose rate is below 50, is left out: the gold is worth more as next round's packs.
   - **The choice.** The options are ordered by rate, highest first; among equals the levels come first, in purchase order, then the techs in the order of their kinds in section 12.1 and then that of section 12.3.
@@ -2071,7 +2071,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   - **What it pays.** Where a rule of this section asks what a pack, a tech or a level costs the AI (what it can afford, the gold left, the budget of R8.32, the gold spent per category of R19.18, what Hard saves for), it reads the prices of R20.16.
     Where a cost stands for what a pack is worth (the mass of R19.9, the weights and the need of R19.17, "the dearer kind first", what a level is worth and the kind's gold of R19.21), it stays the cost of section 12.2 (our reading, P70.4).
   - **Drops among the packs.** A drop or a free copy of this round counts wherever these rules count the AI's packs placed or bought this round (R19.11, R19.17 step 2, R19.21).
-    It is no purchase: it does not count towards the packs per round, the repeat of R19.17, Easy's spending, or Easy's "round's first pack" (our reading, P70.5).
+    It is no purchase: it does not count towards the packs per round, the repeat of R19.17 or Easy's spending (our reading, P70.5).
     From the next round on nothing tells it from a bought pack, so for R19.19 a drop of the round before counts as a pack bought in it.
   - **Techs and range.** The techs for a kind are those that apply to it for the AI: one that Cross-Training opened stands in its place in the order of section 12.3.
     To Medium and Hard such a tech is worth 0, as it has no number in section 12.19, so they do not buy it (R19.21); Easy and the random builder may (R8.32).
