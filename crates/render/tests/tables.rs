@@ -50,8 +50,8 @@ fn the_contrast_formula_gives_the_known_extremes() {
 // Section 12.9: the look table.
 // ---------------------------------------------------------------------------
 
-/// Section 12.9: Kind, Shape and Radius of each row.
-const LOOK: [(UnitKind, Shape, f32); UnitKind::COUNT] = [
+/// Section 12.9: Kind, Shape and Radius of each row, the Thrall's last.
+const LOOK: [(UnitKind, Shape, f32); 17] = [
     (UnitKind::Striker, Shape::Triangle, 10.0),
     (UnitKind::Sentinel, Shape::Square, 20.0),
     (UnitKind::Ranger, Shape::NarrowDiamond, 10.0),
@@ -67,6 +67,8 @@ const LOOK: [(UnitKind, Shape, f32); UnitKind::COUNT] = [
     (UnitKind::Interceptor, Shape::ThreeArms, 10.0),
     (UnitKind::Echo, Shape::RingedDot, 12.0),
     (UnitKind::Seeder, Shape::Semicircle, 12.0),
+    (UnitKind::Summoner, Shape::FramedDot, 15.0),
+    (UnitKind::Thrall, Shape::Teardrop, 6.0),
 ];
 
 #[test]
@@ -81,6 +83,16 @@ fn section_12_9_every_row_of_the_look_table() {
         assert_eq!(table[index], expected, "row {index}");
         assert_eq!(*render::look::look(kind), expected, "look({kind:?})");
         assert_eq!(kind as usize, index, "the rows are in the kinds' order");
+    }
+}
+
+/// The table has a row for every kind of the battle state, the Thrall's
+/// among them (R21.13), and `look` answers from it.
+#[test]
+fn section_12_9_the_table_has_a_row_for_every_kind() {
+    assert_eq!(render::look::look_table().len(), UnitKind::EVERY.len());
+    for kind in UnitKind::EVERY {
+        assert_eq!(render::look::look(kind).kind, kind);
     }
 }
 
@@ -119,6 +131,9 @@ fn section_12_9_the_proportions_and_times() {
         ring_hole: 1.0 / 2.0,
         ringed_dot_centre: 1.0 / 2.0,
         ringed_dot_ring_width: 1.0 / 6.0,
+        framed_dot_centre: 1.0 / 3.0,
+        framed_dot_frame_width: 1.0 / 6.0,
+        teardrop_body: 3.0 / 5.0,
         arm_width: 1.0 / 3.0,
         star_inner: 1.0 / 2.0,
         trapezoid_top: 1.0 / 2.0,

@@ -77,6 +77,8 @@ fn section_10_4_the_role_is_put_together_from_data() {
     assert_eq!(role(UnitKind::Seeder), "Support, canister, splash");
     assert_eq!(role(UnitKind::Sniper), "Ranged, instant");
     assert_eq!(role(UnitKind::Echo), "Ranged, pulse, splash");
+    // R21.12: it attacks nothing.
+    assert_eq!(role(UnitKind::Summoner), "Support, summons");
 }
 
 /// Section 10.4: the detail line holds the role, HP, damage, range, attacks
@@ -94,20 +96,32 @@ fn section_10_4_the_detail_line() {
     assert!(detail(UnitKind::Chaff).contains("Pack of 18   ·   100 gold"));
 }
 
-/// Section 10.4 (A159): "A kind whose damage is 0, the Seeder, shows a
-/// dash, "-", where its damage would stand, as in the info box"; every
-/// other kind's damage is its number.
+/// Section 10.4 (R21.12): the Summoner has a dash for its damage and, where
+/// its attacks per second would stand, what it does.
 #[test]
-fn a159_the_seeders_damage_is_a_dash_in_the_detail_line() {
+fn r21_12_the_summoners_detail_line() {
+    assert_eq!(
+        detail(UnitKind::Summoner),
+        "Support, summons   ·   HP 1,200   ·   Damage -   ·   Range 200   ·   \
+         Summons a Thrall every 7 s   ·   Pack of 1   ·   300 gold"
+    );
+}
+
+/// Section 10.4 (A159): a kind whose damage is 0, the Seeder and the
+/// Summoner, shows a dash, "-", where its damage would stand, as in the
+/// info box; every other kind's damage is its number.
+#[test]
+fn a159_a_damage_of_0_is_a_dash_in_the_detail_line() {
     assert_eq!(
         detail(UnitKind::Seeder),
         "Support, canister, splash   ·   HP 900   ·   Damage -   ·   Range 220   ·   \
          0.25 attacks per second   ·   Pack of 2   ·   200 gold"
     );
     assert!(TEXT.contains(&DETAIL_NO_DAMAGE));
-    for kind in UnitKind::ALL {
+    for kind in card_kinds() {
         let dash = detail(kind).contains("Damage -");
-        assert_eq!(dash, kind == UnitKind::Seeder, "{}", kind.name());
+        let none = matches!(kind, UnitKind::Seeder | UnitKind::Summoner);
+        assert_eq!(dash, none, "{}", kind.name());
         assert!(!detail(kind).contains("Damage 0"), "{}", kind.name());
     }
 }
@@ -155,18 +169,19 @@ fn r11_8_the_screen_passes_the_checks() {
     }
 }
 
-/// Section 10.4: 15 cards in the order of section 12.2; the cards are one
+/// Section 10.4 (AC145): 16 cards in the order of section 12.2; the cards are one
 /// stop, then Confirm bans; focus starts on the first card (section 10.1).
 #[test]
-fn section_10_4_fifteen_cards_in_order_as_one_stop() {
+fn section_10_4_sixteen_cards_in_order_as_one_stop() {
     let sample = SampleMatch::new();
     let view = sample.view(ban(&[], BanStage::Choosing), OnlineView::default());
     let mut harness = driven_harness(&view, Fixture::default(), show);
     assert_eq!(focused_label(&harness).as_deref(), Some("Chaff, Tier 1"));
-    assert_eq!(packs().len(), 15);
+    assert_eq!(card_kinds().len(), 16);
     assert!(shows(&harness, "Echo, Tier 2"));
     assert!(shows(&harness, "Seeder, Tier 2"));
-    for row in packs() {
+    assert!(shows(&harness, "Summoner, Tier 3"));
+    for row in card_kinds().map(pack) {
         let label = format!("{}, Tier {}", kind_name(row.kind), row.tier);
         assert!(shows(&harness, &label), "no card `{label}`");
     }
@@ -206,10 +221,10 @@ fn section_10_4_the_arrow_keys_move_between_cards() {
     for _ in 0..20 {
         press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     }
-    assert_eq!(focused_label(&harness).as_deref(), Some("Shield, Tier 3"));
+    assert_eq!(focused_label(&harness).as_deref(), Some("Summoner, Tier 3"));
 }
 
-/// R11.8 (b) with section 10.1: Left and Right reach all 14 cards, in the
+/// R11.8 (b) with section 10.1: Left and Right reach every card, in the
 /// order of section 12.2, and stop at the first and the last; a banned card
 /// is reached like any other.
 #[test]
@@ -221,7 +236,8 @@ fn r11_8_b_the_arrow_keys_reach_every_card() {
     );
     let mut harness = driven_harness(&view, Fixture::default(), show);
     let cards = arrow_walk_across(&mut harness).expect("a sound group");
-    let expected: Vec<String> = packs()
+    let expected: Vec<String> = card_kinds()
+        .map(pack)
         .iter()
         .map(|row| format!("{}, ", kind_name(row.kind)))
         .collect();
@@ -263,7 +279,7 @@ fn section_10_1_locked_cards_are_drawn_at_half_opacity() {
         let view = sample.view(ban(&TWO_PICKED, stage), OnlineView::default());
         let harness = driven_harness(&view, Fixture::default(), show);
         let fills = card_fills(&harness);
-        assert_eq!(fills.len(), 15, "{stage:?}: {fills:?}");
+        assert_eq!(fills.len(), UnitKind::COUNT, "{stage:?}: {fills:?}");
         for fill in fills {
             assert!(
                 fill.a().abs_diff(alpha) <= 1,
@@ -593,4 +609,63 @@ fn ac112_a_click_at_the_alert_s_place_reaches_the_cards() {
     }
     harness.run_ok();
     assert_eq!(commands(&harness), [Command::ToggleBan(kind)]);
+}
+
+/// Section 10.4, "Layout" (A238): the cards of each tier are centred in the
+/// window under the tier's name, a tier that does not fit in one line goes
+/// on in the next, centred too, all of it in the middle of the window's
+/// height, and Confirm bans is at the right of the
+/// block, whose left holds the count.
+#[test]
+fn section_10_4_the_rows_are_centred_under_their_tiers() {
+    for (width, lines, timed) in [
+        (1280.0, vec![4, 9, 3], true),
+        (1280.0, vec![4, 9, 3], false),
+        (860.0, vec![4, 6, 3, 3], true),
+    ] {
+        let sample = SampleMatch::new();
+        let phase = PhaseView::Ban(BanView {
+            timer_left_ms: timed.then_some(18_000),
+            picks: &[],
+            stage: BanStage::Choosing,
+        });
+        let view = sample.view(phase, OnlineView::default());
+        let mut harness = driven_harness(&view, Fixture::default(), show);
+        harness.set_size(egui::vec2(width, 900.0));
+        harness.run_ok();
+        let cards = harness.state().state.state.card_rects.clone();
+        assert_eq!(cards.len(), UnitKind::COUNT);
+        let mut rows: Vec<Vec<egui::Rect>> = Vec::new();
+        for card in cards {
+            assert_eq!(card.size(), CARD_SIZE);
+            match rows.last_mut() {
+                Some(row) if row[0].top() == card.top() => row.push(card),
+                _ => rows.push(vec![card]),
+            }
+        }
+        assert_eq!(rows.iter().map(Vec::len).collect::<Vec<_>>(), lines);
+        for row in &rows {
+            let middle = (row[0].left() + row[row.len() - 1].right()) / 2.0;
+            assert!((middle - width / 2.0).abs() <= 1.0, "{middle} of {width}");
+        }
+        let widest = rows.iter().map(|row| row[row.len() - 1].right());
+        let right = widest.fold(0.0, f32::max);
+        let count = harness.get_by_label("Your bans: 0 / 2").rect();
+        let confirm = harness.get_by_label("Confirm bans").rect();
+        assert!(count.right() < confirm.left(), "{width}");
+        let heading = harness.get_by_label("Choose up to 2 kinds to ban").rect();
+        let (above, below) = (heading.top(), 900.0 - confirm.bottom());
+        // In the narrow window the detail line takes a second line, which the
+        // height leaves out, so that the cards do not move when it does.
+        let second_line = if width < 1000.0 { 18.0 } else { 0.0 };
+        assert!(
+            (above - below).abs() <= 2.0 + second_line,
+            "{above} above, {below} below"
+        );
+        assert!(confirm.right() >= right - 1.0, "{width}");
+        for tier in ["Tier 1", "Tier 2", "Tier 3"] {
+            let name = harness.get_by_label(tier).rect();
+            assert!((name.center().x - width / 2.0).abs() <= 1.0, "{tier}");
+        }
+    }
 }

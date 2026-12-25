@@ -140,12 +140,20 @@ impl<'a> Purchases<'a> {
 
 /// R8.33, R19.18: the kinds that are not banned and whose price (R20.16) for
 /// `player` is no more than `gold`, in the order of section 12.1.
+///
+/// A stand-in of package 76: no builder buys the Summoner until package 79
+/// has run the counter table with it and placed it (sections 12.15, 12.16
+/// and 21.12); the AI's plans are those of the fifteen kinds before it.
 fn affordable(state: &MatchState, player: &PlayerState, gold: u32) -> Vec<UnitKind> {
     UnitKind::ALL
         .into_iter()
+        .filter(|&kind| kind != NOT_BOUGHT_YET)
         .filter(|&kind| !is_banned(state, kind) && pack_price(player, kind) <= gold)
         .collect()
 }
+
+/// The kind no builder buys yet (see [`affordable`]).
+const NOT_BOUGHT_YET: UnitKind = UnitKind::Summoner;
 
 /// What the packs `bought` cost `player` (R8.22 step 3).
 pub(crate) fn price_of(player: &PlayerState, bought: &[PlannedPack]) -> u32 {

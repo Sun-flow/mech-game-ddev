@@ -315,10 +315,10 @@ fn ac121_a_card_that_names_a_banned_kind_is_in_no_pool() {
 #[test]
 fn r20_3_a_card_that_needs_a_tier_is_left_out_when_the_whole_tier_is_banned() {
     let mut state = duel_with_packs(9, 0);
-    // Tier 3 is the Artillery and the Shield.
-    state.banned = vec![UnitKind::Artillery];
-    assert!(pool(&state).contains(&Card::HeavyDrop));
+    // Tier 3 is the Artillery, the Shield and the Summoner.
     state.banned = vec![UnitKind::Artillery, UnitKind::Shield];
+    assert!(pool(&state).contains(&Card::HeavyDrop));
+    state.banned.push(UnitKind::Summoner);
     let without_tier_3 = pool(&state);
     assert!(!without_tier_3.contains(&Card::HeavyDrop));
     assert!(without_tier_3.contains(&Card::LineDrop));
@@ -1026,10 +1026,13 @@ fn r20_10_step_0a_the_choices_hold_what_the_cards_row_asks_for_and_none_otherwis
     assert!(!check(1, striker, 255, 0));
     assert!(!check(1, 255, range, 0));
     assert!(!check(1, 255, 255, 1));
-    // A kind: one of the 15, and nothing else.
+    // A kind: one that can be bought, of the tier the card names (Line Drop
+    // tier 1, the Summoner tier 3), and nothing else.
     assert!(check(2, striker, 255, 0));
     assert!(!check(2, 255, 255, 0));
-    assert!(!check(2, 15, 255, 0));
+    assert!(!check(2, UnitKind::Summoner as u8, 255, 0));
+    assert!(!check(2, UnitKind::Thrall as u8, 255, 0));
+    assert!(!check(2, 17, 255, 0));
     assert!(!check(2, striker, range, 0));
     assert!(!check(2, striker, 255, 1));
     // A kind and a tech: both, with numbers that exist.
@@ -1037,9 +1040,15 @@ fn r20_10_step_0a_the_choices_hold_what_the_cards_row_asks_for_and_none_otherwis
     assert!(!check(3, striker, 255, 0));
     assert!(!check(3, 255, range, 0));
     assert!(!check(3, striker, 0, 0));
-    // Tech 47 is the last (section 12.3): Bulk Up, the Bruiser's.
-    assert!(check(3, UnitKind::Bruiser as u8, 47, 0));
-    assert!(!check(3, UnitKind::Bruiser as u8, 48, 0));
+    // Tech 47 is the Bruiser's last, 48 to 52 are the Summoner's, and 52 is
+    // the last of all (section 12.3).
+    let (bruiser, summoner) = (UnitKind::Bruiser as u8, UnitKind::Summoner as u8);
+    assert!(check(3, bruiser, 47, 0));
+    assert!(!check(3, bruiser, 48, 0));
+    for own in 48..=52 {
+        assert!(check(3, summoner, own, 0), "{own}");
+    }
+    assert!(!check(3, summoner, 53, 0));
     // A pack: one the player placed in an earlier round.
     assert!(check(4, 255, 255, 1));
     assert!(check(4, 255, 255, 4));

@@ -74,7 +74,6 @@ mod tests {
             attacker: UnitId(attacker),
             amount: Fx::from_int(amount),
             ignores_armour: true,
-            death_throes: false,
             strikes: false,
             credited: true,
         }

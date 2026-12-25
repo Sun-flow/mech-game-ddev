@@ -141,6 +141,11 @@ pub(crate) fn unit_on_team(id: u32, team: u8, kind: UnitKind, pos: Vec2) -> Unit
         blows: 0,
         route_left: 0,
         route_offset: Vec2::ZERO,
+        summon_ticks: if kind == UnitKind::Summoner { 210 } else { 0 },
+        summoned: 0,
+        essence: 0,
+        acid_ticks: 0,
+        copied: false,
     }
 }
 
@@ -154,7 +159,7 @@ pub(crate) fn player(slot: u8, team: u8) -> BattlePlayer {
     BattlePlayer {
         slot: Slot(slot),
         team: TeamId(team),
-        stats: UnitKind::ALL.map(|kind| effective_stats(kind, &[])),
+        stats: UnitKind::EVERY.map(|kind| effective_stats(kind, &[])),
         techs: UnitKind::ALL.map(|_| tech_levels(&[])),
         levelled: Vec::new(),
         cards: Vec::new(),
@@ -182,7 +187,7 @@ pub(crate) fn bare_player(slot: u8, team: u8) -> BattlePlayer {
     BattlePlayer {
         slot: Slot(slot),
         team: TeamId(team),
-        stats: [no_stats; UnitKind::COUNT],
+        stats: [no_stats; UnitKind::TOTAL],
         techs: [TechLevels::NONE; UnitKind::COUNT],
         levelled: Vec::new(),
         cards: Vec::new(),
@@ -210,6 +215,7 @@ fn state(rng: Rng, players: Vec<BattlePlayer>, walls: Vec<Wall>, units: Vec<Unit
         delayed_blasts: Vec::new(),
         grounds: Vec::new(),
         fields: Vec::new(),
+        spawns: [0; Slot::COUNT],
         longest_battle_ticks: crate::data::rule_constants().longest_battle_ticks,
     }
 }
@@ -239,12 +245,29 @@ pub(crate) fn bare_battle(teams: &[u8], walls: Vec<Wall>, units: Vec<Unit>) -> B
 }
 
 /// Gives the player in `slot` the techs `bought` for `kind`: the stats and
-/// the tech levels, as creating a battle would (R8.1). Units already in the state
-/// keep their HP and barrier HP.
+/// the tech levels, as creating a battle would (R8.1); for the Summoner the
+/// Thrall's stats too (R21.13). Units already in the state keep their HP
+/// and barrier HP.
 pub(crate) fn give_techs(state: &mut BattleState, slot: u8, kind: UnitKind, bought: &[Tech]) {
     let player = &mut state.players[usize::from(slot)];
     player.stats[kind as usize] = effective_stats(kind, bought);
     player.techs[kind as usize] = tech_levels(bought);
+    if kind == UnitKind::Summoner {
+        let thrall = UnitKind::Thrall;
+        player.stats[thrall as usize] = effective_stats(thrall, bought);
+    }
+}
+
+/// Counts the living spawns of each player into the header's `spawns`, as
+/// the rules keep it (R21.19): for a state whose units a test wrote by
+/// hand.
+pub(crate) fn count_spawns(state: &mut BattleState) {
+    state.spawns = [0; Slot::COUNT];
+    for unit in &state.units {
+        if unit.alive && unit.is_spawn() {
+            state.spawns[usize::from(unit.owner.0)] += 1;
+        }
+    }
 }
 
 /// Gives the player in `slot` the cards `cards`, each held with no kind and

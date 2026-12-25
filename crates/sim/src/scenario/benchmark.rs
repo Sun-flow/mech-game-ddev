@@ -3,7 +3,7 @@
 //! 16.9 adds for the second milestone.
 
 use super::Scenario;
-use super::armies::{add_army, finish, own_every_tech_of, point};
+use super::armies::{FIFTEEN_KINDS, add_army, finish, own_every_tech_of, point};
 use crate::data::{LayoutId, UnitKind, WallLayoutId, layout};
 use crate::num::{Fx, Slot, Vec2};
 use crate::rules::new_match;
@@ -95,7 +95,8 @@ pub(super) fn duel_2000() -> Scenario {
 
 /// The battle of `duel-2000` and of each board of `rr8-4000`: the two
 /// players of `pair` alone (R16.6) on `layout`, whose arena is the duel's,
-/// with wall layout 2 and round seed 1; both own every tech of every kind,
+/// with wall layout 2 and round seed 1; both own every tech of every kind
+/// but the Summoner (section 21.12),
 /// and each has the first `count` units of the army of `duel-2000`, the
 /// first of the pair standing as slot 0 of `duel-2000` and the second as
 /// its slot 1.
@@ -105,7 +106,7 @@ fn battle_in_duel_columns(layout: LayoutId, pair: [Slot; 2], count: u32) -> Batt
         .players
         .retain(|player| pair.contains(&player.slot));
     for slot in pair {
-        for kind in UnitKind::ALL {
+        for kind in FIFTEEN_KINDS {
             own_every_tech_of(&mut match_state, slot, kind);
         }
     }

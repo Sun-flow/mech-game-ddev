@@ -57,7 +57,8 @@ fn list_attackers(
     let intercepted = &frame.intercepted;
     let mut attackers = Vec::new();
     for (index, unit) in state.units.iter().enumerate() {
-        if !unit.alive || unit.is_frozen() {
+        // A Summoner attacks nothing: it is never in the list (R21.12).
+        if !unit.alive || unit.is_frozen() || unit.kind.summons() {
             continue;
         }
         if unit.kind.launches_canisters() {
@@ -157,7 +158,7 @@ fn attack(
     let Some(target) = state.unit(unit.target).cloned() else {
         return;
     };
-    if unit.kind.is_melee() {
+    if state.projectile_of(&unit).is_none() {
         // 3. If the target died earlier in this step, or became intangible
         // (R21.1), nothing further happens.
         if target.can_be_reached() {
@@ -256,7 +257,7 @@ pub(super) fn melee_attack(
         return;
     }
     let unit = state.units[index].clone();
-    let stats = *state.stats_of(&unit);
+    let stats = state.stats_of(&unit);
     // The blow on the target never ignores armour.
     let blow = make_blow(target.id, unit.id, damage, false);
     let mut removed = deal_damage(state, frame, blow);
@@ -617,14 +618,14 @@ mod tests {
                 Death {
                     victim: UnitId(FOE),
                     killer: UnitId(1),
-                    by_death_throes: false,
                     fall: false,
+                    max_hp: Fx::from_int(1000),
                 },
                 Death {
                     victim: UnitId(1),
                     killer: UnitId(FOE),
-                    by_death_throes: false,
                     fall: false,
+                    max_hp: Fx::from_int(1000),
                 },
             ]
         );

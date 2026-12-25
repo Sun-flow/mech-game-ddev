@@ -89,6 +89,7 @@ fn create_canister(state: &mut BattleState, frame: &mut TickFrame, index: usize,
         freezes: state.unit_has_tech(seeder, Tech::CryoCanisters),
         toxic: state.holds_card(seeder.owner, Card::ToxicCanisters),
         slows: true,
+        acid: false,
     };
     frame.events.push(BattleEvent::Attacked {
         attacker: seeder.id,
@@ -464,6 +465,7 @@ mod tests {
                 freezes: false,
                 toxic: false,
                 slows: true,
+                acid: false,
             }]
         );
         assert!(!state.grounds[0].lies());
@@ -572,6 +574,7 @@ mod tests {
             freezes: false,
             toxic: false,
             slows: true,
+            acid: false,
         }
     }
 

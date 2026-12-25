@@ -1,6 +1,6 @@
 //! Running one balance battle to its end and measuring it.
 
-use sim::data::pack;
+use sim::data::unit_value_of;
 use sim::rules::{RoundOutcome, round_result};
 use sim::state::{BattleStatus, TickFrame, step};
 use sim::{BattleEvent, BattleState, Fx, UnitKind};
@@ -160,10 +160,13 @@ impl Tallies {
         usize::from(slot != self.a_slot)
     }
 
-    /// The tally of `kind` on the side of the player in `slot`.
+    /// The tally of `kind` on the side of the player in `slot`. A Thrall,
+    /// which has no pack and no row, counts for the Summoner, as its
+    /// statistics count for its Summoner's pack (R21.13): a stand-in of
+    /// package 76, until package 79 says how the suites count spawns.
     fn kind_mut(&mut self, slot: u8, kind: UnitKind) -> &mut KindTally {
         let side = self.side_of(slot);
-        &mut self.sides[side].kinds[kind as usize]
+        &mut self.sides[side].kinds[kind.tech_kind() as usize]
     }
 
     /// Before the first tick: the units each kind starts with.
@@ -222,7 +225,8 @@ impl Tallies {
                 let max = state.stats_of(unit).max_hp.raw().max(1);
                 // A level costs its pack's cost again (R17.10), so a unit
                 // is worth its value once per level.
-                let value = u64::from(pack(unit.kind).unit_value) * u64::from(unit.level.max(1));
+                // A Thrall, which has no pack, has the 15 of R21.13.
+                let value = u64::from(unit_value_of(unit.kind)) * u64::from(unit.level.max(1));
                 let hp = u64::try_from(unit.hp.raw().max(0)).unwrap_or(0);
                 tally.value_left_milli += value * 1_000 * hp / u64::try_from(max).unwrap_or(1);
             }
@@ -312,7 +316,7 @@ mod tests {
         // Before the first tick every unit has full HP.
         let state = build_battle(&a, &b, 0, 0, 1).expect("no flank");
         let [tally, _] = Tallies::new(&a, &b, 0).finish(&state);
-        let gold = 2 * 2 * pack(UnitKind::Sniper).cost;
+        let gold = 2 * 2 * sim::data::pack(UnitKind::Sniper).cost;
         assert_eq!(tally.pack_gold, gold);
         assert_eq!(tally.cost, gold);
         assert_eq!(tally.kinds[UnitKind::Sniper as usize].gold, gold);

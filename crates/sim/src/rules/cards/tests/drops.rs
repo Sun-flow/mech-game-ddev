@@ -368,7 +368,8 @@ fn r20_14_heavy_drops_tech_is_new_for_its_kind_free_and_counts_as_owned() {
 fn r20_18_heavy_drop_is_in_no_pool_without_a_tier_3_kind_that_has_a_tech_to_give() {
     let mut state = duel_with_packs(7, 0);
     assert!(pool(&state).contains(&Card::HeavyDrop));
-    // Player 1 owns every tech of the Artillery and of the Shield.
+    // Player 1 owns every tech of the Artillery, the Summoner and the
+    // Shield, the three kinds of tier 3.
     let every_tech_of = |kind: UnitKind| {
         crate::data::techs_for(kind)
             .iter()
@@ -376,6 +377,15 @@ fn r20_18_heavy_drop_is_in_no_pool_without_a_tier_3_kind_that_has_a_tech_to_give
             .collect::<Vec<_>>()
     };
     state.players[1].techs = every_tech_of(UnitKind::Artillery);
+    state.banned = vec![UnitKind::Shield];
+    assert!(
+        pool(&state).contains(&Card::HeavyDrop),
+        "the Summoner is left"
+    );
+    state.banned.clear();
+    state.players[1]
+        .techs
+        .extend(every_tech_of(UnitKind::Summoner));
     assert!(
         pool(&state).contains(&Card::HeavyDrop),
         "the Shield is left"

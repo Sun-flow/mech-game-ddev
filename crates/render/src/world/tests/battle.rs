@@ -316,7 +316,7 @@ fn section_10_6_below_half_the_health_bars_outline_is_notched() {
 
 /// Section 12.11, Health bars: "never, impaired, always". Section 12.9: with
 /// Impaired the bar is drawn for a unit that has lost HP, or that is
-/// poisoned, burning or frozen at full HP (A169).
+/// poisoned, burning, frozen or on acid at full HP (A169).
 #[test]
 fn section_12_11_health_bars_follow_the_setting() {
     let full = battle(vec![unit(id(0, 1), UnitKind::Sentinel, [500.0, 500.0])]);
@@ -336,7 +336,9 @@ fn section_12_11_health_bars_follow_the_setting() {
     burning.units[0].burn_ticks = 30;
     let mut frozen = full.clone();
     frozen.units[0].frozen_ticks = 22;
-    for state in [&poisoned, &burning, &frozen] {
+    let mut on_acid = full.clone();
+    on_acid.units[0].acid_ticks = 1;
+    for state in [&poisoned, &burning, &frozen, &on_acid] {
         assert!(has_bar(state, HealthBars::Always));
         assert!(has_bar(state, HealthBars::Impaired));
         assert!(!has_bar(state, HealthBars::Never));
@@ -422,6 +424,41 @@ fn section_12_9_the_two_marks_differ_by_shape_and_side_not_by_colour() {
     assert_eq!(top_at(&list, [470.5, 471.5]), None);
     assert_eq!(top_at(&list, [522.0, 463.5]), None);
     assert_eq!(top_rgb_at(&list, [522.5, 471.0]), Some(light));
+}
+
+/// Section 12.9 (R21.17): a unit on acid shows "a small zigzag under its
+/// health bar": four strokes, 20 wide and 5 high under a bar 5 high, so from
+/// x 490 to 510 and y 472 to 477, with its corners at the bottom at x 495
+/// and 505. It follows the Health bars setting, and at the ends of the bar
+/// stands nothing.
+#[test]
+fn section_12_9_a_unit_on_acid_shows_a_zigzag_under_its_bar() {
+    let light = crate::look::world_colours().light;
+    let mut state = sentinel_with_hp(75);
+    state.units[0].acid_ticks = 2;
+    let list = frame_of(&state, &[], 0.0, &settings());
+    let shown = |x: f32, y: f32| top_rgb_at(&list, [x, y]) == Some(light);
+    for (x, y) in [
+        (492.5, 474.5),
+        (497.5, 474.5),
+        (502.5, 474.5),
+        (507.5, 474.5),
+    ] {
+        assert!(shown(x, y), "the middle of a stroke at {x}, {y}");
+    }
+    for (x, y) in [(495.0, 476.0), (505.0, 476.0), (500.0, 473.0)] {
+        assert!(shown(x, y), "a corner at {x}, {y}");
+    }
+    for (x, y) in [(495.0, 473.0), (505.0, 473.0), (500.0, 476.5)] {
+        assert!(!shown(x, y), "between two strokes at {x}, {y}");
+    }
+    assert_eq!(top_at(&list, [474.0, 464.0]), None);
+    assert_eq!(top_at(&list, [526.0, 465.0]), None);
+
+    let plain = frame_of(&sentinel_with_hp(75), &[], 0.0, &settings());
+    assert_eq!(top_at(&plain, [497.5, 474.5]), None);
+    let never = frame_of(&state, &[], 0.0, &bar_settings(HealthBars::Never));
+    assert_eq!(top_at(&never, [497.5, 474.5]), None);
 }
 
 /// Section 12.9: "The marks are part of the health bar: they are drawn
@@ -1148,6 +1185,7 @@ fn ground(delay: u16, burns: bool, freezes: bool) -> sim::Ground {
         freezes,
         toxic: false,
         slows: true,
+        acid: false,
     }
 }
 
@@ -1337,6 +1375,50 @@ fn section_12_9_a_burning_ground_has_lines_and_a_freezing_one_dots() {
     assert_eq!(both.lines(), burning.lines());
     assert_eq!(both.dots(), freezing.dots());
     assert_eq!(both.marks.len(), both.lines() + both.dots());
+}
+
+/// Section 12.9 (R21.17): an acid ground's outline is a zigzag between the
+/// circle of its radius and one 5 pixels inside it, so it differs from every
+/// other ground by its shape; nothing is inside it, and it stands still.
+#[test]
+fn section_12_9_an_acid_ground_has_a_zigzag_edge() {
+    let mut acid = ground(0, false, false);
+    acid.slows = false;
+    acid.acid = true;
+    let state = with_ground(acid, Vec::new());
+    let blue = entry_colour(2);
+    let list = frame_between(&state, 0.0);
+    let reaches: Vec<f32> = corners_of(&list, blue)
+        .into_iter()
+        .map(|p| distance(p, [400.0, 400.0]))
+        .collect();
+    let (least, most) = reaches
+        .iter()
+        .fold((f32::MAX, 0.0_f32), |(least, most), reach| {
+            (least.min(*reach), most.max(*reach))
+        });
+    assert!((38.5..=40.5).contains(&most), "{most}");
+    assert!((32.5..=35.5).contains(&least), "{least}");
+    // 251 pixels round at 8 a tooth: 31 teeth of two strokes each.
+    assert_eq!(reaches.len(), 31 * 2 * 6);
+    // Walking round at the middle of the teeth crosses the line again and
+    // again; a plain outline is crossed nowhere.
+    let crossed = |state: &BattleState| {
+        let list = frame_between(state, 0.0);
+        let on = |step: u32| {
+            let turn = std::f32::consts::TAU * step as f32 / 1_000.0;
+            let at = [400.0 + 36.7 * turn.cos(), 400.0 + 36.7 * turn.sin()];
+            top_rgb_at(&list, at) == Some(blue)
+        };
+        (0..1_000).filter(|step| on(*step) && !on(step + 1)).count()
+    };
+    assert_eq!(crossed(&state), 62);
+    let slowing = with_ground(ground(0, false, false), Vec::new());
+    assert_eq!(crossed(&slowing), 0);
+    let mut painter = Painter::new();
+    let first = frame_at(&mut painter, &state, &[], 0, &settings());
+    let later = frame_at(&mut painter, &state, &[], 500, &settings());
+    assert_eq!(corners_of(&first, blue), corners_of(&later, blue));
 }
 
 /// Section 12.9: a burning ground's lines are diagonal: each runs at 45

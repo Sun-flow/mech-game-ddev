@@ -279,6 +279,9 @@ fn pin_setups() -> Vec<SandboxSetup> {
                 // unit (A193), and the pin is of the placement, not of a
                 // pack's size.
                 counts.packs[UnitKind::Echo as usize] = 0;
+                // Nor Summoner packs: the count and the sum were recorded
+                // with the fifteen kinds before it, and stay those setups'.
+                counts.packs[UnitKind::Summoner as usize] = 0;
             }
             setups.push(SandboxSetup {
                 sides,

@@ -159,6 +159,7 @@ pub fn counted_units<'a>(
         delayed_blasts: Vec::new(),
         grounds: Vec::new(),
         fields: Vec::new(),
+        spawns: [0; Slot::COUNT],
         longest_battle_ticks: 0,
     };
     for (pair, battle) in boards {

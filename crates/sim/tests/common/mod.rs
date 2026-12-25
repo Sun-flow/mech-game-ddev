@@ -173,7 +173,8 @@ pub fn assert_starts_as_a_battle(name: &str, state: &BattleState) {
         let owner = state
             .player(unit.owner)
             .unwrap_or_else(|| panic!("{name}: unit {:?} has no owner", unit.id));
-        let stats = owner.stats[unit.kind as usize];
+        // Its stats at its level (R17.7).
+        let stats = state.stats_of(unit);
         assert_eq!(unit.id.owner(), unit.owner, "{name}");
         assert!(!unit.id.is_spawned(), "{name}");
         assert_eq!(unit.team, owner.team, "{name}");

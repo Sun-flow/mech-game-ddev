@@ -32,13 +32,13 @@ fn stdout_of(args: &[&str]) -> String {
 /// after those of the first milestone, in this order: `ffa4-1`,
 /// `ffa4-3000`, `rr8-4000`, `rr8-1`". `sim` lists those of one battle that
 /// are golden, the last `ffa4-1` and, since section 13.8 adds them,
-/// `variants-1`, `beacon-1` and those of the techs of section 21,
+/// `variants-1`, `beacon-1`, `summoners-1` and those of the techs of section 21,
 /// `tech-regeneration` last.
 fn listed_names() -> Vec<&'static str> {
     let mut names = scenario::names();
     let before_the_techs = names.split(|name| name.starts_with("tech-")).next();
     let before_the_techs = before_the_techs.expect("the list is not empty");
-    assert!(before_the_techs.ends_with(&["ffa4-1", "variants-1", "beacon-1"]));
+    assert!(before_the_techs.ends_with(&["ffa4-1", "variants-1", "beacon-1", "summoners-1"]));
     assert_eq!(names.last(), Some(&"tech-regeneration"));
     names.extend(["ffa4-3000", "rr8-4000", "rr8-1"]);
     // Section 13.8: the third milestone's scenario comes last.

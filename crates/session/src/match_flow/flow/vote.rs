@@ -25,8 +25,9 @@ pub(crate) fn shuffle<T>(rng: &mut Rng, items: &mut [T]) {
     }
 }
 
-/// R16.10: the order that settles a tie of the vote: "the 15 kinds of
-/// section 12.1 shuffled", by a generator seeded from the match.
+/// R16.10: the order that settles a tie of the vote: the 16 kinds of
+/// section 12.1 that can be bought, shuffled by a generator seeded from the
+/// match. The Thrall, which cannot be banned, is not among them (R21.13).
 fn tie_order(match_id: &MatchId) -> [UnitKind; UnitKind::COUNT] {
     let mut kinds = UnitKind::ALL;
     let mut rng = Rng::from_seed(ban_order_seed(match_id));
@@ -88,13 +89,13 @@ mod tests {
 
     const MATCH: MatchId = MatchId([0x39; 16]);
 
-    /// The shuffle of R16.10, written out from the rule for 15 places: for
-    /// place 14 down to place 1, the value drawn `% (place + 1)` names the
-    /// place it changes with.
+    /// The shuffle of R16.10, written out from the rule for the 16 places of
+    /// the kinds that can be bought: for place 15 down to place 1, the value
+    /// drawn `% (place + 1)` names the place it changes with.
     fn shuffled_by_the_rule(match_id: &MatchId) -> Vec<UnitKind> {
         let mut rng = Rng::from_seed(ban_order_seed(match_id));
         let mut kinds = UnitKind::ALL.to_vec();
-        let mut place = 14;
+        let mut place = 15;
         while place >= 1 {
             let drawn = (rng.next_u64() % (place as u64 + 1)) as usize;
             let (at_place, at_drawn) = (kinds[place], kinds[drawn]);
@@ -134,7 +135,7 @@ mod tests {
     }
 
     #[test]
-    fn r16_10_the_tie_order_is_the_15_kinds_shuffled_from_the_match() {
+    fn r16_10_the_tie_order_is_the_16_kinds_shuffled_from_the_match() {
         for id in [[0; 16], [0x39; 16], [0xFF; 16]] {
             let match_id = MatchId(id);
             let order = tie_order(&match_id);
@@ -143,6 +144,9 @@ mod tests {
             let mut sorted = order.to_vec();
             sorted.sort();
             assert_eq!(sorted, UnitKind::ALL.to_vec());
+            assert_eq!(sorted.len(), 16);
+            // The Thrall cannot be banned, so it is in no order (R21.13).
+            assert!(!sorted.contains(&UnitKind::Thrall));
         }
         // "Seeded from the match": another match, another order.
         assert_ne!(tie_order(&MatchId([0; 16])), tie_order(&MatchId([1; 16])));

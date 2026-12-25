@@ -8,7 +8,7 @@
 
 use super::Scenario;
 use super::armies::own_techs;
-use super::golden::{place_column, to_the_end};
+use super::golden::{MIDDLE_Y, place_column, to_the_end};
 use crate::data::{LayoutId, Tech, UnitKind, WallLayoutId, tech_row};
 use crate::num::Slot;
 use crate::rules::new_match;
@@ -87,7 +87,7 @@ pub(super) fn build(name: &str) -> Option<Scenario> {
     for &kind in tech_row(solo.tech).applies_to {
         own_techs(&mut state, Slot(0), kind, &[solo.tech]);
     }
-    place_column(&mut state, Slot(0), solo.left, 620, 120, false);
-    place_column(&mut state, Slot(1), solo.right, 820, 120, false);
+    place_column(&mut state, Slot(0), solo.left, (620, MIDDLE_Y), 120, false);
+    place_column(&mut state, Slot(1), solo.right, (820, MIDDLE_Y), 120, false);
     Some(to_the_end(solo.name, &state, 300 + n))
 }
