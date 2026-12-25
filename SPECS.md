@@ -147,7 +147,7 @@ A state is left only by the exits listed for it.
 | **Ban** | The match starts with draft/ban on | Pick up to the match's bans per player (section 4.4), 2 to start; confirm; chat; camera does not apply | 30 s; none when the build timer is No limit (section 4.4) | All picks revealed and checked (a player whose list breaks the rules forfeits, R7.11), shown until the host's `Phase` arrives, 2 s later (R7.9) -> Build 1. Timer end confirms the current picks |
 | **Build n** | Ban is done, or the match starts without it (n = 1); a counted round n - 1 ended and the match goes on | Buy, place, move, rotate and sell this round's packs; undo; buy techs; inspect any pack; lock in; move the camera; chat | the build timer of section 4.4: 60 s to start online, none to start against the AI; shortened by the last player timer (section 4.4) | The local player has locked in (the timer end locks in automatically) and every player's commitment has arrived -> Reveal n |
 | **Reveal n** | Every commitment for round n is in | Move the camera; select and inspect packs; chat. Nothing that changes a plan; the Build screen stays up as section 10.5's "Locked in" has it, with no control changing the plan (Q130, A192), and a banner says "Waiting for the other player" until the plans arrive | none (the waiting allowance, R7.14) | Every plan revealed, checked and applied -> Battle n. A plan that breaks the rules (R7.11): its player forfeits; if two or more teams are left the battle is fought without them (A176), otherwise it is not run -> Game over |
-| **Battle n** (attempt 0 or 1) | Reveal n is done; or a round that was not verified is replayed | Watch; move the camera; inspect units; choose a battle speed; chat. No action changes the fight | at most the match's longest battle (section 4.4), 2,700 ticks to start | The battle is over on this client (R8.15) -> Result n |
+| **Battle n** (attempt 0 or 1) | Reveal n is done; or a round that was not verified is replayed | Watch; move the camera; inspect units; choose a battle speed; chat. No action changes the fight | at most the match's longest battle (section 4.4), 5,400 ticks to start | The battle is over on this client (R8.15) -> Result n |
 | **Result n** | Battle n is over on this client | Read the result; move the camera over the final field; continue; chat | 10 s, counted from the moment the status is final (R7.22; Q325) | When the screen is done (R7.22): verified and the match goes on -> Build n + 1, on the host's `Phase`; verified and the match is decided (R8.30) -> Game over; not verified on attempt 0 -> Battle n attempt 1, on the host's `Phase`; not verified on attempt 1 -> Game over with no winner; not confirmed, which only a duel's round can be (R7.13; no LP changes; the absent player forfeits) -> Game over |
 | **Game over** | See above; or a surrender or a forfeit that ends the match, from any state after the lobby (R7.21) | See the outcome; ask for a rematch; save the match file; chat; go to the main menu | none | All players asked for a rematch -> Lobby (same seats, colours and settings). Main menu -> leaves the session |
 
@@ -177,7 +177,7 @@ Each client runs its own timer from the moment it receives the phase message fro
 | Showing the revealed bans | 2 s |
 | Build phase | the build timer of section 4.4: 60 s to start online, none to start against the AI |
 | The last player's build time, with the last player timer on | at most 60 s (section 4.4) |
-| Battle | at most the match's longest battle (section 4.4): 2,700 ticks (90 s) to start |
+| Battle | at most the match's longest battle (section 4.4): 5,400 ticks (3 min) to start |
 | Result screen | 10 s (Q325) |
 | Waiting allowance, per player, for the whole match | 60 s |
 | Grace before a player counts as late | 5 s |
@@ -219,7 +219,7 @@ The settings `cards` and `card_ruleset` (R20.1, R20.4) and the round plan's card
 | Gold per round | 150, 200, 300 x n | 200 x n | 200 x n | yes |
 | Starting gold | 0, 100, 200 | 100 | 100 | yes: plan checking (R8.22) |
 | Packs per round | 2, 3, 4, 5 | 3 | 3 | yes: plan checking (R8.22) |
-| Longest battle | 90 s, 2 min, 3 min: 2,700, 3,600 or 5,400 ticks | 90 s | 90 s | yes |
+| Longest battle | 3 min, 4 min, 6 min: 5,400, 7,200 or 10,800 ticks | 3 min | 3 min | yes |
 | Reinforcement cards (R20.1) | on, off | on | on | yes: plan checking (R8.22) |
 
 The setting "AI builder" was removed with the counter-picking builder (R19.2): each AI seat has a level of its own, which is no match setting (section 8.12): the host changes it on the seat (sections 10.3 and 16.4), changing it clears no READY, and a rematch keeps it with the seats.
@@ -418,7 +418,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   Otherwise the step is (dx x s / l, dy x s / l), each computed in `i64` on raw values and truncated towards zero.
 - **R6.15 No angles.** `sim` has no sine, cosine or other transcendental function.
   Directions are vectors.
-- **R6.16 Ranges.** Unit coordinates stay inside the arena (at most 2,880); a projectile can fly past its edge, by at most a tenth of the distance it was fired over (R8.8), which the number type holds with room to spare.
+- **R6.16 Ranges.** Unit coordinates stay inside the arena (at most 4,000); a projectile can fly past its edge, by at most a tenth of the distance it was fired over (R8.8), which the number type holds with room to spare.
   HP, barrier HP and damage stay below 32,767.
   Sums that can exceed that (the damage statistics of rule R8.12) are `i64` raw values.
   Outside these ranges no operation panics or differs between debug and release builds: converting a whole number (R6.7), negating and dividing by a whole number (R6.11) saturate at the `i32` limits, the squares and sums of R6.12 and R6.13 saturate at the `i64` limits, and a length too large for an `Fx` gives the largest `Fx`.
@@ -737,7 +737,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 1 | `Hello` | joiner to host | `game_version`: text; `name`: text, at most 24 characters |
 | 2 | `Welcome` | host to joiner | `your_slot`: `u8`; `lobby`: the `Lobby` fields below |
 | 3 | `Refuse` | host to joiner | `reason`: `u8` (1 version differs, 2 match is full, 3 match already started, 4 lobby closed); `host_version`: text |
-| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 90, 120 or 180), `starting_gold` (`u16`: 0, 100 or 200; R17.13), `cards` (yes/no; R20.1), `card_ruleset` (`u8`: 0, the random draw of R20.4, the only one there is); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `level` (`u8`: the level of an AI seat, 1 Easy, 2 Medium or 3 Hard, and 0 for a person or an empty seat; any other value, 4 included, is a protocol error; R19.1, R19.3), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
+| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 180, 240 or 360), `starting_gold` (`u16`: 0, 100 or 200; R17.13), `cards` (yes/no; R20.1), `card_ruleset` (`u8`: 0, the random draw of R20.4, the only one there is); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `level` (`u8`: the level of an AI seat, 1 Easy, 2 Medium or 3 Hard, and 0 for a person or an empty seat; any other value, 4 included, is a protocol error; R19.1, R19.3), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
 | 5 | `SetColour` | client to host | `colour`: `u8`, 1 to 8 |
 | 6 | `SetReady` | client to host | `ready`: yes/no |
 | 7 | `Start` | host to all | `match_id`: 16 bytes; then the `Lobby` fields as they stand |
@@ -922,7 +922,7 @@ Two things never change, so that clients of different versions can still tell ea
   1. nothing has arrived from them for more than 5 s;
   2. their `Commit` is missing and the phase's timer ended more than 5 s ago, the phase's timer being the build timer or, for the last player, the last player timer (R4.2); with no timer this never holds;
   3. their `Reveal` is missing and every commitment has been in for more than 5 s;
-  4. their `last` digest is missing and the observer's own battle ended more than 5 s ago (more than the match's longest battle plus 5 s ago, 95 s to start, if one of their digests already differed in this attempt: the two battles are then no longer the same length, and the other may honestly run a whole battle longer);
+  4. their `last` digest is missing and the observer's own battle ended more than 5 s ago (more than the match's longest battle plus 5 s ago, 185 s to start, if one of their digests already differed in this attempt: the two battles are then no longer the same length, and the other may honestly run a whole battle longer);
   5. they are the host, and a `Phase` it owes is missing more than 5 s after it was due: the one after the bans (due 2 s after the observer applied them, R7.9) or the one after a Result screen (due when the observer's screen was done, R7.22).
      While a player is late their allowance decreases in real time (once, however many of the five hold).
      When it reaches 0 the player is **gone**: they forfeit.
@@ -1042,8 +1042,8 @@ Geometry follows section 6.2 exactly.
   | Hardened Frame | maximum HP x 6/5 | maximum HP x 11/10 |
   | Overdrive | move speed x 6/5 | move speed x 11/10 |
   | High-Caliber | damage x 23/20 | damage x 43/40 |
-  | Rapid Fire | attacks per second + 0.4 | attacks per second + 0.2 |
-  | Frenzy | attacks per second + 0.5 | attacks per second + 0.25 |
+  | Rapid Fire | attacks per second + 0.2 | attacks per second + 0.1 |
+  | Frenzy | attacks per second + 0.25 | attacks per second + 0.125 |
   | Stabilizer | minimum range = 75 | none: one level |
   | Barrier | barrier radius = 40, barrier HP = 1,500 | none: one level |
   | Expand Barrier | barrier radius + 30 | barrier radius + 15 |
@@ -1051,7 +1051,7 @@ Geometry follows section 6.2 exactly.
   | Fortify | maximum HP + 250, armour + 15 | maximum HP + 125, armour + 7.5 |
   | Fortress Mode | barrier HP + 1,500, move speed = 0 | none: one level |
   | Wide Canisters | splash radius + 10 | splash radius + 5 |
-  | Ranged Spawns | the Thrall's row for the owner (R21.13): attack range = 140, projectile = bullet, projectile speed = 350; nothing of the Summoner's | none: one level |
+  | Ranged Spawns | the Thrall's row for the owner (R21.13): attack range = 140, projectile = bullet, projectile speed = 175; nothing of the Summoner's | none: one level |
 
   Lingering Ground is a behaviour tech with levels, the one exception to the rule that only the techs that change a stat have them: the time a ground lasts is not a stat of section 12.1 (A159).
   Its first level adds 60 ticks to the time a ground of its owner's Seeders lies and each later level 30, read from its level when a canister is created (R17.18).
@@ -1103,7 +1103,7 @@ Geometry follows section 6.2 exactly.
   Its unit value is 15 wherever a rule reads a unit value (life points, a free-for-all's points), and its tier is 1 where a rule reads a tier, so Scavenge leaves one Chaff for it; when it dies it gives 30 experience x its level (R17.8), a Skirmisher's.
   These three numbers are in section 12.4.
   Its damage, kills and experience count for the pack of its Summoner (`pack_id`).
-- **R21.15 Ranged Spawns (treemom: "turn spawned units into ranged units, with range 140"; Q466).** A stat tech of one level, bought for the Summoner, that changes the Thrall's row for its owner and nothing of the Summoner's: attack range = 140, projectile = bullet, projectile speed = 350.
+- **R21.15 Ranged Spawns (treemom: "turn spawned units into ranged units, with range 140"; Q466).** A stat tech of one level, bought for the Summoner, that changes the Thrall's row for its owner and nothing of the Summoner's: attack range = 140, projectile = bullet, projectile speed = 175, a Skirmisher's (350 until A253 halved every speed).
   Its damage, attacks per second and HP stay.
   It is applied at its place in the purchase order, as R8.1 applies every tech; a Thrall whose owner has it creates a bullet by R8.8 where a melee Thrall strikes its blow, with no pass-through, no splash and none of the techs a kind's own shots can have.
 - **R21.19 Soul Link (treemom: "for each spawned unit (spawned by any summoner), give other spawns +5% hp, armor, and damage"; Q469).** A **spawn** is a Thrall, summoned or copied, or a copy of any kind made by Necromancy (R21.16; her answer: "Copies count too").
@@ -1381,7 +1381,7 @@ Geometry follows section 6.2 exactly.
   If p is 0 there is no roll and no dodge; otherwise make a roll of n in 16,777,216 (R6.25), n being 16,777,216 x p / 100 rounded to the nearest whole number, and on success t dodges.
   A dodge produces `Dodged` (R6.6) and is not a hit: a dodged projectile does what R8.8 says of a dodge, and a dodged instant shot or blow does nothing more, no splash and no Lifesteal, its cooldown spent.
   Splash, bursts, damage over time and grounds are never dodged.
-  So a Scout with Elusive alone dodges 2% to 12% between its attacks, one with Evasion too 27% to 37% of shots, and at 1.5 attacks per second it is shrouded every 4.7 seconds of firing.
+  So a Scout with Elusive alone dodges 2% to 12% between its attacks, one with Evasion too 27% to 37% of shots, and at 0.75 attacks per second it is shrouded every 9.3 seconds of firing.
   A dodged blow lands no splash on the units beside the Scout either, a blow can be dodged by Elusive though Evasion's own 25% stays for shots, the chances add, and the stacks start again from 0 when the shroud forms (Q458).
 - **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100, a Sentinel maximum HP x 1/100 (A234) (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
   It heals at all times, in a fight and while frozen too.
@@ -1563,7 +1563,7 @@ Geometry follows section 6.2 exactly.
 - **R21.14 Summoning (A216, Q464).** Each unit has the fields `summon_ticks` and `summoned` (`u16` each); a Summoner has `summon_ticks` = 1 when it is created, at the start of a battle (R8.14) or in it (R21.16), and every other unit 0.
   At the end of step 8 of the tick, after every kill effect, for each living Summoner s that is not frozen (R17.20), in ID order, the list being the Summoners alive at that moment but for the copies this step has made (R21.16): `summon_ticks` falls by 1, and at 0 it becomes 210 and s summons a group of 4 Thralls, one after another.
   A frozen Summoner's timer stands still.
-  It summons from the start of the battle, whether or not an enemy is near, the first group in the battle's first tick and the next in its 211th, and without a limit: a battle of 90 seconds is at most 13 groups, 52 Thralls, a Summoner.
+  It summons from the start of the battle, whether or not an enemy is near, the first group in the battle's first tick and the next in its 211th, and without a limit: a battle of 180 seconds is at most 26 groups, 104 Thralls, a Summoner.
   A copied Summoner's timer is first lowered in the tick after the one it appeared in, so its first group comes in that tick (P79.5).
   Until package 79's measurement a Summoner summoned one Thrall at a time, the first in the 210th tick (A239).
   Each Thrall appears at s's position plus offset number `summoned` + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position (R8.10), by a Thrall's radius; `summoned` then rises by 1, and becomes 0 instead of 20, so it has no largest count to run into (A241; P76.5).
@@ -1598,7 +1598,7 @@ Geometry follows section 6.2 exactly.
   Otherwise each unit of A gains s = (w / 2) / n, both divisions rounded down, and k gains w - n x s (treemom: "killer gets 50% exp total, then other 50% is divided evenly amongst units that participated in the kill").
   Dead units earn as living ones do, and a unit that assists earns whichever player owns it, so in a free-for-all two players can share one kill.
   A death by Death Throes, by Poison or by Burn (section 17.8) has the killer those rules name.
-- **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and neither a projectile nor a delayed blast (R8.8) exists, or when `tick` reaches the match's longest battle (section 4.4), 2,700 ticks (90 seconds) to start, tested as that many or more.
+- **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and neither a projectile nor a delayed blast (R8.8) exists, or when `tick` reaches the match's longest battle (section 4.4), 5,400 ticks (3 minutes) to start, tested as that many or more.
   Grounds do not keep a battle from ending: one may still fly or lie when it is over (R17.18).
   A reviving unit (R21.6) is a living unit: a team whose only living units are reviving has not lost, and a fall is no death for the round result (R8.16).
 - **R8.16 Round result.** Count the teams with a living unit in the final state.
@@ -1965,7 +1965,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   All positions the AI chooses are whole numbers, and a position is that of the pack's centre.
 - **R19.8 Where an opponent's pack stands across.** For a duel and for a free-for-all, it is the coordinate of the pack's centre along the AI zone's longer side: the pack as it stands in the arena, seen from the AI's zone.
   In a free-for-all a neighbour's pack therefore stands past one end of the AI's zone, as that neighbour's zone does (section 16.1; A250).
-  For a round robin it is 2,520 less that coordinate, because one of the two fights turned a half turn (R16.6).
+  For a round robin it is 3,500 less that coordinate, because one of the two fights turned a half turn (R16.6).
   A coordinate that is not a whole number is rounded down first (P62.2).
   A pack's **lane** is the coordinate of its centre along the longer side of its owner's own zone, rounded down the same way; in a duel, in a round robin and for the facing seat of a free-for-all, two packs of one player are as far apart by their lanes as across.
 - **R19.9 Mass.** The mass of a set of packs is the sum of (across x cost) over the packs divided by the sum of their costs, in whole-number division.
@@ -2086,23 +2086,23 @@ Tests are written from them (CQ3).
 1. **Armour.** A Striker (damage 210) hits a Sentinel (armour 60): 150 HP removed.
    A Chaff (30) hits the same Sentinel: 1, the least a hit removes after armour.
    A Sniper with Armour Pierce hits it: 800.
-2. **Attack interval carries its remainder.** A Sentinel attacks 0.8 times per second: raw rate 52,429, interval = (30 << 32) / 52,429 = 2,457,590 raw ticks (just under 37.5).
-   With a target in range from tick 0 it attacks on ticks 0, 38, 75, 113, 150 and 188.
-   A Dragoon (0.55 per second, interval 3,574,671 raw) attacks on ticks 0, 55, 110, 164, 219 and 273.
-3. **Berserker rage.** A Berserker at 500 of 1,000 HP: rate = 98,304 x (2,000 + 1,500) / 2,000 = 172,032 raw (2.625 per second); interval = 748,982 raw ticks (about 11.43).
-4. **Entrench.** A Ranger that has stayed within 10 of its anchor for 95 ticks has 3 stacks: rate = 49,152 x 34 / 25 = 66,846 raw; interval = 1,927,550 raw ticks (about 29.41, against 40 with no stacks).
-   A Skirmisher with 4 stacks: rate 131,072 x 37 / 25 = 193,986 raw; interval 664,218 raw ticks (about 10.14, against 15).
-5. **Expendable.** A Chaff with 3 stacks: rate = 98,304 x 29 / 20 = 142,540 raw; interval = 903,949 raw ticks (about 13.79, against 20).
-6. **Stat techs.** A Striker with Hardened Frame has 720 HP; with Rapid Fire its rate is 81,920 + 26,214 = 108,134 raw and its interval 1,191,568 raw ticks (about 18.18).
+2. **Attack interval carries its remainder.** A Sentinel attacks 0.4 times per second: raw rate 26,214, interval = (30 << 32) / 26,214 = 4,915,275 raw ticks (just over 75).
+   With a target in range from tick 0 it attacks on ticks 0, 76, 151, 226, 301 and 376.
+   A Dragoon (0.275 per second, interval 7,149,540 raw) attacks on ticks 0, 110, 219, 328, 437 and 546.
+3. **Berserker rage.** A Berserker at 500 of 1,000 HP: rate = 49,152 x (2,000 + 1,500) / 2,000 = 86,016 raw (1.3125 per second); interval = 1,497,965 raw ticks (about 22.86).
+4. **Entrench.** A Ranger that has stayed within 10 of its anchor for 95 ticks has 3 stacks: rate = 24,576 x 34 / 25 = 33,423 raw; interval = 3,855,100 raw ticks (about 58.82, against 80 with no stacks).
+   A Skirmisher with 4 stacks: rate 65,536 x 37 / 25 = 96,993 raw; interval 1,328,436 raw ticks (about 20.27, against 30).
+5. **Expendable.** A Chaff with 3 stacks: rate = 49,152 x 29 / 20 = 71,270 raw; interval = 1,807,899 raw ticks (about 27.59, against 40).
+6. **Stat techs.** A Striker with Hardened Frame has 720 HP; with Rapid Fire its rate is 40,960 + 13,107 = 54,067 raw and its interval 2,383,136 raw ticks (about 36.36).
    With High-Caliber a Striker deals 241.5 (raw 15,826,944) and a Ranger 212.75 (raw 13,942,784).
-   A Sentinel with Overdrive moves 78 per second: 170,393 raw per tick (141,994 without).
-   Levels: a Striker with Hardened Frame bought three times has 720, then 792, then raw 57,094,963 HP (about 871.2); with High-Caliber three times it deals 241.5, then raw 17,013,964 (about 259.61), then raw 18,290,011 (about 279.08); with Rapid Fire three times its rate is 108,134, then 121,241, then 134,348 raw (each level adds 0.2, raw 13,107).
+   A Sentinel with Overdrive moves 39 per second: 85,196 raw per tick (70,997 without).
+   Levels: a Striker with Hardened Frame bought three times has 720, then 792, then raw 57,094,963 HP (about 871.2); with High-Caliber three times it deals 241.5, then raw 17,013,964 (about 259.61), then raw 18,290,011 (about 279.08); with Rapid Fire three times its rate is 54,067, then 60,621, then 67,175 raw (each level adds 0.1, raw 6,554).
    An Artillery with Splash three times has a splash radius of 60, 67.5 and 75; a Berserker 12, 17 and 22; a Dragoon with Fortify three times has 1,150, 1,275 and 1,400 HP and armour 50, 57.5 and 65.
 7. **Overwhelm.** A Chaff with four other living Chaff of its owner within 50 deals 30 + 12 = 42; with fourteen, 30 + 18 = 48, as only 6 are counted.
 8. **Lifesteal.** A Berserker at 400 of 1,000 HP hits another Berserker (armour 15) and removes 135 - 15 = 120 HP: it heals 120 x 3/10 x 600/1,000 = 21.6 (raw 1,415,577).
 9. **Projectile.** A Striker fires at a target 150 away.
-   The bullet moves 873,813 raw (about 13.33) per tick and may travel 165.
-   If it meets nothing it is removed on its 13th tick, after 165.
+   The bullet moves 436,906 raw (about 6.67) per tick and may travel 165.
+   If it meets nothing it is removed on its 25th tick, after 165.
 10. **Shell splash.** An Artillery shell (450, splash 45) hits a Chaff with five other enemy Chaff within 45 of the impact point: all six take 450 and die; a projectile's splash is not cut to 7/10 as a melee blow's is.
     The Chaff that was hit takes 450 once.
     A shell that reaches the end of its flight without hitting a unit bursts there: every enemy within 45 of that point takes 450.
@@ -2117,11 +2117,11 @@ Tests are written from them (CQ3).
     A level counts as a tech: Range bought three times for Strikers costs 200, 400 and 600, and Armour for Strikers after them 800; a fourth Range is refused, and so is a second Armour Pierce.
 15. **Round damage.** The round's winner has 2 Strikers and 5 Chaff alive: 2 x 66 + 5 x 5 = 157.
     The loser goes from 3,000 to 2,843 LP.
-16. **Time limit.** At tick 2,700 player 0 has 4 living units and player 1 has 7: the round is a draw, player 0 loses 7 LP and player 1 loses 4.
+16. **Time limit.** At tick 5,400 player 0 has 4 living units and player 1 has 7: the round is a draw, player 0 loses 7 LP and player 1 loses 4.
 17. **Both players out.** Before a round player 0 has 5 LP and player 1 has 3.
     The round times out with 6 units alive on each side: they end at -1 and -3.
     The match is a draw.
-18. **Dual Weapon.** An Interceptor (interval 1,638,404 raw, just over 25 ticks) with cooldown 0 shoots down a rocket in tick T. Without Dual Weapon it does not attack in tick T and next attacks or intercepts in tick T + 26.
+18. **Dual Weapon.** An Interceptor (interval 3,276,766 raw, just under 50 ticks) with cooldown 0 shoots down a rocket in tick T. Without Dual Weapon it does not attack in tick T and next attacks or intercepts in tick T + 50.
     With Dual Weapon and a living target in range it also fires at that target in tick T, and its cooldown is the same as without the tech.
     The same holds in a tick in which its shot at the rocket misses (R8.7).
 19. **A match ledger** is in section 12.8.
@@ -2146,7 +2146,7 @@ Tests are written from them (CQ3).
     It fires at a Sentinel (2,200 HP, armour 60) whose owner holds Deployment Shields and Last Stand, and whose shield is 220: the first hit is 346.5 - 60 = 286.5, of which the shield takes 220 and its HP 66.5; the second takes 231 - 60 = 171 from its HP.
     At 660 HP, 3/10 of its maximum, a hit still takes 171; at 659 it takes 171 x 3/4 = 128.25.
     With Attrition Doctrine too, the Striker's attack in tick 899 is one of 231 and in tick 900 one of 231 x 5/4 = 288.75; were that its first attack, 346.5 x 5/4 = 433.125.
-    With Adrenaline its rate in tick 149 is 81,920 x 5/4 = 102,400 raw, an interval of 1,258,291 raw (19.2 ticks), and in tick 150 again 1,572,864 (24 ticks).
+    With Adrenaline its rate in tick 149 is 40,960 x 5/4 = 51,200 raw, an interval of 2,516,582 raw (38.4 ticks), and in tick 150 again 3,145,728 (48 ticks).
     With Field Repairs the Sentinel, last damaged in tick T, gains 22 HP in step 4 of ticks T + 90, T + 105 and so on.
 
 ## 9. Performance budgets
@@ -2190,7 +2190,7 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 - **`duel-2000`:** the `duel` layout with wall layout 2.
   Each of the two players has 1,000 units, in this order: 400 Chaff, 150 Skirmisher, 100 Scout, 60 Striker, 60 Ranger, 50 Bruiser, 40 Sentinel, 40 Dragoon, 40 Berserker, 20 Interceptor, 20 Artillery, 10 Shield, 10 Sniper.
   Number a player's units p = 0 to 999 in that order.
-  Unit p stands at x = 36 + 24 x (p / 64) (whole-number division) for slot 0 and at x = 1,404 - 24 x (p / 64) for slot 1, the mirror image, and at y = 84 + 24 x (p % 64) for both; that keeps every unit out of the blocked cells of both pillars.
+  Unit p stands at x = 36 + 24 x (p / 64) (whole-number division) for slot 0 and at x = 1,964 - 24 x (p / 64) for slot 1, the mirror image, and at y = 84 + 24 x (p % 64) for both; that keeps every unit out of the blocked cells of both pillars.
   Unit p of slot s has the ID with slot s and counter p + 1, and is its own pack (`pack_id` = its ID).
   Both players own every tech of every kind, applied in the order of section 12.3, Chaff Bay among them, so each Sentinel that dies there leaves 5 Chaff (R8.10).
   Round seed 1.
@@ -2307,7 +2307,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
   It is not shown to a player who has locked in, or has confirmed their bans, and not in a phase without a time limit.
   It runs for whichever timer runs for this player, the last player timer included.
   No sound; sound is Later.
-- **Numbers.** Attacks per second is written with at least one decimal and at most two on every screen that shows it, as "1.0", "0.8" and "1.25": the Draft/ban detail line, the Build screen's info box and shop stat block, and the Units guide (Q294).
+- **Numbers.** Attacks per second is written with at least one decimal and at most three on every screen that shows it, as "1.0", "0.4" and "0.625" (three since A253, whose halved rates need them): the Draft/ban detail line, the Build screen's info box and shop stat block, and the Units guide (Q294).
   Every other number keeps its form, so a whole number shows no decimals.
 - **Not colour alone (W4).** A team is a colour and a pattern swatch plus the player's name.
   States (ready, banned, taken, invalid, not verified) always carry a word, an icon or a mark of their own.
@@ -2386,7 +2386,7 @@ Escape does nothing on the main menu when no panel is open.
 
 ### 10.3 Lobby
 
-**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), on an AI seat "AI" and then the seat's level, "Easy", "Medium" or "Hard" (R19.2), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), Reinforcement cards (on or off; R20.1) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
+**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), on an AI seat "AI" and then the seat's level, "Easy", "Medium" or "Hard" (R19.2), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("3 min", "4 min", "6 min"), Reinforcement cards (on or off; R20.1) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
 
 **States.**
 - Opened: focus is on Ready (Q112).
@@ -2528,7 +2528,7 @@ What is taller than the window scrolls.
          - Our reading (P58.1): the card stands to the left of the box, as a tile's card does and as wide, its foot level with the foot of the stats, so it stays clear of a tile's card, which stands at the box's foot and can show with it; like a tile's card it opens at once and goes when the pointer leaves the cell.
            The cell is its whole share of the grid's row, the room beside the value too.
          - Our reading (P58.2): the heading is the name the table gives, so "Attacks per second" and "DPS", while the icon's label stays the short name of the text table, "Attacks/s", and DPS's stays "Damage per second".
-       - **DPS.** The damage x the attacks per second of the stats the box shows, written with one decimal, rounded half up, as "262.5" and "240.0".
+       - **DPS.** The damage x the attacks per second of the stats the box shows, written with one decimal, rounded half up, as "131.3" for the Striker's 131.25 and "120.0".
          It is what one unit's attacks deal to one target in a second before armour, for every kind by the same formula: no splash, pass-through or second blast, no behaviour tech (Overwhelm, Entrench, Charge), no rage, poison or burn.
          In place of an icon it carries the letters "DPS" in small muted text, with "Damage per second" as their label; its card is that of the other stats.
          Its base value is the kind's own damage x attacks per second at level 1.
@@ -2690,7 +2690,7 @@ With several packs selected the box, in the same corner, reads "N packs selected
 
 ### 10.6 Battle
 
-**Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (1:30 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
+**Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (3:00 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
 At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99).
 The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting: with Impaired, only above a unit that has lost HP or is poisoned, burning, frozen or on acid; A169), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned, one at its right end while it burns and one under it while it is on acid (section 12.9); around a unit of level 2 or more, a level outline in silver, gold or ruby (section 12.9; A188); the marks of an intangible, a reviving, a shrouded, a bulked-up and a hasted unit (section 12.9; UI29); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
 A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, by a heavier frame and the tick of section 10.1 (Q294), the speed in use, and who has chosen slower (R7.18).
@@ -3361,26 +3361,28 @@ The Echo's attacks per second were 0.4 until treemom's answer to Q399 (A184), an
 The Echo's HP, damage, attacks per second and splash radius of the fourth milestone, for a pack of one unit (A193), are recorded in section 18.2: they were 700, 160, 0.6 and 15.
 Its HP, damage and splash radius were 1,600, 240 and 20 by A193 until treemom chose 1,800, 280 and 25 after package 55's measurement (A212).
 The ranges of the Dragoon, the Echo and the Artillery were 150, 280 and 450 until treemom set them to 120, 200 and 400, in her words to "normalize ranges a bit" (A214).
+The attacks per second, the projectile speed and the move speed of every row are half of what they were up to version 0.6.1 (A253): treemom chose that "all actions take 2x as long", so that a battle lasts more ticks and a player speeds it up at will with the battle speed (R7.18).
+Nothing that is measured in ticks or seconds changed with them, the Summoner's 210 ticks between two groups among them: in treemom's words, "anything measured in seconds should gain here, that's intended".
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 600 | 210 | 160 | 0 | 1.25 | bullet | 400 | 140 | 10 | 0 | 0 | 0 | 0 |
-| Sentinel | 2,200 | 85 | 80 | 0 | 0.8 | none | 0 | 65 | 20 | 60 | 12 | 0 | 0 |
-| Ranger | 850 | 185 | 300 | 0 | 0.75 | laser | 500 | 80 | 10 | 0 | 0 | 0 | 0 |
-| Scout | 340 | 80 | 100 | 0 | 1.5 | bullet | 300 | 190 | 8 | 0 | 0 | 0 | 0 |
-| Bruiser | 1,500 | 160 | 100 | 0 | 1.0 | none | 0 | 90 | 15 | 25 | 15 | 0 | 0 |
-| Artillery | 850 | 450 | 400 | 150 | 0.4 | rocket | 300 | 50 | 15 | 0 | 45 | 0 | 0 |
-| Chaff | 110 | 30 | 30 | 0 | 1.5 | none | 0 | 150 | 5 | 0 | 0 | 0 | 0 |
-| Sniper | 650 | 800 | 500 | 150 | 0.3 | instant | 0 | 45 | 10 | 0 | 0 | 0 | 0 |
-| Skirmisher | 90 | 30 | 160 | 0 | 2.0 | bullet | 350 | 150 | 5 | 0 | 0 | 0 | 0 |
-| Dragoon | 900 | 180 | 120 | 0 | 0.55 | bullet | 350 | 85 | 15 | 35 | 0 | 0 | 0 |
-| Berserker | 1,000 | 135 | 60 | 0 | 1.5 | none | 0 | 130 | 15 | 15 | 0 | 0 | 0 |
-| Shield | 1,300 | 60 | 100 | 0 | 0.5 | none | 0 | 55 | 15 | 40 | 0 | 80 | 3,500 |
-| Interceptor | 600 | 120 | 250 | 0 | 1.2 | bullet | 450 | 100 | 10 | 0 | 0 | 0 | 0 |
-| Echo | 1,800 | 280 | 200 | 0 | 1.0 | pulse | 250 | 75 | 12 | 0 | 25 | 0 | 0 |
-| Seeder | 900 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
-| Summoner | 1,200 | 0 | 200 | 0 | 0 | summon | 0 | 60 | 15 | 0 | 0 | 0 | 0 |
-| Thrall | 400 | 120 | 30 | 0 | 1.0 | none | 0 | 130 | 6 | 0 | 0 | 0 | 0 |
+| Striker | 600 | 210 | 160 | 0 | 0.625 | bullet | 200 | 70 | 10 | 0 | 0 | 0 | 0 |
+| Sentinel | 2,200 | 85 | 80 | 0 | 0.4 | none | 0 | 32.5 | 20 | 60 | 12 | 0 | 0 |
+| Ranger | 850 | 185 | 300 | 0 | 0.375 | laser | 250 | 40 | 10 | 0 | 0 | 0 | 0 |
+| Scout | 340 | 80 | 100 | 0 | 0.75 | bullet | 150 | 95 | 8 | 0 | 0 | 0 | 0 |
+| Bruiser | 1,500 | 160 | 100 | 0 | 0.5 | none | 0 | 45 | 15 | 25 | 15 | 0 | 0 |
+| Artillery | 850 | 450 | 400 | 150 | 0.2 | rocket | 150 | 25 | 15 | 0 | 45 | 0 | 0 |
+| Chaff | 110 | 30 | 30 | 0 | 0.75 | none | 0 | 75 | 5 | 0 | 0 | 0 | 0 |
+| Sniper | 650 | 800 | 500 | 150 | 0.15 | instant | 0 | 22.5 | 10 | 0 | 0 | 0 | 0 |
+| Skirmisher | 90 | 30 | 160 | 0 | 1.0 | bullet | 175 | 75 | 5 | 0 | 0 | 0 | 0 |
+| Dragoon | 900 | 180 | 120 | 0 | 0.275 | bullet | 175 | 42.5 | 15 | 35 | 0 | 0 | 0 |
+| Berserker | 1,000 | 135 | 60 | 0 | 0.75 | none | 0 | 65 | 15 | 15 | 0 | 0 | 0 |
+| Shield | 1,300 | 60 | 100 | 0 | 0.25 | none | 0 | 27.5 | 15 | 40 | 0 | 80 | 3,500 |
+| Interceptor | 600 | 120 | 250 | 0 | 0.6 | bullet | 225 | 50 | 10 | 0 | 0 | 0 | 0 |
+| Echo | 1,800 | 280 | 200 | 0 | 0.5 | pulse | 125 | 37.5 | 12 | 0 | 25 | 0 | 0 |
+| Seeder | 900 | 0 | 220 | 0 | 0.125 | canister | 125 | 35 | 12 | 0 | 40 | 0 | 0 |
+| Summoner | 1,200 | 0 | 200 | 0 | 0 | summon | 0 | 30 | 15 | 0 | 0 | 0 | 0 |
+| Thrall | 400 | 120 | 30 | 0 | 0.5 | none | 0 | 65 | 6 | 0 | 0 | 0 | 0 |
 
 The Summoner's and the Thrall's rows (A216) are recorded with their reasons in section 21.7; the Thrall's HP and damage were 300 and 45 until treemom set them after package 79's measurement (A239).
 
@@ -3435,8 +3437,8 @@ Every other tech has one level.
 | 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery, Echo, Seeder, Summoner | Maximum HP x 6/5. |
 | 5 | `overdrive` | Overdrive | stat | Chaff, Sentinel, Bruiser, Dragoon, Artillery, Shield | Move speed x 6/5. |
 | 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser, Echo, Summoner | Damage x 23/20. |
-| 7 | `rapid_fire` | Rapid Fire | stat | Striker | Attacks per second +0.4. |
-| 8 | `frenzy` | Frenzy | stat | Chaff | Attacks per second +0.5. |
+| 7 | `rapid_fire` | Rapid Fire | stat | Striker | Attacks per second +0.2. |
+| 8 | `frenzy` | Frenzy | stat | Chaff | Attacks per second +0.25. |
 | 9 | `stabilizer` | Stabilizer | stat | Sniper | Minimum range becomes 75. |
 | 10 | `barrier` | Barrier | stat | Sentinel | The Sentinel projects a barrier (R8.9): barrier radius 40, barrier HP 1,500. |
 | 11 | `expand_barrier` | Expand Barrier | stat | Shield | Barrier radius +30. |
@@ -3524,7 +3526,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Tech cost | 200 + 200 x techs and tech levels already owned for that kind | R8.22 |
 | Bans per player | 2, the value a lobby starts at; the host's setting | R8.29 |
 | Ticks per second | 30 | R6.4 |
-| Longest battle | 2,700 ticks, the value a lobby starts at; the host's setting | R8.15 |
+| Longest battle | 5,400 ticks, the value a lobby starts at; the host's setting (2,700 until A253) | R8.15 |
 | Distance-field cell | 10 | R8.2 |
 | Distance-field refresh | every 6 ticks, team t on ticks where T % 6 = t % 6 | section 6.6 |
 | Wall growth for paths | 15 | R8.2 |
@@ -3624,19 +3626,21 @@ Coordinates: x grows to the right and y grows downward in the layout's own frame
 
 | Layout | Number | Arena | Seats | Walls allowed | Offered in the lobby |
 | --- | --- | --- | --- | --- | --- |
-| `duel` | 0 | 1,440 x 2,520 | 2 | layouts 1 to 5 | yes |
+| `duel` | 0 | 2,000 x 3,500 | 2 | layouts 1 to 5 | yes |
 | `test-8` | 1 | 1,680 x 960 | 8 | none | no: automated tests only |
 
 Seats of `duel`:
 
 | Slot | Team | Deploy zone (x from, x to, y from, y to) | Camera start: the world direction that points up the screen |
 | --- | --- | --- | --- |
-| 0 | 0 | 0, 720, 0, 2,520 | (+1, 0) |
-| 1 | 1 | 720, 1,440, 0, 2,520 | (-1, 0) |
+| 0 | 0 | 0, 1,000, 0, 3,500 | (+1, 0) |
+| 1 | 1 | 1,000, 2,000, 0, 3,500 | (-1, 0) |
 
 Each player therefore starts with their own half at the bottom of the screen and the opponent's at the top, by rotating the camera; the world is never mirrored.
-The duel arena is wider than it is deep (A98): seen this way it is 2,520 across the screen and 1,440 from the player's back edge to the opponent's, so the whole field fills a wide window.
-The arenas of the duel, the free-for-all and the round robin, their deploy zones and their walls are 1.5 times the size they had up to version 0.4.0, the units and their ranges unchanged (A140); `test-8` keeps its size.
+The duel arena is wider than it is deep (A98): seen this way it is 3,500 across the screen and 2,000 from the player's back edge to the opponent's, so the whole field fills a wide window.
+The arenas of the duel, the free-for-all and the round robin, their deploy zones and their walls were 1.5 times the size they had up to version 0.4.0, the units and their ranges unchanged (A140), up to version 0.6.1.
+Since A253 the three arenas and their deploy zones are 25/18 of that size, about 39% larger in both directions (treemom: "expand the default size of the board by about 40% in both dimensions"; a duel arena of 1,440 x 2,520 became 2,000 x 3,500), and each wall's centre and half extents are 25/18 of what they were, to the nearest 5; `test-8` keeps its size.
+The two deploy zones of a duel still meet at the middle line, as treemom chose ("i dont want to implement a gap in the board"), so the larger arena gives room and not distance.
 
 Seats of `test-8`: slot s (0 to 7) has team s and the deploy zone x from 420 x (s % 4) to 420 x (s % 4) + 420, y from 480 x (s / 4) to 480 x (s / 4) + 480 (whole-number division).
 Camera start, the world direction that points up the screen: (0, +1) for slots 0 to 3 and (0, -1) for slots 4 to 7, so that each seat starts with its own zone at the bottom of the screen, as in `duel` (Q56).
@@ -3651,11 +3655,11 @@ A wall layout number outside 1 to 5, which no setting gives, means no walls.
 
 | Number | Name in the lobby | Walls |
 | --- | --- | --- |
-| 1 | Centre block | (720, 1,260, 60, 120) |
-| 2 | Two pillars | (720, 756, 45, 90), (720, 1,764, 45, 90) |
-| 3 | Three blocks | (720, 630, 75, 60), (720, 1,260, 75, 60), (720, 1,890, 75, 60) |
-| 4 | Offset pair | (675, 1,008, 30, 90), (765, 1,512, 30, 90) |
-| 5 | Two bars | (720, 504, 90, 45), (720, 2,016, 90, 45) |
+| 1 | Centre block | (1,000, 1,750, 85, 165) |
+| 2 | Two pillars | (1,000, 1,050, 65, 125), (1,000, 2,450, 65, 125) |
+| 3 | Three blocks | (1,000, 875, 105, 85), (1,000, 1,750, 105, 85), (1,000, 2,625, 105, 85) |
+| 4 | Offset pair | (940, 1,400, 40, 125), (1,060, 2,100, 40, 125) |
+| 5 | Two bars | (1,000, 700, 125, 65), (1,000, 2,800, 125, 65) |
 
 ### 12.6 Team colours and patterns
 
@@ -3956,7 +3960,7 @@ points_to_win = 3000         # 2000, 3000, 5000
 bans_per_player = 2          # 1 to 3
 gold_per_round = 200         # 150, 200, 300
 packs_per_round = 3          # 2 to 5
-longest_battle_s = 90        # 90, 120, 180
+longest_battle_s = 180       # 180, 240, 360
 starting_gold = 100          # 0, 100, 200
 cards = true                 # reinforcement cards (R20.1)
 ```
@@ -4066,27 +4070,27 @@ Computed from the tables above with the arithmetic of section 6; each was recomp
 "Raw" is the fixed-point integer (value x 65,536).
 The nominal interval is 30 divided by the rate; the game uses the raw interval of section 8.5, which differs from it in the last digits where the rate is not exact in binary (Sentinel, Artillery, Sniper, Dragoon, Interceptor).
 The Summoner has no interval: its rate of 0 is never divided by (R21.12).
-The Thrall has no pack, so its unit value is the 15 of R21.13 and it has no pack HP; with Ranged Spawns its projectile moves 764,586 raw per tick, a Skirmisher's.
+The Thrall has no pack, so its unit value is the 15 of R21.13 and it has no pack HP; with Ranged Spawns its projectile moves 382,293 raw per tick, a Skirmisher's.
 
 | Kind | Attacks/s raw | Nominal interval, ticks | Interval raw | Move per tick raw | Projectile per tick raw | Damage per second | Unit value | Pack HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 81,920 | 24 | 1,572,864 | 305,834 | 873,813 | 262.5 | 66 | 1,800 |
-| Sentinel | 52,429 | 37.5 | 2,457,590 | 141,994 | - | 68 | 100 | 4,400 |
-| Ranger | 49,152 | 40 | 2,621,440 | 174,762 | 1,092,266 | 138.75 | 66 | 2,550 |
-| Scout | 98,304 | 20 | 1,310,720 | 415,061 | 655,360 | 120 | 16 | 2,040 |
-| Bruiser | 65,536 | 30 | 1,966,080 | 196,608 | - | 160 | 100 | 3,000 |
-| Artillery | 26,214 | 75 | 4,915,275 | 109,226 | 655,360 | 180 | 150 | 1,700 |
-| Chaff | 98,304 | 20 | 1,310,720 | 327,680 | - | 45 | 5 | 1,980 |
-| Sniper | 19,661 | 100 | 6,553,533 | 98,304 | - (instant) | 240 | 100 | 650 |
-| Skirmisher | 131,072 | 15 | 983,040 | 327,680 | 764,586 | 60 | 8 | 1,080 |
-| Dragoon | 36,045 | 54.5455 | 3,574,671 | 185,685 | 764,586 | 99 | 50 | 3,600 |
-| Berserker | 98,304 | 20 | 1,310,720 | 283,989 | - | 202.5 | 66 | 3,000 |
-| Shield | 32,768 | 60 | 3,932,160 | 120,149 | - | 30 | 150 | 2,600 |
-| Interceptor | 78,643 | 25 | 1,638,404 | 218,453 | 983,040 | 144 | 66 | 1,800 |
-| Echo | 65,536 | 30 | 1,966,080 | 163,840 | 546,133 | 280 | 200 | 1,800 |
-| Seeder | 16,384 | 120 | 7,864,320 | 152,917 | 546,133 (canister) | 0 | 100 | 1,800 |
-| Summoner | 0 | - | - | 131,072 | - (summon) | 0 | 300 | 1,200 |
-| Thrall | 65,536 | 30 | 1,966,080 | 283,989 | - | 120 | 15 | - |
+| Striker | 40,960 | 48 | 3,145,728 | 152,917 | 436,906 | 131.25 | 66 | 1,800 |
+| Sentinel | 26,214 | 75 | 4,915,275 | 70,997 | - | 34 | 100 | 4,400 |
+| Ranger | 24,576 | 80 | 5,242,880 | 87,381 | 546,133 | 69.375 | 66 | 2,550 |
+| Scout | 49,152 | 40 | 2,621,440 | 207,530 | 327,680 | 60 | 16 | 2,040 |
+| Bruiser | 32,768 | 60 | 3,932,160 | 98,304 | - | 80 | 100 | 3,000 |
+| Artillery | 13,107 | 150 | 9,830,550 | 54,613 | 327,680 | 90 | 150 | 1,700 |
+| Chaff | 49,152 | 40 | 2,621,440 | 163,840 | - | 22.5 | 5 | 1,980 |
+| Sniper | 9,830 | 200 | 13,107,733 | 49,152 | - (instant) | 120 | 100 | 650 |
+| Skirmisher | 65,536 | 30 | 1,966,080 | 163,840 | 382,293 | 30 | 8 | 1,080 |
+| Dragoon | 18,022 | 109.0909 | 7,149,540 | 92,842 | 382,293 | 49.5 | 50 | 3,600 |
+| Berserker | 49,152 | 40 | 2,621,440 | 141,994 | - | 101.25 | 66 | 3,000 |
+| Shield | 16,384 | 120 | 7,864,320 | 60,074 | - | 15 | 150 | 2,600 |
+| Interceptor | 39,322 | 50 | 3,276,766 | 109,226 | 491,520 | 72 | 66 | 1,800 |
+| Echo | 32,768 | 60 | 3,932,160 | 81,920 | 273,066 | 140 | 200 | 1,800 |
+| Seeder | 8,192 | 240 | 15,728,640 | 76,458 | 273,066 (canister) | 0 | 100 | 1,800 |
+| Summoner | 0 | - | - | 65,536 | - (summon) | 0 | 300 | 1,200 |
+| Thrall | 32,768 | 60 | 3,932,160 | 141,994 | - | 60 | 15 | - |
 
 ### 12.14 The data against the domain rules
 
@@ -5279,34 +5283,34 @@ Numbers 0 and 1 are unchanged.
 
 | Layout | Number | Arena | Seats | Walls allowed | Offered in the lobby |
 | --- | --- | --- | --- | --- | --- |
-| `ffa-4` | 2 | 2,880 x 2,880 | 4 | none, 7, 8 | yes, as "Free-for-all (4 players)" |
-| `rr-8` | 3 | 1,440 x 2,520 for each board | 8 | none, 1 to 5 | yes, as "Round robin (8 players)" |
+| `ffa-4` | 2 | 4,000 x 4,000 | 4 | none, 7, 8 | yes, as "Free-for-all (4 players)" |
+| `rr-8` | 3 | 2,000 x 3,500 for each board | 8 | none, 1 to 5 | yes, as "Round robin (8 players)" |
 
 The lobby offers the duel as "Duel (2 players)".
 
-**Seats of `ffa-4`.** One deploy zone in the middle of each edge, 1,620 long and 630 deep; the corners and a centre square of 1,620 x 1,620 belong to nobody.
+**Seats of `ffa-4`.** One deploy zone in the middle of each edge, 2,250 long and 875 deep; the corners and a centre square of 2,250 x 2,250 belong to nobody.
 Every seat has the same view of the arena turned a quarter turn: an opposite player and two neighbours (Q245).
 
 | Slot | Team | Deploy zone (x from, x to, y from, y to) | Camera start: the world direction that points up the screen |
 | --- | --- | --- | --- |
-| 0 | 0 | 630, 2,250, 2,250, 2,880 | (0, -1) |
-| 1 | 1 | 0, 630, 630, 2,250 | (+1, 0) |
-| 2 | 2 | 630, 2,250, 0, 630 | (0, +1) |
-| 3 | 3 | 2,250, 2,880, 630, 2,250 | (-1, 0) |
+| 0 | 0 | 875, 3,125, 3,125, 4,000 | (0, -1) |
+| 1 | 1 | 0, 875, 875, 3,125 | (+1, 0) |
+| 2 | 2 | 875, 3,125, 0, 875 | (0, +1) |
+| 3 | 3 | 3,125, 4,000, 875, 3,125 | (-1, 0) |
 
 Two zones that are neighbours touch only at a corner point.
 Slot 0 faces slot 2 and slot 1 faces slot 3.
 
-**Wall layouts of `ffa-4`.** Two layouts join the table of section 12.5, each the same after a quarter turn about the centre (1,440, 1,440), so that no seat is favoured.
+**Wall layouts of `ffa-4`.** Two layouts join the table of section 12.5, each the same after a quarter turn about the centre (2,000, 2,000), so that no seat is favoured.
 The rules of section 12.5 hold: the blocked rectangles are at least 40 apart and at least 40 from the edge, and none touches a deploy zone.
 
 | Number | Name in the lobby | Walls |
 | --- | --- | --- |
-| 7 | Centre block | (1,440, 1,440, 120, 120) |
-| 8 | Four pillars | (1,080, 1,080, 45, 45), (1,800, 1,080, 45, 45), (1,080, 1,800, 45, 45), (1,800, 1,800, 45, 45) |
+| 7 | Centre block | (2,000, 2,000, 165, 165) |
+| 8 | Four pillars | (1,500, 1,500, 65, 65), (2,500, 1,500, 65, 65), (1,500, 2,500, 65, 65), (2,500, 2,500, 65, 65) |
 
 **`rr-8`.** Each board is the duel arena, with the duel's two seats as its board seats 0 and 1.
-A player plans on their own half in the frame of the duel's slot 0, whatever board seat they fight from: their deploy zone is always x 0 to 720, y 0 to 2,520 (section 16.3).
+A player plans on their own half in the frame of the duel's slot 0, whatever board seat they fight from: their deploy zone is always x 0 to 1,000, y 0 to 3,500 (section 16.3).
 Team = slot.
 The duel's wall layouts are each the same after a half turn about the arena's centre, so a player's half looks the same from either board seat.
 The host's wall choice applies to every board for the whole match.
@@ -5354,8 +5358,8 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   Only the real player's LP can change: if the copy wins the board, the real player loses the value of the copy's survivors as R8.16 says; if the real player wins, nobody else loses LP; a timeout costs the real player 1 LP per living unit of the copy.
   The copy's statistics count for nobody.
 - **R16.6 The battles.** Each pair's battle is created by R8.14 on the duel arena with the round's walls, from that pair's two players only, or from the player and the copy.
-  A board is fought under the match's settings (section 4.4), as the one battle of the other modes is: it ends at the match's longest battle (R8.15), not always at 2,700 ticks (A174).
-  The player in board seat 1 has their army turned a half turn about the arena's centre: every unit that R8.23 places at (x, y) in that player's plans stands at (1,440 - x, 2,520 - y).
+  A board is fought under the match's settings (section 4.4), as the one battle of the other modes is: it ends at the match's longest battle (R8.15), not always at 5,400 ticks (A174).
+  The player in board seat 1 has their army turned a half turn about the arena's centre: every unit that R8.23 places at (x, y) in that player's plans stands at (2,000 - x, 3,500 - y).
   The three points of that player's beacon (R20.25) are turned the same way, and so are the paths of its followers: each `route_offset` changes sign.
   Plans are validated in the planning frame (R8.24), before the turn.
   Each battle has its own seed: the first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/board/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, the board number as one byte, the N of the pair's two players in slot order, or for a copy the N of the real player and then that of the copied player); a player with no plan applied this round adds no N. The pairs stand for the whole round: a player who goes out after they were worked out has no units on their board (R8.14), which is fought all the same, and a copy of such a player is still their army as it stood.
@@ -5539,7 +5543,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
 - **`mech-bench`** (13.6) measures the three budgets below with `mech-bench ffa4-3000` and `mech-bench rr8-4000`, and with no argument runs them after the others.
   For `rr8-4000` a tick is one step of every board that is not over, in board order, on one thread, timed as one; the 30 ticks that are not timed come first, as in section 9.3.
 - Two benchmark scenarios join section 9.3: **`ffa4-3000`**, the `ffa-4` layout without walls, 750 units for each of the four players, in the order and proportions of `ffa-5000` scaled by 6/5 (every count multiplied by 6 and divided by 5, rounded down, the remainder added to Chaff), standing in rows from the inner edge of their zone in the pattern of `ffa-5000`; and **`rr8-4000`**, four boards of the duel layout with wall layout 2, each holding two players of 500 units in the first 500 places of the order of `duel-2000`, standing as in `duel-2000`.
-  In `ffa4-3000` a row holds 100 units, as many as leave at least 18 at its far end as a row of 25 does in `ffa-5000`: slot 0's unit p stands at x = 648 + 16 x (p % 100), y = 2,298 + 16 x (p / 100), and every other seat, units included, is slot 0's turned about (1,440, 1,440): slot n's units are slot 0's with (x, y) taken to (2,880 - y, x) n times.
+  In `ffa4-3000` a row holds 100 units, as it did in the zone of 1,620 that A253 made longer: slot 0's unit p stands at x = 893 + 16 x (p % 100), y = 3,173 + 16 x (p / 100), and every other seat, units included, is slot 0's turned about (2,000, 2,000): slot n's units are slot 0's with (x, y) taken to (4,000 - y, x) n times.
   In `rr8-4000` board b holds slots 2b - 2 and 2b - 1, the lower slot standing as `duel-2000`'s slot 0 and the other as its slot 1 (not the half turn of R16.6), each battle has only its pair's two players, every player has every tech, and every board has seed 1 and 900 ticks, as `duel-2000`.
   Their budgets are second-milestone budgets, and since the second milestone is built, going over one makes `mech-bench` exit with status 1 as a first-milestone limit does (Q317):
 
@@ -6623,7 +6627,7 @@ AC105 stays in section 19.8.
   ha and hd are half of the pack's box across and along the depth, as it is turned, each rounded up to a whole number.
   All positions the AI chooses are whole numbers.
 - **R19.8 Where an opponent's pack stands across.** For a duel and for the facing seat of a free-for-all, it is the coordinate of the pack's centre along the AI zone's longer side.
-  For a round robin it is 2,520 less that coordinate, because one of the two fights turned a half turn (R16.6).
+  For a round robin it is 3,500 less that coordinate, because one of the two fights turned a half turn (R16.6).
 - **R19.9 Mass.** The mass of a set of packs is the sum of (across x cost) over the packs divided by the sum of their costs, in whole-number division.
 - **R19.10 Roles.** A data table in `sim`, beside the categories:
 

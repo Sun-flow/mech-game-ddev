@@ -1,0 +1,5 @@
+# Battles last more ticks: all actions take twice as long, and the boards are larger
+
+| # | Decision | Source | Specified in |
+| --- | --- | --- | --- |
+| A253 | Every kind's attacks per second, projectile speed and move speed are half of what they were, and with them the amounts Rapid Fire, Frenzy and Ranged Spawns add; the longest battle is 3 min to start, with 4 min and 6 min for a host; nothing measured in ticks changes, the Summoner's 210 ticks among them. The arenas of the duel, the free-for-all and the round robin, their deploy zones and their walls are 25/18 of their size, with no gap between the zones. treemom: "All actions take 2x as long", "anything measured in seconds should gain here, that's intended", and "expand the default size of the board by about 40% in both dimensions" ([decision note](../context/decisions/2026-12-25-longer-battles-and-larger-boards.md)). The exact halves, the halved tech amounts, the three choices of the longest battle, 25/18 and the walls' rounding are ours. | Q477 | 4.1, 4.2, 4.4, 6.2 (R6.16), 7.2, 7.6, 8.1, 8.5, 8.7, 8.8, 8.12, 8.13, 9.3, 10.1, 10.3, 10.5, 10.6, 12.1, 12.3, 12.4, 12.5, 12.11, 12.13, 16.1, 16.3, 16.9 |
