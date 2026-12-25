@@ -43,6 +43,9 @@ const FFA_ROW_MARGIN: i32 = 18;
 /// The first row stands this far from the edge of the zone.
 const FFA_EDGE_MARGIN: i32 = 48;
 
+/// A row of `ffa4-3000` holds this many units (section 16.9).
+const FFA4_3000_ROW: u32 = 100;
+
 /// Each player's 1,000 units in `duel-2000`, in order.
 const DUEL_2000_ARMY: [(UnitKind, u32); 13] = [
     (UnitKind::Chaff, 400),
@@ -143,7 +146,7 @@ fn add_columns_of(
         let column = (p / 64) as i32;
         let row = (p % 64) as i32;
         let x = if mirrored {
-            1404 - 24 * column
+            1964 - 24 * column
         } else {
             36 + 24 * column
         };
@@ -212,7 +215,7 @@ fn ffa4_3000_army() -> [(UnitKind, u32); 13] {
 }
 
 /// The point `p` of `ffa-4` turned `turns` quarter turns about the arena's
-/// centre, (1,440, 1,440): the turn that takes each seat's zone to the next
+/// centre, (2,000, 2,000): the turn that takes each seat's zone to the next
 /// slot's (section 16.1).
 fn quarter_turns(p: Vec2, turns: u8) -> Vec2 {
     let side = layout(LayoutId::Ffa4).arena_width;
@@ -229,8 +232,8 @@ fn quarter_turns(p: Vec2, turns: u8) -> Vec2 {
 ///
 /// The pattern, for slot 0, whose inner edge is the zone's lowest y: unit p
 /// stands 18 + 16 x (p % 100) along the zone from its lowest x and 48 + 16 x
-/// (p / 100) from the inner edge. A row holds 100 units as a row of `ffa-5000`
-/// holds 25: as many as leave at least 18 at its far end too. Every other seat is
+/// (p / 100) from the inner edge. A row holds 100 units, as it did in the
+/// zone of 1,620 that A253 made longer (section 16.9). Every other seat is
 /// slot 0 turned by quarter turns (section 16.1), and so are its units, so
 /// that every player has the same battle before them.
 pub(super) fn ffa4_3000() -> Scenario {
@@ -241,11 +244,7 @@ pub(super) fn ffa4_3000() -> Scenario {
     let mut state = create_battle(&match_state, ROUND_SEED);
     if let Some(first_seat) = seats.first() {
         let zone = first_seat.deploy_zone;
-        // A zone's length is never below zero, so the whole number at or
-        // below it (R6.30) is the one the division by hand gave.
-        let length = (zone.max.x - zone.min.x).floor();
-        // 100 in a zone 1,620 long, as 25 in the 420 of `ffa-5000`.
-        let in_a_row = ((length - 2 * FFA_ROW_MARGIN) / FFA_SPACING + 1).max(1) as u32;
+        let in_a_row = FFA4_3000_ROW;
         for (seat, turns) in seats.iter().zip(0u8..) {
             add_army(&mut state, seat.slot, &army, units, |p| {
                 quarter_turns(ffa_place(zone.min, p, in_a_row), turns)

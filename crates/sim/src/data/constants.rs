@@ -379,7 +379,7 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     tech_cost_step: 200,
     bans_per_player: 2,
     ticks_per_second: 30,
-    longest_battle_ticks: 2700,
+    longest_battle_ticks: 5400,
     field_cell: Fx::from_int(10),
     field_refresh_ticks: 6,
     wall_growth_paths: Fx::from_int(15),
@@ -539,7 +539,7 @@ mod tests {
         assert_eq!(constants.tech_cost_step, 200);
         assert_eq!(constants.bans_per_player, 2);
         assert_eq!(constants.ticks_per_second, 30);
-        assert_eq!(constants.longest_battle_ticks, 2700);
+        assert_eq!(constants.longest_battle_ticks, 5400);
     }
 
     /// Section 16: R16.3, "Section 12.4 gains 'Points that win a

@@ -253,7 +253,7 @@ const LAYOUT: LayoutId = LayoutId::Duel;
 const ROUND: u32 = 1;
 
 /// The x of the middle line of the duel arena, between the two zones.
-const MIDDLE_X: i32 = 720;
+const MIDDLE_X: i32 = 1_000;
 
 /// The least distance from the middle line to the front edge of each line,
 /// front line first: the front lines start 160 apart, and a long-range
@@ -267,7 +267,7 @@ const GAP: i32 = 10;
 const FLANK_GAP: i32 = 300;
 
 /// The y of the middle of the arena, where each line is centred.
-const MIDDLE_Y: i32 = 1_260;
+const MIDDLE_Y: i32 = 1_750;
 
 /// How far, at most, a line's centre is moved along y by the seed.
 const JITTER_Y: u64 = 40;
