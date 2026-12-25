@@ -2389,6 +2389,7 @@ Escape does nothing on the main menu when no panel is open.
   Against the AI an emptied name stays empty in the seat, as it does when that lobby opens with an empty name, and is shown as "Player" and the seat's number (section 10.1).
 - An AI seat's level (R19.2): for whoever owns the lobby, the host or the player against the AI, the level is a value control like a match setting's, named "Level of" and the AI's name; everyone else reads it as text.
   A change is seen by everyone at once and clears no READY, as adding or removing an AI clears none (R16.9; our reading, P63.1).
+  The control stands after the seat's "AI" and ends before the seat's READY and Remove; where the seat's line has less than 120 points for it, as in a lobby the player hosts online, it stands on a line of its own under the seat's, inside the seat's panel, and is then the seat's last stop in the Tab order (found in the review of 0.7.0, where it lay over READY).
 - Entry taken: a swatch another player holds is marked "taken" and cannot be picked; the arrow keys still stop on it (Q115).
 - Rematch: reached from Game over with the same seats, entries and settings, each AI seat at the level it had, nobody ready.
 - A setting changed: every READY clears.
@@ -2436,6 +2437,7 @@ What is taller than the window scrolls.
 **Contents.**
 - Top bar: "Round n", the build timer (not with No limit, section 4.4, unless the last player timer runs for this player), with the warning of section 10.1 for its last 15 seconds (Q300, A198), the player's gold, "Packs k / m", m being the packs per round (section 4.4), the army value (this round's packs included, R8.26; Q140), every player's LP with their swatch and name (the local player first), and at its right end the Units icon (section 10.15; Q233), the first stop of the Tab order.
 - The shop, at the left: the packs that are not banned, grouped by tier, each with its shape, name, unit count and cost, and a stripe 4 points wide down its left edge in its tier's colour (section 12.12).
+  Where the list scrolls it stays where the player left it from round to round, and a new match shows it from its top again, as does the same match started again, which the tutorial's is (section 10.17).
   The tier is named by the group's heading, so the stripe is not its only sign (A99); the heading carries no price, since each item shows its own (Q152).
   An item that cannot be bought is drawn faded, as a disabled control is (section 10.1), and shows no reason until the player tries to buy it (Q129).
 - The shop's stat block (Q232).
@@ -3181,6 +3183,8 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 
 **It is a real match.**
 - The tutorial is a match against the AI on the duel layout, with the settings a lobby against the AI starts with (section 4.4) whatever the settings file remembers: no walls, no draft, the build timer at No limit.
+  One setting differs: reinforcement cards are off (R20.1).
+  No step explains them, and from round 2 their offer stood over the enemy's side that step 10 points at; a step about cards is left for a later build (our choice in the review of 0.7.0, not treemom's, and hers to change).
   It opens on Build 1; no lobby is shown, and the remembered match settings and the remembered AI level (section 12.11) are neither used nor written.
 - The opponent is an AI at Easy (section 8.12), set by `game` and not by a lobby.
 - Its `match_id` is fixed, a constant of `game`: the 16 bytes of the text `mgd-tutorial-001`.
