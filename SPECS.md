@@ -3183,6 +3183,8 @@ treemom: "about time for a simple tutorial in the next major build, i think".
 
 **It is a real match.**
 - The tutorial is a match against the AI on the duel layout, with the settings a lobby against the AI starts with (section 4.4) whatever the settings file remembers: no walls, no draft, the build timer at No limit.
+  One setting differs: reinforcement cards are off (R20.1).
+  No step explains them, and from round 2 their offer stood over the enemy's side that step 10 points at; a step about cards is left for a later build (our choice in the review of 0.7.0, not treemom's, and hers to change).
   It opens on Build 1; no lobby is shown, and the remembered match settings and the remembered AI level (section 12.11) are neither used nor written.
 - The opponent is an AI at Easy (section 8.12), set by `game` and not by a lobby.
 - Its `match_id` is fixed, a constant of `game`: the 16 bytes of the text `mgd-tutorial-001`.
