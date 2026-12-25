@@ -92,9 +92,14 @@ fn the_tutorial_is_a_match_against_the_easy_ai_under_its_fixed_match_id() {
         assert_eq!(in_match.state.layout, LayoutId::Duel);
         assert_eq!(in_match.state.wall_layout, WallLayoutId::NONE, "no walls");
         assert_eq!(in_match.state.round, 1);
+        // Section 10.17: a lobby against the AI's settings, but for the
+        // reinforcement cards, which are off.
         assert_eq!(
             in_match.state.rules,
-            MatchSettings::against_ai_start().rules()
+            sim::MatchRules {
+                cards: false,
+                ..MatchSettings::against_ai_start().rules()
+            }
         );
         assert_eq!(in_match.players.len(), 2);
         assert_eq!(in_match.players[0].name, "Player 1");
@@ -136,7 +141,13 @@ fn the_tutorial_is_a_match_against_the_easy_ai_under_its_fixed_match_id() {
     let file = decode_match_file(&file.1).expect("a sound match file");
     assert_eq!(file.match_id, TUTORIAL_MATCH_ID);
     assert_eq!(file.layout, LayoutId::Duel as u8);
-    assert_eq!(file.settings, MatchSettings::against_ai_start());
+    assert_eq!(
+        file.settings,
+        MatchSettings {
+            cards: false,
+            ..MatchSettings::against_ai_start()
+        }
+    );
     assert!(!file.settings.draft_ban && file.settings.walls == 0);
     assert_eq!(file.seats[1].kind, SeatKind::Ai);
     assert_eq!(file.seats[1].builder, AiLevel::Easy);
