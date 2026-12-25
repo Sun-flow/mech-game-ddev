@@ -38,6 +38,7 @@ mod tests;
 mod tests_stat_cards;
 
 use egui::{Rect, UiBuilder};
+use protocol::MatchId;
 use session::draft::{DraftShown, can_buy, check_edit, gold_back, gold_left};
 use session::match_flow::half_turned;
 use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, own_pair};
@@ -82,6 +83,11 @@ pub struct State {
     shop: focus::Group,
     /// The round this state is of; a new round starts afresh.
     round: Option<u32>,
+    /// The match this state is of.
+    of_match: Option<MatchId>,
+    /// A new match has begun: the shop's list is shown from its top once
+    /// (section 10.5, "The shop").
+    shop_to_top: bool,
     /// After a buy: the packs of the plan before it, so the new pack, the
     /// last of the plan's packs, can be selected once the view shows it
     /// (section 10.5, "Buying": the pack "becomes the selection, alone").
@@ -867,6 +873,15 @@ impl State {
     fn begin_frame(&mut self, build: &Build<'_>, now_ms: u64) {
         self.now_ms = now_ms;
         self.edits_sent = 0;
+        // Another match, or the same one played again from its first
+        // round (the tutorial's match ID is the same every time).
+        let match_id = build.view.match_id;
+        if self.of_match != Some(match_id)
+            || self.round.is_some_and(|round| build.phase.round < round)
+        {
+            self.of_match = Some(match_id);
+            self.shop_to_top = true;
+        }
         if self.round != Some(build.phase.round) {
             self.round = Some(build.phase.round);
             self.drag = None;
