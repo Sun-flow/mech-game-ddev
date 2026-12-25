@@ -2211,6 +2211,9 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 
 **`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 900, then times every tick with the standard library's monotonic clock.
 It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with status 1 if a first-milestone limit, or one of the second-milestone limits of section 16.9, is exceeded (DV3, Q97, Q317).
+The runs stay 900 ticks at the pace of A253, which is 30 seconds of a battle that now lasts about twice as long, so a run holds less of its battle than it did.
+`duel-2000`'s armies first hit in tick 154, its slowest tick is near tick 250 and its battle ends in tick 1,622; `summoners-200`'s first hit in tick 400, and its unit list is still growing when the run ends, where its battle ended inside the run before.
+Whether the runs become 1,800 ticks is Q478.
 The third milestone leaves the scenarios and the limits of budgets 1 to 4 and 10 as they are: the armies stay the 13 kinds listed, and the budgets are measured on the state with its new fields (section 6.5), the levels, the status counters, the delayed blasts and the grounds.
 
 **`mech-bench steps`** (Q293) reports where a tick's time goes and judges nothing.
@@ -4154,7 +4157,7 @@ Package 62 first ran it on commit `927f5260`, whose simulation is that of versio
 The ranges of A214 (the Dragoon's 120, the Echo's 200, the Artillery's 400) were run on package 55's code with those three numbers changed; that matrix is `balance/ranges-2026-12-22/after/matrix.md`.
 Six numbers changed with it: the Striker's against the Dragoon, from -2 to 0, and the Dragoon's against the Striker, from +2 to 0; the Sentinel's against the Echo, from -2 to 0, and the Echo's against the Sentinel, from +2 to 0; the Skirmisher's against the Echo, from 0 to -2, and the Echo's against the Skirmisher, from 0 to +2.
 Package 79 ran it with the Summoner at the numbers of A239 (4 Thralls of 400 HP and 120 damage), which gave its row and its column; no other number changed, and that matrix is `balance/summoner-2026-12-23/matrix.md`.
-Alone, without a front line, a Summoner's Thralls beat the Sentinel, the Shield and the Seeder and lose to every other kind.
+Alone, without a front line, a Summoner's Thralls then beat the Sentinel, the Shield and the Seeder and lost to every other kind.
 With every action taking twice as long (A253) the matrix was run again on the branch of that change; it is kept with the project's files as `balance/longer-battles-2026-12-25/matrix.md`.
 Sixteen numbers changed with it.
 A Summoner still summons every 210 ticks, so in a battle of twice the length it summons twice the groups: alone it now also beats the Ranger, the Dragoon, the Interceptor and the Echo, from -2 to +2 and theirs against it from +2 to -2, and draws with the Sniper, from -2 to 0 and from +2 to 0.
@@ -4767,7 +4770,7 @@ The debug screens are in English only, are not in the text table, and are outsid
   CI keeps the compiled dependencies between runs.
 - **Rule tests** in `sim`, written from sections 6, 8 and 12 before the code (CQ2, CQ3): at least one per rule number, per worked example of section 8.13, per unit kind (UN2) and per tech (UN6), and one that compares the data tables with section 12.
 - **Determinism tests:** the same battle run twice gives the same digest at every tick; a battle with 8 teams on `test-8` runs to the end (TC4); the digest function fails its test if a state field is not hashed.
-- **Golden digests:** a set of fixed scenarios in `sim` whose digests CI compares between `main` and each pull request: each kind against each of three others; every tech in use at least once, that is, owned by a player who fields units of its kind in one of the small scenarios (any but the two of section 9.3), and, for a tech whose effect is an event of its own (a dodge, an intercepted rocket, a spawn, a barrier hit), seen to fire (Q99); each wall layout; and `duel-2000` and `ffa-5000`, each for its first 300 ticks (Q95).
+- **Golden digests:** a set of fixed scenarios in `sim` whose digests CI compares between `main` and each pull request: each kind against each of three others; every tech in use at least once, that is, owned by a player who fields units of its kind in one of the small scenarios (any but the two of section 9.3), and, for a tech whose effect is an event of its own (a dodge, an intercepted rocket, a spawn, a barrier hit), seen to fire (Q99); each wall layout; and `duel-2000` and `ffa-5000`, each for its first 600 ticks (Q95; 300 until A253).
   Apart from those two (section 9.3), their exact contents (which opponents, positions and seeds) are chosen by the build and named in `mech-harness scenario --list`.
   The third milestone adds `third-1`, listed last: a duel of 4,000 gold a side, its packs and one level, that fields Echoes with Aftershock, Rangers with Toxin, Pierce and Range at level 2, Skirmishers with Incendiary Rounds, a Sniper, Sentinels with Armour at level 3, Seeders with all five of their own techs, Wide Canisters at level 2 and Lingering Ground at level 3, and one level 2 pack on each side; the techs and their levels (R8.1) are owned without gold, as in every scenario, and it is built by the harness from `sim`'s public functions.
   Each of those effects is seen in its run: a delayed blast, poison, a burn, a ground that lies 180 ticks within 55 of its centre, its fire, which damages an enemy, and a freeze.
@@ -4782,7 +4785,8 @@ The debug screens are in English only, are not in the text table, and are outsid
   Each is a duel without walls in which player 0 owns that one tech, for every kind that may have it and that player 0 fields, player 1 owns none, and the tech is seen to fire in the run.
   The Summoner has its four as each kind has: `kinds-summoner-vs-striker`, `kinds-summoner-vs-sentinel`, `kinds-summoner-vs-ranger` and `techs-summoner`, in which Thralls are summoned, with all eight of its techs in the last.
   The scenarios written before it keep the fifteen kinds they had: `walls-1` to `walls-5`, `ffa-8`, `ffa4-1` and `variants-1` field no Summoner, and the players of `duel-2000`, `ffa-5000` and `rr8-4000` own no tech of the Summoner (section 21.12), so each ends as it did, on the same tick with the same units.
-  Package 79 adds the benchmark `summoners-200` (section 9.3), listed last, for its first 300 ticks (AC144).
+  Package 79 adds the benchmark `summoners-200` (section 9.3), listed last, for its first 600 ticks (AC144; 300 until A253).
+  The benchmark scenarios' golden runs are twice as long since A253 because their armies meet later at half the pace: `duel-2000`'s first hit is in tick 154 and `summoners-200`'s in tick 400, so 300 ticks would hold little or no fighting.
   The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
   They are not committed (A144): `main`'s are the regression pins, worked out by CI on each system from `main` itself, and a pull request's digests are compared with them.
   They differ only when the pull request says it changes the simulation: its work file's `Sim: yes` or its log entry's `Compatibility` holding `sim` (`context/log/README.md`).
@@ -5561,7 +5565,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
 - Golden scenarios (13.8) gain one battle of each mode: `ffa4-1`, a free-for-all round 1 with one fixed plan per seat and no walls, and `rr8-1`, round 1 of a round robin with eight fixed plans and wall layout 2, which checks the half turn of R16.6 and the board seeds.
   - `rr8-1` is built by the harness and not by `sim`, because the pairs and the board seeds are `session`'s and `protocol`'s: its match ID is the 16 bytes of the text `mgd/golden/rr8-1`, the player in slot s has the nonce of 32 bytes s + 1, the plans are applied as round 1's (R8.24), the pairs are those of R16.4 and the boards those of R16.6 for attempt 0.
     Like every golden scenario outside section 9.3, its plans are chosen by the build.
-  - The two benchmark scenarios above join the golden set for their first 300 ticks, as those of section 9.3 do (13.8).
+  - The two benchmark scenarios above join the golden set for their first 600 ticks, as those of section 9.3 do (13.8; 300 until A253).
     `mech-harness scenario --list` names the new scenarios after those of the first milestone, in this order: `ffa4-1`, `ffa4-3000`, `rr8-4000`, `rr8-1`; scenarios of later packages stand where section 13.8 puts them.
   - A scenario of several boards (`rr8-4000`, `rr8-1`) prints its boards one after another in board order, each as section 13.5 prints a scenario, with the board's number as one more word at the end of every line: `digest NAME TICK HEX BOARD` and `result NAME TICK OUTCOME WINNER_TEAM BOARD`.
 

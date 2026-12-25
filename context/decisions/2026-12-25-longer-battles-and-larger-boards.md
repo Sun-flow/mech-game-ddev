@@ -41,12 +41,16 @@ The boards of the duel, the free-for-all and the round robin grow by about 40% i
   These are consequences of her choice, to be looked at in the balance passes that follow.
 - **The boards.** "i dont want to implement a gap in the board. even if it wont help with time, i'd like to expand the default size of the board by about 40% in both dimensions. Propagate this updated board size to all boards in ffa, round-robin, and duel".
   Built as 25/18 of the old size, about 39%: the duel arena and each board of the round robin 2,000 x 3,500 (from 1,440 x 2,520), the free-for-all 4,000 x 4,000 (from 2,880 x 2,880), deploy zones scaled exactly, and each wall's centre and half extents scaled and set to the nearest 5.
-  Ours: 25/18 in place of 7/5, which keeps every size a multiple of the distance field's cell of 10; `test-8`, which only tests use, keeps its size.
+  Ours: 25/18 in place of 7/5, which keeps every arena's size a multiple of the distance field's cell of 10; setting the walls to the nearest 5; `test-8`, which only tests use, keeps its size.
+- **What followed from it, all ours.** Attack rates are shown with up to three decimals, as 0.625 needs them.
+  The distance field is filled by passes down and up the grid, which gives the values of R8.2 at less cost on the larger arenas.
+  The AI's counter table and its tech worths are filled again from the measurements at the new pace.
+  The benchmark runs stay 900 ticks, and the benchmark scenarios' golden runs go from 300 ticks to 600.
 - **The release.** On the card "Should 0.7.0 wait for the longer battles and bigger boards?" she chose "Wait for longer battles".
 
 ## Open questions
 
-None.
+Q478 to Q480, in `context/open-questions/longer-battles.md`: the benchmark runs' length, the counter checks newly missed, and how a level's gain in DPS is rounded.
 
 ## Related
 
