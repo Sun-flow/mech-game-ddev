@@ -248,8 +248,12 @@ fn r20_3_the_pool_of_round_2_with_no_packs_placed_holds_no_template() {
         .filter(|&card| card != Card::Drill)
         .collect();
     assert_eq!(pool, expected);
-    // Corrosive Darts left it for round 5 (A249).
-    assert_eq!(pool.len(), 13);
+    // Corrosive Darts left it for round 5 (A249); seven variants and War
+    // College came to round 2 (A255): Flame Lance, Concussive Blows, Frost
+    // Bolts, Shock Hammer, Cryo Rounds, Hunter's Mark and Static Barrier.
+    // So: four drops, three deployment cards, three army-wide cards, nine
+    // variants, Field Research and War College.
+    assert_eq!(pool.len(), 21);
 }
 
 #[test]
@@ -388,9 +392,15 @@ fn r20_5_a_kind_is_open_when_a_player_who_is_not_out_has_placed_a_pack_of_it() {
         [UnitKind::Striker, UnitKind::Sentinel, UnitKind::Chaff],
         "in the order of section 12.1"
     );
-    // "ranged kinds": the Striker alone; "has armour": the Sentinel alone;
-    // "tier 2 and tier 3 kinds": not the Chaff.
+    // "ranged kinds but the Sniper, the Seeder, the Dragoon and the
+    // Artillery": the Striker alone; "melee kinds": the Sentinel and the
+    // Chaff; "has armour": the Sentinel alone; "tier 2 and tier 3 kinds":
+    // not the Chaff.
     assert_eq!(open_kinds(&state, Card::Extended), [UnitKind::Striker]);
+    assert_eq!(
+        open_kinds(&state, Card::Swift),
+        [UnitKind::Sentinel, UnitKind::Chaff]
+    );
     assert_eq!(open_kinds(&state, Card::Plated), [UnitKind::Sentinel]);
     assert_eq!(
         open_kinds(&state, Card::MassProduced),
@@ -497,18 +507,18 @@ fn r20_4_four_cards_are_picked_from_the_pool_in_table_order_and_leave_it() {
 
 #[test]
 fn r20_4_the_first_card_is_the_one_at_the_first_value_modulo_the_pools_length() {
-    // Round 2, no packs: the pool is the 13 cards of first round 2 that are
+    // Round 2, no packs: the pool is the 21 cards of first round 2 that are
     // no template and need no pack, and the first card is at `next value %
-    // 13`.
+    // 21`.
     let state = duel(2, 0);
     let pool = pool(&state);
-    assert_eq!(pool.len(), 13);
+    assert_eq!(pool.len(), 21);
     for seed in 0..50u64 {
-        let first = Rng::from_seed(seed).next_u64() % 13;
+        let first = Rng::from_seed(seed).next_u64() % 21;
         let offer = draw_offer(&state, seed, no_wild);
         assert_eq!(
             offer.cards[0],
-            offered(pool[usize::try_from(first).expect("below 13")]),
+            offered(pool[usize::try_from(first).expect("below 21")]),
             "seed {seed}"
         );
     }

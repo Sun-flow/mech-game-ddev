@@ -65,7 +65,7 @@ fn ac123_each_drop_card_brings_its_packs_at_its_level() {
     let rows = [
         (Card::SwarmDrop, taking(1), 0, Chaff, 1, 1, 100),
         (Card::SkirmishDrop, taking(1), 0, Skirmisher, 1, 1, 100),
-        (Card::WildDrop, taking(1), 0, Bruiser, 1, 1, 200),
+        (Card::WildDrop, taking(1), 50, Bruiser, 1, 1, 200),
         (Card::ReconDrop, taking(1), 50, Scout, 2, 1, 200),
         (Card::MarksmanDrop, taking(1), 50, Sniper, 2, 1, 200),
         (Card::LineDrop, taking_for(Echo), 100, Echo, 1, 1, 200),
@@ -505,8 +505,8 @@ fn r20_17_the_plan_that_takes_bulk_order_counts_its_own_packs() {
         },
     );
     assert_eq!(plan.drops.len(), 1);
-    // 300 for the card, 300 for three Snipers.
-    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(400));
+    // 200 for the card, 300 for three Snipers.
+    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(500));
     assert_eq!(state.players[0].bulk_count, 3);
     // Packs bought without the card are not counted.
     let mut other = duel_with_packs(3, 1_000);
@@ -528,11 +528,11 @@ fn r20_17_the_copy_of_an_elite_kind_is_at_level_1() {
     let elite = held(Card::Elite, Some(UnitKind::Scout), 5);
     state.players[0].cards.push(HeldCard { round: 4, ..elite });
     let plan = with_drops(&state, 0, plan_of(column(UnitKind::Scout, 1, 22)));
-    // An Elite tier 1 pack costs 150.
-    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(850));
+    // An Elite tier 1 pack costs 100 x 7/4 = 175.
+    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(825));
     let levels: Vec<(u32, u32)> = dropped(&state)
         .iter()
         .map(|placed| (placed.level, placed.paid))
         .collect();
-    assert_eq!(levels, [(2, 150), (1, 100)]);
+    assert_eq!(levels, [(2, 175), (1, 100)]);
 }

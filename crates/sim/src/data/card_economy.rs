@@ -15,9 +15,9 @@ pub(crate) const WAR_CHEST_GOLD: u32 = 100;
 /// R20.11, Investment: "+300 once".
 pub(crate) const INVESTMENT_GOLD: u32 = 300;
 
-/// R20.11, Investment: paid "at the start of the round two after the one it
-/// was taken in".
-pub(crate) const INVESTMENT_ROUNDS: u32 = 2;
+/// R20.11, Investment: paid "at the start of the round three after the one
+/// it was taken in" (A255).
+pub(crate) const INVESTMENT_ROUNDS: u32 = 3;
 
 /// R20.11, Interest: "a tenth, rounded down, of the gold the player held
 /// when the round before ended".
@@ -41,8 +41,8 @@ pub(crate) const SURPLUS_STOCK_LESS: u32 = 25;
 /// R20.16, Mass-Produced: "less 100 ... for its kind".
 pub(crate) const MASS_PRODUCED_LESS: u32 = 100;
 
-/// R20.16, Elite: "then x 3/2 with Elite for its kind".
-pub(crate) const ELITE_PRICE: Ratio = ratio(3, 2);
+/// R20.16, Elite: "then x 7/4 with Elite for its kind" (A254).
+pub(crate) const ELITE_PRICE: Ratio = ratio(7, 4);
 
 /// R20.18, Elite: "sets the `level` of a pack to 2 when it is bought".
 pub(crate) const ELITE_LEVEL: u32 = 2;

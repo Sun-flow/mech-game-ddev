@@ -342,6 +342,11 @@ pub enum OpenTo {
     RangedKinds,
     /// "kinds whose row of section 12.1 has armour".
     ArmouredKinds,
+    /// "melee kinds" (Swift, A255): those of `UnitKind::is_melee`.
+    MeleeKinds,
+    /// "ranged kinds but the Sniper, the Seeder, the Dragoon and the
+    /// Artillery" (Extended, A255).
+    ExtendedKinds,
     /// "tier 2 and tier 3 kinds" (Mass-Produced).
     TierTwoAndThree,
 }
@@ -353,6 +358,17 @@ impl OpenTo {
             OpenTo::EveryKind => true,
             OpenTo::EveryKindButSeeder => kind != UnitKind::Seeder,
             OpenTo::RangedKinds => unit_stats(kind).projectile.is_some(),
+            OpenTo::MeleeKinds => kind.is_melee(),
+            OpenTo::ExtendedKinds => {
+                unit_stats(kind).projectile.is_some()
+                    && !matches!(
+                        kind,
+                        UnitKind::Sniper
+                            | UnitKind::Seeder
+                            | UnitKind::Dragoon
+                            | UnitKind::Artillery
+                    )
+            }
             OpenTo::ArmouredKinds => unit_stats(kind).armour > Fx::ZERO,
             OpenTo::TierTwoAndThree => pack(kind).tier >= 2,
         }
@@ -438,7 +454,7 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::WildDrop,
         identifier: "wild_drop",
         category: CardCategory::UnitDrop,
-        cost: CardCost::Gold(0),
+        cost: CardCost::Gold(50),
         first_round: 3,
         repeatable: false,
         asks: Asks::NONE,
@@ -551,7 +567,7 @@ static CARDS: [CardRow; Card::COUNT] = [
         repeatable: false,
         asks: Asks::NONE,
         names: None,
-        open_to: Some(OpenTo::EveryKind),
+        open_to: Some(OpenTo::MeleeKinds),
         needs_tier: None,
     },
     CardRow {
@@ -575,7 +591,7 @@ static CARDS: [CardRow; Card::COUNT] = [
         repeatable: false,
         asks: Asks::NONE,
         names: None,
-        open_to: Some(OpenTo::RangedKinds),
+        open_to: Some(OpenTo::ExtendedKinds),
         needs_tier: None,
     },
     CardRow {
@@ -618,7 +634,7 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::Elite,
         identifier: "elite",
         category: CardCategory::KindUpgrade,
-        cost: CardCost::Gold(300),
+        cost: CardCost::Gold(400),
         first_round: 5,
         repeatable: false,
         asks: Asks::NONE,
@@ -690,7 +706,7 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::BulkOrder,
         identifier: "bulk_order",
         category: CardCategory::Economy,
-        cost: CardCost::Gold(300),
+        cost: CardCost::Gold(200),
         first_round: 3,
         repeatable: false,
         asks: Asks::NONE,
@@ -726,7 +742,7 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::FieldAcademy,
         identifier: "field_academy",
         category: CardCategory::Economy,
-        cost: CardCost::Gold(200),
+        cost: CardCost::Gold(300),
         first_round: 3,
         repeatable: false,
         asks: Asks::NONE,
@@ -1062,8 +1078,8 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::FlameLance,
         identifier: "flame_lance",
         category: CardCategory::Variant,
-        cost: CardCost::Gold(100),
-        first_round: 3,
+        cost: CardCost::Gold(50),
+        first_round: 2,
         repeatable: false,
         asks: Asks::NONE,
         names: Some(UnitKind::Dragoon),
@@ -1074,8 +1090,8 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::ConcussiveBlows,
         identifier: "concussive_blows",
         category: CardCategory::Variant,
-        cost: CardCost::Gold(100),
-        first_round: 3,
+        cost: CardCost::Gold(0),
+        first_round: 2,
         repeatable: false,
         asks: Asks::NONE,
         names: Some(UnitKind::Sentinel),
@@ -1086,8 +1102,8 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::FrostBolts,
         identifier: "frost_bolts",
         category: CardCategory::Variant,
-        cost: CardCost::Gold(100),
-        first_round: 3,
+        cost: CardCost::Gold(50),
+        first_round: 2,
         repeatable: false,
         asks: Asks::NONE,
         names: Some(UnitKind::Ranger),
@@ -1098,8 +1114,8 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::ShockHammer,
         identifier: "shock_hammer",
         category: CardCategory::Variant,
-        cost: CardCost::Gold(100),
-        first_round: 3,
+        cost: CardCost::Gold(0),
+        first_round: 2,
         repeatable: false,
         asks: Asks::NONE,
         names: Some(UnitKind::Bruiser),
@@ -1110,8 +1126,8 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::CryoRounds,
         identifier: "cryo_rounds",
         category: CardCategory::Variant,
-        cost: CardCost::Gold(100),
-        first_round: 3,
+        cost: CardCost::Gold(0),
+        first_round: 2,
         repeatable: false,
         asks: Asks::NONE,
         names: Some(UnitKind::Striker),
@@ -1122,8 +1138,8 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::HuntersMark,
         identifier: "hunters_mark",
         category: CardCategory::Variant,
-        cost: CardCost::Gold(100),
-        first_round: 3,
+        cost: CardCost::Gold(0),
+        first_round: 2,
         repeatable: false,
         asks: Asks::NONE,
         names: Some(UnitKind::Sniper),
@@ -1146,8 +1162,8 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::StaticBarrier,
         identifier: "static_barrier",
         category: CardCategory::Variant,
-        cost: CardCost::Gold(200),
-        first_round: 5,
+        cost: CardCost::Gold(50),
+        first_round: 2,
         repeatable: false,
         asks: Asks::NONE,
         names: Some(UnitKind::Shield),
@@ -1158,8 +1174,8 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::IncendiaryShells,
         identifier: "incendiary_shells",
         category: CardCategory::Variant,
-        cost: CardCost::Gold(200),
-        first_round: 5,
+        cost: CardCost::Gold(100),
+        first_round: 3,
         repeatable: false,
         asks: Asks::NONE,
         names: Some(UnitKind::Artillery),
@@ -1230,8 +1246,8 @@ static CARDS: [CardRow; Card::COUNT] = [
         card: Card::WarCollege,
         identifier: "war_college",
         category: CardCategory::TechAndVeterancy,
-        cost: CardCost::Gold(200),
-        first_round: 5,
+        cost: CardCost::Gold(50),
+        first_round: 2,
         repeatable: false,
         asks: Asks::NONE,
         names: None,
@@ -1279,7 +1295,7 @@ static CARDS: [CardRow; Card::COUNT] = [
 #[cfg(test)]
 mod tests {
     use super::{Asks, Card, CardCategory, CardCost, CardRow, OpenTo, card_row, cards};
-    use crate::data::{UnitKind, pack};
+    use crate::data::{UnitKind, pack, unit_stats};
 
     #[test]
     fn ac124_there_are_72_rows_numbered_one_to_seventy_two() {
@@ -1339,10 +1355,11 @@ mod tests {
             .filter(|row| step(row) != Some(row.first_round))
             .map(|row| (row.identifier, row.first_round))
             .collect();
-        // Wild Drop is free from round 3; Elite costs 300 from round 5;
-        // Veteran has a cost of its own; R20.13: an economy card "has
-        // first round 3 whatever its cost"; Standardized Manufacturing
-        // costs 400 with first round 5 (Q449).
+        // Wild Drop costs 50 from round 3 (A255); Elite costs 400 from
+        // round 5 (A254); Veteran has a cost of its own; R20.13: an economy
+        // card "has first round 3 whatever its cost", which here are those
+        // of 200 and 300; Standardized Manufacturing costs 400 with first
+        // round 5 (Q449).
         assert_eq!(
             other,
             [
@@ -1494,6 +1511,68 @@ mod tests {
         let tier_2_and_3 = open(OpenTo::TierTwoAndThree);
         assert_eq!(tier_2_and_3.len(), 12);
         assert!(tier_2_and_3.iter().all(|&kind| pack(kind).cost >= 200));
+    }
+
+    #[test]
+    fn section_12_17_swift_is_open_to_the_melee_kinds_and_extended_to_seven_ranged_ones() {
+        // Every kind of `UnitKind::ALL` has a pack (section 12.2).
+        assert!(UnitKind::ALL.iter().all(|&kind| pack(kind).kind == kind));
+        let fires = |kind: UnitKind| unit_stats(kind).projectile.is_some();
+        let kept_out = [
+            UnitKind::Sniper,
+            UnitKind::Seeder,
+            UnitKind::Dragoon,
+            UnitKind::Artillery,
+        ];
+        // "melee kinds those whose projectile is \"none\""; "ranged kinds
+        // but the Sniper, the Seeder, the Dragoon and the Artillery".
+        for kind in UnitKind::ALL {
+            assert_eq!(OpenTo::MeleeKinds.holds(kind), !fires(kind), "{kind:?}");
+            assert_eq!(
+                OpenTo::ExtendedKinds.holds(kind),
+                fires(kind) && !kept_out.contains(&kind),
+                "{kind:?}"
+            );
+        }
+        // The four kept out are ranged, so the rule leaves out no melee
+        // kind by name.
+        assert!(kept_out.into_iter().all(fires));
+        // By name, in the order of section 12.1: five melee kinds, and
+        // seven of the eleven ranged ones.
+        let open = |open_to: OpenTo| -> Vec<UnitKind> {
+            UnitKind::ALL
+                .into_iter()
+                .filter(|&kind| open_to.holds(kind))
+                .collect()
+        };
+        assert_eq!(
+            open(OpenTo::MeleeKinds),
+            [
+                UnitKind::Sentinel,
+                UnitKind::Bruiser,
+                UnitKind::Chaff,
+                UnitKind::Berserker,
+                UnitKind::Shield,
+            ]
+        );
+        assert_eq!(
+            open(OpenTo::ExtendedKinds),
+            [
+                UnitKind::Striker,
+                UnitKind::Ranger,
+                UnitKind::Scout,
+                UnitKind::Skirmisher,
+                UnitKind::Interceptor,
+                UnitKind::Echo,
+                UnitKind::Summoner,
+            ]
+        );
+        // The rows that use them.
+        assert_eq!(card_row(Card::Swift).open_to, Some(OpenTo::MeleeKinds));
+        assert_eq!(
+            card_row(Card::Extended).open_to,
+            Some(OpenTo::ExtendedKinds)
+        );
     }
 
     #[test]

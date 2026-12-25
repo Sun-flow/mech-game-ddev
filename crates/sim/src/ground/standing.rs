@@ -546,7 +546,7 @@ mod tests {
 
     #[test]
     fn r17_19_a_ground_fire_and_a_burn_are_two_effects_and_a_unit_takes_both() {
-        // Burning from Incendiary Rounds (10 each 15 ticks, R8.11) and on
+        // Burning from Incendiary Rounds (30 each 15 ticks, R8.11) and on
         // burning ground (20 each 15 ticks).
         let mut state = scene(
             vec![
@@ -562,8 +562,8 @@ mod tests {
         for _ in 0..15 {
             step_4(&mut state);
         }
-        assert_eq!(of(&state, FOE).hp, whole(2_200 - 10 - 20));
-        assert_eq!(of(&state, ALLY).damage_dealt, raw_of(10));
+        assert_eq!(of(&state, FOE).hp, whole(2_200 - 30 - 20));
+        assert_eq!(of(&state, ALLY).damage_dealt, raw_of(30));
         assert_eq!(of(&state, SEEDER).damage_dealt, raw_of(20));
         assert_eq!(of(&state, FOE).burn_ticks, 75);
         assert_eq!(of(&state, FOE).damagers, [UnitId(SEEDER), UnitId(ALLY)]);

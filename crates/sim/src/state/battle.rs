@@ -396,8 +396,8 @@ impl Unit {
     }
 
     /// R8.8: the unit burns for the full time of a burn, credited to the
-    /// unit `by`. Incendiary Rounds, Scorch Flak and Flame Lance (R20.30) come
-    /// here.
+    /// unit `by`. Incendiary Rounds, Scorch Flak, Flame Lance and Incendiary
+    /// Shells (R20.30) come here.
     pub(crate) fn start_burning(&mut self, by: UnitId) {
         self.burn_ticks = rule_constants().burn_ticks;
         self.burn_by = by;

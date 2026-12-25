@@ -94,7 +94,7 @@ fn worths(kind: UnitKind) -> &'static [(Tech, u32)] {
             (RangeBoost, 5),
             (ArmourBoost, 5),
             (Entrench, 4),
-            (IncendiaryRounds, 4),
+            (IncendiaryRounds, 12),
         ],
         Dragoon => &[
             (RangeBoost, 10),

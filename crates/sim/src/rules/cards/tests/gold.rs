@@ -31,11 +31,14 @@ fn ac123_supply_line_and_war_chest_pay_at_the_start_of_every_later_round() {
 }
 
 #[test]
-fn ac123_investment_pays_once_two_rounds_after_it_was_taken() {
+fn ac123_investment_pays_once_three_rounds_after_it_was_taken() {
+    // Taken in round 3, it pays at the start of round 6, which grants
+    // 1,200; rounds 4, 5 and 7 grant 800, 1,000 and 1,400.
     let investment = held(Card::Investment, None, 3);
     assert_eq!(after_the_start_of(4, 0, &[investment]), 800);
-    assert_eq!(after_the_start_of(5, 0, &[investment]), 1_300);
-    assert_eq!(after_the_start_of(6, 0, &[investment]), 1_200);
+    assert_eq!(after_the_start_of(5, 0, &[investment]), 1_000);
+    assert_eq!(after_the_start_of(6, 0, &[investment]), 1_500);
+    assert_eq!(after_the_start_of(7, 0, &[investment]), 1_400);
 }
 
 #[test]
