@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 
 use protocol::message::AiLevel;
 use sim::UnitKind;
-use sim::data::{category, counter, pack};
+use sim::data::{CardCategory, card_row, category, counter, pack};
 use sim::rules::{PlannedDrop, PlannedPack, PlayerState};
 
 use crate::category::share;
@@ -18,9 +18,16 @@ const NEED: i64 = 6;
 /// round.
 const REPEAT: i64 = 4;
 
+/// R19.17 step 4: what a kind gains for each card the AI holds that
+/// strengthens it.
+const CARD: i64 = 4;
+
 /// R19.17: what a kind is scored against: the level that scores, the
 /// opponent it reads, and the AI's packs: those of earlier rounds, those
-/// bought this round and the drops of this round (R20.34).
+/// bought this round and the drops of this round (R20.34). The cards of
+/// step 4 are those `player` holds: the player as the round's card leaves
+/// them when packs are bought (R20.34), and before the card when the kind a
+/// card asks for is chosen (R20.32).
 #[derive(Clone, Copy)]
 pub(crate) struct Scoring<'a> {
     pub(crate) level: AiLevel,
@@ -31,9 +38,10 @@ pub(crate) struct Scoring<'a> {
 }
 
 impl Scoring<'_> {
-    /// R19.17: the score of `kind`: counter, need and repeat.
+    /// R19.17: the score of `kind`: counter, need, repeat and cards.
     pub(crate) fn score(&self, kind: UnitKind) -> i64 {
         self.counter(kind) + self.need(kind) - REPEAT * self.bought_of(kind)
+            + CARD * self.cards_for(kind)
     }
 
     /// R19.18: `kinds`, given in the order of section 12.1, by score,
@@ -113,6 +121,27 @@ impl Scoring<'_> {
             .count();
         i64::try_from(count).unwrap_or(i64::MAX)
     }
+
+    /// R19.17 step 4: the cards the AI holds that strengthen `kind`: a kind
+    /// upgrade held with it, and its variant, the one whose row names it. A
+    /// card of any other category does not count, whatever kind it is held
+    /// with or names.
+    fn cards_for(&self, kind: UnitKind) -> i64 {
+        let count = self
+            .player
+            .cards
+            .iter()
+            .filter(|held| {
+                let row = card_row(held.card);
+                match row.category {
+                    CardCategory::KindUpgrade => held.kind == Some(kind),
+                    CardCategory::Variant => row.names == Some(kind),
+                    _ => false,
+                }
+            })
+            .count();
+        i64::try_from(count).unwrap_or(i64::MAX)
+    }
 }
 
 #[cfg(test)]
@@ -121,8 +150,8 @@ mod tests {
     use crate::opponent::{Opponent, OpponentPack};
     use crate::testing::{give, match_on, pack_at, point};
     use protocol::message::AiLevel;
-    use sim::rules::{MatchState, PlannedDrop, PlannedPack};
-    use sim::{LayoutId, Slot, UnitId, UnitKind};
+    use sim::rules::{HeldCard, MatchState, PlannedDrop, PlannedPack};
+    use sim::{Card, LayoutId, Slot, UnitId, UnitKind};
 
     const AI: Slot = Slot(1);
 
@@ -321,6 +350,92 @@ mod tests {
         // Strikers would take 4 more.
         assert_eq!(scoring.score(UnitKind::Striker), 0);
         assert_eq!(scoring.score(UnitKind::Sentinel), 6);
+    }
+
+    /// R19.17 step 4: "Plus 4 for each card the AI holds that strengthens
+    /// the kind: a kind upgrade it holds with this kind, and this kind's
+    /// variant."
+    #[test]
+    fn r19_17_each_card_held_that_strengthens_the_kind_adds_4() {
+        // Strikers and Rangers placed: ranged holds 400 of 400, so the need
+        // of a Striker, of a Ranger and of a Sniper is 0 (see above), and
+        // with nothing to read and nothing bought the score is the cards'.
+        let holding = |cards: &[(Card, Option<UnitKind>)], kind| {
+            let mut state = ai_with(&[UnitKind::Striker, UnitKind::Ranger]);
+            let player = state.player_mut(AI).unwrap();
+            player.cards = cards
+                .iter()
+                .map(|&(card, kind)| HeldCard {
+                    card,
+                    kind,
+                    tech: None,
+                    round: 1,
+                    used: false,
+                })
+                .collect();
+            score(AiLevel::Medium, &[], &state, &[], kind)
+        };
+        let striker = Some(UnitKind::Striker);
+        // No card.
+        assert_eq!(holding(&[], UnitKind::Striker), 0);
+        // One kind upgrade held with Strikers, then two.
+        let one = [(Card::Reinforced, striker)];
+        assert_eq!(holding(&one, UnitKind::Striker), 4);
+        let two = [(Card::Reinforced, striker), (Card::Swift, striker)];
+        assert_eq!(holding(&two, UnitKind::Striker), 8);
+        // A kind upgrade held with another kind adds to that kind alone.
+        let other = [(Card::Reinforced, Some(UnitKind::Ranger))];
+        assert_eq!(holding(&other, UnitKind::Striker), 0);
+        assert_eq!(holding(&other, UnitKind::Ranger), 4);
+        // The Striker's variant, Cryo Rounds, which is held with no kind:
+        // its row names the kind. It adds to a kind upgrade.
+        let variant = [(Card::CryoRounds, None)];
+        assert_eq!(holding(&variant, UnitKind::Striker), 4);
+        assert_eq!(holding(&variant, UnitKind::Ranger), 0);
+        let both = [(Card::CryoRounds, None), (Card::Reinforced, striker)];
+        assert_eq!(holding(&both, UnitKind::Striker), 8);
+        // The Ranger's variant is nothing to a Striker.
+        assert_eq!(holding(&[(Card::FrostBolts, None)], UnitKind::Striker), 0);
+        // An army-wide card strengthens no one kind.
+        assert_eq!(holding(&[(Card::Munitions, None)], UnitKind::Striker), 0);
+        // A drop is neither: not one held with the kind it was asked for,
+        // and not one whose row names the kind it brings (Marksman Drop,
+        // Snipers).
+        assert_eq!(holding(&[(Card::LineDrop, striker)], UnitKind::Striker), 0);
+        assert_eq!(holding(&[(Card::MarksmanDrop, None)], UnitKind::Sniper), 0);
+        // Mass-Produced is a template, held with a kind, and no kind
+        // upgrade.
+        let massed = [(Card::MassProduced, striker)];
+        assert_eq!(holding(&massed, UnitKind::Striker), 0);
+    }
+
+    #[test]
+    fn r19_17_the_cards_are_added_to_counter_need_and_repeats() {
+        // As in the test below: against Sentinels and Chaff, one Striker
+        // bought this round: 6 + 0 - 4 = 2; with Reinforced for Strikers and
+        // Cryo Rounds 2 + 8 = 10. Sentinels stay at 12.
+        let them = [seen(UnitKind::Sentinel, 1, 0), seen(UnitKind::Chaff, 1, 0)];
+        let mut state = match_on(LayoutId::Duel);
+        let held = |card, kind| HeldCard {
+            card,
+            kind,
+            tech: None,
+            round: 1,
+            used: false,
+        };
+        state.player_mut(AI).unwrap().cards = vec![
+            held(Card::Reinforced, Some(UnitKind::Striker)),
+            held(Card::CryoRounds, None),
+        ];
+        let now = bought(&[UnitKind::Striker]);
+        assert_eq!(
+            score(AiLevel::Medium, &them, &state, &now, UnitKind::Striker),
+            10
+        );
+        assert_eq!(
+            score(AiLevel::Medium, &them, &state, &now, UnitKind::Sentinel),
+            12
+        );
     }
 
     #[test]

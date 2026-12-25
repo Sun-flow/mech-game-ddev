@@ -5,7 +5,7 @@ sources:
   - SPECS.md 13.5 (`mech-harness balance`), 12.1 to 12.4 (the numbers)
   - context/reference-balance.md (the role of each kind, the intended counters)
   - treemom's request in the project thread, 2026-12-12: a balance pass with test scenarios, simulations, DPS averages, matchup tendencies, and counters that work without shutting the other side down completely (Artillery against Interceptor)
-updated: 2026-12-12
+updated: 2026-12-23
 status: draft
 ---
 
@@ -62,6 +62,75 @@ Tier 3 kinds and narrow kinds are allowed to be poor value outside their niche (
 
 `--card NAME[:KIND]` gives side A of every matchup a reinforcement card and `--card-b` side B, and a side of a suite file may list `cards` (`SPECS.md` 13.5).
 Run a suite with and without the card and compare the win percentages and the margins: the card's gold is not in the tables, so set the difference against what its cost adds in packs, as `techs` does for a tech.
+
+### What a card is worth in gold
+
+Package 72's method, which turns a card's margin into gold so that it can stand beside its cost:
+
+1. Draw random armies that the gold of round 3, 5 or 7 buys, with techs and levels; for a card of one kind, about 45% of the packs are that kind.
+2. Fight each against the same random opponent four times: as it is, with 200 and with 600 gold more of packs, and with the card.
+3. The card's worth is the gold of packs that would add the same margin, read between those points.
+
+The target is the approved proposal's: 75 to 125 gold for a free card, 150 for one of 50, then two and a half times the cost (250, 500, 750), about two rounds after the card's first round.
+Skipping gives 50 gold, so a free card worth less than 50 is worse than none.
+
+Measured on `main` at `a7dd9b49` (2026-12-23), before Regeneration's change (A234) and without the Summoner, in gold with one standard error.
+100 armies each in rounds 3 and 5 and 60 in round 7 for the army-wide cards, 40 armies per kind for the others.
+A template's row is the mean of the kinds it is open to; a variant's worth is in packs of its own kind.
+
+| Card | Round 3 | Round 5 | Round 7 |
+| --- | --- | --- | --- |
+| 400 gold of levels | 384 ± 29 | 429 ± 34 | 473 ± 68 |
+| 400 gold of techs | 82 ± 18 | 125 ± 28 | 206 ± 47 |
+| Forced March | 12 ± 13 | -1 ± 18 | 17 ± 30 |
+| Opening Volley | 73 ± 14 | 165 ± 24 | 311 ± 54 |
+| Deployment Shields | 69 ± 11 | 153 ± 22 | 265 ± 32 |
+| Adrenaline | 119 ± 16 | 244 ± 27 | 457 ± 55 |
+| Last Stand | 28 ± 7 | 67 ± 15 | 188 ± 25 |
+| Hardened Army | 65 ± 11 | 134 ± 22 | 237 ± 30 |
+| Munitions | 55 ± 9 | 142 ± 21 | 281 ± 40 |
+| Field Repairs | 7 ± 1 | 27 ± 5 | 72 ± 8 |
+| Attrition Doctrine | 0 ± 0 | 2 ± 1 | 4 ± 2 |
+| Combined Arms | 137 ± 15 | 328 ± 28 | 492 ± 54 |
+| Spearhead | 140 ± 15 | 269 ± 30 | 435 ± 49 |
+| Reinforced | 30 ± 3 | 60 ± 5 | |
+| Swift | 4 ± 4 | 8 ± 6 | |
+| Sharpened | 38 ± 4 | 76 ± 6 | |
+| Extended | 18 ± 5 | 39 ± 9 | |
+| Rapid | 49 ± 4 | 104 ± 8 | |
+| Improved | 95 ± 6 | 195 ± 10 | |
+| Plated | 101 ± 10 | 162 ± 16 | |
+| Mass-Produced | -221 ± 10 | -447 ± 18 | |
+| Corrosive Darts, as first built | 364 ± 57 | 599 ± 74 | |
+| Corrosive Darts at 20% a hit (A249) | | 341 ± 42 | 505 ± 95 |
+| Tracer Rounds | 61 ± 22 | 135 ± 32 | |
+| Scorch Flak | 27 ± 10 | 32 ± 6 | |
+| Rending Blades | 66 ± 23 | 174 ± 31 | |
+| Toxic Swarm | 3 ± 8 | 3 ± 11 | |
+| Flame Lance | 48 ± 21 | 53 ± 16 | |
+| Concussive Blows | 15 ± 14 | 8 ± 15 | |
+| Frost Bolts | 56 ± 19 | 83 ± 26 | |
+| Shock Hammer | 11 ± 6 | 20 ± 13 | |
+| Cryo Rounds | -2 ± 8 | 11 ± 8 | |
+| Hunter's Mark | 7 ± 5 | 33 ± 19 | |
+| Toxic Canisters | 99 ± 10 | 389 ± 64 | |
+| Static Barrier | 1 ± 2 | 42 ± 26 | |
+| Incendiary Shells | 1 ± 7 | 4 ± 16 | |
+| Toxic Pulse | 31 ± 6 | 97 ± 28 | |
+
+What the table does not hold:
+
+- **Whole matches of Hard against itself** (60 each, one side takes the card, the other skips) only say whether a card beats the skip.
+  100 gold more in round 3 already wins 79%, and cards of the same cost in round 3 win or lose alike, because the AI then buys the same packs; compare cards of one cost only.
+  By that measure Elite stands out (won 60 of 60), and Bulk Order (10%), War Chest (0%), War College (33%) and Heavy Drop (30%) did worse than the skip.
+- **Match length.** Of the AI's matches 62% reach round 6, 30% round 7 and 15% round 8, and a battle of round 5 lasts about 16 seconds: economy cards have about three rounds to pay, and a card that starts at 30 seconds does not act.
+- **Not measurable with the harness:** Redeploy, Recycler, Mobile Command, the two beacons, Drilled Crews, Mastery and Cross-Training.
+- **The Summoner:** no card needs a rule or a number of its own for it.
+
+The cards that miss, with the numbers tried for them, are in [../open-questions/P72.md](../open-questions/P72.md).
+
+The AI's worth of each card (`SPECS.md` 12.18) was filled from this table, so a change to a card changes both.
+To judge a rule for the AI's choice, let Hard with the new rule play Hard with the old one from both sides on at least 60 seeds: differences under 5 points need 100 seeds or more.
 
 ### Steps for a new kind or tech
 

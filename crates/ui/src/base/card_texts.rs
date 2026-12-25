@@ -85,7 +85,7 @@ texts! {
         (entry("base.card.attrition_doctrine", "Attrition Doctrine"), entry("base.card.attrition_doctrine.text", "From 30 seconds into a battle, damage +25%.")),
         (entry("base.card.combined_arms", "Combined Arms"), entry("base.card.combined_arms.text", "+3% maximum HP and damage for each different kind in your army, up to +18%.")),
         (entry("base.card.spearhead", "Spearhead"), entry("base.card.spearhead.text", "The kind you own the most packs of gains +25% maximum HP and damage.")),
-        (entry("base.card.corrosive_darts", "Corrosive Darts"), entry("base.card.corrosive_darts.text", "Each hit lowers the target's armour by 2 for the battle.")),
+        (entry("base.card.corrosive_darts", "Corrosive Darts"), entry("base.card.corrosive_darts.text", "Each hit has a 20% chance to lower the target's armour by 2 for the battle.")),
         (entry("base.card.tracer_rounds", "Tracer Rounds"), entry("base.card.tracer_rounds.text", "Each hit marks the target for 3 seconds: it takes +15% damage.")),
         (entry("base.card.scorch_flak", "Scorch Flak"), entry("base.card.scorch_flak.text", "Each hit on a unit sets it burning: 20 damage a second for 3 seconds.")),
         (entry("base.card.rending_blades", "Rending Blades"), entry("base.card.rending_blades.text", "Each hit lowers the target's armour by 5 for the battle.")),

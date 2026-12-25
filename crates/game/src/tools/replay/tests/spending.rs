@@ -28,7 +28,8 @@ fn added(before: Option<&RoundStatistics>, now: &RoundStatistics) -> Vec<RoundSp
             let was = |gold: fn(&PlayerRoundStatistics) -> u32| was.map_or(0, gold);
             RoundSpending {
                 slot: point.slot,
-                units: point.army_value - was(|was| was.army_value),
+                // Not the army value, which a card's drop raises without gold.
+                units: point.unit_gold - was(|was| was.unit_gold),
                 techs: point.tech_gold - was(|was| was.tech_gold),
                 levels: point.level_gold - was(|was| was.level_gold),
                 cards: point.card_gold - was(|was| was.card_gold),

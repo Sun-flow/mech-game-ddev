@@ -128,8 +128,9 @@ fn section_13_5_xp_follows_the_levels_of_a_played_match() {
     let file = decode_match_file(&std::fs::read(&path).expect("written")).expect("a match file");
     let lines = lines_of(&text, "xp");
     assert_eq!(lines.len(), text.lines().count(), "only xp lines");
-    // Per slot: the packs placed so far and the levels bought so far.
-    let mut placed: [Vec<u32>; 2] = [Vec::new(), Vec::new()];
+    // Per slot: the packs placed so far, each with the level it came at,
+    // and the levels bought so far.
+    let mut placed: [Vec<(u32, usize)>; 2] = [Vec::new(), Vec::new()];
     let mut levels: [Vec<u32>; 2] = [Vec::new(), Vec::new()];
     let mut next = lines.iter();
     let mut levelled = false;
@@ -137,7 +138,14 @@ fn section_13_5_xp_follows_the_levels_of_a_played_match() {
         for plan in &round.plans {
             let slot = usize::from(plan.slot);
             let plan = decode_round_plan(&plan.plan).expect("a plan");
-            placed[slot].extend(plan.packs.iter().map(|pack| pack.first_unit_id.0));
+            // A card's drops are placed packs too (R20.14), at the level the
+            // card gives; a round's drops stand after the packs it bought.
+            let bought = plan.packs.iter().map(|pack| (pack.first_unit_id.0, 1));
+            let dropped = plan.drops.iter().map(|drop| {
+                let level = usize::from(drop.level);
+                (drop.pack.first_unit_id.0, level)
+            });
+            placed[slot].extend(bought.chain(dropped));
             levels[slot].extend(plan.levels.iter().map(|id| id.0));
         }
         if !round
@@ -148,9 +156,9 @@ fn section_13_5_xp_follows_the_levels_of_a_played_match() {
             continue;
         }
         for slot in 0..2 {
-            for &first in &placed[slot] {
+            for &(first, came_at) in &placed[slot] {
                 let line = next.next().expect("a line per placed pack");
-                let level = 1 + levels[slot].iter().filter(|&&id| id == first).count();
+                let level = came_at + levels[slot].iter().filter(|&&id| id == first).count();
                 let kind = kind_named(line[4]);
                 assert_eq!(line.len(), 8, "{line:?}");
                 assert_eq!(line[1], round.round.to_string(), "{line:?}");

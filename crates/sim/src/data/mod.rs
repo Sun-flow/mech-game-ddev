@@ -10,6 +10,7 @@
 
 pub(crate) mod card_economy;
 mod card_effects;
+mod card_worth;
 mod cards;
 mod categories;
 mod chaff_bay;
@@ -26,6 +27,13 @@ mod units;
 
 pub(crate) use card_effects::CardEffect;
 pub(crate) use card_effects::card_effect;
+pub use card_worth::CardWorth;
+pub use card_worth::WORTH_ARMY_GOLD_PER_ROUND;
+pub use card_worth::WORTH_KIND_GOLD_PER_ROUND;
+pub use card_worth::WORTH_LAST_ROUND;
+pub use card_worth::WORTH_MOST_KINDS;
+pub use card_worth::WORTH_OF_PRICE;
+pub use card_worth::card_worth;
 pub use cards::Asks;
 pub use cards::Card;
 pub use cards::CardCategory;

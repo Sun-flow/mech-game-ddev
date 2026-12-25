@@ -90,24 +90,89 @@ fn chilled(state: &BattleState, id: u32) -> (u8, u16, u16, u16) {
 
 // ---- Armour loss (R20.26) ----
 
-#[test]
-fn ac123_a_skirmishers_hit_with_corrosive_darts_takes_2_armour() {
-    let mut state = duel(UnitKind::Skirmisher, &[Card::CorrosiveDarts], Vec::new());
-    shoot(&mut state);
-    // The hit itself meets the whole armour: 30 against 60 is 1.
-    assert_eq!(lost(&state), whole(1));
-    assert_eq!(of(&state, FOE).armour_lost, whole(2));
-    // After 16 hits the armour is 28, and the 17th removes 30 - 28 = 2.
-    for _ in 0..15 {
-        shoot(&mut state);
+/// The generator of `seed` after `draws` values.
+fn rng_after(seed: u64, draws: u32) -> Rng {
+    let mut rng = Rng::from_seed(seed);
+    for _ in 0..draws {
+        rng.next_u64();
     }
-    assert_eq!(of(&state, FOE).armour_lost, whole(32));
-    assert_eq!(lost(&state), whole(16));
-    shoot(&mut state);
-    assert_eq!(lost(&state), whole(18));
+    rng
+}
+
+#[test]
+fn a249_a_skirmishers_hit_with_corrosive_darts_takes_2_armour_on_a_passed_roll() {
+    // A Bruiser (1,500 HP, armour 25) beside the scene: a Skirmisher's 30
+    // removes 5 from it while it has all its armour.
+    let mut state = duel(
+        UnitKind::Skirmisher,
+        &[Card::CorrosiveDarts],
+        vec![unit(FOE_2, UnitKind::Bruiser, point(500, 560))],
+    );
+    // The first ten values of seed 1 by R6.23 to R6.25, worked apart from
+    // the game's code: 13,616,592, 12,534,337, 1,680,253, 12,519,441,
+    // 3,098,392, 9,906,591, 16,556,999, 8,781,477, 1,620,709 and 2,253,075.
+    // The 3rd, 5th, 9th and 10th are below 3,355,443.
+    let passes = [
+        false, false, true, false, true, false, false, false, true, true,
+    ];
+    // The hit itself meets the armour as it was: 30 - 25, twice more, then
+    // 30 - 23 twice, 30 - 21 four times and 30 - 19.
+    let removed = [5, 5, 5, 7, 7, 9, 9, 9, 9, 11];
+    let (mut armour_lost, mut hp) = (0, 1_500);
+    for (draws, (pass, removed)) in (1..).zip(passes.into_iter().zip(removed)) {
+        shoot_at(&mut state, point(500, 560));
+        armour_lost += if pass { 2 } else { 0 };
+        hp -= removed;
+        let foe = of(&state, FOE_2);
+        assert_eq!(foe.armour_lost, whole(armour_lost), "hit {draws}");
+        assert_eq!(foe.hp, whole(hp), "hit {draws}");
+        // One roll for each hit, and nothing else draws.
+        assert_eq!(state.rng, rng_after(1, draws), "hit {draws}");
+    }
+    assert_eq!((armour_lost, hp), (8, 1_424));
     // It lasts for the battle.
     pass(&mut state, 1_000);
-    assert_eq!(of(&state, FOE).armour_lost, whole(34));
+    assert_eq!(of(&state, FOE_2).armour_lost, whole(8));
+}
+
+#[test]
+fn a249_corrosive_darts_rolls_only_when_its_status_would_be_given() {
+    let foe = || unit(FOE, UnitKind::Sentinel, point(550, 500));
+    // The generator after the hit of a `kind` of player 0 on `victim`, when
+    // player `holder` holds the card.
+    let after = |kind: UnitKind, holder: u8, victim: Unit, reached: Reached| {
+        let mut state = duel(kind, &[], Vec::new());
+        give_cards(&mut state, holder, &[Card::CorrosiveDarts]);
+        state.units[1] = victim;
+        give_variant_status(&mut state, UnitId(GUN), UnitId(FOE), reached);
+        // A failed roll leaves the unit as it was: seed 1's first value is
+        // 13,616,592.
+        assert_eq!(of(&state, FOE).armour_lost, Fx::ZERO);
+        state.rng
+    };
+    let skirmisher = UnitKind::Skirmisher;
+    assert_eq!(after(skirmisher, 0, foe(), Reached::ByHit), rng_after(1, 1));
+    // Not for the other player's card, another kind's hit or a splash.
+    let unrolled = Rng::from_seed(1);
+    assert_eq!(after(skirmisher, 1, foe(), Reached::ByHit), unrolled);
+    assert_eq!(after(UnitKind::Striker, 0, foe(), Reached::ByHit), unrolled);
+    assert_eq!(after(skirmisher, 0, foe(), Reached::BySplash), unrolled);
+    // "Only for a unit that is then alive and not intangible."
+    let dead = Unit {
+        alive: false,
+        hp: Fx::ZERO,
+        ..foe()
+    };
+    assert_eq!(after(skirmisher, 0, dead, Reached::ByHit), unrolled);
+    let shrouded = Unit {
+        intangible_ticks: 10,
+        ..foe()
+    };
+    assert_eq!(after(skirmisher, 0, shrouded, Reached::ByHit), unrolled);
+    // A player who holds no card at all draws nothing either.
+    let mut state = duel(skirmisher, &[], Vec::new());
+    shoot(&mut state);
+    assert_eq!(state.rng, unrolled);
 }
 
 #[test]
@@ -139,10 +204,14 @@ fn r20_26_armour_never_goes_below_0() {
         &[Card::CorrosiveDarts],
         vec![unit(FOE_2, UnitKind::Striker, point(500, 560))],
     );
-    for hits in 1..=3 {
+    // Of the first seven values of seed 3, the 1st, 6th and 7th pass the
+    // roll: 863,211, 1,865,541 and 3,023,020 are below 3,355,443, and
+    // 10,870,252, 14,546,082, 14,173,767 and 10,515,894 are not.
+    state.rng = Rng::from_seed(3);
+    for (hits, armour_lost) in (1..).zip([2, 2, 2, 2, 2, 4, 6]) {
         shoot_at(&mut state, point(500, 560));
         assert_eq!(of(&state, FOE_2).hp, whole(600 - 30 * hits));
-        assert_eq!(of(&state, FOE_2).armour_lost, whole(2 * hits));
+        assert_eq!(of(&state, FOE_2).armour_lost, whole(armour_lost));
     }
 }
 
@@ -472,6 +541,9 @@ fn gives(kind: UnitKind, card: Card, holder: u8, victim: Unit) -> bool {
     give_cards(&mut state, holder, &[card]);
     state.units[0].blows = 3;
     state.units[1] = victim;
+    // The first value of seed 3, 863,211, passes the roll of Corrosive Darts
+    // (R20.26).
+    state.rng = Rng::from_seed(3);
     let before = state.clone();
     give_variant_status(&mut state, UnitId(GUN), UnitId(FOE), Reached::ByHit);
     state != before

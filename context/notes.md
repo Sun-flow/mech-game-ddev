@@ -32,6 +32,7 @@ A preference stated a second time is marked "(repeated)", and the session propos
   Start it from Explorer or a plain terminal to read the real logs and settings ([final-review.md](deliverables/final-review.md), Results). (2026-12-11)
 - In a shallow clone `python3 context/check.py` reports false commit-order failures.
   Run `git fetch --unshallow origin` first. (2026-12-10)
+- Never run `golden_digests.py` beside `cargo test`: it swaps the harness in `target/debug` for the base's. (2026-12-23)
 
 ## Conventions
 
