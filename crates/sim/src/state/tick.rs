@@ -106,7 +106,7 @@ pub struct TickFrame {
     /// ground lies. Step 4 fills it before its first unit.
     pub(crate) on_ground: Vec<crate::ground::OnGround>,
     /// R20.30: for each unit, by its place in the unit list, whether an
-    /// enemy's Static Barrier slows it in step 4 of this tick; empty when
+    /// enemy's Static Barrier slows and chills it in step 4 of this tick; empty when
     /// none does. Step 4 fills it before its first unit.
     pub(crate) in_static_barrier: Vec<bool>,
     /// R21.5: the pending counters, pairs (Berserker, attacker) in the

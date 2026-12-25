@@ -44,10 +44,13 @@ fn another_nonce(file: &mut MatchFile) {
 
 /// A duel of two people over seven rounds, in which both take cards.
 ///
-/// Round 1: both field a Sniper. In Build 2 slot 0 takes a card of the
-/// round's offer where the offer round 1 would give with another nonce
-/// holds one that costs more or asks for something else, and spends all
-/// its gold on techs and Snipers; slot 1 takes none, which leaves it gold
+/// Round 1: slot 0 fields a Sniper and slot 1 Skirmishers, with which
+/// Build 2's offer holds a card slot 0 can take and still spend whole
+/// hundreds (with two Snipers all four cost 50). In Build 2 slot 0 takes a
+/// card of the round's offer where the offer round 1 would give with
+/// another nonce holds one that costs more or asks for something else, and
+/// spends all its gold on techs and Snipers; slot 1 takes none, which
+/// leaves it gold
 /// that is not whole hundreds (R20.7), so it takes none later either. In
 /// Builds 3 to 7 slot 0 takes the card [`strictest_take`] names and again
 /// spends everything. In Build 8 slot 1 surrenders. The file client 0
@@ -64,7 +67,7 @@ fn duel_with_cards() -> MatchFile {
     };
     let mut table = Table::duel(0x65_0E, fixed_delay(0), settings);
     table.buy(0, UnitKind::Sniper, 100, 40);
-    table.buy(1, UnitKind::Sniper, 100, 40);
+    table.buy(1, UnitKind::Skirmisher, 100, 40);
     for round in 1..=LAST_ROUND {
         if round == 2 {
             let take = card_only_the_right_offer_allows(&table, 0, &[], &[], another_nonce)

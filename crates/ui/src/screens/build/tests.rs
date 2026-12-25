@@ -729,7 +729,7 @@ fn section_10_5_the_screens_texts() {
     );
     assert_eq!(
         texts::tech_effect(Tech::IncendiaryRounds, UnitKind::Skirmisher),
-        "Each hit has a 30% chance to set the unit burning: 20 damage a second for 3 s."
+        "Each hit has a 30% chance to set the unit burning: 60 damage a second for 3 s."
     );
     // Section 12.3, techs 35 to 39: the Seeder's five (A159).
     for (tech, name, effect) in [

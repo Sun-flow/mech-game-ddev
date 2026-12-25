@@ -237,20 +237,29 @@ fn ac123_a_scouts_hit_with_tracer_rounds_marks_for_90_ticks_at_15() {
 }
 
 #[test]
-fn ac123_a_snipers_shot_with_hunters_mark_marks_for_150_ticks_at_25() {
+fn ac123_a_snipers_shot_with_hunters_mark_marks_for_150_ticks_at_100() {
     let mut state = duel(UnitKind::Sniper, &[Card::HuntersMark], Vec::new());
-    let shot = |state: &mut BattleState| {
+    let shot = |state: &mut BattleState, damage: i32| {
         let (sniper, foe) = (of(state, GUN), of(state, FOE));
         let mut frame = frame_of(state);
-        shoot_instantly(state, &mut frame, &sniper, &foe, whole(800));
+        shoot_instantly(state, &mut frame, &sniper, &foe, whole(damage));
     };
-    shot(&mut state);
+    // The shot is not made stronger by its own mark: 800 - 60.
+    shot(&mut state, 800);
     assert_eq!(lost(&state), whole(740));
     let foe = of(&state, FOE);
-    assert_eq!((foe.mark_ticks, foe.mark_pct), (150, 25));
-    // 800 x 125/100 - 60 = 940.
-    shot(&mut state);
+    assert_eq!((foe.mark_ticks, foe.mark_pct), (150, 100));
+    // A shot of 500 on the marked unit: 500 x 200/100 - 60 = 940, and
+    // 740 + 940 = 1,680.
+    shot(&mut state, 500);
     assert_eq!(lost(&state), whole(1_680));
+    // The mark is over after its 150 ticks: 100 - 60 = 40.
+    pass(&mut state, 149);
+    assert!(of(&state, FOE).is_marked());
+    pass(&mut state, 1);
+    assert!(!of(&state, FOE).is_marked());
+    shot(&mut state, 100);
+    assert_eq!(lost(&state), whole(1_720));
 }
 
 #[test]
@@ -266,9 +275,9 @@ fn r20_27_a_mark_is_not_replaced_by_a_weaker_one_while_it_lasts() {
     };
     // A Sniper's mark with 40 ticks left stands against a Scout's.
     state.units[1].mark_ticks = 40;
-    state.units[1].mark_pct = 25;
+    state.units[1].mark_pct = 100;
     shoot(&mut state);
-    assert_eq!(mark_of(&state), (40, 25));
+    assert_eq!(mark_of(&state), (40, 100));
     // Once it is over, the Scout's takes its place.
     pass(&mut state, 40);
     shoot(&mut state);
@@ -280,7 +289,7 @@ fn r20_27_a_mark_is_not_replaced_by_a_weaker_one_while_it_lasts() {
     // A stronger one replaces it.
     state.units[0].kind = UnitKind::Sniper;
     give_variant_status(&mut state, UnitId(GUN), UnitId(FOE), Reached::ByHit);
-    assert_eq!(mark_of(&state), (150, 25));
+    assert_eq!(mark_of(&state), (150, 100));
 }
 
 #[test]
@@ -318,23 +327,29 @@ fn r20_22_the_mark_counts_down_after_the_poison_of_the_same_step() {
 // ---- The chill (R20.28) ----
 
 #[test]
-fn ac123_five_hits_of_a_striker_with_cryo_rounds_freeze() {
+fn ac123_two_hits_of_a_striker_with_cryo_rounds_freeze() {
     let mut state = duel(UnitKind::Striker, &[Card::CryoRounds], Vec::new());
-    for hits in 1..=4 {
-        shoot(&mut state);
-        assert_eq!(chilled(&state, FOE), (3 * hits, 90, 0, 0));
-    }
+    // 8 points, below the 15 that freeze.
     shoot(&mut state);
-    assert_eq!(chilled(&state, FOE), (0, 90, 90, 22));
+    assert_eq!(chilled(&state, FOE), (8, 90, 0, 0));
+    assert!(!of(&state, FOE).is_frozen());
+    // 16 points: frozen for 60 ticks, the points gone.
+    shoot(&mut state);
+    assert_eq!(chilled(&state, FOE), (0, 90, 90, 60));
     assert!(of(&state, FOE).is_frozen());
     // No chill for 90 ticks.
     shoot(&mut state);
-    assert_eq!(chilled(&state, FOE), (0, 90, 90, 22));
-    pass(&mut state, 22);
-    assert_eq!(chilled(&state, FOE), (0, 68, 68, 0));
-    pass(&mut state, 68);
+    assert_eq!(chilled(&state, FOE), (0, 90, 90, 60));
+    pass(&mut state, 59);
+    assert!(of(&state, FOE).is_frozen());
+    pass(&mut state, 1);
+    assert_eq!(chilled(&state, FOE), (0, 30, 30, 0));
+    pass(&mut state, 29);
     shoot(&mut state);
-    assert_eq!(chilled(&state, FOE), (3, 90, 0, 0));
+    assert_eq!(chilled(&state, FOE), (0, 1, 1, 0));
+    pass(&mut state, 1);
+    shoot(&mut state);
+    assert_eq!(chilled(&state, FOE), (8, 90, 0, 0));
     // Nothing of it slows.
     assert_eq!(of(&state, FOE).slow_ticks, 0);
 }
@@ -356,12 +371,12 @@ fn ac123_three_hits_of_a_ranger_with_frost_bolts_freeze_and_each_slows() {
     }
     shoot_at(&mut state, point(600, 500));
     for foe in [FOE, FOE_2] {
-        assert_eq!(chilled(&state, foe), (0, 120, 90, 22));
+        assert_eq!(chilled(&state, foe), (0, 120, 90, 60));
     }
     // A unit that cannot be chilled is still slowed.
     state.units[1].slow_ticks = 0;
     shoot(&mut state);
-    assert_eq!(chilled(&state, FOE), (0, 120, 90, 22));
+    assert_eq!(chilled(&state, FOE), (0, 120, 90, 60));
     assert_eq!(of(&state, FOE).slow_ticks, 60);
 }
 
@@ -370,7 +385,7 @@ fn r20_28_the_points_go_when_their_time_is_over() {
     let mut state = duel(UnitKind::Striker, &[Card::CryoRounds], Vec::new());
     shoot(&mut state);
     pass(&mut state, 89);
-    assert_eq!(chilled(&state, FOE), (3, 1, 0, 0));
+    assert_eq!(chilled(&state, FOE), (8, 1, 0, 0));
     pass(&mut state, 1);
     assert_eq!(chilled(&state, FOE), (0, 0, 0, 0));
 }
@@ -378,11 +393,18 @@ fn r20_28_the_points_go_when_their_time_is_over() {
 #[test]
 fn r20_28_a_longer_time_left_and_a_longer_freeze_stay() {
     let mut state = duel(UnitKind::Striker, &[Card::CryoRounds], Vec::new());
+    // 12 + 8 points freeze for 60 ticks; the 110 and the 80 are longer.
     state.units[1].chill = 12;
     state.units[1].chill_ticks = 110;
+    state.units[1].frozen_ticks = 80;
+    shoot(&mut state);
+    assert_eq!(chilled(&state, FOE), (0, 110, 90, 80));
+    // A shorter freeze is raised to the 60.
+    state.units[1].chill = 12;
+    state.units[1].chill_immune = 0;
     state.units[1].frozen_ticks = 30;
     shoot(&mut state);
-    assert_eq!(chilled(&state, FOE), (0, 110, 90, 30));
+    assert_eq!(chilled(&state, FOE), (0, 110, 90, 60));
 }
 
 // ---- The other variants (R20.30) ----
@@ -400,10 +422,10 @@ fn ac123_scorch_flak_and_flame_lance_set_burning_without_a_roll() {
         assert_eq!((foe.burn_ticks, foe.burn_by), (90, UnitId(GUN)));
         assert_eq!(state.rng, rng);
         assert_eq!(lost(&state), whole(dealt));
-        // Six times 10, credited to the gun.
+        // Six times 30, credited to the gun.
         pass(&mut state, 90);
-        assert_eq!(lost(&state), whole(dealt + 60));
-        assert_eq!(of(&state, GUN).damage_dealt, raw_of(dealt + 60));
+        assert_eq!(lost(&state), whole(dealt + 180));
+        assert_eq!(of(&state, GUN).damage_dealt, raw_of(dealt + 180));
     }
 }
 
@@ -425,22 +447,107 @@ fn ac123_concussive_blows_slow_the_target_and_the_units_of_the_splash() {
 }
 
 #[test]
-fn ac123_every_third_attack_with_shock_hammer_freezes_for_15_ticks() {
+fn r20_30_three_blows_with_concussive_blows_freeze_the_target_and_the_units_of_the_splash() {
+    let mut state = duel(
+        UnitKind::Sentinel,
+        &[Card::ConcussiveBlows],
+        vec![
+            // 12 from the target, the Sentinel's splash radius; and 13.
+            unit(FOE_2, UnitKind::Sentinel, point(562, 500)),
+            unit(SLOT_1 | 3, UnitKind::Sentinel, point(563, 500)),
+        ],
+    );
+    // 5 points and 120 ticks a blow: 5, 10, and at 15 frozen for 60 ticks
+    // with no chill for 90.
+    for blows in 1..=2 {
+        strike(&mut state);
+        for foe in [FOE, FOE_2] {
+            assert_eq!(chilled(&state, foe), (5 * blows, 120, 0, 0), "{blows}");
+            assert_eq!(of(&state, foe).slow_ticks, 60);
+        }
+    }
+    strike(&mut state);
+    for foe in [FOE, FOE_2] {
+        assert_eq!(chilled(&state, foe), (0, 120, 90, 60));
+        assert!(of(&state, foe).is_frozen());
+    }
+    // The splash did not damage the third, and gave it nothing.
+    let outside = of(&state, SLOT_1 | 3);
+    assert_eq!(outside.hp, whole(2_200));
+    assert_eq!(chilled(&state, SLOT_1 | 3), (0, 0, 0, 0));
+    assert_eq!(outside.slow_ticks, 0);
+    // A unit that cannot be chilled is still slowed.
+    for index in [1, 2] {
+        state.units[index].slow_ticks = 0;
+    }
+    strike(&mut state);
+    for foe in [FOE, FOE_2] {
+        assert_eq!(chilled(&state, foe), (0, 120, 90, 60));
+        assert_eq!(of(&state, foe).slow_ticks, 60);
+    }
+    // Without the card a blow chills and slows nothing.
+    let mut state = duel(UnitKind::Sentinel, &[], Vec::new());
+    strike(&mut state);
+    assert!(of(&state, FOE).hp < whole(2_200));
+    assert_eq!(chilled(&state, FOE), (0, 0, 0, 0));
+    assert_eq!(of(&state, FOE).slow_ticks, 0);
+}
+
+#[test]
+fn r20_30_every_second_attack_with_shock_hammer_freezes_the_target_and_its_splash_for_30_ticks() {
     let mut state = duel(
         UnitKind::Bruiser,
         &[Card::ShockHammer],
-        // In the splash, and never frozen.
-        vec![unit(FOE_2, UnitKind::Sentinel, point(560, 500))],
+        vec![
+            // 10 from the target, inside the Bruiser's splash radius of 15;
+            // and 16 from it, outside.
+            unit(FOE_2, UnitKind::Sentinel, point(560, 500)),
+            unit(SLOT_1 | 3, UnitKind::Sentinel, point(566, 500)),
+        ],
     );
-    for round in 0..2 {
-        for blow in 1..=3 {
-            strike(&mut state);
-            assert_eq!(of(&state, GUN).blows, blow);
-            let frozen = if blow == 3 { 15 } else { 0 };
-            assert_eq!(of(&state, FOE).frozen_ticks, frozen, "{round} {blow}");
-            assert_eq!(of(&state, FOE_2).frozen_ticks, 0);
-        }
-        pass(&mut state, 15);
+    let frozen =
+        |state: &BattleState| [FOE, FOE_2, SLOT_1 | 3].map(|id| of(state, id).frozen_ticks);
+    assert_eq!(of(&state, GUN).blows, 0);
+    // The first attack freezes nothing.
+    strike(&mut state);
+    assert_eq!(of(&state, GUN).blows, 1);
+    assert_eq!(frozen(&state), [0, 0, 0]);
+    // The second freezes the target and the unit its splash damages.
+    strike(&mut state);
+    assert_eq!(of(&state, GUN).blows, 2);
+    assert_eq!(frozen(&state), [30, 30, 0]);
+    assert!(of(&state, FOE_2).hp < whole(2_200));
+    assert_eq!(of(&state, SLOT_1 | 3).hp, whole(2_200));
+    // The freeze is over after its 30 ticks.
+    pass(&mut state, 29);
+    assert_eq!(frozen(&state), [1, 1, 0]);
+    pass(&mut state, 1);
+    assert_eq!(frozen(&state), [0, 0, 0]);
+    // The count goes 1, 2, 1: the third attack freezes nothing, the fourth
+    // freezes again.
+    strike(&mut state);
+    assert_eq!(of(&state, GUN).blows, 1);
+    assert_eq!(frozen(&state), [0, 0, 0]);
+    strike(&mut state);
+    assert_eq!(of(&state, GUN).blows, 2);
+    assert_eq!(frozen(&state), [30, 30, 0]);
+    // It is a freeze of its own, not a chill.
+    assert_eq!(chilled(&state, FOE), (0, 0, 0, 30));
+}
+
+#[test]
+fn r20_30_shock_hammer_leaves_a_longer_freeze_and_freezes_nothing_without_the_card() {
+    let mut state = duel(UnitKind::Bruiser, &[Card::ShockHammer], Vec::new());
+    state.units[0].blows = 1;
+    state.units[1].frozen_ticks = 50;
+    strike(&mut state);
+    assert_eq!(of(&state, FOE).frozen_ticks, 50);
+    // Without the card the blows are not counted and nothing is frozen.
+    let mut state = duel(UnitKind::Bruiser, &[], Vec::new());
+    for _ in 0..2 {
+        strike(&mut state);
+        assert_eq!(of(&state, GUN).blows, 0);
+        assert_eq!(of(&state, FOE).frozen_ticks, 0);
     }
 }
 
@@ -517,10 +624,123 @@ fn ac123_static_barrier_slows_the_enemies_inside_a_standing_barrier() {
     assert_eq!(scene(&[Card::StaticBarrier], dead), [0, 0, 0, 0, 40]);
 }
 
+#[test]
+fn r20_30_static_barrier_chills_an_enemy_inside_in_ticks_that_are_multiples_of_3() {
+    let shield = Unit {
+        barrier_hp: effective_stats(UnitKind::Shield, &[]).barrier_hp,
+        ..unit(GUN, UnitKind::Shield, point(500, 500))
+    };
+    let scene = |cards: &[Card]| {
+        let mut state = battle(
+            Vec::new(),
+            vec![
+                shield.clone(),
+                // Of the Shield's own team, inside.
+                unit(2, UnitKind::Striker, point(520, 500)),
+                // The barrier's radius is 80: inside, and outside.
+                unit(FOE, UnitKind::Striker, point(580, 500)),
+                unit(FOE_2, UnitKind::Striker, point(581, 500)),
+            ],
+        );
+        give_cards(&mut state, 0, cards);
+        state
+    };
+    // Step 4 of the tick numbered `tick`.
+    let step = |state: &mut BattleState, tick: u32| {
+        state.tick = tick;
+        pass(state, 1);
+    };
+    let mut state = scene(&[Card::StaticBarrier]);
+    // Inside from tick 1 on: a point in ticks 3, 6 and so on, each lasting
+    // at least 60 ticks, of which the same step 4 takes 1, and the two
+    // ticks after one more each.
+    for tick in 1..=44 {
+        step(&mut state, tick);
+        let points = (tick / 3) as u8;
+        let left = if tick < 3 { 0 } else { 59 - (tick % 3) as u16 };
+        assert_eq!(chilled(&state, FOE), (points, left, 0, 0), "tick {tick}");
+        assert_eq!(of(&state, FOE).slow_ticks, 2, "tick {tick}");
+    }
+    assert_eq!(of(&state, FOE).chill, 14);
+    // The 15th point comes in tick 45, the 45th tick inside: frozen for 60
+    // ticks, the points gone and no chill for 90, of which this step 4
+    // counts the first.
+    step(&mut state, 45);
+    assert_eq!(chilled(&state, FOE), (0, 59, 89, 60));
+    assert!(of(&state, FOE).is_frozen());
+    // No point in ticks 46 to 134, 29 of them multiples of 3; the freeze
+    // ends in tick 105.
+    for tick in 46..=134 {
+        step(&mut state, tick);
+        let foe = of(&state, FOE);
+        assert_eq!((foe.chill, foe.chill_immune), (0, 134 - tick as u16));
+        assert_eq!(foe.frozen_ticks, 105_u16.saturating_sub(tick as u16));
+        // Still slowed all the while.
+        assert_eq!(foe.slow_ticks, 2);
+    }
+    // Then the chill starts again: tick 135 is a multiple of 3.
+    step(&mut state, 135);
+    assert_eq!(chilled(&state, FOE), (1, 59, 0, 0));
+    // The unit of the Shield's own team and the unit outside gained none
+    // in all those ticks.
+    for id in [2, FOE_2] {
+        assert_eq!(chilled(&state, id), (0, 0, 0, 0));
+        assert_eq!(of(&state, id).slow_ticks, 0);
+    }
+
+    // Without the card, no chill; with it, none in a tick that is no
+    // multiple of 3, however long the unit stays.
+    let mut state = scene(&[]);
+    for tick in 1..=45 {
+        step(&mut state, tick);
+    }
+    assert_eq!(chilled(&state, FOE), (0, 0, 0, 0));
+    let mut state = scene(&[Card::StaticBarrier]);
+    for tick in [1, 2, 4, 5, 7, 100, 301] {
+        step(&mut state, tick);
+        assert_eq!(chilled(&state, FOE), (0, 0, 0, 0), "tick {tick}");
+        assert_eq!(of(&state, FOE).slow_ticks, 2);
+    }
+    step(&mut state, 300);
+    assert_eq!(chilled(&state, FOE), (1, 59, 0, 0));
+}
+
+#[test]
+fn r20_30_static_barrier_chills_no_intangible_unit_and_none_that_cannot_be_chilled() {
+    let shield = Unit {
+        barrier_hp: effective_stats(UnitKind::Shield, &[]).barrier_hp,
+        ..unit(GUN, UnitKind::Shield, point(500, 500))
+    };
+    let mut state = battle(
+        Vec::new(),
+        vec![
+            shield,
+            Unit {
+                intangible_ticks: 60,
+                ..unit(FOE, UnitKind::Berserker, point(500, 540))
+            },
+            // Its 14 points become 15 at once if a chill reaches it.
+            Unit {
+                chill: 14,
+                chill_ticks: 100,
+                chill_immune: 10,
+                ..unit(FOE_2, UnitKind::Striker, point(500, 460))
+            },
+        ],
+    );
+    give_cards(&mut state, 0, &[Card::StaticBarrier]);
+    state.tick = 3;
+    pass(&mut state, 1);
+    assert_eq!(chilled(&state, FOE), (0, 0, 0, 0));
+    // Slowed all the same (R20.30), and its own times count down.
+    assert_eq!(chilled(&state, FOE_2), (14, 99, 9, 0));
+    assert_eq!(of(&state, FOE_2).slow_ticks, 2);
+}
+
 // ---- What holds for all of them ----
 
 /// The attacking kinds whose variant gives a status, with their cards.
-const GIVERS: [(UnitKind, Card); 11] = [
+const GIVERS: [(UnitKind, Card); 12] = [
     (UnitKind::Skirmisher, Card::CorrosiveDarts),
     (UnitKind::Berserker, Card::RendingBlades),
     (UnitKind::Scout, Card::TracerRounds),
@@ -532,6 +752,7 @@ const GIVERS: [(UnitKind, Card); 11] = [
     (UnitKind::Sentinel, Card::ConcussiveBlows),
     (UnitKind::Bruiser, Card::ShockHammer),
     (UnitKind::Echo, Card::ToxicPulse),
+    (UnitKind::Artillery, Card::IncendiaryShells),
 ];
 
 /// Whether a hit of a `kind` changes `victim` when player `holder` holds
@@ -539,7 +760,8 @@ const GIVERS: [(UnitKind, Card); 11] = [
 fn gives(kind: UnitKind, card: Card, holder: u8, victim: Unit) -> bool {
     let mut state = duel(kind, &[], Vec::new());
     give_cards(&mut state, holder, &[card]);
-    state.units[0].blows = 3;
+    // The blow of a Bruiser's second attack (R20.30).
+    state.units[0].blows = 2;
     state.units[1] = victim;
     // The first value of seed 3, 863,211, passes the roll of Corrosive Darts
     // (R20.26).
@@ -585,14 +807,22 @@ fn section_8_5_a_splash_gives_only_what_its_rule_names() {
     let mut given = Vec::new();
     for (kind, card) in GIVERS {
         let mut state = duel(kind, &[card], Vec::new());
-        state.units[0].blows = 3;
+        state.units[0].blows = 2;
         let before = state.clone();
         give_variant_status(&mut state, UnitId(GUN), UnitId(FOE), Reached::BySplash);
         if state != before {
             given.push(card);
         }
     }
-    assert_eq!(given, [Card::ConcussiveBlows, Card::ToxicPulse]);
+    assert_eq!(
+        given,
+        [
+            Card::ConcussiveBlows,
+            Card::ShockHammer,
+            Card::ToxicPulse,
+            Card::IncendiaryShells
+        ]
+    );
 }
 
 #[test]
@@ -610,7 +840,7 @@ fn section_8_5_a_shot_whose_unit_has_died_still_gives_its_status() {
     while !state.projectiles.is_empty() {
         fly_projectiles(&mut state, &mut frame);
     }
-    assert_eq!(chilled(&state, FOE), (3, 90, 0, 0));
+    assert_eq!(chilled(&state, FOE), (8, 90, 0, 0));
 }
 
 #[test]
@@ -715,12 +945,13 @@ fn section_8_5_a_dodged_blow_gives_nothing_and_counts_for_shock_hammer() {
         shrouded: true,
         ..unit(FOE, UnitKind::Scout, point(550, 500))
     };
-    state.units[0].blows = 2;
+    // The attack that makes the count 2 is the one that would freeze.
+    state.units[0].blows = 1;
     let hp = of(&state, FOE).hp;
     strike(&mut state);
     let scout = of(&state, FOE);
     assert_eq!((scout.hp, scout.frozen_ticks), (hp, 0));
-    assert_eq!(of(&state, GUN).blows, 3);
+    assert_eq!(of(&state, GUN).blows, 2);
 }
 
 #[test]
@@ -728,15 +959,20 @@ fn r21_2_the_mark_and_the_armour_lost_come_before_last_stand_and_the_shield() {
     let mut state = duel(UnitKind::Striker, &[], Vec::new());
     give_cards(&mut state, 1, &[Card::LastStand]);
     let foe = &mut state.units[1];
-    // Under 3/10 of 2,200.
+    // Under 2/5 of 2,200, which is 880.
     foe.hp = whole(600);
     foe.shield_hp = whole(100);
     foe.armour_lost = whole(20);
     foe.mark_ticks = 50;
     foe.mark_pct = 20;
     shoot(&mut state);
-    // 210 x 120/100 = 252, less 60 - 20 = 212, x 3/4 = 159; the shield
-    // takes 100 of it.
+    // 210 x 120/100 = 252, less 60 - 20 = 212, x 13/20 = 137.8; the shield
+    // takes 100 of it and the HP 37.8. In raw values 212 is 13,893,632,
+    // x 13/20 = 9,030,860.8, cut to 9,030,860 (R6.10); less the shield's
+    // 6,553,600 that is 2,477,260, and 600 is 39,321,600.
     let foe = of(&state, FOE);
-    assert_eq!((foe.shield_hp, foe.hp), (Fx::ZERO, whole(541)));
+    assert_eq!(
+        (foe.shield_hp, foe.hp),
+        (Fx::ZERO, Fx::from_raw(39_321_600 - 2_477_260))
+    );
 }

@@ -12,7 +12,7 @@ status: stable
 ## Summary
 
 After reading package 72's results treemom changed two things at once instead of waiting for the next build: Corrosive Darts and the way Medium and Hard choose a card.
-The other proposals of [../open-questions/P72.md](../open-questions/P72.md) still wait ([note](2026-12-23-card-balance-next-build.md)).
+The other proposals still waited then (answered 2026-12-25: [the answered rows](../questions-answered/2026-12-25-1115-card-balance-pass.md)) ([note](2026-12-23-card-balance-next-build.md)).
 
 ## Her words
 

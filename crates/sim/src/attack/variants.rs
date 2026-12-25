@@ -51,12 +51,11 @@ pub(crate) fn give_variant_status(
         (UnitKind::Ranger, Reached::ByHit) => Card::FrostBolts,
         (UnitKind::Interceptor, Reached::ByHit) => Card::ScorchFlak,
         (UnitKind::Dragoon, Reached::ByHit) => Card::FlameLance,
-        (UnitKind::Bruiser, Reached::ByHit) if by.blows == constants.shock_hammer_every => {
-            Card::ShockHammer
-        }
+        (UnitKind::Bruiser, _) if by.blows == constants.shock_hammer_every => Card::ShockHammer,
         (UnitKind::Sentinel, _) => Card::ConcussiveBlows,
         (UnitKind::Echo, _) => Card::ToxicPulse,
-        // The variants of the other kinds are grounds and a barrier.
+        (UnitKind::Artillery, _) => Card::IncendiaryShells,
+        // The variants of the other kinds are a ground and a barrier.
         _ => return,
     };
     if !state.holds_card(attacker.owner(), card) {
@@ -101,11 +100,20 @@ pub(crate) fn give_variant_status(
             );
             unit.slow_ticks = constants.slow_ticks;
         }
-        Card::ScorchFlak | Card::FlameLance => unit.start_burning(attacker),
+        Card::ScorchFlak | Card::FlameLance | Card::IncendiaryShells => {
+            unit.start_burning(attacker);
+        }
         Card::ShockHammer => {
             unit.frozen_ticks = unit.frozen_ticks.max(constants.shock_hammer_frozen_ticks);
         }
-        Card::ConcussiveBlows => unit.slow_ticks = constants.slow_ticks,
+        Card::ConcussiveBlows => {
+            chill(
+                unit,
+                constants.concussive_blows_chill,
+                constants.concussive_blows_ticks,
+            );
+            unit.slow_ticks = constants.slow_ticks;
+        }
         Card::ToxicPulse => unit.gain_poison_stack(attacker),
         _ => {}
     }
@@ -122,7 +130,7 @@ fn mark(unit: &mut Unit, ticks: u16, pct: u8) {
 }
 
 /// R20.28: a chill of `points` that lasts at least `ticks`; at 15 points the
-/// unit is frozen, and gains no chill for the next 90 ticks.
+/// unit is frozen for at least 60 ticks, and gains no chill for the next 90.
 fn chill(unit: &mut Unit, points: u8, ticks: u16) {
     if unit.chill_immune > 0 {
         return;
@@ -138,7 +146,7 @@ fn chill(unit: &mut Unit, points: u8, ticks: u16) {
 }
 
 /// R20.30, Shock Hammer: the Bruiser at `index`, if it is one whose owner
-/// holds the card, makes an attack: its `blows` goes from 1 to 3 and round
+/// holds the card, makes an attack: its `blows` goes from 1 to 2 and round
 /// again.
 pub(super) fn count_blow(state: &mut BattleState, index: usize) {
     let unit = &state.units[index];
@@ -186,16 +194,22 @@ pub(super) fn mark_units_in_static_barriers(state: &BattleState, frame: &mut Tic
 }
 
 /// R20.22, step 4 for the living unit at `index`, after the grounds it
-/// stands on: Static Barrier slows it, then the ticks of its mark and its
+/// stands on: Static Barrier slows it and, in a tick whose number is a
+/// multiple of 3, chills it (R20.30); then the ticks of its mark and its
 /// chill fall by 1.
 pub(super) fn count_down_variants(state: &mut BattleState, frame: &TickFrame, index: usize) {
+    let tick = state.tick;
     let unit = &mut state.units[index];
     if !unit.alive {
         return;
     }
+    let constants = rule_constants();
     let in_barrier = frame.in_static_barrier.get(index).copied();
     if in_barrier.unwrap_or(false) && !unit.is_intangible() {
-        unit.slow_ticks = unit.slow_ticks.max(rule_constants().ground_slow_ticks);
+        unit.slow_ticks = unit.slow_ticks.max(constants.ground_slow_ticks);
+        if tick.is_multiple_of(constants.static_barrier_chill_every) {
+            chill(unit, 1, constants.static_barrier_chill_ticks);
+        }
     }
     unit.mark_ticks = unit.mark_ticks.saturating_sub(1);
     unit.chill_ticks = unit.chill_ticks.saturating_sub(1);

@@ -67,41 +67,35 @@ pub fn card_worth(card: Card) -> CardWorth {
         Card::FieldAcademy => Rounds(120),
         Card::WarChest | Card::StandardizedManufacturing => Rounds(100),
         Card::ResearchGrant => Rounds(80),
-        Card::Investment => Rounds(75),
-        Card::SalvageRights | Card::ExtraDeployment => Rounds(60),
+        Card::Investment | Card::SalvageRights | Card::ExtraDeployment => Rounds(60),
         Card::BulkOrder => Rounds(50),
         Card::SupplyLine => Rounds(40),
         Card::SurplusStock => Rounds(35),
         Card::ConsolationFund => Rounds(25),
         Card::Spearhead => Army(8),
-        Card::Adrenaline => Army(7),
-        Card::OpeningVolley => Army(5),
-        Card::DeploymentShields | Card::HardenedArmy | Card::Munitions => Army(4),
-        Card::LastStand => Army(2),
-        Card::FieldRepairs => Army(1),
+        Card::Adrenaline | Card::Munitions => Army(7),
+        Card::OpeningVolley | Card::HardenedArmy => Army(5),
+        Card::DeploymentShields | Card::LastStand => Army(4),
+        Card::FieldRepairs => Army(2),
         Card::CombinedArms => ArmyByKinds(2),
-        Card::Elite => Kind(40),
-        Card::CorrosiveDarts | Card::ToxicCanisters => Kind(20),
-        Card::Improved => Kind(13),
-        Card::Plated => Kind(12),
+        Card::Elite | Card::CorrosiveDarts | Card::ToxicCanisters => Kind(20),
+        Card::Improved | Card::Rapid => Kind(13),
+        Card::Plated | Card::FrostBolts => Kind(12),
+        Card::CryoRounds => Kind(11),
         Card::RendingBlades => Kind(10),
-        Card::TracerRounds => Kind(9),
-        Card::Rapid | Card::FrostBolts => Kind(7),
-        Card::ToxicPulse => Kind(6),
-        Card::Sharpened | Card::FlameLance => Kind(5),
-        Card::Reinforced => Kind(4),
-        Card::Extended | Card::ScorchFlak => Kind(3),
-        Card::HuntersMark | Card::StaticBarrier => Kind(2),
-        Card::ConcussiveBlows | Card::ShockHammer | Card::CryoRounds => Kind(1),
+        Card::TracerRounds | Card::Sharpened | Card::Extended => Kind(9),
+        Card::ShockHammer | Card::ScorchFlak => Kind(8),
+        Card::HuntersMark | Card::ConcussiveBlows | Card::FlameLance => Kind(7),
+        Card::ToxicPulse | Card::Reinforced | Card::IncendiaryShells => Kind(6),
+        Card::Swift => Kind(5),
+        Card::StaticBarrier => Kind(3),
         Card::Veteran => Price,
         // "Every other card", and the five the AI never takes (R20.31).
-        Card::Swift
-        | Card::MassProduced
+        Card::MassProduced
         | Card::Interest
         | Card::ForcedMarch
         | Card::AttritionDoctrine
         | Card::ToxicSwarm
-        | Card::IncendiaryShells
         | Card::CrossTraining
         | Card::Redeploy
         | Card::Recycler
@@ -127,13 +121,13 @@ mod tests {
                 .filter(|&card| of(&card_worth(card)))
                 .count()
         };
-        // 18 with gold and the 13 of "every other card".
-        assert_eq!(count(|worth| matches!(worth, CardWorth::Gold(_))), 31);
-        assert_eq!(count(|worth| *worth == CardWorth::Gold(0)), 13);
+        // 18 with gold and the 11 of "every other card".
+        assert_eq!(count(|worth| matches!(worth, CardWorth::Gold(_))), 29);
+        assert_eq!(count(|worth| *worth == CardWorth::Gold(0)), 11);
         assert_eq!(count(|worth| matches!(worth, CardWorth::Rounds(_))), 11);
         assert_eq!(count(|worth| matches!(worth, CardWorth::Army(_))), 8);
         assert_eq!(count(|worth| *worth == CardWorth::ArmyByKinds(2)), 1);
-        assert_eq!(count(|worth| matches!(worth, CardWorth::Kind(_))), 20);
+        assert_eq!(count(|worth| matches!(worth, CardWorth::Kind(_))), 22);
         assert_eq!(count(|worth| *worth == CardWorth::Price), 1);
     }
 }
