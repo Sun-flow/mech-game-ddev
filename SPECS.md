@@ -1138,7 +1138,8 @@ Geometry follows section 6.2 exactly.
     A diagonal step is allowed only if both cells it passes between (the two straight neighbours shared by the two cells) are not blocked.
   - For every cell that is not blocked, `dist` is the smallest total cost of a path of such steps from any source, and `label` is the lowest label among the sources that give that cost.
     A cell no path reaches, and every blocked cell, has `dist` 65,535 and `label` 0; a path cost of 65,535 or more counts as no path.
-  - Any algorithm that produces exactly these values is acceptable (a Dijkstra search with a bucket queue is the expected one).
+  - Any algorithm that produces exactly these values is acceptable.
+    The game lowers the cells in passes down and up the grid until none changes, which on the arenas of A253 costs less than the Dijkstra search with a bucket queue it used before; a test compares its values with the rule written out.
     The cost of one rebuild must not depend on the number of units beyond marking the sources.
   - Fields are built for every team when the battle is created, and rebuilt on the schedule of section 6.6 step 1 from the positions at that moment.
 - **Following the field.** A unit "follows the field" like this.
@@ -4154,27 +4155,31 @@ The ranges of A214 (the Dragoon's 120, the Echo's 200, the Artillery's 400) were
 Six numbers changed with it: the Striker's against the Dragoon, from -2 to 0, and the Dragoon's against the Striker, from +2 to 0; the Sentinel's against the Echo, from -2 to 0, and the Echo's against the Sentinel, from +2 to 0; the Skirmisher's against the Echo, from 0 to -2, and the Echo's against the Skirmisher, from 0 to +2.
 Package 79 ran it with the Summoner at the numbers of A239 (4 Thralls of 400 HP and 120 damage), which gave its row and its column; no other number changed, and that matrix is `balance/summoner-2026-12-23/matrix.md`.
 Alone, without a front line, a Summoner's Thralls beat the Sentinel, the Shield and the Seeder and lose to every other kind.
+With every action taking twice as long (A253) the matrix was run again on the branch of that change; it is kept with the project's files as `balance/longer-battles-2026-12-25/matrix.md`.
+Sixteen numbers changed with it.
+A Summoner still summons every 210 ticks, so in a battle of twice the length it summons twice the groups: alone it now also beats the Ranger, the Dragoon, the Interceptor and the Echo, from -2 to +2 and theirs against it from +2 to -2, and draws with the Sniper, from -2 to 0 and from +2 to 0.
+The Striker's against the Ranger went from 0 to +2 and the Ranger's against the Striker from 0 to -2; the Skirmisher's against the Scout from 0 to +2 and the Scout's against the Skirmisher from 0 to -2; the Chaff's against the Shield from +2 to 0 and the Shield's against the Chaff from -2 to 0.
 The Thrall, a spawned kind, has no row and no column (R21.13).
 A balance change runs the matrix again and changes the table with it (`context/balance/README.md`).
 
 | | Str | Sen | Ran | Sco | Bru | Art | Cha | Sni | Ski | Dra | Ber | Shi | Int | Ech | See | Sum |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 0 | +2 | 0 | -2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | +2 | +2 | +2 | +2 |
+| Striker | 0 | +2 | +2 | -2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Sentinel | -2 | 0 | -2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 |
-| Ranger | 0 | +2 | 0 | -2 | +2 | -2 | -2 | +2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
-| Scout | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 | +2 | +2 |
+| Ranger | -2 | +2 | 0 | -2 | +2 | -2 | -2 | +2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | -2 |
+| Scout | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | +2 |
 | Bruiser | -2 | +2 | -2 | -2 | 0 | +2 | +2 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Artillery | +2 | -2 | +2 | -2 | -2 | 0 | -2 | -2 | 0 | -2 | -2 | -2 | -2 | +2 | +2 | +2 |
-| Chaff | +2 | -2 | +2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
-| Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
-| Skirmisher | +2 | -2 | +2 | 0 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
-| Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 | +2 |
+| Chaff | +2 | -2 | +2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 | -2 | 0 | +2 | -2 | +2 | +2 |
+| Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | 0 |
+| Skirmisher | +2 | -2 | +2 | +2 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
+| Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 | -2 |
 | Berserker | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 |
-| Shield | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 | -2 |
-| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | +2 |
-| Echo | -2 | 0 | -2 | -2 | -2 | -2 | +2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | +2 |
+| Shield | -2 | -2 | -2 | -2 | -2 | +2 | 0 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 | -2 |
+| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 |
+| Echo | -2 | 0 | -2 | -2 | -2 | -2 | +2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | -2 |
 | Seeder | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 |
-| Summoner | -2 | +2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | +2 | 0 |
+| Summoner | -2 | +2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | -2 | +2 | +2 | +2 | +2 | 0 |
 
 ### 12.17 Reinforcement cards
 
