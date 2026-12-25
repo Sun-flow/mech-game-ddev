@@ -28,6 +28,9 @@ pub struct UniformGrid {
     /// The living units at the last rebuild, sorted by cell and, inside a
     /// cell, by ascending ID.
     entries: Vec<GridEntry>,
+    /// The units added since the last rebuild ([`UniformGrid::add`]), in
+    /// no order; every lookup reads all of them, so the list is kept short.
+    added: Vec<GridEntry>,
 }
 
 /// One unit as the grid saw it at the last rebuild.
@@ -76,6 +79,7 @@ impl UniformGrid {
         // Pass 3 puts each unit at the next free place of its cell, moving
         // `starts[n + 1]` up to where cell n ends, which is where cell n + 1
         // begins: `starts[n]` is then where cell n begins.
+        self.added.clear();
         self.entries.clear();
         self.entries.resize(living, GridEntry::default());
         for (index, unit) in state.units.iter().enumerate() {
@@ -93,8 +97,26 @@ impl UniformGrid {
         }
     }
 
+    /// Adds `unit`, which appeared since the last rebuild (R8.10, R21.16),
+    /// so that the lookups find it as they would after a rebuild, without
+    /// the cost of one: step 8 can add a unit before each of many lookups.
+    /// The caller rebuilds once [`UniformGrid::added`] is no longer small.
+    pub(crate) fn add(&mut self, unit: &Unit) {
+        self.added.push(GridEntry {
+            id: unit.id,
+            // Its place is found by its ID.
+            index: usize::MAX,
+            pos: unit.pos,
+        });
+    }
+
+    /// How many units were added since the last rebuild.
+    pub(crate) fn added(&self) -> usize {
+        self.added.len()
+    }
+
     /// Clears `out` and fills it with the position in `state.units` of every
-    /// unit that was in the grid at the last rebuild, is alive in `state`
+    /// unit that was in the grid at the last rebuild or added since, is alive in `state`
     /// now, and whose centre is within `radius` of `centre` (R6.12, so the
     /// distance `radius` itself counts). The list is in ascending ID order
     /// (R6.5). A rule that says "closer than" tests its candidates again with
@@ -125,7 +147,17 @@ impl UniformGrid {
         radius: Fx,
         mut visit: impl FnMut(usize),
     ) {
-        if radius < Fx::ZERO || self.entries.is_empty() {
+        if radius < Fx::ZERO {
+            return;
+        }
+        for entry in &self.added {
+            if within(entry.pos, centre, radius)
+                && let Some(index) = living_index(state, entry)
+            {
+                visit(index);
+            }
+        }
+        if self.entries.is_empty() {
             return;
         }
         // The cells the circle's bounding square touches. A position outside
@@ -244,6 +276,49 @@ mod tests {
                 sorted.insert(at, u);
                 sorted
             })
+    }
+
+    /// R8.10: units that appear after a rebuild and are added one by one
+    /// are found as a rebuild would find them, wherever they stand in the
+    /// unit list, also in a grid that held no unit, and a rebuild forgets
+    /// the list of the added.
+    #[test]
+    fn units_added_since_the_rebuild_are_found_as_after_a_rebuild() {
+        let all = scattered(300);
+        // Every third unit appears later.
+        let (later, first): (Vec<Unit>, Vec<Unit>) =
+            all.iter().cloned().partition(|unit| unit.id.0 % 3 == 0);
+        for start in [first, Vec::new()] {
+            let (mut state, mut grid) = built(start);
+            for unit in &later {
+                let at = state.units.partition_point(|other| other.id < unit.id);
+                state.units.insert(at, unit.clone());
+                grid.add(unit);
+            }
+            assert_eq!(grid.added(), later.len());
+            let mut rebuilt = UniformGrid::default();
+            rebuilt.rebuild(&state);
+            for centre in [
+                point(0, 0),
+                point(480, 840),
+                point(960, 1_680),
+                point(333, 77),
+            ] {
+                for radius in [0, 60, 250, 3_000] {
+                    assert_eq!(
+                        found(&grid, &state, centre, whole(radius)),
+                        found(&rebuilt, &state, centre, whole(radius)),
+                        "{centre:?} {radius}"
+                    );
+                }
+            }
+            // An added unit that has died is found no more.
+            let victim = later[0].id;
+            state.unit_mut(victim).unwrap().alive = false;
+            assert!(!found(&grid, &state, point(480, 840), whole(3_000)).contains(&victim.0));
+            grid.rebuild(&state);
+            assert_eq!(grid.added(), 0);
+        }
     }
 
     #[test]

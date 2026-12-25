@@ -120,7 +120,7 @@ fn section_10_15_the_summoners_page_shows_its_thralls() {
         assert!(above, "the Summoner's {value}");
     }
     let chart = harness.get_by_label_contains("against every kind").rect();
-    for value in ["300", "45", "1.0", "45.0", "30", "130"] {
+    for value in ["400", "120", "1.0", "120.0", "30", "130"] {
         let below = harness
             .query_all_by_label(value)
             .any(|node| node.rect().top() >= line.bottom() && node.rect().bottom() < chart.top());

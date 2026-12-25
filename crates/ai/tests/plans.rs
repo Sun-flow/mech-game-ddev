@@ -3,7 +3,8 @@
 //! stand on whole numbers; no pack of Easy, Medium or Hard stands with its
 //! longer side along the depth, but a pack sent to a flank (AC102); Easy's
 //! plans do not depend on the opponent (AC104); the same inputs give the
-//! same plan (R8.31); and all of it holds in a match with cards (AC127).
+//! same plan (R8.31); all of it holds in a match with cards (AC127); and
+//! the Summoner is among what every level buys (AC145).
 
 mod common;
 
@@ -344,6 +345,53 @@ fn ac101_every_plan_of_eight_ais_in_test_8_is_valid_and_repeatable() {
     }
 }
 
+/// What the plans of `played` do with the Summoner: the packs of it
+/// bought and the techs bought for it.
+fn summoner_purchases(played: &[(MatchState, Vec<RoundPlan>)], slot: Slot) -> (usize, usize) {
+    let summoner = UnitKind::Summoner as u8;
+    let plans = played.iter().map(|(_, plans)| &plans[usize::from(slot.0)]);
+    plans.fold((0, 0), |(packs, techs), plan| {
+        (
+            packs + plan.packs.iter().filter(|p| p.kind == summoner).count(),
+            techs + plan.techs.iter().filter(|t| t.kind == summoner).count(),
+        )
+    })
+}
+
+/// AC145: "every plan of an AI at each level in a 15-round match with the
+/// Summoner allowed passes validation", and the Summoner is among what the
+/// AI buys (UN40): no kind is banned in these matches, so all 16 are on
+/// offer (R21.13), and `play` checks every plan against R8.22. The level
+/// plays a random builder, whose armies are of every kind: Medium and Hard
+/// buy a Summoner only against what the counter table gives it (section
+/// 12.16: the Sentinel, the Shield and the Seeder), which a match against
+/// their own level seldom fields.
+#[test]
+fn ac145_every_level_buys_the_summoner_in_15_rounds_and_its_plans_are_valid() {
+    let mut techs = 0;
+    for level in LEVELS {
+        // Several matches: the random builder and Easy draw their kinds
+        // (R8.33, R19.18), and Medium and Hard answer what they meet, so one
+        // match can go without a Summoner.
+        let mut packs = 0;
+        for id in [3, 6, 9] {
+            let played = play(id, LayoutId::Duel, WallLayoutId::NONE, 15, |slot| {
+                if slot == Slot(0) {
+                    level
+                } else {
+                    AiLevel::Random
+                }
+            });
+            let (of_it, for_it) = summoner_purchases(&played, Slot(0));
+            packs += of_it;
+            techs += for_it;
+        }
+        assert!(packs > 0, "{level:?} buys no Summoner");
+    }
+    // Its techs (section 12.3, 42 to 47) are bought too.
+    assert!(techs > 0);
+}
+
 /// AC102: "No pack of Easy, Medium or Hard stands with its longer side
 /// along the depth, but a pack sent to a flank." The check is made on
 /// every plan above; here, that a flank does happen, so the exception is
@@ -404,17 +452,17 @@ fn ac104_easys_plans_are_the_same_whatever_the_opponent_has_placed() {
 
 #[test]
 fn r8_31_the_seed_covers_the_match_id_the_round_and_the_slot() {
-    // Round 1, 5,000 gold each: all 15 packs are affordable, so the first
-    // pack of the random builder is kind d0 % 15 of each generator: 1
-    // (Sentinel) for match 1 slot 0, 7 (Sniper) for match 1 slot 1, 11
-    // (Shield) for match 3 slot 1.
+    // Round 1, 5,000 gold each: all 16 packs are affordable, so the first
+    // pack of the random builder is kind d0 % 16 of each generator: 14
+    // (Seeder) for match 1 slot 0, 3 (Scout) for match 1 slot 1, 12
+    // (Interceptor) for match 3 slot 1.
     let first_kind = |id: u8, slot: u8| {
         let d = common::draws(id, 1, Slot(slot), 1);
-        d[0] % 15
+        d[0] % 16
     };
     assert_eq!(
         (first_kind(1, 0), first_kind(1, 1), first_kind(3, 1)),
-        (1, 7, 11)
+        (14, 3, 12)
     );
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
     begin_round(&mut state);
@@ -431,9 +479,9 @@ fn r8_31_the_seed_covers_the_match_id_the_round_and_the_slot() {
         );
         plan.packs.first().map(|planned| planned.kind)
     };
-    assert_eq!(first_pack(1, 0), Some(UnitKind::Sentinel as u8));
-    assert_eq!(first_pack(1, 1), Some(UnitKind::Sniper as u8));
-    assert_eq!(first_pack(3, 1), Some(UnitKind::Shield as u8));
+    assert_eq!(first_pack(1, 0), Some(UnitKind::Seeder as u8));
+    assert_eq!(first_pack(1, 1), Some(UnitKind::Scout as u8));
+    assert_eq!(first_pack(3, 1), Some(UnitKind::Interceptor as u8));
 }
 
 #[test]

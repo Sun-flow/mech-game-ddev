@@ -128,7 +128,7 @@ fn r19_17_hard_fills_the_categories_below_their_share() {
 #[test]
 fn r19_18_medium_picks_one_of_the_first_three_at_random() {
     // Round 1, 300 gold, nothing to read: the order starts Artillery,
-    // Shield, Striker (score 6 each; 300, 300, then the first pack of 200).
+    // Shield, Summoner (score 6 each, the three packs of 300).
     // The value after a pick is the pack's depth.
     // Match 2: d0 % 3 = 0, Artillery; d1 % 31 = 14, depth 485 + 14, x =
     // 1,219. Match 1: d0 % 3 = 1, Shields; d1 % 31 = 19, depth 199, x =
@@ -145,17 +145,27 @@ fn r19_18_medium_picks_one_of_the_first_three_at_random() {
         medium(&duel(1, 300), 1).packs,
         vec![planned_wide(UnitKind::Shield, 1, 919, 1_260)]
     );
-    // Match 3: d0 % 3 = 2, Strikers: with Range's first level counted
-    // their range reads 200, the row depth is 110 + 100 x 5/4 = 235; d1 %
-    // 31 = 1, depth 236, x = 956. 100 left: [Scout, Chaff, Sniper,
-    // Skirmisher]. Ranged holds 200 of 200, so the Sniper's need is 0
-    // (20,000 < 35 x 300 is false) and the three swarm kinds score 6: the
-    // order is Scout, Chaff, Skirmisher, Sniper. d2 % 3 = 1, Chaff:
-    // Screen, depth 40; d3 % 31 = 17, depth 57, x = 777.
+    // Match 3: d0 % 3 = 2, a Summoner: it is not melee and stands by its
+    // range of 200, which no Range tech raises: the row depth is 110 + 100
+    // x 5/4 = 235 (section 12.15); d1 % 31 = 1, depth 236, x = 956. Its box
+    // is square, so it is not rotated. Nothing is left.
     let d = draws(3, 1, AI, 4);
     assert_eq!((d[0] % 3, d[1] % 31, d[2] % 3, d[3] % 31), (2, 1, 1, 17));
     assert_eq!(
         medium(&duel(1, 300), 3).packs,
+        vec![planned(UnitKind::Summoner, 1, 956, 1_260)]
+    );
+    // With the Summoner banned the third of the order is the first pack of
+    // 200, the Strikers: with Range's first level counted their range
+    // reads 200, the row depth is 235 too; depth 236, x = 956. 100 left:
+    // [Scout, Chaff, Sniper, Skirmisher]. Ranged holds 200 of 200, so the
+    // Sniper's need is 0 (20,000 < 35 x 300 is false) and the three swarm
+    // kinds score 6: the order is Scout, Chaff, Skirmisher, Sniper. d2 % 3
+    // = 1, Chaff: Screen, depth 40; d3 % 31 = 17, depth 57, x = 777.
+    let mut without = duel(1, 300);
+    without.banned = vec![UnitKind::Summoner];
+    assert_eq!(
+        medium(&without, 3).packs,
         vec![
             planned_wide(UnitKind::Striker, 1, 956, 1_260),
             planned_wide(UnitKind::Chaff, 4, 777, 1_260),

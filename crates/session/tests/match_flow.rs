@@ -1712,10 +1712,28 @@ fn section_4_3_the_result_is_computed_by_this_game_and_lp_change_when_the_battle
         },
     ];
 
+    // The AI's Summoners summon their first Thralls in that tick (R21.14).
+    let spawned: Vec<GameEvent> = frame
+        .events
+        .iter()
+        .filter_map(|event_of_tick| match *event_of_tick {
+            sim::BattleEvent::Spawned { unit, .. } => Some(event(
+                at_tick(id, 1, 0, 1),
+                EventKind::UnitSpawned {
+                    unit,
+                    kind: final_state.unit(unit).expect("the new unit").kind,
+                },
+            )),
+            _ => None,
+        })
+        .collect();
+
     let output = run.step(34);
     assert_eq!(output.ticks_run, 1);
+    let (first, rest) = output.game_events.split_at(spawned.len());
+    assert_eq!(first, spawned);
     assert_eq!(
-        output.game_events,
+        rest,
         vec![
             event(
                 at_tick(id, 1, 0, 1),

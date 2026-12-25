@@ -291,11 +291,11 @@ fn r21_16_a_copy_of_a_spent_unit_is_unspent() {
 
 /// R21.16 and R21.19: a copy counts for Soul Link and has it: beside three
 /// Thralls a copied Striker (600 HP) has 23/20, 690, and appears with them;
-/// each Thrall rises from 22/20 to 23/20 of its 300.
+/// each Thrall rises from 22/20 to 23/20 of its 400.
 #[test]
 fn r21_16_a_copy_appears_with_the_hp_of_its_link() {
     let thralls = (0..3).map(|n| Unit {
-        hp: whole(330),
+        hp: whole(440),
         ..unit(
             SPAWN_1 + n,
             UnitKind::Thrall,
@@ -316,7 +316,7 @@ fn r21_16_a_copy_appears_with_the_hp_of_its_link() {
     assert_eq!(copy.shield_hp, whole(69));
     assert_eq!(state.spawns[0], 4);
     for n in 0..3 {
-        assert_eq!(of(&state, SPAWN_1 + n).hp, whole(345));
+        assert_eq!(of(&state, SPAWN_1 + n).hp, whole(460));
         assert_eq!(of(&state, SPAWN_1 + n).shield_hp, Fx::ZERO);
     }
 }
@@ -501,11 +501,12 @@ fn a232_a_step_full_of_summoners_copies_and_explosions_ends() {
 
 // ---- A copied Summoner ----
 
-/// AC141 and P77.6: a copied Summoner summons 210 ticks after it appeared,
-/// from the start of the offsets; its timer does not fall in the tick it
-/// appeared in.
+/// AC141, R21.14 and P79.5: a copied Summoner appears with `summon_ticks`
+/// = 1 as every Summoner is created; its timer does not fall in the tick it
+/// appeared in, so its first group of four comes in the tick after, from
+/// the start of the offsets.
 #[test]
-fn ac141_a_copied_summoner_summons_210_ticks_later() {
+fn ac141_a_copied_summoner_summons_in_the_tick_after_it_appeared() {
     // One Summoner of player 0 at 15 beside one of player 1 with 1 HP that
     // burns to death in the first tick.
     let mut theirs = summoner(FOE, point(560, 500), 9);
@@ -521,28 +522,38 @@ fn ac141_a_copied_summoner_summons_210_ticks_later() {
 
     let mut frame = frame_of(&state);
     let mut appeared = None;
-    let mut first_thrall = None;
-    while first_thrall.is_none() && state.tick < 600 {
+    let mut first_group = None;
+    while first_group.is_none() && state.tick < 600 {
         let tick = state.tick;
         step(&mut state, &mut frame);
-        if appeared.is_none() && !copies(&state).is_empty() {
-            let copy = of(&state, SPAWN_1);
-            assert_eq!(copy.kind, UnitKind::Summoner);
-            assert_eq!(
-                (copy.summon_ticks, copy.summoned, copy.essence),
-                (210, 0, 0)
-            );
+        let Some(copy) = copies(&state).first().cloned() else {
+            continue;
+        };
+        assert_eq!(copy.kind, UnitKind::Summoner);
+        if appeared.is_none() {
+            // As R21.14 creates every Summoner, and not lowered in this
+            // tick, though the Summoner that raised it counted in it.
+            assert_eq!((copy.summon_ticks, copy.summoned, copy.essence), (1, 0, 0));
             appeared = Some(tick);
-        }
-        // The copy's Thrall is the first with its place; the Summoner's own
-        // comes at T = 209, before or beside it.
-        let copy = state.unit(UnitId(SPAWN_1)).map_or(0, |copy| copy.summoned);
-        if copy == 1 {
-            first_thrall = Some(tick);
+        } else {
+            assert_eq!((copy.summon_ticks, copy.summoned), (210, 4));
+            // Its four are the last spawned for player 0, at its position
+            // plus offsets 1 to 4 (the place they were created at).
+            let last = state.spawn_count[0];
+            for n in 0..4u32 {
+                let thrall = of(&state, 0x0080_0000 + last - 3 + n);
+                assert_eq!(thrall.kind, UnitKind::Thrall);
+                assert_eq!(thrall.pack_id, PackId(PACK));
+                let offset = crate::data::chaff_bay_offset(n + 1);
+                assert_eq!(thrall.start_pos, copy.pos + offset);
+            }
+            first_group = Some(tick);
         }
     }
+    // The burn kills in the tick its damage falls due, after the first.
     let appeared = appeared.expect("a copy of the Summoner");
-    assert_eq!(first_thrall, Some(appeared + 210));
+    assert!(appeared > 0);
+    assert_eq!(first_group, Some(appeared + 1));
 }
 
 /// R21.16: a copied Summoner gathers essence from the next death on, also in
@@ -629,7 +640,9 @@ fn the_list_holds_the_living_summoners_whose_owners_have_the_tech() {
         let victim = of(&state, FOE);
         let mut frame = frame_of(&state);
         let mut list = Necromancers::of(&state);
-        assert!(!list.gather(&mut state, &mut frame, &victim));
+        let mut copies = Vec::new();
+        list.gather(&mut state, &mut frame, &victim, &mut copies);
+        assert!(copies.is_empty());
         state
             .units
             .iter()

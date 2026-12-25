@@ -181,7 +181,7 @@ pub(crate) fn role(kind: UnitKind) -> String {
 /// HP, damage, range, attacks per second, pack size and cost, before techs.
 /// "A kind whose damage is 0, the Seeder and the Summoner, shows a dash, "-",
 /// where its damage would stand" (A159), and the Summoner the line "Summons
-/// a Thrall every 7 s" where its attacks per second would (R21.12).
+/// 4 Thralls every 7 s" where its attacks per second would (R21.12).
 pub(crate) fn detail(kind: UnitKind) -> String {
     let stats = unit_stats(kind);
     let row = pack(kind);

@@ -26,6 +26,9 @@ use sim::{
 const FFA4_3000: &str = "ffa4-3000";
 /// The round-robin benchmark of section 16.9: four boards.
 const RR8_4000: &str = "rr8-4000";
+/// The Summoner's benchmark of section 9.3 (AC144), listed last (section
+/// 13.8).
+const SUMMONERS_200: &str = "summoners-200";
 /// The golden round of a round robin (section 16.9).
 const RR8_1: &str = "rr8-1";
 
@@ -36,7 +39,8 @@ const BENCHMARK_GOLDEN_TICKS: u32 = 300;
 /// The scenarios whose golden run is cut at [`BENCHMARK_GOLDEN_TICKS`]:
 /// those of section 9.3 and the two section 16.9 adds, which "join the
 /// golden set for their first 300 ticks".
-const BENCHMARK_SCENARIOS: [&str; 4] = ["duel-2000", "ffa-5000", FFA4_3000, RR8_4000];
+const BENCHMARK_SCENARIOS: [&str; 5] =
+    ["duel-2000", "ffa-5000", FFA4_3000, RR8_4000, SUMMONERS_200];
 
 /// Section 16.9: `rr8-1`'s "match ID is the 16 bytes of the text
 /// `mgd/golden/rr8-1`".
@@ -141,7 +145,7 @@ const THIRD_1_LEVELLED: [UnitKind; 2] = [UnitKind::Ranger, UnitKind::Echo];
 /// and the golden file holds them.
 pub fn names() -> Vec<&'static str> {
     let mut names = scenario::names();
-    names.extend([FFA4_3000, RR8_4000, RR8_1, THIRD_1]);
+    names.extend([FFA4_3000, RR8_4000, RR8_1, THIRD_1, SUMMONERS_200]);
     names
 }
 

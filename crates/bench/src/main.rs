@@ -3,7 +3,8 @@
 //! `mech-bench duel-2000` measures budgets 1, 2 and 4, `mech-bench ffa-5000`
 //! budget 3, `mech-bench field` budget 10; `mech-bench ffa4-3000` budgets
 //! 11 and 12 and `mech-bench rr8-4000` budget 13, the second milestone's
-//! (section 16.9); with no argument it runs them all. It prints one line per budget (the name, the measured value, the
+//! (section 16.9); `mech-bench summoners-200` holds the Summoner's scenario
+//! to budgets 1, 2 and 4 (section 9.3, AC144); with no argument it runs them all. It prints one line per budget (the name, the measured value, the
 //! limit, and `ok` or `over`) and exits with status 1 if a first- or
 //! second-milestone limit is exceeded (Q317), 0 otherwise, and 2 after the usage text for arguments
 //! it does not understand (section 13.1). It times itself with the standard
@@ -21,6 +22,7 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use protocol::hash::battle_digest;
+use sim::BattleState;
 use sim::field::rebuild_field;
 use sim::num::TeamId;
 use sim::scenario::{self, Scenario};
@@ -29,7 +31,7 @@ use sim::state::{BattleStatus, TickFrame, TickPart, step, step_with};
 /// The usage text. Console output of the tools is outside the interface's
 /// text table (section 13.5).
 const USAGE: &str = "\
-usage: mech-bench [duel-2000 | ffa-5000 | field | ffa4-3000 | rr8-4000 | steps]
+usage: mech-bench [duel-2000 | ffa-5000 | field | ffa4-3000 | rr8-4000 | summoners-200 | steps]
   with no argument, every budget's benchmark runs
   steps prints the time of each part of the tick and judges no budget
 ";
@@ -54,6 +56,8 @@ enum Bench {
     Ffa4_3000,
     /// Budget 13 (section 16.9).
     Rr8_4000,
+    /// Budgets 1, 2 and 4 on `summoners-200` (section 9.3, AC144).
+    Summoners200,
 }
 
 /// What the command line asks for.
@@ -69,12 +73,14 @@ impl Bench {
     /// Every benchmark with the word that asks for it, in the order a run
     /// without an argument takes them: section 16.9, "with no argument runs
     /// them after the others".
-    const ALL: [(Bench, &'static str); 5] = [
+    const ALL: [(Bench, &'static str); 6] = [
         (Bench::Duel2000, "duel-2000"),
         (Bench::Ffa5000, "ffa-5000"),
         (Bench::Field, "field"),
         (Bench::Ffa4_3000, "ffa4-3000"),
         (Bench::Rr8_4000, "rr8-4000"),
+        // Section 13.6: run last.
+        (Bench::Summoners200, "summoners-200"),
     ];
 }
 
@@ -329,6 +335,11 @@ fn warm_up(battles: &mut [Running]) {
 /// Section 9.3: runs [`WARM_UP_TICKS`] untimed ticks of `scenario`, then
 /// times every tick of its run (`scenario.ticks`, or until the battle ends).
 fn time_ticks(scenario: &Scenario) -> TickTimes {
+    time_ticks_to_the_last(scenario).0
+}
+
+/// [`time_ticks`], and the state its run ends with.
+fn time_ticks_to_the_last(scenario: &Scenario) -> (TickTimes, BattleState) {
     let mut battle = Running::warmed_up(scenario);
     let mut timed = Timed::default();
     while timed.count < scenario.ticks {
@@ -336,7 +347,7 @@ fn time_ticks(scenario: &Scenario) -> TickTimes {
             break;
         }
     }
-    timed.times()
+    (timed.times(), battle.state)
 }
 
 /// Section 16.9, budget 13: "a tick is one step of every board that is not
@@ -510,12 +521,12 @@ fn median_of_repeats(mut once: impl FnMut()) -> Duration {
     median(samples)
 }
 
-/// Budget 4: the median of [`REPEATS`] digests of the tick-0 state of
-/// `scenario`, each the canonical bytes (R6.26) and their hash (R6.27).
-fn time_digest(scenario: &Scenario) -> Duration {
+/// Budget 4: the median of [`REPEATS`] digests of `state`, each the
+/// canonical bytes (R6.26) and their hash (R6.27).
+fn time_digest(state: &BattleState) -> Duration {
     let mut bytes = Vec::new();
     median_of_repeats(|| {
-        black_box(battle_digest(&scenario.state, &mut bytes));
+        black_box(battle_digest(state, &mut bytes));
     })
 }
 
@@ -549,7 +560,8 @@ fn run(bench: Bench) -> Option<Vec<Measurement>> {
         Bench::Duel2000 => {
             let on = "duel-2000";
             let duel = scenario(on)?;
-            let digest = time_digest(&duel);
+            // Of the tick-0 state.
+            let digest = time_digest(&duel.state);
             let ticks = time_ticks(&duel);
             let digest_name = format!("{on}: state digest at tick 0, median of {REPEATS}");
             vec![
@@ -582,6 +594,19 @@ fn run(bench: Bench) -> Option<Vec<Measurement>> {
             let ticks = time_board_ticks(&built(on, scenario::build_boards(on))?);
             let name = format!("{on}: one step of every board, average of {}", ticks.count);
             vec![RR8_TICK_AVERAGE.measured(name, ticks.average)]
+        }
+        Bench::Summoners200 => {
+            // Section 9.3: the limits of budgets 1, 2 and 4, the digest
+            // that of the run's last state, where the unit list is longest
+            // (P79.3).
+            let on = "summoners-200";
+            let (ticks, last) = time_ticks_to_the_last(&scenario(on)?);
+            let digest_name = format!("{on}: state digest at the last tick, median of {REPEATS}");
+            vec![
+                ticks.average_for(&DUEL_TICK_AVERAGE, on),
+                ticks.slowest_for(&DUEL_TICK_SLOWEST, on),
+                DUEL_DIGEST.measured(digest_name, time_digest(&last)),
+            ]
         }
     };
     Some(measurements)
@@ -641,7 +666,13 @@ mod tests {
                 Bench::Field,
                 Bench::Ffa4_3000,
                 Bench::Rr8_4000,
+                // Section 13.6: the Summoner's scenario is run last.
+                Bench::Summoners200,
             ])
+        );
+        assert_eq!(
+            parse(&args(&["summoners-200"])),
+            budgets(&[Bench::Summoners200])
         );
         assert_eq!(parse(&args(&["ffa4-3000"])), budgets(&[Bench::Ffa4_3000]));
         assert_eq!(parse(&args(&["rr8-4000"])), budgets(&[Bench::Rr8_4000]));

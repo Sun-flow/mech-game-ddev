@@ -43,6 +43,8 @@ fn listed_names() -> Vec<&'static str> {
     names.extend(["ffa4-3000", "rr8-4000", "rr8-1"]);
     // Section 13.8: the third milestone's scenario comes last.
     names.push("third-1");
+    // Section 13.8: package 79's benchmark of the Summoner is listed last.
+    names.push("summoners-200");
     names
 }
 

@@ -59,6 +59,7 @@ pub fn build(name: &str) -> Option<Scenario> {
         benchmark::DUEL_2000 => Some(benchmark::duel_2000()),
         benchmark::FFA_5000 => Some(benchmark::ffa_5000()),
         benchmark::FFA4_3000 => Some(benchmark::ffa4_3000()),
+        benchmark::SUMMONERS_200 => Some(benchmark::summoners_200()),
         _ => golden::build(name).or_else(|| new_techs::build(name)),
     }
 }

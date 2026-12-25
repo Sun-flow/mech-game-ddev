@@ -57,7 +57,10 @@ fn a_battle_with_summoners_run_twice_gives_the_same_state_at_every_tick() {
         let scenario = build(name);
         let first = run(scenario.state.clone(), scenario.ticks);
         let second = run(build(name).state, scenario.ticks);
-        assert!(first.states.len() > 210, "{name} ended before a Thrall");
+        assert!(
+            first.states.len() > 211,
+            "{name} ended before a second group"
+        );
         assert_eq!(first.states.len(), second.states.len(), "{name}: the ticks");
         for (tick, (a, b)) in first.states.iter().zip(&second.states).enumerate() {
             assert!(a == b, "{name}: the states differ after {tick} ticks");
@@ -73,26 +76,35 @@ fn a_battle_with_summoners_run_twice_gives_the_same_state_at_every_tick() {
     }
 }
 
-/// R21.14: the first Thralls appear in the 210th tick (T = 209), one for
-/// each Summoner alive then, and none before. (A copy can come earlier.)
+/// R21.14: the first Thralls appear in the battle's first tick (T = 0), a
+/// group of four for each Summoner, with the first spawn IDs of their
+/// owners; no unit dies in that tick, so nothing else is spawned in it.
 #[test]
-fn the_first_thralls_appear_in_the_210th_tick() {
+fn the_first_thralls_appear_in_the_first_tick_four_a_summoner() {
     for name in WITH_A_SUMMONER {
         let scenario = build(name);
+        let start = scenario.state.clone();
+        let summoners = start.units.iter().filter(|u| u.kind == UnitKind::Summoner);
+        let summoners = summoners.count();
         let result = run(scenario.state, scenario.ticks);
-        let first = result
+        let first: Vec<_> = result
             .events
             .iter()
-            .find_map(|(tick, event)| match event {
-                BattleEvent::Spawned { unit, .. } => {
-                    let unit = result.last.unit(*unit).expect("the spawned unit");
-                    (unit.kind == UnitKind::Thrall && !unit.copied).then_some((*tick, unit.id))
-                }
+            .filter_map(|(tick, event)| match event {
+                BattleEvent::Spawned { unit, .. } if *tick == 0 => Some(*unit),
                 _ => None,
             })
-            .expect("a Thrall is summoned");
-        assert_eq!(first.0, 209, "{name}");
-        assert!(first.1.is_spawned());
+            .collect();
+        assert_eq!(first.len(), 4 * summoners, "{name}");
+        for id in first {
+            let unit = result.last.unit(id).expect("the spawned unit");
+            assert_eq!(
+                (unit.kind, unit.copied),
+                (UnitKind::Thrall, false),
+                "{name}"
+            );
+            assert!(id.is_spawned());
+        }
     }
 }
 
@@ -248,4 +260,44 @@ fn section_13_8_summoners_1_shows_the_copies_the_acid_and_the_healing() {
     assert_eq!(seen.on_acid, [true, true]);
     assert!(seen.healed.contains(&true));
     assert_eq!(seen.essence, [15, 15]);
+}
+
+/// Section 9.3, `summoners-200` (AC144): the `duel` layout with wall layout
+/// 2; each player has 100 Summoners and nothing else, in the first 100
+/// places of `duel-2000` with its IDs, and owns every tech of every kind;
+/// round seed 1; 900 ticks. It is no golden scenario of `sim`'s list: the
+/// harness lists it last (section 13.8).
+#[test]
+fn section_9_3_summoners_200_is_built_as_written() {
+    let scenario = build("summoners-200");
+    let duel = build("duel-2000");
+    assert_eq!(scenario.ticks, 900);
+    assert!(!scenario::names().contains(&"summoners-200"));
+    let state = &scenario.state;
+    assert_eq!((state.tick, state.rng), (0, duel.state.rng));
+    assert_eq!(state.walls, duel.state.walls);
+    assert_eq!(state.units.len(), 200);
+    for slot in [Slot(0), Slot(1)] {
+        let own = |state: &BattleState| -> Vec<_> {
+            let units = state.units.iter().filter(|unit| unit.owner == slot);
+            units.take(100).map(|unit| (unit.id, unit.pos)).collect()
+        };
+        assert_eq!(own(state), own(&duel.state), "{slot:?}");
+        let player = state.player(slot).expect("a player");
+        for kind in UnitKind::ALL {
+            let levels = &player.techs[kind as usize];
+            let all = sim::data::techs_for(kind);
+            assert!(all.iter().all(|&tech| levels.has(tech)), "{kind:?}");
+        }
+    }
+    assert!(
+        state
+            .units
+            .iter()
+            .all(|unit| unit.kind == UnitKind::Summoner)
+    );
+    // The first groups come in the first tick: 4 for each Summoner.
+    let mut state = scenario.state.clone();
+    step(&mut state, &mut TickFrame::default());
+    assert_eq!(state.units.len(), 200 + 800);
 }

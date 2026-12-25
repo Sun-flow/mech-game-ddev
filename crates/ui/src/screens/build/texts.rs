@@ -299,9 +299,10 @@ texts! {
     /// damage is 0, the Seeder and the Summoner (A159), and the Summoner's
     /// attacks per second, as it never attacks (R21.12).
     pub(crate) const NO_DAMAGE: TextEntry = entry("build.stat.no_damage", "-");
-    /// Section 10.5, "Summoning": the line under the Summoner's stats; N is
-    /// the time between two Thralls in seconds (R21.14).
-    pub(crate) const SUMMONS: TextEntry = entry("build.summons", "Summons a Thrall every N s");
+    /// Section 10.5, "Summoning": the line under the Summoner's stats;
+    /// COUNT is the Thralls of a group and N the time between two groups in
+    /// seconds (R21.14).
+    pub(crate) const SUMMONS: TextEntry = entry("build.summons", "Summons COUNT Thralls every N s");
     /// The heading of the Thrall's stats under the Summoner's in the shop's
     /// stat block (section 10.5; A233) and the Units guide (10.15; A238).
     pub(crate) const EACH_THRALL: TextEntry = entry("build.each_thrall", "Each Thrall");
