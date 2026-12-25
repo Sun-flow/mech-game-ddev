@@ -204,7 +204,7 @@ def roll_patch_notes(patch_notes, old, new, date, summary, fragments=()):
         raise ReleaseError("no rows to release: patch-notes/ holds no change and PATCH_NOTES.md no Unreleased row")
 
     rows.sort(key=lambda row: TYPE_ORDER.index(row.strip("|").split("|")[0].strip()))  # stable
-    rows = [row.replace("the new version", new) for row in rows]
+    rows = without_repeats([row.replace("the new version", new) for row in rows])
 
     if issues_part.strip():
         issues = "### Known issues" + issues_part.rstrip()
@@ -234,7 +234,36 @@ def roll_patch_notes(patch_notes, old, new, date, summary, fragments=()):
     return result.replace("\n", nl)
 
 
+def without_repeats(rows):
+    """`rows` without a row that an earlier one already says word for word:
+    two pieces of work can each write "Every player in a match needs the new
+    version.", and check 14 fails on a row written twice."""
+    seen, kept = set(), []
+    for row in rows:
+        key = " ".join(row.split())
+        if key not in seen:
+            seen.add(key)
+            kept.append(row)
+    return kept
+
+
 ROW_LINK = re.compile(r"(\]\()([^)\s]+)")
+
+
+def gathered_links(text, where, names, folder=FRAGMENTS, table="PATCH_NOTES.md"):
+    """`text`, the file at `where`, with each link to a file of `folder` that
+    the release gathered (`names`) pointing to `table` instead: a log entry
+    links to its patch notes file, which the release removes. Paths are from
+    the root."""
+    def moved(match):
+        target = match.group(2)
+        if re.match(r"[a-z][a-z0-9+.-]*:|#|/", target, re.I):
+            return match.group(0)
+        to = posixpath.normpath(posixpath.join(posixpath.dirname(where), target))
+        if posixpath.dirname(to) != folder or posixpath.basename(to) not in names:
+            return match.group(0)
+        return match.group(1) + posixpath.relpath(table, posixpath.dirname(where) or ".")
+    return ROW_LINK.sub(moved, text)
 
 
 def moved_links(row, folder, where):
@@ -439,6 +468,14 @@ def cmd_prepare(args):
                                              [(name, read(rel)) for name, rel in fragments]))
     for _name, rel in fragments:
         git("rm", "-q", rel)
+    names = {name for name, _rel in fragments}
+    for name in sorted(os.listdir(path("context", "log"))):
+        log_entry = "context/log/" + name
+        if name.endswith(".md"):
+            text = read(log_entry)
+            moved = gathered_links(text, log_entry, names)
+            if moved != text:
+                write(log_entry, moved)
     gathered = []
     for table_rel, folder in ROW_FOLDERS:
         waiting = fragment_files(folder)
@@ -479,7 +516,7 @@ def cmd_prepare(args):
     git("rm", "-q", work_rel)
     git("add", "-A", "Cargo.toml", "Cargo.lock", "PATCH_NOTES.md", "README.md", "release/README.txt",
         *[table_rel for table_rel, _folder in ROW_FOLDERS],
-        "context/status.md", "context/releases/%s.md" % new, log_rel)
+        "context/status.md", "context/releases/%s.md" % new, "context/log")
     commit("Release %s: version, patch notes, status, record, log entry" % new)
     print("Made %s with the release commit of %s (%s to %s)." % (branch, new, old, new))
 

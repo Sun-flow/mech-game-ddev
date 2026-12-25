@@ -177,6 +177,21 @@ class GatherRowsTest(unittest.TestCase):
             release.gather_rows(self.TABLE + "\nA closing line.\n", [("x.md", "| A3 | three |\n")], "t.md")
 
 
+class RepeatsAndLinksTest(unittest.TestCase):
+    def test_a_row_written_by_two_pieces_of_work_is_listed_once(self):
+        both = "| Changed | Online | Every player in a match needs the new version. |\n"
+        fragments = [("a.md", release.TABLE_HEAD + "\n" + both), ("b.md", release.TABLE_HEAD + "\n" + both)]
+        text = release.roll_patch_notes(NOTES, "0.4.0", "0.5.0", "2026-12-16", "", fragments)
+        self.assertEqual(text.count("| Changed | Online | Every player in a match needs 0.5.0. |"), 1)
+        self.assertEqual(release.without_repeats(["| a |  b |", "| a | b |", "| c |"]), ["| a |  b |", "| c |"])
+
+    def test_a_log_entry_links_to_the_patch_notes_once_its_file_is_gathered(self):
+        text = "- [notes](../../patch-notes/a.md), [kept](../../patch-notes/README.md), [site](https://example.com)\n"
+        moved = release.gathered_links(text, "context/log/a.md", {"a.md"})
+        self.assertEqual(
+            moved, "- [notes](../../PATCH_NOTES.md), [kept](../../patch-notes/README.md), [site](https://example.com)\n")
+
+
 class StatusRowTest(unittest.TestCase):
     def test_the_new_row_adds_at_most_four_words(self):
         # status.md is read by every session and has a word limit (check 10);
