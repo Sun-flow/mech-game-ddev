@@ -305,7 +305,7 @@ pub struct Unit {
     /// Ticks it has stood on toxic ground since that ground last gave it a
     /// stack of poison, 0 to 29 (R20.29).
     pub toxic_stand: u16,
-    /// Its melee attacks counted for Shock Hammer, 0 to 3 (R20.30); 0 for a
+    /// Its melee attacks counted for Shock Hammer, 0 to 2 (R20.30); 0 for a
     /// unit whose owner has not the card.
     pub blows: u8,
     /// The points of its beacon's path it has still to reach: 2, 1 or 0

@@ -257,7 +257,7 @@ fn r20_21_a_counterattack_gains_from_neither_card_and_is_not_a_first_attack() {
 #[test]
 fn r20_21_damage_that_is_no_attack_of_step_6_gains_from_neither_card() {
     // Both players hold both cards, at tick 600. Poison takes 2,200 x 1/100,
-    // a burn 15 and a burning ground 20, all in one step 4.
+    // a burn 30 and a burning ground 20, all in one step 4.
     let cards = [Card::OpeningVolley, Card::AttritionDoctrine];
     let mut state = attacker(UnitKind::Striker, &cards);
     give_cards(&mut state, 1, &cards);
