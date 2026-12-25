@@ -2002,7 +2002,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   An opponent's pack is **exposed** when its kind is long-range and no pack of its owner with the role Screen or Front stands within 250 of it by their lanes (R19.8); only packs whose positions are read count (R19.5).
   The lanes make it a matter of that player's own formation, whichever side the AI sees it from (A250); until A250 it was measured across.
   If the opponent has an exposed pack: Hard flanks; Medium picks one of three at random and flanks on the first.
-  The flank side is the half of the zone, split at its middle, opposite which the opponent's packs cost less, the lower half on a tie; the lower half holds the packs whose place across is less than (a0 + a1) / 2 (our reading, P62.4, which waits on whether flanks stay).
+  The flank side is the half of the zone, split at its middle, opposite which the opponent's packs cost less, the lower half on a tie; the lower half holds the packs whose place across is less than (a0 + a1) / 2 (P62.4).
   In a free-for-all the packs of the neighbour past an end of the zone count for that end's half.
   The pack is deep, at depth hd + 20, and its across positions are tried from 60 + ha inside that end of the zone, moving 20 towards the middle each time, eleven positions in all; the first clear one is used.
   If none is clear, R19.14 places it, and the pack was not sent to a flank: a later fast pack of the round tries again, Medium drawing again (P62.8).
@@ -6572,7 +6572,7 @@ Nothing here changes the simulation: an AI's plan is an input like any player's,
 
 **Readings for treemom to confirm.** Where her answers left a point open, this section says "our reading" and the pull request lists them.
 treemom answered them on 2026-12-25 (A250 to A252): the readings stand, but for three changes written in section 8.12, which holds: a free-for-all's AI reads every player's positions (R19.5, R19.8, R19.15), Easy no longer stops buying packs early (R19.19), and Medium and Hard choose levels and techs by what they are worth for their price (R19.21, section 12.19).
-The flanks of R19.15 stay as built while she decides on them.
+The flanks of R19.15 stay as built: "its fine to leave the flank artifact for now", until a later pass on the AI (P62.4).
 
 **Moved by package 62.** R19.1 and R19.4 to R19.21 (sections 19.2 to 19.6) now live in section 8.12 under their own numbers, with the readings package 62 made while building them (P62.2 to P62.9); the roles of R19.10 in section 12.15 and the counter table of R19.16 in section 12.16; the seat's `level`, the settings without `ai_builder` and the protocol version in sections 4.4 and 7.2; the match file's `settings` and `builder` in section 13.3; `play --builder`'s four names in section 13.5; where this section and those differ, they hold.
 The protocol version is 6, not the 5 that R19.3 names, which `SetName` had taken (P62.1).
