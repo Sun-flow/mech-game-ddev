@@ -231,10 +231,10 @@ fn plan_of(slot: u8, packs: &[(UnitKind, u32, i32, i32)], levels: &[u32]) -> Rou
     }
 }
 
-/// One Sniper each, 1,040 apart on one line, and nothing more bought.
+/// One Sniper each, 640 apart on one line, and nothing more bought.
 fn sniper_duel_round_1() -> [RoundPlan; 2] {
     [
-        plan_of(0, &[(UnitKind::Sniper, 1, 400, 1_260)], &[]),
+        plan_of(0, &[(UnitKind::Sniper, 1, 680, 1_260)], &[]),
         plan_of(1, &[(UnitKind::Sniper, 1, 320, 1_260)], &[]),
     ]
 }
@@ -281,8 +281,8 @@ fn strikers_and_skirmishers_against_a_sniper() -> [RoundPlan; 2] {
         plan_of(
             0,
             &[
-                (UnitKind::Striker, 1, 500, 1_230),
-                (UnitKind::Skirmisher, 4, 500, 1_300),
+                (UnitKind::Striker, 1, 780, 1_230),
+                (UnitKind::Skirmisher, 4, 780, 1_300),
             ],
             &[],
         ),

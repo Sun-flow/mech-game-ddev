@@ -98,8 +98,8 @@ fn a_copy_of_a_battle_taken_in_the_middle_ends_the_same() {
 fn a_battle_of_eight_teams_on_test_8_runs_to_the_end() {
     let scenario = build("ffa-8");
     assert_eq!(scenario.state.players.len(), 8);
-    let result = run(scenario.state, 2_700);
-    assert!(result.over, "the battle is not over after 2,700 ticks");
+    let result = run(scenario.state, 5_400);
+    assert!(result.over, "the battle is not over after 5,400 ticks");
     let last = &result.last;
     let mut living_teams: Vec<_> = last
         .units
@@ -110,7 +110,7 @@ fn a_battle_of_eight_teams_on_test_8_runs_to_the_end() {
     living_teams.sort_unstable();
     living_teams.dedup();
     assert!(
-        last.tick == 2_700 || (living_teams.len() <= 1 && last.projectiles.is_empty()),
+        last.tick == 5_400 || (living_teams.len() <= 1 && last.projectiles.is_empty()),
         "over at tick {} with teams {living_teams:?} alive",
         last.tick
     );

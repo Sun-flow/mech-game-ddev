@@ -167,20 +167,20 @@ fn r21_14_a_created_summoner_has_the_first_tick_of_section_12_4() {
     }
 }
 
-/// R21.14: without a limit; a battle of 90 seconds, 2,700 ticks, is 13
-/// groups, 52 Thralls, a Summoner: in T = 0, 210 and on to 2,520 (the 14th
-/// would come in T = 2,730).
+/// R21.14: without a limit; a battle of 180 seconds, 5,400 ticks, is 26
+/// groups, 104 Thralls, a Summoner: in T = 0, 210 and on to 5,250 (the 27th
+/// would come in T = 5,460).
 #[test]
-fn r21_14_a_battle_of_2700_ticks_is_thirteen_groups_a_summoner() {
+fn r21_14_a_battle_of_5400_ticks_is_twenty_six_groups_a_summoner() {
     let mut state = lone_summoner();
-    let seen = spawned_in(&mut state, 2_700);
-    assert_eq!(seen.len(), 52);
-    assert_eq!(seen[48].0, 12 * 210);
-    assert_eq!(seen[51].0, 12 * 210);
-    // 52 = 2 x 20 + 12: the count has gone round twice (A241).
-    assert_eq!(of(&state, SUMMONER).summoned, 12);
+    let seen = spawned_in(&mut state, 5_400);
+    assert_eq!(seen.len(), 104);
+    assert_eq!(seen[100].0, 25 * 210);
+    assert_eq!(seen[103].0, 25 * 210);
+    // 104 = 5 x 20 + 4: the count has gone round five times (A241).
+    assert_eq!(of(&state, SUMMONER).summoned, 4);
     let thralls = state.units.iter().filter(|u| u.kind == UnitKind::Thrall);
-    assert_eq!(thralls.count(), 52);
+    assert_eq!(thralls.count(), 104);
     assert!(state.units.is_sorted_by_key(|unit| unit.id));
 }
 

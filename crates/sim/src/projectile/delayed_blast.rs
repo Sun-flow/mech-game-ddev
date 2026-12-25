@@ -634,8 +634,8 @@ mod tests {
 
     #[test]
     fn section_6_6_an_echo_fires_a_pulse_and_its_blast_counts_down_from_the_next_tick() {
-        // An Echo 30 from a Striker: its pulse covers 8.33 a tick and the
-        // target's hit disc starts 17 away, so it hits in its third tick.
+        // An Echo 30 from a Striker: its pulse covers 4.17 a tick and the
+        // target's hit disc starts 17 away, so it hits in its fifth tick.
         let mut echo = unit(GUN, UnitKind::Echo, point(500, 500));
         echo.target = UnitId(FOE);
         let mut state = battle(

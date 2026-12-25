@@ -71,7 +71,7 @@ fn summon(state: &mut BattleState) -> Unit {
 }
 
 /// R21.13: each card held for the Summoner makes on the Thrall's row, 400 HP,
-/// 120 damage, range 30, 1 attack a second, speed 130 and armour 0, the
+/// 120 damage, range 30, 0.5 attacks a second, speed 65 and armour 0, the
 /// change it makes on a row, and no other.
 #[test]
 fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
@@ -87,7 +87,7 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
         (
             Card::Swift,
             UnitStats {
-                move_speed: Fx::from_decimal(1_495, 10),
+                move_speed: Fx::from_decimal(7_475, 100),
                 ..row
             },
         ),
@@ -105,11 +105,11 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
                 ..row
             },
         ),
-        // 65,536 raw x 23/20 = 75,366.4, cut.
+        // 32,768 raw x 23/20 = 37,683.2, cut.
         (
             Card::Rapid,
             UnitStats {
-                attacks_per_second: Fx::from_raw(75_366),
+                attacks_per_second: Fx::from_raw(37_683),
                 ..row
             },
         ),
@@ -152,7 +152,10 @@ fn r21_13_the_army_wide_cards_change_the_thralls_row() {
     let row = *unit_stats(Thrall);
     let with = |card: Card| player_stats(&holder(&[held(card, None)], &[]), Thrall, 1);
     assert_eq!(with(Card::HardenedArmy).hp, whole(440));
-    assert_eq!(with(Card::ForcedMarch).move_speed, whole(143));
+    assert_eq!(
+        with(Card::ForcedMarch).move_speed,
+        Fx::from_decimal(715, 10)
+    );
     assert_eq!(with(Card::Munitions).damage, whole(132));
     // One kind placed, the Summoner: x 103/100.
     assert_eq!(with(Card::CombinedArms).hp, whole(412));

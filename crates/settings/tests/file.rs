@@ -648,7 +648,7 @@ fn the_whole_file_of_busy_settings_byte_for_byte() {
         bans_per_player: Some(3),
         gold_per_round: Some(300),
         packs_per_round: Some(5),
-        longest_battle_s: Some(180),
+        longest_battle_s: Some(360),
         starting_gold: Some(200),
         cards: Some(false),
     };
@@ -729,7 +729,7 @@ points_to_win = 5000         # 2000, 3000, 5000
 bans_per_player = 3          # 1 to 3
 gold_per_round = 300         # 150, 200, 300
 packs_per_round = 5          # 2 to 5
-longest_battle_s = 180       # 90, 120, 180
+longest_battle_s = 360       # 180, 240, 360
 starting_gold = 200          # 0, 100, 200
 cards = false                # reinforcement cards (R20.1)
 
@@ -745,7 +745,7 @@ points_to_win = 5000         # 2000, 3000, 5000
 bans_per_player = 3          # 1 to 3
 gold_per_round = 300         # 150, 200, 300
 packs_per_round = 5          # 2 to 5
-longest_battle_s = 180       # 90, 120, 180
+longest_battle_s = 360       # 180, 240, 360
 starting_gold = 200          # 0, 100, 200
 cards = false                # reinforcement cards (R20.1)
 
@@ -763,7 +763,7 @@ points_to_win = 5000         # 2000, 3000, 5000
 bans_per_player = 3          # 1 to 3
 gold_per_round = 300         # 150, 200, 300
 packs_per_round = 5          # 2 to 5
-longest_battle_s = 180       # 90, 120, 180
+longest_battle_s = 360       # 180, 240, 360
 starting_gold = 200          # 0, 100, 200
 cards = false                # reinforcement cards (R20.1)
 
@@ -777,7 +777,7 @@ points_to_win = 5000         # 2000, 3000, 5000
 bans_per_player = 3          # 1 to 3
 gold_per_round = 300         # 150, 200, 300
 packs_per_round = 5          # 2 to 5
-longest_battle_s = 180       # 90, 120, 180
+longest_battle_s = 360       # 180, 240, 360
 starting_gold = 200          # 0, 100, 200
 cards = false                # reinforcement cards (R20.1)
 "#;
@@ -1147,7 +1147,7 @@ points_to_win = 3000         # 2000, 3000, 5000
 bans_per_player = 2          # 1 to 3
 gold_per_round = 200         # 150, 200, 300
 packs_per_round = 3          # 2 to 5
-longest_battle_s = 90        # 90, 120, 180
+longest_battle_s = 180       # 180, 240, 360
 starting_gold = 100          # 0, 100, 200
 cards = true                 # reinforcement cards (R20.1)
 "#;
@@ -1165,7 +1165,7 @@ fn section_12_11_a_lobby_table_is_written_as_the_spec_shows_it() {
         bans_per_player: Some(2),
         gold_per_round: Some(200),
         packs_per_round: Some(3),
-        longest_battle_s: Some(90),
+        longest_battle_s: Some(180),
         starting_gold: Some(100),
         cards: Some(true),
     });

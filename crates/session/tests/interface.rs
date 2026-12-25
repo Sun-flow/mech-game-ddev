@@ -71,7 +71,7 @@ fn battle_state() -> BattleState {
         grounds: Vec::new(),
         fields: Vec::new(),
         spawns: [0; Slot::COUNT],
-        longest_battle_ticks: 2_700,
+        longest_battle_ticks: 5_400,
     }
 }
 
@@ -1340,8 +1340,8 @@ fn the_draft_plan_works_on_sim_values() {
     assert_eq!(draft.apply(&state, &buy), Ok(()));
     let dropped = draft.plan().packs[0];
     let centre_of_the_zone = Vec2 {
-        x: sim::Fx::from_int(1_080),
-        y: sim::Fx::from_int(1_260),
+        x: sim::Fx::from_int(1_500),
+        y: sim::Fx::from_int(1_750),
     };
     assert_eq!(
         (dropped.centre, dropped.rotated),

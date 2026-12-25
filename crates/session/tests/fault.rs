@@ -68,7 +68,7 @@ fn section_13_7_the_lowest_id_living_unit_gains_one_raw_hp() {
 #[test]
 fn section_13_7_the_hook_does_nothing_at_another_tick() {
     let clean = battle();
-    for other_tick in [1, 2, 30, 2_700, u32::MAX] {
+    for other_tick in [1, 2, 30, 5_400, u32::MAX] {
         let mut state = clean.clone();
         corrupt_if_due(&mut state, other_tick);
         assert_eq!(state, clean, "tick 0 is not tick {other_tick}");

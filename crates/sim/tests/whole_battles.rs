@@ -25,8 +25,8 @@ fn attack_ticks(events: &[(u32, BattleEvent)], attacker: UnitId, last: u32) -> V
 }
 
 /// Worked example 2: with a target in range from tick 0, a Sentinel attacks
-/// on ticks 0, 38, 75, 113, 150 and 188, and a Dragoon on 0, 55, 110, 164,
-/// 219 and 273. Here the target is an enemy Sentinel that cannot die that
+/// on ticks 0, 76, 151, 226, 301 and 376, and a Dragoon on 0, 110, 219, 328,
+/// 437 and 546. Here the target is an enemy Sentinel that cannot die that
 /// soon, and the attacker finds it by itself (R8.3).
 #[test]
 fn example_2_a_sentinel_and_a_dragoon_attack_on_the_ticks_of_their_interval() {
@@ -39,10 +39,10 @@ fn example_2_a_sentinel_and_a_dragoon_attack_on_the_ticks_of_their_interval() {
         ],
         1,
     );
-    let result = run(sentinel, 200);
+    let result = run(sentinel, 400);
     assert_eq!(
-        attack_ticks(&result.events, UnitId(1), 200),
-        [0, 38, 75, 113, 150, 188]
+        attack_ticks(&result.events, UnitId(1), 400),
+        [0, 76, 151, 226, 301, 376]
     );
 
     // Dragoon range 120; the Sentinel 100 away walks up to it, never out
@@ -55,10 +55,10 @@ fn example_2_a_sentinel_and_a_dragoon_attack_on_the_ticks_of_their_interval() {
         ],
         1,
     );
-    let result = run(dragoon, 280);
+    let result = run(dragoon, 560);
     assert_eq!(
-        attack_ticks(&result.events, UnitId(1), 280),
-        [0, 55, 110, 164, 219, 273]
+        attack_ticks(&result.events, UnitId(1), 560),
+        [0, 110, 219, 328, 437, 546]
     );
 }
 
@@ -104,7 +104,7 @@ fn example_15_the_loser_pays_the_unit_values_of_the_winners_survivors() {
         units.push(placed(0, UnitKind::Chaff, 60, 800 + 20 * i));
     }
     units.push(placed(1, UnitKind::Chaff, 460, 840));
-    let result = run(duel(&[], &units, 1), 2_700);
+    let result = run(duel(&[], &units, 1), 5_400);
 
     assert!(result.over);
     assert!(
@@ -131,7 +131,7 @@ fn example_15_the_loser_pays_the_unit_values_of_the_winners_survivors() {
     assert_eq!(match_state.players[1].lp, 2_843);
 }
 
-/// Worked example 16: at tick 2,700 player 0 has 4 living units and player 1
+/// Worked example 16: at tick 5,400 player 0 has 4 living units and player 1
 /// has 7: the round is a draw, player 0 loses 7 LP and player 1 loses 4.
 /// Shields in Fortress Mode cannot move (speed 0), so two groups of them out
 /// of each other's reach wait until the time runs out (R8.15).
@@ -142,10 +142,10 @@ fn example_16_when_time_runs_out_each_player_pays_the_living_enemies() {
         .map(|i| placed(0, UnitKind::Shield, 60, 600 + 60 * i))
         .collect();
     units.extend((0..7).map(|i| placed(1, UnitKind::Shield, 900, 600 + 60 * i)));
-    let result = run(duel(&[fortress, fortress], &units, 1), 2_700);
+    let result = run(duel(&[fortress, fortress], &units, 1), 5_400);
 
     assert!(result.over);
-    assert_eq!(result.last.tick, 2_700);
+    assert_eq!(result.last.tick, 5_400);
     assert!(result.last.units.iter().all(|unit| unit.alive));
     let round = round_result(&result.last);
     assert_eq!(round.outcome, RoundOutcome::Timeout);

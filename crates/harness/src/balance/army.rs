@@ -723,8 +723,10 @@ mod tests {
 
     /// Section 13.5: "a pack on the flank that has no valid place there,
     /// because its row runs out of the deploy zone or a wall stands in it,
-    /// is an error". A line of the longest length leaves room beside it
-    /// for one pack of Berserkers and not for six.
+    /// is an error". Twelve packs of Sentinels reach y 2,435 at most, so
+    /// the flank starts at 2,735 at most and at 2,655 at least: one pack of
+    /// Berserkers (105 along y) has room before y 3,500 and eight, which
+    /// with their gaps are 910 long, have not.
     #[test]
     fn section_13_5_a_flank_pack_with_no_place_is_an_error() {
         let flank = |count: u32| {
@@ -738,7 +740,7 @@ mod tests {
         let enemy = Side::mono(UnitKind::Chaff, 1);
         for slot in 0..2 {
             assert_eq!(
-                build_battle(&flank(6), &enemy, slot, 0, 1).err(),
+                build_battle(&flank(8), &enemy, slot, 0, 1).err(),
                 Some(NoPlace {
                     kind: UnitKind::Berserker
                 }),
@@ -748,5 +750,6 @@ mod tests {
         // The same line is placed without the flank, and a pack of a line
         // that finds no place is still left out without an error.
         assert!(build_battle(&flank(0), &enemy, 0, 0, 1).is_ok());
+        assert!(build_battle(&flank(1), &enemy, 0, 0, 1).is_ok());
     }
 }

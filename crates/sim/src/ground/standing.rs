@@ -357,7 +357,7 @@ mod tests {
     #[test]
     fn ac97_a_unit_of_either_team_standing_in_it_moves_at_half_speed_and_for_a_tick_after() {
         // A Striker of each player walks along y = 500 towards an enemy
-        // Sentinel far off; a Striker moves raw 305,834 a tick. The ground
+        // Sentinel far off; a Striker moves raw 152,917 a tick. The ground
         // covers both for its two ticks.
         let wide = Ground {
             radius: whole(300),
@@ -395,7 +395,7 @@ mod tests {
         }
         // Tick 1 moves before step 4 has seen the ground; ticks 2 and 3 are
         // the two ticks it lies; tick 4 is the tick after; then full speed.
-        let (full, half) = (305_834, 152_917);
+        let (full, half) = (152_917, 76_458);
         assert_eq!(
             steps,
             [
@@ -1074,8 +1074,8 @@ mod tests {
                 // It stays where its target stood when it was fired.
                 assert_eq!(state.grounds[0].pos, landing);
             }
-            // About 198 at 8 1/3 a tick.
-            assert_eq!(flew, 24);
+            // About 198 at 4 1/6 a tick.
+            assert_eq!(flew, 48);
             let mut lay = 0;
             while !state.grounds.is_empty() {
                 step(&mut state, &mut frame);

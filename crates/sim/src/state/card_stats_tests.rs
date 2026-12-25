@@ -77,7 +77,7 @@ fn r20_19_each_kind_card_changes_its_stats_and_no_other() {
     assert_eq!(
         with_kind_card(Card::Swift, Striker),
         UnitStats {
-            move_speed: whole(161),
+            move_speed: Fx::from_decimal(805, 10),
             ..striker
         }
     );
@@ -97,11 +97,11 @@ fn r20_19_each_kind_card_changes_its_stats_and_no_other() {
             ..*unit_stats(Artillery)
         }
     );
-    // 81,920 raw x 23/20 = 94,208.
+    // 40,960 raw x 23/20 = 47,104.
     assert_eq!(
         with_kind_card(Card::Rapid, Striker),
         UnitStats {
-            attacks_per_second: Fx::from_raw(94_208),
+            attacks_per_second: Fx::from_raw(47_104),
             ..striker
         }
     );
@@ -187,7 +187,7 @@ fn r20_19_the_three_plain_army_wide_cards_change_every_kind() {
     );
     assert_eq!(
         with_army_card(Card::ForcedMarch, &[], Striker).move_speed,
-        whole(154)
+        whole(77)
     );
 }
 
@@ -303,11 +303,12 @@ fn r20_19_cards_come_after_the_level_and_the_techs_in_the_order_taken() {
 
 #[test]
 fn r20_19_the_speeds_are_divided_after_the_cards() {
-    // 80 x 23/20 = 92 a second; raw 6,029,312 / 30 = 200,977.1, cut. The
-    // other way round, 174,762 x 23/20 = 200,976.3, would give one less.
-    let player = holder(&[held(Card::Swift, Some(Ranger))], &[]);
-    let ranger = player_effective_stats(&player, Ranger, 1);
-    assert_eq!(ranger.move_speed_per_tick, Fx::from_raw(200_977));
+    // An Artillery, whose speed shows the order: 25 x 23/20 = 28.75 a
+    // second; raw 1,884,160 / 30 = 62,805.3, cut. The other way round,
+    // 54,613 x 23/20 = 62,804.95, would give one less.
+    let player = holder(&[held(Card::Swift, Some(Artillery))], &[]);
+    let artillery = player_effective_stats(&player, Artillery, 1);
+    assert_eq!(artillery.move_speed_per_tick, Fx::from_raw(62_805));
 }
 
 #[test]

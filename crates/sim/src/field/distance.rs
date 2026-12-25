@@ -624,7 +624,7 @@ mod tests {
 
     use crate::testing::{RAW_1, bare_battle, layout_walls, point, unit_on_team, wall};
 
-    /// The duel grid of R8.2.
+    /// The grid of the test arena of `crate::testing`, 960 x 1,680.
     const DUEL: FieldSize = FieldSize {
         cols: 96,
         rows: 168,
@@ -664,25 +664,26 @@ mod tests {
         }
     }
 
-    /// A duel-sized battle of teams 0 and 1 with its fields built.
+    /// A battle of teams 0 and 1 on the test arena, 960 x 1,680, with its
+    /// fields built.
     fn duel(walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
         let mut state = battle(960, 1_680, walls, &[0, 1], units);
         build_fields(&mut state);
         state
     }
 
-    /// The duel arena of section 12.5, 1,440 x 2,520 (A140), with its fields
-    /// built: for the wall layouts, which stand on it.
+    /// The duel arena of section 12.5, 2,000 x 3,500, with its fields built:
+    /// for the wall layouts, which stand on it.
     fn duel_arena(walls: Vec<Wall>, units: Vec<Unit>) -> BattleState {
-        let mut state = battle(1_440, 2_520, walls, &[0, 1], units);
+        let mut state = battle(2_000, 3_500, walls, &[0, 1], units);
         build_fields(&mut state);
         state
     }
 
     /// The grid of the duel arena of section 12.5.
     const DUEL_ARENA: FieldSize = FieldSize {
-        cols: 144,
-        rows: 252,
+        cols: 200,
+        rows: 350,
     };
 
     /// The cell (`col`, `row`) of the field of `team`.
@@ -797,9 +798,9 @@ mod tests {
     // ----- The grid ------------------------------------------------------
 
     #[test]
-    fn r8_2_the_duel_grid_is_144_by_252() {
+    fn r8_2_the_duel_grid_is_200_by_350() {
         assert_eq!(
-            field_size(Fx::from_int(1_440), Fx::from_int(2_520)),
+            field_size(Fx::from_int(2_000), Fx::from_int(3_500)),
             DUEL_ARENA
         );
         assert_eq!(field_size(Fx::from_int(960), Fx::from_int(1_680)), DUEL);
@@ -869,16 +870,21 @@ mod tests {
 
     #[test]
     fn r8_2_a_centre_must_be_inside_the_grown_wall_not_just_its_cell() {
-        // Two pillars: (720, 756, 45, 90) grown by 15 is x 660 to 780, y 651
-        // to 861. Row 65 (centre 655) is the first blocked row and row 85
-        // (centre 855) the last; row 86 (centre 865) is not blocked although
-        // the cell starts at 860, inside the grown wall.
-        let walls = layout_walls(2);
+        // No wall of section 12.5 has a grown edge that falls inside a cell
+        // and off its centre, so these two are the test's own.
+        // (720, 756, 45, 90) grown by 15 is x 660 to 780, y 651 to 861. Row
+        // 65 (centre 655) is the first blocked row and row 85 (centre 855)
+        // the last; row 86 (centre 865) is not blocked although the cell
+        // starts at 860, inside the grown wall.
+        let walls = [
+            wall(point(720, 756), 45, 90),
+            wall(point(720, 1_764), 45, 90),
+        ];
         assert!(is_blocked(&walls, cell(66, 65)));
         assert!(!is_blocked(&walls, cell(66, 64)));
         assert!(is_blocked(&walls, cell(77, 85)));
         assert!(!is_blocked(&walls, cell(77, 86)));
-        // The second pillar, (720, 1,764, 45, 90): y 1,659 to 1,869. Row 165
+        // The second wall, (720, 1,764, 45, 90): y 1,659 to 1,869. Row 165
         // (centre 1,655) is not blocked although the cell reaches up to
         // 1,660, inside the grown wall; row 166 (centre 1,665) is its first
         // blocked row and row 186 (centre 1,865) its last.
@@ -914,61 +920,66 @@ mod tests {
     fn r8_2_the_blocked_rectangles_of_the_wall_layouts() {
         // Worked by hand from section 12.5: grow by 15, then take the cells
         // whose centres (5, 15, 25, ...) are inside.
-        // Centre block: (720, 1,260, 60, 120) is x 645 to 795, y 1,125 to
-        // 1,395: columns 64 (645) to 79 (795), rows 112 (1,125) to 139
-        // (1,395).
+        // Centre block: (1,000, 1,750, 85, 165) is x 900 to 1,100, y 1,570 to
+        // 1,930: columns 90 (905) to 109 (1,095), rows 157 (1,575) to 192
+        // (1,925).
         let centre_block = layout_walls(1);
         assert_eq!(
             blocked_rect(&centre_block[0]),
-            rect_of_cells(64, 112, 79, 139)
+            rect_of_cells(90, 157, 109, 192)
         );
-        // Two pillars: (720, 756, 45, 90) and (720, 1,764, 45, 90). x 660 to
-        // 780 gives columns 66 (665) to 77 (775); y 651 to 861 gives rows 65
-        // (655) to 85 (855); y 1,659 to 1,869 gives rows 166 (1,665) to 186
-        // (1,865).
+        // Two pillars: (1,000, 1,050, 65, 125) and (1,000, 2,450, 65, 125). x
+        // 920 to 1,080 gives columns 92 (925) to 107 (1,075); y 910 to 1,190
+        // gives rows 91 (915) to 118 (1,185); y 2,310 to 2,590 gives rows 231
+        // (2,315) to 258 (2,585).
         let two_pillars = layout_walls(2);
-        assert_eq!(blocked_rect(&two_pillars[0]), rect_of_cells(66, 65, 77, 85));
+        assert_eq!(
+            blocked_rect(&two_pillars[0]),
+            rect_of_cells(92, 91, 107, 118)
+        );
         assert_eq!(
             blocked_rect(&two_pillars[1]),
-            rect_of_cells(66, 166, 77, 186)
+            rect_of_cells(92, 231, 107, 258)
         );
-        // Three blocks: (720, 630, 75, 60), (720, 1,260, 75, 60) and (720,
-        // 1,890, 75, 60). x 630 to 810 gives columns 63 (635) to 80 (805); y
-        // 555 to 705 gives rows 55 to 70; 1,185 to 1,335 rows 118 to 133;
-        // 1,815 to 1,965 rows 181 to 196.
+        // Three blocks: (1,000, 875, 105, 85), (1,000, 1,750, 105, 85) and
+        // (1,000, 2,625, 105, 85). x 880 to 1,120 gives columns 88 (885) to
+        // 111 (1,115); y 775 to 975 gives rows 77 (centre 775, on the edge)
+        // to 97 (975); 1,650 to 1,850 rows 165 to 184; 2,525 to 2,725 rows
+        // 252 (2,525) to 272 (2,725).
         let three_blocks = layout_walls(3);
         assert_eq!(
             blocked_rect(&three_blocks[0]),
-            rect_of_cells(63, 55, 80, 70)
+            rect_of_cells(88, 77, 111, 97)
         );
         assert_eq!(
             blocked_rect(&three_blocks[1]),
-            rect_of_cells(63, 118, 80, 133)
+            rect_of_cells(88, 165, 111, 184)
         );
         assert_eq!(
             blocked_rect(&three_blocks[2]),
-            rect_of_cells(63, 181, 80, 196)
+            rect_of_cells(88, 252, 111, 272)
         );
-        // Offset pair: (675, 1,008, 30, 90) is x 630 to 720, y 903 to 1,113:
-        // columns 63 (635) to 71 (715), rows 90 (905) to 110 (1,105). (765,
-        // 1,512, 30, 90) is x 720 to 810, y 1,407 to 1,617: columns 72 (725)
-        // to 80 (805), rows 141 (1,415) to 161 (1,615).
+        // Offset pair: (940, 1,400, 40, 125) is x 885 to 995, y 1,260 to
+        // 1,540: columns 88 (885) to 99 (995), rows 126 (1,265) to 153
+        // (1,535). (1,060, 2,100, 40, 125) is x 1,005 to 1,115, y 1,960 to
+        // 2,240: columns 100 (1,005) to 111 (1,115), rows 196 (1,965) to 223
+        // (2,235).
         let offset_pair = layout_walls(4);
         assert_eq!(
             blocked_rect(&offset_pair[0]),
-            rect_of_cells(63, 90, 71, 110)
+            rect_of_cells(88, 126, 99, 153)
         );
         assert_eq!(
             blocked_rect(&offset_pair[1]),
-            rect_of_cells(72, 141, 80, 161)
+            rect_of_cells(100, 196, 111, 223)
         );
-        // Two bars: (720, 504, 90, 45) is x 615 to 825, y 444 to 564: columns
-        // 61 (615) to 82 (825), rows 44 (centre 445; 435 is outside) to 55
-        // (555). (720, 2,016, 90, 45) is y 1,956 to 2,076: rows 196 (1,965)
-        // to 207 (2,075).
+        // Two bars: (1,000, 700, 125, 65) is x 860 to 1,140, y 620 to 780:
+        // columns 86 (865) to 113 (1,135), rows 62 (625) to 77 (775). (1,000,
+        // 2,800, 125, 65) is y 2,720 to 2,880: rows 272 (2,725) to 287
+        // (2,875).
         let two_bars = layout_walls(5);
-        assert_eq!(blocked_rect(&two_bars[0]), rect_of_cells(61, 44, 82, 55));
-        assert_eq!(blocked_rect(&two_bars[1]), rect_of_cells(61, 196, 82, 207));
+        assert_eq!(blocked_rect(&two_bars[0]), rect_of_cells(86, 62, 113, 77));
+        assert_eq!(blocked_rect(&two_bars[1]), rect_of_cells(86, 272, 113, 287));
     }
 
     #[test]
@@ -1015,8 +1026,8 @@ mod tests {
     #[test]
     fn section_12_5_blocked_rectangles_are_at_least_40_apart_and_40_from_the_edge() {
         let forty = Fx::from_int(40);
-        let width = Fx::from_int(1_440);
-        let height = Fx::from_int(2_520);
+        let width = Fx::from_int(2_000);
+        let height = Fx::from_int(3_500);
         for number in 1..=DUEL_WALL_LAYOUTS {
             let rects: Vec<Rect> = layout_walls(number).iter().map(blocked_rect).collect();
             for (i, a) in rects.iter().enumerate() {
@@ -1036,21 +1047,21 @@ mod tests {
     #[test]
     fn blocking_wall_names_the_first_wall_whose_blocked_rectangle_holds_the_point() {
         let walls = layout_walls(2);
-        assert_eq!(blocking_wall(&walls, point(720, 756)), Some(0));
-        assert_eq!(blocking_wall(&walls, point(720, 1_764)), Some(1));
-        assert_eq!(blocking_wall(&walls, point(720, 1_260)), None);
-        // (660, 650) is the corner of the first blocked cell, column 66 and
-        // row 65; raw 1 left of it is the cell before.
-        assert_eq!(blocking_wall(&walls, point(660, 650)), Some(0));
+        assert_eq!(blocking_wall(&walls, point(1_000, 1_050)), Some(0));
+        assert_eq!(blocking_wall(&walls, point(1_000, 2_450)), Some(1));
+        assert_eq!(blocking_wall(&walls, point(1_000, 1_750)), None);
+        // (920, 910) is the corner of the first blocked cell, column 92 and
+        // row 91; raw 1 left of it is the cell before.
+        assert_eq!(blocking_wall(&walls, point(920, 910)), Some(0));
         let p = Vec2 {
-            x: Fx::from_int(660) - RAW_1,
-            y: Fx::from_int(650),
+            x: Fx::from_int(920) - RAW_1,
+            y: Fx::from_int(910),
         };
         assert_eq!(blocking_wall(&walls, p), None);
-        // The wall grown by 15 ends at y 861, but the cell of y 861 (row 86,
-        // centre 865) is not blocked.
-        assert_eq!(blocking_wall(&walls, point(720, 861)), None);
-        assert_eq!(blocking_wall(&[], point(720, 756)), None);
+        // The wall grown by 15 ends at y 1,190, but the cell of y 1,190 (row
+        // 119, centre 1,195) is not blocked.
+        assert_eq!(blocking_wall(&walls, point(1_000, 1_190)), None);
+        assert_eq!(blocking_wall(&[], point(1_000, 1_050)), None);
         // Two walls that both hold the point: the first one is named.
         let twice = [wall(point(480, 840), 40, 80), wall(point(480, 840), 40, 80)];
         assert_eq!(blocking_wall(&twice, point(480, 840)), Some(0));
@@ -1336,20 +1347,20 @@ mod tests {
     fn r8_2_the_search_gives_the_rules_values_in_every_wall_layout() {
         // Units of both teams spread over the arena, some sharing a cell,
         // some dead, none in a blocked cell: every wall's blocked cells lie
-        // in x 610 to 830, and no unit stands there.
+        // in x 860 to 1,140, and no unit stands there.
         let mut units = vec![
             unit(1, 0, point(150, 150)),
-            unit(2, 0, point(450, 2_100)),
-            unit(3, 0, point(510, 1_260)),
-            unit(4, 0, point(517, 1_267)),
-            unit(5, 0, point(30, 2_490)),
-            unit(6, 1, point(1_290, 150)),
-            unit(7, 1, point(1_110, 2_152)),
-            unit(8, 1, point(930, 1_260)),
-            unit(9, 1, point(937, 1_261)),
-            unit(10, 1, point(1_425, 2_505)),
-            unit(11, 1, point(960, 45)),
-            unit(12, 0, point(360, 45)),
+            unit(2, 0, point(625, 2_915)),
+            unit(3, 0, point(710, 1_750)),
+            unit(4, 0, point(717, 1_757)),
+            unit(5, 0, point(30, 3_470)),
+            unit(6, 1, point(1_790, 150)),
+            unit(7, 1, point(1_540, 2_992)),
+            unit(8, 1, point(1_290, 1_750)),
+            unit(9, 1, point(1_297, 1_751)),
+            unit(10, 1, point(1_985, 3_485)),
+            unit(11, 1, point(1_335, 45)),
+            unit(12, 0, point(500, 45)),
         ];
         units[1].alive = false;
         units[6].alive = false;
@@ -1444,25 +1455,25 @@ mod tests {
 
     #[test]
     fn r8_2_the_way_round_the_centre_block() {
-        // Centre block blocks columns 64 to 79 and rows 112 to 139. The enemy
-        // stands in cell (85, 126), right of the block; cell (58, 126) is left
-        // of it, on the same row.
-        let state = duel_arena(layout_walls(1), vec![unit(2, 1, point(855, 1_265))]);
-        // With no wall it would be 27 straight steps, 270. The cheapest way
-        // round goes under the block, along row 140, which is 14 rows down
-        // (row 111, above it, is 15 rows up). The 17 column steps from column
-        // 63 to column 80 are straight, because a diagonal step may not pass
+        // Centre block blocks columns 90 to 109 and rows 157 to 192. The
+        // enemy stands in cell (115, 175), right of the block; cell (84, 175)
+        // is left of it, on the same row.
+        let state = duel_arena(layout_walls(1), vec![unit(2, 1, point(1_155, 1_755))]);
+        // With no wall it would be 31 straight steps, 310. The cheapest way
+        // round goes under the block, along row 193, which is 18 rows down
+        // (row 156, above it, is 19 rows up). The 21 column steps from column
+        // 89 to column 110 are straight, because a diagonal step may not pass
         // a blocked cell; the other 10 column steps are diagonal and cover
-        // 10 of the 28 row steps: 17 x 10 + 10 x 14 + 18 x 10 = 490.
-        assert_eq!(dist(&state, 0, 58, 126), 490);
-        assert_eq!(at(&state, 0, 64, 126), NO_PATH);
-        assert_eq!(at(&state, 0, 79, 139), NO_PATH);
-        assert_eq!(dist(&state, 0, 80, 126), 50);
-        // Above the block, row 111 is open. (80, 111) is 5 columns and 15
-        // rows from the enemy: 5 diagonal steps and 10 straight; (79, 111) is
-        // one straight step further.
-        assert_eq!(dist(&state, 0, 80, 111), 5 * 14 + 10 * 10);
-        assert_eq!(dist(&state, 0, 79, 111), 5 * 14 + 10 * 10 + 10);
+        // 10 of the 36 row steps: 21 x 10 + 10 x 14 + 26 x 10 = 610.
+        assert_eq!(dist(&state, 0, 84, 175), 610);
+        assert_eq!(at(&state, 0, 90, 175), NO_PATH);
+        assert_eq!(at(&state, 0, 109, 192), NO_PATH);
+        assert_eq!(dist(&state, 0, 110, 175), 50);
+        // Above the block, row 156 is open. (110, 156) is 5 columns and 19
+        // rows from the enemy: 5 diagonal steps and 14 straight; (109, 156)
+        // is one straight step further.
+        assert_eq!(dist(&state, 0, 110, 156), 5 * 14 + 14 * 10);
+        assert_eq!(dist(&state, 0, 109, 156), 5 * 14 + 14 * 10 + 10);
         assert_matches_reference(&state, 0);
     }
 
@@ -1820,7 +1831,7 @@ mod tests {
         // a path always has such a neighbour.
         for number in 1..=DUEL_WALL_LAYOUTS {
             let walls = layout_walls(number);
-            let state = duel_arena(walls.clone(), vec![unit(2, 1, point(1_350, 1_255))]);
+            let state = duel_arena(walls.clone(), vec![unit(2, 1, point(1_875, 1_745))]);
             for row in 0..DUEL_ARENA.rows {
                 for col in 0..DUEL_ARENA.cols {
                     let from = cell(col, row);

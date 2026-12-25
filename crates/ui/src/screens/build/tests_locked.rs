@@ -100,7 +100,7 @@ fn ac106_after_lock_in_the_screen_still_shows_what_it_showed() {
         assert!(!shows(&harness, "+600"));
         let level_up = tile(&harness, "Level up · 200").rect().center();
         hover(&mut harness, level_up);
-        for gain in ["+600", "+210", "+262.5"] {
+        for gain in ["+600", "+210", "+131.2"] {
             assert!(shows(&harness, gain), "{gain}, {stage:?}");
         }
         // The range circles of the selected and of the hovered pack.

@@ -29,7 +29,7 @@ pub struct RuleConstants {
     pub bans_per_player: u32,
     /// Ticks per second: 30 (R6.4).
     pub ticks_per_second: u32,
-    /// The longest battle: 2,700 ticks (R8.15).
+    /// The longest battle: 5,400 ticks to start (R8.15).
     pub longest_battle_ticks: u32,
     /// Side of a distance-field cell: 10 (R8.2).
     pub field_cell: Fx,

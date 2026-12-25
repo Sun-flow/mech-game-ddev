@@ -115,10 +115,10 @@ fn bytes_sent(table: &Table, client: usize) -> u64 {
 /// middle line, in range of the other side's from the first tick.
 fn buys(slot: u8, round: u32) -> Option<(UnitKind, i32, i32)> {
     match round {
-        1 if slot.is_multiple_of(2) => Some((UnitKind::Sniper, 620, 1_220)),
-        2 if slot % 4 < 2 => Some((UnitKind::Sniper, 620, 1_300)),
-        5 if slot % 4 == 3 => Some((UnitKind::Sniper, 620, 1_220)),
-        7 => Some((UnitKind::Scout, 680, 1_260)),
+        1 if slot.is_multiple_of(2) => Some((UnitKind::Sniper, 900, 1_710)),
+        2 if slot % 4 < 2 => Some((UnitKind::Sniper, 900, 1_790)),
+        5 if slot % 4 == 3 => Some((UnitKind::Sniper, 900, 1_710)),
+        7 => Some((UnitKind::Scout, 960, 1_750)),
         _ => None,
     }
 }
@@ -574,17 +574,18 @@ fn ac76_one_corrupted_board_replays_every_board_as_attempt_1() {
     let pairs = pairs_shown(&table, 0);
     let fielded = pairs[1];
     assert_eq!((fielded.board, fielded.copy), (2, false));
-    // A Sniper against six Scouts who reach it after about a second: the
+    // A Sniper against six Scouts who reach it after about two seconds: the
     // board runs past tick 30 and is over soon after.
-    table.buy(usize::from(fielded.seat0.0), UnitKind::Sniper, 620, 1_220);
-    table.buy(usize::from(fielded.seat1.0), UnitKind::Scout, 540, 1_260);
-    // A Sniper each, 560 apart: they walk into range and shoot each other
-    // at once. Their shots are instant (R8.11), so they stand farther apart
-    // than their range, or the board would be over in its first tick.
+    table.buy(usize::from(fielded.seat0.0), UnitKind::Sniper, 900, 1_710);
+    table.buy(usize::from(fielded.seat1.0), UnitKind::Scout, 820, 1_750);
+    // A Sniper each, 520 apart along x and 80 along y, so 526 apart: they
+    // walk into range, 0.75 a tick each, and shoot each other at once.
+    // Their shots are instant (R8.11), so they stand farther apart than
+    // their range, or the board would be over in its first tick.
     let quick = pairs[0];
     assert_eq!((quick.board, quick.copy), (1, false));
-    table.buy(usize::from(quick.seat0.0), UnitKind::Sniper, 440, 1_220);
-    table.buy(usize::from(quick.seat1.0), UnitKind::Sniper, 440, 1_220);
+    table.buy(usize::from(quick.seat0.0), UnitKind::Sniper, 740, 1_710);
+    table.buy(usize::from(quick.seat1.0), UnitKind::Sniper, 740, 1_710);
     fight_round(&mut table);
 
     for client in 0..8 {
@@ -806,7 +807,7 @@ fn in_battle_2(boards: Vec<u8>) -> MatchSnap {
             })
             .collect(),
         boards,
-        longest_battle_ticks: 2_700,
+        longest_battle_ticks: 5_400,
     }
 }
 

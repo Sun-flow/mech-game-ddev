@@ -1539,7 +1539,7 @@ fn r6_28_a_digest_at_tick_0_every_30th_tick_and_the_final_state() {
     let mut updates = 0;
     while !over {
         updates += 1;
-        assert!(updates < 2_000, "a battle is at most 2,700 ticks");
+        assert!(updates < 2_000, "a battle is at most 5,400 ticks");
         // 100 ms: 3 ticks at 1x.
         let output = run.step(100);
         let mut expected_presentation = Vec::new();
@@ -3253,7 +3253,7 @@ fn r4_3_a_match_file_with_other_numbers_replays_the_same() {
         starting_lp: 1_500,
         gold_per_round: 300,
         packs_per_round: 5,
-        longest_battle_s: 120,
+        longest_battle_s: 240,
         ..PLAIN
     };
     let mut run = Run::started_with(settings);

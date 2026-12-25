@@ -11,8 +11,8 @@ use crate::testing::{RAW_1, SLOT_1, battle, frame_of, point, unit, wall};
 
 const ENEMY: u32 = SLOT_1 | 1;
 
-/// A Striker's move speed per tick: 140 / 30, raw 305,834 (section 12.13).
-const STRIKER_SPEED: Fx = Fx::from_raw(305_834);
+/// A Striker's move speed per tick: 70 / 30, raw 152,917 (section 12.13).
+const STRIKER_SPEED: Fx = Fx::from_raw(152_917);
 
 /// A battle in the test arena, 960 by 1,680, in which player 0 has a beacon
 /// centred on (100, 100) with its bend at (100, 800) and its end at (500,
@@ -241,7 +241,7 @@ fn r20_25_the_beacons_own_point_is_brought_inside_too() {
 
 #[test]
 fn r20_25_a_point_is_reached_by_the_position_after_the_step() {
-    // 22 above its bend it steps 4.67 down, to within 20 of it.
+    // 22 above its bend it steps 2.33 down, to within 20 of it.
     let mut state = following(Vec::new(), point(130, 778), 2);
     run(&mut state);
     assert_eq!(state.units[0].route_left, 1);
@@ -292,11 +292,11 @@ fn r20_25_a_point_is_reached_within_20_and_one_at_most_a_tick() {
 
 #[test]
 fn r20_25_a_follower_walks_the_whole_path_and_only_then_goes_its_own_way() {
-    // 700 down to the bend and 400 right to the end at 140 a second: each
-    // leg ends within 20 of its point.
+    // 700 down to the bend and 400 right to the end at 70 a second, 472
+    // ticks if each were walked to its point: each leg ends within 20 of it.
     let mut state = following(Vec::new(), point(130, 100), 2);
     let mut lefts = Vec::new();
-    for _ in 0..400 {
+    for _ in 0..800 {
         run(&mut state);
         let unit = &state.units[0];
         if lefts.last() != Some(&unit.route_left) {

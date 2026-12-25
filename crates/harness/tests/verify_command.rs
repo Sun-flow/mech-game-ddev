@@ -282,7 +282,7 @@ fn section_13_5_a_life_point_decision_the_replay_gives_verifies() {
 
 /// A pack bought in a build phase: its kind, and its centre `dx` and `dy` in
 /// from the top-left corner of the buyer's deploy zone. Slot 0's zone ends
-/// at the centre line, 720 in: a `dx` of 590 stands 130 from it.
+/// at the centre line, 1,000 in: a `dx` of 870 stands 130 from it.
 type Buy = (UnitKind, i32, i32);
 
 /// A duel in which both players reach 0 life points in the same round, as
@@ -292,7 +292,7 @@ type Buy = (UnitKind, i32, i32);
 ///   field, and slot 0 loses their value each round (R8.16), down to 2 LP;
 /// - rounds 11 to 13: slot 0's Shields, which slot 1's Chaff and Skirmishers
 ///   hurt by only 1 HP a hit (R8.12), win with their Chaff and Skirmishers,
-///   and slot 1 loses the value of their survivors, down to 3 LP;
+///   and slot 1 loses the value of their survivors, down to 13 LP;
 /// - round 14: slot 0 adds six Shields and slot 1 four Sentinels (two
 ///   packs: with one, slot 0's Skirmishers wear the Sentinels down 1 HP a
 ///   hit), which neither side can kill in time: the time runs out with both sides alive,
@@ -313,32 +313,32 @@ const BOTH_OUT_ROUNDS: [(&[Buy], &[Buy]); 14] = [
     (&[], &[]),
     (
         &[
-            (UnitKind::Shield, 590, 40),
-            (UnitKind::Shield, 590, 90),
-            (UnitKind::Skirmisher, 290, 40),
+            (UnitKind::Shield, 870, 40),
+            (UnitKind::Shield, 870, 90),
+            (UnitKind::Skirmisher, 570, 40),
         ],
         &[],
     ),
     (
         &[
-            (UnitKind::Shield, 590, 140),
-            (UnitKind::Chaff, 290, 90),
-            (UnitKind::Chaff, 590, 190),
+            (UnitKind::Shield, 870, 140),
+            (UnitKind::Chaff, 570, 90),
+            (UnitKind::Chaff, 870, 190),
         ],
         &[],
     ),
     (
         &[
-            (UnitKind::Skirmisher, 490, 60),
-            (UnitKind::Skirmisher, 590, 240),
+            (UnitKind::Skirmisher, 770, 60),
+            (UnitKind::Skirmisher, 870, 240),
         ],
         &[],
     ),
     (
         &[
-            (UnitKind::Shield, 590, 290),
-            (UnitKind::Shield, 590, 340),
-            (UnitKind::Shield, 590, 390),
+            (UnitKind::Shield, 870, 290),
+            (UnitKind::Shield, 870, 340),
+            (UnitKind::Shield, 870, 390),
         ],
         &[
             (UnitKind::Sentinel, 430, 90),
@@ -388,7 +388,7 @@ fn both_out_file() -> MatchFile {
             out_at_build: Vec::new(),
         });
         if round == 13 {
-            assert_eq!(life_points(&state), vec![2, 3]);
+            assert_eq!(life_points(&state), vec![2, 13]);
         }
         if round < 14 {
             assert_eq!(

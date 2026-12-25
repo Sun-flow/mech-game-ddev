@@ -822,8 +822,8 @@ fn r21_19_poison_takes_a_share_of_the_linked_maximum_hp() {
 /// R8.11 and R21.19: rage and Lifesteal read the linked maximum HP. A
 /// linked Berserker copy at 500 of 1,150 HP strikes for 155.25 and heals
 /// 155.25 x 3/10 x 650/1,150 = 26.3; with the 1,000 HP of its row it would
-/// be 23.3. Its next blow comes after 30 / (3/2 x 4,250/2,300) = 10.8
-/// ticks, not 11.4.
+/// be 23.3. Its next blow comes after 30 / (3/4 x 4,250/2,300) = 21.7
+/// ticks, not 22.9.
 #[test]
 fn r21_19_rage_and_lifesteal_read_the_linked_maximum_hp() {
     let mut state = linked_copy(UnitKind::Berserker, &[Tech::Lifesteal]);
@@ -844,7 +844,7 @@ fn r21_19_rage_and_lifesteal_read_the_linked_maximum_hp() {
     let healed = of(&state, COPY).hp - whole(500);
     assert!(healed > whole(26) && healed < whole(27), "{healed:?}");
     let wait = of(&state, COPY).cooldown;
-    assert!(wait > whole(10) && wait < whole(11), "{wait:?}");
+    assert!(wait > whole(21) && wait < whole(22), "{wait:?}");
 }
 
 /// R8.4 and R21.19: Unstoppable's half is that of the linked maximum HP: a

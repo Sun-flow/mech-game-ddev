@@ -353,8 +353,8 @@ fn section_16_9_rr8_1_checks_the_half_turn_and_the_board_seeds() {
                 for unit in &mut battle.units {
                     if unit.owner == Slot(high) {
                         unit.pos = Vec2 {
-                            x: Fx::from_int(1440) - unit.pos.x,
-                            y: Fx::from_int(2520) - unit.pos.y,
+                            x: Fx::from_int(2_000) - unit.pos.x,
+                            y: Fx::from_int(3_500) - unit.pos.y,
                         };
                         unit.start_pos = unit.pos;
                         unit.anchor = unit.pos;

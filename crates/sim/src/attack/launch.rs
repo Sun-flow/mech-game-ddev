@@ -117,7 +117,7 @@ mod tests {
 
         let bullet = fire(&mut state, point(250, 100), 210);
 
-        // 400 per second is 873,813 raw per tick; it may travel 165.
+        // 200 per second is 436,906 raw per tick; it may travel 165.
         assert_eq!(
             bullet,
             Projectile {
@@ -126,7 +126,7 @@ mod tests {
                 attacker: UnitId(SLOT_1 | 4),
                 kind: ProjectileKind::Bullet,
                 pos: point(100, 100),
-                step: raw_point(873_813, 0),
+                step: raw_point(436_906, 0),
                 travel_left: Fx::from_int(165),
                 damage: Fx::from_int(210),
                 splash_radius: Fx::ZERO,
@@ -147,14 +147,14 @@ mod tests {
     fn r8_8_the_step_points_at_the_target_and_each_part_is_cut_towards_zero() {
         let mut state = shooter(UnitKind::Striker, &[]);
 
-        // (30, 40) away: 50. The step is 873,813 x 3/5 = 524,287.8 and
-        // 873,813 x 4/5 = 699,050.4.
+        // (30, 40) away: 50. The step is 436,906 x 3/5 = 262,143.6 and
+        // 436,906 x 4/5 = 349,524.8.
         let down_right = fire(&mut state, point(130, 140), 220);
-        assert_eq!(down_right.step, raw_point(524_287, 699_050));
+        assert_eq!(down_right.step, raw_point(262_143, 349_524));
         assert_eq!(down_right.travel_left, Fx::from_int(55));
 
         let up_left = fire(&mut state, point(70, 60), 220);
-        assert_eq!(up_left.step, raw_point(-524_287, -699_050));
+        assert_eq!(up_left.step, raw_point(-262_143, -349_524));
         assert_eq!(up_left.travel_left, Fx::from_int(55));
     }
 
@@ -164,17 +164,17 @@ mod tests {
 
         // (1, 1) away: the length is the root of 2 x 65,536 x 65,536, cut to
         // 92,681; x 11/10 = 101,949.1; each part of the step is 65,536 x
-        // 873,813 / 92,681 = 617,885.2.
+        // 436,906 / 92,681 = 308,942.2.
         let near = fire(&mut state, point(101, 101), 220);
         assert_eq!(near.travel_left, Fx::from_raw(101_949));
-        assert_eq!(near.step, raw_point(617_885, 617_885));
+        assert_eq!(near.step, raw_point(308_942, 308_942));
 
         // (7, -3) away: length 499,107 raw; x 11/10 = 549,017.7; the step
-        // is 458,752 x 873,813 / 499,107 = 803,161.3 and 196,608 x 873,813 /
-        // 499,107 = 344,212.0 (cut from 344,212.01), pointing up.
+        // is 458,752 x 436,906 / 499,107 = 401,580.2 and 196,608 x 436,906 /
+        // 499,107 = 172,105.8, pointing up.
         let far = fire(&mut state, point(107, 97), 220);
         assert_eq!(far.travel_left, Fx::from_raw(549_017));
-        assert_eq!(far.step, raw_point(803_161, -344_212));
+        assert_eq!(far.step, raw_point(401_580, -172_105));
     }
 
     #[test]
@@ -203,7 +203,7 @@ mod tests {
 
         let bullet = fire(&mut state, point(100, 100), 220);
 
-        assert_eq!(bullet.step, raw_point(873_813, 0));
+        assert_eq!(bullet.step, raw_point(436_906, 0));
         assert_eq!(bullet.travel_left, Fx::ZERO);
     }
 
@@ -220,8 +220,8 @@ mod tests {
     fn r8_8_kind_speed_and_splash_come_from_the_attackers_kind() {
         let shell = fire(&mut shooter(UnitKind::Artillery, &[]), point(400, 100), 450);
         assert_eq!(shell.kind, ProjectileKind::Rocket);
-        // 300 per second.
-        assert_eq!(shell.step, raw_point(655_360, 0));
+        // 150 per second.
+        assert_eq!(shell.step, raw_point(327_680, 0));
         assert_eq!(shell.splash_radius, Fx::from_int(45));
         assert_eq!(shell.travel_left, Fx::from_int(330));
         assert!(!shell.slows && !shell.armour_pierce);
@@ -229,8 +229,8 @@ mod tests {
 
         let beam = fire(&mut shooter(UnitKind::Ranger, &[]), point(400, 100), 185);
         assert_eq!(beam.kind, ProjectileKind::Laser);
-        // 500 per second.
-        assert_eq!(beam.step, raw_point(1_092_266, 0));
+        // 250 per second.
+        assert_eq!(beam.step, raw_point(546_133, 0));
         assert_eq!(beam.splash_radius, Fx::ZERO);
     }
 

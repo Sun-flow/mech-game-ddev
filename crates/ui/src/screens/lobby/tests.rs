@@ -1339,12 +1339,12 @@ fn section_10_3_the_fold_holds_the_rest_and_lists_what_differs() {
 
     let mut changed = settings(WALLS_OFF, false);
     changed.packs_per_round = 4;
-    changed.longest_battle_s = 180;
+    changed.longest_battle_s = 360;
     let shown = view_with_settings(&view, changed);
     let harness = self::harness(&shown);
     assert!(has_text(
         &harness,
-        "More settings (Packs per round 4, Longest battle 3 min)"
+        "More settings (Packs per round 4, Longest battle 6 min)"
     ));
 }
 

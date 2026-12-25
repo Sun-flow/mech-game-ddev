@@ -296,7 +296,7 @@ mod tests {
         assert_eq!(frame.events, [attacked(FOE + 2), attacked(FOE + 1)]);
         assert_eq!(state.rng.next_u64(), SEED_1[2]);
         // One launch spends one cooldown.
-        assert_eq!(of(&state, SEEDER).cooldown, whole(120));
+        assert_eq!(of(&state, SEEDER).cooldown, whole(240));
     }
 
     #[test]
@@ -354,8 +354,8 @@ mod tests {
         assert_eq!(of(&state, SEEDER).damage_dealt, 0);
         assert_eq!(frame.events.len(), 1);
         assert!(frame.deaths.is_empty());
-        // Sub-step 1: 0.25 attacks per second is one launch every 120 ticks.
-        assert_eq!(of(&state, SEEDER).cooldown, whole(120));
+        // Sub-step 1: 0.125 attacks per second is one launch every 240 ticks.
+        assert_eq!(of(&state, SEEDER).cooldown, whole(240));
     }
 
     #[test]
@@ -458,8 +458,8 @@ mod tests {
                 attacker: UnitId(SEEDER),
                 pos: point(560, 500),
                 radius: whole(40),
-                // 60 at 250 / 30 a tick: 7.2 ticks, rounded up.
-                delay: 8,
+                // 60 at 125 / 30 a tick: 14.4 ticks, rounded up.
+                delay: 15,
                 ticks_left: 60,
                 burns: false,
                 freezes: false,
@@ -482,12 +482,12 @@ mod tests {
         // On top of the Seeder, and a speed of 0, which no kind has.
         assert_eq!(flight_ticks(from, from, whole(10)), 1);
         assert_eq!(flight_ticks(from, point(30, 40), Fx::ZERO), 1);
-        // The Seeder's 250 a second is raw 546,133 a tick, a little under
-        // 8 1/3: 200 away takes a 25th tick, and 220, its range, 27.
-        let speed = Fx::from_raw(546_133);
-        assert_eq!(flight_ticks(from, point(200, 0), speed), 25);
-        assert_eq!(flight_ticks(from, point(220, 0), speed), 27);
-        assert_eq!(flight_ticks(from, point(5, 0), speed), 1);
+        // The Seeder's 125 a second is raw 273,066 a tick, a little under
+        // 4 1/6: 200 away takes a 49th tick, and 220, its range, 53.
+        let speed = Fx::from_raw(273_066);
+        assert_eq!(flight_ticks(from, point(200, 0), speed), 49);
+        assert_eq!(flight_ticks(from, point(220, 0), speed), 53);
+        assert_eq!(flight_ticks(from, point(4, 0), speed), 1);
     }
 
     #[test]

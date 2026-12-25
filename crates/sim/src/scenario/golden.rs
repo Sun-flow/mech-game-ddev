@@ -474,12 +474,12 @@ fn variants_1() -> Scenario {
 fn beacon_1() -> Scenario {
     let mut state = new_match(LayoutId::Duel, WallLayoutId(1));
     let packs = [
-        (Striker, 880, 1_400),
-        (Ranger, 880, 1_500),
+        (Striker, 860, 1_390),
+        (Ranger, 860, 1_490),
         (Chaff, 720, 1_790),
-        (Shield, 840, 1_990),
+        (Shield, 820, 2_030),
     ];
-    let path = [(880, 1_440), (1_175, 1_540), (1_175, 2_060)];
+    let path = [(860, 1_430), (1_195, 1_530), (1_195, 2_100)];
     for (slot, turned) in [(Slot(0), false), (Slot(1), true)] {
         let at = |(x, y): (i32, i32)| {
             if turned {
@@ -518,12 +518,12 @@ fn summoners_1() -> Scenario {
     ];
     for slot in [Slot(0), Slot(1)] {
         let x = |x: i32| if slot == Slot(0) { x } else { 2_000 - x };
-        place_column(&mut state, slot, &front, (x(900), MIDDLE_Y), 130, false);
+        place_column(&mut state, slot, &front, (x(800), MIDDLE_Y), 130, false);
         place_column(
             &mut state,
             slot,
             &[Summoner; 3],
-            (x(820), MIDDLE_Y),
+            (x(720), MIDDLE_Y),
             150,
             false,
         );

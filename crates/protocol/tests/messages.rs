@@ -111,7 +111,7 @@ fn one_of_each() -> Vec<Message> {
             round: 2,
             attempt: 0,
             board: 4,
-            tick: 2_700,
+            tick: 5_400,
             last: true,
             digest: StateDigest([0x33; 16]),
         }),
@@ -334,12 +334,12 @@ fn digest_bytes() {
         round: 1,
         attempt: 0,
         board: 3,
-        tick: 2_700,
+        tick: 5_400,
         last: true,
         digest: StateDigest([0xCD; 16]),
     }));
-    // board 3 after attempt (section 16.5); tick 2,700 = 0xA8C: 8C 15.
-    let mut payload = vec![1, 1, 0, 3, 0x8C, 0x15, 1];
+    // board 3 after attempt (section 16.5); tick 5,400 = 0x1518: 98 2A.
+    let mut payload = vec![1, 1, 0, 3, 0x98, 0x2A, 1];
     payload.extend_from_slice(&[0xCD; 16]);
     assert_eq!(bytes, raw_message(11, &payload));
 }
@@ -1361,8 +1361,8 @@ fn section_4_4_settings_outside_their_lists_are_out_of_range() {
         &|s| s.gold_per_round = 250,
         &|s| s.packs_per_round = 1,
         &|s| s.packs_per_round = 6,
-        &|s| s.longest_battle_s = 60,
-        &|s| s.longest_battle_s = 240,
+        &|s| s.longest_battle_s = 120,
+        &|s| s.longest_battle_s = 480,
         &|s| s.gold_per_round = 0,
     ];
     for change in outside {
@@ -1384,7 +1384,7 @@ fn section_4_4_settings_outside_their_lists_are_out_of_range() {
                 bans_per_player: 3,
                 gold_per_round: 300,
                 packs_per_round: 5,
-                longest_battle_s: 180,
+                longest_battle_s: 360,
                 ..*s
             }
         },
@@ -1451,12 +1451,12 @@ fn section_4_4_the_starting_settings_are_section_12_4s_numbers() {
     assert_eq!(MatchSettings::against_ai_start().build_timer_ms(), None);
     assert_eq!(
         MatchSettings {
-            longest_battle_s: 180,
+            longest_battle_s: 360,
             ..start
         }
         .rules()
         .longest_battle_ticks,
-        5_400
+        10_800
     );
     // R17.13: Starting gold starts at 100 online and against the AI, and
     // the match reads the host's value.

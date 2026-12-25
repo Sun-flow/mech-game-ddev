@@ -339,15 +339,15 @@ fn third_1() -> Scenario {
     for (slot, levelled) in [Slot(0), Slot(1)].into_iter().zip(THIRD_1_LEVELLED) {
         for (from_middle, kinds) in THIRD_1_COLUMNS {
             let x = if slot.0 == 0 {
-                720 - from_middle
+                1_000 - from_middle
             } else {
-                720 + from_middle
+                1_000 + from_middle
             };
             let count = i32::try_from(kinds.len()).unwrap_or(0);
             for (&kind, index) in kinds.iter().zip(0i32..) {
                 let centre = Vec2 {
                     x: Fx::from_int(x),
-                    y: Fx::from_int(1_260 + 130 * index - 65 * (count - 1)),
+                    y: Fx::from_int(1_750 + 130 * index - 65 * (count - 1)),
                 };
                 place_pack(&mut state, slot, kind, centre, true);
             }

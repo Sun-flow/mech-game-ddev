@@ -53,12 +53,13 @@ fn assert_starts_as_a_battle(name: &str, state: &BattleState) {
 ///
 /// The pattern of `ffa-5000` (section 9.3) is rows 16 apart, the first 48
 /// from the zone's edge, of units 16 apart, the first 18 from the row's
-/// end; a row holds as many as leave at least 18 at its far end too: 25 in a zone
-/// 420 wide, and so 100 in one 1,620 long (18 + 16 x 99 = 1,602). Slot 0's
-/// zone is x 630 to 2,250 and y 2,250 to 2,880, its inner edge y = 2,250:
-/// unit p stands at x = 630 + 18 + 16 x (p % 100), y = 2,250 + 48 + 16 x
-/// (p / 100). Every other seat is the one before it turned a quarter turn
-/// about (1,440, 1,440) (section 16.1), its units with it.
+/// end; a row of `ffa-5000` holds as many as leave at least 18 at its far
+/// end too, 25 in a zone 420 wide. A row of `ffa4-3000` holds 100 (18 + 16 x
+/// 99 = 1,602 of the zone's 2,250). Slot 0's zone is x 875 to 3,125 and y
+/// 3,125 to 4,000, its inner edge y = 3,125: unit p stands at x = 875 + 18 +
+/// 16 x (p % 100), y = 3,125 + 48 + 16 x (p / 100). Every other seat is the
+/// one before it turned a quarter turn about (2,000, 2,000) (section 16.1),
+/// its units with it.
 #[test]
 fn section_16_9_ffa4_3000() {
     let scenario = scenario::build(FFA4_3000).expect("ffa4-3000 is built by name");
@@ -70,8 +71,8 @@ fn section_16_9_ffa4_3000() {
     // The `ffa-4` layout without walls; no techs and round seed 1, as in
     // `ffa-5000`.
     let ffa_4 = layout(LayoutId::Ffa4);
-    assert_eq!(state.arena_width, Fx::from_int(2_880));
-    assert_eq!(state.arena_height, Fx::from_int(2_880));
+    assert_eq!(state.arena_width, Fx::from_int(4_000));
+    assert_eq!(state.arena_height, Fx::from_int(4_000));
     assert!(state.walls.is_empty());
     assert_eq!(state.rng, Rng::from_seed(1));
     assert_eq!(state.players.len(), 4);
@@ -94,10 +95,10 @@ fn section_16_9_ffa4_3000() {
             let along = 18 + 16 * (p % 100) as i32;
             let inward = 48 + 16 * (p / 100) as i32;
             let expected = match slot.0 {
-                0 => point(630 + along, 2_250 + inward),
-                1 => point(630 - inward, 630 + along),
-                2 => point(2_250 - along, 630 - inward),
-                _ => point(2_250 + inward, 2_250 - along),
+                0 => point(875 + along, 3_125 + inward),
+                1 => point(875 - inward, 875 + along),
+                2 => point(3_125 - along, 875 - inward),
+                _ => point(3_125 + inward, 3_125 - along),
             };
             assert_eq!(unit.pos, expected, "slot {slot:?} unit {p}");
             assert_eq!(unit.kind, kind_of_unit(&FFA4_3000_ARMY, p), "unit {p}");
@@ -116,22 +117,22 @@ fn section_16_9_ffa4_3000() {
         }
     }
     // By hand: slot 0's first unit, and its last, p = 749: place 49 of row
-    // 7, at (630 + 18 + 784, 2,250 + 48 + 112).
+    // 7, at (875 + 18 + 784, 3,125 + 48 + 112).
     let first = state.unit(UnitId(1)).expect("unit 1");
     assert_eq!(
         (first.kind, first.pos),
-        (UnitKind::Chaff, point(648, 2_298))
+        (UnitKind::Chaff, point(893, 3_173))
     );
     let last = state.unit(UnitId(750)).expect("unit 750");
     assert_eq!(
         (last.kind, last.pos),
-        (UnitKind::Sniper, point(1_432, 2_410))
+        (UnitKind::Sniper, point(1_677, 3_285))
     );
     // Slot 2 faces slot 0: its first unit is slot 0's turned a half turn.
     let facing = state
         .unit(UnitId(0x0200_0000 | 1))
         .expect("unit 1 of slot 2");
-    assert_eq!(facing.pos, point(2_880 - 648, 2_880 - 2_298));
+    assert_eq!(facing.pos, point(4_000 - 893, 4_000 - 3_173));
 }
 
 /// Section 16.9, `rr8-4000`: "four boards of the duel layout with wall
@@ -191,7 +192,7 @@ fn section_16_9_rr8_4000() {
                 let x = if board_seat == 0 {
                     36 + 24 * column
                 } else {
-                    1_404 - 24 * column
+                    1_964 - 24 * column
                 };
                 assert_eq!(unit.pos, point(x, 84 + 24 * row), "{name} unit {p}");
                 let kind = if p < 400 {
@@ -288,10 +289,10 @@ fn section_16_9_ffa4_1_is_a_free_for_all_with_a_plan_per_seat() {
 
     let Scenario { name, ticks, state } = scenario::build("ffa4-1").expect("ffa4-1");
     assert_eq!(name, "ffa4-1");
-    assert_eq!(ticks, 2_700, "it runs until its battle ends");
+    assert_eq!(ticks, 5_400, "it runs until its battle ends");
     assert_starts_as_a_battle(name, &state);
-    assert_eq!(state.arena_width, Fx::from_int(2880));
-    assert_eq!(state.arena_height, Fx::from_int(2880));
+    assert_eq!(state.arena_width, Fx::from_int(4_000));
+    assert_eq!(state.arena_height, Fx::from_int(4_000));
     assert!(state.walls.is_empty());
     let teams: Vec<TeamId> = state.players.iter().map(|player| player.team).collect();
     assert_eq!(teams, [TeamId(0), TeamId(1), TeamId(2), TeamId(3)]);
