@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use protocol::MatchId;
+use protocol::message::MatchSettings;
 use session::{Command, RandomSource, RememberedSettings};
 
 /// The tutorial's match ID: the 16 bytes of the text `mgd-tutorial-001`.
@@ -65,6 +66,16 @@ impl Arm {
     }
 }
 
+/// Section 10.17: the settings of the tutorial's match: those a lobby
+/// against the AI starts with, but with reinforcement cards off, which no
+/// step explains.
+pub fn match_settings() -> MatchSettings {
+    MatchSettings {
+        cards: false,
+        ..MatchSettings::against_ai_start()
+    }
+}
+
 /// The commands that take a session from the main menu to the lobby the
 /// tutorial's match starts from, with the local player ready: against the
 /// AI at Easy, on the duel layout, with the settings a lobby against the
@@ -72,10 +83,13 @@ impl Arm {
 /// limit), whatever the settings file remembers. `StartMatch` follows,
 /// with the [`Arm`] armed.
 pub fn lobby_commands(name: &str) -> [Command; 3] {
-    let plain = RememberedSettings {
+    let mut plain = RememberedSettings {
         ai_level: protocol::message::AiLevel::Easy,
         ..RememberedSettings::default()
     };
+    if let Some(duel) = RememberedSettings::index(sim::LayoutId::Duel) {
+        plain.against_ai[duel] = Some(match_settings());
+    }
     [
         Command::Remember(Box::new(plain)),
         Command::PlayAgainstAi {

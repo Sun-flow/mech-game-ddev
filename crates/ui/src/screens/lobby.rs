@@ -10,7 +10,9 @@ pub mod remembered;
 mod tests;
 
 use egui::accesskit::Role;
-use egui::{Align2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
+use egui::{
+    Align2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextStyle, Ui, WidgetInfo,
+};
 use protocol::message::{
     AiLevel, BANS_PER_PLAYER_CHOICES, BUILD_TIMER_NO_LIMIT, BUILD_TIMERS_S, GOLD_PER_ROUND_CHOICES,
     LONGEST_BATTLE_CHOICES_S, MAX_STARTING_LP, MatchSettings, PACKS_PER_ROUND_CHOICES,
@@ -37,7 +39,7 @@ use crate::base::pieces::{
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, CORNER_RADIUS_POINTS, ITEM_SPACING_POINTS, OUTLINE_POINTS,
-    PANEL_MARGIN_POINTS, SMALL_POINTS, colour,
+    PANEL_MARGIN_POINTS, SMALL_POINTS, colour, font,
 };
 use crate::frame::AppRequest;
 
@@ -429,6 +431,11 @@ const AI_LEVELS: [AiLevel; 3] = [AiLevel::Easy, AiLevel::Medium, AiLevel::Hard];
 /// The width of the control of an AI seat's level, in points.
 const AI_LEVEL_POINTS: f32 = 150.0;
 
+/// The least width at which the control stands on the seat's own line, in
+/// points: its two arrows and the longest level name. With less room after
+/// the name it goes on a line of its own under the seat (section 10.3).
+const AI_LEVEL_LEAST_POINTS: f32 = 120.0;
+
 /// The name of a level as the lobby shows it; `None` for the random
 /// builder, which no lobby offers (R19.1) and no seat of a lobby holds.
 fn level_text(level: AiLevel) -> Option<&'static TextEntry> {
@@ -451,6 +458,7 @@ fn ai_level(
     lobby: &LobbyView<'_>,
     seat: &protocol::message::Seat,
     pushed: &mut Vec<Pushed>,
+    width: f32,
 ) {
     let Some(shown) = level_text(seat.level) else {
         return;
@@ -461,7 +469,6 @@ fn ai_level(
     }
     let slot = Slot(seat.slot);
     let label = fill(&AI_LEVEL, &[(NAME, &display_name(&seat.name, slot))]);
-    let width = AI_LEVEL_POINTS.min(ui.available_width() * 0.5);
     let (response, step) = stepper(ui, &label, None, text(shown), true, width);
     response.on_hover_text(label);
     if let Some(step) = step {
@@ -471,6 +478,24 @@ fn ai_level(
             pushed.push(Pushed::Request(AppRequest::RememberAiLevel(level)));
         }
     }
+}
+
+/// The width the right end of a seat's line takes, in points: the host's
+/// Remove on an AI seat, and READY with its tick or "...", each with the
+/// space before it. The level control of an AI seat must end before it.
+fn seat_end_width(ui: &Ui, lobby: &LobbyView<'_>, seat: &protocol::message::Seat) -> f32 {
+    let gap = ui.spacing().item_spacing.x;
+    let mut width = 0.0;
+    if seat.kind == SeatKind::Ai && hosts_online(lobby) {
+        width += button_width(ui, text(&REMOVE_AI)) + ITEM_SPACING_POINTS + 2.0 * gap;
+    }
+    let body = font(&TextStyle::Body);
+    width += if seat.ready {
+        text_width(ui, text(&READY_MARK), body) + 16.0 + 2.0 * gap
+    } else {
+        text_width(ui, text(&NOT_READY_MARK), body) + gap
+    };
+    width
 }
 
 /// One seat of the seat list: its number, the team swatch, the name, "host"
@@ -489,6 +514,9 @@ fn seat_row(
 ) -> Option<Command> {
     let slot = Slot(seat.slot);
     let mut asked = None;
+    // The owner's level control, when the seat's own line has no room for
+    // it between the name and the line's right end.
+    let mut level_below = false;
     egui::Frame::new()
         .fill(colour(COLOURS.panel))
         .corner_radius(CORNER_RADIUS_POINTS)
@@ -530,7 +558,14 @@ fn seat_row(
                         team_swatch(ui, looks, seat.colour, weight);
                         ui.label(display_name(&seat.name, slot));
                         ui.label(small_muted(text(&AI_MARK)));
-                        ai_level(ui, lobby, seat, pushed);
+                        let room = ui.available_width()
+                            - seat_end_width(ui, lobby, seat)
+                            - ui.spacing().item_spacing.x;
+                        if !owns(lobby) || room >= AI_LEVEL_LEAST_POINTS {
+                            ai_level(ui, lobby, seat, pushed, room.min(AI_LEVEL_POINTS));
+                        } else {
+                            level_below = true;
+                        }
                     }
                     SeatKind::Person => {
                         team_swatch(ui, looks, seat.colour, weight);
@@ -565,6 +600,12 @@ fn seat_row(
                     }
                 });
             });
+            if level_below {
+                ui.horizontal(|ui| {
+                    let width = AI_LEVEL_POINTS.min(ui.available_width());
+                    ai_level(ui, lobby, seat, pushed, width);
+                });
+            }
         });
     asked
 }

@@ -87,54 +87,59 @@ pub(super) fn show(
     let mut chosen = None;
     let mut hovered = None;
     let mut focused = None;
-    ScrollArea::vertical()
+    let mut list = ScrollArea::vertical()
         .id_salt("build_shop_items")
-        .auto_shrink([false, false])
-        .show(&mut inner_ui, |ui| {
-            let mut tier_shown = 0;
-            for (index, &kind) in kinds.iter().enumerate() {
-                let row = pack(kind);
-                if row.tier != tier_shown {
-                    tier_shown = row.tier;
-                    tier_heading(ui, row.tier);
-                }
-                // Locked in, every item is faded as one that cannot be
-                // bought is, and keeps its place, its stop and its click,
-                // which says "Locked in" (section 10.5, "Locked in"; A192).
-                let buyable = build.planning() && build.can_buy(kind).is_ok();
-                let response =
-                    state
-                        .shop
-                        .item(ui, index, kinds.len(), GroupAxis::Vertical, |ui, sense| {
-                            item(
-                                ui,
-                                sense,
-                                (kind, build.pack_price(kind)),
-                                buyable,
-                                fill_colour,
-                                looks,
-                            )
-                        });
-                // Focus stays on the item, which the group gives a clicked
-                // one (section 10.5, "Buying").
-                if response.clicked() {
-                    chosen = Some(kind);
-                }
-                if kind == UnitKind::Chaff {
-                    // Section 10.17: the tutorial's third step points here.
-                    crate::base::pieces::coach::mark(
-                        ui,
-                        crate::base::pieces::coach::Target::Chaff,
-                        response.rect,
-                    );
-                }
-                if let Some(pointer) = response.hover_pos() {
-                    hovered = Some((kind, pointer));
-                } else if response.has_focus() {
-                    focused = Some((kind, response.rect));
-                }
+        .auto_shrink([false, false]);
+    if std::mem::take(&mut state.shop_to_top) {
+        // A new match: the list starts at its top, wherever the last
+        // match left it (section 10.5, "The shop").
+        list = list.vertical_scroll_offset(0.0);
+    }
+    list.show(&mut inner_ui, |ui| {
+        let mut tier_shown = 0;
+        for (index, &kind) in kinds.iter().enumerate() {
+            let row = pack(kind);
+            if row.tier != tier_shown {
+                tier_shown = row.tier;
+                tier_heading(ui, row.tier);
             }
-        });
+            // Locked in, every item is faded as one that cannot be
+            // bought is, and keeps its place, its stop and its click,
+            // which says "Locked in" (section 10.5, "Locked in"; A192).
+            let buyable = build.planning() && build.can_buy(kind).is_ok();
+            let response =
+                state
+                    .shop
+                    .item(ui, index, kinds.len(), GroupAxis::Vertical, |ui, sense| {
+                        item(
+                            ui,
+                            sense,
+                            (kind, build.pack_price(kind)),
+                            buyable,
+                            fill_colour,
+                            looks,
+                        )
+                    });
+            // Focus stays on the item, which the group gives a clicked
+            // one (section 10.5, "Buying").
+            if response.clicked() {
+                chosen = Some(kind);
+            }
+            if kind == UnitKind::Chaff {
+                // Section 10.17: the tutorial's third step points here.
+                crate::base::pieces::coach::mark(
+                    ui,
+                    crate::base::pieces::coach::Target::Chaff,
+                    response.rect,
+                );
+            }
+            if let Some(pointer) = response.hover_pos() {
+                hovered = Some((kind, pointer));
+            } else if response.has_focus() {
+                focused = Some((kind, response.rect));
+            }
+        }
+    });
     // Section 10.5, "The shop's stat block" (Q232): beside the pointer on
     // an item, or else beside the focused item, while planning and after
     // Lock in alike (A192).
