@@ -1122,7 +1122,7 @@ Geometry follows section 6.2 exactly.
 
 ### 8.2 Finding the way: one distance field per team
 
-- **R8.2 Distance field.** The arena is divided into square cells of side 10: `cols = arena width / 10`, `rows = arena height / 10` (144 x 252 in the duel layout).
+- **R8.2 Distance field.** The arena is divided into square cells of side 10: `cols = arena width / 10`, `rows = arena height / 10` (200 x 350 in the duel layout).
   The cell of a point (x, y) is column `min(cols - 1, floor(x / 10))`, row `min(rows - 1, floor(y / 10))`; a coordinate below 0 counts as 0.
   Row 0 is at y = 0, the top (section 12.5: y grows downward), so "top" and "north" both mean the smaller y.
   A neighbour that would lie outside the grid does not exist: it is skipped in the search and when following the field.
@@ -7288,7 +7288,7 @@ The AI and the benchmark scenario below are package 79's.
 - **Section 12.3** has 52 techs; a `tech` field allows 1 to 52; the tech levels of a kind are 52 `u8` for each of the 16 kinds that can be bought.
 - **The battle state (section 6.5):** the fields `summon_ticks`, `summoned`, `essence` and `acid_ticks` at the end of a unit's, `copied` after them, `acid` at the end of a ground's, `spawns` in the header, and each player's effective stats for 17 kinds.
 - **The largest round plan** names 219 purchases with the Summoner's fourteen: 28 bytes more than with the techs of section 21.6: 3 x 16 + 219 x 2 + 4 + 149 = 639 bytes with the cards' fields, so budget 9 as section 20.11 words it, "under 700 bytes at 3 packs a round", holds.
-- **Entity counts (section 9.2).** A Summoner adds at most 52 Thralls in a battle of 90 seconds and 104 in the longest a host can set, 5,400 ticks (section 4.4; A239), and Necromancy adds copies; `duel-2000` and `ffa-5000` are not changed, and package 79 adds `summoners-200`, 100 Summoners a side with every tech, and measures budgets 1 to 4 on it (section 9.3).
+- **Entity counts (section 9.2).** A Summoner adds at most 104 Thralls in a battle of 180 seconds and 208 in the longest a host can set, 10,800 ticks (section 4.4; A239, A253), and Necromancy adds copies; `duel-2000` and `ffa-5000` are not changed, and package 79 adds `summoners-200`, 100 Summoners a side with every tech, and measures budgets 1 to 4 on it (section 9.3).
 - **The Draft/ban screen (section 10.4)** shows 16 cards; package 78 makes a mockup of it first, and treemom reviews it.
 - **Looks (section 12.9).** The Summoner is a hollow square with a filled dot at its centre, radius 15; the Thrall a teardrop pointing the way it faces, radius 6, never smaller than 3 pixels.
   An acid ground is drawn as a ground with a zigzag edge; a unit on acid shows a small zigzag under its health bar; the unit card says "On acid", and a spawn's with Soul Link "Soul Link +N%".
