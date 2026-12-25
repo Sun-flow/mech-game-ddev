@@ -250,54 +250,202 @@ fn blocked_cells(walls: &[Wall], size: FieldSize) -> Vec<bool> {
     blocked
 }
 
-/// The cells waiting to be searched, cheapest first: a bucket queue. A step
-/// costs at most 14, so every waiting cell's `dist` is within 14 of the one
-/// being searched, and 15 buckets used in a ring keep them apart.
-struct BucketQueue {
-    buckets: [Vec<usize>; BucketQueue::BUCKETS],
-    /// The `dist` whose bucket is being emptied.
-    current: u16,
-    /// How many entries wait in all buckets together.
-    waiting: usize,
+/// A cell's `dist` and `label` as one number that orders them as R8.2 does:
+/// a smaller `dist` first, and on equal `dist` the lower label. A cell no
+/// path reaches is (65,535, 0), the lowest key of that `dist`, so no path
+/// of that cost or more is ever below it.
+fn key_of(cell: FieldCell) -> u64 {
+    (u64::from(cell.dist) << 32) | u64::from(cell.label.0)
 }
 
-impl BucketQueue {
-    const BUCKETS: usize = DIAGONAL_COST as usize + 1;
+/// The key of a cell reached from a neighbour with key `from` by a step
+/// that costs `cost`: the neighbour's label, and its `dist` plus the cost.
+fn key_after(from: u64, cost: u16) -> u64 {
+    from + (u64::from(cost) << 32)
+}
 
-    fn new() -> BucketQueue {
-        BucketQueue {
-            buckets: std::array::from_fn(|_| Vec::new()),
-            current: 0,
-            waiting: 0,
-        }
+/// The cell of a key that is below (65,535, 0): its `dist` fits a `u16`.
+fn cell_of_key(key: u64) -> FieldCell {
+    FieldCell {
+        dist: (key >> 32) as u16,
+        label: UnitId(key as u32),
     }
+}
 
-    /// Adds the cell at `index`, whose `dist` is now `dist`. `dist` is never
-    /// below the `dist` last popped, and at most 14 above it.
-    fn push(&mut self, dist: u16, index: usize) {
-        self.buckets[usize::from(dist) % BucketQueue::BUCKETS].push(index);
-        self.waiting += 1;
-    }
+/// The four steps that lead into a cell from the cells a pass has already
+/// settled: from the west and the three cells of the row above when the
+/// pass runs down the grid, from the east and the three cells of the row
+/// below when it runs up.
+fn steps_into(down: bool) -> [Step; 4] {
+    let row = if down { -1 } else { 1 };
+    let col = if down { -1 } else { 1 };
+    [
+        Step { col, row: 0 },
+        Step { col: -1, row },
+        Step { col: 0, row },
+        Step { col: 1, row },
+    ]
+}
 
-    /// Takes out an entry with the smallest `dist`: that `dist` and the
-    /// cell's index.
-    fn pop(&mut self) -> Option<(u16, usize)> {
-        while self.waiting > 0 {
-            let bucket = &mut self.buckets[usize::from(self.current) % BucketQueue::BUCKETS];
-            if let Some(index) = bucket.pop() {
-                self.waiting -= 1;
-                return Some((self.current, index));
+/// What the passes of [`fill_field`] read about the grid.
+struct Grid<'a> {
+    size: FieldSize,
+    /// For every cell, whether it is blocked (R8.2).
+    blocked: &'a [bool],
+    /// For every cell, whether it or one of its 8 neighbours is blocked, so
+    /// that a step to or from it must be checked against the rule.
+    near_wall: &'a [bool],
+}
+
+/// For every cell of the grid, in list order, whether it or one of its 8
+/// neighbours is blocked: each wall marks its blocked cells and the ring of
+/// cells around them.
+fn cells_near_walls(walls: &[Wall], size: FieldSize) -> Vec<bool> {
+    let mut near = vec![false; cell_count(size)];
+    let in_grid = |(first, last): (i64, i64), count: u32| {
+        let first = u32::try_from((first - 1).max(0)).unwrap_or(u32::MAX);
+        let end = u32::try_from((last + 2).clamp(0, i64::from(count))).unwrap_or(0);
+        first..end
+    };
+    for wall in walls {
+        let cols = in_grid(
+            blocked_cells_along(wall.centre.x, wall.half_width),
+            size.cols,
+        );
+        let rows = in_grid(
+            blocked_cells_along(wall.centre.y, wall.half_height),
+            size.rows,
+        );
+        for row in rows {
+            for col in cols.clone() {
+                near[list_index(size, CellIndex { col, row })] = true;
             }
-            self.current += 1;
         }
-        None
+    }
+    near
+}
+
+/// One row of a pass: every cell of `row` that is not blocked and not a
+/// source takes the lowest key that one of the four steps of the pass
+/// gives it, if that is below its own. Returns whether a cell changed.
+///
+/// The cells are taken in the order that settles a cell before the one it
+/// leads into: west to east when the pass runs down, east to west when it
+/// runs up.
+fn pass_row(cells: &mut [FieldCell], grid: &Grid, row: u32, down: bool) -> bool {
+    let cols = grid.size.cols as usize;
+    let rows = grid.size.rows;
+    let steps = steps_into(down);
+    // A cell of the first or last column, or of the row the pass starts at,
+    // lacks some of the four neighbours, as a cell near a wall may: those
+    // take each step through the rule.
+    let row_has_all = if down { row > 0 } else { row + 1 < rows };
+    let row_start = row as usize * cols;
+    let is_blocked_cell = |c: CellIndex| grid.blocked[list_index(grid.size, c)];
+    let mut changed = false;
+    for place in 0..cols {
+        let col = if down { place } else { cols - 1 - place };
+        let index = row_start + col;
+        if grid.blocked[index] {
+            continue;
+        }
+        let own = cells[index];
+        if own.dist == 0 {
+            // A source: every step costs more than nothing.
+            continue;
+        }
+        let own_key = key_of(own);
+        let mut best = own_key;
+        if row_has_all && col > 0 && col + 1 < cols && !grid.near_wall[index] {
+            // All four neighbours exist and no step is forbidden. The
+            // neighbours of the other row lie `cols` cells before or after
+            // this one in the list.
+            let beside = if down { index - 1 } else { index + 1 };
+            let across = if down { index - cols } else { index + cols };
+            let candidates = [
+                key_after(key_of(cells[beside]), STRAIGHT_COST),
+                key_after(key_of(cells[across - 1]), DIAGONAL_COST),
+                key_after(key_of(cells[across]), STRAIGHT_COST),
+                key_after(key_of(cells[across + 1]), DIAGONAL_COST),
+            ];
+            for candidate in candidates {
+                best = best.min(candidate);
+            }
+        } else {
+            let cell = CellIndex {
+                col: col as u32,
+                row,
+            };
+            for step in steps {
+                // The rule reads the same in both directions, so the step
+                // from this cell to its neighbour is allowed exactly when
+                // the step from the neighbour into this cell is.
+                let Some(from) = step_target(grid.size, cell, step, is_blocked_cell) else {
+                    continue;
+                };
+                let from_key = key_of(cells[list_index(grid.size, from)]);
+                best = best.min(key_after(from_key, step.cost()));
+            }
+        }
+        if best < own_key {
+            cells[index] = cell_of_key(best);
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// One pass over the rows that may still change: down the grid from
+/// `first` when `down`, up the grid from `first` otherwise. It goes on to
+/// `at_least` and then for as long as the row before changed. Returns the
+/// lowest and the highest row in which a cell changed, or `None`.
+fn pass(
+    cells: &mut [FieldCell],
+    grid: &Grid,
+    down: bool,
+    first: u32,
+    at_least: u32,
+) -> Option<(u32, u32)> {
+    let last_row = grid.size.rows - 1;
+    let mut changed_rows: Option<(u32, u32)> = None;
+    let mut row = first;
+    loop {
+        let changed = pass_row(cells, grid, row, down);
+        if changed {
+            changed_rows = Some(match changed_rows {
+                Some((low, high)) => (low.min(row), high.max(row)),
+                None => (row, row),
+            });
+        }
+        let reached = if down {
+            row >= at_least
+        } else {
+            row <= at_least
+        };
+        let at_the_end = if down { row == last_row } else { row == 0 };
+        if at_the_end || (reached && !changed) {
+            return changed_rows;
+        }
+        row = if down { row + 1 } else { row - 1 };
     }
 }
 
 /// R8.2: writes the field of `team` into `cells`, from the positions in
-/// `state`: a Dijkstra search with a bucket queue, outward from the sources.
-/// Its cost is one pass over the units to mark the sources and then depends
-/// only on the grid.
+/// `state`.
+///
+/// The values of R8.2 are the one set in which no cell can be lowered by a
+/// step from a neighbour: each cell's (`dist`, `label`) is the lowest that
+/// any allowed step from a neighbour gives, and a source has `dist` 0 and
+/// the lowest ID in its cell. Passes down and up the grid lower the cells
+/// until none can be lowered. A pass down settles every cell against its
+/// west neighbour and the row above, a pass up against its east neighbour
+/// and the row below; a pass only visits the rows where the pass before it
+/// changed a cell, the row after them, and on for as long as it changes
+/// cells itself, because every other cell still has the neighbours it was
+/// settled against. On open ground two passes reach the values and a third
+/// finds nothing to change; walls add a pass for each turn a shortest path
+/// makes round them. The cost is one pass over the units to mark the
+/// sources and then depends only on the grid.
 fn fill_field(state: &BattleState, team: TeamId, cells: &mut Vec<FieldCell>) {
     let size = field_size(state.arena_width, state.arena_height);
     let no_path = FieldCell {
@@ -310,15 +458,17 @@ fn fill_field(state: &BattleState, team: TeamId, cells: &mut Vec<FieldCell>) {
         return;
     }
     let blocked = blocked_cells(&state.walls, size);
-    let mut queue = BucketQueue::new();
 
     // The sources: the cells that hold a living enemy, each labelled with the
-    // lowest ID among those enemies.
+    // lowest ID among those enemies. `source_rows` is the lowest and the
+    // highest row that holds one.
+    let mut source_rows: Option<(u32, u32)> = None;
     for unit in &state.units {
         if !unit.alive || unit.team == team {
             continue;
         }
-        let index = list_index(size, cell_of(size, unit.pos));
+        let at = cell_of(size, unit.pos);
+        let index = list_index(size, at);
         // No living unit is in a blocked cell (R8.2); if one ever were, the
         // cell stays blocked, as the rule says of every blocked cell.
         if blocked[index] {
@@ -332,50 +482,54 @@ fn fill_field(state: &BattleState, team: TeamId, cells: &mut Vec<FieldCell>) {
                 dist: 0,
                 label: unit.id,
             };
-            queue.push(0, index);
         }
+        source_rows = Some(match source_rows {
+            Some((low, high)) => (low.min(at.row), high.max(at.row)),
+            None => (at.row, at.row),
+        });
     }
 
-    // Cells leave the queue in ascending `dist`. Every cheapest path into a
-    // cell comes from a cell with a smaller `dist`, which has left the queue
-    // before, so when a cell leaves the queue with its final `dist` its label
-    // is final too: the lowest among the sources that give that cost.
-    let cols = size.cols as usize;
-    let is_blocked_cell = |c: CellIndex| blocked[list_index(size, c)];
-    while let Some((dist, index)) = queue.pop() {
-        let FieldCell { dist: best, label } = cells[index];
-        if best != dist {
-            // A cheaper path was found after this entry was queued.
-            continue;
-        }
-        let cell = CellIndex {
-            col: (index % cols) as u32,
-            row: (index / cols) as u32,
+    // With no walls no cell is near one, and the list of blocked cells,
+    // all of them free, says so.
+    let near_wall = if state.walls.is_empty() {
+        Vec::new()
+    } else {
+        cells_near_walls(&state.walls, size)
+    };
+    let grid = Grid {
+        size,
+        blocked: &blocked,
+        near_wall: if state.walls.is_empty() {
+            &blocked
+        } else {
+            &near_wall
+        },
+    };
+    let Some((first_source_row, last_source_row)) = source_rows else {
+        // No living enemy: no cell is reached.
+        return;
+    };
+    let last_row = size.rows - 1;
+    // A pass down can lower the cells of the rows that changed (by their
+    // west neighbours) and of the row below them; a pass up those of the
+    // rows that changed and of the row above them. The first pass down
+    // follows the sources, and the first pass up the sources and what the
+    // pass down changed.
+    let below = |row: u32| (row + 1).min(last_row);
+    let first_pass = pass(cells, &grid, true, first_source_row, below(last_source_row));
+    let (low, high) = match first_pass {
+        Some((low, high)) => (low.min(first_source_row), high.max(last_source_row)),
+        None => (first_source_row, last_source_row),
+    };
+    let mut changed_rows = pass(cells, &grid, false, high, low.saturating_sub(1));
+    let mut down = true;
+    while let Some((low, high)) = changed_rows {
+        changed_rows = if down {
+            pass(cells, &grid, true, low, below(high))
+        } else {
+            pass(cells, &grid, false, high, low.saturating_sub(1))
         };
-        for step in NEIGHBOURS {
-            let Some(target) = step_target(size, cell, step, is_blocked_cell) else {
-                continue;
-            };
-            let Some(new_dist) = dist.checked_add(step.cost()) else {
-                continue;
-            };
-            if new_dist == UNREACHABLE {
-                // 65,535 means "no path"; no arena of section 12.5 comes
-                // near it.
-                continue;
-            }
-            let target_index = list_index(size, target);
-            let reached = &mut cells[target_index];
-            if new_dist < reached.dist {
-                *reached = FieldCell {
-                    dist: new_dist,
-                    label,
-                };
-                queue.push(new_dist, target_index);
-            } else if new_dist == reached.dist && label < reached.label {
-                reached.label = label;
-            }
-        }
+        down = !down;
     }
 }
 
@@ -1211,6 +1365,80 @@ mod tests {
             let state = duel_arena(walls, units.clone());
             assert_matches_reference(&state, 0);
             assert_matches_reference(&state, 1);
+        }
+    }
+
+    /// The next value of a fixed sequence, for the many small arenas of the
+    /// test below: the same in every run.
+    fn next_value(seed: &mut u64) -> i32 {
+        *seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        ((*seed >> 33) % 100_000) as i32
+    }
+
+    /// The passes of the field give the rule's values whatever the walls
+    /// and wherever the sources: 400 small arenas with up to four walls
+    /// anywhere (over each other, on an edge, closing a corner off) and up
+    /// to six units of each team, some dead.
+    #[test]
+    fn r8_2_the_field_holds_the_rules_values_on_any_walls_and_sources() {
+        let mut seed = 2_026;
+        for case in 0..400 {
+            let width = 60 + 10 * (next_value(&mut seed) % 15);
+            let height = 60 + 10 * (next_value(&mut seed) % 20);
+            let mut walls = Vec::new();
+            for _ in 0..next_value(&mut seed) % 5 {
+                let centre = point(
+                    next_value(&mut seed) % width,
+                    next_value(&mut seed) % height,
+                );
+                walls.push(wall(
+                    centre,
+                    5 + next_value(&mut seed) % 40,
+                    5 + next_value(&mut seed) % 40,
+                ));
+            }
+            let mut units = Vec::new();
+            for team in [0u8, 1] {
+                for _ in 0..1 + next_value(&mut seed) % 6 {
+                    let pos = point(
+                        next_value(&mut seed) % width,
+                        next_value(&mut seed) % height,
+                    );
+                    let id = units.len() as u32 + 1;
+                    let mut one = unit(id, team, pos);
+                    one.alive = next_value(&mut seed) % 7 != 0;
+                    units.push(one);
+                }
+            }
+            let mut state = battle(width, height, walls, &[0, 1], units);
+            build_fields(&mut state);
+            for team in [0, 1] {
+                let field = field_of(&state, TeamId(team)).expect("the team has a field");
+                assert_eq!(
+                    field.cells,
+                    reference_field(&state, team),
+                    "case {case}, team {team}: arena {width} x {height}, walls {:?}",
+                    state.walls
+                );
+            }
+        }
+    }
+
+    /// One source in a corner or on an edge of the duel arena, with walls:
+    /// the places a pass leaves last, on a grid of the real size.
+    #[test]
+    fn r8_2_the_field_holds_the_rules_values_from_a_source_in_a_corner() {
+        let cases: [(i32, i32, u8, (i32, i32)); 2] = [
+            (2_000, 3_500, 2, (1_995, 3_495)),
+            (2_000, 3_500, 4, (5, 1_750)),
+        ];
+        for (width, height, number, (x, y)) in cases {
+            let units = vec![unit(1, 1, point(x, y))];
+            let mut state = battle(width, height, layout_walls(number), &[0, 1], units);
+            build_fields(&mut state);
+            assert_matches_reference(&state, 0);
         }
     }
 
