@@ -161,6 +161,8 @@ mod tests {
             level,
             tech_levels,
             across: None,
+            owner: Slot(0),
+            lane: 0,
         }
     }
 

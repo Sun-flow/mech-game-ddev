@@ -966,20 +966,25 @@ fn r20_34_levels_and_techs_are_bought_at_the_ais_prices() {
         let plan = plan_at(state, 1, AiLevel::Hard);
         (plan.levels.len(), plan.techs.len())
     };
-    // A level of Sentinels costs 200, their techs 200 and 400.
-    assert_eq!(hard(&sentinels_that_can_level(399)), (1, 0));
-    // Field Academy: the level 100, so 300 buys it and a tech.
-    let mut state = sentinels_that_can_level(300);
+    // A level of Sentinels costs 200 and is the one option: with G = 200,
+    // and 400 once the level is bought, Barrier, their best tech, is worth
+    // 18 x 400 / 75 = 96, a rate of 48 at 200 gold.
+    assert_eq!(hard(&sentinels_that_can_level(199)), (0, 0));
+    assert_eq!(hard(&sentinels_that_can_level(5_000)), (1, 0));
+    // Field Academy: the level costs 100.
+    let mut state = sentinels_that_can_level(100);
     hold(&mut state, Card::FieldAcademy, None);
-    assert_eq!(hard(&state), (1, 1));
-    // Research Grant: techs at 125 and 325 after the level's 200.
-    for (gold, techs) in [(324, 0), (325, 1), (649, 1), (650, 2)] {
+    assert_eq!(hard(&state), (1, 0));
+    // Research Grant: a tech at 125 after the level's 200, where Barrier
+    // (76), Armour and Regeneration (74 x 100 / 125 = 59) are worth it;
+    // the second, at 325, is not.
+    for (gold, techs) in [(324, 0), (325, 1), (5_000, 1)] {
         let mut state = sentinels_that_can_level(gold);
         hold(&mut state, Card::ResearchGrant, None);
         assert_eq!(hard(&state), (1, techs), "{gold} gold");
     }
     // Field Research, unused: 100 less for the first tech alone.
-    for (gold, techs) in [(299, 0), (300, 1), (699, 1), (700, 2)] {
+    for (gold, techs) in [(299, 0), (300, 1), (5_000, 1)] {
         let mut state = sentinels_that_can_level(gold);
         hold(&mut state, Card::FieldResearch, None);
         assert_eq!(hard(&state), (1, techs), "{gold} gold");
@@ -1013,11 +1018,17 @@ fn r20_34_easys_levels_and_techs_read_the_same_prices() {
 #[test]
 fn r20_34_a_tech_of_the_card_counts_as_owned_and_a_level_of_it_as_gained() {
     // Prototype (100): the first kind of the order that has a tech, for
-    // which one is owned then: the next costs 400 and the third 600.
-    // Everything is banned but the AI's Sentinels, so it chooses for them.
-    for (gold, techs) in [(499, 0), (500, 1), (1_099, 1), (1_100, 2)] {
+    // which one is owned then: the next costs 400, not 200.
+    // Everything is banned but the AI's Sentinels, so it chooses for them;
+    // at level 8 their G is 1,600, with which two of Armour (298, rate
+    // 74), Barrier (384, rate 96) and Regeneration at least are worth 400.
+    for (gold, techs) in [(499, 0), (500, 1)] {
         let mut state = duel(3, gold);
-        give_packs(&mut state, &[placed(UnitKind::Sentinel, 1, 900, 1_260)]);
+        let sentinels = PlacedPack {
+            level: 8,
+            ..placed(UnitKind::Sentinel, 1, 900, 1_260)
+        };
+        give_packs(&mut state, &[sentinels]);
         ban_all_but(&mut state, &[UnitKind::Sentinel]);
         state.rules.packs_per_round = 0;
         offer_plain(&mut state, &[Card::Prototype]);
@@ -1060,15 +1071,20 @@ fn r20_34_rapid_deployment_lets_the_ai_buy_two_more_packs() {
 }
 
 #[test]
-fn r20_34_a_tech_that_cross_training_opened_is_bought_in_its_place() {
+fn r20_34_a_tech_that_cross_training_opened_is_worth_nothing_to_the_ai() {
     // Range (tech 1 of section 12.3) for Artillery, which cannot normally
-    // have it: it comes before Armour and Splash.
+    // have it: it is an option of the kind, but one with no number in
+    // section 12.19, so it is worth 0 and never bought. Artillery, G =
+    // 300: Blast Radius 132 (rate 66) and Splash 104 (rate 52).
     let mut state = duel(3, 200);
     give_packs(&mut state, &[placed(UnitKind::Artillery, 1, 1_205, 1_260)]);
     ban_all_but(&mut state, &[]);
-    let first_tech = |state: &MatchState| plan_at(state, 1, AiLevel::Hard).techs;
-    let armour = tech(UnitKind::Artillery, Tech::ArmourBoost);
-    assert_eq!(first_tech(&state), vec![armour]);
+    let worth_it = [
+        tech(UnitKind::Artillery, Tech::BlastRadius),
+        tech(UnitKind::Artillery, Tech::SplashBoost),
+    ];
+    let first_tech = |state: &MatchState, id: u8| plan_at(state, id, AiLevel::Hard).techs;
+    let without: Vec<_> = (1..=8).map(|id| first_tech(&state, id)).collect();
     state.player_mut(AI).unwrap().cards.push(HeldCard {
         card: Card::CrossTraining,
         kind: Some(UnitKind::Artillery),
@@ -1076,8 +1092,12 @@ fn r20_34_a_tech_that_cross_training_opened_is_bought_in_its_place() {
         round: 1,
         used: false,
     });
-    let range = tech(UnitKind::Artillery, Tech::RangeBoost);
-    assert_eq!(first_tech(&state), vec![range]);
+    for id in 1..=8 {
+        let techs = first_tech(&state, id);
+        assert_eq!(techs.len(), 1);
+        assert!(worth_it.contains(&techs[0]), "{techs:?}");
+        assert_eq!(techs, without[usize::from(id) - 1]);
+    }
 }
 
 #[test]
@@ -1132,27 +1152,31 @@ fn r20_34_a_round_hard_saves_in_keeps_its_card_and_its_drops() {
 }
 
 #[test]
-fn r20_34_a_dropped_kind_is_among_the_kinds_that_get_techs() {
-    // Nothing can be bought, and the AI has no pack but the Chaff dropped:
-    // 600 gold are Chaff's first two techs, 200 and 400 (R19.21).
+fn r20_34_a_dropped_pack_counts_for_its_kinds_gold() {
+    // Nothing can be bought. Two packs of Chaff from round 1, G = 200:
+    // Overwhelm is worth 27 x 200 / 75 = 72, a rate of 36. With the pack
+    // Swarm Drop gives, G = 300: 108, a rate of 54, and it is bought.
     let mut state = duel(3, 600);
+    give_packs(
+        &mut state,
+        &[
+            placed(UnitKind::Chaff, 1, 760, 300),
+            placed(UnitKind::Chaff, 19, 760, 500),
+        ],
+    );
     ban_all_but(&mut state, &[]);
+    assert!(plan_at(&state, 1, AiLevel::Hard).techs.is_empty());
     offer_plain(&mut state, &[Card::SwarmDrop]);
     let plan = plan_at(&state, 1, AiLevel::Hard);
-    assert_eq!(
-        plan.techs,
-        vec![
-            tech(UnitKind::Chaff, Tech::HardenedFrame),
-            tech(UnitKind::Chaff, Tech::Overdrive),
-        ]
-    );
+    assert_eq!(dropped(&plan), vec![(UnitKind::Chaff, 1)]);
+    assert_eq!(plan.techs, vec![tech(UnitKind::Chaff, Tech::Overwhelm)]);
 }
 
 #[test]
 fn r20_34_easy_does_not_count_a_drop_as_the_rounds_first_pack() {
-    // Swarm Drop, then the packs: before its first bought pack Easy draws
-    // no "one of four" (R19.19). So with gold for a pack it always buys
-    // one: 100 gold would be under the floor, 200 buys one or two Snipers.
+    // Swarm Drop, then the packs: the drop is no purchase, so with gold for
+    // a pack Easy always buys one: 100 gold would be under the floor, 200
+    // buys one or two Snipers.
     let mut state = duel(3, 200);
     ban_all_but(&mut state, &[UnitKind::Sniper]);
     offer_plain(&mut state, &[Card::SkirmishDrop]);

@@ -17,8 +17,8 @@ mod common;
 
 use ai::Opponent;
 use common::{
-    AI, OTHER, ban_all_but, draws, duel, give_other_packs, give_packs, give_techs, placed,
-    placed_by, plan_at, planned, planned_wide, tech,
+    AI, OTHER, ban_all_but, draws, duel, give_other_packs, give_packs, placed, placed_by, plan_at,
+    planned, planned_wide, tech,
 };
 use protocol::message::AiLevel;
 use sim::rules::{MatchState, OwnedTech, PlacedPack, RoundPlan};
@@ -96,12 +96,14 @@ fn r19_17_hard_fills_the_categories_below_their_share() {
     //   1,205; d1 % 31 = 19, the Shields at 199, x = 919; d2 % 31 = 11, the
     //   Sentinels at 121, x = 841. No two boxes meet, so each stands at the
     //   anchor.
-    // R19.21, with 4,200 left: the kinds by cost are Artillery 300, Shield
-    //   300, Sentinel 200. No pack is from an earlier round, so none
-    //   levels. Each kind gets its first two techs of section 12.3, at 200
-    //   and 400: 1,800 in all.
-    let d = draws(1, 1, AI, 3);
+    // R19.21, with 4,200 left: no pack is from an earlier round, so none
+    //   levels. Artillery, G = 300: Blast Radius 132, rate 66, and Splash
+    //   104, rate 52; the Shields' and the Sentinels' techs are below 50.
+    //   d3 % 2 = 1 picks Splash; Blast Radius for 400 would be a rate of
+    //   33, so 4,000 gold are kept.
+    let d = draws(1, 1, AI, 4);
     assert_eq!((d[0] % 31, d[1] % 31, d[2] % 31), (0, 19, 11));
+    assert_eq!(d[3] % 2, 1);
     let plan = hard(&duel(1, 5_000), 1);
     assert_eq!(
         plan.packs,
@@ -113,14 +115,7 @@ fn r19_17_hard_fills_the_categories_below_their_share() {
     );
     assert_eq!(
         plan.techs,
-        vec![
-            tech(UnitKind::Artillery, Tech::ArmourBoost),
-            tech(UnitKind::Artillery, Tech::SplashBoost),
-            tech(UnitKind::Shield, Tech::ArmourBoost),
-            tech(UnitKind::Shield, Tech::Overdrive),
-            tech(UnitKind::Sentinel, Tech::ArmourBoost),
-            tech(UnitKind::Sentinel, Tech::SplashBoost),
-        ]
+        vec![tech(UnitKind::Artillery, Tech::SplashBoost)]
     );
     assert!(plan.levels.is_empty());
 }
@@ -660,15 +655,16 @@ fn r19_19_hard_does_not_save_when_it_can_afford_no_kind() {
         RoundPlan::default()
     );
     // With only Shields allowed and 250 gold it does not save either, and
-    // R19.21 still buys: the Echoes' first tech for 200.
+    // R19.21 still buys: the level its Echo can take, for 200.
     let mut state = saving_board(250, 2, &artillery);
+    state.player_mut(AI).unwrap().packs[0].xp = 1_000_000;
     ban_all_but(&mut state, &[UnitKind::Shield]);
     assert_eq!(
         hard(&state, 1),
         RoundPlan {
             packs: vec![],
-            techs: vec![tech(UnitKind::Echo, Tech::RangeBoost)],
-            levels: vec![],
+            techs: vec![],
+            levels: vec![id(1)],
             ..RoundPlan::default()
         }
     );
@@ -698,162 +694,136 @@ fn id(counter: u32) -> UnitId {
     UnitId::from_parts(AI, counter)
 }
 
-/// R19.21: "every pack of the kind from an earlier round, in purchase
-/// order, that can level and whose level costs no more than the gold left,
-/// gets one level; then the kind's techs ... are bought while the cost is
-/// no more than the gold left, at most two for the kind this round."
-#[test]
-fn r19_21_levels_then_two_techs_for_each_kind_by_cost() {
-    // Strikers (200) that can level and Chaff (100), 900 gold.
-    // Strikers first: the level costs 200 (700 left); Range Boost 200 (500
-    // left); Armour Boost 400 (100 left). Chaff: they cannot level, and
-    // their first tech costs 200.
-    let own = [
-        strikers(1, 900, 1_440),
-        placed(UnitKind::Chaff, 4, 760, 900),
-    ];
-    for level in [AiLevel::Medium, AiLevel::Hard] {
-        let plan = plan_at(&upgrades_board(900, &own), 1, level);
-        assert_eq!(
-            plan,
-            RoundPlan {
-                packs: vec![],
-                techs: vec![
-                    tech(UnitKind::Striker, Tech::RangeBoost),
-                    tech(UnitKind::Striker, Tech::ArmourBoost),
-                ],
-                levels: vec![id(1)],
-                ..RoundPlan::default()
-            },
-            "{level:?}"
-        );
-    }
-    // With gold to spare, two techs a kind and no more: Strikers 200 +
-    // 200 + 400, Chaff Hardened Frame 200 and Overdrive 400.
-    let plan = hard(&upgrades_board(5_000, &own), 1);
-    assert_eq!(
-        plan.techs,
-        vec![
-            tech(UnitKind::Striker, Tech::RangeBoost),
-            tech(UnitKind::Striker, Tech::ArmourBoost),
-            tech(UnitKind::Chaff, Tech::HardenedFrame),
-            tech(UnitKind::Chaff, Tech::Overdrive),
-        ]
-    );
-    assert_eq!(plan.levels, vec![id(1)]);
+/// Packs of Rangers of the AI from round 1, `count` of them, that cannot
+/// level, on a board where no pack can be bought.
+fn rangers_board(gold: u32, count: u32) -> MatchState {
+    let own: Vec<PlacedPack> = (0..count)
+        .map(|n| placed(UnitKind::Ranger, 1 + 3 * n, 980, 300 + 200 * n as i32))
+        .collect();
+    upgrades_board(gold, &own)
 }
 
+/// R19.21: "Medium picks one of the first five at random (of all, if
+/// fewer), Hard one of the first three; a value is drawn also when there is
+/// one option."
 #[test]
-fn r19_21_a_level_that_costs_more_than_the_gold_left_is_not_bought() {
-    // 199 gold: the Strikers' level costs 200, and so does a tech.
+fn r19_21_hard_picks_among_the_best_three_and_medium_among_the_best_five() {
+    // Three packs of Rangers, G = 600, 200 gold: Entrench has the rate
+    // 112, then Range, Armour and High-Caliber 52 in the order of section
+    // 12.3; the others are below 50. Nothing else draws a value: no pack
+    // can be bought, and no level.
+    let best = [
+        Tech::Entrench,
+        Tech::RangeBoost,
+        Tech::ArmourBoost,
+        Tech::HighCaliber,
+    ];
+    let state = rangers_board(200, 3);
+    let (mut hard_took, mut medium_took) = (Vec::new(), Vec::new());
+    for match_number in 1..=12 {
+        let d0 = draws(match_number, 2, AI, 1)[0];
+        let pick = |among: u64| best[usize::try_from(d0 % among).unwrap()];
+        let plan = hard(&state, match_number);
+        assert_eq!(plan.techs, vec![tech(UnitKind::Ranger, pick(3))]);
+        assert!(plan.levels.is_empty() && plan.packs.is_empty());
+        hard_took.push(pick(3));
+        // Medium has four options, fewer than its five.
+        let plan = medium(&state, match_number);
+        assert_eq!(plan.techs, vec![tech(UnitKind::Ranger, pick(4))]);
+        medium_took.push(pick(4));
+    }
+    // "there should be some variance in which it does": over the matches
+    // each level takes every one of its options, and Hard never the fourth.
+    assert!(best[..3].iter().all(|tech| hard_took.contains(tech)));
+    assert!(!hard_took.contains(&Tech::HighCaliber));
+    assert!(best.iter().all(|tech| medium_took.contains(tech)));
+}
+
+/// R19.21: "An option ... whose rate is below 50, is left out: the gold is
+/// worth more as next round's packs."
+#[test]
+fn r19_21_gold_is_kept_when_nothing_is_worth_half_its_price() {
+    for level in [AiLevel::Medium, AiLevel::Hard] {
+        // One pack of Rangers, G = 200: Entrench's rate is 37.
+        let plan = plan_at(&rangers_board(5_000, 1), 1, level);
+        assert_eq!(plan, RoundPlan::default(), "{level:?}");
+        // Two packs, G = 400: Entrench 149 for 200, rate 74, alone above
+        // 50; the second tech costs 400, and Range's 69 is a rate of 17.
+        let plan = plan_at(&rangers_board(5_000, 2), 1, level);
+        assert_eq!(plan.techs, vec![tech(UnitKind::Ranger, Tech::Entrench)]);
+    }
+}
+
+/// R19.21: "while it has bought fewer than two techs this round";
+/// treemom: "techs dont need to infinitely repeat".
+#[test]
+fn r19_21_at_most_two_techs_are_bought_in_a_round() {
+    // Six packs of Rangers, G = 1,200: for 400 Entrench has the rate 112
+    // and Range, Armour and High-Caliber 52, so a second tech is always
+    // worth it, and a third would be for 600 (Entrench 74).
+    for match_number in 1..=8 {
+        for level in [AiLevel::Medium, AiLevel::Hard] {
+            let plan = plan_at(&rangers_board(5_000, 6), match_number, level);
+            assert_eq!(plan.techs.len(), 2, "match {match_number}, {level:?}");
+            assert_ne!(plan.techs[0], plan.techs[1]);
+        }
+    }
+}
+
+/// R19.21: a level "is worth the pack's cost and costs the level's price",
+/// for "each pack of the AI from an earlier round that can level and has
+/// not been given one this round".
+#[test]
+fn r19_21_levels_are_bought_while_there_is_gold_for_them() {
+    // Strikers, G = 200 a pack: no tech of theirs reaches a rate of 50
+    // (Rapid Fire, 9 x 800 / 75 = 96 with both packs at level 2, is 48).
     let own = [strikers(1, 900, 1_440)];
     assert_eq!(hard(&upgrades_board(199, &own), 1), RoundPlan::default());
-    // Two packs that can level and 200 gold: the first in purchase order.
+    assert_eq!(hard(&upgrades_board(200, &own), 1).levels, vec![id(1)]);
+    // Two packs that can level: one with 200 gold, both with 400, and no
+    // pack twice.
     let two = [strikers(1, 900, 1_440), strikers(4, 1_100, 1_440)];
-    let plan = hard(&upgrades_board(200, &two), 1);
-    assert_eq!(plan.levels, vec![id(1)]);
-    assert!(plan.techs.is_empty());
-    // 400 gold: both.
-    assert_eq!(
-        hard(&upgrades_board(400, &two), 1).levels,
-        vec![id(1), id(4)]
-    );
+    for match_number in 1..=6 {
+        for level in [AiLevel::Medium, AiLevel::Hard] {
+            let plan = plan_at(&upgrades_board(399, &two), match_number, level);
+            assert_eq!(plan.levels.len(), 1);
+            assert!(plan.techs.is_empty());
+            let mut levels = plan_at(&upgrades_board(5_000, &two), match_number, level).levels;
+            levels.sort();
+            assert_eq!(levels, vec![id(1), id(4)]);
+        }
+    }
     // A pack below its threshold does not level.
     let short = [strikers(1, 900, 1_439)];
     assert!(hard(&upgrades_board(200, &short), 1).levels.is_empty());
 }
 
+/// R19.21: the choice is made "one at a time ... until there is none":
+/// levels and techs share the gold left.
 #[test]
-fn r19_21_only_the_first_three_kinds_by_cost_get_levels_and_techs() {
-    // Artillery 300, Strikers 200, Sentinels 200, Chaff 100: the first
-    // three by cost, Strikers before Sentinels by section 12.1.
-    let own = [
-        placed(UnitKind::Chaff, 1, 760, 300),
-        placed(UnitKind::Sentinel, 19, 830, 600),
-        strikers(21, 900, 0),
-        placed(UnitKind::Artillery, 24, 1_120, 1_200),
-    ];
-    let plan = hard(&upgrades_board(5_000, &own), 1);
-    assert_eq!(
-        plan.techs,
-        vec![
-            tech(UnitKind::Artillery, Tech::ArmourBoost),
-            tech(UnitKind::Artillery, Tech::SplashBoost),
-            tech(UnitKind::Striker, Tech::RangeBoost),
-            tech(UnitKind::Striker, Tech::ArmourBoost),
-            tech(UnitKind::Sentinel, Tech::ArmourBoost),
-            tech(UnitKind::Sentinel, Tech::SplashBoost),
-        ]
-    );
-}
-
-#[test]
-fn r19_21_the_kinds_are_ordered_by_the_cost_of_all_their_packs() {
-    // Three packs of Chaff (300) come before one of Strikers (200): with
-    // 200 gold the Chaff get Hardened Frame and the Strikers nothing.
-    let own = [
-        placed(UnitKind::Chaff, 1, 760, 300),
-        placed(UnitKind::Chaff, 19, 760, 500),
-        placed(UnitKind::Chaff, 37, 760, 700),
-        strikers(55, 900, 0),
-    ];
-    let plan = hard(&upgrades_board(200, &own), 1);
-    assert_eq!(plan.techs, vec![tech(UnitKind::Chaff, Tech::HardenedFrame)]);
-    // Two packs of Chaff (200) tie with the Strikers, who come first in
-    // section 12.1.
-    let plan = hard(&upgrades_board(200, &own[1..]), 1);
-    assert_eq!(plan.techs, vec![tech(UnitKind::Striker, Tech::RangeBoost)]);
-}
-
-#[test]
-fn r19_21_a_tech_with_no_level_left_is_passed_over_and_the_cost_counts_what_is_owned() {
-    // The AI owns Range Boost three times for its Strikers: no level is
-    // left to buy. The next techs in section 12.3 are Armour Boost and
-    // Hardened Frame, at 200 + 200 x 3 = 800 and 1,000.
-    let own = [strikers(1, 900, 0)];
-    let board = |gold: u32| {
-        let mut state = upgrades_board(gold, &own);
-        give_techs(&mut state, &[(UnitKind::Striker, Tech::RangeBoost); 3]);
-        state
-    };
-    assert_eq!(
-        hard(&board(1_800), 1).techs,
-        vec![
-            tech(UnitKind::Striker, Tech::ArmourBoost),
-            tech(UnitKind::Striker, Tech::HardenedFrame),
-        ]
-    );
-    // 1 short: the second is not bought.
-    assert_eq!(
-        hard(&board(1_799), 1).techs,
-        vec![tech(UnitKind::Striker, Tech::ArmourBoost)]
-    );
-    assert!(hard(&board(799), 1).techs.is_empty());
-}
-
-/// P62.7: "The techs are taken in one pass down that order, one level
-/// each."
-#[test]
-fn r19_21_each_tech_gets_one_level_in_a_round() {
-    // Range Boost has three levels, but the second tech bought is Armour
-    // Boost, not Range Boost again.
-    let own = [strikers(1, 900, 0)];
-    let plan = hard(&upgrades_board(5_000, &own), 1);
-    assert_eq!(
-        plan.techs,
-        vec![
-            tech(UnitKind::Striker, Tech::RangeBoost),
-            tech(UnitKind::Striker, Tech::ArmourBoost),
-        ]
-    );
+fn r19_21_levels_and_techs_share_the_gold_left() {
+    // Three packs of Rangers, one of which can level, and 400 gold: the
+    // options are Entrench (112), the level (100) and Range, Armour and
+    // High-Caliber (52). Whatever is picked, all 400 gold are spent on two
+    // of them, and across the matches both a level and a tech are bought.
+    let mut state = rangers_board(400, 3);
+    state.player_mut(AI).unwrap().packs[0].xp = 1_000_000;
+    let (mut levels, mut techs) = (0, 0);
+    for match_number in 1..=12 {
+        let plan = medium(&state, match_number);
+        assert_eq!(plan.levels.len() + plan.techs.len(), 2);
+        levels += plan.levels.len();
+        techs += plan.techs.len();
+    }
+    assert!(levels > 0 && techs > 0, "{levels} levels, {techs} techs");
 }
 
 #[test]
 fn r19_21_comes_after_the_packs_with_the_gold_left() {
     // Round 2, 800 gold, Strikers only, the AI's Strikers from round 1 can
     // level. Hard buys three packs of Strikers (600) first; 200 is left
-    // for the level, and nothing for a tech. With 600 gold nothing is left
-    // for the level either. (Before the packs, as Easy does it, the level
+    // for the level, the one option (with G = 800 Rapid Fire's rate is 48).
+    // With 600 gold nothing is left for the level either. (Before the packs, as Easy does it, the level
     // would have come first.)
     let board = |gold: u32| {
         let mut state = duel(2, gold);

@@ -42,8 +42,6 @@ pub(crate) struct RoundPacks {
     pub(crate) packs: Vec<PlannedPack>,
     /// The drops and free copies, in the order placed.
     pub(crate) drops: Vec<PlannedDrop>,
-    /// Both, in the order placed.
-    pub(crate) placed: Vec<PlannedPack>,
 }
 
 impl<'a> Purchases<'a> {
@@ -79,7 +77,6 @@ impl<'a> Purchases<'a> {
         RoundPacks {
             packs: self.packs,
             drops: self.drops,
-            placed: self.placed,
         }
     }
 
@@ -177,20 +174,14 @@ pub(crate) fn buy_packs_at_random(buying: &mut Purchases<'_>, gold: u32, draws: 
 }
 
 /// R19.18 and R19.19, Easy: the packs bought with `gold`, the B of the
-/// rule. Before each pack after the first it buys it picks one of four at
-/// random, and on the first it buys no more; then the category by the
-/// shares and one of its affordable kinds at random.
+/// rule: while it may buy one, the category by the shares and one of its
+/// affordable kinds at random. It does not stop early (A251).
 pub(crate) fn buy_packs_easy(buying: &mut Purchases<'_>, gold: u32, draws: &mut Draws) {
     let mut gold_left = gold;
     let mut spent_by_category: PerCategory = [0; 4];
     while buying.may_buy_more() {
         let affordable = affordable(buying.state, buying.player, gold_left);
         if affordable.is_empty() {
-            break;
-        }
-        let stops =
-            !buying.packs.is_empty() && draws.pick(&[true, false, false, false]) == Some(true);
-        if stops {
             break;
         }
         let wanted = chosen_category(gold, &spent_by_category);

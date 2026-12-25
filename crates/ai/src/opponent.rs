@@ -2,7 +2,7 @@
 //! what Medium and Hard work out from it: the mass opposite, the exposed
 //! packs and the flank side (R19.13, R19.15).
 
-use sim::data::{Role, is_long_range, layout, pack, role};
+use sim::data::{Role, is_long_range, pack, role};
 use sim::rules::{MatchState, PlayerState};
 use sim::{LayoutId, Slot, UnitKind};
 
@@ -24,8 +24,14 @@ pub struct OpponentPack {
     pub tech_levels: u32,
     /// R19.8: where the pack stands across, in the frame of the AI's own
     /// zone, as a whole number; `None` when its position is not read
-    /// (R19.5: in a free-for-all, a player who is not in the facing seat).
+    /// (R19.5: `test-8`).
     pub across: Option<i64>,
+    /// The player who owns the pack.
+    pub owner: Slot,
+    /// R19.8: the pack's lane, the coordinate of its centre along the
+    /// longer side of its owner's own zone, as a whole number; exposure is
+    /// measured by it (R19.15).
+    pub lane: i64,
 }
 
 /// R19.5: what an AI reads of the opponent it is about to fight: every pack
@@ -46,8 +52,9 @@ pub struct Opponent {
 pub enum Positions {
     /// Not at all: only the kinds, the levels and the techs.
     NotRead,
-    /// R19.8, a duel and the facing seat of a free-for-all: the coordinate
-    /// of the pack's centre along the AI zone's longer side.
+    /// R19.8, a duel and a free-for-all: the coordinate of the pack's
+    /// centre along the AI zone's longer side, "the pack as it stands in
+    /// the arena, seen from the AI's zone".
     AsPlaced,
     /// R19.8, a round robin: the zone's two ends added, less that
     /// coordinate, which for the round robin's zone is 2,520 less the
@@ -66,9 +73,8 @@ impl Opponent {
     /// an earlier round": the plans of the round being built are not in it.
     ///
     /// - Duel: the other player.
-    /// - Free-for-all: every other player who is not out for the kinds, the
-    ///   facing seat alone for positions, and nobody's positions when that
-    ///   player is out.
+    /// - Free-for-all: every other player who is not out, "for the kinds
+    ///   they field and for their positions" (A250).
     /// - Round robin: `paired_with`, the player this round's pairs give the
     ///   AI or the player whose army it will fight a copy of; nothing when
     ///   it is `None`.
@@ -81,16 +87,14 @@ impl Opponent {
             }
             return opponent;
         }
-        let facing = facing_seat(state.layout, slot);
+        let positions = match state.layout {
+            LayoutId::Duel | LayoutId::Ffa4 => Positions::AsPlaced,
+            _ => Positions::NotRead,
+        };
         for player in &state.players {
             if player.slot == slot || player.out {
                 continue;
             }
-            let positions = if facing == Some(player.slot) {
-                Positions::AsPlaced
-            } else {
-                Positions::NotRead
-            };
             opponent.read(state, slot, player.slot, positions);
         }
         opponent
@@ -103,9 +107,14 @@ impl Opponent {
         let (Some(field), Some(player)) = (Field::of(state, slot), state.player(other)) else {
             return;
         };
+        // The owner's own zone gives the lanes; a player without a seat
+        // has none, and the AI's frame stands in.
+        let own = Field::of(state, other).unwrap_or(field);
         self.packs.extend(player.packs.iter().map(|placed| {
             let coordinate = field.across_of(placed.centre);
             OpponentPack {
+                owner: other,
+                lane: own.across_of(placed.centre),
                 kind: placed.kind,
                 level: placed.level,
                 tech_levels: tech_levels(player, placed.kind),
@@ -135,14 +144,15 @@ impl Opponent {
     }
 
     /// R19.15: whether a pack is exposed: its kind is long-range and no pack
-    /// of theirs with the role Screen or Front stands within 250 of it
-    /// across. Only packs whose positions are read count.
+    /// of its owner with the role Screen or Front stands within 250 of it
+    /// by their lanes. Only packs whose positions are read count.
     pub(crate) fn has_exposed_pack(&self) -> bool {
-        self.placed().any(|(seen, across)| {
+        self.placed().any(|(seen, _)| {
             is_long_range(seen.kind)
-                && !self.placed().any(|(cover, at)| {
-                    matches!(role(cover.kind), Role::Screen | Role::Front)
-                        && (at - across).abs() <= COVER_REACH
+                && !self.placed().any(|(cover, _)| {
+                    cover.owner == seen.owner
+                        && matches!(role(cover.kind), Role::Screen | Role::Front)
+                        && (cover.lane - seen.lane).abs() <= COVER_REACH
                 })
         })
     }
@@ -176,19 +186,6 @@ fn tech_levels(player: &PlayerState, kind: UnitKind) -> u32 {
     u32::try_from(owned).unwrap_or(u32::MAX)
 }
 
-/// R19.5: the seat facing `slot`: the other seat of a duel, and in the
-/// free-for-all the seat across the arena ("slot 0 faces slot 2 and slot 1
-/// faces slot 3", section 16.1). `test-8` has none.
-fn facing_seat(id: LayoutId, slot: Slot) -> Option<Slot> {
-    let seats = u8::try_from(layout(id).seats.len()).ok()?;
-    match id {
-        LayoutId::Duel | LayoutId::Ffa4 if slot.0 < seats => {
-            Some(Slot((slot.0 + seats / 2) % seats))
-        }
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Opponent, OpponentPack, Positions};
@@ -197,13 +194,25 @@ mod tests {
     use sim::rules::{OwnedTech, PlacedPack, put_out};
     use sim::{Fx, LayoutId, Slot, Tech, UnitKind, Vec2};
 
-    /// A pack of `kind` read at `across`, at level 1 with no tech.
+    /// A pack of `kind` of slot 0 read at `across`, its lane the same, at
+    /// level 1 with no tech.
     fn seen(kind: UnitKind, across: i64) -> OpponentPack {
         OpponentPack {
             kind,
             level: 1,
             tech_levels: 0,
             across: Some(across),
+            owner: Slot(0),
+            lane: across,
+        }
+    }
+
+    /// [`seen`] for a pack of `owner` whose lane is `lane`.
+    fn seen_of(owner: u8, kind: UnitKind, across: i64, lane: i64) -> OpponentPack {
+        OpponentPack {
+            owner: Slot(owner),
+            lane,
+            ..seen(kind, across)
         }
     }
 
@@ -244,7 +253,7 @@ mod tests {
                     kind: UnitKind::Ranger,
                     level: 3,
                     tech_levels: 3,
-                    across: Some(1_000),
+                    ..seen(UnitKind::Ranger, 1_000)
                 },
                 seen(UnitKind::Chaff, 400),
             ]
@@ -281,7 +290,7 @@ mod tests {
             &[pack_at(UnitKind::Sniper, centre, false)],
         );
         let read = Opponent::of_round(&state, Slot(6), Some(Slot(3)));
-        assert_eq!(read.packs, vec![seen(UnitKind::Sniper, 1_520)]);
+        assert_eq!(read.packs, vec![seen_of(3, UnitKind::Sniper, 1_520, 1_000)]);
     }
 
     /// R19.5: "In a round robin it is the player this round's pairs give
@@ -301,9 +310,9 @@ mod tests {
             &[pack_at(UnitKind::Chaff, point(600, 2_000), true)],
         );
         let read = Opponent::of_round(&state, Slot(0), Some(Slot(2)));
-        assert_eq!(read.packs, vec![seen(UnitKind::Striker, 2_120)]);
+        assert_eq!(read.packs, vec![seen_of(2, UnitKind::Striker, 2_120, 400)]);
         let read = Opponent::of_round(&state, Slot(0), Some(Slot(4)));
-        assert_eq!(read.packs, vec![seen(UnitKind::Chaff, 520)]);
+        assert_eq!(read.packs, vec![seen_of(4, UnitKind::Chaff, 520, 2_000)]);
         // No pair, or itself: nothing to read.
         assert_eq!(
             Opponent::of_round(&state, Slot(0), None),
@@ -315,13 +324,15 @@ mod tests {
         );
     }
 
-    /// R19.5: "In a free-for-all it is every other player who is not out,
-    /// for the kinds they field; for positions it is the facing seat alone,
-    /// and nobody when that player is out."
+    /// R19.5 (A250): "In a free-for-all it is every other player who is not
+    /// out, for the kinds they field and for their positions." R19.8: "a
+    /// neighbour's pack therefore stands past one end of the AI's zone", and
+    /// its lane is "along the longer side of its owner's own zone".
     #[test]
-    fn r19_5_a_free_for_alls_ai_reads_every_kind_and_the_facing_seats_positions() {
+    fn r19_5_a_free_for_alls_ai_reads_every_players_kinds_and_positions() {
         let mut state = match_on(LayoutId::Ffa4);
-        // Slot 0 (across is x) faces slot 2; slots 1 and 3 are neighbours.
+        // Slot 0 (across is x, from 630 to 2,250) faces slot 2; slots 1 and
+        // 3 are neighbours, whose zones run along y.
         give(
             &mut state,
             Slot(1),
@@ -337,32 +348,54 @@ mod tests {
             Slot(3),
             &[pack_at(UnitKind::Chaff, point(2_500, 1_500), false)],
         );
-        let unplaced = |kind| OpponentPack {
-            across: None,
-            ..seen(kind, 0)
-        };
         let read = Opponent::of_round(&state, Slot(0), None);
         assert_eq!(
             read.packs,
             vec![
-                unplaced(UnitKind::Sentinel),
-                seen(UnitKind::Ranger, 900),
-                unplaced(UnitKind::Chaff),
+                seen_of(1, UnitKind::Sentinel, 300, 1_000),
+                seen_of(2, UnitKind::Ranger, 900, 900),
+                seen_of(3, UnitKind::Chaff, 2_500, 1_500),
             ]
         );
-        // Slot 1 (across is y) faces slot 3.
+        // Slot 1 (across is y) sees the same board from its side.
         let read = Opponent::of_round(&state, Slot(1), None);
         assert_eq!(
             read.packs,
-            vec![unplaced(UnitKind::Ranger), seen(UnitKind::Chaff, 1_500),]
+            vec![
+                seen_of(2, UnitKind::Ranger, 300, 900),
+                seen_of(3, UnitKind::Chaff, 1_500, 1_500),
+            ]
         );
-        // A neighbour who is out is not read; nor is the facing seat, so
-        // no position is read.
+        // A player who is out is not read; the others still are, with
+        // their positions.
         put_out(&mut state, Slot(1));
         put_out(&mut state, Slot(2));
         let read = Opponent::of_round(&state, Slot(0), None);
-        assert_eq!(read.packs, vec![unplaced(UnitKind::Chaff)]);
-        assert_eq!(read.mass(), None);
+        assert_eq!(read.packs, vec![seen_of(3, UnitKind::Chaff, 2_500, 1_500)]);
+        assert_eq!(read.mass(), Some(2_500));
+    }
+
+    /// R19.15 (A250): "no pack of its owner ... within 250 of it by their
+    /// lanes": another player's pack covers nothing, and a neighbour's
+    /// formation is judged along its own zone.
+    #[test]
+    fn r19_15_exposure_is_by_the_owners_lanes_and_packs() {
+        let exposed = |packs: &[OpponentPack]| opponent(packs).has_exposed_pack();
+        // The same place across, but far apart in their owner's lanes.
+        assert!(exposed(&[
+            seen_of(1, UnitKind::Ranger, 300, 800),
+            seen_of(1, UnitKind::Chaff, 300, 1_600),
+        ]));
+        // Far apart across, in one lane.
+        assert!(!exposed(&[
+            seen_of(1, UnitKind::Ranger, 100, 800),
+            seen_of(1, UnitKind::Chaff, 500, 900),
+        ]));
+        // Another player's Chaff in the same lane covers nothing.
+        assert!(exposed(&[
+            seen_of(1, UnitKind::Ranger, 300, 800),
+            seen_of(2, UnitKind::Chaff, 300, 800),
+        ]));
     }
 
     /// P62.9: in `test-8` the kinds of every other player who is not out
@@ -467,6 +500,19 @@ mod tests {
             opponent(&[seen(UnitKind::Ranger, 1_000), unplaced(UnitKind::Chaff)])
                 .has_exposed_pack()
         );
+    }
+
+    /// R19.15 (A250): "In a free-for-all the packs of the neighbour past an
+    /// end of the zone count for that end's half."
+    #[test]
+    fn r19_15_a_neighbours_packs_count_for_the_half_at_their_end() {
+        let state = match_on(LayoutId::Ffa4);
+        let field = Field::of(&state, Slot(0)).unwrap();
+        let read = opponent(&[
+            seen_of(1, UnitKind::Ranger, 300, 1_000),
+            seen_of(3, UnitKind::Sniper, 2_500, 1_000),
+        ]);
+        assert_eq!(read.flank_side(&field), FlankSide::Upper);
     }
 
     /// R19.15: "The flank side is the half of the zone, split at its
