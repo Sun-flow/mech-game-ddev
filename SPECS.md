@@ -4375,29 +4375,29 @@ A change to what a card does measures it again and changes this table with it.
 ### 12.19 What a tech is worth to the AI
 
 What Medium and Hard take a tech to be worth for a kind when they choose levels and techs (R19.21, A252); no battle reads it.
-Each number is what the tech's first level added, in points of the margin, to an army with 600 gold of the kind in `mech-harness balance techs` (its "Mean" column, on the numbers of 2026-12-25), a number below 0 written as 0.
+Each number is what the tech's first level added, in points of the margin, to an army with 600 gold of the kind in `mech-harness balance techs` (its "Mean" column, on the numbers of A253, at which every action takes twice as long), a number below 0 written as 0.
 The Sentinel's army there holds 1,000 gold of Sentinels, so its numbers are three fifths of that column, rounded down.
 A point is taken as 8 gold, which is where the 75 of R19.21 comes from (600 / 8): 200 gold of packs added 25 points to such an army, averaged over the kinds.
 A tech for a kind that has no number here, as one Cross-Training opened, is worth 0.
 
 | Kind | Worths |
 | --- | --- |
-| Striker | Range 4, Armour 5, Hardened Frame 2, High-Caliber 5, Rapid Fire 9, Armour Pierce 6 |
-| Sentinel | Armour 14, Splash 3, Overdrive 0, Barrier 18, Taunt Aura 0, Chaff Bay 3, Regeneration 14 |
-| Ranger | Range 13, Armour 13, Hardened Frame 7, High-Caliber 13, Pierce 11, Entrench 28, Toxin 11 |
-| Scout | Range 13, Armour 11, Hardened Frame 5, Evasion 3, Elusive 5 |
-| Bruiser | Armour 20, Splash 12, Overdrive 0, High-Caliber 13, Cleave 0, Charge 0, Toxic Skin 28, Bulk Up 23, Regeneration 17 |
-| Artillery | Armour 0, Splash 26, Hardened Frame 0, Overdrive 0, Blast Radius 33, Slow Shells 2 |
-| Chaff | Hardened Frame 3, Overdrive 0, Frenzy 1, Overwhelm 27, Expendable 3, Scavenge 11 |
-| Sniper | Armour 0, Hardened Frame 0, Stabilizer 0, Armour Pierce 5 |
-| Skirmisher | Range 5, Armour 5, Entrench 4, Incendiary Rounds 4 |
-| Dragoon | Range 10, Armour 22, Overdrive 4, High-Caliber 14, Fortify 28, Regeneration 16 |
-| Berserker | Armour 18, Splash 5, High-Caliber 7, Lifesteal 16, Unstoppable 0, Death Throes 11, Final Stand 25, Undying 19, Retribution 10 |
-| Shield | Armour 1, Overdrive 0, Expand Barrier 0, Fortress Mode 0, Reflective Barrier 14 |
-| Interceptor | Range 1, Armour 5, Hardened Frame 1, High-Caliber 5, Dual Weapon 0, Flak Burst 0 |
-| Echo | Range 3, Armour 2, Hardened Frame 2, High-Caliber 3, Slow Shells 1, Aftershock 10 |
-| Seeder | Range 0, Armour 0, Hardened Frame 0, Incendiary Canisters 8, Cryo Canisters 0, Twin Launch 0, Wide Canisters 0, Lingering Ground 0, Regeneration 0 |
-| Summoner | Armour 31, Hardened Frame 23, High-Caliber 12, Ranged Spawns 49, Necromancy 16, Acidic Retort 50, Healing Spawns 38, Soul Link 41 |
+| Striker | Range 7, Armour 8, Hardened Frame 2, High-Caliber 5, Rapid Fire 10, Armour Pierce 6 |
+| Sentinel | Armour 15, Splash 2, Overdrive 0, Barrier 19, Taunt Aura 0, Chaff Bay 4, Regeneration 36 |
+| Ranger | Range 13, Armour 12, Hardened Frame 5, High-Caliber 14, Pierce 8, Entrench 34, Toxin 16 |
+| Scout | Range 17, Armour 15, Hardened Frame 8, Evasion 8, Elusive 6 |
+| Bruiser | Armour 23, Splash 12, Overdrive 0, High-Caliber 10, Cleave 0, Charge 1, Toxic Skin 27, Bulk Up 20, Regeneration 35 |
+| Artillery | Armour 0, Splash 20, Hardened Frame 0, Overdrive 1, Blast Radius 34, Slow Shells 1 |
+| Chaff | Hardened Frame 8, Overdrive 5, Frenzy 4, Overwhelm 39, Expendable 4, Scavenge 13 |
+| Sniper | Armour 0, Hardened Frame 0, Stabilizer 2, Armour Pierce 7 |
+| Skirmisher | Range 7, Armour 5, Entrench 5, Incendiary Rounds 10 |
+| Dragoon | Range 3, Armour 17, Overdrive 0, High-Caliber 11, Fortify 20, Regeneration 25 |
+| Berserker | Armour 14, Splash 5, High-Caliber 3, Lifesteal 13, Unstoppable 0, Death Throes 12, Final Stand 11, Undying 20, Retribution 5 |
+| Shield | Armour 1, Overdrive 0, Expand Barrier 0, Fortress Mode 0, Reflective Barrier 13 |
+| Interceptor | Range 0, Armour 5, Hardened Frame 1, High-Caliber 5, Dual Weapon 0, Flak Burst 2 |
+| Echo | Range 4, Armour 5, Hardened Frame 5, High-Caliber 10, Slow Shells 1, Aftershock 16 |
+| Seeder | Range 0, Armour 0, Hardened Frame 0, Incendiary Canisters 9, Cryo Canisters 0, Twin Launch 0, Wide Canisters 0, Lingering Ground 0, Regeneration 0 |
+| Summoner | Armour 52, Hardened Frame 23, High-Caliber 6, Ranged Spawns 16, Necromancy 18, Acidic Retort 55, Healing Spawns 55, Soul Link 25 |
 
 ## 13. Dev tools, logging and test environment
 
