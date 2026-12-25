@@ -2074,6 +2074,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
     It is no purchase: it does not count towards the packs per round, the repeat of R19.17, Easy's spending, or Easy's "round's first pack" (our reading, P70.5).
     From the next round on nothing tells it from a bought pack, so for R19.19 a drop of the round before counts as a pack bought in it.
   - **Techs and range.** The techs for a kind are those that apply to it for the AI: one that Cross-Training opened stands in its place in the order of section 12.3.
+    To Medium and Hard such a tech is worth 0, as it has no number in section 12.19, so they do not buy it (R19.21); Easy and the random builder may (R8.32).
     The range the AI reads for a kind (R19.10) includes what its cards add, which is Extended's 30 (our reading, P70.6).
   - **Hard saving (R19.19).** A round in which Hard saves keeps its card and its drops; it buys no pack, level or tech.
 
