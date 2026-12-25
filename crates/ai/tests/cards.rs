@@ -1173,7 +1173,7 @@ fn r20_34_a_dropped_pack_counts_for_its_kinds_gold() {
 }
 
 #[test]
-fn r20_34_easy_does_not_count_a_drop_as_the_rounds_first_pack() {
+fn r20_34_a_drop_is_no_purchase_of_easys() {
     // Swarm Drop, then the packs: the drop is no purchase, so with gold for
     // a pack Easy always buys one: 100 gold would be under the floor, 200
     // buys one or two Snipers.

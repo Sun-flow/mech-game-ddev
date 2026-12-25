@@ -7,7 +7,8 @@ use std::cmp::Reverse;
 use protocol::message::AiLevel;
 use sim::data::{TECH_WORTH_DIVISOR, pack, tech_worth};
 use sim::rules::{
-    OwnedTech, PlannedDrop, PlannedPack, PlayerState, can_level, level_price, next_tech_price,
+    OwnedTech, PlannedDrop, PlannedPack, PlayerState, bought_level, can_level, level_price,
+    next_tech_price,
 };
 use sim::{Tech, UnitId, UnitKind};
 
@@ -70,16 +71,21 @@ fn rate(worth: u64, price: u32) -> u64 {
 impl AfterPacks<'_> {
     /// R19.21: the kind's gold: "the sum over the AI's packs of the kind,
     /// placed and bought this round, of the pack's cost x its level, a
-    /// level bought this round counted".
+    /// level bought this round counted; a pack bought this round has the
+    /// level it is placed at".
     fn kind_gold(&self, kind: UnitKind, levelled: &[UnitId]) -> u64 {
         let placed = self.player.packs.iter().filter(|p| p.kind == kind);
         let placed: u64 = placed
             .map(|p| u64::from(p.level) + u64::from(levelled.contains(&p.first_unit_id)))
             .sum();
+        // A pack bought this round is placed at level 2 with Elite (R20.18).
         let bought = self.packs.iter().filter(|p| p.kind() == Some(kind)).count();
+        let bought = u64::try_from(bought)
+            .unwrap_or(u64::MAX)
+            .saturating_mul(u64::from(bought_level(self.player, kind)));
         let dropped = self.drops.iter().filter(|d| d.pack.kind() == Some(kind));
         let dropped: u64 = dropped.map(|d| u64::from(d.level)).sum();
-        let levels = placed + u64::try_from(bought).unwrap_or(u64::MAX) + dropped;
+        let levels = placed.saturating_add(bought).saturating_add(dropped);
         levels.saturating_mul(u64::from(pack(kind).cost))
     }
 
@@ -174,8 +180,8 @@ pub(crate) fn buy_upgrades(after: &AfterPacks<'_>, level: AiLevel, draws: &mut D
 mod tests {
     use super::{AfterPacks, Choice, Upgrades};
     use crate::testing::{give, match_on, pack_at, point};
-    use sim::rules::{MatchState, OwnedTech, PlacedPack, PlannedDrop, PlannedPack};
-    use sim::{LayoutId, Slot, Tech, UnitId, UnitKind};
+    use sim::rules::{HeldCard, MatchState, OwnedTech, PlacedPack, PlannedDrop, PlannedPack};
+    use sim::{Card, LayoutId, Slot, Tech, UnitId, UnitKind};
 
     const AI: Slot = Slot(1);
 
@@ -284,6 +290,64 @@ mod tests {
         assert_eq!(after.kind_gold(Chaff, &[pack_id(0)]), 400);
         assert_eq!(after.kind_gold(UnitKind::Sniper, &[]), 0);
         assert_eq!(after.kinds(), vec![Ranger, Chaff]);
+        // With Elite held for Rangers, the pack bought stands at level 2.
+        let mut elite = player.clone();
+        elite.cards.push(HeldCard {
+            card: Card::Elite,
+            kind: Some(Ranger),
+            tech: None,
+            round: 1,
+            used: false,
+        });
+        let after = AfterPacks {
+            player: &elite,
+            ..after
+        };
+        assert_eq!(after.kind_gold(Ranger, &[]), 800);
+    }
+
+    /// R19.21: a tech "it can still buy a level of (R8.22 step 4, counting
+    /// those bought this round)".
+    #[test]
+    fn r19_21_a_tech_with_no_level_left_is_no_option_and_one_may_be_bought_twice() {
+        use UnitKind::{Ranger, Summoner};
+        // Rangers at level 40, G = 8,000, that own Range three times: the
+        // next tech costs 800. Armour, 13 x 8,000 / 75 = 1,386, has the
+        // rate 173; a fourth level of Range would have 80, and is not
+        // there.
+        let mut state = ai_with(&[(Ranger, 40, false)]);
+        let range = OwnedTech {
+            kind: Ranger,
+            tech: Tech::RangeBoost,
+        };
+        state.player_mut(AI).unwrap().techs.extend([range; 3]);
+        let listed = options(&state, &nothing_bought(), 5_000);
+        assert!(listed.contains(&(tech(Ranger, Tech::ArmourBoost), 800, 173)));
+        assert!(!listed.iter().any(|o| o.0 == Choice::Tech(range)));
+        // Owned once, its second level is an option, worth half: 6 x 8,000
+        // / 75 = 640 for 400. Two more bought this round make three.
+        let mut state = ai_with(&[(Ranger, 40, false)]);
+        state.player_mut(AI).unwrap().techs.push(range);
+        let listed = options(&state, &nothing_bought(), 5_000);
+        assert!(listed.contains(&(Choice::Tech(range), 400, 160)));
+        let two = Upgrades {
+            levels: Vec::new(),
+            techs: vec![range; 2],
+        };
+        assert_eq!(options(&state, &two, 5_000), vec![]);
+        // A Summoner at level 4 that bought Armour this round may buy its
+        // second level, worth half: 15 x 1,200 / 75 = 240 for 400.
+        let state = ai_with(&[(Summoner, 4, false)]);
+        let armour = OwnedTech {
+            kind: Summoner,
+            tech: Tech::ArmourBoost,
+        };
+        let one = Upgrades {
+            levels: Vec::new(),
+            techs: vec![armour],
+        };
+        let listed = options(&state, &one, 5_000);
+        assert!(listed.contains(&(Choice::Tech(armour), 400, 60)));
     }
 
     /// R19.21: a level "is worth the pack's cost and costs the level's

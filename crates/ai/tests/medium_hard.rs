@@ -739,6 +739,38 @@ fn r19_21_hard_picks_among_the_best_three_and_medium_among_the_best_five() {
     assert!(best.iter().all(|tech| medium_took.contains(tech)));
 }
 
+/// R19.21: "Medium picks one of the first five at random".
+#[test]
+fn r19_21_medium_picks_among_five_when_there_are_more() {
+    // A Summoner at level 4, G = 1,200, 200 gold: eight techs are worth
+    // it, the best by rate Acidic Retort (400), Ranged Spawns (392), Soul
+    // Link (328), Healing Spawns (304) and Armour (248), then Hardened
+    // Frame (184).
+    let best = [
+        Tech::AcidicRetort,
+        Tech::RangedSpawns,
+        Tech::SoulLink,
+        Tech::HealingSpawns,
+        Tech::ArmourBoost,
+    ];
+    let summoner = PlacedPack {
+        level: 4,
+        ..placed(UnitKind::Summoner, 1, 980, 1_260)
+    };
+    let state = upgrades_board(200, &[summoner]);
+    let mut took = Vec::new();
+    for match_number in 1..=20 {
+        let d0 = draws(match_number, 2, AI, 1)[0];
+        let pick = |among: u64| best[usize::try_from(d0 % among).unwrap()];
+        let plan = medium(&state, match_number);
+        assert_eq!(plan.techs, vec![tech(UnitKind::Summoner, pick(5))]);
+        took.push(pick(5));
+        let plan = hard(&state, match_number);
+        assert_eq!(plan.techs, vec![tech(UnitKind::Summoner, pick(3))]);
+    }
+    assert!(best.iter().all(|tech| took.contains(tech)));
+}
+
 /// R19.21: "An option ... whose rate is below 50, is left out: the gold is
 /// worth more as next round's packs."
 #[test]
