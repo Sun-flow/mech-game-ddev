@@ -273,11 +273,8 @@ mod tests {
         assert_eq!(striker(&[Tech::HardenedFrame]).max_hp, Fx::from_int(720));
         // 210 x 23/20 = 241.5.
         assert_eq!(striker(&[Tech::HighCaliber]).damage.raw(), 15_826_944);
-        assert_eq!(striker(&[]).attacks_per_second.raw(), 81_920);
-        assert_eq!(
-            striker(&[Tech::RapidFire]).attacks_per_second.raw(),
-            108_134
-        );
+        assert_eq!(striker(&[]).attacks_per_second.raw(), 40_960);
+        assert_eq!(striker(&[Tech::RapidFire]).attacks_per_second.raw(), 54_067);
 
         let ranger = effective_stats(UnitKind::Ranger, &[Tech::HighCaliber]);
         // 185 x 23/20 = 212.75.
@@ -286,21 +283,21 @@ mod tests {
         let sentinel = |techs: &[Tech]| effective_stats(UnitKind::Sentinel, techs);
         assert_eq!(
             sentinel(&[Tech::Overdrive]).move_speed_per_tick.raw(),
-            170_393
+            85_196
         );
-        assert_eq!(sentinel(&[]).move_speed_per_tick.raw(), 141_994);
-        // The interface shows the speed per second: 65 x 6/5 = 78.
+        assert_eq!(sentinel(&[]).move_speed_per_tick.raw(), 70_997);
+        // The interface shows the speed per second: 32.5 x 6/5 = 39.
         assert_eq!(
             stats_with_techs(UnitKind::Sentinel, &[Tech::Overdrive]).move_speed,
-            Fx::from_int(78)
+            Fx::from_int(39)
         );
     }
 
     #[test]
     fn worked_example_9_projectile_speed_is_per_tick() {
-        // 400 per second: 400 x 65,536 / 30 = 873,813 raw, rounded towards zero.
+        // 200 per second: 200 x 65,536 / 30 = 436,906 raw, rounded towards zero.
         let striker = effective_stats(UnitKind::Striker, &[]);
-        assert_eq!(striker.projectile_speed_per_tick.raw(), 873_813);
+        assert_eq!(striker.projectile_speed_per_tick.raw(), 436_906);
     }
 
     #[test]
@@ -329,12 +326,18 @@ mod tests {
             fx(12)
         );
         assert_eq!(with(UnitKind::Chaff, Tech::HardenedFrame).hp, fx(132));
-        assert_eq!(with(UnitKind::Chaff, Tech::Overdrive).move_speed, fx(180));
+        assert_eq!(with(UnitKind::Chaff, Tech::Overdrive).move_speed, fx(90));
         assert_eq!(with(UnitKind::Dragoon, Tech::HighCaliber).damage, fx(207));
-        // 1.5 + 0.5 is exact; 1.5 + 0.4 is 98,304 + 26,214 raw.
+        // 0.75 + 0.25 is exact; 0.625 + 0.2 is 40,960 + 13,107 raw.
         assert_eq!(
             with(UnitKind::Chaff, Tech::Frenzy).attacks_per_second,
-            fx(2)
+            fx(1)
+        );
+        assert_eq!(
+            with(UnitKind::Striker, Tech::RapidFire)
+                .attacks_per_second
+                .raw(),
+            40_960 + 13_107
         );
         assert_eq!(with(UnitKind::Sniper, Tech::Stabilizer).min_range, fx(75));
         let barrier = with(UnitKind::Sentinel, Tech::Barrier);
@@ -493,7 +496,7 @@ mod tests {
         assert_eq!(striker.armour, fx(30));
         assert_eq!(striker.max_hp, fx(720));
         assert_eq!(striker.damage.raw(), 15_826_944);
-        assert_eq!(striker.attacks_per_second.raw(), 108_134);
+        assert_eq!(striker.attacks_per_second.raw(), 54_067);
     }
 
     #[test]
@@ -567,11 +570,11 @@ mod tests {
         let frame = three(UnitKind::Chaff, Tech::HardenedFrame, |s| s.hp);
         assert_eq!(frame[0], fx(132));
         assert_eq!([frame[1].raw(), frame[2].raw()], [9_515_827, 10_467_409]);
-        // Overdrive: x 6/5, then x 11/10 each. Chaff 150: 180, 198, 217.8.
+        // Overdrive: x 6/5, then x 11/10 each. Chaff 75: 90, 99, 108.9.
         let overdrive = three(UnitKind::Chaff, Tech::Overdrive, |s| s.move_speed);
-        assert_eq!([overdrive[0], overdrive[1]], [fx(180), fx(198)]);
-        // 198 x 65,536 x 11 / 10 = 14,273,740.8.
-        assert_eq!(overdrive[2].raw(), 14_273_740);
+        assert_eq!([overdrive[0], overdrive[1]], [fx(90), fx(99)]);
+        // 99 x 65,536 x 11 / 10 = 7,136,870.4.
+        assert_eq!(overdrive[2].raw(), 7_136_870);
         // High-Caliber: x 23/20, then x 43/40 each. Dragoon 180: 207,
         // 222.525, 239.214375.
         let caliber = three(UnitKind::Dragoon, Tech::HighCaliber, |s| s.damage);
@@ -582,13 +585,13 @@ mod tests {
             [caliber[1].raw(), caliber[2].raw()],
             [14_583_398, 15_677_152]
         );
-        // Rapid Fire: + 0.4 (raw 26,214), then + 0.2 (raw 13,107) each.
+        // Rapid Fire: + 0.2 (raw 13,107), then + 0.1 (raw 6,554) each.
         let rapid = three(UnitKind::Striker, Tech::RapidFire, |s| s.attacks_per_second);
-        assert_eq!(rapid.map(Fx::raw), [108_134, 121_241, 134_348]);
-        // Frenzy: + 0.5, then + 0.25 each. Chaff 1.5: 2, 2.25, 2.5.
+        assert_eq!(rapid.map(Fx::raw), [54_067, 60_621, 67_175]);
+        // Frenzy: + 0.25, then + 0.125 each. Chaff 0.75: 1, 1.125, 1.25.
         assert_eq!(
             three(UnitKind::Chaff, Tech::Frenzy, |s| s.attacks_per_second),
-            [fx(2), Fx::from_decimal(9, 4), half(5)]
+            [fx(1), Fx::from_decimal(9, 8), Fx::from_decimal(5, 4)]
         );
         // Expand Barrier: + 30, then + 15 each. Shield 80.
         assert_eq!(
@@ -621,7 +624,7 @@ mod tests {
         let caliber = [1, 2, 3].map(|times| striker(Tech::HighCaliber, times).damage.raw());
         assert_eq!(caliber, [15_826_944, 17_013_964, 18_290_011]);
         let rapid = [1, 2, 3].map(|times| striker(Tech::RapidFire, times).attacks_per_second.raw());
-        assert_eq!(rapid, [108_134, 121_241, 134_348]);
+        assert_eq!(rapid, [54_067, 60_621, 67_175]);
     }
 
     #[test]
@@ -675,8 +678,8 @@ mod tests {
             .splash_radius,
             Fx::from_int(105)
         );
-        // The per-tick speed is divided after every level: Sentinel 65 x
-        // 6/5 x 11/10 = 85.8 per second.
+        // The per-tick speed is divided after every level: Sentinel 32.5 x
+        // 6/5 x 11/10 = 42.9 per second.
         let sentinel = effective_stats(UnitKind::Sentinel, &[Tech::Overdrive, Tech::Overdrive]);
         assert_eq!(
             sentinel.move_speed_per_tick.raw(),

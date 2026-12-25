@@ -125,16 +125,17 @@ fn ac123_war_college_gives_every_pack_of_earlier_rounds_360_experience() {
     state.players[0].packs[1].xp = 5;
     let mut plan = taking(1);
     plan.packs = vec![planned_pack(UnitKind::Sniper, 0, 22, point(600, 1_000))];
-    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(700));
+    // 1,000 - 50 for the card - 100 for the Sniper.
+    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(850));
     let xp: Vec<u32> = state.players[0].packs.iter().map(|pack| pack.xp).collect();
     assert_eq!(xp, [360, 365, 0], "not the pack bought with it");
     // Strikers that lack 360 of the 1,440 for a level can buy it in the
-    // same plan: 1,000 - 200 for the card - 200.
+    // same plan: 1,000 - 50 for the card - 200.
     let mut state = offering(Card::WarCollege);
     state.players[0].packs[0].xp = 1_080;
     let mut plan = taking(1);
     plan.levels = vec![UnitId(1)];
-    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(600));
+    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(750));
     assert_eq!(state.players[0].packs[0].level, 2);
     // With no pack it does nothing, and can be taken (Q448).
     let mut state = with_offer(duel(5, 200), &[offered(Card::WarCollege)]);
@@ -143,7 +144,7 @@ fn ac123_war_college_gives_every_pack_of_earlier_rounds_360_experience() {
         &state.players[0],
         &offered(Card::WarCollege)
     ));
-    assert_eq!(apply_plan(&mut state, Slot(0), &taking(1)), Ok(0));
+    assert_eq!(apply_plan(&mut state, Slot(0), &taking(1)), Ok(150));
 }
 
 #[test]
@@ -185,8 +186,9 @@ fn ac123_elite_packs_are_bought_at_level_2_from_the_plan_that_takes_it() {
         planned_pack(UnitKind::Striker, 0, 22, point(600, 1_000)),
         planned_pack(UnitKind::Sniper, 0, 25, point(600, 1_100)),
     ];
-    // 300 for the card, 300 for the Strikers, 100 for the Sniper.
-    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(300));
+    // 400 for the card, 200 x 7/4 = 350 for the Strikers, 100 for the
+    // Sniper.
+    assert_eq!(apply_plan(&mut state, Slot(0), &plan), Ok(150));
     let levels: Vec<u32> = state.players[0].packs.iter().map(|p| p.level).collect();
     assert_eq!(levels, [1, 1, 2, 1], "a pack placed before keeps its level");
 }

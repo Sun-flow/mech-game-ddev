@@ -106,7 +106,7 @@ pub struct TickFrame {
     /// ground lies. Step 4 fills it before its first unit.
     pub(crate) on_ground: Vec<crate::ground::OnGround>,
     /// R20.30: for each unit, by its place in the unit list, whether an
-    /// enemy's Static Barrier slows it in step 4 of this tick; empty when
+    /// enemy's Static Barrier slows and chills it in step 4 of this tick; empty when
     /// none does. Step 4 fills it before its first unit.
     pub(crate) in_static_barrier: Vec<bool>,
     /// R21.5: the pending counters, pairs (Berserker, attacker) in the
@@ -213,8 +213,9 @@ pub(crate) fn fields_step(state: &mut BattleState) {
 
 /// Step 9, end: `state.tick` becomes T + 1, and the battle is over if R8.15
 /// says so: at most one team has a living unit and neither a projectile nor a
-/// delayed blast exists, or `tick` is 2,700. This is the only place the end is tested, so every battle
-/// runs at least one tick.
+/// delayed blast exists, or `tick` is the longest battle's (5,400 to start).
+/// This is the only place the end is tested, so every battle runs at least
+/// one tick.
 pub(crate) fn end_step(state: &mut BattleState) -> BattleStatus {
     state.tick = state.tick.saturating_add(1);
     let out_of_time = state.tick >= state.longest_battle_ticks;
@@ -438,28 +439,28 @@ mod tests {
     }
 
     #[test]
-    fn r8_15_the_battle_is_over_at_tick_2700_whoever_is_alive() {
+    fn r8_15_the_battle_is_over_at_tick_5400_whoever_is_alive() {
         let mut state = duel(two_sides());
         state.projectiles.push(projectile());
-        state.tick = 2_698;
+        state.tick = 5_398;
         assert_eq!(end_step(&mut state), BattleStatus::Running);
-        assert_eq!(state.tick, 2_699);
+        assert_eq!(state.tick, 5_399);
         assert_eq!(end_step(&mut state), BattleStatus::Over);
-        assert_eq!(state.tick, 2_700);
+        assert_eq!(state.tick, 5_400);
     }
 
     #[test]
-    fn r8_15_two_sides_that_never_fight_it_out_stop_at_2700_ticks() {
+    fn r8_15_two_sides_that_never_fight_it_out_stop_at_5400_ticks() {
         // Step 9 alone, so the test does not depend on what steps 2 to 8 do
         // to the units.
         let mut state = duel(two_sides());
         let mut ticks = 0;
         while end_step(&mut state) == BattleStatus::Running {
             ticks += 1;
-            assert!(ticks < 5_000);
+            assert!(ticks < 10_000);
         }
-        assert_eq!(state.tick, 2_700);
-        assert_eq!(ticks, 2_699);
+        assert_eq!(state.tick, 5_400);
+        assert_eq!(ticks, 5_399);
     }
 
     /// The field of `team` as a build from the present positions gives it.
@@ -494,7 +495,7 @@ mod tests {
         assert_eq!(at_0.fields[1].cells, old[1]);
 
         // T % 6 == 1: team 1 only.
-        for tick in [1, 7, 2_695] {
+        for tick in [1, 7, 5_395] {
             let mut at_1 = state.clone();
             at_1.tick = tick;
             fields_step(&mut at_1);
@@ -633,7 +634,7 @@ mod tests {
         let mut hooked_frame = TickFrame::default();
         let mut calls = 0usize;
         let mut events = 0usize;
-        for tick in 0..120 {
+        for tick in 0..240 {
             let plain_status = step(&mut plain, &mut plain_frame);
             let hooked_status = step_with(&mut hooked, &mut hooked_frame, |_| calls += 1);
             assert_eq!(plain_status, hooked_status, "tick {tick}");
@@ -643,8 +644,8 @@ mod tests {
             assert_eq!(plain, hooked, "tick {tick}");
             events += plain_frame.events.len();
         }
-        assert_eq!(calls, 120 * TickPart::ALL.len());
-        assert!(events > 0, "the scenario fights within 120 ticks");
+        assert_eq!(calls, 240 * TickPart::ALL.len());
+        assert!(events > 0, "the scenario fights within 240 ticks");
     }
 
     #[test]

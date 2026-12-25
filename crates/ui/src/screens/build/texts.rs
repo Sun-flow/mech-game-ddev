@@ -488,8 +488,8 @@ texts! {
         entry("build.effect.hardened_frame", "Maximum HP x 6/5."),
         entry("build.effect.overdrive", "Move speed x 6/5."),
         entry("build.effect.high_caliber", "Damage x 23/20."),
-        entry("build.effect.rapid_fire", "Attacks per second +0.4."),
-        entry("build.effect.frenzy", "Attacks per second +0.5."),
+        entry("build.effect.rapid_fire", "Attacks per second +0.2."),
+        entry("build.effect.frenzy", "Attacks per second +0.25."),
         entry("build.effect.stabilizer", "Minimum range becomes 75."),
         entry(
             "build.effect.barrier",
@@ -580,7 +580,7 @@ texts! {
         ),
         entry(
             "build.effect.incendiary_rounds",
-            "Each hit has a 30% chance to set the unit burning: 20 damage a second for 3 s.",
+            "Each hit has a 30% chance to set the unit burning: 60 damage a second for 3 s.",
         ),
         entry(
             "build.effect.incendiary_canisters",
@@ -693,8 +693,8 @@ texts! {
         ("hardened_frame", entry("build.later.hardened_frame", "Maximum HP x 11/10.")),
         ("overdrive", entry("build.later.overdrive", "Move speed x 11/10.")),
         ("high_caliber", entry("build.later.high_caliber", "Damage x 43/40.")),
-        ("rapid_fire", entry("build.later.rapid_fire", "Attacks per second +0.2.")),
-        ("frenzy", entry("build.later.frenzy", "Attacks per second +0.25.")),
+        ("rapid_fire", entry("build.later.rapid_fire", "Attacks per second +0.1.")),
+        ("frenzy", entry("build.later.frenzy", "Attacks per second +0.125.")),
         ("expand_barrier", entry("build.later.expand_barrier", "Barrier radius +15.")),
         ("blast_radius", entry("build.later.blast_radius", "Splash radius +12.5.")),
         ("fortify", entry("build.later.fortify", "Maximum HP +125 and armour +7.5.")),

@@ -294,9 +294,11 @@ fn pin_setups() -> Vec<SandboxSetup> {
 }
 
 /// Q395: the sandbox places through the AI's search (`ai::find_position`).
-/// These places were recorded from the copy of R8.34 it had of its own, on
-/// the duel layout, before that copy was removed: the same packs go to the
-/// same places.
+/// These places come from R8.34 written a second time from the rule's text,
+/// outside this code, on the duel layout of section 12.5; on the arena of
+/// version 0.6.1 that writing gives the places recorded from the copy of
+/// R8.34 the sandbox had of its own before that copy was removed. The same
+/// packs go to the same places.
 #[test]
 fn section_13_7_the_places_are_those_the_sandbox_own_copy_of_r8_34_gave() {
     let mut sides = [empty_side(), empty_side()];
@@ -311,37 +313,35 @@ fn section_13_7_the_places_are_those_the_sandbox_own_copy_of_r8_34_gave() {
     assert_eq!(
         places(&state),
         vec![
-            (0, 0, 397, 1823),
-            (0, 0, 383, 1363),
-            (0, 0, 401, 334),
-            (0, 5, 400, 1314),
-            (0, 5, 376, 727),
-            (0, 6, 367, 2383),
-            (0, 6, 363, 1650),
-            (0, 6, 364, 1457),
-            (0, 6, 347, 1127),
-            (0, 11, 371, 390),
-            (1, 1, 1057, 679),
-            (1, 1, 1114, 1992),
-            (1, 7, 1089, 1958),
-            (1, 7, 1041, 1085),
-            (1, 7, 1090, 277),
-            (1, 12, 1060, 1277),
-            (1, 12, 1093, 2306),
+            (0, 0, 537, 1006),
+            (0, 0, 523, 1032),
+            (0, 0, 541, 1088),
+            (0, 5, 540, 2845),
+            (0, 5, 516, 2287),
+            (0, 6, 497, 422),
+            (0, 6, 503, 110),
+            (0, 6, 504, 2997),
+            (0, 6, 487, 3402),
+            (0, 11, 483, 2237),
+            (1, 1, 1511, 419),
+            (1, 1, 1477, 1963),
+            (1, 7, 1534, 3384),
+            (1, 7, 1509, 2422),
+            (1, 7, 1461, 196),
+            (1, 12, 1510, 651),
+            (1, 12, 1480, 2870),
         ]
     );
 }
 
 /// Q395, the wide pin: 40 seeds on every wall layout of the duel, both
-/// sides with up to 10 packs of every kind. The count and the sum of all
-/// places were recorded from the sandbox's own copy of R8.34 before it was
-/// removed, and they held until the Echo's pack became one unit, 24 x 24
-/// where it was 54 x 24 (A193), which moves every pack placed after an Echo.
-/// The setups have had no Echo packs since: their count and sum, 33,594 and
-/// the one below, were recorded with the code as it was before that change
-/// (`main` at `f766d573`, which still gave the first record, 36,006 packs,
-/// for the setups with Echo packs), so they do not come from the code under
-/// test.
+/// sides with up to 10 packs of every kind but the Echo and the Summoner.
+/// The count and the sum of all places, 33,594 and the one below, come from
+/// R8.34 written a second time from the rule's text, outside this code, on
+/// the arena, the zones and the walls of section 12.5, so they do not come
+/// from the code under test. On the arena of version 0.6.1 that writing
+/// gives the count and the sum recorded then, 33,594 and
+/// `0xb500_2b55_af2b_32d5`, which the code as it was at `f766d573` gave.
 #[test]
 fn section_13_7_many_setups_place_as_the_sandbox_own_copy_of_r8_34_did() {
     let mut sum = PLACES_SUM_START;
@@ -352,7 +352,7 @@ fn section_13_7_many_setups_place_as_the_sandbox_own_copy_of_r8_34_did() {
         sum = places_sum(sum, &placed);
     }
     assert_eq!(placed_packs, 33_594);
-    assert_eq!(sum, 0xb500_2b55_af2b_32d5);
+    assert_eq!(sum, 0xa1a3_3889_694b_3361);
 }
 
 /// Side 0's zone of the duel with every other box of a Sniper's size held
@@ -398,11 +398,12 @@ fn chessboard_state() -> sim::MatchState {
 }
 
 /// Q395, the scan: on the chessboard, 10 Sniper packs and one of every
-/// other kind for each of 4 seeds. When the places were recorded, 39 of the
-/// 40 packs placed were placed by the scan and 1 by a random try; the 48
-/// others found no place after all their tries. The count and the sum of the
-/// places were recorded from the sandbox's own copy of R8.34 before it was
-/// removed.
+/// other kind for each of 4 seeds. By R8.34 written a second time from the
+/// rule's text, outside this code, 37 of the 40 packs placed are placed by
+/// the scan and 3 by a random try; the 60 others find no place after all
+/// their tries. The count and the sum of the places come from that writing,
+/// which on the arena of version 0.6.1 gives those recorded from the
+/// sandbox's own copy of R8.34 before it was removed.
 #[test]
 fn section_13_7_a_crowded_zone_is_filled_as_the_sandbox_own_copy_of_r8_34_did() {
     let mut asked = empty_side();
@@ -419,9 +420,9 @@ fn section_13_7_a_crowded_zone_is_filled_as_the_sandbox_own_copy_of_r8_34_did() 
         placed_packs += placed.len();
         sum = places_sum(sum, &placed);
     }
-    // 22 packs asked for each seed; the 10 Snipers find a place.
+    // 25 packs asked for each seed; the 10 Snipers find a place.
     assert_eq!(placed_packs, 40);
-    assert_eq!(sum, 0x1a47_47b7_75d9_e5fd);
+    assert_eq!(sum, 0xbacc_a89f_5660_f1fd);
 }
 
 /// The match state with no packs: what each pack was placed against, with

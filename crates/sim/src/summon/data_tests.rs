@@ -51,7 +51,7 @@ fn ac139_the_summoners_row_is_that_of_section_12_1() {
     assert_eq!(row.attacks_per_second, whole(0));
     assert_eq!(row.projectile, Some(ProjectileKind::Summon));
     assert_eq!(row.projectile_speed, whole(0));
-    assert_eq!(row.move_speed, whole(60));
+    assert_eq!(row.move_speed, whole(30));
     assert_eq!(row.radius, whole(15));
     assert_eq!(row.armour, whole(0));
     assert_eq!(row.splash_radius, whole(0));
@@ -65,10 +65,10 @@ fn ac139_the_thralls_row_is_that_of_section_12_1() {
     assert_eq!(row.damage, whole(120));
     assert_eq!(row.range, whole(30));
     assert_eq!(row.min_range, whole(0));
-    assert_eq!(row.attacks_per_second, Fx::from_decimal(10, 10));
+    assert_eq!(row.attacks_per_second, Fx::from_decimal(5, 10));
     assert_eq!(row.projectile, None);
     assert_eq!(row.projectile_speed, whole(0));
-    assert_eq!(row.move_speed, whole(130));
+    assert_eq!(row.move_speed, whole(65));
     assert_eq!(row.radius, whole(6));
     assert_eq!(row.armour, whole(0));
     assert_eq!(row.splash_radius, whole(0));
@@ -80,10 +80,10 @@ fn ac139_the_thralls_row_is_that_of_section_12_1() {
 #[test]
 fn the_thralls_derived_values_are_those_of_section_12_13() {
     let row = unit_stats(UnitKind::Thrall);
-    assert_eq!(row.attacks_per_second.raw(), 65_536);
-    assert_eq!((Fx::from_int(30) / row.attacks_per_second).raw(), 1_966_080);
-    assert_eq!(row.move_speed.div_int(30).raw(), 283_989);
-    assert_eq!(row.damage * row.attacks_per_second, whole(120));
+    assert_eq!(row.attacks_per_second.raw(), 32_768);
+    assert_eq!((Fx::from_int(30) / row.attacks_per_second).raw(), 3_932_160);
+    assert_eq!(row.move_speed.div_int(30).raw(), 141_994);
+    assert_eq!(row.damage * row.attacks_per_second, whole(60));
     assert_eq!(unit_value_of(UnitKind::Thrall), 15);
 }
 
@@ -156,7 +156,7 @@ fn ac139_tech_48_is_ranged_spawns_a_stat_tech_of_the_summoner_that_changes_the_t
         [
             StatChange::Set(Stat::AttackRange, whole(140)),
             StatChange::Shoots(ProjectileKind::Bullet),
-            StatChange::Set(Stat::ProjectileSpeed, whole(350)),
+            StatChange::Set(Stat::ProjectileSpeed, whole(175)),
         ]
     );
 }

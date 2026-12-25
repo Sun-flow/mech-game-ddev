@@ -14,7 +14,7 @@ use sim::{UnitId, UnitKind};
 fn strikers(counter: u32, y: i32, xp: u32) -> PlacedPack {
     PlacedPack {
         xp,
-        ..placed(UnitKind::Striker, counter, 900, y)
+        ..placed(UnitKind::Striker, counter, 1_320, y)
     }
 }
 
@@ -54,7 +54,7 @@ fn r17_10_the_ai_levels_a_summoner() {
     let n = match_with_first_pick(0);
     let summoner = |xp| PlacedPack {
         xp,
-        ..placed(UnitKind::Summoner, 1, 900, 900)
+        ..placed(UnitKind::Summoner, 1, 1_320, 900)
     };
     let plan = random_plan(&round_two(300, &[summoner(2_160)]), n);
     assert_eq!(plan.levels, vec![id(1)]);

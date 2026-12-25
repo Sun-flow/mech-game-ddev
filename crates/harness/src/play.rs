@@ -19,7 +19,7 @@ use crate::{GAME_VERSION, fail, option_pairs, usage, write_match_file};
 const UPDATE_MS: u64 = 1_000;
 
 /// How many updates may pass without a new match file before the run is
-/// given up: far more than the longest battle (2,700 ticks at 8 per update)
+/// given up: far more than the longest battle (5,400 ticks at 8 per update)
 /// needs, so it is reached only if the session stops moving.
 const MOST_UPDATES_PER_ROUND: u32 = 10_000;
 

@@ -60,7 +60,7 @@ pub(crate) fn layout_walls(number: u8) -> Vec<Wall> {
 }
 
 /// The walls of wall layout `number` (1 to 5) as they stood on the duel
-/// arena up to version 0.4.0, two thirds of their size since A140: for
+/// arena up to version 0.4.0, smaller than those of section 12.5: for
 /// tests on the 960 x 1,680 test arena of [`bare_battle`], where the walls of
 /// the layouts would stand off centre or past its edge.
 pub(crate) fn test_arena_walls(number: u8) -> Vec<Wall> {

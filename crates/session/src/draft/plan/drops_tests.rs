@@ -80,10 +80,10 @@ fn r20_14_taking_a_drop_card_places_its_packs_and_a_change_of_card_takes_them_aw
     accept(&mut draft, &state, take(1, None));
     assert_eq!(drops(&draft), [(UnitKind::Chaff, 1)]);
     // The first free unit IDs, at the spot a bought pack would drop to: the
-    // zone's centre, (360, 1,260), turned across the owner's screen (A90).
+    // zone's centre, (500, 1,750), turned across the owner's screen (A90).
     let chaff = draft.plan().drops[0].pack;
     assert_eq!(chaff.first_unit_id.counter(), 4);
-    assert_eq!((chaff.centre, chaff.rotated), (point(360, 1_260), true));
+    assert_eq!((chaff.centre, chaff.rotated), (point(500, 1_750), true));
     // Another card: its drops for the other's. The Chaff's IDs are not
     // given out again (R6.19).
     accept(&mut draft, &state, take(2, Some(UnitKind::Echo)));
@@ -123,7 +123,7 @@ fn r8_25_a_drop_moves_and_turns_like_a_bought_pack_and_keeps_its_place() {
     // Both together, as one step.
     let before = draft.plan().clone();
     accept(&mut draft, &state, move_by(&[chaff, sniper], -100, -200));
-    assert_eq!(draft.plan().drops[0].pack.centre, point(260, 1_060));
+    assert_eq!(draft.plan().drops[0].pack.centre, point(400, 1_550));
     assert_eq!(
         draft.plan().packs[0].centre,
         before.packs[0].centre + point(-100, -200)
@@ -136,9 +136,9 @@ fn r8_25_a_drop_moves_and_turns_like_a_bought_pack_and_keeps_its_place() {
     // Not onto the Strikers of round 1, nor a bought pack onto the drop, nor
     // out of the zone.
     let overlaps = EditRefusal::Placement(PlacementFault::OverlapsPack);
-    refuse(&mut draft, &state, move_by(&[chaff], 140, -580), overlaps);
+    refuse(&mut draft, &state, move_by(&[chaff], 0, -1_070), overlaps);
     let sniper_at = draft.plan().packs[0].centre;
-    let onto = point(260, 1_060) - sniper_at;
+    let onto = point(400, 1_550) - sniper_at;
     let onto = DraftEdit::Move {
         packs: vec![sniper],
         delta: onto,
@@ -152,7 +152,7 @@ fn r8_25_a_drop_moves_and_turns_like_a_bought_pack_and_keeps_its_place() {
     );
     // Another buy leaves it where the player put it.
     accept(&mut draft, &state, buy(UnitKind::Striker));
-    assert_eq!(draft.plan().drops[0].pack.centre, point(260, 1_060));
+    assert_eq!(draft.plan().drops[0].pack.centre, point(400, 1_550));
 }
 
 #[test]
@@ -309,8 +309,8 @@ fn r20_17_bulk_order_taken_after_the_packs_places_their_copy_and_leaves_with_it(
     assert_eq!(drops(&draft), []);
     accept(&mut draft, &state, take(1, None));
     assert_eq!(drops(&draft), [(UnitKind::Sniper, 1)]);
-    // 2,000 less 300 for the card and 300 for the packs.
-    assert_eq!(gold_left(&state, PLAYER_0, draft.shown()), 1_400);
+    // 2,000 less 200 for the card and 300 for the packs.
+    assert_eq!(gold_left(&state, PLAYER_0, draft.shown()), 1_500);
     accept(&mut draft, &state, DraftEdit::SkipCard);
     assert_eq!(drops(&draft), []);
 }
@@ -358,11 +358,11 @@ fn r20_17_of_two_equal_drops_the_one_whose_giver_leaves_goes() {
     }
 }
 
-/// `state` with player 0's zone, x 0 to 720 and y 0 to 2,520, filled with
+/// `state` with player 0's zone, x 0 to 1,000 and y 0 to 3,500, filled with
 /// Snipers of round 1 (boxes of 20 by 20) edge to edge, but for the lowest
 /// `free` columns of its last row.
 fn filled_but_for(state: MatchState, free: i32) -> MatchState {
-    filled_where(state, |row, column| row < 125 || column >= free)
+    filled_where(state, |row, column| row < 174 || column >= free)
 }
 
 /// As [`filled_but_for`], with a Sniper only in the cells `taken` names by
@@ -371,8 +371,8 @@ fn filled_where(mut state: MatchState, taken: impl Fn(i32, i32) -> bool) -> Matc
     let snipers = round_two_with_packs(
         WallLayoutId::NONE,
         0,
-        &(0..126)
-            .flat_map(|row| (0..36).map(move |column| (row, column)))
+        &(0..175)
+            .flat_map(|row| (0..50).map(move |column| (row, column)))
             .filter(|&(row, column)| taken(row, column))
             .map(|(row, column)| {
                 let centre = point(10 + 20 * column, 10 + 20 * row);
@@ -398,7 +398,7 @@ fn r20_14_with_no_room_for_every_drop_the_edit_is_refused() {
     refuse(&mut draft, &state, take(2, None), EditRefusal::NoRoom);
     accept(&mut draft, &state, take(1, None));
     assert_eq!(drops(&draft), [(UnitKind::Sniper, 2)]);
-    assert_eq!(draft.plan().drops[0].pack.centre, point(10, 2_510));
+    assert_eq!(draft.plan().drops[0].pack.centre, point(10, 3_490));
     // The drop stands in the way of a bought pack.
     refuse(
         &mut draft,
@@ -449,13 +449,13 @@ fn r20_17_a_refund_or_a_card_that_leaves_no_room_for_a_copy_is_refused() {
         (60..60 + rows).contains(&row) && (10..10 + columns).contains(&column)
     };
     let state = filled_where(with_bulk_order(2), |row, column| {
-        !hole(row, column) && (row < 125 || column >= 2)
+        !hole(row, column) && (row < 174 || column >= 2)
     });
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, buy(UnitKind::Sniper));
     let sniper = draft.plan().packs[0];
     let copy = draft.plan().drops[0].pack;
-    for (pack, to) in [(sniper, point(10, 2_510)), (copy, point(30, 2_510))] {
+    for (pack, to) in [(sniper, point(10, 3_490)), (copy, point(30, 3_490))] {
         let edit = DraftEdit::Move {
             packs: vec![PackId(pack.first_unit_id.0)],
             delta: to - pack.centre,

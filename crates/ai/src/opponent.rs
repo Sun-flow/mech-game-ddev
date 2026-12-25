@@ -57,7 +57,7 @@ pub enum Positions {
     /// the arena, seen from the AI's zone".
     AsPlaced,
     /// R19.8, a round robin: the zone's two ends added, less that
-    /// coordinate, which for the round robin's zone is 2,520 less the
+    /// coordinate, which for the round robin's zone is 3,500 less the
     /// coordinate, "because one of the two fights turned a half turn".
     HalfTurned,
 }
@@ -282,7 +282,7 @@ mod tests {
         );
         let read = Opponent::of_round(&state, Slot(1), None);
         assert_eq!(read.packs, vec![seen(UnitKind::Sniper, 1_000)]);
-        // In a round robin: 2,520 less the coordinate rounded down.
+        // In a round robin: 3,500 less the coordinate rounded down.
         let mut state = match_on(LayoutId::Rr8);
         give(
             &mut state,
@@ -290,11 +290,11 @@ mod tests {
             &[pack_at(UnitKind::Sniper, centre, false)],
         );
         let read = Opponent::of_round(&state, Slot(6), Some(Slot(3)));
-        assert_eq!(read.packs, vec![seen_of(3, UnitKind::Sniper, 1_520, 1_000)]);
+        assert_eq!(read.packs, vec![seen_of(3, UnitKind::Sniper, 2_500, 1_000)]);
     }
 
     /// R19.5: "In a round robin it is the player this round's pairs give
-    /// the AI"; R19.8: "For a round robin it is 2,520 less that
+    /// the AI"; R19.8: "For a round robin it is 3,500 less that
     /// coordinate."
     #[test]
     fn r19_5_a_round_robins_ai_reads_the_paired_player_alone_half_turned() {
@@ -310,9 +310,9 @@ mod tests {
             &[pack_at(UnitKind::Chaff, point(600, 2_000), true)],
         );
         let read = Opponent::of_round(&state, Slot(0), Some(Slot(2)));
-        assert_eq!(read.packs, vec![seen_of(2, UnitKind::Striker, 2_120, 400)]);
+        assert_eq!(read.packs, vec![seen_of(2, UnitKind::Striker, 3_100, 400)]);
         let read = Opponent::of_round(&state, Slot(0), Some(Slot(4)));
-        assert_eq!(read.packs, vec![seen_of(4, UnitKind::Chaff, 520, 2_000)]);
+        assert_eq!(read.packs, vec![seen_of(4, UnitKind::Chaff, 1_500, 2_000)]);
         // No pair, or itself: nothing to read.
         assert_eq!(
             Opponent::of_round(&state, Slot(0), None),
@@ -331,7 +331,7 @@ mod tests {
     #[test]
     fn r19_5_a_free_for_alls_ai_reads_every_players_kinds_and_positions() {
         let mut state = match_on(LayoutId::Ffa4);
-        // Slot 0 (across is x, from 630 to 2,250) faces slot 2; slots 1 and
+        // Slot 0 (across is x, from 875 to 3,125) faces slot 2; slots 1 and
         // 3 are neighbours, whose zones run along y.
         give(
             &mut state,
@@ -346,7 +346,7 @@ mod tests {
         give(
             &mut state,
             Slot(3),
-            &[pack_at(UnitKind::Chaff, point(2_500, 1_500), false)],
+            &[pack_at(UnitKind::Chaff, point(3_500, 1_500), false)],
         );
         let read = Opponent::of_round(&state, Slot(0), None);
         assert_eq!(
@@ -354,7 +354,7 @@ mod tests {
             vec![
                 seen_of(1, UnitKind::Sentinel, 300, 1_000),
                 seen_of(2, UnitKind::Ranger, 900, 900),
-                seen_of(3, UnitKind::Chaff, 2_500, 1_500),
+                seen_of(3, UnitKind::Chaff, 3_500, 1_500),
             ]
         );
         // Slot 1 (across is y) sees the same board from its side.
@@ -371,8 +371,8 @@ mod tests {
         put_out(&mut state, Slot(1));
         put_out(&mut state, Slot(2));
         let read = Opponent::of_round(&state, Slot(0), None);
-        assert_eq!(read.packs, vec![seen_of(3, UnitKind::Chaff, 2_500, 1_500)]);
-        assert_eq!(read.mass(), Some(2_500));
+        assert_eq!(read.packs, vec![seen_of(3, UnitKind::Chaff, 3_500, 1_500)]);
+        assert_eq!(read.mass(), Some(3_500));
     }
 
     /// R19.15 (A250): "no pack of its owner ... within 250 of it by their
@@ -427,7 +427,7 @@ mod tests {
             read.packs[0].across
         };
         assert_eq!(across(Positions::AsPlaced), Some(700));
-        assert_eq!(across(Positions::HalfTurned), Some(1_820));
+        assert_eq!(across(Positions::HalfTurned), Some(2_800));
         assert_eq!(across(Positions::NotRead), None);
     }
 
@@ -510,7 +510,7 @@ mod tests {
         let field = Field::of(&state, Slot(0)).unwrap();
         let read = opponent(&[
             seen_of(1, UnitKind::Ranger, 300, 1_000),
-            seen_of(3, UnitKind::Sniper, 2_500, 1_000),
+            seen_of(3, UnitKind::Sniper, 3_500, 1_000),
         ]);
         assert_eq!(read.flank_side(&field), FlankSide::Upper);
     }
@@ -523,24 +523,24 @@ mod tests {
         let state = match_on(LayoutId::Duel);
         let field = Field::of(&state, Slot(1)).unwrap();
         let side = |packs: &[OpponentPack]| opponent(packs).flank_side(&field);
-        // Rangers (200) below the middle, 1,260, and a Sniper (100) above.
+        // Rangers (200) below the middle, 1,750, and a Sniper (100) above.
         assert_eq!(
-            side(&[seen(UnitKind::Ranger, 1_000), seen(UnitKind::Sniper, 1_500)]),
+            side(&[seen(UnitKind::Ranger, 1_000), seen(UnitKind::Sniper, 2_000)]),
             FlankSide::Upper
         );
         assert_eq!(
-            side(&[seen(UnitKind::Sniper, 1_000), seen(UnitKind::Ranger, 1_500)]),
+            side(&[seen(UnitKind::Sniper, 1_000), seen(UnitKind::Ranger, 2_000)]),
             FlankSide::Lower
         );
         // A tie, and no pack at all: the lower half.
         assert_eq!(
-            side(&[seen(UnitKind::Sniper, 1_000), seen(UnitKind::Chaff, 1_500)]),
+            side(&[seen(UnitKind::Sniper, 1_000), seen(UnitKind::Chaff, 2_000)]),
             FlankSide::Lower
         );
         assert_eq!(side(&[]), FlankSide::Lower);
         // P62.4: a pack at the middle is in the upper half; one below it
         // in the lower.
-        assert_eq!(side(&[seen(UnitKind::Sniper, 1_260)]), FlankSide::Lower);
-        assert_eq!(side(&[seen(UnitKind::Sniper, 1_259)]), FlankSide::Upper);
+        assert_eq!(side(&[seen(UnitKind::Sniper, 1_750)]), FlankSide::Lower);
+        assert_eq!(side(&[seen(UnitKind::Sniper, 1_749)]), FlankSide::Upper);
     }
 }

@@ -207,29 +207,30 @@ fn r20_21_a_launch_and_an_interception_are_not_a_first_attack() {
 // ---------------------------------------------------------------------
 
 #[test]
-fn example_25_attrition_doctrine_acts_from_tick_900_on_after_opening_volley() {
+fn example_25_attrition_doctrine_acts_from_tick_600_on_after_opening_volley() {
     let cards = [Card::OpeningVolley, Card::AttritionDoctrine];
     let mut state = attacker(UnitKind::Striker, &cards);
-    // As with Munitions: 210 x 11/10.
-    state.players[0].stats[UnitKind::Striker as usize].damage = whole(231);
+    // As with Munitions: 210 x 6/5.
+    state.players[0].stats[UnitKind::Striker as usize].damage = whole(252);
     let fresh = state.clone();
 
-    state.tick = 899;
-    assert_eq!(shot(&mut state), part(693, 2));
-    assert_eq!(shot(&mut state), whole(231));
-    state.tick = 900;
-    // 288.75.
-    assert_eq!(shot(&mut state), part(1_155, 4));
+    // The first attack: 252 x 3/2 = 378.
+    state.tick = 599;
+    assert_eq!(shot(&mut state), whole(378));
+    assert_eq!(shot(&mut state), whole(252));
+    state.tick = 600;
+    // 252 x 5/4.
+    assert_eq!(shot(&mut state), whole(315));
 
-    // A first attack at tick 900: 346.5 x 5/4 = 433.125.
+    // A first attack at tick 600: 378 x 5/4 = 472.5.
     let mut state = fresh.clone();
-    state.tick = 900;
-    assert_eq!(shot(&mut state), part(3_465, 8));
+    state.tick = 600;
+    assert_eq!(shot(&mut state), part(945, 2));
 
     // The order shows in the last digits: 5 raw x 3/2 = 7, x 5/4 = 8; the
     // other way 6, then 9.
     let mut state = fresh;
-    state.tick = 900;
+    state.tick = 600;
     state.players[0].stats[UnitKind::Striker as usize].damage = Fx::from_raw(5);
     assert_eq!(shot(&mut state), Fx::from_raw(8));
 }
@@ -239,7 +240,7 @@ fn r20_21_a_counterattack_gains_from_neither_card_and_is_not_a_first_attack() {
     let cards = [Card::OpeningVolley, Card::AttritionDoctrine];
     let mut state = attacker(UnitKind::Berserker, &cards);
     give_techs(&mut state, 0, UnitKind::Berserker, &[Tech::Retribution]);
-    state.tick = 900;
+    state.tick = 600;
     // The fourth value of this generator passes a 30% roll.
     state.rng = Rng::from_seed(2);
     for _ in 0..3 {
@@ -255,12 +256,12 @@ fn r20_21_a_counterattack_gains_from_neither_card_and_is_not_a_first_attack() {
 
 #[test]
 fn r20_21_damage_that_is_no_attack_of_step_6_gains_from_neither_card() {
-    // Both players hold both cards, at tick 900. Poison takes 2,200 x 1/100,
-    // a burn 10 and a burning ground 20, all in one step 4.
+    // Both players hold both cards, at tick 600. Poison takes 2,200 x 1/100,
+    // a burn 30 and a burning ground 20, all in one step 4.
     let cards = [Card::OpeningVolley, Card::AttritionDoctrine];
     let mut state = attacker(UnitKind::Striker, &cards);
     give_cards(&mut state, 1, &cards);
-    state.tick = 900;
+    state.tick = 600;
     let foe = at(&state, FOE);
     state.units[foe] = Unit {
         poison_stacks: 1,
@@ -285,12 +286,12 @@ fn r20_21_damage_that_is_no_attack_of_step_6_gains_from_neither_card() {
         acid: false,
     });
     timers(&mut state, 1);
-    assert_eq!(of(&state, FOE).hp, whole(2_200 - 22 - 10 - 20));
+    assert_eq!(of(&state, FOE).hp, whole(2_200 - 22 - 30 - 20));
 
     // Death Throes: 250 less the Sentinel's 60.
     let mut state = attacker(UnitKind::Berserker, &cards);
     give_techs(&mut state, 0, UnitKind::Berserker, &[Tech::DeathThroes]);
-    state.tick = 900;
+    state.tick = 600;
     set(&mut state, |berserker| {
         berserker.alive = false;
         berserker.hp = Fx::ZERO;
@@ -313,7 +314,7 @@ fn p67_6_flak_burst_deals_the_damage_the_rocket_was_fired_with() {
     let cards = [Card::OpeningVolley, Card::AttritionDoctrine];
     let mut state = holder(UnitKind::Interceptor, &cards);
     give_techs(&mut state, 0, UnitKind::Interceptor, &[Tech::FlakBurst]);
-    state.tick = 900;
+    state.tick = 600;
     let foe = at(&state, FOE);
     state.units[foe].pos = point(500, 610);
     let mut shell = damage::testing::rocket(1, FOE, point(500, 600));
@@ -329,7 +330,7 @@ fn p67_6_flak_burst_deals_the_damage_the_rocket_was_fired_with() {
 // ---------------------------------------------------------------------
 
 #[test]
-fn r8_14_deployment_shields_gives_each_unit_a_tenth_of_its_maximum_hp() {
+fn r8_14_deployment_shields_gives_each_unit_three_twentieths_of_its_maximum_hp() {
     let mut state = new_match(LayoutId::Duel, WallLayoutId::NONE);
     let held = |card, kind| HeldCard {
         card,
@@ -364,14 +365,15 @@ fn r8_14_deployment_shields_gives_each_unit_a_tenth_of_its_maximum_hp() {
     let battle = create_battle(&state, 1);
     for unit in &battle.units {
         let shield = match (unit.owner, unit.kind) {
-            (Slot(0), UnitKind::Striker) => whole(72),
-            (Slot(0), _) => whole(440),
+            (Slot(0), UnitKind::Striker) => whole(108),
+            (Slot(0), _) => whole(660),
             _ => Fx::ZERO,
         };
         assert_eq!(unit.shield_hp, shield, "{:?}", unit.id);
         assert_eq!(unit.hp, battle.stats_of(unit).max_hp);
     }
-    // 600 x 6/5 = 720, and a level 2 Sentinel has 4,400.
+    // 600 x 6/5 = 720, x 3/20 = 108; a level 2 Sentinel has 4,400, x 3/20 =
+    // 660.
     assert_eq!(battle.units.len(), 10);
 }
 
@@ -439,13 +441,19 @@ fn r8_12_the_shield_takes_what_it_can_and_counts_as_soaked_only() {
 }
 
 #[test]
-fn example_25_a_shield_of_220_takes_its_part_of_the_first_hit() {
+fn example_25_a_shield_of_330_takes_the_first_hit_and_its_last_12_of_the_second() {
     let cards = [Card::DeploymentShields, Card::LastStand];
     let mut state = holder(UnitKind::Sentinel, &cards);
-    set(&mut state, |sentinel| sentinel.shield_hp = whole(220));
-    // 346.5 less 60 is 286.5: 66.5 from its HP; then 231 less 60.
-    assert_eq!(take(&mut state, part(693, 2)), part(133, 2));
-    assert_eq!(take(&mut state, whole(231)), whole(171));
+    // 2,200 x 3/20.
+    set(&mut state, |sentinel| sentinel.shield_hp = whole(330));
+    // 378 less 60 is 318, all of it the shield's, which keeps 12.
+    assert_eq!(take(&mut state, whole(378)), Fx::ZERO);
+    let sentinel = of(&state, OURS);
+    assert_eq!((sentinel.shield_hp, sentinel.hp), (whole(12), whole(2_200)));
+    // 252 less 60 is 192: the shield's last 12, and 180 from its HP.
+    assert_eq!(take(&mut state, whole(252)), whole(180));
+    let sentinel = of(&state, OURS);
+    assert_eq!((sentinel.shield_hp, sentinel.hp), (Fx::ZERO, whole(2_020)));
 }
 
 #[test]
@@ -492,9 +500,9 @@ fn r21_3_a_blow_the_shield_takes_whole_fires_no_share_of_hp_and_heals_no_lifeste
     give_techs(&mut state, 0, UnitKind::Berserker, &[Tech::Lifesteal]);
     set(&mut state, |berserker| berserker.hp = whole(200));
     let foe = at(&state, FOE);
-    state.units[foe].shield_hp = whole(220);
+    state.units[foe].shield_hp = whole(330);
     attack_now(&mut state);
-    assert_eq!(of(&state, FOE).shield_hp, whole(145));
+    assert_eq!(of(&state, FOE).shield_hp, whole(255));
     assert_eq!(of(&state, OURS).hp, whole(200));
 }
 
@@ -524,19 +532,21 @@ fn r8_12_undying_and_retribution_with_a_shield() {
 // ---------------------------------------------------------------------
 
 #[test]
-fn example_25_last_stand_holds_below_three_tenths_of_maximum_hp() {
+fn example_25_last_stand_holds_below_two_fifths_of_maximum_hp() {
     let mut state = holder(UnitKind::Sentinel, &[Card::LastStand]);
     let mut taken_at = |hp: i32| {
         set(&mut state, |sentinel| sentinel.hp = whole(hp));
-        take(&mut state, whole(231))
+        take(&mut state, whole(252))
     };
-    assert_eq!(taken_at(2_200), whole(171));
-    assert_eq!(taken_at(660), whole(171));
-    // 171 x 3/4 = 128.25.
-    assert_eq!(taken_at(659), part(513, 4));
+    // 252 less 60 is 192; 2,200 x 2/5 = 880.
+    assert_eq!(taken_at(2_200), whole(192));
+    assert_eq!(taken_at(880), whole(192));
+    // 192 x 13/20 = 124.8: 12,582,912 raw x 13/20 = 8,178,892.8, cut
+    // (R6.10).
+    assert_eq!(taken_at(879), Fx::from_raw(8_178_892));
 
     // The HP when the damage arrives counts, not what it leaves.
-    assert_eq!(taken_at(700), whole(171));
+    assert_eq!(taken_at(900), whole(192));
 
     let mut state = holder(UnitKind::Sentinel, &[]);
     set(&mut state, |sentinel| sentinel.hp = whole(100));
@@ -547,14 +557,16 @@ fn example_25_last_stand_holds_below_three_tenths_of_maximum_hp() {
 fn r8_12_last_stand_leaves_at_least_1_and_never_raises_an_amount() {
     let mut state = holder(UnitKind::Sentinel, &[Card::LastStand]);
     set(&mut state, |sentinel| sentinel.hp = whole(500));
-    // Armour brings 61 down to 1.
+    // Armour brings 61 down to 1, and 1 x 13/20 is raised to 1 again.
     assert_eq!(take(&mut state, whole(61)), Fx::ONE);
     let mut frame = frame_of(&state);
     let mut ignoring = |amount: Fx| {
         let blow = Blow::new(UnitId(OURS), UnitId(FOE), amount, true);
         deal_damage(&mut state, &mut frame, blow)
     };
-    assert_eq!(ignoring(whole(100)), whole(75));
+    // 100 x 13/20.
+    assert_eq!(ignoring(whole(100)), whole(65));
+    // An amount below 1 stays as it was.
     assert_eq!(ignoring(part(1, 2)), part(1, 2));
 }
 
@@ -562,24 +574,26 @@ fn r8_12_last_stand_leaves_at_least_1_and_never_raises_an_amount() {
 fn ac147_the_amount_is_armour_then_last_stand_then_bulk_up_then_the_shield() {
     let cards = [Card::LastStand, Card::DeploymentShields];
     let mut state = holder(UnitKind::Bruiser, &cards);
+    // Below 2/5 of 1,500, which is 600.
     set(&mut state, |bruiser| {
         bruiser.hp = whole(449);
         bruiser.shield_hp = whole(50);
         bruiser.bulk_used = true;
         bruiser.bulk_ticks = 100;
     });
-    // 225 less 25 is 200; x 3/4 = 150; x 7/10 = 105; the shield takes 50.
-    assert_eq!(take(&mut state, whole(225)), whole(55));
+    // 225 less 25 is 200; x 13/20 = 130; x 7/10 = 91; the shield takes 50.
+    assert_eq!(take(&mut state, whole(225)), whole(41));
     let bruiser = of(&state, OURS);
-    assert_eq!((bruiser.shield_hp, bruiser.hp), (Fx::ZERO, whole(394)));
+    assert_eq!((bruiser.shield_hp, bruiser.hp), (Fx::ZERO, whole(408)));
 
-    // Last Stand before Bulk Up shows in the last digit: 131,073 raw x 3/4 =
-    // 98,304, x 7/10 = 68,812; the other way 91,751, then 68,813.
+    // Last Stand before Bulk Up shows in the last digit: 196,612 raw x
+    // 13/20 = 127,797 (.8 cut), x 7/10 = 89,457 (.9 cut); the other way
+    // 137,628 (.4 cut), then 89,458 (.2 cut).
     let mut frame = frame_of(&state);
-    let blow = Blow::new(UnitId(OURS), UnitId(FOE), Fx::from_raw(131_073), true);
+    let blow = Blow::new(UnitId(OURS), UnitId(FOE), Fx::from_raw(196_612), true);
     assert_eq!(
         deal_damage(&mut state, &mut frame, blow),
-        Fx::from_raw(68_812)
+        Fx::from_raw(89_457)
     );
 }
 
@@ -598,9 +612,11 @@ fn ac147_one_hit_through_the_whole_order_of_r21_2() {
         bruiser.armour_lost = whole(5);
     });
     // 200 marked is x 5/4 = 250; on acid x 6/5 = 300; the armour of 25 less
-    // 5 is 20, halved 10: 290; Last Stand x 3/4 = 217.5; Bulk Up x 7/10 =
-    // 152.25; the shield takes 50, and 102.25 is removed.
-    let removed = whole(102) + part(1, 4);
+    // 5 is 20, halved 10: 290; Last Stand x 13/20 = 188.5; Bulk Up x 7/10 =
+    // 131.95; the shield takes 50, and 81.95 is removed. In raw values
+    // 188.5 is 12,353,536, x 7/10 = 8,647,475.2, cut to 8,647,475 (R6.10),
+    // less the shield's 3,276,800.
+    let removed = Fx::from_raw(5_370_675);
     assert_eq!(take(&mut state, whole(200)), removed);
     let bruiser = of(&state, OURS);
     assert_eq!(bruiser.shield_hp, Fx::ZERO);
@@ -625,30 +641,31 @@ fn damaged_sentinel() -> BattleState {
 }
 
 #[test]
-fn p67_1_field_repairs_heals_90_ticks_after_the_last_damage_then_each_15() {
+fn p67_1_field_repairs_heals_60_ticks_after_the_last_damage_then_each_15() {
     let mut state = damaged_sentinel();
-    timers(&mut state, 89);
+    timers(&mut state, 59);
     assert_eq!(of(&state, OURS).hp, whole(1_000));
-    // 2,200 / 100 = 22.
+    // 2,200 / 25 = 88.
     timers(&mut state, 1);
-    assert_eq!(of(&state, OURS).hp, whole(1_022));
+    assert_eq!(of(&state, OURS).hp, whole(1_088));
     timers(&mut state, 14);
-    assert_eq!(of(&state, OURS).hp, whole(1_022));
+    assert_eq!(of(&state, OURS).hp, whole(1_088));
     timers(&mut state, 1);
-    assert_eq!(of(&state, OURS).hp, whole(1_044));
+    assert_eq!(of(&state, OURS).hp, whole(1_176));
 
-    // Damage ends it: 90 ticks more.
-    take(&mut state, whole(104));
-    timers(&mut state, 89);
+    // Damage ends it: 236 less 60 takes it to 1,000 again, and it heals 60
+    // ticks later.
+    assert_eq!(take(&mut state, whole(236)), whole(176));
+    timers(&mut state, 59);
     assert_eq!(of(&state, OURS).hp, whole(1_000));
     timers(&mut state, 1);
-    assert_eq!(of(&state, OURS).hp, whole(1_022));
+    assert_eq!(of(&state, OURS).hp, whole(1_088));
 
     // Without the card the ticks are counted and nothing heals.
     state.players[0].cards.clear();
     timers(&mut state, 60);
-    assert_eq!(of(&state, OURS).unhit_ticks, 150);
-    assert_eq!(of(&state, OURS).hp, whole(1_022));
+    assert_eq!(of(&state, OURS).unhit_ticks, 120);
+    assert_eq!(of(&state, OURS).hp, whole(1_088));
 }
 
 #[test]
@@ -657,17 +674,19 @@ fn p67_1_damage_of_step_4_itself_counts_from_its_own_tick() {
     set(&mut state, |sentinel| {
         sentinel.burn_ticks = 1;
         sentinel.burn_by = UnitId(FOE);
-        sentinel.unhit_ticks = 89;
+        sentinel.unhit_ticks = 59;
     });
+    // The burn's last 30 instead of the heal that was due.
     timers(&mut state, 1);
     assert_eq!(of(&state, OURS).unhit_ticks, 0);
-    assert_eq!(of(&state, OURS).hp, whole(990));
-    timers(&mut state, 89);
-    assert_eq!(of(&state, OURS).hp, whole(990));
+    assert_eq!(of(&state, OURS).hp, whole(970));
+    timers(&mut state, 59);
+    assert_eq!(of(&state, OURS).hp, whole(970));
     timers(&mut state, 1);
-    assert_eq!(of(&state, OURS).hp, whole(1_012));
+    assert_eq!(of(&state, OURS).hp, whole(1_058));
 
-    // The fire of a ground, the unit's own side's included.
+    // The fire of a ground, the unit's own side's included: its 20 in the
+    // 15th tick, when the next heal was due.
     state.grounds.push(Ground {
         team: TeamId(0),
         attacker: UnitId(OURS),
@@ -683,7 +702,7 @@ fn p67_1_damage_of_step_4_itself_counts_from_its_own_tick() {
     });
     timers(&mut state, 15);
     assert_eq!(of(&state, OURS).unhit_ticks, 0);
-    assert_eq!(of(&state, OURS).hp, whole(992));
+    assert_eq!(of(&state, OURS).hp, whole(1_038));
 }
 
 #[test]
@@ -749,39 +768,39 @@ fn r20_21_a_dodged_blow_spends_the_first_attack_and_keeps_the_scouts_quiet_time(
 
 #[test]
 fn r8_11_field_repairs_and_regeneration_both_heal_in_one_tick() {
-    // A Sentinel of 2,200 maximum HP: 22 from the card and 22 from the tech
-    // (A234).
+    // A Sentinel of 2,200 maximum HP: 2,200 / 25 = 88 from the card and 22
+    // from the tech (A234).
     let mut state = holder(UnitKind::Sentinel, &[Card::FieldRepairs]);
     give_techs(&mut state, 0, UnitKind::Sentinel, &[Tech::Regeneration]);
     set(&mut state, |sentinel| {
         sentinel.hp = whole(100);
-        sentinel.unhit_ticks = 89;
+        sentinel.unhit_ticks = 59;
     });
     state.tick = 15;
     timers(&mut state, 1);
-    assert_eq!(of(&state, OURS).hp, whole(144));
+    assert_eq!(of(&state, OURS).hp, whole(210));
 }
 
 #[test]
 fn r20_21_a_dead_unit_and_an_intangible_one_and_the_ticks_without_damage() {
     let mut state = damaged_sentinel();
     set(&mut state, |sentinel| {
-        sentinel.unhit_ticks = 89;
+        sentinel.unhit_ticks = 59;
         sentinel.alive = false;
     });
     timers(&mut state, 5);
-    assert_eq!(of(&state, OURS).unhit_ticks, 89);
+    assert_eq!(of(&state, OURS).unhit_ticks, 59);
     assert_eq!(of(&state, OURS).hp, whole(1_000));
 
     // Nothing reaches an intangible unit, and it can be healed (R21.1).
     let mut state = damaged_sentinel();
     set(&mut state, |sentinel| {
-        sentinel.unhit_ticks = 89;
+        sentinel.unhit_ticks = 59;
         sentinel.intangible_ticks = 30;
     });
     assert_eq!(take(&mut state, whole(500)), Fx::ZERO);
     timers(&mut state, 1);
-    assert_eq!(of(&state, OURS).hp, whole(1_022));
+    assert_eq!(of(&state, OURS).hp, whole(1_088));
 
     // The count stops at the most its field holds, and does not wrap.
     set(&mut state, |sentinel| sentinel.unhit_ticks = u16::MAX);

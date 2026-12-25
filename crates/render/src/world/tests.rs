@@ -275,8 +275,8 @@ pub(super) fn battle(mut units: Vec<Unit>) -> BattleState {
         rng: Rng::from_seed(1),
         next_projectile_id: 1,
         spawn_count: [0; Slot::COUNT],
-        arena_width: Fx::from_int(1_440),
-        arena_height: Fx::from_int(2_520),
+        arena_width: Fx::from_int(2_000),
+        arena_height: Fx::from_int(3_500),
         walls: Vec::new(),
         players: vec![player(0), player(1)],
         units,
@@ -285,7 +285,7 @@ pub(super) fn battle(mut units: Vec<Unit>) -> BattleState {
         grounds: Vec::new(),
         fields: Vec::new(),
         spawns: [0; Slot::COUNT],
-        longest_battle_ticks: 2_700,
+        longest_battle_ticks: 5_400,
     }
 }
 

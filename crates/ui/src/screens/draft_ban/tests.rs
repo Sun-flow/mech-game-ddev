@@ -88,11 +88,11 @@ fn section_10_4_the_detail_line() {
     assert_eq!(
         detail(UnitKind::Berserker),
         "Swarm, melee   ·   HP 1,000   ·   Damage 135   ·   Range 60   ·   \
-         1.5 attacks per second   ·   Pack of 3   ·   200 gold"
+         0.75 attacks per second   ·   Pack of 3   ·   200 gold"
     );
-    assert!(detail(UnitKind::Ranger).contains("0.75 attacks per second"));
+    assert!(detail(UnitKind::Ranger).contains("0.375 attacks per second"));
     assert!(detail(UnitKind::Sentinel).contains("HP 2,200"));
-    assert!(detail(UnitKind::Sentinel).contains("0.8 attacks per second"));
+    assert!(detail(UnitKind::Sentinel).contains("0.4 attacks per second"));
     assert!(detail(UnitKind::Chaff).contains("Pack of 18   ·   100 gold"));
 }
 
@@ -115,7 +115,7 @@ fn a159_a_damage_of_0_is_a_dash_in_the_detail_line() {
     assert_eq!(
         detail(UnitKind::Seeder),
         "Support, canister, splash   ·   HP 900   ·   Damage -   ·   Range 220   ·   \
-         0.25 attacks per second   ·   Pack of 2   ·   200 gold"
+         0.125 attacks per second   ·   Pack of 2   ·   200 gold"
     );
     assert!(TEXT.contains(&DETAIL_NO_DAMAGE));
     for kind in card_kinds() {

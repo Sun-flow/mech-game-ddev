@@ -29,7 +29,7 @@ pub struct RuleConstants {
     pub bans_per_player: u32,
     /// Ticks per second: 30 (R6.4).
     pub ticks_per_second: u32,
-    /// The longest battle: 2,700 ticks (R8.15).
+    /// The longest battle: 5,400 ticks to start (R8.15).
     pub longest_battle_ticks: u32,
     /// Side of a distance-field cell: 10 (R8.2).
     pub field_cell: Fx,
@@ -147,7 +147,7 @@ pub struct RuleConstants {
     pub incendiary_chance: u32,
     /// Burn: how long it lasts from the newest: 90 ticks (R8.11).
     pub burn_ticks: u16,
-    /// Burn: the damage each time: 10.
+    /// Burn: the damage each time: 30.
     pub burn_damage: Fx,
     /// Poison and Burn do their damage when their time left is a multiple of
     /// this many ticks: 15.
@@ -185,9 +185,9 @@ pub struct RuleConstants {
     pub tracer_rounds_pct: u8,
     /// Hunter's Mark: how long the mark lasts: 150 ticks.
     pub hunters_mark_ticks: u16,
-    /// Hunter's Mark: how much more damage, in points of 100: 25.
+    /// Hunter's Mark: how much more damage, in points of 100: 100.
     pub hunters_mark_pct: u8,
-    /// Cryo Rounds: the points of a chill: 3 (R20.28).
+    /// Cryo Rounds: the points of a chill: 8 (R20.28).
     pub cryo_rounds_chill: u8,
     /// Cryo Rounds: the least time the points last: 90 ticks.
     pub cryo_rounds_ticks: u16,
@@ -197,15 +197,25 @@ pub struct RuleConstants {
     pub frost_bolts_ticks: u16,
     /// Chill: the points that freeze a unit: 15.
     pub chill_full: u8,
-    /// Chill: how long the unit is then frozen: 22 ticks.
+    /// Chill: how long the unit is then frozen: 60 ticks.
     pub chill_frozen_ticks: u16,
     /// Chill: how long it then gains no chill: 90 ticks.
     pub chill_immune_ticks: u16,
-    /// Shock Hammer: one attack in this many freezes its target: 3
+    /// Shock Hammer: one attack in this many freezes what its blow reaches: 2
     /// (R20.30).
     pub shock_hammer_every: u8,
-    /// Shock Hammer: how long the target is frozen: 15 ticks.
+    /// Shock Hammer: how long each unit the blow reaches is frozen: 30
+    /// ticks.
     pub shock_hammer_frozen_ticks: u16,
+    /// Concussive Blows: the points of a chill: 5 (R20.30).
+    pub concussive_blows_chill: u8,
+    /// Concussive Blows: the least time the points last: 120 ticks.
+    pub concussive_blows_ticks: u16,
+    /// Static Barrier: a unit inside gains a point of chill in each tick
+    /// whose number is a multiple of this: 3 (R20.30).
+    pub static_barrier_chill_every: u32,
+    /// Static Barrier: the least time those points last: 60 ticks.
+    pub static_barrier_chill_ticks: u16,
     /// Toxic ground: the ticks of standing on it that give a stack of
     /// poison: 30 (R20.29).
     pub toxic_ground_ticks: u16,
@@ -215,7 +225,7 @@ pub struct RuleConstants {
     pub toxic_swarm_ticks: u16,
     /// Toxic Pulse: how long the ground of a pulse lies: 90 ticks.
     pub toxic_pulse_ticks: u16,
-    /// Incendiary Shells: how long the ground of a shell lies: 60 ticks
+    /// Incendiary Shells: how long the ground of a shell lies: 120 ticks
     /// (R20.30).
     pub incendiary_shells_ticks: u16,
     /// Final Stand fires at or below this fraction of maximum HP: 3/10
@@ -252,7 +262,7 @@ pub struct RuleConstants {
     /// Opening Volley: the first attack's damage multiplier: 3/2 (R8.11,
     /// R20.21).
     pub opening_volley_damage: Ratio,
-    /// Attrition Doctrine acts from this tick of a battle on: 900 (R8.11).
+    /// Attrition Doctrine acts from this tick of a battle on: 600 (R8.11).
     pub attrition_from_tick: u32,
     /// Attrition Doctrine: the damage multiplier of an attack: 5/4.
     pub attrition_damage: Ratio,
@@ -261,19 +271,19 @@ pub struct RuleConstants {
     pub adrenaline_ticks: u32,
     /// Adrenaline: the attack rate multiplier: 5/4.
     pub adrenaline_rate: Ratio,
-    /// Deployment Shields: the shield, as a fraction of maximum HP: 1/10
+    /// Deployment Shields: the shield, as a fraction of maximum HP: 3/20
     /// (R8.14).
     pub shield_share: Ratio,
-    /// Last Stand holds below this fraction of maximum HP: 3/10 (R8.12).
+    /// Last Stand holds below this fraction of maximum HP: 2/5 (R8.12).
     pub last_stand_below: Ratio,
-    /// Last Stand: the fraction of each amount the unit takes: 3/4.
+    /// Last Stand: the fraction of each amount the unit takes: 13/20.
     pub last_stand_taken: Ratio,
-    /// Field Repairs: the ticks without damage before the first heal: 90
+    /// Field Repairs: the ticks without damage before the first heal: 60
     /// (R8.11).
     pub field_repairs_after: u16,
     /// Field Repairs: the ticks between two heals: 15.
     pub field_repairs_ticks: u16,
-    /// Field Repairs: the fraction of maximum HP healed each time: 1/100.
+    /// Field Repairs: the fraction of maximum HP healed each time: 1/25.
     pub field_repairs_heal: Ratio,
     /// Death Throes: the damage: 250 (R8.10).
     pub death_throes_damage: Fx,
@@ -379,7 +389,7 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     tech_cost_step: 200,
     bans_per_player: 2,
     ticks_per_second: 30,
-    longest_battle_ticks: 2700,
+    longest_battle_ticks: 5400,
     field_cell: Fx::from_int(10),
     field_refresh_ticks: 6,
     wall_growth_paths: Fx::from_int(15),
@@ -427,7 +437,7 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     poison_damage_per_stack: ratio(1, 100),
     incendiary_chance: 5_033_165,
     burn_ticks: 90,
-    burn_damage: Fx::from_int(10),
+    burn_damage: Fx::from_int(30),
     status_damage_ticks: 15,
     ground_ticks: 60,
     lingering_ground_first: 60,
@@ -443,21 +453,25 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     tracer_rounds_ticks: 90,
     tracer_rounds_pct: 15,
     hunters_mark_ticks: 150,
-    hunters_mark_pct: 25,
-    cryo_rounds_chill: 3,
+    hunters_mark_pct: 100,
+    cryo_rounds_chill: 8,
     cryo_rounds_ticks: 90,
     frost_bolts_chill: 5,
     frost_bolts_ticks: 120,
     chill_full: 15,
-    chill_frozen_ticks: 22,
+    chill_frozen_ticks: 60,
     chill_immune_ticks: 90,
-    shock_hammer_every: 3,
-    shock_hammer_frozen_ticks: 15,
+    shock_hammer_every: 2,
+    shock_hammer_frozen_ticks: 30,
+    concussive_blows_chill: 5,
+    concussive_blows_ticks: 120,
+    static_barrier_chill_every: 3,
+    static_barrier_chill_ticks: 60,
     toxic_ground_ticks: 30,
     toxic_swarm_radius: Fx::from_int(10),
     toxic_swarm_ticks: 300,
     toxic_pulse_ticks: 90,
-    incendiary_shells_ticks: 60,
+    incendiary_shells_ticks: 120,
     final_stand_below: ratio(3, 10),
     final_stand_ticks: 60,
     undying_revive_ticks: 60,
@@ -472,16 +486,16 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     bulk_up_damage: Fx::from_int(30),
     bulk_up_heal: Fx::from_int(10),
     opening_volley_damage: ratio(3, 2),
-    attrition_from_tick: 900,
+    attrition_from_tick: 600,
     attrition_damage: ratio(5, 4),
     adrenaline_ticks: 150,
     adrenaline_rate: ratio(5, 4),
-    shield_share: ratio(1, 10),
-    last_stand_below: ratio(3, 10),
-    last_stand_taken: ratio(3, 4),
-    field_repairs_after: 90,
+    shield_share: ratio(3, 20),
+    last_stand_below: ratio(2, 5),
+    last_stand_taken: ratio(13, 20),
+    field_repairs_after: 60,
     field_repairs_ticks: 15,
-    field_repairs_heal: ratio(1, 100),
+    field_repairs_heal: ratio(1, 25),
     death_throes_damage: Fx::from_int(250),
     death_throes_radius: Fx::from_int(60),
     expendable_radius: Fx::from_int(40),
@@ -539,7 +553,7 @@ mod tests {
         assert_eq!(constants.tech_cost_step, 200);
         assert_eq!(constants.bans_per_player, 2);
         assert_eq!(constants.ticks_per_second, 30);
-        assert_eq!(constants.longest_battle_ticks, 2700);
+        assert_eq!(constants.longest_battle_ticks, 5400);
     }
 
     /// Section 16: R16.3, "Section 12.4 gains 'Points that win a
@@ -627,7 +641,7 @@ mod tests {
         assert_eq!(constants.poison_damage_per_stack, ratio(1, 100));
         assert_eq!(constants.incendiary_chance, 5_033_165);
         assert_eq!(constants.burn_ticks, 90);
-        assert_eq!(constants.burn_damage, Fx::from_int(10));
+        assert_eq!(constants.burn_damage, Fx::from_int(30));
         assert_eq!(constants.status_damage_ticks, 15);
         assert_eq!(constants.ground_ticks, 60);
         assert_eq!(constants.lingering_ground_first, 60);
@@ -653,16 +667,16 @@ mod tests {
         assert_eq!(constants.bulk_up_heal, Fx::from_int(10));
         // The army-wide cards that act in battle (R20.21).
         assert_eq!(constants.opening_volley_damage, ratio(3, 2));
-        assert_eq!(constants.attrition_from_tick, 900);
+        assert_eq!(constants.attrition_from_tick, 600);
         assert_eq!(constants.attrition_damage, ratio(5, 4));
         assert_eq!(constants.adrenaline_ticks, 150);
         assert_eq!(constants.adrenaline_rate, ratio(5, 4));
-        assert_eq!(constants.shield_share, ratio(1, 10));
-        assert_eq!(constants.last_stand_below, ratio(3, 10));
-        assert_eq!(constants.last_stand_taken, ratio(3, 4));
-        assert_eq!(constants.field_repairs_after, 90);
+        assert_eq!(constants.shield_share, ratio(3, 20));
+        assert_eq!(constants.last_stand_below, ratio(2, 5));
+        assert_eq!(constants.last_stand_taken, ratio(13, 20));
+        assert_eq!(constants.field_repairs_after, 60);
         assert_eq!(constants.field_repairs_ticks, 15);
-        assert_eq!(constants.field_repairs_heal, ratio(1, 100));
+        assert_eq!(constants.field_repairs_heal, ratio(1, 25));
         assert_eq!(constants.death_throes_damage, Fx::from_int(250));
         assert_eq!(constants.death_throes_radius, Fx::from_int(60));
         assert_eq!(constants.expendable_radius, Fx::from_int(40));
@@ -683,21 +697,25 @@ mod tests {
         assert_eq!(constants.tracer_rounds_ticks, 90);
         assert_eq!(constants.tracer_rounds_pct, 15);
         assert_eq!(constants.hunters_mark_ticks, 150);
-        assert_eq!(constants.hunters_mark_pct, 25);
-        assert_eq!(constants.cryo_rounds_chill, 3);
+        assert_eq!(constants.hunters_mark_pct, 100);
+        assert_eq!(constants.cryo_rounds_chill, 8);
         assert_eq!(constants.cryo_rounds_ticks, 90);
         assert_eq!(constants.frost_bolts_chill, 5);
         assert_eq!(constants.frost_bolts_ticks, 120);
         assert_eq!(constants.chill_full, 15);
-        assert_eq!(constants.chill_frozen_ticks, 22);
+        assert_eq!(constants.chill_frozen_ticks, 60);
         assert_eq!(constants.chill_immune_ticks, 90);
-        assert_eq!(constants.shock_hammer_every, 3);
-        assert_eq!(constants.shock_hammer_frozen_ticks, 15);
+        assert_eq!(constants.shock_hammer_every, 2);
+        assert_eq!(constants.shock_hammer_frozen_ticks, 30);
+        assert_eq!(constants.concussive_blows_chill, 5);
+        assert_eq!(constants.concussive_blows_ticks, 120);
+        assert_eq!(constants.static_barrier_chill_every, 3);
+        assert_eq!(constants.static_barrier_chill_ticks, 60);
         assert_eq!(constants.toxic_ground_ticks, 30);
         assert_eq!(constants.toxic_swarm_radius, Fx::from_int(10));
         assert_eq!(constants.toxic_swarm_ticks, 300);
         assert_eq!(constants.toxic_pulse_ticks, 90);
-        assert_eq!(constants.incendiary_shells_ticks, 60);
+        assert_eq!(constants.incendiary_shells_ticks, 120);
     }
 
     /// Section 12.4, the numbers of the deployment cards, selling and

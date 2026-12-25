@@ -627,33 +627,33 @@ mod tests {
     // ---- Flight ----
 
     #[test]
-    fn example_9_a_bullet_that_meets_nothing_is_removed_on_its_17th_tick() {
-        // A Striker fires at a target 200 away, which has since gone.
+    fn example_9_a_bullet_that_meets_nothing_is_removed_on_its_25th_tick() {
+        // A Striker fires at a target 150 away, which has since gone.
         let mut state = scene(Vec::new());
         let mut frame = frame_of(&state);
         create_projectile(
             &mut state,
             &mut frame,
             UnitId(GUN),
-            point(300, 500),
+            point(250, 500),
             whole(220),
         );
         frame.events.clear();
 
-        // 873,813 raw a tick; it may travel 220, which is 14,417,920 raw:
-        // 16 whole steps and 436,912 more.
-        for tick in 1..=16 {
+        // 436,906 raw a tick; it may travel 165, which is 10,813,440 raw:
+        // 24 whole steps and 327,696 more.
+        for tick in 1..=24 {
             fly_projectiles(&mut state, &mut frame);
             assert_eq!(state.projectiles.len(), 1, "tick {tick}");
             let bullet = &state.projectiles[0];
             assert_eq!(
                 bullet.pos,
-                raw_point(100 * 65_536 + tick * 873_813, 500 * 65_536)
+                raw_point(100 * 65_536 + tick * 436_906, 500 * 65_536)
             );
-            assert_eq!(bullet.travel_left.raw(), 14_417_920 - tick * 873_813);
-            assert_eq!(bullet.step, raw_point(873_813, 0));
+            assert_eq!(bullet.travel_left.raw(), 10_813_440 - tick * 436_906);
+            assert_eq!(bullet.step, raw_point(436_906, 0));
         }
-        assert_eq!(state.projectiles[0].travel_left, Fx::from_raw(436_912));
+        assert_eq!(state.projectiles[0].travel_left, Fx::from_raw(327_696));
 
         fly_projectiles(&mut state, &mut frame);
 
@@ -665,9 +665,9 @@ mod tests {
     }
 
     #[test]
-    fn example_9_the_bullet_is_removed_after_220_and_no_further() {
-        // A Chaff's hit disc is 5 + 3 wide. Standing at 328 from the gun's
-        // x = 100 it is touched exactly when the bullet has flown 220.
+    fn example_9_the_bullet_is_removed_after_165_and_no_further() {
+        // A Chaff's hit disc is 5 + 3 wide. Standing at 273, 173 from the
+        // gun's x = 100, it is touched exactly when the bullet has flown 165.
         let fire = |chaff_x: Fx| {
             let mut chaff = unit(FOE, UnitKind::Chaff, point(0, 500));
             chaff.pos.x = chaff_x;
@@ -677,10 +677,10 @@ mod tests {
                 &mut state,
                 &mut frame,
                 UnitId(GUN),
-                point(300, 500),
+                point(250, 500),
                 whole(220),
             );
-            for _ in 0..16 {
+            for _ in 0..24 {
                 fly_projectiles(&mut state, &mut frame);
             }
             assert!(of(&state, FOE).alive);
@@ -690,8 +690,8 @@ mod tests {
             of(&state, FOE).alive
         };
 
-        assert!(!fire(whole(328)));
-        assert!(fire(whole(328) + RAW_1));
+        assert!(!fire(whole(273)));
+        assert!(fire(whole(273) + RAW_1));
     }
 
     #[test]
@@ -1825,10 +1825,10 @@ mod tests {
                 },
             ]
         );
-        // The laser moves 16.67 a tick and the second Striker's disc starts
-        // at 187: it is reached on the 6th tick, long before the shot's 330
-        // are flown.
-        assert_eq!(ticks, 6);
+        // The laser moves 8.33 a tick and the second Striker's disc starts
+        // at 187, 87 from the gun: it is reached on the 11th tick, long
+        // before the shot's 330 are flown.
+        assert_eq!(ticks, 11);
     }
 
     #[test]
@@ -1851,8 +1851,8 @@ mod tests {
         assert_eq!(of(&state, GUN).damage_dealt, total);
         assert_eq!(frame.events.len(), 4);
         // The fourth Striker's disc starts at 287, 187 from the gun: the
-        // 12th tick's segment reaches it.
-        assert_eq!(ticks, 12);
+        // 23rd tick's segment reaches it.
+        assert_eq!(ticks, 23);
     }
 
     /// A Ranger of player 0 (the gun, at (100, 500)) that owns `bought` fires
@@ -2360,28 +2360,29 @@ mod tests {
 
     #[test]
     fn step_7_a_projectile_created_in_step_6_flies_in_the_same_tick() {
-        // Two Strikers 25 apart (no separation: their radii add to 20); the
-        // first aims at the second. Its bullet covers 13.33 in its first
-        // tick and the target's hit disc starts 12 away.
-        let mut shooter = unit(GUN, UnitKind::Striker, point(500, 500));
+        // Two Skirmishers 12 apart (no separation: their radii add to 10);
+        // the first aims at the second. Its bullet covers 5.83 in its first
+        // tick and the target's hit disc starts 4 away. No other kind's
+        // bullet reaches a hit disc from outside its own body in one tick.
+        let mut shooter = unit(GUN, UnitKind::Skirmisher, point(500, 500));
         shooter.target = UnitId(FOE);
         let mut state = battle(
             Vec::new(),
-            vec![shooter, unit(FOE, UnitKind::Striker, point(525, 500))],
+            vec![shooter, unit(FOE, UnitKind::Skirmisher, point(512, 500))],
         );
         crate::field::build_fields(&mut state);
         let mut frame = TickFrame::default();
 
         assert_eq!(step(&mut state, &mut frame), BattleStatus::Running);
 
-        assert_eq!(of(&state, FOE).hp, whole(390));
+        assert_eq!(of(&state, FOE).hp, whole(60));
         assert!(
             state
                 .projectiles
                 .iter()
                 .all(|projectile| projectile.attacker != UnitId(GUN))
         );
-        assert!(frame.events.contains(&hit(FOE, GUN, 210, point(525, 500))));
+        assert!(frame.events.contains(&hit(FOE, GUN, 30, point(512, 500))));
     }
 
     // ---- The lookups reach as far as the discs do ----

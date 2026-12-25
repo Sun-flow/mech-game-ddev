@@ -236,11 +236,14 @@ mod tests {
         match_with(LayoutId::Duel, AI, kind, centres)
     }
 
-    /// The Dragoon column of x 1,008.75 to 1,151.25, y 0 to 2,520: 84 packs
-    /// (142.5 x 30) stacked at x 1,080, which every random try (x 1,030 to
-    /// 1,130) overlaps.
+    /// The Dragoon column of x 1,428.75 to 1,571.25, y 0 to 3,500: 116 packs
+    /// (142.5 x 30) stacked at x 1,500 up to y 3,480 and one more over the
+    /// last 20, which every random try (x 1,450 to 1,550) overlaps.
     fn dragoon_column() -> MatchState {
-        let centres: Vec<Vec2> = (0..84).map(|row| point(1_080, 15 + 30 * row)).collect();
+        let centres: Vec<Vec2> = (0..116)
+            .map(|row| point(1_500, 15 + 30 * row))
+            .chain([point(1_500, 3_485)])
+            .collect();
         duel_with(UnitKind::Dragoon, &centres)
     }
 
@@ -299,39 +302,39 @@ mod tests {
 
     #[test]
     fn r8_34_the_first_try_draws_x_then_y() {
-        // The AI's zone runs from x 720 to 1,440 and from y 0 to 2,520
-        // (section 12.5), so x = 1,080 + `next value % 101` - 50, and for a
-        // Sniper (hh = 10) y = 10 + `next value % (2,520 - 20 + 1)`.
-        // d0 % 101 = 62: x = 1,080 + 62 - 50 = 1,092.
-        // d1 % 2,501 = 1,019: y = 10 + 1,019 = 1,029.
+        // The AI's zone runs from x 1,000 to 2,000 and from y 0 to 3,500
+        // (section 12.5), so x = 1,500 + `next value % 101` - 50, and for a
+        // Sniper (hh = 10) y = 10 + `next value % (3,500 - 20 + 1)`.
+        // d0 % 101 = 62: x = 1,500 + 62 - 50 = 1,512.
+        // d1 % 3,481 = 2,544: y = 10 + 2,544 = 2,554.
         let mut reference = reference_after(0);
         let (x_value, y_value) = (reference.next_u64(), reference.next_u64());
-        assert_eq!((x_value % 101, y_value % 2_501), (62, 1_019));
+        assert_eq!((x_value % 101, y_value % 3_481), (62, 2_544));
         let state = duel_with(UnitKind::Sniper, &[]);
         let mut draws = draws();
         let found = find_position(&state, AI, &[], UnitKind::Sniper, &mut draws);
-        assert_eq!(found, Some(point(1_092, 1_029)));
+        assert_eq!(found, Some(point(1_512, 2_554)));
         assert_drawn(&mut draws, 2);
     }
 
     #[test]
     fn r8_34_a_try_that_overlaps_is_followed_by_the_next() {
         // An earlier pack of this plan on the first try's spot: the second
-        // try, d2 % 101 = 6 and d3 % 2,501 = 1,256, gives x = 1,080 + 6 - 50
-        // = 1,036, y = 10 + 1,256 = 1,266.
+        // try, d2 % 101 = 6 and d3 % 3,481 = 1,962, gives x = 1,500 + 6 - 50
+        // = 1,456, y = 10 + 1,962 = 1,972.
         let mut reference = reference_after(2);
         let (x_value, y_value) = (reference.next_u64(), reference.next_u64());
-        assert_eq!((x_value % 101, y_value % 2_501), (6, 1_256));
+        assert_eq!((x_value % 101, y_value % 3_481), (6, 1_962));
         let state = duel_with(UnitKind::Sniper, &[]);
         let earlier = [PlannedPack {
             kind: UnitKind::Sniper as u8,
-            centre: point(1_092, 1_029),
+            centre: point(1_512, 2_554),
             rotated: false,
             first_unit_id: UnitId::from_parts(AI, 1),
         }];
         let mut draws = draws();
         let found = find_position(&state, AI, &earlier, UnitKind::Sniper, &mut draws);
-        assert_eq!(found, Some(point(1_036, 1_266)));
+        assert_eq!(found, Some(point(1_456, 1_972)));
         assert_drawn(&mut draws, 4);
     }
 
@@ -340,49 +343,50 @@ mod tests {
         let state = dragoon_column();
         let mut draws = draws();
         let found = find_position(&state, AI, &[], UnitKind::Sniper, &mut draws);
-        // The scan's first position: (720 + 10, 0 + 10).
-        assert_eq!(found, Some(point(730, 10)));
+        // The scan's first position: (1,000 + 10, 0 + 10).
+        assert_eq!(found, Some(point(1_010, 10)));
         assert_drawn(&mut draws, 40);
     }
 
     #[test]
     fn r8_34_half_boxes_are_rounded_up_to_whole_numbers() {
         // Chaff: 72.5 x 35, halves 36.25 and 17.5, rounded up to 37 and 18:
-        // the scan starts at (720 + 37, 0 + 18).
+        // the scan starts at (1,000 + 37, 0 + 18).
         let state = dragoon_column();
         let found = find_position(&state, AI, &[], UnitKind::Chaff, &mut draws());
-        assert_eq!(found, Some(point(757, 18)));
+        assert_eq!(found, Some(point(1_037, 18)));
         // Dragoons: 142.5 x 30, halves 71.25 and 15: 72 and 15. The scan
-        // starts at (720 + 72, 0 + 15), whose box (x 720.75 to 863.25) is
-        // clear of the column.
+        // starts at (1,000 + 72, 0 + 15), whose box (x 1,000.75 to 1,143.25)
+        // is clear of the column.
         let found = find_position(&state, AI, &[], UnitKind::Dragoon, &mut draws());
-        assert_eq!(found, Some(point(792, 15)));
+        assert_eq!(found, Some(point(1_072, 15)));
     }
 
     #[test]
     fn r8_34_the_scan_goes_row_by_row_in_steps_of_10() {
-        // Besides the column, Sentinels (90 x 40) at (765, 20) cover x 720
-        // to 810, y 0 to 40: the zone is 288.75 wide before the column, so
-        // the Sentinels fit there. A Sniper's scan starts on the row y = 10
-        // and moves x by 10: x = 730 to 810 overlap the Sentinels (at 810 the
-        // box starts at 800); x = 820 (box 810 to 830) touches them and is
-        // clear of the column (from 1,008.75). Scanning x before y would
-        // have given (730, 50) instead.
+        // Besides the column, Sentinels (90 x 40) at (1,045, 20) cover x
+        // 1,000 to 1,090, y 0 to 40: the zone is 428.75 wide before the
+        // column, so the Sentinels fit there. A Sniper's scan starts on the
+        // row y = 10 and moves x by 10: x = 1,010 to 1,090 overlap the
+        // Sentinels (at 1,090 the box starts at 1,080); x = 1,100 (box 1,090
+        // to 1,110) touches them and is clear of the column (from 1,428.75).
+        // Scanning x before y would have given (1,010, 50) instead.
         let mut state = dragoon_column();
         let player = state.player_mut(AI).expect("the AI has a seat");
         player
             .packs
-            .push(placed(AI, UnitKind::Sentinel, point(765, 20), 9_000));
+            .push(placed(AI, UnitKind::Sentinel, point(1_045, 20), 9_000));
         let found = find_position(&state, AI, &[], UnitKind::Sniper, &mut draws());
-        assert_eq!(found, Some(point(820, 10)));
+        assert_eq!(found, Some(point(1_100, 10)));
     }
 
     #[test]
     fn r8_34_no_valid_position_gives_none_after_the_20_tries() {
-        // The whole zone covered: Sentinels (90 x 40) in 8 columns from
-        // x 720 to 1,440 and 63 rows from y 0 to 2,520.
-        let centres: Vec<Vec2> = (0..63)
-            .flat_map(|row| (0..8).map(move |column| point(765 + 90 * column, 20 + 40 * row)))
+        // The whole zone covered, and a little past its far sides: Sentinels
+        // (90 x 40) in 12 columns from x 1,000 to 2,080 and 88 rows from y 0
+        // to 3,520.
+        let centres: Vec<Vec2> = (0..88)
+            .flat_map(|row| (0..12).map(move |column| point(1_045 + 90 * column, 20 + 40 * row)))
             .collect();
         let state = duel_with(UnitKind::Sentinel, &centres);
         let mut draws = draws();
@@ -404,38 +408,40 @@ mod tests {
     /// along the shorter side and 'y' as the one along the longer side."
     #[test]
     fn section_16_2_a_zone_longer_along_x_is_placed_along_x() {
-        // Slots 0 and 2 of `ffa-4` (section 16.1): x 630 to 2,250, 1,620
-        // long; y 2,250 to 2,880 or 0 to 630, 630 deep. A pack of Chaff is
+        // Slots 0 and 2 of `ffa-4` (section 16.1): x 875 to 3,125, 2,250
+        // long; y 3,125 to 4,000 or 0 to 875, 875 deep. A pack of Chaff is
         // 72.5 along the longer side and 35 along the shorter: 37 and 18.
         // The first value gives the place near the middle of the shorter
-        // side, y = (y0 + y1) / 2 + `value % 101` - 50; the second the place
-        // along the longer side, x = 630 + 37 + `value % (1,620 - 74 + 1)`.
-        for (slot, middle_y) in [(Slot(0), 2_565), (Slot(2), 315)] {
+        // side, y = (y0 + y1) / 2 + `value % 101` - 50, the middle rounded
+        // down to 3,562 or 437; the second the place along the longer side,
+        // x = 875 + 37 + `value % (2,250 - 74 + 1)`.
+        for (slot, middle_y) in [(Slot(0), 3_562), (Slot(2), 437)] {
             let mut reference = reference_of(slot, 0);
             let short_value = i32::try_from(reference.next_u64() % 101).unwrap();
-            let long_value = i32::try_from(reference.next_u64() % 1_547).unwrap();
+            let long_value = i32::try_from(reference.next_u64() % 2_177).unwrap();
             let mut draws = Draws::for_round(&MATCH, 2, slot);
             let state = ffa_4_with(slot, UnitKind::Chaff, &[]);
             let found = find_position(&state, slot, &[], UnitKind::Chaff, &mut draws);
-            let expected = point(630 + 37 + long_value, middle_y + short_value - 50);
+            let expected = point(875 + 37 + long_value, middle_y + short_value - 50);
             assert_eq!(found, Some(expected), "{slot:?}");
         }
     }
 
     /// Section 16.2: a zone that is longer along y keeps R8.34 as written,
-    /// here slots 1 and 3 of `ffa-4`: x 0 to 630 or 2,250 to 2,880, y 630 to
-    /// 2,250.
+    /// here slots 1 and 3 of `ffa-4`: x 0 to 875 or 3,125 to 4,000, y 875 to
+    /// 3,125.
     #[test]
     fn section_16_2_a_zone_longer_along_y_keeps_r8_34_as_written() {
-        // Chaff: hh = 18, so y = 630 + 18 + `value % (1,620 - 36 + 1)`.
-        for (slot, middle_x) in [(Slot(1), 315), (Slot(3), 2_565)] {
+        // Chaff: hh = 18, so y = 875 + 18 + `value % (2,250 - 36 + 1)`; the
+        // middle of x is rounded down to 437 or 3,562.
+        for (slot, middle_x) in [(Slot(1), 437), (Slot(3), 3_562)] {
             let mut reference = reference_of(slot, 0);
             let x_value = i32::try_from(reference.next_u64() % 101).unwrap();
-            let y_value = i32::try_from(reference.next_u64() % 1_585).unwrap();
+            let y_value = i32::try_from(reference.next_u64() % 2_215).unwrap();
             let state = ffa_4_with(slot, UnitKind::Chaff, &[]);
             let mut draws = Draws::for_round(&MATCH, 2, slot);
             let found = find_position(&state, slot, &[], UnitKind::Chaff, &mut draws);
-            let expected = point(middle_x + x_value - 50, 630 + 18 + y_value);
+            let expected = point(middle_x + x_value - 50, 875 + 18 + y_value);
             assert_eq!(found, Some(expected), "{slot:?}");
         }
     }
@@ -444,22 +450,22 @@ mod tests {
     /// y being the coordinate along the longer side.
     #[test]
     fn section_16_2_the_scan_of_a_zone_longer_along_x_goes_along_its_shorter_side_first() {
-        // Slot 0 of `ffa-4`. Sentinels (90 x 40) in 18 columns from x 630 to
-        // 2,250 and 4 rows from y 2,490 to 2,650 cover every random try of a
-        // Sniper (20 x 20: its box reaches y 2,505 to 2,625 at most). One
-        // more at (675, 2,270) covers x 630 to 720, y 2,250 to 2,290.
+        // Slot 0 of `ffa-4`. Sentinels (90 x 40) in 25 columns from x 875 to
+        // 3,125 and 4 rows from y 3,480 to 3,640 cover every random try of a
+        // Sniper (20 x 20: its box reaches y 3,502 to 3,622 at most). One
+        // more at (920, 3,145) covers x 875 to 965, y 3,125 to 3,165.
         let mut centres: Vec<Vec2> = (0..4)
-            .flat_map(|row| (0..18).map(move |column| point(675 + 90 * column, 2_510 + 40 * row)))
+            .flat_map(|row| (0..25).map(move |column| point(920 + 90 * column, 3_500 + 40 * row)))
             .collect();
-        centres.push(point(675, 2_270));
+        centres.push(point(920, 3_145));
         let state = ffa_4_with(Slot(0), UnitKind::Sentinel, &centres);
         let mut draws = Draws::for_round(&MATCH, 2, Slot(0));
         let found = find_position(&state, Slot(0), &[], UnitKind::Sniper, &mut draws);
-        // The scan starts at x = 630 + 10 and, for that x, moves y from
-        // 2,250 + 10 by 10: y = 2,260 to 2,290 overlap the Sentinels (at
-        // 2,290 the box starts at 2,280); y = 2,300 touches them and is
-        // free. Scanning x for each y would have given (730, 2,260).
-        assert_eq!(found, Some(point(640, 2_300)));
+        // The scan starts at x = 875 + 10 and, for that x, moves y from
+        // 3,125 + 10 by 10: y = 3,135 to 3,165 overlap the Sentinels (at
+        // 3,165 the box starts at 3,155); y = 3,175 touches them and is
+        // free. Scanning x for each y would have given (975, 3,135).
+        assert_eq!(found, Some(point(885, 3_175)));
         // Twenty failed tries drew 40 values first.
         assert_drawn_by(Slot(0), &mut draws, 40);
     }

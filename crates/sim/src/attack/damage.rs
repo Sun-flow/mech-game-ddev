@@ -102,8 +102,8 @@ pub(crate) fn deal_damage(state: &mut BattleState, frame: &mut TickFrame, blow: 
 /// attacker among the victim's `damagers`, and a kill's experience is
 /// shared out (R17.8).
 ///
-/// Section 20: below 3/10 of its maximum HP a victim whose owner holds Last
-/// Stand takes 3/4 of the amount, and its shield, if it has one left, takes
+/// Section 20: below 2/5 of its maximum HP a victim whose owner holds Last
+/// Stand takes 13/20 of the amount, and its shield, if it has one left, takes
 /// what it can before the HP does; that part counts for the victim's
 /// `damage_soaked` and for nothing else (R20.21).
 ///

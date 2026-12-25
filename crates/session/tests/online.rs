@@ -3200,7 +3200,7 @@ fn r7_14_the_allowance_only_runs_down_while_a_player_is_late() {
 /// the allowance to 0, and they are gone.
 ///
 /// The player is late for silence only: after a digest of theirs differed,
-/// their last one is not missed for 95 s (case 4), and the plans are in.
+/// their last one is not missed for 185 s (case 4), and the plans are in.
 #[test]
 fn r7_14_an_allowance_that_reaches_0_as_the_player_is_heard_again_makes_them_gone() {
     let (mut table, mut wire, match_id) = match_with_wire(PLAIN);
@@ -3313,12 +3313,13 @@ fn r7_14_a_missing_last_digest_makes_a_player_late_5_s_after_the_battle_ended() 
     assert!(table.clients[0].reports.is_empty());
 }
 
-/// R7.14, case 4: "(more than 95 s ago if one of their digests already
-/// differed in this attempt ...)". R7.13: "This also holds if that player's
+/// R7.14, case 4: "(more than the match's longest battle plus 5 s ago, 185
+/// s to start, if one of their digests already differed in this attempt
+/// ...)". R7.13: "This also holds if that player's
 /// earlier digests had differed (there is nobody left to replay with; the
 /// mismatch report is still written)."
 #[test]
-fn r7_14_after_a_differing_digest_the_last_one_is_given_95_s() {
+fn r7_14_after_a_differing_digest_the_last_one_is_given_185_s() {
     let (mut table, mut wire, match_id) = match_with_wire(PLAIN);
     exchange_nothing(&mut table, &mut wire, &match_id, 1);
     wire.say(digest(1, 0, false, 0xEE));
@@ -3332,7 +3333,7 @@ fn r7_14_after_a_differing_digest_the_last_one_is_given_95_s() {
             ..
         }
     )));
-    run_alive(&mut table, &mut wire, 1, 500, 94_500);
+    run_alive(&mut table, &mut wire, 1, 500, 184_500);
     assert_eq!(late_events(&table, 0, 1), Vec::new());
     run_alive(&mut table, &mut wire, 1, 500, 1_000);
     assert_eq!(late_events(&table, 0, 1).len(), 1);
@@ -3696,14 +3697,14 @@ fn r7_20_a_protocol_error_in_a_match_forfeits_with_gone_reason_4() {
             digest_of(1, 0, 31, false),
         ),
         (
-            "a Digest whose tick is over 2,700",
+            "a Digest whose tick is over 5,400",
             Vec::new(),
-            digest_of(1, 0, 2_730, false),
+            digest_of(1, 0, 5_430, false),
         ),
         (
-            "a last Digest whose tick is over 2,700",
+            "a last Digest whose tick is over 5,400",
             Vec::new(),
-            digest_of(1, 0, 2_701, true),
+            digest_of(1, 0, 5_401, true),
         ),
         (
             "a Commit for a round that has not started",
@@ -4506,7 +4507,7 @@ fn r4_3_the_hosts_numbers_are_in_both_match_states() {
             starting_lp: 4_321,
             gold_per_round: 300,
             packs_per_round: 5,
-            longest_battle_s: 180,
+            longest_battle_s: 360,
             ..PLAIN
         },
     );
@@ -4514,7 +4515,7 @@ fn r4_3_the_hosts_numbers_are_in_both_match_states() {
         table.in_match(client, |view| {
             let rules = view.state.rules;
             assert_eq!(rules.packs_per_round, 5);
-            assert_eq!(rules.longest_battle_ticks, 5_400);
+            assert_eq!(rules.longest_battle_ticks, 10_800);
             for player in &view.state.players {
                 assert_eq!(player.lp, 4_321);
                 // R17.13: the starting 100, and 300 x 1.

@@ -176,12 +176,12 @@ const SUMMONERS_1: &str = "summoners-1";
 const CHAFF_BAY_DUEL: &str = "kinds-striker-vs-sentinel";
 
 /// Where the two columns of a scenario with the Summoner are centred, for
-/// slot 0 and for slot 1: in opposite corners of the duel arena, about
+/// slot 0 and for slot 1: towards opposite corners of the duel arena, about
 /// 2,300 apart, so that Thralls are summoned before and while the armies
 /// meet (section 13.8, "in which Thralls are summoned"; a group comes each
 /// 210 ticks, and armies that start 200 apart have fought it out by the
 /// second).
-const FAR_COLUMNS: [(i32, i32); 2] = [(100, 300), (1_340, 2_220)];
+const FAR_COLUMNS: [(i32, i32); 2] = [(380, 790), (1_620, 2_710)];
 
 /// The gold each side of a `kinds-A-vs-B` scenario spends on packs.
 const KIND_DUEL_GOLD: u32 = 600;
@@ -248,7 +248,7 @@ pub(super) fn to_the_end(
 }
 
 /// The middle of the duel arena along y.
-pub(super) const MIDDLE_Y: i32 = 1_260;
+pub(super) const MIDDLE_Y: i32 = 1_750;
 
 /// Places `kinds` for `slot` in one column centred on (`x`, `y`), `gap`
 /// apart along y.
@@ -285,7 +285,7 @@ fn kind_duel(duel: &KindDuel, n: u64) -> Scenario {
     let [left, right] = if duel.left.summons() || duel.right.summons() {
         FAR_COLUMNS
     } else {
-        [(620, MIDDLE_Y), (820, MIDDLE_Y)]
+        [(900, MIDDLE_Y), (1_100, MIDDLE_Y)]
     };
     for (slot, kind, centre) in [(Slot(0), duel.left, left), (Slot(1), duel.right, right)] {
         let packs = KIND_DUEL_GOLD / pack(kind).cost;
@@ -306,7 +306,7 @@ fn tech_trial(name: &'static str, kind: UnitKind) -> Scenario {
     let [left, right] = if kind.summons() {
         FAR_COLUMNS
     } else {
-        [(620, MIDDLE_Y), (840, MIDDLE_Y)]
+        [(900, MIDDLE_Y), (1_120, MIDDLE_Y)]
     };
     place_column(&mut state, Slot(0), &[kind; 3], left, 150, true);
     place_column(
@@ -326,12 +326,12 @@ fn tech_trial(name: &'static str, kind: UnitKind) -> Scenario {
 fn wall_trial(name: &'static str, walls: WallLayoutId) -> Scenario {
     let mut state = new_match(LayoutId::Duel, walls);
     for (i, kind) in (0i32..).zip(FIFTEEN_KINDS) {
-        // Pack i: column i % 2 (x = 120 or 300), row i / 2 (200 apart, the
+        // Pack i: column i % 2 (x = 400 or 580), row i / 2 (200 apart, the
         // second column 100 lower).
-        let x = 120 + 180 * (i % 2);
-        let y = 240 + 200 * (i / 2) + 100 * (i % 2);
+        let x = 400 + 180 * (i % 2);
+        let y = 730 + 200 * (i / 2) + 100 * (i % 2);
         place_pack(&mut state, Slot(0), kind, point(x, y), false);
-        place_pack(&mut state, Slot(1), kind, point(1_440 - x, y), false);
+        place_pack(&mut state, Slot(1), kind, point(2_000 - x, y), false);
     }
     to_the_end(name, &state, 200 + u64::from(walls.0))
 }
@@ -423,7 +423,7 @@ fn cards_1() -> Scenario {
         &mut state,
         Slot(0),
         &CARDS_1_PACKS,
-        (470, MIDDLE_Y),
+        (750, MIDDLE_Y),
         150,
         true,
     );
@@ -431,7 +431,7 @@ fn cards_1() -> Scenario {
         &mut state,
         Slot(1),
         &CARDS_1_PACKS,
-        (970, MIDDLE_Y),
+        (1_250, MIDDLE_Y),
         150,
         true,
     );
@@ -451,14 +451,14 @@ fn variants_1() -> Scenario {
         .map(|row| row.card)
         .collect();
     let columns = [
-        (600, [Sentinel, Bruiser, Berserker, Dragoon, Chaff]),
-        (480, [Scout, Skirmisher, Striker, Interceptor, Shield]),
-        (340, [Ranger, Echo, Seeder, Sniper, Artillery]),
+        (880, [Sentinel, Bruiser, Berserker, Dragoon, Chaff]),
+        (760, [Scout, Skirmisher, Striker, Interceptor, Shield]),
+        (620, [Ranger, Echo, Seeder, Sniper, Artillery]),
     ];
     for slot in [Slot(0), Slot(1)] {
         hold_cards(&mut state, slot, &variants);
         for (x, kinds) in columns {
-            let x = if slot == Slot(0) { x } else { 1_440 - x };
+            let x = if slot == Slot(0) { x } else { 2_000 - x };
             place_column(&mut state, slot, &kinds, (x, MIDDLE_Y), 130, false);
         }
     }
@@ -474,16 +474,16 @@ fn variants_1() -> Scenario {
 fn beacon_1() -> Scenario {
     let mut state = new_match(LayoutId::Duel, WallLayoutId(1));
     let packs = [
-        (Striker, 600, 960),
-        (Ranger, 600, 1_060),
-        (Chaff, 440, 1_300),
-        (Shield, 560, 1_500),
+        (Striker, 860, 1_390),
+        (Ranger, 860, 1_490),
+        (Chaff, 720, 1_790),
+        (Shield, 820, 2_030),
     ];
-    let path = [(600, 1_000), (870, 1_100), (870, 1_560)];
+    let path = [(860, 1_430), (1_195, 1_530), (1_195, 2_100)];
     for (slot, turned) in [(Slot(0), false), (Slot(1), true)] {
         let at = |(x, y): (i32, i32)| {
             if turned {
-                point(1_440 - x, 2_520 - y)
+                point(2_000 - x, 3_500 - y)
             } else {
                 point(x, y)
             }
@@ -502,7 +502,10 @@ fn beacon_1() -> Scenario {
 /// `summoners-1` (section 13.8): no walls; each player has a front of a
 /// Berserker, a Bruiser pack and a Sentinel pack, each of level 2, and two
 /// packs of Chaff, and three Summoners behind it, slot 1 the mirror image of slot 0,
-/// near enough that the front's dead lie within a Summoner's range. Both
+/// near enough that the front's dead lie within a Summoner's range. The
+/// fronts stand 400 apart: nearer, the fight is over at the pace of A253
+/// before a level 2 unit dies in a Summoner's range, and only Chaff and
+/// Thralls are copied. Both
 /// own Necromancy, Acidic Retort, Healing Spawns and Soul Link for the
 /// Summoner, so that Thralls and copies die on both sides, and not Ranged
 /// Spawns, so that they die among the enemy. Round seed 207.
@@ -517,13 +520,13 @@ fn summoners_1() -> Scenario {
         Tech::SoulLink,
     ];
     for slot in [Slot(0), Slot(1)] {
-        let x = |x: i32| if slot == Slot(0) { x } else { 1_440 - x };
-        place_column(&mut state, slot, &front, (x(620), MIDDLE_Y), 130, false);
+        let x = |x: i32| if slot == Slot(0) { x } else { 2_000 - x };
+        place_column(&mut state, slot, &front, (x(800), MIDDLE_Y), 130, false);
         place_column(
             &mut state,
             slot,
             &[Summoner; 3],
-            (x(540), MIDDLE_Y),
+            (x(720), MIDDLE_Y),
             150,
             false,
         );

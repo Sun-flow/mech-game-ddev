@@ -113,15 +113,16 @@ fn section_12_9_without_a_target_a_unit_faces_the_way_it_moves() {
 }
 
 /// Section 12.9: "and the centre of the arena before it has had either":
-/// the duel's centre is (720, 1,260), straight down from (720, 600).
+/// the duel's centre is (1,000, 1,750), which from (400, 950) lies 600 along
+/// x and 800 along y, the direction (0.6, 0.8).
 #[test]
 fn section_12_9_before_either_a_unit_faces_the_centre_of_the_arena() {
-    let state = battle(vec![unit(id(0, 1), UnitKind::Striker, [720.0, 600.0])]);
+    let state = battle(vec![unit(id(0, 1), UnitKind::Striker, [400.0, 950.0])]);
     let list = frame_of(&state, &[], 0.0, &settings());
     assert!(points_along(
         &list,
-        [720.0, 600.0],
-        [0.0, 1.0],
+        [400.0, 950.0],
+        [0.6, 0.8],
         entry_colour(1)
     ));
 }
@@ -1134,7 +1135,7 @@ fn section_12_9_a_seeder_is_drawn_as_the_front_half_of_its_disc() {
     let state = battle(vec![unit(id(1, 1), UnitKind::Seeder, centre)]);
     let list = frame_of(&state, &[], 0.0, &settings());
     let blue = entry_colour(2);
-    let to_middle: [f32; 2] = [720.0 - 300.0, 1_260.0 - 300.0];
+    let to_middle: [f32; 2] = [1_000.0 - 300.0, 1_750.0 - 300.0];
     let length = to_middle[0].hypot(to_middle[1]);
     let front = [to_middle[0] / length, to_middle[1] / length];
     let side = [-front[1], front[0]];
@@ -1226,16 +1227,16 @@ fn frame_between(state: &BattleState, fraction: f32) -> DrawList {
 
 /// Section 12.9: "A canister in flight ... is a square 4 across ... drawn at
 /// the point `delay` x the Seeder's projectile speed per tick from `pos`
-/// towards the Seeder". The Seeder's speed is 250 a second, 25/3 a tick, so
-/// 6 ticks from landing the canister is 50 from where it lands.
+/// towards the Seeder". The Seeder's speed is 125 a second, 25/6 a tick, so
+/// 6 ticks from landing the canister is 25 from where it lands.
 #[test]
 fn section_12_9_a_canister_is_a_square_4_across_on_its_way_to_its_ground() {
     let state = with_ground(ground(6, true, true), vec![dead_seeder([200.0, 400.0])]);
     let list = frame_between(&state, 1.0);
     let (min, max) = box_of(&list, entry_colour(2));
     for (got, want) in [
-        (min[0], 348.0),
-        (max[0], 352.0),
+        (min[0], 373.0),
+        (max[0], 377.0),
         (min[1], 398.0),
         (max[1], 402.0),
     ] {
@@ -1252,7 +1253,7 @@ fn section_12_9_a_canister_is_a_square_4_across_on_its_way_to_its_ground() {
 #[test]
 fn section_6_8_a_canister_is_drawn_between_its_two_tick_positions() {
     let state = with_ground(ground(6, false, false), vec![dead_seeder([200.0, 400.0])]);
-    let step = 250.0 / 30.0;
+    let step = 125.0 / 30.0;
     for (fraction, away) in [(0.0, 7.0 * step), (0.5, 6.5 * step), (1.0, 6.0 * step)] {
         let list = frame_between(&state, fraction);
         let middle = middle_of(&list, entry_colour(2));
@@ -1264,7 +1265,7 @@ fn section_6_8_a_canister_is_drawn_between_its_two_tick_positions() {
 }
 
 /// Section 12.9: "and no nearer the Seeder than the Seeder itself": a
-/// canister 30 ticks from landing would be 250 from its ground; its Seeder
+/// canister 30 ticks from landing would be 125 from its ground; its Seeder
 /// is 100 away, and it is drawn there.
 #[test]
 fn section_12_9_a_canister_is_never_drawn_beyond_its_seeder() {
@@ -1522,7 +1523,7 @@ fn section_12_9_a_frozen_unit_has_a_ring_at_five_quarters_of_its_radius() {
 // ---------------------------------------------------------------------------
 
 /// A Sentinel of slot 0 at (500, 500) at `level`, facing +x: the centre of
-/// the arena is at (720, 1,260), so it is given a target straight ahead.
+/// the arena is at (1,000, 1,750), so it is given a target straight ahead.
 fn sentinel_at_level(level: u8) -> BattleState {
     let mut sentinel = unit(id(0, 1), UnitKind::Sentinel, [500.0, 500.0]);
     sentinel.level = level;

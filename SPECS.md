@@ -147,7 +147,7 @@ A state is left only by the exits listed for it.
 | **Ban** | The match starts with draft/ban on | Pick up to the match's bans per player (section 4.4), 2 to start; confirm; chat; camera does not apply | 30 s; none when the build timer is No limit (section 4.4) | All picks revealed and checked (a player whose list breaks the rules forfeits, R7.11), shown until the host's `Phase` arrives, 2 s later (R7.9) -> Build 1. Timer end confirms the current picks |
 | **Build n** | Ban is done, or the match starts without it (n = 1); a counted round n - 1 ended and the match goes on | Buy, place, move, rotate and sell this round's packs; undo; buy techs; inspect any pack; lock in; move the camera; chat | the build timer of section 4.4: 60 s to start online, none to start against the AI; shortened by the last player timer (section 4.4) | The local player has locked in (the timer end locks in automatically) and every player's commitment has arrived -> Reveal n |
 | **Reveal n** | Every commitment for round n is in | Move the camera; select and inspect packs; chat. Nothing that changes a plan; the Build screen stays up as section 10.5's "Locked in" has it, with no control changing the plan (Q130, A192), and a banner says "Waiting for the other player" until the plans arrive | none (the waiting allowance, R7.14) | Every plan revealed, checked and applied -> Battle n. A plan that breaks the rules (R7.11): its player forfeits; if two or more teams are left the battle is fought without them (A176), otherwise it is not run -> Game over |
-| **Battle n** (attempt 0 or 1) | Reveal n is done; or a round that was not verified is replayed | Watch; move the camera; inspect units; choose a battle speed; chat. No action changes the fight | at most the match's longest battle (section 4.4), 2,700 ticks to start | The battle is over on this client (R8.15) -> Result n |
+| **Battle n** (attempt 0 or 1) | Reveal n is done; or a round that was not verified is replayed | Watch; move the camera; inspect units; choose a battle speed; chat. No action changes the fight | at most the match's longest battle (section 4.4), 5,400 ticks to start | The battle is over on this client (R8.15) -> Result n |
 | **Result n** | Battle n is over on this client | Read the result; move the camera over the final field; continue; chat | 10 s, counted from the moment the status is final (R7.22; Q325) | When the screen is done (R7.22): verified and the match goes on -> Build n + 1, on the host's `Phase`; verified and the match is decided (R8.30) -> Game over; not verified on attempt 0 -> Battle n attempt 1, on the host's `Phase`; not verified on attempt 1 -> Game over with no winner; not confirmed, which only a duel's round can be (R7.13; no LP changes; the absent player forfeits) -> Game over |
 | **Game over** | See above; or a surrender or a forfeit that ends the match, from any state after the lobby (R7.21) | See the outcome; ask for a rematch; save the match file; chat; go to the main menu | none | All players asked for a rematch -> Lobby (same seats, colours and settings). Main menu -> leaves the session |
 
@@ -177,7 +177,7 @@ Each client runs its own timer from the moment it receives the phase message fro
 | Showing the revealed bans | 2 s |
 | Build phase | the build timer of section 4.4: 60 s to start online, none to start against the AI |
 | The last player's build time, with the last player timer on | at most 60 s (section 4.4) |
-| Battle | at most the match's longest battle (section 4.4): 2,700 ticks (90 s) to start |
+| Battle | at most the match's longest battle (section 4.4): 5,400 ticks (3 min) to start |
 | Result screen | 10 s (Q325) |
 | Waiting allowance, per player, for the whole match | 60 s |
 | Grace before a player counts as late | 5 s |
@@ -219,7 +219,7 @@ The settings `cards` and `card_ruleset` (R20.1, R20.4) and the round plan's card
 | Gold per round | 150, 200, 300 x n | 200 x n | 200 x n | yes |
 | Starting gold | 0, 100, 200 | 100 | 100 | yes: plan checking (R8.22) |
 | Packs per round | 2, 3, 4, 5 | 3 | 3 | yes: plan checking (R8.22) |
-| Longest battle | 90 s, 2 min, 3 min: 2,700, 3,600 or 5,400 ticks | 90 s | 90 s | yes |
+| Longest battle | 3 min, 4 min, 6 min: 5,400, 7,200 or 10,800 ticks | 3 min | 3 min | yes |
 | Reinforcement cards (R20.1) | on, off | on | on | yes: plan checking (R8.22) |
 
 The setting "AI builder" was removed with the counter-picking builder (R19.2): each AI seat has a level of its own, which is no match setting (section 8.12): the host changes it on the seat (sections 10.3 and 16.4), changing it clears no READY, and a rematch keeps it with the seats.
@@ -418,7 +418,7 @@ Every position, distance, speed, HP value, damage value and cooldown is an `Fx`:
   Otherwise the step is (dx x s / l, dy x s / l), each computed in `i64` on raw values and truncated towards zero.
 - **R6.15 No angles.** `sim` has no sine, cosine or other transcendental function.
   Directions are vectors.
-- **R6.16 Ranges.** Unit coordinates stay inside the arena (at most 2,880); a projectile can fly past its edge, by at most a tenth of the distance it was fired over (R8.8), which the number type holds with room to spare.
+- **R6.16 Ranges.** Unit coordinates stay inside the arena (at most 4,000); a projectile can fly past its edge, by at most a tenth of the distance it was fired over (R8.8), which the number type holds with room to spare.
   HP, barrier HP and damage stay below 32,767.
   Sums that can exceed that (the damage statistics of rule R8.12) are `i64` raw values.
   Outside these ranges no operation panics or differs between debug and release builds: converting a whole number (R6.7), negating and dividing by a whole number (R6.11) saturate at the `i32` limits, the squares and sums of R6.12 and R6.13 saturate at the `i64` limits, and a length too large for an `Fx` gives the largest `Fx`.
@@ -556,7 +556,7 @@ Dead units stay in the list until the battle ends.
 | 50 | `chill_ticks` | `u16` | Remaining ticks of those points |
 | 51 | `chill_immune` | `u16` | Remaining ticks in which it gains no chill |
 | 52 | `toxic_stand` | `u16` | Ticks it has stood on toxic ground towards the next stack of poison, 0 to 29 (R20.29 in section 8.6) |
-| 53 | `blows` | `u8` | For a Bruiser whose owner holds Shock Hammer: which attack of three its last one was, 1 to 3, and 0 before its first (R20.30); 0 for every other unit |
+| 53 | `blows` | `u8` | For a Bruiser whose owner holds Shock Hammer: which attack of two its last one was, 1 or 2, and 0 before its first (R20.30); 0 for every other unit |
 | 54 | `route_left` | `u8` | The points of its beacon's path it has still to reach: 2, 1 or 0 (R20.25); 0 for a unit that follows no beacon |
 | 55 | `route_offset` | 2 x `Fx` | Where it started less the centre of its beacon's circle (R20.25); 0 for a unit that follows no beacon |
 | 56 | `summon_ticks` | `u16` | Ticks until a Summoner summons its next Thralls (R21.14); 0 for a kind that is not a Summoner |
@@ -635,7 +635,7 @@ The steps run in this order; the rule for each is in section 8.
 2. **Targets.** Every living unit chooses its target (R8.3).
 3. **Movement.** Every living unit's new position is computed from one snapshot of all positions: its own move, the pushes of separation, then walls and bounds.
    Then the holding counter is updated (R8.4 to R8.6).
-4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn, freeze and poison it (R17.19, R20.29); then a Static Barrier it stands in slows it, and its mark and its chill count down (R20.22, R20.30); then Field Repairs counts and heals (R20.21); then its timers of section 21 count down: intangible, reviving with its HP, haste, Bulk Up with its healing (R21.1, R21.6, R21.10); then Regeneration heals it (R21.11); then its time on acid counts down, and an acid ground it stands on starts it again (R21.17).
+4. **Timers.** Every living unit's cooldown and Expendable timer count down; then its poison and its burn count down and do their damage (R8.11); then the grounds it stands on slow, burn, freeze and poison it (R17.19, R20.29); then a Static Barrier it stands in slows it and, each third tick, chills it, and its mark and its chill count down (R20.22, R20.30); then Field Repairs counts and heals (R20.21); then its timers of section 21 count down: intangible, reviving with its HP, haste, Bulk Up with its healing (R21.1, R21.6, R21.10); then Regeneration heals it (R21.11); then its time on acid counts down, and an acid ground it stands on starts it again (R21.17).
 5. **Interception.** Interceptors shoot at rockets, and shoot them down or miss (R8.7).
    Then the pending counters are made (R21.5).
 6. **Attacks.** Units attack: melee damage lands now, ranged attacks create projectiles (R8.11), and a Seeder's launch creates grounds (R17.17).
@@ -737,7 +737,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 1 | `Hello` | joiner to host | `game_version`: text; `name`: text, at most 24 characters |
 | 2 | `Welcome` | host to joiner | `your_slot`: `u8`; `lobby`: the `Lobby` fields below |
 | 3 | `Refuse` | host to joiner | `reason`: `u8` (1 version differs, 2 match is full, 3 match already started, 4 lobby closed); `host_version`: text |
-| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 90, 120 or 180), `starting_gold` (`u16`: 0, 100 or 200; R17.13), `cards` (yes/no; R20.1), `card_ruleset` (`u8`: 0, the random draw of R20.4, the only one there is); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `level` (`u8`: the level of an AI seat, 1 Easy, 2 Medium or 3 Hard, and 0 for a person or an empty seat; any other value, 4 included, is a protocol error; R19.1, R19.3), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
+| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 180, 240 or 360), `starting_gold` (`u16`: 0, 100 or 200; R17.13), `cards` (yes/no; R20.1), `card_ruleset` (`u8`: 0, the random draw of R20.4, the only one there is); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `level` (`u8`: the level of an AI seat, 1 Easy, 2 Medium or 3 Hard, and 0 for a person or an empty seat; any other value, 4 included, is a protocol error; R19.1, R19.3), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
 | 5 | `SetColour` | client to host | `colour`: `u8`, 1 to 8 |
 | 6 | `SetReady` | client to host | `ready`: yes/no |
 | 7 | `Start` | host to all | `match_id`: 16 bytes; then the `Lobby` fields as they stand |
@@ -922,7 +922,7 @@ Two things never change, so that clients of different versions can still tell ea
   1. nothing has arrived from them for more than 5 s;
   2. their `Commit` is missing and the phase's timer ended more than 5 s ago, the phase's timer being the build timer or, for the last player, the last player timer (R4.2); with no timer this never holds;
   3. their `Reveal` is missing and every commitment has been in for more than 5 s;
-  4. their `last` digest is missing and the observer's own battle ended more than 5 s ago (more than the match's longest battle plus 5 s ago, 95 s to start, if one of their digests already differed in this attempt: the two battles are then no longer the same length, and the other may honestly run a whole battle longer);
+  4. their `last` digest is missing and the observer's own battle ended more than 5 s ago (more than the match's longest battle plus 5 s ago, 185 s to start, if one of their digests already differed in this attempt: the two battles are then no longer the same length, and the other may honestly run a whole battle longer);
   5. they are the host, and a `Phase` it owes is missing more than 5 s after it was due: the one after the bans (due 2 s after the observer applied them, R7.9) or the one after a Result screen (due when the observer's screen was done, R7.22).
      While a player is late their allowance decreases in real time (once, however many of the five hold).
      When it reaches 0 the player is **gone**: they forfeit.
@@ -1042,8 +1042,8 @@ Geometry follows section 6.2 exactly.
   | Hardened Frame | maximum HP x 6/5 | maximum HP x 11/10 |
   | Overdrive | move speed x 6/5 | move speed x 11/10 |
   | High-Caliber | damage x 23/20 | damage x 43/40 |
-  | Rapid Fire | attacks per second + 0.4 | attacks per second + 0.2 |
-  | Frenzy | attacks per second + 0.5 | attacks per second + 0.25 |
+  | Rapid Fire | attacks per second + 0.2 | attacks per second + 0.1 |
+  | Frenzy | attacks per second + 0.25 | attacks per second + 0.125 |
   | Stabilizer | minimum range = 75 | none: one level |
   | Barrier | barrier radius = 40, barrier HP = 1,500 | none: one level |
   | Expand Barrier | barrier radius + 30 | barrier radius + 15 |
@@ -1051,7 +1051,7 @@ Geometry follows section 6.2 exactly.
   | Fortify | maximum HP + 250, armour + 15 | maximum HP + 125, armour + 7.5 |
   | Fortress Mode | barrier HP + 1,500, move speed = 0 | none: one level |
   | Wide Canisters | splash radius + 10 | splash radius + 5 |
-  | Ranged Spawns | the Thrall's row for the owner (R21.13): attack range = 140, projectile = bullet, projectile speed = 350; nothing of the Summoner's | none: one level |
+  | Ranged Spawns | the Thrall's row for the owner (R21.13): attack range = 140, projectile = bullet, projectile speed = 175; nothing of the Summoner's | none: one level |
 
   Lingering Ground is a behaviour tech with levels, the one exception to the rule that only the techs that change a stat have them: the time a ground lasts is not a stat of section 12.1 (A159).
   Its first level adds 60 ticks to the time a ground of its owner's Seeders lies and each later level 30, read from its level when a canister is created (R17.18).
@@ -1063,22 +1063,23 @@ Geometry follows section 6.2 exactly.
 
   | Card | Change |
   | --- | --- |
-  | Reinforced, Hardened Army | maximum HP x 11/10 |
-  | Swift | move speed x 23/20 |
-  | Forced March | move speed x 11/10 |
-  | Sharpened, Munitions | damage x 11/10 |
-  | Extended | attack range + 30 |
-  | Rapid | attacks per second x 23/20 |
+  | Reinforced | maximum HP x 23/20 |
+  | Hardened Army | maximum HP x 6/5 |
+  | Swift | move speed x 3/2 |
+  | Forced March | move speed x 5/4 |
+  | Sharpened, Munitions | damage x 6/5 |
+  | Extended | attack range + 60 |
+  | Rapid | attacks per second x 13/10 |
   | Improved | maximum HP x 6/5, damage x 11/10 |
   | Plated | armour + 20 |
-  | Mass-Produced | maximum HP x 7/10, damage x 7/10 |
+  | Mass-Produced | maximum HP x 3/4, damage x 3/4 |
   | Combined Arms | maximum HP x (100 + 3 x k) / 100, damage x (100 + 3 x k) / 100, k being the different kinds among the player's placed packs, at most 6 |
   | Spearhead | maximum HP x 5/4, damage x 5/4, for the kind the player has the most placed packs of (the first in the order of section 12.1 on a tie) |
 
   A kind card changes the units of its kind; an army-wide card every unit of the player; a unit spawned in battle is changed as its kind is, a Thrall as the Summoner is (R21.13).
   Mass-Produced changes every unit of the kind the player owns, those of packs bought before the card too.
   The placed packs that Combined Arms and Spearhead count are those the battle is created from (R8.14), from every round so far, each pack once whatever its size or level; a unit that dies or appears during the battle changes neither.
-  So a level 1 Striker with Hardened Frame whose owner holds Reinforced and then Hardened Army has 600 x 6/5 = 720, then 792, then 871.2 HP; a level 2 Striker with neither tech nor other card than Improved has 1,200 x 6/5 = 1,440 HP and 420 x 11/10 = 462 damage.
+  So a level 1 Striker with Hardened Frame whose owner holds Reinforced and then Hardened Army has 600 x 6/5 = 720, then 720 x 23/20 = 828, then 828 x 6/5 = 993.6 HP; a level 2 Striker with neither tech nor other card than Improved has 1,200 x 6/5 = 1,440 HP and 420 x 11/10 = 462 damage.
   Every other card changes no stat; the army-wide rules that act during a battle are in R8.11, R8.12 and R8.14.
 - A kind is **melee** when its projectile is "none" (domain rule 10); otherwise it is **ranged**.
   A ranged kind whose projectile is "instant" (the Sniper) creates no projectile: its attack lands at once (R8.11 sub-step 4; A146).
@@ -1096,14 +1097,14 @@ Geometry follows section 6.2 exactly.
 - **R21.13 The Thrall, a spawned kind (Q463).** A spawned kind has a row in section 12.1 and none in section 12.2: it is not in the shop, cannot be banned, placed or named by a plan (R8.22 and R8.29 reject its number as an unknown kind), and has no category or role.
   A Thrall's stats for a player are its row with that player's techs for the **Summoner** applied as R8.1 applies them, in the order the player bought them (treemom: "stat techs like damage, armor, and health apply to the spawns and the summoner"); no tech is bought for the Thrall, and a rule that asks whether a Thrall's owner has a tech for its kind is answered no.
   The owner's held cards then change the row as R20.19 has them: an army-wide card as it changes every unit, and a card held with the Summoner, or Spearhead while the Summoner is the kind it acts on, as it changes the Summoner.
-  So a Thrall whose owner holds Hardened Army and Reinforced for the Summoner has 400 x 11/10 = 440, then 484 HP.
-  Extended adds its 30 to whatever range the row has at that place: 170 with Ranged Spawns, and 30 more reach for a Thrall that strikes in melee, as Range does for the Summoner of a player who holds Cross-Training with it (P76.9).
+  So a Thrall whose owner holds Hardened Army and Reinforced for the Summoner has 400 x 6/5 = 480, then 480 x 23/20 = 552 HP.
+  Extended adds its 60 to whatever range the row has at that place: 200 with Ranged Spawns, and 60 more reach for a Thrall that strikes in melee, as Range does for the Summoner of a player who holds Cross-Training with it (P76.9).
   The battle state's header holds them as the stats of kind 16 (section 6.5).
   Its level is the level of the Summoner that summoned it, at that moment (R17.7), so the level bought for a Summoner's pack doubles its Thralls' HP and damage as it doubles the Summoner's HP.
   Its unit value is 15 wherever a rule reads a unit value (life points, a free-for-all's points), and its tier is 1 where a rule reads a tier, so Scavenge leaves one Chaff for it; when it dies it gives 30 experience x its level (R17.8), a Skirmisher's.
   These three numbers are in section 12.4.
   Its damage, kills and experience count for the pack of its Summoner (`pack_id`).
-- **R21.15 Ranged Spawns (treemom: "turn spawned units into ranged units, with range 140"; Q466).** A stat tech of one level, bought for the Summoner, that changes the Thrall's row for its owner and nothing of the Summoner's: attack range = 140, projectile = bullet, projectile speed = 350.
+- **R21.15 Ranged Spawns (treemom: "turn spawned units into ranged units, with range 140"; Q466).** A stat tech of one level, bought for the Summoner, that changes the Thrall's row for its owner and nothing of the Summoner's: attack range = 140, projectile = bullet, projectile speed = 175, a Skirmisher's (350 until A253 halved every speed).
   Its damage, attacks per second and HP stay.
   It is applied at its place in the purchase order, as R8.1 applies every tech; a Thrall whose owner has it creates a bullet by R8.8 where a melee Thrall strikes its blow, with no pass-through, no splash and none of the techs a kind's own shots can have.
 - **R21.19 Soul Link (treemom: "for each spawned unit (spawned by any summoner), give other spawns +5% hp, armor, and damage"; Q469).** A **spawn** is a Thrall, summoned or copied, or a copy of any kind made by Necromancy (R21.16; her answer: "Copies count too").
@@ -1122,7 +1123,7 @@ Geometry follows section 6.2 exactly.
 
 ### 8.2 Finding the way: one distance field per team
 
-- **R8.2 Distance field.** The arena is divided into square cells of side 10: `cols = arena width / 10`, `rows = arena height / 10` (144 x 252 in the duel layout).
+- **R8.2 Distance field.** The arena is divided into square cells of side 10: `cols = arena width / 10`, `rows = arena height / 10` (200 x 350 in the duel layout).
   The cell of a point (x, y) is column `min(cols - 1, floor(x / 10))`, row `min(rows - 1, floor(y / 10))`; a coordinate below 0 counts as 0.
   Row 0 is at y = 0, the top (section 12.5: y grows downward), so "top" and "north" both mean the smaller y.
   A neighbour that would lie outside the grid does not exist: it is skipped in the search and when following the field.
@@ -1138,7 +1139,8 @@ Geometry follows section 6.2 exactly.
     A diagonal step is allowed only if both cells it passes between (the two straight neighbours shared by the two cells) are not blocked.
   - For every cell that is not blocked, `dist` is the smallest total cost of a path of such steps from any source, and `label` is the lowest label among the sources that give that cost.
     A cell no path reaches, and every blocked cell, has `dist` 65,535 and `label` 0; a path cost of 65,535 or more counts as no path.
-  - Any algorithm that produces exactly these values is acceptable (a Dijkstra search with a bucket queue is the expected one).
+  - Any algorithm that produces exactly these values is acceptable.
+    The game lowers the cells in passes down and up the grid until none changes, which on the arenas of A253 costs less than the Dijkstra search with a bucket queue it used before; a test compares its values with the rule written out.
     The cost of one rebuild must not depend on the number of units beyond marking the sources.
   - Fields are built for every team when the battle is created, and rebuilt on the schedule of section 6.6 step 1 from the positions at that moment.
 - **Following the field.** A unit "follows the field" like this.
@@ -1243,7 +1245,7 @@ Geometry follows section 6.2 exactly.
   Then the amount is x - v's armour, but at least the least damage of a hit after armour, 1 (section 12.4; A127), and never more than x; or x itself when the rule says armour is ignored.
   v's armour here is its armour stat less its `armour_lost`, never below 0 (R20.26), and half of that (R6.10) while v is on acid (R21.17).
   In raw values: max(x - armour, min(1, x)), which is x - armour or 1 for every hit the data of section 12 can make.
-  **Last Stand (R20.21).** If v's owner holds the card and v's HP when the damage arrives is below 3/10 of its maximum HP (HP x 10 < maximum HP x 3), the amount, after armour or with armour ignored, becomes amount x 3/4 (R6.10), at least 1 and never more than it was: max(amount x 3/4, min(1, amount)) (P67.5).
+  **Last Stand (R20.21).** If v's owner holds the card and v's HP when the damage arrives is below 2/5 of its maximum HP (HP x 5 < maximum HP x 2), the amount, after armour or with armour ignored, becomes amount x 13/20 (R6.10), at least 1 and never more than it was: max(amount x 13/20, min(1, amount)) (P67.5; the numbers are A255's).
   **Bulked up (R21.10).** Then, while v's `bulk_ticks` is above 0 the amount becomes amount x 7/10 (R6.10), at least 1 and never more than it was: max(amount x 7/10, min(1, amount)).
   **The shield (Deployment Shields, R20.21).** Then v's `shield_hp` takes min(amount, `shield_hp`): it falls by that and the amount with it, whatever the source of the damage; a shield never comes back.
   What the shield takes is added to v's `damage_soaked` and counts for nothing else: not for k's `damage_dealt`, v's `damagers` (R17.8), Lifesteal or a share of HP (R21.3).
@@ -1275,16 +1277,16 @@ Geometry follows section 6.2 exactly.
     If `expendable_ticks > 0` it decreases by 1, and when it reaches 0 `expendable_stacks` becomes 0.
     **Damage over time (A152, Q356).** Then, for the same unit, before the next unit in ID order:
     if `poison_ticks` is above 0 it decreases by 1; if it is then a multiple of 15 (0 included), the unit takes (its maximum HP x `poison_stacks` / 100, one R6.10 ratio) from the unit `poison_by`, ignoring armour (R8.12); when it has reached 0, `poison_stacks` becomes 0, after that damage.
-    Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 10 from the unit `burn_by`, ignoring armour.
-    So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack, in eight parts (a Sentinel of 2,200 HP with five stacks loses 110 each 15 ticks, 220 a second), and a burn 20 a second for 3 seconds, in six parts of 10; a new burn starts the time again and does not stack.
+    Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 30 from the unit `burn_by`, ignoring armour (A255; 10 until then).
+    So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack, in eight parts (a Sentinel of 2,200 HP with five stacks loses 110 each 15 ticks, 220 a second), and a burn 60 a second for 3 seconds, in six parts of 30; a new burn starts the time again and does not stack.
     The damage is R8.12's: it counts for the statistics of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer, for step 8.
     A unit that dies of poison keeps its `burn_ticks` as they were; `poison_by` and `burn_by` stay as they were when the time has run out.
     A poison whose `poison_by` is a unit of v's own team, as a toxic ground can give it (R20.29), does its damage as R17.21 has it: nothing for that unit's `damage_dealt` and `kills`, no entry in `damagers`, and no experience for anyone.
     **Grounds (A159).** Then, for the same unit if it is still alive, the grounds it stands on act on it (R17.19).
-    **The variants (R20.22).** Then, for the same unit if it is still alive: Static Barrier slows it (R20.30); `mark_ticks` decreases by 1 if it is above 0 (R20.27); `chill_ticks` decreases by 1 if it is above 0, and when it has reached 0 `chill` becomes 0; `chill_immune` decreases by 1 if it is above 0 (R20.28).
+    **The variants (R20.22).** Then, for the same unit if it is still alive: Static Barrier slows and, each third tick, chills it (R20.30); `mark_ticks` decreases by 1 if it is above 0 (R20.27); `chill_ticks` decreases by 1 if it is above 0, and when it has reached 0 `chill` becomes 0; `chill_immune` decreases by 1 if it is above 0 (R20.28).
     **Field Repairs (R20.21).** Then, for the same unit if it is still alive, `unhit_ticks` rises by 1 (it stops at 65,535), unless damage reached the unit earlier in this step, which left it at 0.
-    If its owner holds the card and `unhit_ticks` is now 90 or more and a multiple of 15, the unit's HP rises by maximum HP x 1/100 (R6.10), up to maximum HP.
-    So a unit damaged in tick T, in whichever step, heals first in step 4 of tick T + 90 and then every 15 ticks, 2% of its maximum HP a second, until damage reaches it again (P67.1).
+    If its owner holds the card and `unhit_ticks` is now 60 or more and a multiple of 15, the unit's HP rises by maximum HP x 1/25 (R6.10), up to maximum HP (A255).
+    So a unit damaged in tick T, in whichever step, heals first in step 4 of tick T + 60 and then every 15 ticks, 8% of its maximum HP a second, until damage reaches it again (P67.1).
     Damage reaches a unit when R8.12 takes some from its HP or its shield, whatever the source; a shot that a barrier absorbs or that is dodged does not reach it, the barrier's own unit included (P67.2).
     `unhit_ticks` is counted for every unit, with the card or without; the shield is not healed.
     **The timers of section 21.** Then, for the same unit if it is still alive, in this order, each only if it is above 0 and was not set earlier in this step for this unit (Timers, section 21):
@@ -1311,7 +1313,7 @@ Geometry follows section 6.2 exactly.
        Charge (Bruiser whose owner has it, `charge_used` = 0, and u is at least 100 from its `start_pos`): x = x x 2 and `charge_used` becomes 1.
        Opening Volley (R20.21; u's owner holds the card and u's `attacked` is 0): x = x x 3/2.
        Then `attacked` becomes 1, for every unit, with the card or without.
-       Attrition Doctrine (R20.21; u's owner holds the card and the battle's `tick` is 900 or more): x = x x 5/4.
+       Attrition Doctrine (R20.21; u's owner holds the card and the battle's `tick` is 600 or more; A255): x = x x 5/4.
        Splash, pass-through, a burst and Aftershock's blast are parts of x, so both change them too; a launch of canisters (R17.17), an interception (R8.7) and a counterattack (R21.5) are not attacks of this step: they neither set `attacked` nor gain from either card.
        Nor does Attrition Doctrine change poison, burn, a ground or Death Throes, and an Interceptor's cards add nothing to its Flak Burst, which deals the damage the rocket was fired with, the cards of the rocket's own side included (P67.6).
     3. **Melee:** if t is a Scout whose owner has Elusive, it may dodge the blow (R21.8); on a dodge nothing more happens.
@@ -1347,22 +1349,25 @@ Geometry follows section 6.2 exactly.
   A blow by a Berserker with Rending Blades adds 5 for its target, not for the units its splash reaches (treemom: "should have armor shred instead, 5 per hit").
   It lasts for the battle and is counted also for a unit that has no armour left.
 - **R20.27 Mark.** Each unit has `mark_ticks` and `mark_pct`, 0 at the start.
-  A hit by a Scout with Tracer Rounds sets them to 90 and 15, and a Sniper's shot with Hunter's Mark to 150 and 25; a mark is not replaced by a weaker one (a lower `mark_pct`) while it lasts, and one as strong starts its time again.
+  A hit by a Scout with Tracer Rounds sets them to 90 and 15, and a Sniper's shot with Hunter's Mark to 150 and 100 (A255); a mark is not replaced by a weaker one (a lower `mark_pct`) while it lasts, and one as strong starts its time again.
   `mark_ticks` falls by 1 in step 4; while it is above 0 every amount of damage the unit takes, from any source, is multiplied by (100 + `mark_pct`) / 100 before armour (R8.12).
   A barrier absorbs what it would without the mark (R8.9).
 - **R20.28 Chill.** Each unit has `chill`, `chill_ticks` and `chill_immune`, 0 at the start.
-  A chill, while `chill_immune` is 0, adds points to `chill` and raises `chill_ticks` to at least its number: a Striker's hit with Cryo Rounds 3 points and 90 ticks, a Ranger's with Frost Bolts 5 points and 120 ticks, for every unit the shot hits (treemom: "should be able to trigger freeze").
-  At 15 points the unit's `frozen_ticks` becomes at least 22 (R17.20), `chill` 0 and `chill_immune` 90.
+  A chill, while `chill_immune` is 0, adds points to `chill` and raises `chill_ticks` to at least its number: a Striker's hit with Cryo Rounds 8 points and 90 ticks, a Ranger's with Frost Bolts 5 points and 120 ticks, for every unit the shot hits (treemom: "should be able to trigger freeze"), a Sentinel's blow with Concussive Blows 5 points and 120 ticks, and standing in a Static Barrier 1 point and 60 ticks (R20.30).
+  At 15 points the unit's `frozen_ticks` becomes at least 60 (R17.20), `chill` 0 and `chill_immune` 90.
+  So the second hit of Cryo Rounds freezes, and the third of Frost Bolts or of Concussive Blows (A255; until then Cryo Rounds gave 3 points and a freeze lasted 22 ticks).
   In step 4 `chill_ticks` and `chill_immune` fall by 1, and `chill` becomes 0 when `chill_ticks` reaches 0.
   Frost Bolts also sets the `slow_ticks` of each unit hit to 60 (R8.5), whether or not the unit can be chilled.
 - **R20.30 The other variants.**
   - **Scorch Flak, Flame Lance:** a hit on a unit by an Interceptor whose owner holds Scorch Flak, or by a Dragoon whose owner holds Flame Lance, sets its burn as Incendiary Rounds does on a success (`burn_ticks` 90, `burn_by` the attacker; R8.8), without a roll.
-  - **Concussive Blows:** a Sentinel's blow sets the `slow_ticks` of its target and of every unit its splash damages to 60.
-  - **Shock Hammer:** each attack a Bruiser makes in step 6 raises its `blows` by 1, and the attack after the third makes it 1 again; the blow of an attack that has made it 3 sets the target's `frozen_ticks` to at least 15.
+  - **Concussive Blows:** a Sentinel's blow chills its target and every unit its splash damages (R20.28; A255), then sets the `slow_ticks` of each to 60, whether or not it can be chilled.
+  - **Shock Hammer:** each attack a Bruiser makes in step 6 raises its `blows` by 1, and the attack after the second makes it 1 again; the blow of an attack that has made it 2 sets the `frozen_ticks` of its target and of every unit its splash damages to at least 30 (A255; until then every third attack, the target alone, 15).
     An attack whose target died earlier in the step counts too, as it spends the cooldown and a Charge (P68.2), and so does one whose blow is dodged.
   - **Static Barrier:** in step 4 (R20.22), a unit whose centre is within the barrier radius of an enemy Shield that has a barrier and whose owner holds the card has `slow_ticks` of at least 2, as on a ground (R17.19).
+    In a tick whose number (the battle's `tick`) is a multiple of 3 it is chilled as well, by 1 point and 60 ticks (R20.28; A255), straight after the slow: a unit that stays inside is frozen after 45 ticks at most, and then gains no chill while its `chill_immune` lasts (R20.28).
     Which units those are is read once, at the start of step 4, as the grounds of R17.19 are; no intangible unit is one of them.
-  - **Incendiary Shells:** when an Artillery's shell lands its splash, by a hit or at the end of its flight, a burning ground (R17.19) of the shell's splash radius is created at the splash's centre with `slows` no and `delay` 1, so it lies its full 60 ticks from the next tick.
+  - **Incendiary Shells:** when an Artillery's shell lands its splash, by a hit or at the end of its flight, a burning ground (R17.19) of the shell's splash radius is created at the splash's centre with `slows` no and `delay` 1, so it lies its full 120 ticks from the next tick.
+    Every unit the shell's hit, its splash or its burst damages is set burning as by Flame Lance, without a roll (A255).
     A shell that is shot down, absorbed or stopped by a wall leaves none.
 - **R17.17 The launch (A159, Q358).** A Seeder moves and holds a target as every unit does (R8.3, R8.4).
   It is in the list of attackers of R8.11 when its `cooldown` is 0 or below and the list C is not empty: C is every living enemy that is not intangible (R21.1), at a distance from it of at least its minimum range and at most its attack range, to which it has line of sight (R8.13), in ID order; its own target need not be in C.
@@ -1381,7 +1386,7 @@ Geometry follows section 6.2 exactly.
   If p is 0 there is no roll and no dodge; otherwise make a roll of n in 16,777,216 (R6.25), n being 16,777,216 x p / 100 rounded to the nearest whole number, and on success t dodges.
   A dodge produces `Dodged` (R6.6) and is not a hit: a dodged projectile does what R8.8 says of a dodge, and a dodged instant shot or blow does nothing more, no splash and no Lifesteal, its cooldown spent.
   Splash, bursts, damage over time and grounds are never dodged.
-  So a Scout with Elusive alone dodges 2% to 12% between its attacks, one with Evasion too 27% to 37% of shots, and at 1.5 attacks per second it is shrouded every 4.7 seconds of firing.
+  So a Scout with Elusive alone dodges 2% to 12% between its attacks, one with Evasion too 27% to 37% of shots, and at 0.75 attacks per second it is shrouded every 9.3 seconds of firing.
   A dodged blow lands no splash on the units beside the Scout either, a blow can be dodged by Elusive though Evasion's own 25% stays for shots, the chances add, and the stacks start again from 0 when the shroud forms (Q458).
 - **R21.11 Regeneration (A216; treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100, a Sentinel maximum HP x 1/100 (A234) (one R6.10 ratio; its own maximum HP, at its level, R17.7), up to maximum HP.
   It heals at all times, in a fight and while frozen too.
@@ -1433,7 +1438,7 @@ Geometry follows section 6.2 exactly.
          Then Toxic Skin's roll, if the unit hit is a Bruiser whose owner has it (R21.9 in section 8.5).
          Then what the attacker's variant card gives the unit hit (R20.26 to R20.30).
          If `splash_radius` is above 0: every living enemy other than the hit unit within `splash_radius` of c takes `damage` in the same way (armour and slow as above), in ID order; splash makes no roll, so it applies neither Toxin nor Incendiary Rounds.
-         A pulse of Toxic Pulse poisons those units too (R20.29); then such a pulse, and a shell of Incendiary Shells, leaves its ground at c (R20.29, R20.30).
+         A pulse of Toxic Pulse poisons those units too (R20.29), and a shell of Incendiary Shells sets them burning (R20.30); then such a pulse, and such a shell, leaves its ground at c (R20.29, R20.30).
          The unit that was hit is damaged once, not again by the splash.
          Then, if `pierce_left` is above 0 it decreases by 1, `damage` becomes `damage` x 7/10 (R6.10), and the projectile continues; otherwise the projectile is removed (A147).
          A dodge is not a hit: it uses no `pierce_left` and leaves `damage` as it is.
@@ -1529,7 +1534,7 @@ Geometry follows section 6.2 exactly.
      From the moment they appear they are living units like any other: a later death in the same step 8 can damage them (Death Throes) or give them a stack (Expendable).
   4. **Chaff Bay** (v is a Sentinel whose owner has Chaff Bay, whatever killed it: an attack, poison, a burn, burning ground or Death Throes; A194, and treemom's "Every death", A213): n new Chaff appear for v's owner, n being the whole part of 5 x (v's maximum HP) / 2,200.
      v's maximum HP is its own effective one, with its owner's techs and cards and its level (R8.1, R20.19, R17.7), and a copy's with its Soul Link (R21.19); 2,200 is the Sentinel's HP of section 12.1, read from that row, so a change to it changes this rule with it, and 5 is the count of section 12.4.
-     So a Sentinel of level 1 leaves 5 Chaff, of level 2 (4,400 HP) 10, of level 3 (6,600 HP) 15, and a card that changes a Sentinel's maximum HP changes the count the same way: with Improved (2,640 HP) 6, with Mass-Produced (1,540 HP) 3.
+     So a Sentinel of level 1 leaves 5 Chaff, of level 2 (4,400 HP) 10, of level 3 (6,600 HP) 15, and a card that changes a Sentinel's maximum HP changes the count the same way: with Improved (2,640 HP) 6, with Mass-Produced (1,650 HP) 3.
      No tech raises a Sentinel's maximum HP today.
      In raw values n is (maximum HP as `Fx` x 5) divided by the raw value of the Sentinel's HP, the remainder dropped; no rounding rule of R6.10 is needed.
      The i-th Chaff, i from 1, appears at v's position plus offset number ((i - 1) mod 20) + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position; from the 21st on they start on places already used, and the separation of R8.4 moves them apart in the ticks that follow.
@@ -1556,14 +1561,14 @@ Geometry follows section 6.2 exactly.
   So the copies are at most one a player for each unit that was placed, summoned or left by Scavenge or Chaff Bay, and the copies made in one step 8 come to an end.
   A frozen Summoner gathers essence and copies as any other.
   The copy is a unit of v's kind and v's level, with the effective stats and the techs of **s's owner** for that kind at that level, not those of v's owner; it appears at v's position, moved and created as Scavenge creates a unit, by the radius of its own kind, with s's `owner`, `team` and `pack_id`, `level` = v's, `copied` = 1, full HP at the count of R21.19 that includes it, `barrier_hp` = its barrier HP stat, `summon_ticks` as R21.14 has it, and zero in every other field, so its once-a-battle techs are unused.
-  If its owner holds Deployment Shields it has a shield of 1/10 of the HP it appears with (R20.21; P77.3), which a summoned Thrall and a spawned Chaff do not have.
+  If its owner holds Deployment Shields it has a shield of 3/20 of the HP it appears with (R20.21; P77.3), which a summoned Thrall and a spawned Chaff do not have.
   A copy is a unit of its kind for every rule: its unit value and the experience it gives are those of a unit of its kind's pack at the copy's level (a Thrall's as R21.13 has them), a copied Summoner summons and gathers essence, and its damage, kills and experience count for s's pack.
   A copy has its own kind's row with its owner's techs and cards for that kind, so Ranged Spawns and the Summoner's stat techs change a copied Thrall and no copy of another kind but the Summoner's.
   Two players' Summoners at 15 each make a copy of the same death.
 - **R21.14 Summoning (A216, Q464).** Each unit has the fields `summon_ticks` and `summoned` (`u16` each); a Summoner has `summon_ticks` = 1 when it is created, at the start of a battle (R8.14) or in it (R21.16), and every other unit 0.
   At the end of step 8 of the tick, after every kill effect, for each living Summoner s that is not frozen (R17.20), in ID order, the list being the Summoners alive at that moment but for the copies this step has made (R21.16): `summon_ticks` falls by 1, and at 0 it becomes 210 and s summons a group of 4 Thralls, one after another.
   A frozen Summoner's timer stands still.
-  It summons from the start of the battle, whether or not an enemy is near, the first group in the battle's first tick and the next in its 211th, and without a limit: a battle of 90 seconds is at most 13 groups, 52 Thralls, a Summoner.
+  It summons from the start of the battle, whether or not an enemy is near, the first group in the battle's first tick and the next in its 211th, and without a limit: a battle of 180 seconds is at most 26 groups, 104 Thralls, a Summoner.
   A copied Summoner's timer is first lowered in the tick after the one it appeared in, so its first group comes in that tick (P79.5).
   Until package 79's measurement a Summoner summoned one Thrall at a time, the first in the 210th tick (A239).
   Each Thrall appears at s's position plus offset number `summoned` + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position (R8.10), by a Thrall's radius; `summoned` then rises by 1, and becomes 0 instead of 20, so it has no largest count to run into (A241; P76.5).
@@ -1575,7 +1580,7 @@ Geometry follows section 6.2 exactly.
 
 - **R8.14 Creating the battle.** Input: the layout, the wall layout in use (or none), the slot, team, placed packs (from every round so far), techs, cards held (R20.7) and beacon of the round (R20.25) of every player who is not out, and the round seed.
   A player who is out has no units in any later battle (Q77); in a duel this never arises, because the match ends when a player is out.
-  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), a Summoner's `summon_ticks` = 1 (R21.14), `shield_hp` = maximum HP x 1/10 (R6.10) if their owner holds Deployment Shields (R20.21), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, the poison, burn and ground fields, `summoned` and `copied`), with `damagers` empty.
+  For every placed pack, its units are created at the positions of R8.23 with the IDs of R8.22, the pack's owner, team, kind and pack ID, `alive` = 1, full HP, their barrier HP, `start_pos` and `anchor` = their position, `level` = their pack's level (R17.7), a Summoner's `summon_ticks` = 1 (R21.14), `shield_hp` = maximum HP x 3/20 (R6.10) if their owner holds Deployment Shields (R20.21), and zero in every other field (`target`, `cooldown`, the timers, the stacks, `charge_used`, the statistics, `xp_earned`, the poison, burn and ground fields, `summoned` and `copied`), with `damagers` empty.
   A unit whose position is within 80 of the centre of its player's beacon then has `route_left` 2 and as `route_offset` its position less that centre (R20.25).
   `spawn_count` and `spawns` are zero for every slot and `next_projectile_id` is 1; there are no projectiles, delayed blasts or grounds.
   The unit list is sorted by ID.
@@ -1598,7 +1603,7 @@ Geometry follows section 6.2 exactly.
   Otherwise each unit of A gains s = (w / 2) / n, both divisions rounded down, and k gains w - n x s (treemom: "killer gets 50% exp total, then other 50% is divided evenly amongst units that participated in the kill").
   Dead units earn as living ones do, and a unit that assists earns whichever player owns it, so in a free-for-all two players can share one kill.
   A death by Death Throes, by Poison or by Burn (section 17.8) has the killer those rules name.
-- **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and neither a projectile nor a delayed blast (R8.8) exists, or when `tick` reaches the match's longest battle (section 4.4), 2,700 ticks (90 seconds) to start, tested as that many or more.
+- **R8.15 End of the battle.** After a tick, the battle is over when at most one team has a living unit and neither a projectile nor a delayed blast (R8.8) exists, or when `tick` reaches the match's longest battle (section 4.4), 5,400 ticks (3 minutes) to start, tested as that many or more.
   Grounds do not keep a battle from ending: one may still fly or lie when it is over (R17.18).
   A reviving unit (R21.6) is a living unit: a team whose only living units are reviving has not lost, and a fall is no death for the round result (R8.16).
 - **R8.16 Round result.** Count the teams with a living unit in the final state.
@@ -1635,7 +1640,7 @@ Geometry follows section 6.2 exactly.
 - **R20.11 Gold from cards.** At the start of a round, after the grant of R8.20, for each held card in the order taken:
   - **Supply Line:** +40, from the round after it was taken.
   - **War Chest:** +100, from the round after it was taken.
-  - **Investment:** +300 once, at the start of the round two after the one it was taken in.
+  - **Investment:** +300 once, at the start of the round three after the one it was taken in (A255; two until then).
   - **Interest:** a tenth, rounded down, of the gold the player held when the round before ended, after-battle gold included and before this round's grants, at most 50.
 
   When a round result is applied (R8.16), for a round that counts (R7.12):
@@ -1773,11 +1778,11 @@ Geometry follows section 6.2 exactly.
   A refund and a sell (R20.24) both return a pack's `paid`, not the cost of section 12.2.
   This rule and R20.24 hold with the setting off as well, where `paid` is always the costs of sections 12.2 and R17.10.
 - **R20.16 Prices.** A price is worked out in this order, each step on the result of the one before:
-  - **A pack:** the cost of section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100 with Mass-Produced for its kind; then x 3/2 with Elite for its kind, so an Elite pack of tier 2 costs 300, and 150 when it is Mass-Produced as well.
+  - **A pack:** the cost of section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100 with Mass-Produced for its kind; then x 7/4 with Elite for its kind (A254), so an Elite pack of tier 2 costs 350, and 175 when it is Mass-Produced as well.
   - **A tech (R8.22 step 4):** 200 + 200 x (techs and tech levels owned for the kind), or 200 + 100 x that number with Standardized Manufacturing; less 75 with Research Grant; less 100 with an unused Field Research, which that purchase uses up (its `used` becomes yes): each tech of the plan, in the order bought, takes one unused card, the one taken first, and a tech that finds none pays the whole price (A243); never below 100.
     So two unused cards lower the plan's first two techs by 100 each, and with one tech bought the second card waits for a later round.
   - **A level (R17.10):** the pack's cost of section 12.2, halved with Field Academy.
-  Each step is rounded down to whole gold: a tier 1 Elite pack with Surplus Stock costs 112.
+  Each step is rounded down to whole gold: a tier 1 Elite pack with Surplus Stock costs 131.
   The price a pack or a level was bought at is what its `paid` gains (R20.9).
 - **R20.14 A drop.** A drop is a pack the player places in the round its card is taken, as an entry of `drops`: it does not count towards the packs per round, it is placed and checked like a bought pack (R8.24), it cannot be refunded, but it can be sold (R20.24), in the round it arrives too, for the `paid` of R20.9 (treemom, 2026-12-22: "it is fine to sell the units that have been gifted"; "they just have to spend their sell on the drop"); a sold drop leaves the plan's `drops`, and the check credits its `paid` (R8.22); from the battle on it is a pack like any other.
   Every drop is a pack of its own, with its own ID and its own level (A231; treemom, P65.6: "each unit is independent and I should sell the one i want by clicking on it"): the one the player picks is the one that is sold, and the others stay as they are.
@@ -1965,7 +1970,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   All positions the AI chooses are whole numbers, and a position is that of the pack's centre.
 - **R19.8 Where an opponent's pack stands across.** For a duel and for a free-for-all, it is the coordinate of the pack's centre along the AI zone's longer side: the pack as it stands in the arena, seen from the AI's zone.
   In a free-for-all a neighbour's pack therefore stands past one end of the AI's zone, as that neighbour's zone does (section 16.1; A250).
-  For a round robin it is 2,520 less that coordinate, because one of the two fights turned a half turn (R16.6).
+  For a round robin it is 3,500 less that coordinate, because one of the two fights turned a half turn (R16.6).
   A coordinate that is not a whole number is rounded down first (P62.2).
   A pack's **lane** is the coordinate of its centre along the longer side of its owner's own zone, rounded down the same way; in a duel, in a round robin and for the facing seat of a free-for-all, two packs of one player are as far apart by their lanes as across.
 - **R19.9 Mass.** The mass of a set of packs is the sum of (across x cost) over the packs divided by the sum of their costs, in whole-number division.
@@ -2075,7 +2080,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
     From the next round on nothing tells it from a bought pack, so for R19.19 a drop of the round before counts as a pack bought in it.
   - **Techs and range.** The techs for a kind are those that apply to it for the AI: one that Cross-Training opened stands in its place in the order of section 12.3.
     To Medium and Hard such a tech is worth 0, as it has no number in section 12.19, so they do not buy it (R19.21); Easy and the random builder may (R8.32).
-    The range the AI reads for a kind (R19.10) includes what its cards add, which is Extended's 30 (our reading, P70.6).
+    The range the AI reads for a kind (R19.10) includes what its cards add, which is Extended's 60 (our reading, P70.6).
   - **Hard saving (R19.19).** A round in which Hard saves keeps its card and its drops; it buys no pack, level or tech.
 
 ### 8.13 Worked examples
@@ -2086,23 +2091,23 @@ Tests are written from them (CQ3).
 1. **Armour.** A Striker (damage 210) hits a Sentinel (armour 60): 150 HP removed.
    A Chaff (30) hits the same Sentinel: 1, the least a hit removes after armour.
    A Sniper with Armour Pierce hits it: 800.
-2. **Attack interval carries its remainder.** A Sentinel attacks 0.8 times per second: raw rate 52,429, interval = (30 << 32) / 52,429 = 2,457,590 raw ticks (just under 37.5).
-   With a target in range from tick 0 it attacks on ticks 0, 38, 75, 113, 150 and 188.
-   A Dragoon (0.55 per second, interval 3,574,671 raw) attacks on ticks 0, 55, 110, 164, 219 and 273.
-3. **Berserker rage.** A Berserker at 500 of 1,000 HP: rate = 98,304 x (2,000 + 1,500) / 2,000 = 172,032 raw (2.625 per second); interval = 748,982 raw ticks (about 11.43).
-4. **Entrench.** A Ranger that has stayed within 10 of its anchor for 95 ticks has 3 stacks: rate = 49,152 x 34 / 25 = 66,846 raw; interval = 1,927,550 raw ticks (about 29.41, against 40 with no stacks).
-   A Skirmisher with 4 stacks: rate 131,072 x 37 / 25 = 193,986 raw; interval 664,218 raw ticks (about 10.14, against 15).
-5. **Expendable.** A Chaff with 3 stacks: rate = 98,304 x 29 / 20 = 142,540 raw; interval = 903,949 raw ticks (about 13.79, against 20).
-6. **Stat techs.** A Striker with Hardened Frame has 720 HP; with Rapid Fire its rate is 81,920 + 26,214 = 108,134 raw and its interval 1,191,568 raw ticks (about 18.18).
+2. **Attack interval carries its remainder.** A Sentinel attacks 0.4 times per second: raw rate 26,214, interval = (30 << 32) / 26,214 = 4,915,275 raw ticks (just over 75).
+   With a target in range from tick 0 it attacks on ticks 0, 76, 151, 226, 301 and 376.
+   A Dragoon (0.275 per second, interval 7,149,540 raw) attacks on ticks 0, 110, 219, 328, 437 and 546.
+3. **Berserker rage.** A Berserker at 500 of 1,000 HP: rate = 49,152 x (2,000 + 1,500) / 2,000 = 86,016 raw (1.3125 per second); interval = 1,497,965 raw ticks (about 22.86).
+4. **Entrench.** A Ranger that has stayed within 10 of its anchor for 95 ticks has 3 stacks: rate = 24,576 x 34 / 25 = 33,423 raw; interval = 3,855,100 raw ticks (about 58.82, against 80 with no stacks).
+   A Skirmisher with 4 stacks: rate 65,536 x 37 / 25 = 96,993 raw; interval 1,328,436 raw ticks (about 20.27, against 30).
+5. **Expendable.** A Chaff with 3 stacks: rate = 49,152 x 29 / 20 = 71,270 raw; interval = 1,807,899 raw ticks (about 27.59, against 40).
+6. **Stat techs.** A Striker with Hardened Frame has 720 HP; with Rapid Fire its rate is 40,960 + 13,107 = 54,067 raw and its interval 2,383,136 raw ticks (about 36.36).
    With High-Caliber a Striker deals 241.5 (raw 15,826,944) and a Ranger 212.75 (raw 13,942,784).
-   A Sentinel with Overdrive moves 78 per second: 170,393 raw per tick (141,994 without).
-   Levels: a Striker with Hardened Frame bought three times has 720, then 792, then raw 57,094,963 HP (about 871.2); with High-Caliber three times it deals 241.5, then raw 17,013,964 (about 259.61), then raw 18,290,011 (about 279.08); with Rapid Fire three times its rate is 108,134, then 121,241, then 134,348 raw (each level adds 0.2, raw 13,107).
+   A Sentinel with Overdrive moves 39 per second: 85,196 raw per tick (70,997 without).
+   Levels: a Striker with Hardened Frame bought three times has 720, then 792, then raw 57,094,963 HP (about 871.2); with High-Caliber three times it deals 241.5, then raw 17,013,964 (about 259.61), then raw 18,290,011 (about 279.08); with Rapid Fire three times its rate is 54,067, then 60,621, then 67,175 raw (each level adds 0.1, raw 6,554).
    An Artillery with Splash three times has a splash radius of 60, 67.5 and 75; a Berserker 12, 17 and 22; a Dragoon with Fortify three times has 1,150, 1,275 and 1,400 HP and armour 50, 57.5 and 65.
 7. **Overwhelm.** A Chaff with four other living Chaff of its owner within 50 deals 30 + 12 = 42; with fourteen, 30 + 18 = 48, as only 6 are counted.
 8. **Lifesteal.** A Berserker at 400 of 1,000 HP hits another Berserker (armour 15) and removes 135 - 15 = 120 HP: it heals 120 x 3/10 x 600/1,000 = 21.6 (raw 1,415,577).
 9. **Projectile.** A Striker fires at a target 150 away.
-   The bullet moves 873,813 raw (about 13.33) per tick and may travel 165.
-   If it meets nothing it is removed on its 13th tick, after 165.
+   The bullet moves 436,906 raw (about 6.67) per tick and may travel 165.
+   If it meets nothing it is removed on its 25th tick, after 165.
 10. **Shell splash.** An Artillery shell (450, splash 45) hits a Chaff with five other enemy Chaff within 45 of the impact point: all six take 450 and die; a projectile's splash is not cut to 7/10 as a melee blow's is.
     The Chaff that was hit takes 450 once.
     A shell that reaches the end of its flight without hitting a unit bursts there: every enemy within 45 of that point takes 450.
@@ -2117,11 +2122,11 @@ Tests are written from them (CQ3).
     A level counts as a tech: Range bought three times for Strikers costs 200, 400 and 600, and Armour for Strikers after them 800; a fourth Range is refused, and so is a second Armour Pierce.
 15. **Round damage.** The round's winner has 2 Strikers and 5 Chaff alive: 2 x 66 + 5 x 5 = 157.
     The loser goes from 3,000 to 2,843 LP.
-16. **Time limit.** At tick 2,700 player 0 has 4 living units and player 1 has 7: the round is a draw, player 0 loses 7 LP and player 1 loses 4.
+16. **Time limit.** At tick 5,400 player 0 has 4 living units and player 1 has 7: the round is a draw, player 0 loses 7 LP and player 1 loses 4.
 17. **Both players out.** Before a round player 0 has 5 LP and player 1 has 3.
     The round times out with 6 units alive on each side: they end at -1 and -3.
     The match is a draw.
-18. **Dual Weapon.** An Interceptor (interval 1,638,404 raw, just over 25 ticks) with cooldown 0 shoots down a rocket in tick T. Without Dual Weapon it does not attack in tick T and next attacks or intercepts in tick T + 26.
+18. **Dual Weapon.** An Interceptor (interval 3,276,766 raw, just under 50 ticks) with cooldown 0 shoots down a rocket in tick T. Without Dual Weapon it does not attack in tick T and next attacks or intercepts in tick T + 50.
     With Dual Weapon and a living target in range it also fires at that target in tick T, and its cooldown is the same as without the tech.
     The same holds in a tick in which its shot at the rocket misses (R8.7).
 19. **A match ledger** is in section 12.8.
@@ -2137,17 +2142,17 @@ Tests are written from them (CQ3).
     A sixth stack leaves the stacks at 5 and starts the time again.
     A Chaff (110 HP) with five stacks loses 5.5 (raw 360,448) each time.
     A unit that dies of it is the kill of the Ranger whose shot gave the newest stack, alive or dead.
-23. **Burn.** A unit set burning in tick T loses 10 in step 4 of ticks T + 15, T + 30, T + 45, T + 60, T + 75 and T + 90: 60 in all, armour ignored.
-    Set burning again in tick T + 40, it loses 10 in ticks T + 15 and T + 30, then in ticks T + 55 to T + 130: a new burn starts the time again and takes nothing more each time.
+23. **Burn.** A unit set burning in tick T loses 30 in step 4 of ticks T + 15, T + 30, T + 45, T + 60, T + 75 and T + 90: 180 in all, armour ignored.
+    Set burning again in tick T + 40, it loses 30 in ticks T + 15 and T + 30, then in ticks T + 55 to T + 130: a new burn starts the time again and takes nothing more each time.
 24. **A kill's experience and a level (A149).** A level 1 pack of Strikers (tier 2, threshold 1,440) with 1,200 `xp` fights a battle in which one Striker lands the kill on a level 2 Sentinel (w = 720 x 2 / 2 = 720) that four units of other packs had damaged: each of the four earns (720 / 2) / 4 = 90 and the Striker 720 - 360 = 360.
     The pack then holds 1,560, can level, and after buying the level for 200 gold holds 120 at level 2; its next threshold is 1,440 x 2 x 2 = 5,760, and each of its Strikers now gives 720 x 2 / 3 = 480.
     A level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (R17.7).
-25. **Cards in battle (R20.19, R20.21).** A Striker (210) whose owner holds Munitions and Opening Volley deals 210 x 11/10 = 231, and 346.5 with its first attack.
-    It fires at a Sentinel (2,200 HP, armour 60) whose owner holds Deployment Shields and Last Stand, and whose shield is 220: the first hit is 346.5 - 60 = 286.5, of which the shield takes 220 and its HP 66.5; the second takes 231 - 60 = 171 from its HP.
-    At 660 HP, 3/10 of its maximum, a hit still takes 171; at 659 it takes 171 x 3/4 = 128.25.
-    With Attrition Doctrine too, the Striker's attack in tick 899 is one of 231 and in tick 900 one of 231 x 5/4 = 288.75; were that its first attack, 346.5 x 5/4 = 433.125.
-    With Adrenaline its rate in tick 149 is 81,920 x 5/4 = 102,400 raw, an interval of 1,258,291 raw (19.2 ticks), and in tick 150 again 1,572,864 (24 ticks).
-    With Field Repairs the Sentinel, last damaged in tick T, gains 22 HP in step 4 of ticks T + 90, T + 105 and so on.
+25. **Cards in battle (R20.19, R20.21).** A Striker (210) whose owner holds Munitions and Opening Volley deals 210 x 6/5 = 252, and 378 with its first attack.
+    It fires at a Sentinel (2,200 HP, armour 60) whose owner holds Deployment Shields and Last Stand, and whose shield is 2,200 x 3/20 = 330: the first hit is 378 - 60 = 318, all of which the shield takes; the second is 252 - 60 = 192, of which the shield takes its last 12 and its HP 180.
+    At 880 HP, 2/5 of its maximum, a hit still takes 192; at 879 it takes 192 x 13/20 = 124.8.
+    With Attrition Doctrine too, the Striker's attack in tick 599 is one of 252 and in tick 600 one of 252 x 5/4 = 315; were that its first attack, 378 x 5/4 = 472.5.
+    With Adrenaline its rate in tick 149 is 40,960 x 5/4 = 51,200 raw, an interval of 2,516,582 raw (38.4 ticks), and in tick 150 again 3,145,728 (48 ticks).
+    With Field Repairs the Sentinel, last damaged in tick T, gains 88 HP in step 4 of ticks T + 60, T + 75 and so on.
 
 ## 9. Performance budgets
 
@@ -2190,7 +2195,7 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 - **`duel-2000`:** the `duel` layout with wall layout 2.
   Each of the two players has 1,000 units, in this order: 400 Chaff, 150 Skirmisher, 100 Scout, 60 Striker, 60 Ranger, 50 Bruiser, 40 Sentinel, 40 Dragoon, 40 Berserker, 20 Interceptor, 20 Artillery, 10 Shield, 10 Sniper.
   Number a player's units p = 0 to 999 in that order.
-  Unit p stands at x = 36 + 24 x (p / 64) (whole-number division) for slot 0 and at x = 1,404 - 24 x (p / 64) for slot 1, the mirror image, and at y = 84 + 24 x (p % 64) for both; that keeps every unit out of the blocked cells of both pillars.
+  Unit p stands at x = 36 + 24 x (p / 64) (whole-number division) for slot 0 and at x = 1,964 - 24 x (p / 64) for slot 1, the mirror image, and at y = 84 + 24 x (p % 64) for both; that keeps every unit out of the blocked cells of both pillars.
   Unit p of slot s has the ID with slot s and counter p + 1, and is its own pack (`pack_id` = its ID).
   Both players own every tech of every kind, applied in the order of section 12.3, Chaff Bay among them, so each Sentinel that dies there leaves 5 Chaff (R8.10).
   Round seed 1.
@@ -2210,6 +2215,9 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 
 **`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 900, then times every tick with the standard library's monotonic clock.
 It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with status 1 if a first-milestone limit, or one of the second-milestone limits of section 16.9, is exceeded (DV3, Q97, Q317).
+The runs stay 900 ticks at the pace of A253, which is 30 seconds of a battle that now lasts about twice as long, so a run holds less of its battle than it did.
+`duel-2000`'s armies first hit in tick 154, its slowest tick is near tick 250 and its battle ends in tick 1,622; `summoners-200`'s first hit in tick 400, and its unit list is still growing when the run ends, where its battle ended inside the run before.
+Whether the runs become 1,800 ticks is Q478.
 The third milestone leaves the scenarios and the limits of budgets 1 to 4 and 10 as they are: the armies stay the 13 kinds listed, and the budgets are measured on the state with its new fields (section 6.5), the levels, the status counters, the delayed blasts and the grounds.
 
 **`mech-bench steps`** (Q293) reports where a tick's time goes and judges nothing.
@@ -2307,7 +2315,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
   It is not shown to a player who has locked in, or has confirmed their bans, and not in a phase without a time limit.
   It runs for whichever timer runs for this player, the last player timer included.
   No sound; sound is Later.
-- **Numbers.** Attacks per second is written with at least one decimal and at most two on every screen that shows it, as "1.0", "0.8" and "1.25": the Draft/ban detail line, the Build screen's info box and shop stat block, and the Units guide (Q294).
+- **Numbers.** Attacks per second is written with at least one decimal and at most three on every screen that shows it, as "1.0", "0.4" and "0.625" (three since A253, whose halved rates need them): the Draft/ban detail line, the Build screen's info box and shop stat block, and the Units guide (Q294).
   Every other number keeps its form, so a whole number shows no decimals.
 - **Not colour alone (W4).** A team is a colour and a pattern swatch plus the player's name.
   States (ready, banned, taken, invalid, not verified) always carry a word, an icon or a mark of their own.
@@ -2386,7 +2394,7 @@ Escape does nothing on the main menu when no panel is open.
 
 ### 10.3 Lobby
 
-**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), on an AI seat "AI" and then the seat's level, "Easy", "Medium" or "Hard" (R19.2), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("90 s", "2 min", "3 min"), Reinforcement cards (on or off; R20.1) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
+**Contents.** A Leave button; the invite code above its Copy button (host, online only; Q114) and the line "Copied to clipboard" after Copy was pressed, the code drawn as in the Join panel (monospace, accent colour, heading size, on an underline) with the line "Share this code" under it; the seat list: for each seat the team swatch, the name, which in the player's own seat is a text field of up to 24 characters that changes it (A190), "host" on seat 0 in an online lobby (Q115), on an AI seat "AI" and then the seat's level, "Easy", "Medium" or "Hard" (R19.2), and READY or "..."; the match settings of section 4.4 (the host edits them; others see the host's values, disabled), in a list of Mode, Build timer ("30 s", "60 s", "90 s", "2 min", "3 min", "No limit"), Terrain walls (Off, Random, Centre block, Two pillars, Three blocks, Offset pair, Two bars) and Draft/ban (on or off), and under a fold "More settings", closed when the lobby opens, the rest in this order: Last player timer ("Off", "60 s"), Starting life points ("1,500", "3,000", "5,000", "Custom"; with Custom, a number field beside it that takes 1 to 10,000; not in a free-for-all) or Points to win ("2,000", "3,000", "5,000"; free-for-all only), Bans per player (1, 2, 3; shown only with Draft/ban on), Gold per round ("150 x round", "200 x round", "300 x round"), Starting gold ("0", "100", "200"; R17.13), Packs per round (2 to 5), Longest battle ("3 min", "4 min", "6 min"), Reinforcement cards (on or off; R20.1) (A142); the fold's heading lists the settings in it that differ from where an online lobby starts, so a player who does not open it still sees them; the eight team entries of section 12.6 as a row of swatches; Ready; Start match (host only); Settings; in an online lobby, the chat panel, docked at the right beside everything else and always open (section 10.11; Q111).
 
 **States.**
 - Opened: focus is on Ready (Q112).
@@ -2528,7 +2536,7 @@ What is taller than the window scrolls.
          - Our reading (P58.1): the card stands to the left of the box, as a tile's card does and as wide, its foot level with the foot of the stats, so it stays clear of a tile's card, which stands at the box's foot and can show with it; like a tile's card it opens at once and goes when the pointer leaves the cell.
            The cell is its whole share of the grid's row, the room beside the value too.
          - Our reading (P58.2): the heading is the name the table gives, so "Attacks per second" and "DPS", while the icon's label stays the short name of the text table, "Attacks/s", and DPS's stays "Damage per second".
-       - **DPS.** The damage x the attacks per second of the stats the box shows, written with one decimal, rounded half up, as "262.5" and "240.0".
+       - **DPS.** The damage x the attacks per second of the stats the box shows, written with one decimal, rounded half up, as "131.3" for the Striker's 131.25 and "120.0".
          It is what one unit's attacks deal to one target in a second before armour, for every kind by the same formula: no splash, pass-through or second blast, no behaviour tech (Overwhelm, Entrench, Charge), no rage, poison or burn.
          In place of an icon it carries the letters "DPS" in small muted text, with "Damage per second" as their label; its card is that of the other stats.
          Its base value is the kind's own damage x attacks per second at level 1.
@@ -2690,7 +2698,7 @@ With several packs selected the box, in the same corner, reads "N packs selected
 
 ### 10.6 Battle
 
-**Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (1:30 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
+**Contents.** Top bar: "Round n", the battle clock, labelled "Battle clock", counting down from the match's longest battle (3:00 to start; section 4.4) in battle time, each player's swatch, name and LP (Q202).
 At the lower left of the arena view, above the chat lines: for each player the swatch, the name and the count of living units, as "8 units" (A99).
 The arena: walls; units as their shapes with team colour and pattern; a health bar above a unit (by the Health bars setting: with Impaired, only above a unit that has lost HP or is poisoned, burning, frozen or on acid; A169), which is a bar whose length shows HP and which also changes from a full outline to a notched one below half, so it does not rely on colour, with a mark at its left end while the unit is poisoned, one at its right end while it burns and one under it while it is on acid (section 12.9); around a unit of level 2 or more, a level outline in silver, gold or ruby (section 12.9; A188); the marks of an intangible, a reviving, a shrouded, a bulked-up and a hasted unit (section 12.9; UI29); barriers as a ring at their radius with a second arc showing remaining barrier HP; projectiles; a brief line for an instant shot (section 12.9); a brief ring where a splash landed; a brief mark where a unit died; a hit flash (a unit's fill lightens for 100 ms when it is hit: each channel of its team colour moves halfway to white, and its pattern stays, drawn in the ink colour, so the team still shows; Q206); and, with the Damage numbers setting on, the HP each hit removed as a number above the unit for 0.6 s, rounded up, drawn by `ui` from the simulation's `Hit` events; a hit that removed no HP shows none (Q202).
 A status row: the sync line (section 7.5; only with the debug tools on, section 10.1; not shown against the AI or in a replay); the speed control: three buttons 1x, 2x, 4x showing the player's choice, by a heavier frame and the tick of section 10.1 (Q294), the speed in use, and who has chosen slower (R7.18).
@@ -3361,26 +3369,28 @@ The Echo's attacks per second were 0.4 until treemom's answer to Q399 (A184), an
 The Echo's HP, damage, attacks per second and splash radius of the fourth milestone, for a pack of one unit (A193), are recorded in section 18.2: they were 700, 160, 0.6 and 15.
 Its HP, damage and splash radius were 1,600, 240 and 20 by A193 until treemom chose 1,800, 280 and 25 after package 55's measurement (A212).
 The ranges of the Dragoon, the Echo and the Artillery were 150, 280 and 450 until treemom set them to 120, 200 and 400, in her words to "normalize ranges a bit" (A214).
+The attacks per second, the projectile speed and the move speed of every row are half of what they were up to version 0.6.1 (A253): treemom chose that "all actions take 2x as long", so that a battle lasts more ticks and a player speeds it up at will with the battle speed (R7.18).
+Nothing that is measured in ticks or seconds changed with them, the Summoner's 210 ticks between two groups among them: in treemom's words, "anything measured in seconds should gain here, that's intended".
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 600 | 210 | 160 | 0 | 1.25 | bullet | 400 | 140 | 10 | 0 | 0 | 0 | 0 |
-| Sentinel | 2,200 | 85 | 80 | 0 | 0.8 | none | 0 | 65 | 20 | 60 | 12 | 0 | 0 |
-| Ranger | 850 | 185 | 300 | 0 | 0.75 | laser | 500 | 80 | 10 | 0 | 0 | 0 | 0 |
-| Scout | 340 | 80 | 100 | 0 | 1.5 | bullet | 300 | 190 | 8 | 0 | 0 | 0 | 0 |
-| Bruiser | 1,500 | 160 | 100 | 0 | 1.0 | none | 0 | 90 | 15 | 25 | 15 | 0 | 0 |
-| Artillery | 850 | 450 | 400 | 150 | 0.4 | rocket | 300 | 50 | 15 | 0 | 45 | 0 | 0 |
-| Chaff | 110 | 30 | 30 | 0 | 1.5 | none | 0 | 150 | 5 | 0 | 0 | 0 | 0 |
-| Sniper | 650 | 800 | 500 | 150 | 0.3 | instant | 0 | 45 | 10 | 0 | 0 | 0 | 0 |
-| Skirmisher | 90 | 30 | 160 | 0 | 2.0 | bullet | 350 | 150 | 5 | 0 | 0 | 0 | 0 |
-| Dragoon | 900 | 180 | 120 | 0 | 0.55 | bullet | 350 | 85 | 15 | 35 | 0 | 0 | 0 |
-| Berserker | 1,000 | 135 | 60 | 0 | 1.5 | none | 0 | 130 | 15 | 15 | 0 | 0 | 0 |
-| Shield | 1,300 | 60 | 100 | 0 | 0.5 | none | 0 | 55 | 15 | 40 | 0 | 80 | 3,500 |
-| Interceptor | 600 | 120 | 250 | 0 | 1.2 | bullet | 450 | 100 | 10 | 0 | 0 | 0 | 0 |
-| Echo | 1,800 | 280 | 200 | 0 | 1.0 | pulse | 250 | 75 | 12 | 0 | 25 | 0 | 0 |
-| Seeder | 900 | 0 | 220 | 0 | 0.25 | canister | 250 | 70 | 12 | 0 | 40 | 0 | 0 |
-| Summoner | 1,200 | 0 | 200 | 0 | 0 | summon | 0 | 60 | 15 | 0 | 0 | 0 | 0 |
-| Thrall | 400 | 120 | 30 | 0 | 1.0 | none | 0 | 130 | 6 | 0 | 0 | 0 | 0 |
+| Striker | 600 | 210 | 160 | 0 | 0.625 | bullet | 200 | 70 | 10 | 0 | 0 | 0 | 0 |
+| Sentinel | 2,200 | 85 | 80 | 0 | 0.4 | none | 0 | 32.5 | 20 | 60 | 12 | 0 | 0 |
+| Ranger | 850 | 185 | 300 | 0 | 0.375 | laser | 250 | 40 | 10 | 0 | 0 | 0 | 0 |
+| Scout | 340 | 80 | 100 | 0 | 0.75 | bullet | 150 | 95 | 8 | 0 | 0 | 0 | 0 |
+| Bruiser | 1,500 | 160 | 100 | 0 | 0.5 | none | 0 | 45 | 15 | 25 | 15 | 0 | 0 |
+| Artillery | 850 | 450 | 400 | 150 | 0.2 | rocket | 150 | 25 | 15 | 0 | 45 | 0 | 0 |
+| Chaff | 110 | 30 | 30 | 0 | 0.75 | none | 0 | 75 | 5 | 0 | 0 | 0 | 0 |
+| Sniper | 650 | 800 | 500 | 150 | 0.15 | instant | 0 | 22.5 | 10 | 0 | 0 | 0 | 0 |
+| Skirmisher | 90 | 30 | 160 | 0 | 1.0 | bullet | 175 | 75 | 5 | 0 | 0 | 0 | 0 |
+| Dragoon | 900 | 180 | 120 | 0 | 0.275 | bullet | 175 | 42.5 | 15 | 35 | 0 | 0 | 0 |
+| Berserker | 1,000 | 135 | 60 | 0 | 0.75 | none | 0 | 65 | 15 | 15 | 0 | 0 | 0 |
+| Shield | 1,300 | 60 | 100 | 0 | 0.25 | none | 0 | 27.5 | 15 | 40 | 0 | 80 | 3,500 |
+| Interceptor | 600 | 120 | 250 | 0 | 0.6 | bullet | 225 | 50 | 10 | 0 | 0 | 0 | 0 |
+| Echo | 1,800 | 280 | 200 | 0 | 0.5 | pulse | 125 | 37.5 | 12 | 0 | 25 | 0 | 0 |
+| Seeder | 900 | 0 | 220 | 0 | 0.125 | canister | 125 | 35 | 12 | 0 | 40 | 0 | 0 |
+| Summoner | 1,200 | 0 | 200 | 0 | 0 | summon | 0 | 30 | 15 | 0 | 0 | 0 | 0 |
+| Thrall | 400 | 120 | 30 | 0 | 0.5 | none | 0 | 65 | 6 | 0 | 0 | 0 | 0 |
 
 The Summoner's and the Thrall's rows (A216) are recorded with their reasons in section 21.7; the Thrall's HP and damage were 300 and 45 until treemom set them after package 79's measurement (A239).
 
@@ -3435,8 +3445,8 @@ Every other tech has one level.
 | 4 | `hardened_frame` | Hardened Frame | stat | Chaff, Scout, Striker, Ranger, Interceptor, Sniper, Artillery, Echo, Seeder, Summoner | Maximum HP x 6/5. |
 | 5 | `overdrive` | Overdrive | stat | Chaff, Sentinel, Bruiser, Dragoon, Artillery, Shield | Move speed x 6/5. |
 | 6 | `high_caliber` | High-Caliber | stat | Striker, Ranger, Dragoon, Interceptor, Berserker, Bruiser, Echo, Summoner | Damage x 23/20. |
-| 7 | `rapid_fire` | Rapid Fire | stat | Striker | Attacks per second +0.4. |
-| 8 | `frenzy` | Frenzy | stat | Chaff | Attacks per second +0.5. |
+| 7 | `rapid_fire` | Rapid Fire | stat | Striker | Attacks per second +0.2. |
+| 8 | `frenzy` | Frenzy | stat | Chaff | Attacks per second +0.25. |
 | 9 | `stabilizer` | Stabilizer | stat | Sniper | Minimum range becomes 75. |
 | 10 | `barrier` | Barrier | stat | Sentinel | The Sentinel projects a barrier (R8.9): barrier radius 40, barrier HP 1,500. |
 | 11 | `expand_barrier` | Expand Barrier | stat | Shield | Barrier radius +30. |
@@ -3462,7 +3472,7 @@ Every other tech has one level.
 | 31 | `flak_burst` | Flak Burst | behaviour | Interceptor | A rocket it shoots down explodes there: enemy units inside the rocket's splash radius take the rocket's damage, reduced by armour (R8.7). |
 | 32 | `aftershock` | Aftershock | behaviour | Echo | One second after its shot bursts, a second blast in the same area deals half the shot's damage (R8.8). |
 | 33 | `toxin` | Toxin | behaviour | Ranger | Each unit its shot hits has a 50% chance to gain a stack of poison: 2% of its maximum HP a second for 4 s, up to 5 stacks (R8.8, R8.11). |
-| 34 | `incendiary_rounds` | Incendiary Rounds | behaviour | Skirmisher | Each hit has a 30% chance to set the unit burning: 20 damage a second for 3 s (R8.8, R8.11). |
+| 34 | `incendiary_rounds` | Incendiary Rounds | behaviour | Skirmisher | Each hit has a 30% chance to set the unit burning: 60 damage a second for 3 s (R8.8, R8.11). |
 | 35 | `incendiary_canisters` | Incendiary Canisters | behaviour | Seeder | Its ground burns: a unit standing on it loses 40 HP a second, ignoring armour (R17.19). |
 | 36 | `cryo_canisters` | Cryo Canisters | behaviour | Seeder | Its ground freezes: a unit that has stood on it for 1.5 seconds is frozen for 0.75 seconds (R17.19, R17.20). |
 | 37 | `twin_launch` | Twin Launch | behaviour | Seeder | Each launch fires a second canister at a second enemy in range (R17.17). |
@@ -3524,7 +3534,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Tech cost | 200 + 200 x techs and tech levels already owned for that kind | R8.22 |
 | Bans per player | 2, the value a lobby starts at; the host's setting | R8.29 |
 | Ticks per second | 30 | R6.4 |
-| Longest battle | 2,700 ticks, the value a lobby starts at; the host's setting | R8.15 |
+| Longest battle | 5,400 ticks, the value a lobby starts at; the host's setting (2,700 until A253) | R8.15 |
 | Distance-field cell | 10 | R8.2 |
 | Distance-field refresh | every 6 ticks, team t on ticks where T % 6 = t % 6 | section 6.6 |
 | Wall growth for paths | 15 | R8.2 |
@@ -3554,7 +3564,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Toxin | 8,388,608 in 16,777,216 (50%) for each unit the shot hits | R8.8 (A152) |
 | Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
 | Incendiary Rounds | 5,033,165 in 16,777,216 (30%) for each hit | R8.8 (A152) |
-| Burn | 90 ticks from the newest; each 15 ticks, 10, ignoring armour | R8.11 (A152) |
+| Burn | 90 ticks from the newest; each 15 ticks, 30, ignoring armour | R8.11 (A152, A255) |
 | Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP; the Sentinel 1/100 | R21.11 (A216, A234) |
 | Ground | lies 60 ticks; a unit standing on it has `slow_ticks` of at least 2 | R17.18, R17.19 (A159) |
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
@@ -3562,13 +3572,14 @@ Every number below lives once and is read from there by rules and interface alik
 | Freezing ground | after 45 ticks of standing on it, frozen for 22 ticks | R17.19, R17.20 (A159) |
 | Corrosive Darts | 3,355,443 in 16,777,216 (20%) for each hit: 2 armour lost | R20.26 (section 8.5; A249) |
 | Rending Blades | 5 armour lost with each hit | R20.26 (section 8.5) |
-| Tracer Rounds, Hunter's Mark | a mark of + 15 in 100 for 90 ticks, and of + 25 in 100 for 150 ticks | R20.27 |
-| Chill | Cryo Rounds 3 points and 90 ticks, Frost Bolts 5 points and 120 ticks; at 15 points frozen for 22 ticks, then no chill for 90 ticks | R20.28 |
-| Shock Hammer | every 3rd attack freezes its target for 15 ticks | R20.30 |
+| Tracer Rounds, Hunter's Mark | a mark of + 15 in 100 for 90 ticks, and of + 100 in 100 for 150 ticks | R20.27 (A255) |
+| Chill | Cryo Rounds 8 points and 90 ticks, Frost Bolts 5 points and 120 ticks, Concussive Blows 5 points and 120 ticks; at 15 points frozen for 60 ticks, then no chill for 90 ticks | R20.28, R20.30 (A255) |
+| Shock Hammer | every 2nd attack freezes each unit its blow reaches for 30 ticks | R20.30 (A255) |
+| Static Barrier | in each tick whose number is a multiple of 3, a chill of 1 point and 60 ticks | R20.30 (A255) |
 | Toxic ground | a stack of poison after each 30 ticks of standing on it | R20.29 (section 8.6) |
 | Toxic Swarm | a toxic ground of radius 10 for 300 ticks | R20.29 |
 | Toxic Pulse | a toxic ground for 90 ticks | R20.29 |
-| Incendiary Shells | a burning ground for 60 ticks | R20.30 |
+| Incendiary Shells | a burning ground for 120 ticks | R20.30 (A255) |
 | Death Throes | 250 damage within 60 | R8.10 (A131) |
 | Expendable | within 40; at most 3 stacks; 90 ticks; + 3/20 rate per stack | R8.10 |
 | Scavenge | 1, 2 or 3 Chaff by the victim's tier | R8.10 |
@@ -3579,11 +3590,11 @@ Every number below lives once and is read from there by rules and interface alik
 | Toxic Skin | 8,388,608 in 16,777,216 (50%) for each time it is struck: a stack of poison for the attacker | R21.9, R8.11 |
 | Bulk Up | at or below 1/2 of maximum HP, once a battle: for 300 ticks, amounts taken x 7/10, + 30 damage, and 10 HP each 15 ticks | R21.10, R8.12, R8.11 |
 | Opening Volley | the first attack x 3/2 | R8.11 (R20.21) |
-| Attrition Doctrine | from tick 900 on, the damage of an attack x 5/4 | R8.11 (R20.21) |
+| Attrition Doctrine | from tick 600 on, the damage of an attack x 5/4 | R8.11 (R20.21; A255) |
 | Adrenaline | for the first 150 ticks of a battle, rate x 5/4 | section 8.5 (R20.21) |
-| Deployment Shields | a shield of 1/10 of maximum HP | R8.14, R8.12, R21.16 (R20.21) |
-| Last Stand | below 3/10 of maximum HP, amounts taken x 3/4 | R8.12 (R20.21) |
-| Field Repairs | after 90 ticks without damage, each 15 ticks, maximum HP x 1/100 | R8.11 (R20.21) |
+| Deployment Shields | a shield of 3/20 of maximum HP | R8.14, R8.12, R21.16 (R20.21; A255) |
+| Last Stand | below 2/5 of maximum HP, amounts taken x 13/20 | R8.12 (R20.21; A255) |
+| Field Repairs | after 60 ticks without damage, each 15 ticks, maximum HP x 1/25 | R8.11 (R20.21; A255) |
 | Summoning | a Summoner summons 4 Thralls at once, in the first tick it counts and then each 210 ticks | R21.14 (A216, A239) |
 | A Thrall, where a rule reads a pack's numbers | unit value 15; tier 1; 30 experience x its level for its death | R21.13 (A216) |
 | Necromancy | a copy at 15 essence | R21.16 (A216) |
@@ -3624,19 +3635,21 @@ Coordinates: x grows to the right and y grows downward in the layout's own frame
 
 | Layout | Number | Arena | Seats | Walls allowed | Offered in the lobby |
 | --- | --- | --- | --- | --- | --- |
-| `duel` | 0 | 1,440 x 2,520 | 2 | layouts 1 to 5 | yes |
+| `duel` | 0 | 2,000 x 3,500 | 2 | layouts 1 to 5 | yes |
 | `test-8` | 1 | 1,680 x 960 | 8 | none | no: automated tests only |
 
 Seats of `duel`:
 
 | Slot | Team | Deploy zone (x from, x to, y from, y to) | Camera start: the world direction that points up the screen |
 | --- | --- | --- | --- |
-| 0 | 0 | 0, 720, 0, 2,520 | (+1, 0) |
-| 1 | 1 | 720, 1,440, 0, 2,520 | (-1, 0) |
+| 0 | 0 | 0, 1,000, 0, 3,500 | (+1, 0) |
+| 1 | 1 | 1,000, 2,000, 0, 3,500 | (-1, 0) |
 
 Each player therefore starts with their own half at the bottom of the screen and the opponent's at the top, by rotating the camera; the world is never mirrored.
-The duel arena is wider than it is deep (A98): seen this way it is 2,520 across the screen and 1,440 from the player's back edge to the opponent's, so the whole field fills a wide window.
-The arenas of the duel, the free-for-all and the round robin, their deploy zones and their walls are 1.5 times the size they had up to version 0.4.0, the units and their ranges unchanged (A140); `test-8` keeps its size.
+The duel arena is wider than it is deep (A98): seen this way it is 3,500 across the screen and 2,000 from the player's back edge to the opponent's, so the whole field fills a wide window.
+The arenas of the duel, the free-for-all and the round robin, their deploy zones and their walls were 1.5 times the size they had up to version 0.4.0, the units and their ranges unchanged (A140), up to version 0.6.1.
+Since A253 the three arenas and their deploy zones are 25/18 of that size, about 39% larger in both directions (treemom: "expand the default size of the board by about 40% in both dimensions"; a duel arena of 1,440 x 2,520 became 2,000 x 3,500), and each wall's centre and half extents are 25/18 of what they were, to the nearest 5; `test-8` keeps its size.
+The two deploy zones of a duel still meet at the middle line, as treemom chose ("i dont want to implement a gap in the board"), so the larger arena gives room and not distance.
 
 Seats of `test-8`: slot s (0 to 7) has team s and the deploy zone x from 420 x (s % 4) to 420 x (s % 4) + 420, y from 480 x (s / 4) to 480 x (s / 4) + 480 (whole-number division).
 Camera start, the world direction that points up the screen: (0, +1) for slots 0 to 3 and (0, -1) for slots 4 to 7, so that each seat starts with its own zone at the bottom of the screen, as in `duel` (Q56).
@@ -3651,11 +3664,11 @@ A wall layout number outside 1 to 5, which no setting gives, means no walls.
 
 | Number | Name in the lobby | Walls |
 | --- | --- | --- |
-| 1 | Centre block | (720, 1,260, 60, 120) |
-| 2 | Two pillars | (720, 756, 45, 90), (720, 1,764, 45, 90) |
-| 3 | Three blocks | (720, 630, 75, 60), (720, 1,260, 75, 60), (720, 1,890, 75, 60) |
-| 4 | Offset pair | (675, 1,008, 30, 90), (765, 1,512, 30, 90) |
-| 5 | Two bars | (720, 504, 90, 45), (720, 2,016, 90, 45) |
+| 1 | Centre block | (1,000, 1,750, 85, 165) |
+| 2 | Two pillars | (1,000, 1,050, 65, 125), (1,000, 2,450, 65, 125) |
+| 3 | Three blocks | (1,000, 875, 105, 85), (1,000, 1,750, 105, 85), (1,000, 2,625, 105, 85) |
+| 4 | Offset pair | (940, 1,400, 40, 125), (1,060, 2,100, 40, 125) |
+| 5 | Two bars | (1,000, 700, 125, 65), (1,000, 2,800, 125, 65) |
 
 ### 12.6 Team colours and patterns
 
@@ -3956,7 +3969,7 @@ points_to_win = 3000         # 2000, 3000, 5000
 bans_per_player = 2          # 1 to 3
 gold_per_round = 200         # 150, 200, 300
 packs_per_round = 3          # 2 to 5
-longest_battle_s = 90        # 90, 120, 180
+longest_battle_s = 180       # 180, 240, 360
 starting_gold = 100          # 0, 100, 200
 cards = true                 # reinforcement cards (R20.1)
 ```
@@ -4066,27 +4079,27 @@ Computed from the tables above with the arithmetic of section 6; each was recomp
 "Raw" is the fixed-point integer (value x 65,536).
 The nominal interval is 30 divided by the rate; the game uses the raw interval of section 8.5, which differs from it in the last digits where the rate is not exact in binary (Sentinel, Artillery, Sniper, Dragoon, Interceptor).
 The Summoner has no interval: its rate of 0 is never divided by (R21.12).
-The Thrall has no pack, so its unit value is the 15 of R21.13 and it has no pack HP; with Ranged Spawns its projectile moves 764,586 raw per tick, a Skirmisher's.
+The Thrall has no pack, so its unit value is the 15 of R21.13 and it has no pack HP; with Ranged Spawns its projectile moves 382,293 raw per tick, a Skirmisher's.
 
 | Kind | Attacks/s raw | Nominal interval, ticks | Interval raw | Move per tick raw | Projectile per tick raw | Damage per second | Unit value | Pack HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 81,920 | 24 | 1,572,864 | 305,834 | 873,813 | 262.5 | 66 | 1,800 |
-| Sentinel | 52,429 | 37.5 | 2,457,590 | 141,994 | - | 68 | 100 | 4,400 |
-| Ranger | 49,152 | 40 | 2,621,440 | 174,762 | 1,092,266 | 138.75 | 66 | 2,550 |
-| Scout | 98,304 | 20 | 1,310,720 | 415,061 | 655,360 | 120 | 16 | 2,040 |
-| Bruiser | 65,536 | 30 | 1,966,080 | 196,608 | - | 160 | 100 | 3,000 |
-| Artillery | 26,214 | 75 | 4,915,275 | 109,226 | 655,360 | 180 | 150 | 1,700 |
-| Chaff | 98,304 | 20 | 1,310,720 | 327,680 | - | 45 | 5 | 1,980 |
-| Sniper | 19,661 | 100 | 6,553,533 | 98,304 | - (instant) | 240 | 100 | 650 |
-| Skirmisher | 131,072 | 15 | 983,040 | 327,680 | 764,586 | 60 | 8 | 1,080 |
-| Dragoon | 36,045 | 54.5455 | 3,574,671 | 185,685 | 764,586 | 99 | 50 | 3,600 |
-| Berserker | 98,304 | 20 | 1,310,720 | 283,989 | - | 202.5 | 66 | 3,000 |
-| Shield | 32,768 | 60 | 3,932,160 | 120,149 | - | 30 | 150 | 2,600 |
-| Interceptor | 78,643 | 25 | 1,638,404 | 218,453 | 983,040 | 144 | 66 | 1,800 |
-| Echo | 65,536 | 30 | 1,966,080 | 163,840 | 546,133 | 280 | 200 | 1,800 |
-| Seeder | 16,384 | 120 | 7,864,320 | 152,917 | 546,133 (canister) | 0 | 100 | 1,800 |
-| Summoner | 0 | - | - | 131,072 | - (summon) | 0 | 300 | 1,200 |
-| Thrall | 65,536 | 30 | 1,966,080 | 283,989 | - | 120 | 15 | - |
+| Striker | 40,960 | 48 | 3,145,728 | 152,917 | 436,906 | 131.25 | 66 | 1,800 |
+| Sentinel | 26,214 | 75 | 4,915,275 | 70,997 | - | 34 | 100 | 4,400 |
+| Ranger | 24,576 | 80 | 5,242,880 | 87,381 | 546,133 | 69.375 | 66 | 2,550 |
+| Scout | 49,152 | 40 | 2,621,440 | 207,530 | 327,680 | 60 | 16 | 2,040 |
+| Bruiser | 32,768 | 60 | 3,932,160 | 98,304 | - | 80 | 100 | 3,000 |
+| Artillery | 13,107 | 150 | 9,830,550 | 54,613 | 327,680 | 90 | 150 | 1,700 |
+| Chaff | 49,152 | 40 | 2,621,440 | 163,840 | - | 22.5 | 5 | 1,980 |
+| Sniper | 9,830 | 200 | 13,107,733 | 49,152 | - (instant) | 120 | 100 | 650 |
+| Skirmisher | 65,536 | 30 | 1,966,080 | 163,840 | 382,293 | 30 | 8 | 1,080 |
+| Dragoon | 18,022 | 109.0909 | 7,149,540 | 92,842 | 382,293 | 49.5 | 50 | 3,600 |
+| Berserker | 49,152 | 40 | 2,621,440 | 141,994 | - | 101.25 | 66 | 3,000 |
+| Shield | 16,384 | 120 | 7,864,320 | 60,074 | - | 15 | 150 | 2,600 |
+| Interceptor | 39,322 | 50 | 3,276,766 | 109,226 | 491,520 | 72 | 66 | 1,800 |
+| Echo | 32,768 | 60 | 3,932,160 | 81,920 | 273,066 | 140 | 200 | 1,800 |
+| Seeder | 8,192 | 240 | 15,728,640 | 76,458 | 273,066 (canister) | 0 | 100 | 1,800 |
+| Summoner | 0 | - | - | 65,536 | - (summon) | 0 | 300 | 1,200 |
+| Thrall | 32,768 | 60 | 3,932,160 | 141,994 | - | 60 | 15 | - |
 
 ### 12.14 The data against the domain rules
 
@@ -4149,28 +4162,32 @@ Package 62 first ran it on commit `927f5260`, whose simulation is that of versio
 The ranges of A214 (the Dragoon's 120, the Echo's 200, the Artillery's 400) were run on package 55's code with those three numbers changed; that matrix is `balance/ranges-2026-12-22/after/matrix.md`.
 Six numbers changed with it: the Striker's against the Dragoon, from -2 to 0, and the Dragoon's against the Striker, from +2 to 0; the Sentinel's against the Echo, from -2 to 0, and the Echo's against the Sentinel, from +2 to 0; the Skirmisher's against the Echo, from 0 to -2, and the Echo's against the Skirmisher, from 0 to +2.
 Package 79 ran it with the Summoner at the numbers of A239 (4 Thralls of 400 HP and 120 damage), which gave its row and its column; no other number changed, and that matrix is `balance/summoner-2026-12-23/matrix.md`.
-Alone, without a front line, a Summoner's Thralls beat the Sentinel, the Shield and the Seeder and lose to every other kind.
+Alone, without a front line, a Summoner's Thralls then beat the Sentinel, the Shield and the Seeder and lost to every other kind.
+With every action taking twice as long (A253) the matrix was run again on the branch of that change; it is kept with the project's files as `balance/longer-battles-2026-12-25/matrix.md`.
+Sixteen numbers changed with it.
+A Summoner still summons every 210 ticks, so in a battle of twice the length it summons twice the groups: alone it now also beats the Ranger, the Dragoon, the Interceptor and the Echo, from -2 to +2 and theirs against it from +2 to -2, and draws with the Sniper, from -2 to 0 and from +2 to 0.
+The Striker's against the Ranger went from 0 to +2 and the Ranger's against the Striker from 0 to -2; the Skirmisher's against the Scout from 0 to +2 and the Scout's against the Skirmisher from 0 to -2; the Chaff's against the Shield from +2 to 0 and the Shield's against the Chaff from -2 to 0.
 The Thrall, a spawned kind, has no row and no column (R21.13).
 A balance change runs the matrix again and changes the table with it (`context/balance/README.md`).
 
 | | Str | Sen | Ran | Sco | Bru | Art | Cha | Sni | Ski | Dra | Ber | Shi | Int | Ech | See | Sum |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Striker | 0 | +2 | 0 | -2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | +2 | +2 | +2 | +2 |
+| Striker | 0 | +2 | +2 | -2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Sentinel | -2 | 0 | -2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 |
-| Ranger | 0 | +2 | 0 | -2 | +2 | -2 | -2 | +2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
-| Scout | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 | +2 | +2 |
+| Ranger | -2 | +2 | 0 | -2 | +2 | -2 | -2 | +2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | -2 |
+| Scout | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | +2 |
 | Bruiser | -2 | +2 | -2 | -2 | 0 | +2 | +2 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Artillery | +2 | -2 | +2 | -2 | -2 | 0 | -2 | -2 | 0 | -2 | -2 | -2 | -2 | +2 | +2 | +2 |
-| Chaff | +2 | -2 | +2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
-| Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
-| Skirmisher | +2 | -2 | +2 | 0 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
-| Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 | +2 |
+| Chaff | +2 | -2 | +2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 | -2 | 0 | +2 | -2 | +2 | +2 |
+| Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | 0 |
+| Skirmisher | +2 | -2 | +2 | +2 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
+| Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 | -2 |
 | Berserker | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 |
-| Shield | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 | -2 |
-| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | +2 |
-| Echo | -2 | 0 | -2 | -2 | -2 | -2 | +2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | +2 |
+| Shield | -2 | -2 | -2 | -2 | -2 | +2 | 0 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 | -2 |
+| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 |
+| Echo | -2 | 0 | -2 | -2 | -2 | -2 | +2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | -2 |
 | Seeder | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 |
-| Summoner | -2 | +2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | +2 | 0 |
+| Summoner | -2 | +2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | -2 | +2 | +2 | +2 | +2 | 0 |
 
 ### 12.17 Reinforcement cards
 
@@ -4180,11 +4197,13 @@ Every number is a first number (section 20, "First numbers").
 - **R20.12 Cost steps (A202).** treemom: "Each card can have an associated cost to it based on its strength and impact, and stronger cards can be offered later in the game. some cards should be free".
   A card's cost is free, 50, 100, 200 or 300 gold, and its first round is 2 for a free card or one of 50, 3 for 100, 5 for 200 and 7 for 300, unless its row gives another.
   Standardized Manufacturing costs 400, treemom's number, with first round 5 (Q449, her answer).
+  Elite costs 400 as well, treemom's number, and keeps first round 5 (A254).
+  Wild Drop costs 50 and keeps first round 3 (A255).
 - **R20.13 Cards that pay every round (A207).** treemom: "these cards shouldn't pay themselves off for 2-3 full rounds".
   A card that gives gold or lowers a price for the rest of the match costs about two and a half rounds of what it yields, is never free, and has first round 3 whatever its cost; Standardized Manufacturing is the exception (R20.12).
   A change to an economy card's numbers keeps to this.
   treemom (Q450): "as a rule of thumb, break even should occur after around 2.5 rounds, with gains occurring after that"; a card with a low yield may break even during its second round, one with a high yield in its third, "because it's more impactful".
-  By that rule Surplus Stock and Bulk Order keep her numbers.
+  By that rule Surplus Stock keeps her number; Bulk Order came down from 300 to 200 and Field Academy went up from 200 to 300, her choices after package 72's measurement (A255).
 
 
 72 cards in seven categories.
@@ -4199,7 +4218,7 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `swarm_drop` | Swarm Drop | free | 2 | yes | none | One Chaff pack. |
 | 2 | `skirmish_drop` | Skirmish Drop | free | 2 | yes | none | One Skirmishers pack. |
-| 3 | `wild_drop` | Wild Drop | free | 3 | no | none | One tier 2 pack of a kind picked at random for you. |
+| 3 | `wild_drop` | Wild Drop | 50 | 3 | no | none | One tier 2 pack of a kind picked at random for you. |
 | 4 | `recon_drop` | Recon Drop | 50 | 2 | no | none | One Scouts pack at level 2. |
 | 5 | `marksman_drop` | Marksman Drop | 50 | 2 | no | none | One Sniper at level 2. |
 | 6 | `line_drop` | Line Drop | 100 | 3 | yes | kind | One tier 2 pack of your choice. |
@@ -4212,14 +4231,14 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 
 | # | Identifier | Name | Cost | First round | Again | Open to | Text |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 11 | `reinforced` | Reinforced | free | 2 | no | every kind | Maximum HP +10%. |
-| 12 | `swift` | Swift | free | 2 | no | every kind | Move speed +15%. |
-| 13 | `sharpened` | Sharpened | 50 | 2 | no | every kind but the Seeder | Damage +10%. |
-| 14 | `extended` | Extended | 50 | 2 | no | ranged kinds | Attack range +30. |
-| 15 | `rapid` | Rapid | 100 | 3 | no | every kind | Attacks per second +15%. |
+| 11 | `reinforced` | Reinforced | free | 2 | no | every kind | Maximum HP +15%. |
+| 12 | `swift` | Swift | free | 2 | no | melee kinds | Move speed +50%. |
+| 13 | `sharpened` | Sharpened | 50 | 2 | no | every kind but the Seeder | Damage +20%. |
+| 14 | `extended` | Extended | 50 | 2 | no | ranged kinds but the Sniper, the Seeder, the Dragoon and the Artillery | Attack range +60. |
+| 15 | `rapid` | Rapid | 100 | 3 | no | every kind | Attacks per second +30%. |
 | 16 | `improved` | Improved | 100 | 3 | no | every kind but the Seeder | Maximum HP +20% and damage +10%. |
 | 17 | `plated` | Plated | 100 | 3 | no | kinds whose row of section 12.1 has armour | Armour +20. |
-| 18 | `elite` | Elite | 300 | 5 | no | every kind | Every pack of this kind you buy from now on starts at level 2 and costs 50% more. |
+| 18 | `elite` | Elite | 400 | 5 | no | every kind | Every pack of this kind you buy from now on starts at level 2 and costs 75% more. |
 | 19 | `veteran` | Veteran | three quarters of the pack's cost for each pack of the kind you own | 7 | no | every kind | Every pack of this kind you own gains a level. |
 
 **Economy**
@@ -4230,12 +4249,12 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | 21 | `salvage_rights` | Salvage Rights | 200 | 3 | no | none | After each battle, 1 gold for every 10 gold of enemy units your army destroyed, up to 75. |
 | 22 | `consolation_fund` | Consolation Fund | 100 | 3 | no | none | +50 gold after each round you lose. |
 | 23 | `surplus_stock` | Surplus Stock | 100 | 3 | no | none | Tier 1 packs cost 25 less. |
-| 24 | `bulk_order` | Bulk Order | 300 | 3 | no | none | Every third tier 1 pack you buy brings a free copy of it. |
-| 25 | `mass_produced` | Mass-Produced (template: tier 2 and tier 3 kinds) | 100 | 3 | no | none | Packs of this kind cost 100 less. Its units have 30% less damage and HP. |
+| 24 | `bulk_order` | Bulk Order | 200 | 3 | no | none | Every third tier 1 pack you buy brings a free copy of it. |
+| 25 | `mass_produced` | Mass-Produced (template: tier 2 and tier 3 kinds) | 100 | 3 | no | none | Packs of this kind cost 100 less. Its units have 25% less damage and HP. |
 | 26 | `research_grant` | Research Grant | 200 | 3 | no | none | Every tech costs 75 less, never below 100. |
-| 27 | `field_academy` | Field Academy | 200 | 3 | no | none | A pack level costs half the pack's cost. |
+| 27 | `field_academy` | Field Academy | 300 | 3 | no | none | A pack level costs half the pack's cost. |
 | 28 | `interest` | Interest | 100 | 3 | no | none | Each round, +10% of the gold you kept, up to 50. |
-| 29 | `investment` | Investment | 100 | 3 | no | none | +300 gold at the start of the round after next. |
+| 29 | `investment` | Investment | 100 | 3 | no | none | +300 gold at the start of the third round from now. |
 | 30 | `war_chest` | War Chest | 300 | 3 | no | none | +100 gold at the start of every later round. |
 
 **Deployment**
@@ -4254,16 +4273,16 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 
 | # | Identifier | Name | Cost | First round | Again | Asks | Text |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38 | `forced_march` | Forced March | free | 2 | no | none | Move speed +10%. |
+| 38 | `forced_march` | Forced March | free | 2 | no | none | Move speed +25%. |
 | 39 | `opening_volley` | Opening Volley | free | 2 | no | none | Each unit's first attack of a battle deals +50% damage. |
 | 40 | `drilled_crews` | Drilled Crews | 50 | 2 | no | none | Your packs gain experience 25% faster. |
-| 41 | `deployment_shields` | Deployment Shields | 100 | 3 | no | none | Each unit starts a battle with a shield of 10% of its maximum HP. |
+| 41 | `deployment_shields` | Deployment Shields | 100 | 3 | no | none | Each unit starts a battle with a shield of 15% of its maximum HP. |
 | 42 | `adrenaline` | Adrenaline | 100 | 3 | no | none | Attacks per second +25% for the first 5 seconds of a battle. |
-| 43 | `last_stand` | Last Stand | 100 | 3 | no | none | A unit below 30% of its maximum HP takes 25% less damage. |
-| 44 | `hardened_army` | Hardened Army | 200 | 5 | no | none | Maximum HP +10%. |
-| 45 | `munitions` | Munitions | 200 | 5 | no | none | Damage +10%. |
-| 46 | `field_repairs` | Field Repairs | 200 | 5 | no | none | A unit that has not been hit for 3 seconds heals 2% of its maximum HP a second. |
-| 47 | `attrition_doctrine` | Attrition Doctrine | 200 | 5 | no | none | From 30 seconds into a battle, damage +25%. |
+| 43 | `last_stand` | Last Stand | 100 | 3 | no | none | A unit below 40% of its maximum HP takes 35% less damage. |
+| 44 | `hardened_army` | Hardened Army | 200 | 5 | no | none | Maximum HP +20%. |
+| 45 | `munitions` | Munitions | 200 | 5 | no | none | Damage +20%. |
+| 46 | `field_repairs` | Field Repairs | 200 | 5 | no | none | A unit that has not been hit for 2 seconds heals 8% of its maximum HP a second. |
+| 47 | `attrition_doctrine` | Attrition Doctrine | 200 | 5 | no | none | From 20 seconds into a battle, damage +25%. |
 | 48 | `combined_arms` | Combined Arms | 300 | 7 | no | none | +3% maximum HP and damage for each different kind in your army, up to +18%. |
 | 49 | `spearhead` | Spearhead | 300 | 7 | no | none | The kind you own the most packs of gains +25% maximum HP and damage. |
 
@@ -4273,18 +4292,18 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | --- | --- | --- | --- | --- | --- | --- |
 | 50 | `corrosive_darts` | Corrosive Darts | Skirmisher | 200 | 5 | Each hit has a 20% chance to lower the target's armour by 2 for the battle. |
 | 51 | `tracer_rounds` | Tracer Rounds | Scout | 50 | 2 | Each hit marks the target for 3 seconds: it takes +15% damage. |
-| 52 | `scorch_flak` | Scorch Flak | Interceptor | 50 | 2 | Each hit on a unit sets it burning: 20 damage a second for 3 seconds. |
+| 52 | `scorch_flak` | Scorch Flak | Interceptor | 50 | 2 | Each hit on a unit sets it burning: 60 damage a second for 3 seconds. |
 | 53 | `rending_blades` | Rending Blades | Berserker | 100 | 3 | Each hit lowers the target's armour by 5 for the battle. |
 | 54 | `toxic_swarm` | Toxic Swarm | Chaff | 100 | 3 | A Chaff that dies leaves a toxic pool for 10 seconds. It poisons every unit in it, yours too. |
-| 55 | `flame_lance` | Flame Lance | Dragoon | 100 | 3 | Each hit sets the target burning: 20 damage a second for 3 seconds. |
-| 56 | `concussive_blows` | Concussive Blows | Sentinel | 100 | 3 | Each blow slows its target and every unit its splash reaches. |
-| 57 | `frost_bolts` | Frost Bolts | Ranger | 100 | 3 | Every unit the shot hits is slowed and chilled. Three chills freeze it. |
-| 58 | `shock_hammer` | Shock Hammer | Bruiser | 100 | 3 | Every third attack freezes its target for half a second. |
-| 59 | `cryo_rounds` | Cryo Rounds | Striker | 100 | 3 | Each hit chills the target. Five chills freeze it. |
-| 60 | `hunters_mark` | Hunter's Mark | Sniper | 100 | 3 | The shot marks its target for 5 seconds: it takes +25% damage. |
+| 55 | `flame_lance` | Flame Lance | Dragoon | 50 | 2 | Each hit sets the target burning: 60 damage a second for 3 seconds. |
+| 56 | `concussive_blows` | Concussive Blows | Sentinel | free | 2 | Each blow slows and chills its target and every unit its splash reaches. Three chills freeze a unit for 2 seconds. |
+| 57 | `frost_bolts` | Frost Bolts | Ranger | 50 | 2 | Every unit the shot hits is slowed and chilled. Three chills freeze it for 2 seconds. |
+| 58 | `shock_hammer` | Shock Hammer | Bruiser | free | 2 | Every second attack freezes each unit it hits for 1 second. |
+| 59 | `cryo_rounds` | Cryo Rounds | Striker | free | 2 | Each hit chills the target. Two chills freeze it for 2 seconds. |
+| 60 | `hunters_mark` | Hunter's Mark | Sniper | free | 2 | The shot marks its target for 5 seconds: it takes +100% damage. |
 | 61 | `toxic_canisters` | Toxic Canisters | Seeder | 100 | 3 | Its ground poisons the units standing on it, yours too. |
-| 62 | `static_barrier` | Static Barrier | Shield | 200 | 5 | Enemy units inside its barrier are slowed. |
-| 63 | `incendiary_shells` | Incendiary Shells | Artillery | 200 | 5 | Each shell leaves burning ground for 2 seconds. It burns every unit on it, yours too. |
+| 62 | `static_barrier` | Static Barrier | Shield | 50 | 2 | Enemy units inside its barrier are slowed and chilled. After 1.5 seconds inside they freeze for 2 seconds. |
+| 63 | `incendiary_shells` | Incendiary Shells | Artillery | 100 | 3 | Each shell sets the units it hits burning and leaves burning ground for 4 seconds. The ground burns every unit on it, yours too. |
 | 64 | `toxic_pulse` | Toxic Pulse | Echo | 200 | 5 | Its burst poisons every unit it reaches and leaves a toxic pool for 3 seconds. The pool poisons your units too. |
 
 No variant is repeatable and none asks for a choice.
@@ -4297,14 +4316,14 @@ No variant is repeatable and none asks for a choice.
 | 66 | `drill` | Drill | free | 2 | yes | pack | One pack gains experience: half of what its next level needs. |
 | 67 | `prototype` | Prototype | 100 | 3 | no | kind, tech | One tech that would cost you 400 or less, free. |
 | 68 | `battlefield_promotion` | Battlefield Promotion | 100 | 3 | no | pack | One tier 1 or tier 2 pack gains a level. |
-| 69 | `war_college` | War College | 200 | 5 | no | none | Every pack you own gains 360 experience. |
+| 69 | `war_college` | War College | 50 | 2 | no | none | Every pack you own gains 360 experience. |
 | 70 | `standardized_manufacturing` | Standardized Manufacturing | 400 | 5 | no | none | Each tech you own for a kind raises its next tech's cost by 100, not 200. |
 | 71 | `cross_training` | Cross-Training | 200 | 5 | no | kind, tech | One kind may buy one tech it cannot normally have. |
 | 72 | `mastery` | Mastery | 300 | 7 | no | kind, tech | One tech with levels that you own goes to level 3. |
 
 
 What the data holds of a row (AC124): its number, its identifier, its category, its cost, its first round, whether it is repeatable, what it asks, and for a template the kinds it is open to; for a card that names one kind, that kind, and for a card that needs a kind of one tier, that tier (R20.3).
-"Ranged kinds" are those whose projectile in section 12.1 is not "none".
+"Ranged kinds" are those whose projectile in section 12.1 is not "none", and "melee kinds" those whose projectile is "none".
 Names and texts are rows of the text table (section 5.5), which package 71 adds.
 
 ### 12.18 What a card is worth to the AI
@@ -4331,64 +4350,61 @@ Every worth is a whole number, a division rounded down.
 | Rounds 120 | Field Academy |
 | Rounds 100 | War Chest, Standardized Manufacturing |
 | Rounds 80 | Research Grant |
-| Rounds 75 | Investment |
-| Rounds 60 | Salvage Rights, Extra Deployment |
+| Rounds 60 | Investment, Salvage Rights, Extra Deployment |
 | Rounds 50 | Bulk Order |
 | Rounds 40 | Supply Line |
 | Rounds 35 | Surplus Stock |
 | Rounds 25 | Consolation Fund |
 | Army 8 | Spearhead |
-| Army 7 | Adrenaline |
-| Army 5 | Opening Volley |
-| Army 4 | Deployment Shields, Hardened Army, Munitions |
-| Army 2 | Last Stand |
-| Army 1 | Field Repairs |
+| Army 7 | Adrenaline, Munitions |
+| Army 5 | Opening Volley, Hardened Army |
+| Army 4 | Deployment Shields, Last Stand |
+| Army 2 | Field Repairs |
 | Army by kinds 2 | Combined Arms |
-| Kind 40 | Elite |
-| Kind 20 | Corrosive Darts, Toxic Canisters |
-| Kind 13 | Improved |
-| Kind 12 | Plated |
+| Kind 20 | Elite, Corrosive Darts, Toxic Canisters |
+| Kind 13 | Improved, Rapid |
+| Kind 12 | Plated, Frost Bolts |
+| Kind 11 | Cryo Rounds |
 | Kind 10 | Rending Blades |
-| Kind 9 | Tracer Rounds |
-| Kind 7 | Rapid, Frost Bolts |
-| Kind 6 | Toxic Pulse |
-| Kind 5 | Sharpened, Flame Lance |
-| Kind 4 | Reinforced |
-| Kind 3 | Extended, Scorch Flak |
-| Kind 2 | Hunter's Mark, Static Barrier |
-| Kind 1 | Concussive Blows, Shock Hammer, Cryo Rounds |
+| Kind 9 | Tracer Rounds, Sharpened, Extended |
+| Kind 8 | Shock Hammer, Scorch Flak |
+| Kind 7 | Hunter's Mark, Concussive Blows, Flame Lance |
+| Kind 6 | Toxic Pulse, Reinforced, Incendiary Shells |
+| Kind 5 | Swift |
+| Kind 3 | Static Barrier |
 | Price | Veteran |
-| Gold 0 | every other card: Swift, Mass-Produced, Interest, Forced March, Attrition Doctrine, Toxic Swarm, Incendiary Shells, Cross-Training, and the five the AI never takes (R20.31) |
+| Gold 0 | every other card: Mass-Produced, Interest, Forced March, Attrition Doctrine, Toxic Swarm, Cross-Training, and the five the AI never takes (R20.31) |
 
 The worth of the kind upgrades but Elite and Veteran, the army-wide cards but Drilled Crews, and the variants is what package 72 measured in battles (`context/design/balance-testing.md`, "What a card is worth in gold"); that of a drop is what its packs cost; the others are from what the AI buys and keeps in its matches.
-A change to what a card does measures it again and changes this table with it.
+A change to what a card does measures it again and changes this table with it: the cards that A254 and A255 changed were measured again on 2026-12-25 with their new numbers (the same note, "After the balance pass"), and Investment, which now pays a round later, went from Rounds 75 to Rounds 60.
 
 ### 12.19 What a tech is worth to the AI
 
 What Medium and Hard take a tech to be worth for a kind when they choose levels and techs (R19.21, A252); no battle reads it.
-Each number is what the tech's first level added, in points of the margin, to an army with 600 gold of the kind in `mech-harness balance techs` (its "Mean" column, on the numbers of 2026-12-25), a number below 0 written as 0.
+Each number is what the tech's first level added, in points of the margin, to an army with 600 gold of the kind in `mech-harness balance techs` (its "Mean" column, on the numbers of A253, at which every action takes twice as long), a number below 0 written as 0.
 The Sentinel's army there holds 1,000 gold of Sentinels, so its numbers are three fifths of that column, rounded down.
 A point is taken as 8 gold, which is where the 75 of R19.21 comes from (600 / 8): 200 gold of packs added 25 points to such an army, averaged over the kinds.
 A tech for a kind that has no number here, as one Cross-Training opened, is worth 0.
+The table was measured with the burn of A255, at which Incendiary Rounds is worth 39 where the burn before it gave 10 at this pace; A255 moved no other row.
 
 | Kind | Worths |
 | --- | --- |
-| Striker | Range 4, Armour 5, Hardened Frame 2, High-Caliber 5, Rapid Fire 9, Armour Pierce 6 |
-| Sentinel | Armour 14, Splash 3, Overdrive 0, Barrier 18, Taunt Aura 0, Chaff Bay 3, Regeneration 14 |
-| Ranger | Range 13, Armour 13, Hardened Frame 7, High-Caliber 13, Pierce 11, Entrench 28, Toxin 11 |
-| Scout | Range 13, Armour 11, Hardened Frame 5, Evasion 3, Elusive 5 |
-| Bruiser | Armour 20, Splash 12, Overdrive 0, High-Caliber 13, Cleave 0, Charge 0, Toxic Skin 28, Bulk Up 23, Regeneration 17 |
-| Artillery | Armour 0, Splash 26, Hardened Frame 0, Overdrive 0, Blast Radius 33, Slow Shells 2 |
-| Chaff | Hardened Frame 3, Overdrive 0, Frenzy 1, Overwhelm 27, Expendable 3, Scavenge 11 |
-| Sniper | Armour 0, Hardened Frame 0, Stabilizer 0, Armour Pierce 5 |
-| Skirmisher | Range 5, Armour 5, Entrench 4, Incendiary Rounds 4 |
-| Dragoon | Range 10, Armour 22, Overdrive 4, High-Caliber 14, Fortify 28, Regeneration 16 |
-| Berserker | Armour 18, Splash 5, High-Caliber 7, Lifesteal 16, Unstoppable 0, Death Throes 11, Final Stand 25, Undying 19, Retribution 10 |
-| Shield | Armour 1, Overdrive 0, Expand Barrier 0, Fortress Mode 0, Reflective Barrier 14 |
-| Interceptor | Range 1, Armour 5, Hardened Frame 1, High-Caliber 5, Dual Weapon 0, Flak Burst 0 |
-| Echo | Range 3, Armour 2, Hardened Frame 2, High-Caliber 3, Slow Shells 1, Aftershock 10 |
-| Seeder | Range 0, Armour 0, Hardened Frame 0, Incendiary Canisters 8, Cryo Canisters 0, Twin Launch 0, Wide Canisters 0, Lingering Ground 0, Regeneration 0 |
-| Summoner | Armour 31, Hardened Frame 23, High-Caliber 12, Ranged Spawns 49, Necromancy 16, Acidic Retort 50, Healing Spawns 38, Soul Link 41 |
+| Striker | Range 7, Armour 8, Hardened Frame 2, High-Caliber 5, Rapid Fire 10, Armour Pierce 6 |
+| Sentinel | Armour 15, Splash 2, Overdrive 0, Barrier 19, Taunt Aura 0, Chaff Bay 4, Regeneration 36 |
+| Ranger | Range 13, Armour 12, Hardened Frame 5, High-Caliber 14, Pierce 8, Entrench 34, Toxin 16 |
+| Scout | Range 17, Armour 15, Hardened Frame 8, Evasion 8, Elusive 6 |
+| Bruiser | Armour 23, Splash 12, Overdrive 0, High-Caliber 10, Cleave 0, Charge 1, Toxic Skin 27, Bulk Up 20, Regeneration 35 |
+| Artillery | Armour 0, Splash 20, Hardened Frame 0, Overdrive 1, Blast Radius 34, Slow Shells 1 |
+| Chaff | Hardened Frame 8, Overdrive 5, Frenzy 4, Overwhelm 39, Expendable 4, Scavenge 13 |
+| Sniper | Armour 0, Hardened Frame 0, Stabilizer 2, Armour Pierce 7 |
+| Skirmisher | Range 7, Armour 5, Entrench 5, Incendiary Rounds 39 |
+| Dragoon | Range 3, Armour 17, Overdrive 0, High-Caliber 11, Fortify 20, Regeneration 25 |
+| Berserker | Armour 14, Splash 5, High-Caliber 3, Lifesteal 13, Unstoppable 0, Death Throes 12, Final Stand 11, Undying 20, Retribution 5 |
+| Shield | Armour 1, Overdrive 0, Expand Barrier 0, Fortress Mode 0, Reflective Barrier 13 |
+| Interceptor | Range 0, Armour 5, Hardened Frame 1, High-Caliber 5, Dual Weapon 0, Flak Burst 2 |
+| Echo | Range 4, Armour 5, Hardened Frame 5, High-Caliber 10, Slow Shells 1, Aftershock 16 |
+| Seeder | Range 0, Armour 0, Hardened Frame 0, Incendiary Canisters 9, Cryo Canisters 0, Twin Launch 0, Wide Canisters 0, Lingering Ground 0, Regeneration 0 |
+| Summoner | Armour 52, Hardened Frame 23, High-Caliber 6, Ranged Spawns 16, Necromancy 18, Acidic Retort 55, Healing Spawns 55, Soul Link 25 |
 
 ## 13. Dev tools, logging and test environment
 
@@ -4758,13 +4774,13 @@ The debug screens are in English only, are not in the text table, and are outsid
   CI keeps the compiled dependencies between runs.
 - **Rule tests** in `sim`, written from sections 6, 8 and 12 before the code (CQ2, CQ3): at least one per rule number, per worked example of section 8.13, per unit kind (UN2) and per tech (UN6), and one that compares the data tables with section 12.
 - **Determinism tests:** the same battle run twice gives the same digest at every tick; a battle with 8 teams on `test-8` runs to the end (TC4); the digest function fails its test if a state field is not hashed.
-- **Golden digests:** a set of fixed scenarios in `sim` whose digests CI compares between `main` and each pull request: each kind against each of three others; every tech in use at least once, that is, owned by a player who fields units of its kind in one of the small scenarios (any but the two of section 9.3), and, for a tech whose effect is an event of its own (a dodge, an intercepted rocket, a spawn, a barrier hit), seen to fire (Q99); each wall layout; and `duel-2000` and `ffa-5000`, each for its first 300 ticks (Q95).
+- **Golden digests:** a set of fixed scenarios in `sim` whose digests CI compares between `main` and each pull request: each kind against each of three others; every tech in use at least once, that is, owned by a player who fields units of its kind in one of the small scenarios (any but the two of section 9.3), and, for a tech whose effect is an event of its own (a dodge, an intercepted rocket, a spawn, a barrier hit), seen to fire (Q99); each wall layout; and `duel-2000` and `ffa-5000`, each for its first 600 ticks (Q95; 300 until A253).
   Apart from those two (section 9.3), their exact contents (which opponents, positions and seeds) are chosen by the build and named in `mech-harness scenario --list`.
   The third milestone adds `third-1`, listed last: a duel of 4,000 gold a side, its packs and one level, that fields Echoes with Aftershock, Rangers with Toxin, Pierce and Range at level 2, Skirmishers with Incendiary Rounds, a Sniper, Sentinels with Armour at level 3, Seeders with all five of their own techs, Wide Canisters at level 2 and Lingering Ground at level 3, and one level 2 pack on each side; the techs and their levels (R8.1) are owned without gold, as in every scenario, and it is built by the harness from `sim`'s public functions.
   Each of those effects is seen in its run: a delayed blast, poison, a burn, a ground that lies 180 ticks within 55 of its centre, its fire, which damages an enemy, and a freeze.
   The fourth milestone adds Chaff Bay to the small scenario `kinds-striker-vs-sentinel`: the player who fields its Sentinels owns Chaff Bay, the one tech owned in a `kinds` scenario, and loses Sentinels in the run, so the spawn is seen to fire, five `Spawned` events at a Sentinel's death (A194).
   `techs-sentinel`, whose player owns every tech of the Sentinel, owns Chaff Bay too, but loses no Sentinel.
-  The reinforcement cards add the small scenario `cards-1`, listed after the wall layouts and before `ffa4-1`: a duel in which both players hold every army-wide card that acts in battle and player 0 also the eight kind cards that change a stat, each for a kind it fields (R20.19, R20.21); its run lasts past tick 900, so Attrition Doctrine acts in it, and a shield, Last Stand's share of HP and a heal of Field Repairs are seen.
+  The reinforcement cards add the small scenario `cards-1`, listed after the wall layouts and before `ffa4-1`: a duel in which both players hold every army-wide card that acts in battle and player 0 also the eight kind cards that change a stat, each for a kind it fields (R20.19, R20.21); its run lasts past tick 600, so Attrition Doctrine acts in it, and a shield, Last Stand's share of HP and a heal of Field Repairs are seen.
   Package 68 adds `variants-1`, listed after `ffa4-1`: a duel on the open arena in which each player has one pack of every kind but the Summoner and holds all fifteen variant cards, so that every status of section 8.5's variant rules and every ground of R20.29 and R20.30 is in play, each seen in its run (AC125).
   The cards are held without an offer or a cost, as the techs of a scenario are owned without gold.
   Package 69 adds `beacon-1`, listed after `variants-1`: a duel on wall layout 1 in which both players have a beacon (R20.25), with followers that fight on the way, follow the field round the wall, and reach the end of their path.
@@ -4773,7 +4789,8 @@ The debug screens are in English only, are not in the text table, and are outsid
   Each is a duel without walls in which player 0 owns that one tech, for every kind that may have it and that player 0 fields, player 1 owns none, and the tech is seen to fire in the run.
   The Summoner has its four as each kind has: `kinds-summoner-vs-striker`, `kinds-summoner-vs-sentinel`, `kinds-summoner-vs-ranger` and `techs-summoner`, in which Thralls are summoned, with all eight of its techs in the last.
   The scenarios written before it keep the fifteen kinds they had: `walls-1` to `walls-5`, `ffa-8`, `ffa4-1` and `variants-1` field no Summoner, and the players of `duel-2000`, `ffa-5000` and `rr8-4000` own no tech of the Summoner (section 21.12), so each ends as it did, on the same tick with the same units.
-  Package 79 adds the benchmark `summoners-200` (section 9.3), listed last, for its first 300 ticks (AC144).
+  Package 79 adds the benchmark `summoners-200` (section 9.3), listed last, for its first 600 ticks (AC144; 300 until A253).
+  The benchmark scenarios' golden runs are twice as long since A253 because their armies meet later at half the pace: `duel-2000`'s first hit is in tick 154 and `summoners-200`'s in tick 400, so 300 ticks would hold little or no fighting.
   The digests of a build are one text: the output of `mech-harness scenario` for every scenario, one after another, in the order of `--list` (Q96).
   They are not committed (A144): `main`'s are the regression pins, worked out by CI on each system from `main` itself, and a pull request's digests are compared with them.
   They differ only when the pull request says it changes the simulation: its work file's `Sim: yes` or its log entry's `Compatibility` holding `sim` (`context/log/README.md`).
@@ -5279,34 +5296,34 @@ Numbers 0 and 1 are unchanged.
 
 | Layout | Number | Arena | Seats | Walls allowed | Offered in the lobby |
 | --- | --- | --- | --- | --- | --- |
-| `ffa-4` | 2 | 2,880 x 2,880 | 4 | none, 7, 8 | yes, as "Free-for-all (4 players)" |
-| `rr-8` | 3 | 1,440 x 2,520 for each board | 8 | none, 1 to 5 | yes, as "Round robin (8 players)" |
+| `ffa-4` | 2 | 4,000 x 4,000 | 4 | none, 7, 8 | yes, as "Free-for-all (4 players)" |
+| `rr-8` | 3 | 2,000 x 3,500 for each board | 8 | none, 1 to 5 | yes, as "Round robin (8 players)" |
 
 The lobby offers the duel as "Duel (2 players)".
 
-**Seats of `ffa-4`.** One deploy zone in the middle of each edge, 1,620 long and 630 deep; the corners and a centre square of 1,620 x 1,620 belong to nobody.
+**Seats of `ffa-4`.** One deploy zone in the middle of each edge, 2,250 long and 875 deep; the corners and a centre square of 2,250 x 2,250 belong to nobody.
 Every seat has the same view of the arena turned a quarter turn: an opposite player and two neighbours (Q245).
 
 | Slot | Team | Deploy zone (x from, x to, y from, y to) | Camera start: the world direction that points up the screen |
 | --- | --- | --- | --- |
-| 0 | 0 | 630, 2,250, 2,250, 2,880 | (0, -1) |
-| 1 | 1 | 0, 630, 630, 2,250 | (+1, 0) |
-| 2 | 2 | 630, 2,250, 0, 630 | (0, +1) |
-| 3 | 3 | 2,250, 2,880, 630, 2,250 | (-1, 0) |
+| 0 | 0 | 875, 3,125, 3,125, 4,000 | (0, -1) |
+| 1 | 1 | 0, 875, 875, 3,125 | (+1, 0) |
+| 2 | 2 | 875, 3,125, 0, 875 | (0, +1) |
+| 3 | 3 | 3,125, 4,000, 875, 3,125 | (-1, 0) |
 
 Two zones that are neighbours touch only at a corner point.
 Slot 0 faces slot 2 and slot 1 faces slot 3.
 
-**Wall layouts of `ffa-4`.** Two layouts join the table of section 12.5, each the same after a quarter turn about the centre (1,440, 1,440), so that no seat is favoured.
+**Wall layouts of `ffa-4`.** Two layouts join the table of section 12.5, each the same after a quarter turn about the centre (2,000, 2,000), so that no seat is favoured.
 The rules of section 12.5 hold: the blocked rectangles are at least 40 apart and at least 40 from the edge, and none touches a deploy zone.
 
 | Number | Name in the lobby | Walls |
 | --- | --- | --- |
-| 7 | Centre block | (1,440, 1,440, 120, 120) |
-| 8 | Four pillars | (1,080, 1,080, 45, 45), (1,800, 1,080, 45, 45), (1,080, 1,800, 45, 45), (1,800, 1,800, 45, 45) |
+| 7 | Centre block | (2,000, 2,000, 165, 165) |
+| 8 | Four pillars | (1,500, 1,500, 65, 65), (2,500, 1,500, 65, 65), (1,500, 2,500, 65, 65), (2,500, 2,500, 65, 65) |
 
 **`rr-8`.** Each board is the duel arena, with the duel's two seats as its board seats 0 and 1.
-A player plans on their own half in the frame of the duel's slot 0, whatever board seat they fight from: their deploy zone is always x 0 to 720, y 0 to 2,520 (section 16.3).
+A player plans on their own half in the frame of the duel's slot 0, whatever board seat they fight from: their deploy zone is always x 0 to 1,000, y 0 to 3,500 (section 16.3).
 Team = slot.
 The duel's wall layouts are each the same after a half turn about the arena's centre, so a player's half looks the same from either board seat.
 The host's wall choice applies to every board for the whole match.
@@ -5354,8 +5371,8 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   Only the real player's LP can change: if the copy wins the board, the real player loses the value of the copy's survivors as R8.16 says; if the real player wins, nobody else loses LP; a timeout costs the real player 1 LP per living unit of the copy.
   The copy's statistics count for nobody.
 - **R16.6 The battles.** Each pair's battle is created by R8.14 on the duel arena with the round's walls, from that pair's two players only, or from the player and the copy.
-  A board is fought under the match's settings (section 4.4), as the one battle of the other modes is: it ends at the match's longest battle (R8.15), not always at 2,700 ticks (A174).
-  The player in board seat 1 has their army turned a half turn about the arena's centre: every unit that R8.23 places at (x, y) in that player's plans stands at (1,440 - x, 2,520 - y).
+  A board is fought under the match's settings (section 4.4), as the one battle of the other modes is: it ends at the match's longest battle (R8.15), not always at 5,400 ticks (A174).
+  The player in board seat 1 has their army turned a half turn about the arena's centre: every unit that R8.23 places at (x, y) in that player's plans stands at (2,000 - x, 3,500 - y).
   The three points of that player's beacon (R20.25) are turned the same way, and so are the paths of its followers: each `route_offset` changes sign.
   Plans are validated in the planning frame (R8.24), before the turn.
   Each battle has its own seed: the first 8 bytes, as a little-endian `u64`, of BLAKE3(`mgd/board/1`, `match_id`, `round` as `u32` little-endian, `attempt` as one byte, the board number as one byte, the N of the pair's two players in slot order, or for a copy the N of the real player and then that of the copied player); a player with no plan applied this round adds no N. The pairs stand for the whole round: a player who goes out after they were worked out has no units on their board (R8.14), which is fought all the same, and a copy of such a player is still their army as it stood.
@@ -5539,7 +5556,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
 - **`mech-bench`** (13.6) measures the three budgets below with `mech-bench ffa4-3000` and `mech-bench rr8-4000`, and with no argument runs them after the others.
   For `rr8-4000` a tick is one step of every board that is not over, in board order, on one thread, timed as one; the 30 ticks that are not timed come first, as in section 9.3.
 - Two benchmark scenarios join section 9.3: **`ffa4-3000`**, the `ffa-4` layout without walls, 750 units for each of the four players, in the order and proportions of `ffa-5000` scaled by 6/5 (every count multiplied by 6 and divided by 5, rounded down, the remainder added to Chaff), standing in rows from the inner edge of their zone in the pattern of `ffa-5000`; and **`rr8-4000`**, four boards of the duel layout with wall layout 2, each holding two players of 500 units in the first 500 places of the order of `duel-2000`, standing as in `duel-2000`.
-  In `ffa4-3000` a row holds 100 units, as many as leave at least 18 at its far end as a row of 25 does in `ffa-5000`: slot 0's unit p stands at x = 648 + 16 x (p % 100), y = 2,298 + 16 x (p / 100), and every other seat, units included, is slot 0's turned about (1,440, 1,440): slot n's units are slot 0's with (x, y) taken to (2,880 - y, x) n times.
+  In `ffa4-3000` a row holds 100 units, as it did in the zone of 1,620 that A253 made longer: slot 0's unit p stands at x = 893 + 16 x (p % 100), y = 3,173 + 16 x (p / 100), and every other seat, units included, is slot 0's turned about (2,000, 2,000): slot n's units are slot 0's with (x, y) taken to (4,000 - y, x) n times.
   In `rr8-4000` board b holds slots 2b - 2 and 2b - 1, the lower slot standing as `duel-2000`'s slot 0 and the other as its slot 1 (not the half turn of R16.6), each battle has only its pair's two players, every player has every tech, and every board has seed 1 and 900 ticks, as `duel-2000`.
   Their budgets are second-milestone budgets, and since the second milestone is built, going over one makes `mech-bench` exit with status 1 as a first-milestone limit does (Q317):
 
@@ -5552,7 +5569,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
 - Golden scenarios (13.8) gain one battle of each mode: `ffa4-1`, a free-for-all round 1 with one fixed plan per seat and no walls, and `rr8-1`, round 1 of a round robin with eight fixed plans and wall layout 2, which checks the half turn of R16.6 and the board seeds.
   - `rr8-1` is built by the harness and not by `sim`, because the pairs and the board seeds are `session`'s and `protocol`'s: its match ID is the 16 bytes of the text `mgd/golden/rr8-1`, the player in slot s has the nonce of 32 bytes s + 1, the plans are applied as round 1's (R8.24), the pairs are those of R16.4 and the boards those of R16.6 for attempt 0.
     Like every golden scenario outside section 9.3, its plans are chosen by the build.
-  - The two benchmark scenarios above join the golden set for their first 300 ticks, as those of section 9.3 do (13.8).
+  - The two benchmark scenarios above join the golden set for their first 600 ticks, as those of section 9.3 do (13.8; 300 until A253).
     `mech-harness scenario --list` names the new scenarios after those of the first milestone, in this order: `ffa4-1`, `ffa4-3000`, `rr8-4000`, `rr8-1`; scenarios of later packages stand where section 13.8 puts them.
   - A scenario of several boards (`rr8-4000`, `rr8-1`) prints its boards one after another in board order, each as section 13.5 prints a scenario, with the board's number as one more word at the end of every line: `digest NAME TICK HEX BOARD` and `result NAME TICK OUTCOME WINNER_TEAM BOARD`.
 
@@ -5826,8 +5843,8 @@ With Aftershock (tech 32) and the Seeder's five (section 17.9) section 12.3 has 
 - **R17.15 Damage over time.** Each unit gains `poison_stacks` (`u8`), `poison_ticks` (`u16`), `poison_by` (`u32`), `burn_ticks` (`u16`) and `burn_by` (`u32`), all 0 at the start of a battle.
   In step 4 of the tick, for every living unit in ID order, after its other timers:
   if `poison_ticks` is above 0 it decreases by 1; if it is then a multiple of 15, the unit takes (its maximum HP x `poison_stacks` / 100) from the unit `poison_by`, ignoring armour; when it reaches 0, `poison_stacks` becomes 0.
-  Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 10 from the unit `burn_by`, ignoring armour.
-  So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack (a Sentinel of 2,200 HP with five stacks loses 220 a second), and a burn 20 a second for 3 seconds; a new burn starts the time again and does not stack.
+  Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 30 from the unit `burn_by`, ignoring armour.
+  So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack (a Sentinel of 2,200 HP with five stacks loses 220 a second), and a burn 60 a second for 3 seconds; a new burn starts the time again and does not stack.
   The damage counts for the statistics and the experience of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer.
 - **Look.** A poisoned unit shows a small downward triangle at the left end of its health bar and a burning one a small upward chevron at the right end, in the light marks colour, so neither relies on colour; the unit card of section 10.6 names them, as "Poison x3" and "Burning".
 
@@ -6012,7 +6029,7 @@ Their mark is "Third", the third milestone.
 | AC89 | Third | The worked example of section 17.5 holds in a test: the shares of the kill, the pack's `xp` after the battle, the level bought, the gold taken, the next threshold, and the level 2 units' HP, damage and armour. | UN22 |
 | AC90 | Third | A plan that levels a pack without the `xp`, or a pack of this round, is rejected with reason `level` on every client; a levelled pack's survivors take the same life points as at level 1. | UN22 |
 | AC91 | Third | Each tech of R17.12 can be bought three times and no more, at 200, 400 and 600 when bought alone for a kind, and the kind's stats after each level are those of its table worked by hand; a behaviour tech is refused a second time. | UN23 |
-| AC92 | Third | With seeds chosen by hand from R6.24, a Ranger's hit with Toxin adds a stack on a successful roll and none on a failed one; a unit with three stacks loses 3% of its maximum HP each 15 ticks; a burning unit loses 10 each 15 ticks for 90 ticks; a kill by either credits the unit that applied it. | UN24 |
+| AC92 | Third | With seeds chosen by hand from R6.24, a Ranger's hit with Toxin adds a stack on a successful roll and none on a failed one; a unit with three stacks loses 3% of its maximum HP each 15 ticks; a burning unit loses 30 each 15 ticks for 90 ticks; a kill by either credits the unit that applied it. | UN24 |
 | AC93 | Third | With Starting gold at 100, every client gives each player 300 gold in round 1, and the match file replays to the same digests. | UN25 |
 | AC94 | Third | For a Build screen state with enemy packs known, the first targets of R17.16 equal the targets the battle's units hold after its first tick when the enemy adds no pack; each unit is drawn facing its target. | UI17 |
 | AC95 | Playtest | The info box in the lower right corner shows a pack's level with its diamonds, experience, stats with icons, DPS and projectile speed among them, damage and kills and its techs as tiles; while Level up is hovered or focused each stat a level raises shows its gain as "+N"; a level and a tech level can be bought from it with the mouse and with the keyboard; an opponent's pack shows their techs; a selected pack draws arrowed lines to the packs it aims at. | UI16, UI17 |
@@ -6623,7 +6640,7 @@ AC105 stays in section 19.8.
   ha and hd are half of the pack's box across and along the depth, as it is turned, each rounded up to a whole number.
   All positions the AI chooses are whole numbers.
 - **R19.8 Where an opponent's pack stands across.** For a duel and for the facing seat of a free-for-all, it is the coordinate of the pack's centre along the AI zone's longer side.
-  For a round robin it is 2,520 less that coordinate, because one of the two fights turned a half turn (R16.6).
+  For a round robin it is 3,500 less that coordinate, because one of the two fights turned a half turn (R16.6).
 - **R19.9 Mass.** The mass of a set of packs is the sum of (across x cost) over the packs divided by the sum of their costs, in whole-number division.
 - **R19.10 Roles.** A data table in `sim`, beside the categories:
 
@@ -7034,7 +7051,7 @@ Package 75's own readings, for treemom to confirm, are in `context/open-question
 - **R21.2 Struck, and the order of a hit's amount.** Unit v is **struck** by unit k when v takes damage from k under R8.12, k being an enemy of v, by one of these: a melee blow or its splash, a projectile's hit, splash or burst, an instant shot, a delayed blast, a Flak Burst; a hit that armour brings down to 1 counts, and so does one a shield of R20.21 takes whole.
   Not being struck: poison, burn, a ground, a kill effect (Death Throes, a spawn's explosion of R21.17), Reflective Barrier, a counterattack of R21.5, and any hit that a barrier absorbed, that was dodged or that found the unit intangible.
   Toxic Skin (R21.9) and Retribution (R21.5) read it.
-  **The amount** a unit takes, with every rule of sections 20 and 21 in play: x; x (100 + `mark_pct`) / 100 while marked (R20.27); x 6/5 while on acid (R21.17); less its armour, which is its stat with Soul Link (R21.19), less `armour_lost` (R20.26) and never below 0, then halved while on acid; at least 1 and never more than the amount before armour (R8.12); x 3/4 under Last Stand (R20.21), at least 1; x 7/10 while bulked up (R21.10), at least 1; then a shield of R20.21 takes its part.
+  **The amount** a unit takes, with every rule of sections 20 and 21 in play: x; x (100 + `mark_pct`) / 100 while marked (R20.27); x 6/5 while on acid (R21.17); less its armour, which is its stat with Soul Link (R21.19), less `armour_lost` (R20.26) and never below 0, then halved while on acid; at least 1 and never more than the amount before armour (R8.12); x 13/20 under Last Stand (R20.21), at least 1; x 7/10 while bulked up (R21.10), at least 1; then a shield of R20.21 takes its part.
   Each factor is one R6.10 ratio, applied in this order on the result of the one before; damage that ignores armour skips only the armour step.
 - **R21.3 Reaching a share of HP for the first time.** Final Stand and Bulk Up each fire once a battle for a unit, the first time damage leaves it alive with HP at or below the share named of its maximum HP (R17.7), tested in R8.12 straight after its HP has decreased.
   Damage that brings its HP to 0 fires neither, whether the unit dies or falls under Undying (R21.6).
@@ -7129,7 +7146,7 @@ treemom: "each attack gain a stack of *elusive*. *elusive* stacks grant 2% incre
 - **R21.11 (treemom: "regenerate (4%?) max hp/s").** In step 4 of a tick T with T % 15 = 0 (T as in section 6.6), every living unit whose owner has Regeneration for its kind gains maximum HP x 2/100 (one R6.10 ratio), up to maximum HP.
   It heals at all times, in a fight too; it has one level.
   So a Sentinel regains 88 HP a second and a Bruiser 60, and it cancels two stacks of poison.
-  The 4% is her number, kept in her answer to Q461: it is the rate of two Field Repairs (R20.21) without that card's three quiet seconds, and package 75 measures it.
+  The 4% is her number, kept in her answer to Q461: it is the rate of two Field Repairs as that card then was (R20.21; 2% a second, before A255) without its three quiet seconds, and package 75 measures it.
 
 ### 21.6 What the techs change elsewhere
 
@@ -7279,7 +7296,7 @@ The AI and the benchmark scenario below are package 79's.
 - **Section 12.3** has 52 techs; a `tech` field allows 1 to 52; the tech levels of a kind are 52 `u8` for each of the 16 kinds that can be bought.
 - **The battle state (section 6.5):** the fields `summon_ticks`, `summoned`, `essence` and `acid_ticks` at the end of a unit's, `copied` after them, `acid` at the end of a ground's, `spawns` in the header, and each player's effective stats for 17 kinds.
 - **The largest round plan** names 219 purchases with the Summoner's fourteen: 28 bytes more than with the techs of section 21.6: 3 x 16 + 219 x 2 + 4 + 149 = 639 bytes with the cards' fields, so budget 9 as section 20.11 words it, "under 700 bytes at 3 packs a round", holds.
-- **Entity counts (section 9.2).** A Summoner adds at most 52 Thralls in a battle of 90 seconds and 104 in the longest a host can set, 5,400 ticks (section 4.4; A239), and Necromancy adds copies; `duel-2000` and `ffa-5000` are not changed, and package 79 adds `summoners-200`, 100 Summoners a side with every tech, and measures budgets 1 to 4 on it (section 9.3).
+- **Entity counts (section 9.2).** A Summoner adds at most 104 Thralls in a battle of 180 seconds and 208 in the longest a host can set, 10,800 ticks (section 4.4; A239, A253), and Necromancy adds copies; `duel-2000` and `ffa-5000` are not changed, and package 79 adds `summoners-200`, 100 Summoners a side with every tech, and measures budgets 1 to 4 on it (section 9.3).
 - **The Draft/ban screen (section 10.4)** shows 16 cards; package 78 makes a mockup of it first, and treemom reviews it.
 - **Looks (section 12.9).** The Summoner is a hollow square with a filled dot at its centre, radius 15; the Thrall a teardrop pointing the way it faces, radius 6, never smaller than 3 pixels.
   An acid ground is drawn as a ground with a zigzag edge; a unit on acid shows a small zigzag under its health bar; the unit card says "On acid", and a spawn's with Soul Link "Soul Link +N%".
@@ -7291,7 +7308,7 @@ The AI and the benchmark scenario below are package 79's.
 
 ### 21.13 What is not in this section
 
-A limit on living Thralls, a Summoner tech with levels, and any change to the reinforcement cards for the Summoner (a variant, a kind upgrade, a drop): the cards of section 20.4 that name a kind by its tier or let the player choose one take the Summoner as they take any kind (R21.13 says what a stat card does for its Thralls), and no new card is added.
+A limit on living Thralls, a Summoner tech with levels, and any change to the reinforcement cards for the Summoner (a variant, a kind upgrade, a drop): the cards of section 20.4 that name a kind by its tier or let the player choose one take the Summoner as they take any kind where the card's row of section 12.17 is open to it (R21.13 says what a stat card does for its Thralls; Swift is closed to it since A255), and no new card is added.
 
 ### 21.14 Acceptance criteria
 

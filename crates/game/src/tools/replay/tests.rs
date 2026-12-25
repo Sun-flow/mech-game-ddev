@@ -22,7 +22,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// A frame long enough for the most ticks a frame runs at any speed.
 const LONG_FRAME_MS: u64 = 1_000;
 
-/// The most frames a battle can take: 2,700 ticks at 8 a frame, and more.
+/// The most frames a battle can take: 5,400 ticks at 8 a frame, and more.
 const MOST_FRAMES: u32 = 1_000;
 
 /// A match between two AI players, played by `session` as `mech-harness

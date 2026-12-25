@@ -729,7 +729,7 @@ fn section_10_5_the_screens_texts() {
     );
     assert_eq!(
         texts::tech_effect(Tech::IncendiaryRounds, UnitKind::Skirmisher),
-        "Each hit has a 30% chance to set the unit burning: 20 damage a second for 3 s."
+        "Each hit has a 30% chance to set the unit burning: 60 damage a second for 3 s."
     );
     // Section 12.3, techs 35 to 39: the Seeder's five (A159).
     for (tech, name, effect) in [
@@ -1086,7 +1086,7 @@ fn q216_the_screen_opens_with_focus_on_the_field() {
 // ---------------------------------------------------------------------------
 
 /// Section 10.5, "Buying": Enter on a shop item buys the pack at once. It
-/// drops at the centre of the deploy zone, (360, 1,260), rotated for seat 0
+/// drops at the centre of the deploy zone, (500, 1,750), rotated for seat 0
 /// of `duel` (A90), and becomes the selection, alone; focus stays on the
 /// shop item. There is no placement ghost (Q136).
 #[test]
@@ -1101,7 +1101,7 @@ fn section_10_5_enter_on_a_shop_item_buys_the_pack_at_once() {
     assert_eq!(plan.packs.len(), 1);
     assert_eq!(
         (plan.packs[0].centre, plan.packs[0].rotated),
-        (point(360, 1_260), true)
+        (point(500, 1_750), true)
     );
     assert_eq!(PackId(plan.packs[0].first_unit_id.0), FIRST_NEW);
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
@@ -1120,7 +1120,7 @@ fn section_10_5_a_click_on_a_shop_item_buys_the_pack() {
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
     // Rotated Bruisers are 30 x 67.5 and the centre of the zone is free.
     let bought = harness.state().draft.plan().packs[0];
-    assert_eq!((bought.centre, bought.rotated), (point(360, 1_260), true));
+    assert_eq!((bought.centre, bought.rotated), (point(500, 1_750), true));
 }
 
 /// R11.8 (b) with sections 10.1 and 10.5: inside the shop Up and Down
@@ -1170,7 +1170,7 @@ fn section_10_5_packs_are_bought_in_a_row_from_the_shop() {
         .collect();
     assert_eq!(
         centres,
-        vec![point(360, 1_260), point(360, 1_220), point(320, 1_260)]
+        vec![point(500, 1_750), point(500, 1_710), point(460, 1_750)]
     );
     let third = PackId(FIRST_NEW.0 + 2);
     assert_eq!(
@@ -1258,7 +1258,7 @@ fn section_10_5_a_bought_pack_is_rotated_and_undone_from_where_it_dropped() {
         ]
     );
     let turned = harness.state().draft.plan().packs[0];
-    assert_eq!((turned.centre, turned.rotated), (point(360, 1_260), false));
+    assert_eq!((turned.centre, turned.rotated), (point(500, 1_750), false));
     act(&mut harness, &[Action::BuildUndo]);
     assert!(harness.state().draft.plan().packs[0].rotated);
     act(&mut harness, &[Action::BuildUndo]);
@@ -1276,7 +1276,7 @@ fn a93_a_bought_pack_is_dragged_from_where_it_dropped() {
     to_the_shop(&mut harness);
     choose(&mut harness, UnitKind::Striker);
     assert_eq!(selection(&harness), vec![FIRST_NEW]);
-    let dropped = on_screen(&harness, 360.0, 1260.0);
+    let dropped = on_screen(&harness, 500.0, 1750.0);
     let over_strikers = on_screen(&harness, 300.0, 600.0);
     drag(&mut harness, dropped, over_strikers, Modifiers::NONE);
     harness.run_ok();
@@ -1286,7 +1286,7 @@ fn a93_a_bought_pack_is_dragged_from_where_it_dropped() {
     drop_at(&mut harness, over_strikers, Modifiers::NONE);
     assert_eq!(edits(&harness), vec![buy(UnitKind::Striker)]);
 
-    let dropped = on_screen(&harness, 360.0, 1260.0);
+    let dropped = on_screen(&harness, 500.0, 1750.0);
     let free = on_screen(&harness, 120.4, 1720.3);
     drag(&mut harness, dropped, free, Modifiers::NONE);
     harness.run_ok();
@@ -1297,7 +1297,7 @@ fn a93_a_bought_pack_is_dragged_from_where_it_dropped() {
             buy(UnitKind::Striker),
             DraftEdit::Move {
                 packs: vec![FIRST_NEW],
-                delta: point(-240, 460),
+                delta: point(-380, -30),
             }
         ]
     );
@@ -1387,41 +1387,41 @@ fn section_10_5_a_shop_item_that_cannot_be_bought() {
 
 /// Section 10.5, "Cannot buy", and R8.25 (Q147): an item whose pack has no
 /// room in the deploy zone is faded too, and says "No room in the deploy
-/// zone" when the player tries to buy it. Kestrel's zone, 720 x 2,520, is
-/// tiled by hand with Sentinels (90 x 40), 7 across and 63 down, then
-/// Snipers (20 x 20), 3 across and 126 down: the strip left, x 690 to 720,
-/// is 30 wide. Rotated Chaff are 35 wide and have no
+/// zone" when the player tries to buy it. Kestrel's zone, 1,000 x 3,500, is
+/// tiled by hand with Strikers (70 x 20), 13 across and 175 down, then
+/// Snipers (20 x 20), 3 across and 175 down: the strip left, x 970 to
+/// 1,000, is 30 wide. Rotated Chaff are 35 wide and have no
 /// room; a Sniper, 20 wide, has, and is bought.
 #[test]
 fn r8_25_a_pack_with_no_room_is_faded_and_says_so() {
     let mut harness = started(|driver| {
         let kestrel = &mut driver.match_state.players[0];
         kestrel.packs.clear();
-        for row in 0..63 {
-            for column in 0..7 {
-                let counter = 1 + 2 * (7 * row + column);
+        for row in 0..175 {
+            for column in 0..13 {
+                let counter = 1 + 3 * (13 * row + column);
                 kestrel.packs.push(placed(
-                    UnitKind::Sentinel,
+                    UnitKind::Striker,
                     0,
                     u32::try_from(counter).expect("a counter"),
-                    point(45 + 90 * column, 20 + 40 * row),
+                    point(35 + 70 * column, 10 + 20 * row),
                     1,
                 ));
             }
         }
-        for row in 0..126 {
+        for row in 0..175 {
             for column in 0..3 {
-                let counter = 883 + 3 * row + column;
+                let counter = 6_826 + 3 * row + column;
                 kestrel.packs.push(placed(
                     UnitKind::Sniper,
                     0,
                     u32::try_from(counter).expect("a counter"),
-                    point(640 + 20 * column, 10 + 20 * row),
+                    point(920 + 20 * column, 10 + 20 * row),
                     1,
                 ));
             }
         }
-        kestrel.next_unit_counter = 1_261;
+        kestrel.next_unit_counter = 7_351;
         driver.match_state.pack_totals.clear();
     });
     assert!(harness.get_by_label("Chaff").accesskit_node().is_disabled());
@@ -1444,7 +1444,7 @@ fn r8_25_a_pack_with_no_room_is_faded_and_says_so() {
     click_at(&mut harness, item, PointerButton::Primary, false);
     assert_eq!(edits(&harness), vec![buy(UnitKind::Sniper)]);
     assert!(harness.query_by_label_contains("No room").is_none());
-    assert_eq!(selection(&harness), vec![PackId(1_261)]);
+    assert_eq!(selection(&harness), vec![PackId(7_351)]);
 }
 
 /// Section 10.1, "Disabled controls", and section 10.5 (Q129): a shop item
@@ -1702,7 +1702,7 @@ fn q222_with_the_setting_the_arrow_keys_move_packs_whatever_they_are_bound_to() 
 fn r8_25_a_move_out_of_the_zone_is_not_sent() {
     let mut harness = started(|driver| {
         driver.fixture.settings.controls.arrows_move_packs = true;
-        driver.place(UnitKind::Chaff, 683, 200, false);
+        driver.place(UnitKind::Chaff, 963, 200, false);
     });
     assert_eq!(focused_label(&harness).as_deref(), Some("Field"));
     act(&mut harness, &[Action::BuildPreviousPack]);
@@ -2140,8 +2140,8 @@ fn un15_the_info_box_of_an_own_pack() {
         "160",
         "600",
         "210",
-        "1.25",
-        "140",
+        "0.625",
+        "70",
         "0",
         "Last round",
         "Match",
@@ -2167,9 +2167,10 @@ fn un15_the_info_box_of_an_own_pack() {
     ] {
         assert!(shows(&harness, name), "{name}");
     }
-    // DPS, 210 x 1.25, and the Striker's projectile speed (A171, A172).
-    assert!(shows(&harness, "262.5"));
-    assert!(shows(&harness, "400"));
+    // DPS, 210 x 0.625 = 131.25, and the Striker's projectile speed, which
+    // reads as its range with the tech does (A171, A172).
+    assert!(shows(&harness, "131.3"));
+    assert_eq!(harness.query_all_by_label("200").count(), 2);
     // The stat "Damage" and the row "Damage".
     assert_eq!(harness.query_all_by_label("Damage").count(), 2);
     for absent in ["Minimum range", "Splash radius", "Barrier HP"] {
@@ -2790,10 +2791,10 @@ fn a171_dps_is_damage_times_attacks_per_second() {
             .map(|(value, base, _)| (value.to_string(), base.map(str::to_string)))
     };
     let plain = |words: &str| Some((words.to_string(), None));
-    // 210 x 1.25; 800 x 0.3; 85 x 0.8.
-    assert_eq!(dps(UnitKind::Striker, &[], 1), plain("262.5"));
-    assert_eq!(dps(UnitKind::Sniper, &[], 1), plain("240.0"));
-    assert_eq!(dps(UnitKind::Sentinel, &[], 1), plain("68.0"));
+    // 210 x 0.625 = 131.25, written 131.3; 800 x 0.15; 85 x 0.4.
+    assert_eq!(dps(UnitKind::Striker, &[], 1), plain("131.3"));
+    assert_eq!(dps(UnitKind::Sniper, &[], 1), plain("120.0"));
+    assert_eq!(dps(UnitKind::Sentinel, &[], 1), plain("34.0"));
     // The Echo's pulse by the same formula: no splash, no second blast.
     let echo = sim::data::unit_stats(UnitKind::Echo);
     let expected = f64::from(echo.damage.raw()) * f64::from(echo.attacks_per_second.raw())
@@ -2802,18 +2803,20 @@ fn a171_dps_is_damage_times_attacks_per_second() {
         dps(UnitKind::Echo, &[Tech::Aftershock], 1),
         plain(&format!("{expected:.1}"))
     );
-    // Rapid Fire: 210 x 1.65 = 346.5 beside 262.5; level 2: 420 x 1.25.
+    // Rapid Fire: 210 x 0.825 beside 131.3. The 0.2 it adds is raw 13,107,
+    // a little under 0.2, so the product is 173.2488 and not 173.25, and is
+    // written 173.2. Level 2: 420 x 0.625.
     assert_eq!(
         dps(UnitKind::Striker, &[Tech::RapidFire], 1),
-        Some(("346.5".to_string(), Some("262.5".to_string())))
+        Some(("173.2".to_string(), Some("131.3".to_string())))
     );
     assert_eq!(
         dps(UnitKind::Striker, &[], 2),
-        Some(("525.0".to_string(), Some("262.5".to_string())))
+        Some(("262.5".to_string(), Some("131.3".to_string())))
     );
-    // Thousands are grouped as everywhere: 800 x 5 x 0.3.
+    // Thousands are grouped as everywhere: 800 x 10 x 0.15.
     assert_eq!(
-        dps(UnitKind::Sniper, &[], 5).map(|(value, _)| value),
+        dps(UnitKind::Sniper, &[], 10).map(|(value, _)| value),
         Some("1,200.0".to_string())
     );
 }
@@ -2848,7 +2851,7 @@ fn a172_projectile_speed_in_every_stat_list() {
     let striker = info_box::box_stats(UnitKind::Striker, &[], 1);
     assert_eq!(
         stat_of(&striker, icons::Stat::ProjectileSpeed),
-        Some(("400", None, None))
+        Some(("200", None, None))
     );
     let sniper = info_box::box_stats(UnitKind::Sniper, &[], 1);
     assert_eq!(
@@ -2873,7 +2876,7 @@ fn a171_what_a_level_adds_to_each_stat() {
     assert_eq!(gain(&sentinel, icons::Stat::Hp), some("+2,200"));
     assert_eq!(gain(&sentinel, icons::Stat::Damage), some("+85"));
     assert_eq!(gain(&sentinel, icons::Stat::Armour), some("+60"));
-    assert_eq!(gain(&sentinel, icons::Stat::Dps), some("+68.0"));
+    assert_eq!(gain(&sentinel, icons::Stat::Dps), some("+34.0"));
     for stat in [
         icons::Stat::Attacks,
         icons::Stat::Range,
@@ -2883,13 +2886,13 @@ fn a171_what_a_level_adds_to_each_stat() {
         assert_eq!(gain(&sentinel, stat), None, "{stat:?}");
     }
     // The same from level 2 to 3; with High-Caliber the damage a level
-    // adds is the tech's too: 210 x 23/20 = 241.5. DPS goes from 603.75,
-    // written 603.8, to 905.625, written 905.6: the gain is what the
+    // adds is the tech's too: 210 x 23/20 = 241.5. DPS goes from 301.875,
+    // written 301.9, to 452.8125, written 452.8: the gain is what the
     // written totals differ by.
     let striker = info_box::box_stats(UnitKind::Striker, &[Tech::HighCaliber], 2);
     assert_eq!(gain(&striker, icons::Stat::Hp), some("+600"));
     assert_eq!(gain(&striker, icons::Stat::Damage), some("+241.5"));
-    assert_eq!(gain(&striker, icons::Stat::Dps), some("+301.8"));
+    assert_eq!(gain(&striker, icons::Stat::Dps), some("+150.9"));
     // A Striker has no armour, and a level adds none.
     assert_eq!(gain(&striker, icons::Stat::Armour), None);
 }
@@ -2916,16 +2919,18 @@ fn a171_one_diamond_per_level_up_to_five() {
 #[test]
 fn a171_level_up_shows_the_gains_while_hovered() {
     // The Strikers of round 1, with Range (200 beside its base 160).
+    // The DPS gain is the DPS written at level 2 less the DPS written now:
+    // 262.5 less 131.3 (210 x 0.625 = 131.25, written 131.3).
     let mut harness = started(|driver| strikers_xp(driver, 1_560));
     act(&mut harness, &[Action::BuildNextPack]);
     harness.run_ok();
-    for gain in ["+600", "+210", "+262.5"] {
+    for gain in ["+600", "+210", "+131.2"] {
         assert!(!shows(&harness, gain), "{gain}");
     }
     assert!(shows(&harness, "160"));
     let button = tile(&harness, "Level up · 200").rect();
     hover(&mut harness, button.center());
-    for gain in ["+600", "+210", "+262.5"] {
+    for gain in ["+600", "+210", "+131.2"] {
         assert!(shows(&harness, gain), "{gain}");
     }
     // No other stat gains; a base value is not shown meanwhile.
@@ -2957,10 +2962,11 @@ fn a171_level_up_shows_the_gains_while_hovered() {
         vec![DraftEdit::BuyLevel { pack: STRIKERS }]
     );
     harness.run_ok();
-    for words in ["Lv 2", "1,200", "420", "525.0"] {
+    for words in ["Lv 2", "1,200", "420", "262.5"] {
         assert!(shows(&harness, words), "{words}");
     }
-    for gain in ["+600", "+210", "+262.5"] {
+    // Level 3 would add 393.8 (630 x 0.625 = 393.75) less 262.5.
+    for gain in ["+600", "+210", "+131.3"] {
         assert!(!shows(&harness, gain), "{gain}");
     }
     // Off the button and back on: what the next level would add, though
@@ -2973,7 +2979,7 @@ fn a171_level_up_shows_the_gains_while_hovered() {
             .accesskit_node()
             .is_disabled()
     );
-    for gain in ["+600", "+210", "+262.5"] {
+    for gain in ["+600", "+210", "+131.3"] {
         assert!(shows(&harness, gain), "{gain}");
     }
     hover(&mut harness, field.left_top() + egui::vec2(20.0, 20.0));
@@ -3000,7 +3006,7 @@ fn a171_level_up_shows_the_gains_while_focused() {
     // own is told.
     focus::set_keyboard_in_use(&harness.ctx, true);
     harness.run_ok();
-    for gain in ["+600", "+210", "+262.5"] {
+    for gain in ["+600", "+210", "+131.2"] {
         assert!(shows(&harness, gain), "{gain}");
     }
     press(&mut harness, Modifiers::NONE, Key::Tab);
@@ -3371,16 +3377,24 @@ fn section_10_5_the_shop_stat_block() {
             .rect
     };
     assert!(painted.iter().all(|text| text.words != "Range"));
-    let (damage, rate, dps, letters) = (at("210"), at("1.25"), at("262.5"), at("DPS"));
+    let (damage, rate, dps, letters) = (at("210"), at("0.625"), at("131.3"), at("DPS"));
     assert_eq!(damage.top(), rate.top());
     assert_eq!(damage.top(), dps.top());
     assert!(damage.left() < rate.left() && rate.left() < letters.left());
     assert!(letters.right() < dps.left() && letters.top() < dps.bottom());
-    let (hp, speed) = (at("600"), at("140"));
+    let (hp, speed) = (at("600"), at("70"));
     assert!(hp.top() > damage.bottom() - 1.0);
     assert_eq!(hp.left(), damage.left());
     assert!(speed.left() > rate.left());
-    let (range, base, projectile) = (at("200"), at("160"), at("400"));
+    // The range with the tech and the projectile speed both read 200: they
+    // are the last two painted, the range first.
+    let mut both = painted
+        .iter()
+        .filter(|text| text.words == "200")
+        .map(|text| text.rect);
+    let projectile = both.next_back().expect("the projectile speed");
+    let range = both.next_back().expect("the range");
+    let base = at("160");
     assert!(range.top() > hp.bottom() - 1.0);
     assert_eq!(range.left(), damage.left());
     assert!(base.left() > range.right() && base.top() < range.bottom());
@@ -3473,7 +3487,7 @@ fn section_16_8_a_round_robins_field_is_the_players_own_board() {
     let slots: Vec<Slot> = state.players.iter().map(|player| player.slot).collect();
     assert_eq!(slots, [Slot(0), Slot(1)]);
     assert_eq!(state.players[0].packs[0].centre, point(240, 600));
-    assert_eq!(state.players[1].packs[0].centre, point(1_200, 1_920));
+    assert_eq!(state.players[1].packs[0].centre, point(1_760, 2_900));
     // The real state is unchanged.
     assert_eq!(in_match.state.players.len(), 8);
 
@@ -3488,7 +3502,7 @@ fn section_16_8_a_round_robins_field_is_the_players_own_board() {
     };
     let state = planning_state(in_match).expect("a round robin");
     assert_eq!(state.players[1].slot, Slot(3));
-    assert_eq!(state.players[1].packs[0].centre, point(1_200, 1_920));
+    assert_eq!(state.players[1].packs[0].centre, point(1_760, 2_900));
     copy.pairs[1].copy = false;
     let view = copy.view(larger_build(empty_plan()), OnlineView::default());
     let Place::Match(in_match) = &view.place else {
@@ -3531,23 +3545,23 @@ fn q294_attacks_per_second_reads_1_0_in_the_panel_and_the_stat_block() {
             .map(|line| (line.value.clone(), line.base.clone()))
     };
     let bruiser = info_box::stat_lines(UnitKind::Bruiser, &[], 1);
-    assert_eq!(attacks(&bruiser), Some(("1.0".to_string(), None)));
+    assert_eq!(attacks(&bruiser), Some(("0.5".to_string(), None)));
     assert!(
         bruiser
             .iter()
             .any(|line| line.name == "HP" && line.value == "1,500" && line.base.is_none())
     );
     let skirmisher = info_box::stat_lines(UnitKind::Skirmisher, &[], 1);
-    assert_eq!(attacks(&skirmisher), Some(("2.0".to_string(), None)));
+    assert_eq!(attacks(&skirmisher), Some(("1.0".to_string(), None)));
     let striker = info_box::stat_lines(UnitKind::Striker, &[Tech::RapidFire], 1);
     assert_eq!(
         attacks(&striker),
-        Some(("1.65".to_string(), Some("1.25".to_string())))
+        Some(("0.825".to_string(), Some("0.625".to_string())))
     );
 
-    // On screen: the info box of a pack of Bruisers bought this round.
+    // On screen: the info box of a pack of Skirmishers bought this round.
     let harness = started(|driver| {
-        driver.edit(buy(UnitKind::Bruiser));
+        driver.edit(buy(UnitKind::Skirmisher));
         driver.screen.selection = vec![FIRST_NEW];
     });
     assert!(harness.query_by_label("Attacks/s").is_some());
@@ -3555,7 +3569,7 @@ fn q294_attacks_per_second_reads_1_0_in_the_panel_and_the_stat_block() {
 
     // The shop's stat block, which is painted, not built of labels.
     let mut harness = started(|_| {});
-    harness.get_by_label("Bruisers").hover();
+    harness.get_by_label("Skirmishers").hover();
     harness.run_ok();
     let painted = painted_texts(&harness);
     assert!(
@@ -3592,7 +3606,7 @@ fn a159_a_damage_of_0_is_a_dash_in_the_info_box_and_the_stat_block() {
         ("HP", "900"),
         ("Range", "220"),
         ("Splash radius", "40"),
-        ("Projectile speed", "250"),
+        ("Projectile speed", "125"),
     ] {
         assert!(
             seeder
@@ -3643,7 +3657,7 @@ fn r21_12_the_summoners_stats() {
             ("DPS", "-"),
             ("HP", "1,200"),
             ("Armour", "0"),
-            ("Move speed", "60"),
+            ("Move speed", "30"),
             ("Range", "200"),
         ]
     );
@@ -3702,7 +3716,7 @@ fn r21_13_the_summoners_box_shows_its_thralls() {
     hover(&mut harness, line.center());
     let card = harness.get_by_label("Thrall").rect();
     assert!(card.right() < line.left(), "beside the box: {card:?}");
-    for value in ["120", "1.0", "120.0", "400", "130", "30"] {
+    for value in ["120", "0.5", "60.0", "400", "65", "30"] {
         assert!(harness.query_all_by_label(value).count() >= 1, "{value}");
     }
 
@@ -3736,7 +3750,7 @@ fn r21_13_the_shops_stat_block_of_the_summoner() {
     let summons = painted.iter().filter(|text| text.words.contains("ummons"));
     assert_eq!(summons.count(), 1, "{painted:?}");
     assert!(last("1,200").bottom() <= line.top());
-    for value in ["120", "1.0", "120.0", "400", "130", "30"] {
+    for value in ["120", "0.5", "60.0", "400", "65", "30"] {
         assert!(last(value).top() >= line.bottom() - 1.0, "{value}");
     }
     let dashes = painted.iter().filter(|text| text.words == "-").count();

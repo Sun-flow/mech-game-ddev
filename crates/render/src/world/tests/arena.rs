@@ -82,61 +82,73 @@ fn battle_frame_through(camera: &Camera, walls: WallLayoutId, outlined: Option<S
     paint_once(&input(camera, &settings, Some(world)))
 }
 
-/// Sections 10.5 and 12.5: the centre line, here between the duel's two
-/// zones at x 720, dashed as in the mockups (14 drawn, 8 left out, from the
-/// arena's edge), in the deploy-zone line colour of section 12.12.
-#[test]
-fn section_12_5_the_centre_line_runs_between_the_deploy_zones() {
-    let zone_line = world_colours().deploy_zone_line;
-    let list = battle_frame(WallLayoutId::NONE, None);
-    assert!(painted_at(&list, [720.0, 5.0], zone_line));
-    assert!(painted_at(&list, [720.0, 27.0], zone_line));
-    assert!(
-        !painted_at(&list, [720.0, 18.0], zone_line),
-        "a gap of the dashes"
-    );
-    assert!(!painted_at(&list, [710.0, 5.0], zone_line));
-}
-
-/// Section 10.5: "the local player's deploy zone outlined"; slot 0's zone
-/// of `duel` is x 0 to 720, y 0 to 2,520 (section 12.5).
-#[test]
-fn section_10_5_the_named_deploy_zone_is_outlined() {
-    let zone_line = world_colours().deploy_zone_line;
-    let outlined = battle_frame(WallLayoutId::NONE, Some(Slot(0)));
-    assert!(painted_at(&outlined, [360.0, 0.5], zone_line));
-    assert!(painted_at(&outlined, [720.0, 18.0], zone_line));
-    assert!(
-        !painted_at(&outlined, [900.0, 0.5], zone_line),
-        "slot 1's zone is not"
-    );
-    let plain = battle_frame(WallLayoutId::NONE, None);
-    assert!(!painted_at(&plain, [360.0, 0.5], zone_line));
-}
-
-/// Section 12.5: walls are rectangles; "Two pillars" has one at (720, 756),
-/// 45 to each side along x and 90 along y; section 12.12 colours them
-/// `#6B7686`.
-#[test]
-fn section_12_5_walls_are_drawn_in_the_wall_colour() {
-    let wall = world_colours().wall;
-    let list = battle_frame(WallLayoutId(2), None);
-    assert!(painted_at(&list, [710.0, 772.0], wall));
-    assert!(painted_at(&list, [677.0, 668.0], wall));
-    assert!(!painted_at(&list, [775.0, 772.0], wall));
-    assert!(!painted_at(&list, [720.0, 662.0], wall));
-    assert!(!painted(&battle_frame(WallLayoutId::NONE, None), wall));
-}
-
 /// A camera on (1,000, 500) that shows 1,000 world units in the 1,000
-/// pixels of the view: world x 500 to 1,500, so the duel's right edge, at
-/// x 1,440, is at x 940 of the view.
-fn right_edge_camera() -> Camera {
+/// pixels of the view: world x 500 to 1,500 and y 0 to 1,000, so the duel's
+/// middle line, at x 1,000, is at x 500 of the view.
+fn middle_line_camera() -> Camera {
     camera([1_000.0, 500.0], 1_000.0, 0.0)
 }
 
+/// Sections 10.5 and 12.5: the centre line, here between the duel's two
+/// zones at x 1,000, dashed as in the mockups (14 drawn, 8 left out, from
+/// the arena's edge), in the deploy-zone line colour of section 12.12.
+#[test]
+fn section_12_5_the_centre_line_runs_between_the_deploy_zones() {
+    let zone_line = world_colours().deploy_zone_line;
+    let list = battle_frame_through(&middle_line_camera(), WallLayoutId::NONE, None);
+    assert!(painted_at(&list, [500.0, 5.0], zone_line));
+    assert!(painted_at(&list, [500.0, 27.0], zone_line));
+    assert!(
+        !painted_at(&list, [500.0, 18.0], zone_line),
+        "a gap of the dashes"
+    );
+    assert!(!painted_at(&list, [490.0, 5.0], zone_line));
+}
+
+/// Section 10.5: "the local player's deploy zone outlined"; slot 0's zone
+/// of `duel` is x 0 to 1,000, y 0 to 3,500 (section 12.5). Through the
+/// camera of [`middle_line_camera`] its top edge crosses the left half of
+/// the view and its right edge is at x 500.
+#[test]
+fn section_10_5_the_named_deploy_zone_is_outlined() {
+    let zone_line = world_colours().deploy_zone_line;
+    let camera = middle_line_camera();
+    let outlined = battle_frame_through(&camera, WallLayoutId::NONE, Some(Slot(0)));
+    assert!(painted_at(&outlined, [200.0, 0.5], zone_line));
+    assert!(painted_at(&outlined, [500.0, 18.0], zone_line));
+    assert!(
+        !painted_at(&outlined, [800.0, 0.5], zone_line),
+        "slot 1's zone is not"
+    );
+    let plain = battle_frame_through(&camera, WallLayoutId::NONE, None);
+    assert!(!painted_at(&plain, [200.0, 0.5], zone_line));
+}
+
+/// Section 12.5: walls are rectangles; "Two pillars" has one at (1,000,
+/// 1,050), 65 to each side along x and 125 along y, so x 935 to 1,065 and
+/// y 925 to 1,175; section 12.12 colours them `#6B7686`. The camera shows
+/// world x and y 500 to 1,500, so a world point is 500 less in the view.
+#[test]
+fn section_12_5_walls_are_drawn_in_the_wall_colour() {
+    let wall = world_colours().wall;
+    let camera = camera([1_000.0, 1_000.0], 1_000.0, 0.0);
+    let list = battle_frame_through(&camera, WallLayoutId(2), None);
+    assert!(painted_at(&list, [490.0, 566.0], wall));
+    assert!(painted_at(&list, [437.0, 427.0], wall));
+    assert!(!painted_at(&list, [575.0, 566.0], wall));
+    assert!(!painted_at(&list, [500.0, 421.0], wall));
+    assert!(!painted(&battle_frame(WallLayoutId::NONE, None), wall));
+}
+
+/// A camera on (1,560, 500) that shows 1,000 world units in the 1,000
+/// pixels of the view: world x 1,060 to 2,060, so the duel's right edge, at
+/// x 2,000, is at x 940 of the view.
+fn right_edge_camera() -> Camera {
+    camera([1_560.0, 500.0], 1_000.0, 0.0)
+}
+
 /// Section 12.12: the arena edge is "a line one pixel wide along the
-/// arena's boundary" (Q207): the duel's right edge is at x 1,440.
+/// arena's boundary" (Q207): the duel's right edge is at x 2,000.
 #[test]
 fn section_12_12_the_arenas_edge_is_drawn() {
     let edge = world_colours().arena_edge;
@@ -159,7 +171,7 @@ fn both_screens(camera: &Camera) -> [DrawList; 2] {
 /// with the arena's edge line along the boundary, on every screen that
 /// shows the arena (Q207)"; the arena ground is "the ground inside the
 /// arena". The backdrop is painted first, under everything else. Through
-/// the camera of [`right_edge_camera`] the duel's arena (1,440 wide) leaves
+/// the camera of [`right_edge_camera`] the duel's arena (2,000 wide) leaves
 /// a strip of the view at its right.
 #[test]
 fn section_12_12_outside_the_arena_the_view_is_the_outside_colour() {
@@ -184,14 +196,14 @@ fn section_12_12_outside_the_arena_the_view_is_the_outside_colour() {
 }
 
 /// Section 12.12 (Q207), zoomed out so that the whole duel arena is inside
-/// the view: it shows 4,000 world units in 1,000 pixels, so the arena,
-/// 1,440 by 2,520 about (720, 1,260), lands on x 320 to 680 and y 185 to
-/// 815, and the outside colour shows on all four sides.
+/// the view: it shows 5,000 world units in 1,000 pixels, so the arena,
+/// 2,000 by 3,500 about (1,000, 1,750), lands on x 300 to 700 and y 150 to
+/// 850, and the outside colour shows on all four sides.
 #[test]
 fn section_12_12_the_outside_colour_surrounds_an_arena_seen_whole() {
     let colours = world_colours();
     let (outside, ground) = (Rgba::opaque(colours.outside), Rgba::opaque(colours.ground));
-    let camera = camera([720.0, 1_260.0], 4_000.0, 0.0);
+    let camera = camera([1_000.0, 1_750.0], 5_000.0, 0.0);
     for list in both_screens(&camera) {
         for p in [
             [500.0, 100.0],
@@ -203,10 +215,10 @@ fn section_12_12_the_outside_colour_surrounds_an_arena_seen_whole() {
         }
         assert_eq!(all_colours_at(&list, [560.0, 400.0]), vec![outside, ground]);
         for p in [
-            [680.0, 500.0],
-            [320.0, 500.0],
-            [560.0, 185.0],
-            [560.0, 815.0],
+            [700.0, 500.0],
+            [300.0, 500.0],
+            [560.0, 150.0],
+            [560.0, 850.0],
         ] {
             assert_eq!(top_rgb_at(&list, p), Some(colours.arena_edge), "{p:?}");
         }

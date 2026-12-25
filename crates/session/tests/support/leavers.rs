@@ -504,7 +504,7 @@ pub fn free_for_all_with_a_leaver_and(at_build: AtBuild<'_>) -> Table {
     let configs = vec![config(), config(), config(), corrupting];
     // As in [`free_for_all_whose_only_owner_leaves`], a source for the host
     // that deals a card only its own offer allows.
-    let (source, layout) = (Some(Seeded(0)), LayoutId::Ffa4);
+    let (source, layout) = (Some(Seeded(1)), LayoutId::Ffa4);
     let mut table = started_drawing_from(source, 0xA134, fixed_delay(0), layout, configs);
 
     table.buy(0, UnitKind::Sniper, 100, 40);
@@ -561,14 +561,15 @@ pub enum OwnerLeaves {
 /// is not out has placed a pack of it", and a template is in the pool only
 /// while a kind is open to it.
 ///
-/// Round 1: slot 1 fields a Sniper, the only ranged kind on the field.
-/// With [`OwnerLeaves::BeforeBuild2`] slot 0 fields Chaff, which fights it,
-/// and slot 1 surrenders during the battle: Build 2's offer is worked out
-/// with Chaff the only kind open, so without Extended, which is open to
-/// ranged kinds alone. With [`OwnerLeaves::DuringBuild2`] nobody else
-/// fields a pack, and slot 1 surrenders in Build 2: its offer was worked
-/// out with the Sniper's kind open, and without slot 1 no template would
-/// be in the pool.
+/// Round 1: slot 1 fields the only ranged kind on the field.
+/// With [`OwnerLeaves::BeforeBuild2`] it is Skirmishers, and slot 0 fields
+/// Chaff, which fights them, and slot 1 surrenders during the battle:
+/// Build 2's offer is worked out with Chaff the only kind open, so without
+/// Extended, which is open to no melee kind (and, of the ranged kinds, not
+/// to the Sniper: section 12.17). With [`OwnerLeaves::DuringBuild2`] it is
+/// a Sniper, nobody else fields a pack, and slot 1 surrenders in Build 2:
+/// its offer was worked out with the Sniper's kind open, and without slot
+/// 1 no template would be in the pool.
 ///
 /// `at_build` is done at the start of Build 2, before a surrender during
 /// it, and of Build 3. In Build 2 slot 0 buys a Sniper if `at_build` left
@@ -586,7 +587,10 @@ pub fn free_for_all_whose_only_owner_leaves(leaves: OwnerLeaves, at_build: AtBui
     let layout = LayoutId::Ffa4;
     let mut table = started_drawing_from(source, seed, fixed_delay(0), layout, configs);
 
-    table.buy(1, UnitKind::Sniper, 100, 40);
+    match leaves {
+        OwnerLeaves::BeforeBuild2 => table.buy(1, UnitKind::Skirmisher, 100, 40),
+        OwnerLeaves::DuringBuild2 => table.buy(1, UnitKind::Sniper, 100, 40),
+    }
     match leaves {
         OwnerLeaves::BeforeBuild2 => {
             table.buy(0, UnitKind::Chaff, 150, 100);

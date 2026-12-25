@@ -307,13 +307,13 @@ fn r21_16_a_copy_appears_with_the_hp_of_its_link() {
     let techs = [Tech::Necromancy, Tech::SoulLink];
     let mut state = scene(15, &techs, others);
     state.spawn_count[0] = 3;
-    // The shield of P77.3 is a tenth of the 690.
+    // The shield of P77.3 is 3/20 of the 690: 103.5.
     give_cards(&mut state, 0, &[Card::DeploymentShields]);
     kill_all(&mut state, &[FOE]);
     let copy = &copies(&state)[0];
     assert_eq!(copy.id, UnitId(SPAWN_1 + 3));
     assert_eq!(copy.hp, whole(690));
-    assert_eq!(copy.shield_hp, whole(69));
+    assert_eq!(copy.shield_hp, whole(207).ratio(1, 2));
     assert_eq!(state.spawns[0], 4);
     for n in 0..3 {
         assert_eq!(of(&state, SPAWN_1 + n).hp, whole(460));
@@ -325,7 +325,8 @@ fn r21_16_a_copy_appears_with_the_hp_of_its_link() {
 /// card, not if the dead unit's owner does.
 #[test]
 fn r21_16_the_shield_is_the_new_owners_card() {
-    for (holder, shield) in [(0, whole(60)), (1, Fx::ZERO)] {
+    // A copied Striker has 600 HP: x 3/20 = 90.
+    for (holder, shield) in [(0, whole(90)), (1, Fx::ZERO)] {
         let foe = unit(FOE, UnitKind::Striker, point(560, 500));
         let mut state = scene(15, &[Tech::Necromancy], vec![foe]);
         give_cards(&mut state, holder, &[Card::DeploymentShields]);

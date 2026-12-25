@@ -365,7 +365,7 @@ mod tests {
         let frame = run(&mut state);
 
         assert_eq!(of(&state, FOE).hp, whole(515));
-        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(2_457_590));
+        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(4_915_275));
         assert_eq!(of(&state, 1).damage_dealt, raw_of(85));
         assert!(state.projectiles.is_empty());
         assert_eq!(
@@ -397,7 +397,7 @@ mod tests {
         let frame = run(&mut state);
 
         assert_eq!(of(&state, FOE).hp, whole(600));
-        assert_eq!(of(&state, 1).cooldown, whole(24));
+        assert_eq!(of(&state, 1).cooldown, whole(48));
         assert_eq!(state.projectiles.len(), 1);
         let bullet = &state.projectiles[0];
         assert_eq!(bullet.id, ProjectileId(1));
@@ -408,7 +408,7 @@ mod tests {
         assert_eq!(
             bullet.step,
             Vec2 {
-                x: Fx::from_raw(873_813),
+                x: Fx::from_raw(436_906),
                 y: Fx::ZERO
             }
         );
@@ -544,20 +544,20 @@ mod tests {
 
     #[test]
     fn example_2_the_attack_interval_carries_its_remainder() {
-        // A Sentinel, 0.8 per second. Each blow removes 85 of the target's
+        // A Sentinel, 0.4 per second. Each blow removes 85 of the target's
         // 600 HP, so the target is given enough for six.
         let mut sentinel = pair(UnitKind::Sentinel, 60);
         sentinel.units[1].hp = whole(10_000);
         assert_eq!(
-            attack_ticks(&mut sentinel, 200),
-            vec![0, 38, 75, 113, 150, 188]
+            attack_ticks(&mut sentinel, 400),
+            vec![0, 76, 151, 226, 301, 376]
         );
 
-        // A Dragoon, 0.55 per second.
+        // A Dragoon, 0.275 per second.
         let mut dragoon = pair(UnitKind::Dragoon, 100);
         assert_eq!(
-            attack_ticks(&mut dragoon, 280),
-            vec![0, 55, 110, 164, 219, 273]
+            attack_ticks(&mut dragoon, 560),
+            vec![0, 110, 219, 328, 437, 546]
         );
         assert_eq!(dragoon.projectiles.len(), 6);
     }
@@ -568,21 +568,21 @@ mod tests {
         let mut berserker = pair(UnitKind::Berserker, 40);
         berserker.units[0].hp = whole(500);
         run(&mut berserker);
-        assert_eq!(of(&berserker, 1).cooldown, Fx::from_raw(748_982));
+        assert_eq!(of(&berserker, 1).cooldown, Fx::from_raw(1_497_965));
 
         // Example 4: a Ranger with Entrench that has held for 95 ticks.
         let mut ranger = pair(UnitKind::Ranger, 250);
         give_techs(&mut ranger, 0, UnitKind::Ranger, &[Tech::Entrench]);
         ranger.units[0].still_ticks = 95;
         run(&mut ranger);
-        assert_eq!(of(&ranger, 1).cooldown, Fx::from_raw(1_927_550));
+        assert_eq!(of(&ranger, 1).cooldown, Fx::from_raw(3_855_100));
 
         // Example 5: a Chaff with 3 Expendable stacks.
         let mut chaff = pair(UnitKind::Chaff, 20);
         chaff.units[0].expendable_stacks = 3;
         chaff.units[0].expendable_ticks = 40;
         run(&mut chaff);
-        assert_eq!(of(&chaff, 1).cooldown, Fx::from_raw(903_949));
+        assert_eq!(of(&chaff, 1).cooldown, Fx::from_raw(1_807_899));
     }
 
     #[test]
@@ -592,7 +592,7 @@ mod tests {
 
         run(&mut state);
 
-        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(24 * 65_536 - 40_000));
+        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(48 * 65_536 - 40_000));
     }
 
     // ---- The list is fixed first ----
@@ -630,8 +630,8 @@ mod tests {
             ]
         );
         // The dead attacker's cooldown is spent too. At 0 HP its rage is
-        // x 2.5: 30 ticks / (1.5 x 2.5) = 8.
-        assert_eq!(of(&state, FOE).cooldown, whole(8));
+        // x 2.5: 30 ticks / (0.75 x 2.5) = 16.
+        assert_eq!(of(&state, FOE).cooldown, whole(16));
     }
 
     #[test]
@@ -653,7 +653,7 @@ mod tests {
         assert_eq!(state.projectiles.len(), 1);
         assert_eq!(state.projectiles[0].attacker, UnitId(FOE));
         assert_eq!(state.projectiles[0].pos, point(540, 500));
-        assert_eq!(of(&state, FOE).cooldown, whole(24));
+        assert_eq!(of(&state, FOE).cooldown, whole(48));
     }
 
     #[test]
@@ -674,7 +674,7 @@ mod tests {
         assert_eq!(of(&state, 1).kills, 1);
         assert_eq!(of(&state, 1).damage_dealt, raw_of(10));
         // The second Chaff's cooldown is spent, and nothing else happens.
-        assert_eq!(of(&state, 2).cooldown, whole(20));
+        assert_eq!(of(&state, 2).cooldown, whole(40));
         assert_eq!(of(&state, 2).damage_dealt, 0);
         assert_eq!(of(&state, 2).kills, 0);
         assert_eq!(frame.deaths.len(), 1);
@@ -1122,7 +1122,7 @@ mod tests {
 
         assert!(of(&state, 2).charge_used);
         assert_eq!(of(&state, 2).damage_dealt, 0);
-        assert_eq!(of(&state, 2).cooldown, whole(30));
+        assert_eq!(of(&state, 2).cooldown, whole(60));
     }
 
     // ---- Lifesteal ----
@@ -1270,18 +1270,18 @@ mod tests {
         // The rocket is gone and no shot was fired.
         assert!(state.projectiles.is_empty());
         assert_eq!(frame.intercepted, vec![UnitId(1)]);
-        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(1_638_404));
+        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(3_276_766));
 
-        // It next attacks in tick T + 26.
+        // It next attacks in tick T + 50.
         let mut next_attack = None;
-        for tick in 1..=30 {
+        for tick in 1..=60 {
             steps_4_to_6(&mut state);
             if !state.projectiles.is_empty() {
                 next_attack = Some(tick);
                 break;
             }
         }
-        assert_eq!(next_attack, Some(26));
+        assert_eq!(next_attack, Some(50));
     }
 
     #[test]
@@ -1295,7 +1295,7 @@ mod tests {
         assert_eq!(state.projectiles[0].id, ProjectileId(2));
         assert_eq!(state.projectiles[0].attacker, UnitId(1));
         assert_eq!(state.projectiles[0].kind, ProjectileKind::Bullet);
-        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(1_638_404));
+        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(3_276_766));
         assert_eq!(
             frame.events,
             vec![
@@ -1323,7 +1323,7 @@ mod tests {
         let quiet = |state: &mut BattleState| {
             steps_4_to_6(state);
             assert!(state.projectiles.is_empty());
-            assert_eq!(of(state, 1).cooldown, Fx::from_raw(1_638_404));
+            assert_eq!(of(state, 1).cooldown, Fx::from_raw(3_276_766));
         };
 
         let mut out_of_range = interceptor_scene(true);
@@ -1358,14 +1358,14 @@ mod tests {
     }
 
     #[test]
-    fn example_18_it_next_intercepts_in_tick_t_plus_26() {
+    fn example_18_it_next_intercepts_in_tick_t_plus_50() {
         // No target, so only interceptions spend the cooldown. A fresh
         // rocket is in reach every tick.
         let mut state = interceptor_scene(false);
         state.units[0].target = UnitId::NONE;
 
         let mut intercepted_in = Vec::new();
-        for tick in 0..30 {
+        for tick in 0..60 {
             if state.projectiles.is_empty() {
                 state
                     .projectiles
@@ -1377,7 +1377,7 @@ mod tests {
             }
         }
 
-        assert_eq!(intercepted_in, vec![0, 26]);
+        assert_eq!(intercepted_in, vec![0, 50]);
     }
 
     #[test]
@@ -1399,7 +1399,7 @@ mod tests {
         assert_eq!(state.projectiles[1].id, ProjectileId(2));
         assert_eq!(state.projectiles[1].attacker, UnitId(1));
         assert_eq!(state.projectiles[1].kind, ProjectileKind::Bullet);
-        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(1_638_404));
+        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(3_276_766));
         assert_eq!(of(&state, 1).intercepts, 1);
     }
 
@@ -1415,7 +1415,7 @@ mod tests {
         assert_eq!(frame.intercepted, vec![UnitId(1)]);
         assert_eq!(state.projectiles.len(), 1);
         assert!(state.projectiles[0].missed);
-        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(1_638_404));
+        assert_eq!(of(&state, 1).cooldown, Fx::from_raw(3_276_766));
         assert!(
             !frame
                 .events

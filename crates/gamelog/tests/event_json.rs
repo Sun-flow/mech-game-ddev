@@ -331,7 +331,7 @@ fn match_started_lists_seats_with_player_team_and_kind() {
             "bans_per_player": 2,
             "gold_per_round": 200,
             "packs_per_round": 3,
-            "longest_battle_s": 90,
+            "longest_battle_s": 180,
             "seats": [
                 {"player": 0, "team": 0, "kind": "person"},
                 {"player": 1, "team": 1, "kind": "ai"},

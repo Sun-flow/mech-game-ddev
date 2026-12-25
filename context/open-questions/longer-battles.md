@@ -1,0 +1,7 @@
+# Longer battles: what the change of pace left open
+
+| # | Question | Proposed default |
+| --- | --- | --- |
+| Q478 | Should the benchmark runs of `mech-bench` become 1,800 ticks, as battles now last twice as long? At 900 a run of `summoners-200` ends while its unit list still grows. At 1,800 it runs to the battle's end in tick 1,811 and sits at its limits where it was measured: slowest tick 13.7 to 15.1 ms of 16, digest 1.7 to 2.0 ms of 2, average 6.4 to 6.7 ms of 8; every other line stays well inside. | The runs stay 900 ticks, as `SPECS.md` 9.3 has them, for version 0.7.0. |
+| Q479 | Six checks of the counter suite are newly missed at the new pace: `scout-loses-to-chaff` (the Scouts win 75%), `chaff-v-skirmisher` (54%), `sniper-v-sentinel` (41%), `striker-v-summoner` (50%), `echo-v-summoner` (8%) and `summoner-v-sniper` (the Summoners win every battle and lose nothing). `dragoon-v-ranger` is still missed, at 33%. | Kept as known misses until the balance pass that follows, as treemom wrote that the new pace "will allow us better balance". |
+| Q480 | On the Build screen a level's gain in DPS is the DPS shown at the next level less the DPS shown now, so Strikers at level 1 show 131.3 and a gain of "+131.2" (262.5 less 131.3), where the exact gain, 131.25, would be written "+131.3". | As built: the gain is the difference of the two numbers shown, so that what is on screen adds up. |

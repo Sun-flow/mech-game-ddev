@@ -315,7 +315,7 @@ mod tests {
             .iter()
             .map(|&(kind, level)| PlacedPack {
                 level,
-                ..pack_at(kind, point(900, 1_260), false)
+                ..pack_at(kind, point(1_180, 1_750), false)
             })
             .collect();
         give(&mut state, AI, &placed);
@@ -337,28 +337,28 @@ mod tests {
         let of = |round, card, kind| worth_and_gain(round, &army, card, kind);
         // Gold: Elite Drop is worth 600 and costs 300.
         assert_eq!(of(7, Card::EliteDrop, None), (600, 300));
-        // Rounds: Field Academy, 120 a round and a cost of 200. Round 6 is
+        // Rounds: Field Academy, 120 a round and a cost of 300. Round 6 is
         // the last with a round to come; from round 7 on it is worth 0.
-        assert_eq!(of(3, Card::FieldAcademy, None), (480, 280));
-        assert_eq!(of(6, Card::FieldAcademy, None), (120, -80));
-        assert_eq!(of(7, Card::FieldAcademy, None), (0, -200));
-        assert_eq!(of(8, Card::FieldAcademy, None), (0, -200));
-        assert_eq!(of(u32::MAX, Card::FieldAcademy, None), (0, -200));
+        assert_eq!(of(3, Card::FieldAcademy, None), (480, 180));
+        assert_eq!(of(6, Card::FieldAcademy, None), (120, -180));
+        assert_eq!(of(7, Card::FieldAcademy, None), (0, -300));
+        assert_eq!(of(8, Card::FieldAcademy, None), (0, -300));
+        assert_eq!(of(u32::MAX, Card::FieldAcademy, None), (0, -300));
         // Army: 200 x 3 + 100 x 2 + 200 x 1 = 1,000, and 100 x 5 in round
         // 5. Spearhead: 8 in 100 of 1,500 is 120, less 300. Field Repairs:
-        // 1 in 100 is 15, less 200.
+        // 2 in 100 is 30, less 200.
         assert_eq!(of(5, Card::Spearhead, None), (120, -180));
-        assert_eq!(of(5, Card::FieldRepairs, None), (15, -185));
+        assert_eq!(of(5, Card::FieldRepairs, None), (30, -170));
         // Army by kinds: 2 in 100 of 1,500 is 30, times the 2 kinds.
         assert_eq!(of(5, Card::CombinedArms, None), (60, -240));
         // Kind: the Sentinels' 800 and 50 x 5. Plated: 12 in 100 of 1,050
-        // is 126, less 100. The Snipers' 200: Hunter's Mark, 2 in 100 of
-        // 450 is 9, less 100. A kind without a pack has the round's 250:
-        // Extended, 3 in 100 is 7.5, so 7, less 50.
+        // is 126, less 100. The Snipers' 200: Hunter's Mark, 7 in 100 of
+        // 450 is 31.5, so 31, and it is free. A kind without a pack has the
+        // round's 250: Extended, 9 in 100 is 22.5, so 22, less 50.
         let sentinel = Some(UnitKind::Sentinel);
         assert_eq!(of(5, Card::Plated, sentinel), (126, 26));
-        assert_eq!(of(5, Card::HuntersMark, None), (9, -91));
-        assert_eq!(of(5, Card::Extended, Some(UnitKind::Ranger)), (7, -43));
+        assert_eq!(of(5, Card::HuntersMark, None), (31, 31));
+        assert_eq!(of(5, Card::Extended, Some(UnitKind::Ranger)), (22, -28));
         // Price: Veteran for the two packs of Sentinels costs 150 x 2, and
         // is worth four thirds of it; for the Snipers 75, worth 100.
         assert_eq!(of(7, Card::Veteran, sentinel), (400, 100));

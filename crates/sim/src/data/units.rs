@@ -52,10 +52,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(210),
         range: whole(160),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(5, 4),
+        attacks_per_second: Fx::from_decimal(5, 8),
         projectile: Some(ProjectileKind::Bullet),
-        projectile_speed: whole(400),
-        move_speed: whole(140),
+        projectile_speed: whole(200),
+        move_speed: whole(70),
         radius: whole(10),
         armour: whole(0),
         splash_radius: whole(0),
@@ -67,10 +67,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(85),
         range: whole(80),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(4, 5),
+        attacks_per_second: Fx::from_decimal(2, 5),
         projectile: None,
         projectile_speed: whole(0),
-        move_speed: whole(65),
+        move_speed: Fx::from_decimal(65, 2),
         radius: whole(20),
         armour: whole(60),
         splash_radius: whole(12),
@@ -82,10 +82,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(185),
         range: whole(300),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(3, 4),
+        attacks_per_second: Fx::from_decimal(3, 8),
         projectile: Some(ProjectileKind::Laser),
-        projectile_speed: whole(500),
-        move_speed: whole(80),
+        projectile_speed: whole(250),
+        move_speed: whole(40),
         radius: whole(10),
         armour: whole(0),
         splash_radius: whole(0),
@@ -97,10 +97,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(80),
         range: whole(100),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(3, 2),
+        attacks_per_second: Fx::from_decimal(3, 4),
         projectile: Some(ProjectileKind::Bullet),
-        projectile_speed: whole(300),
-        move_speed: whole(190),
+        projectile_speed: whole(150),
+        move_speed: whole(95),
         radius: whole(8),
         armour: whole(0),
         splash_radius: whole(0),
@@ -112,10 +112,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(160),
         range: whole(100),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(1, 1),
+        attacks_per_second: Fx::from_decimal(1, 2),
         projectile: None,
         projectile_speed: whole(0),
-        move_speed: whole(90),
+        move_speed: whole(45),
         radius: whole(15),
         armour: whole(25),
         splash_radius: whole(15),
@@ -127,10 +127,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(450),
         range: whole(400),
         min_range: whole(150),
-        attacks_per_second: Fx::from_decimal(2, 5),
+        attacks_per_second: Fx::from_decimal(1, 5),
         projectile: Some(ProjectileKind::Rocket),
-        projectile_speed: whole(300),
-        move_speed: whole(50),
+        projectile_speed: whole(150),
+        move_speed: whole(25),
         radius: whole(15),
         armour: whole(0),
         splash_radius: whole(45),
@@ -142,10 +142,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(30),
         range: whole(30),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(3, 2),
+        attacks_per_second: Fx::from_decimal(3, 4),
         projectile: None,
         projectile_speed: whole(0),
-        move_speed: whole(150),
+        move_speed: whole(75),
         radius: whole(5),
         armour: whole(0),
         splash_radius: whole(0),
@@ -157,10 +157,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(800),
         range: whole(500),
         min_range: whole(150),
-        attacks_per_second: Fx::from_decimal(3, 10),
+        attacks_per_second: Fx::from_decimal(3, 20),
         projectile: Some(ProjectileKind::InstantShot),
         projectile_speed: whole(0),
-        move_speed: whole(45),
+        move_speed: Fx::from_decimal(45, 2),
         radius: whole(10),
         armour: whole(0),
         splash_radius: whole(0),
@@ -172,10 +172,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(30),
         range: whole(160),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(2, 1),
+        attacks_per_second: Fx::from_decimal(1, 1),
         projectile: Some(ProjectileKind::Bullet),
-        projectile_speed: whole(350),
-        move_speed: whole(150),
+        projectile_speed: whole(175),
+        move_speed: whole(75),
         radius: whole(5),
         armour: whole(0),
         splash_radius: whole(0),
@@ -187,10 +187,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(180),
         range: whole(120),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(11, 20),
+        attacks_per_second: Fx::from_decimal(11, 40),
         projectile: Some(ProjectileKind::Bullet),
-        projectile_speed: whole(350),
-        move_speed: whole(85),
+        projectile_speed: whole(175),
+        move_speed: Fx::from_decimal(85, 2),
         radius: whole(15),
         armour: whole(35),
         splash_radius: whole(0),
@@ -202,10 +202,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(135),
         range: whole(60),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(3, 2),
+        attacks_per_second: Fx::from_decimal(3, 4),
         projectile: None,
         projectile_speed: whole(0),
-        move_speed: whole(130),
+        move_speed: whole(65),
         radius: whole(15),
         armour: whole(15),
         splash_radius: whole(0),
@@ -217,10 +217,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(60),
         range: whole(100),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(1, 2),
+        attacks_per_second: Fx::from_decimal(1, 4),
         projectile: None,
         projectile_speed: whole(0),
-        move_speed: whole(55),
+        move_speed: Fx::from_decimal(55, 2),
         radius: whole(15),
         armour: whole(40),
         splash_radius: whole(0),
@@ -232,10 +232,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(120),
         range: whole(250),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(6, 5),
+        attacks_per_second: Fx::from_decimal(3, 5),
         projectile: Some(ProjectileKind::Bullet),
-        projectile_speed: whole(450),
-        move_speed: whole(100),
+        projectile_speed: whole(225),
+        move_speed: whole(50),
         radius: whole(10),
         armour: whole(0),
         splash_radius: whole(0),
@@ -247,10 +247,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(280),
         range: whole(200),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(1, 1),
+        attacks_per_second: Fx::from_decimal(1, 2),
         projectile: Some(ProjectileKind::Pulse),
-        projectile_speed: whole(250),
-        move_speed: whole(75),
+        projectile_speed: whole(125),
+        move_speed: Fx::from_decimal(75, 2),
         radius: whole(12),
         armour: whole(0),
         splash_radius: whole(25),
@@ -262,10 +262,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(0),
         range: whole(220),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(1, 4),
+        attacks_per_second: Fx::from_decimal(1, 8),
         projectile: Some(ProjectileKind::Canister),
-        projectile_speed: whole(250),
-        move_speed: whole(70),
+        projectile_speed: whole(125),
+        move_speed: whole(35),
         radius: whole(12),
         armour: whole(0),
         splash_radius: whole(40),
@@ -280,7 +280,7 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         attacks_per_second: whole(0),
         projectile: Some(ProjectileKind::Summon),
         projectile_speed: whole(0),
-        move_speed: whole(60),
+        move_speed: whole(30),
         radius: whole(15),
         armour: whole(0),
         splash_radius: whole(0),
@@ -292,10 +292,10 @@ static UNIT_STATS: [UnitStats; UnitKind::TOTAL] = [
         damage: whole(120),
         range: whole(30),
         min_range: whole(0),
-        attacks_per_second: Fx::from_decimal(1, 1),
+        attacks_per_second: Fx::from_decimal(1, 2),
         projectile: None,
         projectile_speed: whole(0),
-        move_speed: whole(130),
+        move_speed: whole(65),
         radius: whole(6),
         armour: whole(0),
         splash_radius: whole(0),
@@ -309,8 +309,9 @@ mod tests {
     use super::*;
     use crate::data::pack;
 
-    /// One row of section 12.1, typed again: whole numbers, and the rate as
-    /// the decimal of the table.
+    /// One row of section 12.1, typed again: whole numbers, and the rate and
+    /// the move speed as the decimals of the table, a numerator over a
+    /// denominator: 0.625 is (5, 8) and 32.5 is (65, 2).
     struct Expected {
         kind: UnitKind,
         hp: i32,
@@ -320,7 +321,7 @@ mod tests {
         rate: (i64, i64),
         projectile: Option<ProjectileKind>,
         projectile_speed: i32,
-        move_speed: i32,
+        move_speed: (i64, i64),
         radius: i32,
         armour: i32,
         splash_radius: i32,
@@ -335,23 +336,23 @@ mod tests {
             kind, hp, damage, range, min_range, rate, projectile, projectile_speed, move_speed, radius, armour, splash_radius, barrier_radius, barrier_hp,
         };
         [
-            row(UnitKind::Striker, 600, 210, 160, 0, (5, 4), Some(Bullet), 400, 140, 10, 0, 0, 0, 0),
-            row(UnitKind::Sentinel, 2200, 85, 80, 0, (4, 5), None, 0, 65, 20, 60, 12, 0, 0),
-            row(UnitKind::Ranger, 850, 185, 300, 0, (3, 4), Some(Laser), 500, 80, 10, 0, 0, 0, 0),
-            row(UnitKind::Scout, 340, 80, 100, 0, (3, 2), Some(Bullet), 300, 190, 8, 0, 0, 0, 0),
-            row(UnitKind::Bruiser, 1500, 160, 100, 0, (1, 1), None, 0, 90, 15, 25, 15, 0, 0),
-            row(UnitKind::Artillery, 850, 450, 400, 150, (2, 5), Some(Rocket), 300, 50, 15, 0, 45, 0, 0),
-            row(UnitKind::Chaff, 110, 30, 30, 0, (3, 2), None, 0, 150, 5, 0, 0, 0, 0),
-            row(UnitKind::Sniper, 650, 800, 500, 150, (3, 10), Some(InstantShot), 0, 45, 10, 0, 0, 0, 0),
-            row(UnitKind::Skirmisher, 90, 30, 160, 0, (2, 1), Some(Bullet), 350, 150, 5, 0, 0, 0, 0),
-            row(UnitKind::Dragoon, 900, 180, 120, 0, (11, 20), Some(Bullet), 350, 85, 15, 35, 0, 0, 0),
-            row(UnitKind::Berserker, 1000, 135, 60, 0, (3, 2), None, 0, 130, 15, 15, 0, 0, 0),
-            row(UnitKind::Shield, 1300, 60, 100, 0, (1, 2), None, 0, 55, 15, 40, 0, 80, 3500),
-            row(UnitKind::Interceptor, 600, 120, 250, 0, (6, 5), Some(Bullet), 450, 100, 10, 0, 0, 0, 0),
-            row(UnitKind::Echo, 1800, 280, 200, 0, (1, 1), Some(Pulse), 250, 75, 12, 0, 25, 0, 0),
-            row(UnitKind::Seeder, 900, 0, 220, 0, (1, 4), Some(Canister), 250, 70, 12, 0, 40, 0, 0),
-            row(UnitKind::Summoner, 1200, 0, 200, 0, (0, 1), Some(Summon), 0, 60, 15, 0, 0, 0, 0),
-            row(UnitKind::Thrall, 400, 120, 30, 0, (1, 1), None, 0, 130, 6, 0, 0, 0, 0),
+            row(UnitKind::Striker, 600, 210, 160, 0, (5, 8), Some(Bullet), 200, (70, 1), 10, 0, 0, 0, 0),
+            row(UnitKind::Sentinel, 2200, 85, 80, 0, (2, 5), None, 0, (65, 2), 20, 60, 12, 0, 0),
+            row(UnitKind::Ranger, 850, 185, 300, 0, (3, 8), Some(Laser), 250, (40, 1), 10, 0, 0, 0, 0),
+            row(UnitKind::Scout, 340, 80, 100, 0, (3, 4), Some(Bullet), 150, (95, 1), 8, 0, 0, 0, 0),
+            row(UnitKind::Bruiser, 1500, 160, 100, 0, (1, 2), None, 0, (45, 1), 15, 25, 15, 0, 0),
+            row(UnitKind::Artillery, 850, 450, 400, 150, (1, 5), Some(Rocket), 150, (25, 1), 15, 0, 45, 0, 0),
+            row(UnitKind::Chaff, 110, 30, 30, 0, (3, 4), None, 0, (75, 1), 5, 0, 0, 0, 0),
+            row(UnitKind::Sniper, 650, 800, 500, 150, (3, 20), Some(InstantShot), 0, (45, 2), 10, 0, 0, 0, 0),
+            row(UnitKind::Skirmisher, 90, 30, 160, 0, (1, 1), Some(Bullet), 175, (75, 1), 5, 0, 0, 0, 0),
+            row(UnitKind::Dragoon, 900, 180, 120, 0, (11, 40), Some(Bullet), 175, (85, 2), 15, 35, 0, 0, 0),
+            row(UnitKind::Berserker, 1000, 135, 60, 0, (3, 4), None, 0, (65, 1), 15, 15, 0, 0, 0),
+            row(UnitKind::Shield, 1300, 60, 100, 0, (1, 4), None, 0, (55, 2), 15, 40, 0, 80, 3500),
+            row(UnitKind::Interceptor, 600, 120, 250, 0, (3, 5), Some(Bullet), 225, (50, 1), 10, 0, 0, 0, 0),
+            row(UnitKind::Echo, 1800, 280, 200, 0, (1, 2), Some(Pulse), 125, (75, 2), 12, 0, 25, 0, 0),
+            row(UnitKind::Seeder, 900, 0, 220, 0, (1, 8), Some(Canister), 125, (35, 1), 12, 0, 40, 0, 0),
+            row(UnitKind::Summoner, 1200, 0, 200, 0, (0, 1), Some(Summon), 0, (30, 1), 15, 0, 0, 0, 0),
+            row(UnitKind::Thrall, 400, 120, 30, 0, (1, 2), None, 0, (65, 1), 6, 0, 0, 0, 0),
         ]
     }
 
@@ -378,7 +379,7 @@ mod tests {
             );
             assert_eq!(
                 stats.move_speed,
-                whole(expected.move_speed),
+                Fx::from_decimal(expected.move_speed.0, expected.move_speed.1),
                 "{kind:?} move"
             );
             assert_eq!(stats.radius, whole(expected.radius), "{kind:?} radius");
@@ -439,7 +440,7 @@ mod tests {
         interval_raw: i32,
         move_per_tick_raw: i32,
         projectile_per_tick_raw: Option<i32>,
-        damage_per_second_hundredths: i64,
+        damage_per_second_thousandths: i64,
         rate_is_exact: bool,
         unit_value: u32,
         pack_hp: i32,
@@ -447,29 +448,29 @@ mod tests {
 
     #[rustfmt::skip]
     fn section_12_13() -> [Derived; 16] {
-        let row = |kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_hundredths, rate_is_exact, unit_value, pack_hp| Derived {
-            kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_hundredths, rate_is_exact, unit_value, pack_hp,
+        let row = |kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_thousandths, rate_is_exact, unit_value, pack_hp| Derived {
+            kind, rate_raw, interval_raw, move_per_tick_raw, projectile_per_tick_raw, damage_per_second_thousandths, rate_is_exact, unit_value, pack_hp,
         };
         [
-            row(UnitKind::Striker, 81_920, 1_572_864, 305_834, Some(873_813), 26250, true, 66, 1800),
-            row(UnitKind::Sentinel, 52_429, 2_457_590, 141_994, None, 6800, false, 100, 4400),
-            row(UnitKind::Ranger, 49_152, 2_621_440, 174_762, Some(1_092_266), 13875, true, 66, 2550),
-            row(UnitKind::Scout, 98_304, 1_310_720, 415_061, Some(655_360), 12000, true, 16, 2040),
-            row(UnitKind::Bruiser, 65_536, 1_966_080, 196_608, None, 16000, true, 100, 3000),
-            row(UnitKind::Artillery, 26_214, 4_915_275, 109_226, Some(655_360), 18000, false, 150, 1700),
-            row(UnitKind::Chaff, 98_304, 1_310_720, 327_680, None, 4500, true, 5, 1980),
-            row(UnitKind::Sniper, 19_661, 6_553_533, 98_304, None, 24000, false, 100, 650),
-            row(UnitKind::Skirmisher, 131_072, 983_040, 327_680, Some(764_586), 6000, true, 8, 1080),
-            row(UnitKind::Dragoon, 36_045, 3_574_671, 185_685, Some(764_586), 9900, false, 50, 3600),
-            row(UnitKind::Berserker, 98_304, 1_310_720, 283_989, None, 20250, true, 66, 3000),
-            row(UnitKind::Shield, 32_768, 3_932_160, 120_149, None, 3000, true, 150, 2600),
-            row(UnitKind::Interceptor, 78_643, 1_638_404, 218_453, Some(983_040), 14400, false, 66, 1800),
-            row(UnitKind::Echo, 65_536, 1_966_080, 163_840, Some(546_133), 28000, true, 200, 1800),
-            row(UnitKind::Seeder, 16_384, 7_864_320, 152_917, Some(546_133), 0, true, 100, 1800),
+            row(UnitKind::Striker, 40_960, 3_145_728, 152_917, Some(436_906), 131250, true, 66, 1800),
+            row(UnitKind::Sentinel, 26_214, 4_915_275, 70_997, None, 34000, false, 100, 4400),
+            row(UnitKind::Ranger, 24_576, 5_242_880, 87_381, Some(546_133), 69375, true, 66, 2550),
+            row(UnitKind::Scout, 49_152, 2_621_440, 207_530, Some(327_680), 60000, true, 16, 2040),
+            row(UnitKind::Bruiser, 32_768, 3_932_160, 98_304, None, 80000, true, 100, 3000),
+            row(UnitKind::Artillery, 13_107, 9_830_550, 54_613, Some(327_680), 90000, false, 150, 1700),
+            row(UnitKind::Chaff, 49_152, 2_621_440, 163_840, None, 22500, true, 5, 1980),
+            row(UnitKind::Sniper, 9830, 13_107_733, 49_152, None, 120000, false, 100, 650),
+            row(UnitKind::Skirmisher, 65_536, 1_966_080, 163_840, Some(382_293), 30000, true, 8, 1080),
+            row(UnitKind::Dragoon, 18_022, 7_149_540, 92_842, Some(382_293), 49500, false, 50, 3600),
+            row(UnitKind::Berserker, 49_152, 2_621_440, 141_994, None, 101250, true, 66, 3000),
+            row(UnitKind::Shield, 16_384, 7_864_320, 60_074, None, 15000, true, 150, 2600),
+            row(UnitKind::Interceptor, 39_322, 3_276_766, 109_226, Some(491_520), 72000, false, 66, 1800),
+            row(UnitKind::Echo, 32_768, 3_932_160, 81_920, Some(273_066), 140000, true, 200, 1800),
+            row(UnitKind::Seeder, 8192, 15_728_640, 76_458, Some(273_066), 0, true, 100, 1800),
             // The Summoner has no interval (R21.12): the 0 stands for the
             // table's "-". The Thrall, which has no pack, is in
             // `summon/data_tests.rs`.
-            row(UnitKind::Summoner, 0, 0, 131_072, None, 0, true, 300, 1200),
+            row(UnitKind::Summoner, 0, 0, 65_536, None, 0, true, 300, 1200),
         ]
     }
 
@@ -522,7 +523,7 @@ mod tests {
             // (half a raw unit of rate error, times the damage, doubled for
             // slack) of the table's value.
             let damage_per_second = stats.damage * stats.attacks_per_second;
-            let literal = Fx::from_decimal(expected.damage_per_second_hundredths, 100);
+            let literal = Fx::from_decimal(expected.damage_per_second_thousandths, 1000);
             let allowed_difference = if expected.rate_is_exact {
                 0
             } else {
@@ -562,13 +563,15 @@ mod tests {
         let stats = unit_stats(UnitKind::Echo);
         assert_eq!(stats.hp, whole(1_800));
         assert_eq!(stats.damage, whole(280));
-        assert_eq!(stats.attacks_per_second, Fx::from_decimal(10, 10));
+        // 1.0 by A193, halved with every rate by A253.
+        assert_eq!(stats.attacks_per_second, Fx::from_decimal(5, 10));
         assert_eq!(stats.splash_radius, whole(25));
         // Its range of section 12.1, 200 since A214.
         assert_eq!(stats.range, whole(200));
-        // Unchanged: its speeds, radius and armour.
-        assert_eq!(stats.projectile_speed, whole(250));
-        assert_eq!(stats.move_speed, whole(75));
+        // Unchanged by A193: its radius and armour, and its speeds, which
+        // A253 halved with every kind's.
+        assert_eq!(stats.projectile_speed, whole(125));
+        assert_eq!(stats.move_speed, Fx::from_decimal(75, 2));
         assert_eq!(stats.radius, whole(12));
         assert_eq!(stats.armour, whole(0));
 

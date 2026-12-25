@@ -73,7 +73,7 @@ fn section_10_15_the_details_of_artillery() {
         ("Damage", "450"),
         ("Range", "400"),
         ("Minimum range", "150"),
-        ("Attacks/s", "0.4"),
+        ("Attacks/s", "0.2"),
         ("Splash radius", "45"),
     ] {
         assert!(has_stat_line(&harness, name), "{name}");
@@ -113,14 +113,14 @@ fn section_10_15_the_summoners_page_shows_its_thralls() {
         .collect();
     assert_eq!(dashes.len(), 3);
     assert!(dashes.iter().all(|top| *top < line.top()));
-    for value in ["1,200", "200", "60"] {
+    for value in ["1,200", "200", "30"] {
         let above = harness
             .query_all_by_label(value)
             .any(|node| node.rect().bottom() <= line.top());
         assert!(above, "the Summoner's {value}");
     }
     let chart = harness.get_by_label_contains("against every kind").rect();
-    for value in ["400", "120", "1.0", "120.0", "30", "130"] {
+    for value in ["400", "120", "0.5", "60.0", "30", "65"] {
         let below = harness
             .query_all_by_label(value)
             .any(|node| node.rect().top() >= line.bottom() && node.rect().bottom() < chart.top());
@@ -134,7 +134,7 @@ fn section_10_15_the_summoners_page_shows_its_thralls() {
 
 /// Section 10.15 (A171, A172): the guide lists DPS, damage x attacks per
 /// second, and a projectile speed for every kind that is not melee: the
-/// Artillery's rockets 300, the Sniper's "instant"; Chaff, melee, has none.
+/// Artillery's rockets 150, the Sniper's "instant"; Chaff, melee, has none.
 #[test]
 fn a172_the_guide_lists_dps_and_projectile_speed() {
     let view = menu_view();
@@ -146,7 +146,7 @@ fn a172_the_guide_lists_dps_and_projectile_speed() {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     }
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Sniper);
-    for words in ["DPS", "240.0", "Projectile speed", "instant"] {
+    for words in ["DPS", "120.0", "Projectile speed", "instant"] {
         assert!(shows(&harness, words), "{words}");
     }
     for name in ["DPS", "Projectile speed"] {
@@ -156,15 +156,15 @@ fn a172_the_guide_lists_dps_and_projectile_speed() {
         press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     }
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Artillery);
-    // 450 x 0.4.
-    for words in ["DPS", "180.0", "Projectile speed", "300"] {
+    // 450 x 0.2.
+    for words in ["DPS", "90.0", "Projectile speed", "150"] {
         assert!(shows(&harness, words), "{words}");
     }
     for name in ["DPS", "Projectile speed"] {
         assert!(has_stat_line(&harness, name), "{name}");
     }
     // The guide shows no level's gains.
-    for gain in ["+850", "+450", "+180.0"] {
+    for gain in ["+850", "+450", "+90.0"] {
         assert!(!shows(&harness, gain), "{gain}");
     }
 }
@@ -197,8 +197,8 @@ fn section_10_15_the_details_of_the_echo() {
         ("HP", "1,800"),
         ("Damage", "280"),
         ("Range", "200"),
-        ("Attacks/s", "1.0"),
-        ("Move speed", "75"),
+        ("Attacks/s", "0.5"),
+        ("Move speed", "37.5"),
         ("Splash radius", "25"),
     ] {
         assert!(has_stat_line(&harness, name), "{name}");
@@ -271,11 +271,11 @@ fn section_10_15_the_details_of_the_seeder() {
         // "A kind whose damage is 0 shows a dash."
         ("Damage", "-"),
         ("Range", "220"),
-        ("Attacks/s", "0.25"),
-        // Its DPS is a dash as well, and its canister flies at 250.
+        ("Attacks/s", "0.125"),
+        // Its DPS is a dash as well, and its canister flies at 125.
         ("DPS", "-"),
-        ("Projectile speed", "250"),
-        ("Move speed", "70"),
+        ("Projectile speed", "125"),
+        ("Move speed", "35"),
         ("Armour", "0"),
         ("Splash radius", "40"),
     ] {
@@ -422,8 +422,8 @@ fn r18_9_a_stat_line_of_the_guide_shows_its_card() {
     // (the line's name, the line's value, the table's row)
     for (name, value, row) in [
         ("HP", "110", 0),
-        ("Attacks/s", "1.5", 2),
-        ("DPS", "45.0", 3),
+        ("Attacks/s", "0.75", 2),
+        ("DPS", "22.5", 3),
     ] {
         let (heading, means) = meanings[row];
         assert!(has_text(&harness, means), "{name}: no card yet");
@@ -489,7 +489,7 @@ fn section_10_15_the_texts_are_the_specs() {
 }
 
 /// Section 10.15 with 10.1, "Numbers" (Q294): attacks per second has at
-/// least one decimal in the guide too: the Skirmisher's 2 reads "2.0".
+/// least one decimal in the guide too: the Skirmisher's 1 reads "1.0".
 #[test]
 fn q294_the_guide_writes_attacks_per_second_with_a_decimal() {
     let view = menu_view();
@@ -497,6 +497,6 @@ fn q294_the_guide_writes_attacks_per_second_with_a_decimal() {
     press(&mut harness, Modifiers::NONE, Key::ArrowDown);
     assert_eq!(harness.state().state.state.chosen(), UnitKind::Skirmisher);
     assert!(shows(&harness, "Attacks/s"));
-    assert!(shows(&harness, "2.0"));
-    assert!(!shows(&harness, "2"));
+    assert!(shows(&harness, "1.0"));
+    assert!(!shows(&harness, "1"));
 }

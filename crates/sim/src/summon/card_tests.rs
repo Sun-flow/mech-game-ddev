@@ -71,7 +71,7 @@ fn summon(state: &mut BattleState) -> Unit {
 }
 
 /// R21.13: each card held for the Summoner makes on the Thrall's row, 400 HP,
-/// 120 damage, range 30, 1 attack a second, speed 130 and armour 0, the
+/// 120 damage, range 30, 0.5 attacks a second, speed 65 and armour 0, the
 /// change it makes on a row, and no other.
 #[test]
 fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
@@ -80,36 +80,42 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
         (
             Card::Reinforced,
             UnitStats {
-                hp: whole(440),
+                // 400 x 23/20.
+                hp: whole(460),
                 ..row
             },
         ),
+        // 65 x 3/2. Swift is offered for melee kinds only (A255), so no
+        // plan can take it for the Summoner; held with it, it would change
+        // the row as every kind card does.
         (
             Card::Swift,
             UnitStats {
-                move_speed: Fx::from_decimal(1_495, 10),
+                move_speed: Fx::from_decimal(975, 10),
                 ..row
             },
         ),
+        // 120 x 6/5.
         (
             Card::Sharpened,
             UnitStats {
-                damage: whole(132),
+                damage: whole(144),
                 ..row
             },
         ),
+        // 30 + 60.
         (
             Card::Extended,
             UnitStats {
-                range: whole(60),
+                range: whole(90),
                 ..row
             },
         ),
-        // 65,536 raw x 23/20 = 75,366.4, cut.
+        // 32,768 raw x 13/10 = 42,598.4, cut.
         (
             Card::Rapid,
             UnitStats {
-                attacks_per_second: Fx::from_raw(75_366),
+                attacks_per_second: Fx::from_raw(42_598),
                 ..row
             },
         ),
@@ -130,9 +136,10 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
         ),
         (
             Card::MassProduced,
+            // 400 x 3/4 and 120 x 3/4.
             UnitStats {
-                hp: whole(280),
-                damage: whole(84),
+                hp: whole(300),
+                damage: whole(90),
                 ..row
             },
         ),
@@ -151,9 +158,10 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
 fn r21_13_the_army_wide_cards_change_the_thralls_row() {
     let row = *unit_stats(Thrall);
     let with = |card: Card| player_stats(&holder(&[held(card, None)], &[]), Thrall, 1);
-    assert_eq!(with(Card::HardenedArmy).hp, whole(440));
-    assert_eq!(with(Card::ForcedMarch).move_speed, whole(143));
-    assert_eq!(with(Card::Munitions).damage, whole(132));
+    // 400 x 6/5, 65 x 5/4 = 81.25 and 120 x 6/5.
+    assert_eq!(with(Card::HardenedArmy).hp, whole(480));
+    assert_eq!(with(Card::ForcedMarch).move_speed, whole(325).ratio(1, 4));
+    assert_eq!(with(Card::Munitions).damage, whole(144));
     // One kind placed, the Summoner: x 103/100.
     assert_eq!(with(Card::CombinedArms).hp, whole(412));
     // 400 x 5/4 and 120 x 5/4.
@@ -178,18 +186,22 @@ fn r21_13_the_cards_come_after_the_level_and_the_techs() {
         held(Card::Reinforced, Some(Summoner)),
         held(Card::Extended, Some(Summoner)),
     ];
-    // The rule's own example: 400, 440, 484.
+    // The rule's own example: 400 x 6/5 = 480, then x 23/20 = 552; and the
+    // range 30 + 60.
     let thrall = player_stats(&holder(&cards, &[]), Thrall, 1);
-    assert_eq!((thrall.hp, thrall.range), (whole(484), whole(60)));
+    assert_eq!((thrall.hp, thrall.range), (whole(552), whole(90)));
     let techs = [Tech::RangedSpawns, Tech::HardenedFrame];
     let thrall = player_stats(&holder(&cards, &techs), Thrall, 2);
-    // 800 x 6/5 = 960, 1,056, 1,161.6: raw 69,206,016 x 11/10, cut.
-    assert_eq!(thrall.hp, Fx::from_raw(76_126_617));
-    assert_eq!(thrall.range, whole(170));
-    // The Summoner's own row has the same cards: 200 + 30, and
-    // 1,200 x 6/5 x 121/100.
+    // 800 x 6/5 = 960, x 6/5 = 1,152, x 23/20 = 1,324.8: raw 75,497,472 x
+    // 23/20 = 86,822,092.8, cut. The range is 140 + 60.
+    assert_eq!(thrall.hp, Fx::from_raw(86_822_092));
+    assert_eq!(thrall.range, whole(200));
+    // The Summoner's own row has the same cards: 200 + 60, and 1,200 x 6/5
+    // = 1,440, x 6/5 = 1,728, x 23/20 = 1,987.2: raw 113,246,208 x 23/20 =
+    // 130,233,139.2, cut.
     let summoner = player_stats(&holder(&cards, &techs), Summoner, 1);
-    assert_eq!(summoner.range, whole(230));
+    assert_eq!(summoner.range, whole(260));
+    assert_eq!(summoner.hp, Fx::from_raw(130_233_139));
     assert_eq!(summoner.damage, Fx::ZERO);
 }
 
@@ -215,19 +227,19 @@ fn r21_13_a_summoned_thrall_has_the_cards_of_its_owner() {
         unit_stats(Thrall).hp
     );
     let thrall = summon(&mut battle);
-    // 400 x 2 x 11/10.
-    assert_eq!((thrall.level, thrall.hp), (2, whole(880)));
+    // 400 x 2 x 23/20.
+    assert_eq!((thrall.level, thrall.hp), (2, whole(920)));
     assert_eq!(battle.armour_of(&thrall), whole(20));
 
     // Armour lost to Corrosive Darts comes off the linked armour: beside
     // the three others of its group 20 x 23/20 = 23, less 6; and its
-    // maximum HP is 440 x 23/20.
+    // maximum HP is the card's 460 x 23/20 = 529.
     let mut linked = create_battle(&duel(&cards, &[Tech::SoulLink], 1), 1);
     let first = summon(&mut linked).id;
     assert_eq!(linked.spawns[0], 4);
     linked.unit_mut(first).expect("the first").armour_lost = whole(6);
     let first = of(&linked, first.0);
-    assert_eq!(linked.stats_of(&first).max_hp, whole(506));
+    assert_eq!(linked.stats_of(&first).max_hp, whole(529));
     assert_eq!(linked.armour_of(&first), whole(17));
 }
 
@@ -237,7 +249,8 @@ fn r21_13_a_summoned_thrall_has_the_cards_of_its_owner() {
 fn p67_4_deployment_shields_gives_a_summoned_thrall_no_shield() {
     let state = duel(&[held(Card::DeploymentShields, None)], &[], 1);
     let mut battle = create_battle(&state, 1);
-    assert_eq!(battle.units[0].shield_hp, whole(120));
+    // 1,200 x 3/20.
+    assert_eq!(battle.units[0].shield_hp, whole(180));
     assert_eq!(summon(&mut battle).shield_hp, Fx::ZERO);
 }
 

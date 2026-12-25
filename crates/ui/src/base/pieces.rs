@@ -548,16 +548,26 @@ pub(crate) fn whole(value: Fx) -> String {
 }
 
 /// Attacks per second as every screen writes it (section 10.1, "Numbers";
-/// Q294): as [`number`] does, with one decimal at least, "1.0", "1.5",
-/// "0.75". The Draft/ban detail line, the info box, the shop's
-/// stat block and the Units guide all write it with this.
+/// Q294, A253): with one decimal at least and three at most, "1.0", "0.4",
+/// "0.625". The Draft/ban detail line, the info box, the shop's stat block
+/// and the Units guide all write it with this.
 pub(crate) fn attack_rate(value: Fx) -> String {
-    let words = number(value);
-    if words.contains('.') {
-        words
+    let raw = i64::from(value.raw());
+    let one = 1_i64 << Fx::FRACTION_BITS;
+    // Thousandths, rounded half away from zero, in whole numbers.
+    let thousandths = (raw * 1_000 + raw.signum() * one / 2) / one;
+    let whole = thousandths / 1_000;
+    let part = (thousandths % 1_000).abs();
+    let sign = if thousandths < 0 && whole == 0 {
+        "-"
     } else {
-        format!("{words}.0")
+        ""
+    };
+    let mut words = format!("{sign}{}.{part:03}", thousands(whole));
+    while words.ends_with('0') && !words.ends_with(".0") {
+        words.pop();
     }
+    words
 }
 
 /// A summed statistic, a raw `Fx` sum, as a whole number cut down: "2,930".

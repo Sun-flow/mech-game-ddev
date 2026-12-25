@@ -381,19 +381,20 @@ fn a195_the_toolbars_sell_button_sells_the_selected_packs() {
 fn r20_17_a_refund_with_no_room_for_a_copy_says_so() {
     let mut harness = started(|driver| {
         let player = &mut driver.match_state.players[0];
-        // Strikers (70 by 20) with gaps of 34 between them: a Sniper (20 by
-        // 20) fits there and a Chaff pack (35 by 72.5) does not, but for the
-        // 68 beside the one moved aside.
-        let grid = (0..47).flat_map(|row| (0..7).map(move |column| (row, column)));
+        // Strikers (70 by 20), ten across with gaps of 30 and 65 down with
+        // gaps of 34, which leaves 30 at the zone's right and 24 at its
+        // bottom: a Sniper (20 by 20) fits in a gap and a Chaff pack (35 by
+        // 72.5) does not, but for the 60 beside the one moved aside.
+        let grid = (0..65).flat_map(|row| (0..10).map(move |column| (row, column)));
         player.packs = (0u32..)
             .zip(grid)
             .map(|(n, (row, column))| {
-                let aside = if (row, column) == (23, 3) { 34 } else { 0 };
-                let centre = point(35 + 104 * column + aside, 10 + 54 * row);
+                let aside = if (row, column) == (23, 3) { 30 } else { 0 };
+                let centre = point(35 + 100 * column + aside, 10 + 54 * row);
                 placed(UnitKind::Striker, 0, 1 + 3 * n, centre, 1)
             })
             .collect();
-        player.next_unit_counter = 1_000;
+        player.next_unit_counter = 2_000;
         player.cards = vec![HeldCard {
             card: Card::BulkOrder,
             kind: None,
@@ -402,11 +403,11 @@ fn r20_17_a_refund_with_no_room_for_a_copy_says_so() {
             used: false,
         }];
         player.bulk_count = 2;
-        driver.place(UnitKind::Sniper, 87, 10, false);
+        driver.place(UnitKind::Sniper, 85, 10, false);
         let copy = driver.draft.plan().drops[0].pack;
         driver.edit(DraftEdit::Move {
             packs: vec![PackId(copy.first_unit_id.0)],
-            delta: point(191, 10) - copy.centre,
+            delta: point(185, 10) - copy.centre,
         });
         driver.edit(DraftEdit::Buy {
             kind: UnitKind::Chaff,
