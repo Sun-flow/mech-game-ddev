@@ -288,6 +288,8 @@ struct Driver {
     /// harness's margin.
     full: egui::Rect,
     frames: u64,
+    /// The match the view is of.
+    match_id: protocol::MatchId,
 }
 
 impl Driver {
@@ -306,6 +308,7 @@ impl Driver {
             escape_left: false,
             full: egui::Rect::NOTHING,
             frames: 0,
+            match_id: protocol::MatchId([7; 16]),
         }
     }
 
@@ -365,6 +368,9 @@ impl Driver {
         let plan = self.draft.plan().clone();
         let mut view = match_view(&self.match_state, &plan, self.stage, self.draft.can_undo());
         set_timer(&mut view, self.timer_left_ms);
+        if let Place::Match(in_match) = &mut view.place {
+            in_match.match_id = self.match_id;
+        }
         if let Place::Match(in_match) = &mut view.place
             && let PhaseView::Build(phase) = &mut in_match.phase
         {
@@ -3878,4 +3884,28 @@ fn a188_a_label_counts_the_levels_bought_this_round() {
         UnitKind::Artillery,
     );
     assert_eq!(other.level, 1);
+}
+
+/// Section 10.5, "The shop": a new match shows the list from its top,
+/// wherever the last match left it; within a match it stays where the
+/// player scrolled it.
+#[test]
+fn section_10_5_the_shop_starts_at_its_top_in_a_new_match() {
+    let chaff_top = |harness: &Harness<'_, Driver>| harness.get_by_label("Chaff").rect().top();
+    let mut harness = started(|_| {});
+    let at_top = chaff_top(&harness);
+    harness.get_by_label("Summoner").scroll_to_me();
+    harness.run_ok();
+    let scrolled = chaff_top(&harness);
+    assert!(
+        scrolled < at_top,
+        "the list scrolled: {scrolled} < {at_top}"
+    );
+    // The same match: where the player left it.
+    harness.run_ok();
+    assert_eq!(chaff_top(&harness), scrolled);
+    // Another match.
+    harness.state_mut().match_id = protocol::MatchId([8; 16]);
+    harness.run_ok();
+    assert_eq!(chaff_top(&harness), at_top);
 }
