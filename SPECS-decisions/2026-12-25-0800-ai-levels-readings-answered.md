@@ -1,0 +1,7 @@
+# treemom's answers on the AI levels' readings, and the three changes they made
+
+| # | Decision | Source | Specified in |
+| --- | --- | --- | --- |
+| A250 | In a free-for-all Medium and Hard read where every player's packs stand, not the facing player's alone. treemom: "the ai should see the ffa board as it is, just like any player would" ([decision note](../context/decisions/2026-12-25-ai-levels-readings.md)). A neighbour's pack stands past an end of the AI's zone, and whether a pack is exposed is measured along its owner's own zone, which is ours. | Q417 | 8.12 (R19.5, R19.8, R19.15), 16.2 |
+| A251 | Easy no longer stops buying packs early: it buys while it has the gold and packs left in the round. treemom: "easy should still spend its deploys" ([decision note](../context/decisions/2026-12-25-ai-levels-readings.md)). | P62.5, Q424 | 8.12 (R19.18, R19.19) |
+| A252 | After its packs, Medium and Hard buy levels and techs one at a time by what each is worth for its price, from a table of worth per tech and kind: Medium picks at random among the best five, Hard among the best three, at most two techs a round, and nothing that returns under half its price. treemom: "medium could evaluate the top 5ev techs and purchase one randomly, while hard evaluates the top 3ev techs" and "the ai should still be making decisions about how to split its money between packs, levels, and techs" ([decision note](../context/decisions/2026-12-25-ai-levels-readings.md)). The measure of worth, the two techs and the half are ours. | P62.7, Q423 | 8.12 (R19.21), 12.19 |

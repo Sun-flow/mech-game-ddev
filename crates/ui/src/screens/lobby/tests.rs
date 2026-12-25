@@ -1589,3 +1589,53 @@ fn section_10_3_escape_in_the_name_field_puts_the_name_back() {
     press(&mut harness, Modifiers::NONE, Key::Escape);
     assert!(has_text(&harness, "Leave the lobby?"));
 }
+
+/// Section 10.3: "the level's control ends before the seat's READY and
+/// Remove": in a hosted lobby with ready AI seats the control meets
+/// neither, at 100% and at 150% of the interface scale, and still changes
+/// the level.
+#[test]
+fn section_10_3_an_ai_seats_level_meets_neither_ready_nor_remove() {
+    let lobby = lobby_on(
+        2,
+        vec![
+            person(0, "Kestrel", 1, true),
+            levelled_ai(1, "Anvil", 2, AiLevel::Medium),
+            levelled_ai(2, "Bastion", 3, AiLevel::Medium),
+            levelled_ai(3, "Cinder", 4, AiLevel::Medium),
+        ],
+        settings(WALLS_OFF, false),
+    );
+    let view = view(PlayMode::Online, 0, lobby, Ok(()), Some(invite()));
+    for scale in [1.0, 1.5] {
+        let mut harness = harness(&view);
+        harness.set_pixels_per_point(scale);
+        harness.run_ok();
+        let levels: Vec<egui::Rect> = ["Anvil", "Bastion", "Cinder"]
+            .iter()
+            .map(|name| {
+                harness
+                    .get_by_role_and_label(Role::SpinButton, &format!("Level of {name}"))
+                    .rect()
+            })
+            .collect();
+        assert_eq!(levels.len(), 3);
+        let others: Vec<egui::Rect> = harness
+            .query_all_by_label("READY")
+            .chain(harness.query_all_by_role_and_label(Role::Button, "Remove"))
+            .map(|node| node.rect())
+            .collect();
+        assert_eq!(others.len(), 7, "four READY and three Remove");
+        for level in &levels {
+            assert!(level.width() >= 100.0, "at {scale}: a control of {level:?}");
+            for other in &others {
+                assert!(
+                    !level.intersects(*other),
+                    "at {scale}: {level:?} meets {other:?}"
+                );
+            }
+        }
+        press_on_setting(&mut harness, "Level of Bastion", Key::ArrowRight);
+        assert_eq!(levels_sent(&harness), [(2, AiLevel::Hard)]);
+    }
+}

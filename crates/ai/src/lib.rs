@@ -78,7 +78,7 @@ use crate::packs::{
 };
 use crate::placer::Placer;
 use crate::techs::buy_techs;
-use crate::upgrades::buy_upgrades;
+use crate::upgrades::{AfterPacks, buy_upgrades};
 
 /// Section 8.12: the plan of the AI in `slot` for the build phase of the
 /// round the match state is in (`state.round`, after `sim`'s `begin_round`
@@ -158,13 +158,14 @@ impl Round<'_> {
             };
         }
         buy_packs_by_score(&mut buying, self.level, self.opponent, draws);
-        let RoundPacks {
-            packs,
-            drops,
-            placed,
-        } = buying.finish();
-        let gold = player.gold.saturating_sub(price_of(player, &packs));
-        let upgrades = buy_upgrades(player, &placed, gold);
+        let RoundPacks { packs, drops, .. } = buying.finish();
+        let after = AfterPacks {
+            player,
+            packs: &packs,
+            drops: &drops,
+            gold: player.gold.saturating_sub(price_of(player, &packs)),
+        };
+        let upgrades = buy_upgrades(&after, self.level, draws);
         RoundPlan {
             packs,
             drops,

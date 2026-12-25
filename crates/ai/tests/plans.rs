@@ -374,7 +374,7 @@ fn ac145_every_level_buys_the_summoner_in_15_rounds_and_its_plans_are_valid() {
         // (R8.33, R19.18), and Medium and Hard answer what they meet, so one
         // match can go without a Summoner.
         let mut packs = 0;
-        for id in [3, 6, 9] {
+        for id in [3, 6, 7, 9, 10] {
             let played = play(id, LayoutId::Duel, WallLayoutId::NONE, 15, |slot| {
                 if slot == Slot(0) {
                     level
