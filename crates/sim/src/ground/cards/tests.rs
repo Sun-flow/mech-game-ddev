@@ -376,8 +376,14 @@ fn ac123_the_ground_of_toxic_canisters_is_toxic_beside_its_techs() {
 
 // ---- Incendiary Shells ----
 
+/// (`burn_ticks`, `burn_by`).
+fn burn(state: &BattleState, id: u32) -> (u16, u32) {
+    let unit = of(state, id);
+    (unit.burn_ticks, unit.burn_by.0)
+}
+
 #[test]
-fn ac123_a_shell_of_incendiary_shells_leaves_burning_ground_for_60_ticks() {
+fn ac123_a_shell_of_incendiary_shells_leaves_burning_ground_for_120_ticks() {
     let mut state = scene(
         UnitKind::Artillery,
         &[Card::IncendiaryShells],
@@ -385,19 +391,127 @@ fn ac123_a_shell_of_incendiary_shells_leaves_burning_ground_for_60_ticks() {
     );
     shoot_at(&mut state, point(500, 500));
     let ground = state.grounds[0];
-    assert_eq!((ground.delay, ground.ticks_left), (0, 60));
+    assert_eq!((ground.delay, ground.ticks_left), (0, 120));
     assert_eq!(ground.radius, whole(45));
     assert!(ground.burns && !ground.toxic && !ground.freezes && !ground.slows);
-    // 450 - 60, then the fire four times 20 in its 60 ticks.
+    // 450 - 60 from the shell, which sets it burning too.
     let hp = of(&state, FOE).hp;
     assert_eq!(hp, whole(2_200 - 390));
-    for _ in 0..90 {
+    assert_eq!(burn(&state, FOE), (90, GUN));
+    // The ground lies for 120 ticks and is gone after them.
+    let mut tick = || {
         let mut frame = frame_of(&state);
         count_down_timers(&mut state, &mut frame);
         fly_projectiles(&mut state, &mut frame);
+        (state.grounds.len(), of(&state, FOE).hp)
+    };
+    for _ in 0..119 {
+        assert_eq!(tick().0, 1);
     }
-    assert_eq!(of(&state, FOE).hp, hp - whole(80));
+    assert_eq!(tick().0, 0);
+    for _ in 0..30 {
+        tick();
+    }
+    // The fire eight times 20 in its 120 ticks, and the burn six times 30:
+    // 160 + 180.
+    assert_eq!(of(&state, FOE).hp, hp - whole(340));
+    assert_eq!(of(&state, GUN).damage_dealt, raw_of(390 + 340));
     assert_eq!(of(&state, FOE).slow_ticks, 0);
+    assert!(state.grounds.is_empty());
+}
+
+/// An Artillery of player 0, who holds `cards`, whose shell hits a Sentinel
+/// at (500, 500); beside it a Sentinel and a Chaff in the splash of 45, and
+/// a Sentinel out of it.
+fn shelled(cards: &[Card]) -> BattleState {
+    let mut state = scene(
+        UnitKind::Artillery,
+        cards,
+        vec![
+            unit(FOE, UnitKind::Sentinel, point(500, 500)),
+            // 30 beside the shell's way, and within 45 of any point of the
+            // first's disc on that way: at most the root of 25 x 25 + 30 x
+            // 30, 39.1.
+            unit(FOE_2, UnitKind::Sentinel, point(490, 530)),
+            unit(SLOT_1 | 3, UnitKind::Sentinel, point(500, 600)),
+            unit(SLOT_1 | 4, UnitKind::Chaff, point(490, 470)),
+        ],
+    );
+    shoot_at(&mut state, point(500, 500));
+    state
+}
+
+#[test]
+fn r20_30_incendiary_shells_set_burning_what_the_hit_and_the_splash_damage_without_a_roll() {
+    let unrolled = battle(Vec::new(), Vec::new()).rng;
+    let state = shelled(&[Card::IncendiaryShells]);
+    // The hit and the splash: 450 - 60 each, and burning for 90 ticks by the
+    // Artillery.
+    for foe in [FOE, FOE_2] {
+        assert_eq!(of(&state, foe).hp, whole(2_200 - 390), "{foe}");
+        assert_eq!(burn(&state, foe), (90, GUN), "{foe}");
+    }
+    // A unit the splash did not damage does not burn.
+    assert_eq!(of(&state, SLOT_1 | 3).hp, whole(2_200));
+    assert_eq!(burn(&state, SLOT_1 | 3), (0, UnitId::NONE.0));
+    // Nor one it killed (R21.1): a Chaff has 110 HP.
+    assert!(!of(&state, SLOT_1 | 4).alive);
+    assert_eq!(burn(&state, SLOT_1 | 4), (0, UnitId::NONE.0));
+    // No roll was drawn.
+    assert_eq!(state.rng, unrolled);
+    assert_eq!(state.grounds.len(), 1);
+    assert_eq!(state.grounds[0].ticks_left, 120);
+
+    // Without the card the same shell does the same damage, and nothing
+    // burns and no ground lies.
+    let state = shelled(&[]);
+    for foe in [FOE, FOE_2] {
+        assert_eq!(of(&state, foe).hp, whole(2_200 - 390), "{foe}");
+        assert_eq!(burn(&state, foe), (0, UnitId::NONE.0), "{foe}");
+    }
+    assert!(state.grounds.is_empty());
+    assert_eq!(state.rng, unrolled);
+}
+
+#[test]
+fn r20_30_the_burst_of_a_shell_that_ends_without_a_hit_sets_burning_what_it_damages() {
+    let unrolled = battle(Vec::new(), Vec::new()).rng;
+    let burst = |cards: &[Card]| {
+        let mut state = scene(
+            UnitKind::Artillery,
+            cards,
+            vec![
+                // The shell flies 200 x 11/10 = 220, to (520, 500). 24 beside
+                // its way, which a Sentinel's radius of 20 does not reach,
+                // and the root of 10 x 10 + 24 x 24 = 26 from its end.
+                unit(FOE, UnitKind::Sentinel, point(530, 524)),
+                // 100 from its end, outside the splash radius of 45.
+                unit(FOE_2, UnitKind::Sentinel, point(520, 600)),
+            ],
+        );
+        shoot_at(&mut state, point(500, 500));
+        state
+    };
+    let state = burst(&[Card::IncendiaryShells]);
+    assert_eq!(of(&state, FOE).hp, whole(2_200 - 390));
+    assert_eq!(burn(&state, FOE), (90, GUN));
+    assert_eq!(of(&state, FOE_2).hp, whole(2_200));
+    assert_eq!(burn(&state, FOE_2), (0, UnitId::NONE.0));
+    assert_eq!(state.rng, unrolled);
+    // The ground lies where the flight ended, a raw step or two short of
+    // (520, 500).
+    assert_eq!(state.grounds.len(), 1);
+    let ground = state.grounds[0];
+    assert!(ground.burns);
+    assert_eq!((ground.delay, ground.ticks_left), (0, 120));
+    let short = point(520, 500).x - ground.pos.x;
+    assert!(short >= Fx::ZERO && short < Fx::from_raw(100));
+    assert_eq!(ground.pos.y, whole(500));
+
+    // Without the card the burst damages and neither happens.
+    let state = burst(&[]);
+    assert_eq!(of(&state, FOE).hp, whole(2_200 - 390));
+    assert_eq!(burn(&state, FOE), (0, UnitId::NONE.0));
     assert!(state.grounds.is_empty());
 }
 

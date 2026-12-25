@@ -133,6 +133,10 @@ fn open_to(text: &str) -> OpenTo {
         "every kind" => OpenTo::EveryKind,
         "every kind but the Seeder" => OpenTo::EveryKindButSeeder,
         "ranged kinds" => OpenTo::RangedKinds,
+        "melee kinds" => OpenTo::MeleeKinds,
+        "ranged kinds but the Sniper, the Seeder, the Dragoon and the Artillery" => {
+            OpenTo::ExtendedKinds
+        }
         "kinds whose row of section 12.1 has armour" => OpenTo::ArmouredKinds,
         "tier 2 and tier 3 kinds" => OpenTo::TierTwoAndThree,
         other => panic!("no such kinds: {other:?}"),

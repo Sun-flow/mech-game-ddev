@@ -8,7 +8,7 @@ use crate::num::{Fx, Slot, UnitId, Vec2};
 use crate::rules::{HeldCard, MatchState, OwnedTech, PlacedPack, PlayerState, new_match};
 use crate::testing::{point, whole};
 
-use UnitKind::{Artillery, Chaff, Dragoon, Ranger, Scout, Sentinel, Shield, Striker};
+use UnitKind::{Artillery, Bruiser, Chaff, Dragoon, Ranger, Scout, Sentinel, Shield, Striker};
 
 fn held(card: Card, kind: Option<UnitKind>) -> HeldCard {
     HeldCard {
@@ -67,41 +67,52 @@ fn with_army_card(card: Card, packs: &[UnitKind], kind: UnitKind) -> UnitStats {
 #[test]
 fn r20_19_each_kind_card_changes_its_stats_and_no_other() {
     let striker = *unit_stats(Striker);
+    // 600 x 23/20.
     assert_eq!(
         with_kind_card(Card::Reinforced, Striker),
         UnitStats {
-            hp: whole(660),
+            hp: whole(690),
             ..striker
         }
     );
+    // A melee kind, as Swift is open to those only: 90 x 3/2.
     assert_eq!(
-        with_kind_card(Card::Swift, Striker),
+        with_kind_card(Card::Swift, Bruiser),
         UnitStats {
-            move_speed: whole(161),
-            ..striker
+            move_speed: whole(135),
+            ..*unit_stats(Bruiser)
         }
     );
-    // 185 x 11/10 = 203.5.
+    // 185 x 6/5.
     assert_eq!(
         with_kind_card(Card::Sharpened, Ranger),
         UnitStats {
-            damage: Fx::from_decimal(2_035, 10),
+            damage: whole(222),
             ..*unit_stats(Ranger)
         }
     );
-    // The minimum range stays 150.
+    // 160 + 60.
+    assert_eq!(
+        with_kind_card(Card::Extended, Striker),
+        UnitStats {
+            range: whole(220),
+            ..striker
+        }
+    );
+    // The rule adds to the attack range alone: for a kind with a minimum
+    // range (the Artillery, which the card is not open to), that stays 150.
     assert_eq!(
         with_kind_card(Card::Extended, Artillery),
         UnitStats {
-            range: whole(430),
+            range: whole(460),
             ..*unit_stats(Artillery)
         }
     );
-    // 81,920 raw x 23/20 = 94,208.
+    // 81,920 raw x 13/10 = 106,496.
     assert_eq!(
         with_kind_card(Card::Rapid, Striker),
         UnitStats {
-            attacks_per_second: Fx::from_raw(94_208),
+            attacks_per_second: Fx::from_raw(106_496),
             ..striker
         }
     );
@@ -122,9 +133,10 @@ fn r20_19_each_kind_card_changes_its_stats_and_no_other() {
     );
     assert_eq!(
         with_kind_card(Card::MassProduced, Striker),
+        // 600 x 3/4 and 210 x 3/4 = 157.5.
         UnitStats {
-            hp: whole(420),
-            damage: whole(147),
+            hp: whole(450),
+            damage: Fx::from_decimal(1_575, 10),
             ..striker
         }
     );
@@ -154,40 +166,41 @@ fn r20_19_a_kind_card_changes_its_kind_only() {
 fn r20_19_the_three_plain_army_wide_cards_change_every_kind() {
     for kind in UnitKind::ALL {
         let row = *unit_stats(kind);
-        let tenth_more = |value: Fx| value.ratio(11, 10);
+        // Hardened Army and Munitions x 6/5, Forced March x 5/4.
         assert_eq!(
             with_army_card(Card::HardenedArmy, &[], kind),
             UnitStats {
-                hp: tenth_more(row.hp),
+                hp: row.hp.ratio(6, 5),
                 ..row
             }
         );
         assert_eq!(
             with_army_card(Card::Munitions, &[], kind),
             UnitStats {
-                damage: tenth_more(row.damage),
+                damage: row.damage.ratio(6, 5),
                 ..row
             }
         );
         assert_eq!(
             with_army_card(Card::ForcedMarch, &[], kind),
             UnitStats {
-                move_speed: tenth_more(row.move_speed),
+                move_speed: row.move_speed.ratio(5, 4),
                 ..row
             }
         );
     }
+    // 2,200 x 6/5, 210 x 6/5 and 140 x 5/4.
     assert_eq!(
         with_army_card(Card::HardenedArmy, &[], Sentinel).hp,
-        whole(2_420)
+        whole(2_640)
     );
     assert_eq!(
         with_army_card(Card::Munitions, &[], Striker).damage,
-        whole(231)
+        whole(252)
     );
     assert_eq!(
         with_army_card(Card::ForcedMarch, &[], Striker).move_speed,
-        whole(154)
+        whole(175)
     );
 }
 
@@ -262,17 +275,18 @@ fn r20_19_cards_come_after_the_level_and_the_techs_in_the_order_taken() {
         kind: Striker,
         tech: Tech::HardenedFrame,
     }];
-    // 720, 792, then 871.2: raw 51,904,512 x 11 / 10 = 57,094,963.2.
+    // 720, x 23/20 = 828, then x 6/5 = 993.6: raw 54,263,808 x 6 / 5 =
+    // 65,116,569.6.
     assert_eq!(
         player_stats(&player, Striker, 1).hp,
-        Fx::from_raw(57_094_963)
+        Fx::from_raw(65_116_569)
     );
     let improved = holder(&[held(Card::Improved, Some(Striker))], &[]);
     let stats = player_stats(&improved, Striker, 2);
     assert_eq!((stats.hp, stats.damage), (whole(1_440), whole(462)));
 
     // A flat change of a tech is scaled too: a level 2 Shield with Fortify
-    // has 2,600 + 250 = 2,850, x 11/10 = 3,135; and Plated's 20 is the same
+    // has 2,600 + 250 = 2,850, x 6/5 = 3,420; and Plated's 20 is the same
     // at every level: 80 + 15 + 20.
     let mut player = holder(
         &[
@@ -286,28 +300,29 @@ fn r20_19_cards_come_after_the_level_and_the_techs_in_the_order_taken() {
         tech: Tech::Fortify,
     }];
     let shield = player_stats(&player, Shield, 2);
-    assert_eq!((shield.hp, shield.armour), (whole(3_135), whole(115)));
+    assert_eq!((shield.hp, shield.armour), (whole(3_420), whole(115)));
 
     // The order taken shows in the last digit: 7,208,960 x 103/100 =
-    // 7,425,228, x 11/10 = 8,167,750; the other way 7,929,856, then
-    // 8,167,751.
+    // 7,425,228 (.8 cut), x 23/20 = 8,539,012 (.2 cut); the other way
+    // 8,290,304, then 8,539,013 (.12 cut).
     let arms = held(Card::CombinedArms, None);
     let reinforced = held(Card::Reinforced, Some(Chaff));
     let chaff_hp = |cards: &[HeldCard]| {
         let player = holder(cards, &[Chaff]);
         player_stats(&player, Chaff, 1).hp.raw()
     };
-    assert_eq!(chaff_hp(&[arms, reinforced]), 8_167_750);
-    assert_eq!(chaff_hp(&[reinforced, arms]), 8_167_751);
+    assert_eq!(chaff_hp(&[arms, reinforced]), 8_539_012);
+    assert_eq!(chaff_hp(&[reinforced, arms]), 8_539_013);
 }
 
 #[test]
 fn r20_19_the_speeds_are_divided_after_the_cards() {
-    // 80 x 23/20 = 92 a second; raw 6,029,312 / 30 = 200,977.1, cut. The
-    // other way round, 174,762 x 23/20 = 200,976.3, would give one less.
-    let player = holder(&[held(Card::Swift, Some(Ranger))], &[]);
-    let ranger = player_effective_stats(&player, Ranger, 1);
-    assert_eq!(ranger.move_speed_per_tick, Fx::from_raw(200_977));
+    // A Sentinel's 65 x 3/2 = 97.5 a second; raw 6,389,760 / 30 = 212,992.
+    // The other way round, 4,259,840 / 30 = 141,994 (.67 cut), x 3/2 =
+    // 212,991, would give one less.
+    let player = holder(&[held(Card::Swift, Some(Sentinel))], &[]);
+    let sentinel = player_effective_stats(&player, Sentinel, 1);
+    assert_eq!(sentinel.move_speed_per_tick, Fx::from_raw(212_992));
 }
 
 #[test]
@@ -335,10 +350,11 @@ fn r20_19_a_battle_is_created_with_the_stats_after_the_cards() {
 
     let battle = create_battle(&state, 1);
 
-    // 600 x 11/10 x 6/5 = 792 at level 1, 1,584 at level 2.
+    // 600 x 6/5 x 6/5 = 864 at level 1, 1,728 at level 2; Improved alone
+    // changes the damage, 210 x 11/10.
     for (slot, level, hp, damage) in [
-        (0, 1, 792, 231),
-        (0, 2, 1_584, 462),
+        (0, 1, 864, 231),
+        (0, 2, 1_728, 462),
         (1, 1, 600, 210),
         (1, 2, 1_200, 420),
     ] {
@@ -357,7 +373,8 @@ fn r20_19_a_battle_is_created_with_the_stats_after_the_cards() {
     // The header's rows are those of level 1 for every kind, so a Chaff
     // spawned in the battle is changed as its kind is.
     let chaff = battle.players[0].stats[Chaff as usize];
-    assert_eq!(chaff.max_hp, whole(121));
+    // 110 x 6/5.
+    assert_eq!(chaff.max_hp, whole(132));
     for kind in UnitKind::ALL {
         for (player, in_battle) in state.players.iter().zip(&battle.players) {
             assert_eq!(

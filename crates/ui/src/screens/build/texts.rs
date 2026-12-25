@@ -580,7 +580,7 @@ texts! {
         ),
         entry(
             "build.effect.incendiary_rounds",
-            "Each hit has a 30% chance to set the unit burning: 20 damage a second for 3 s.",
+            "Each hit has a 30% chance to set the unit burning: 60 damage a second for 3 s.",
         ),
         entry(
             "build.effect.incendiary_canisters",
