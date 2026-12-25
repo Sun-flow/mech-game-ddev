@@ -1944,9 +1944,11 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
 
 - **R19.5 The opponent it is about to fight (Q417).** treemom: "it should match what the human would see, so the last round board of the upcoming opponent".
   In a duel the opponent is the other player.
-  In a round robin it is the player this round's pairs give the AI (R16.4); an unpaired AI reads the player whose army it will fight a copy of (R16.5; our reading).
-  In a free-for-all it is every other player who is not out, for the kinds they field; for positions it is the facing seat alone (section 16.1), and nobody when that player is out (our reading).
-  In `test-8` it is every other player who is not out for the kinds, and nobody for positions (our reading, P62.9).
+  In a round robin it is the player this round's pairs give the AI (R16.4); an unpaired AI reads the player whose army it will fight a copy of (R16.5; treemom's answer of 2026-12-25).
+  In a free-for-all it is every other player who is not out, for the kinds they field and for their positions (A250).
+  treemom: "the ai should see the ffa board as it is, just like any player would".
+  Until A250 it read the positions of the facing seat alone (section 16.1).
+  In `test-8` it is every other player who is not out for the kinds, and nobody for positions (P62.9).
   What is read is the opponent's board as it stood in the last battle: every pack they placed in an earlier round, with its kind, centre, rotation and level, and the techs they own.
   Their plan for the round being built is never read, as a person never sees it.
   In round 1, and against an opponent with no pack, there is nothing to read.
@@ -1961,9 +1963,11 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   A pack is **wide** when the longer side of its box lies across, and **deep** when it lies along the depth; `rotated` is set to whichever gives that in the seat's zone, and a pack whose box is square is not rotated.
   ha and hd are half of the pack's box across and along the depth, as it is turned, each rounded up to a whole number.
   All positions the AI chooses are whole numbers, and a position is that of the pack's centre.
-- **R19.8 Where an opponent's pack stands across.** For a duel and for the facing seat of a free-for-all, it is the coordinate of the pack's centre along the AI zone's longer side.
+- **R19.8 Where an opponent's pack stands across.** For a duel and for a free-for-all, it is the coordinate of the pack's centre along the AI zone's longer side: the pack as it stands in the arena, seen from the AI's zone.
+  In a free-for-all a neighbour's pack therefore stands past one end of the AI's zone, as that neighbour's zone does (section 16.1; A250).
   For a round robin it is 2,520 less that coordinate, because one of the two fights turned a half turn (R16.6).
-  A coordinate that is not a whole number is rounded down first (our reading, P62.2).
+  A coordinate that is not a whole number is rounded down first (P62.2).
+  A pack's **lane** is the coordinate of its centre along the longer side of its owner's own zone, rounded down the same way; in a duel, in a round robin and for the facing seat of a free-for-all, two packs of one player are as far apart by their lanes as across.
 - **R19.9 Mass.** The mass of a set of packs is the sum of (across x cost) over the packs divided by the sum of their costs, in whole-number division.
 - **R19.10 Roles.** A data table in `sim`, beside the categories: each kind's role and each role's row depth, and the fast kinds, in section 12.15.
   A kind's **row depth** is its role's when the kind is melee.
@@ -1980,7 +1984,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
 - **R19.12 Easy (Q419, Q420).** R8.34 as written, with the pack wide instead of not rotated.
 - **R19.13 The anchor, Medium and Hard.** Worked out once per round, before any pack is bought.
   Let the target be the mass of the opponent's packs whose positions are read (R19.5), or the middle of the zone, (a0 + a1) / 2, when there are none; it is kept between a0 + 300 and a1 - 300.
-  In a zone shorter than 600 across the target is the middle of the zone (our reading, P62.3).
+  In a zone shorter than 600 across the target is the middle of the zone (P62.3).
   If the AI has packs from earlier rounds, the anchor is their mass moved towards the target by at most 150; otherwise it is the target.
   So the army starts opposite the opponent's mass, stays together, and drifts towards it over the rounds.
 - **R19.14 A pack's place in its row (Q419, Q420).** The pack is wide.
@@ -1991,11 +1995,13 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   The value is drawn once for each pack this rule is to place, also when the box stays inside at no depth, and not again for a deeper try; a pack R19.15 has placed on a flank draws none.
   If that finds none, R19.12 places it; if that finds none either, the pack is not bought and no more packs are bought this round.
 - **R19.15 Flanks (Q421).** Before R19.14, for a pack of a fast kind, when no pack was sent to a flank earlier this round.
-  An opponent's pack is **exposed** when its kind is long-range and no pack of theirs with the role Screen or Front stands within 250 of it across; only packs whose positions are read count (R19.5).
+  An opponent's pack is **exposed** when its kind is long-range and no pack of its owner with the role Screen or Front stands within 250 of it by their lanes (R19.8); only packs whose positions are read count (R19.5).
+  The lanes make it a matter of that player's own formation, whichever side the AI sees it from (A250); until A250 it was measured across.
   If the opponent has an exposed pack: Hard flanks; Medium picks one of three at random and flanks on the first.
-  The flank side is the half of the zone, split at its middle, opposite which the opponent's packs cost less, the lower half on a tie; the lower half holds the packs whose place across is less than (a0 + a1) / 2 (our reading, P62.4).
+  The flank side is the half of the zone, split at its middle, opposite which the opponent's packs cost less, the lower half on a tie; the lower half holds the packs whose place across is less than (a0 + a1) / 2 (our reading, P62.4, which waits on whether flanks stay).
+  In a free-for-all the packs of the neighbour past an end of the zone count for that end's half.
   The pack is deep, at depth hd + 20, and its across positions are tried from 60 + ha inside that end of the zone, moving 20 towards the middle each time, eleven positions in all; the first clear one is used.
-  If none is clear, R19.14 places it, and the pack was not sent to a flank: a later fast pack of the round tries again, Medium drawing again (our reading, P62.8).
+  If none is clear, R19.14 places it, and the pack was not sent to a flank: a later fast pack of the round tries again, Medium drawing again (P62.8).
   Easy never flanks.
 
 **Buying packs.**
@@ -2010,25 +2016,33 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
   4. **Cards.** Plus 4 for each card the AI holds that strengthens this kind (A247): a kind upgrade (section 12.17) it holds with this kind, and this kind's variant.
      The card taken this round counts when packs are bought (R20.34), and one from an earlier round also when a card asks for a kind (R20.32).
 - **R19.18 Choosing (Q422).** While the AI has bought fewer than its packs per round (R20.20): list the kinds that are not banned and cost no more than its remaining gold, in the order of section 12.1; if there is none, stop.
-  - **Easy:** after the round's first pack, the pick of R19.19 comes here.
-    Then the category with the largest value of (share x B - 100 x gold spent on packs of that category this round; techs do not count), B being its gold when the pack buying starts, preferring frontline, ranged, support, swarm in that order on a tie; then one of the affordable kinds of that category at random, or of all affordable kinds if it has none.
+  - **Easy:** the category with the largest value of (share x B - 100 x gold spent on packs of that category this round; techs do not count), B being its gold when the pack buying starts, preferring frontline, ranged, support, swarm in that order on a tie; then one of the affordable kinds of that category at random, or of all affordable kinds if it has none.
   - **Medium:** order the list by score, highest first, the dearer kind first on a tie and then the order of section 12.1; pick one of the first three at random (of all, if fewer).
   - **Hard:** the first of that order.
   Then place the pack (R19.12 for Easy; R19.15 and R19.14 for Medium and Hard); if no position is found, stop.
-- **R19.19 Gold left unspent (Q424).** Easy: before each pack after the round's first, it picks one of four at random, and on the first it buys no more packs this round; the value is drawn once the list of R19.18 is known not to be empty, and before the kind is picked (our reading, P62.5).
-  Medium spends all it can.
+- **R19.19 Gold left unspent (Q424).** Easy buys packs while R19.18 lets it (A251; treemom: "easy should still spend its deploys").
+  Until A251, before each pack after the round's first, it picked one of four at random, and on the first it bought no more packs that round.
+  Medium buys every pack it can; what is left goes to levels and techs that are worth their price (R19.21).
   Hard may save: before buying, it scores every kind that is not banned and costs no more than its gold plus the next round's grant; if the best of them, by the order of R19.18, costs more than its gold, scores at least 8 above the best kind it can afford, the AI has a pack from an earlier round, and it bought a pack in the round before, it buys nothing this round.
-  When it can afford no kind, it does not save (our reading, P62.6).
+  When it can afford no kind, it does not save (P62.6).
   At the settings a lobby starts at, every pack is affordable from round 1, so Hard saves only in matches with less gold.
 
 **Levels and techs.**
 
 - **R19.20 Easy (Q423).** Before the packs: the coin flip per pack (the bullet "Levels before techs" above), then R8.32.
-- **R19.21 Medium and Hard (Q423).** After the packs, with the gold left.
-  Order the kinds the AI has packs of by the cost of those packs, placed and bought this round, highest first, then the order of section 12.1; take the first three.
-  For each in turn: every pack of the kind from an earlier round, in purchase order, that can level and whose level costs no more than the gold left, gets one level; then the kind's techs that can still be bought a level of, in the order of section 12.3, are bought while the cost (R8.22 step 4) is no more than the gold left, at most two for the kind this round.
-  The techs are taken in one pass down that order, one level each (our reading, P62.7).
+- **R19.21 Medium and Hard (Q423, A252).** After the packs, with the gold left, they buy levels and techs one at a time, each the choice among what is worth most for its price.
+  treemom: "medium could evaluate the top 5ev techs and purchase one randomly, while hard evaluates the top 3ev techs and purchases one randomly. then repeat for any tech purchase", and "techs dont need to infinitely repeat, the ai should still be making decisions about how to split its money between packs, levels, and techs".
+  The packs come first because the packs per round (R20.20) are what a round cannot buy back; what a level or a tech is worth is our measure, hers to change.
+  - **The options.** A **level** for each pack of the AI from an earlier round that can level and has not been given one this round: it is worth the pack's cost (section 12.2) and costs the level's price.
+    A **tech** for each kind the AI has a pack of, placed or bought this round, and each tech of that kind it can still buy a level of (R8.22 step 4, counting those bought this round), while it has bought fewer than two techs this round: it costs the kind's next tech price and is worth W x G / 75 gold, rounded down.
+    There W is the tech's worth for the kind in section 12.19, halved and rounded down for a second or third level of the tech, and G is the **kind's gold**: the sum over the AI's packs of the kind, placed and bought this round, of the pack's cost x its level, a level bought this round counted.
+  - **The rate** of an option is 100 x its worth / its price, rounded down; an option with a price of 0 has the rate 100 x its worth.
+    An option that costs more than the gold left, or whose rate is below 50, is left out: the gold is worth more as next round's packs.
+  - **The choice.** The options are ordered by rate, highest first; among equals the levels come first, in purchase order, then the techs in the order of their kinds in section 12.1 and then that of section 12.3.
+    Medium picks one of the first five at random (of all, if fewer), Hard one of the first three (R8.31); a value is drawn also when there is one option.
+    It buys it, and the options are worked out again, until there is none.
   A round in which Hard saves (R19.19) buys none.
+  Until A252 they took the three kinds with the most gold in packs, gave each of their packs a level, and bought each kind's first two techs in the order of section 12.3 (P62.7).
 
 **Reinforcement cards.** Written in section 20.11 and moved here by package 70; the readings it made, for treemom to confirm, are P70.1 to P70.6.
 
@@ -2055,7 +2069,7 @@ Every number of R19.7 to R19.21 (depths, gaps, steps, scores, shares, chances) i
 - **R20.34 What the rules above read with cards.**
   - **The player.** They read the player as the card leaves them (step 0 of R8.22): with the card held, the levels, experience and techs it gives, and as gold what is left once its cost is paid or the skip's 50 is added.
   - **What it pays.** Where a rule of this section asks what a pack, a tech or a level costs the AI (what it can afford, the gold left, the budget of R8.32, the gold spent per category of R19.18, what Hard saves for), it reads the prices of R20.16.
-    Where a cost stands for what a pack is worth (the mass of R19.9, the weights and the need of R19.17, "the dearer kind first", the order of the kinds of R19.21), it stays the cost of section 12.2 (our reading, P70.4).
+    Where a cost stands for what a pack is worth (the mass of R19.9, the weights and the need of R19.17, "the dearer kind first", what a level is worth and the kind's gold of R19.21), it stays the cost of section 12.2 (our reading, P70.4).
   - **Drops among the packs.** A drop or a free copy of this round counts wherever these rules count the AI's packs placed or bought this round (R19.11, R19.17 step 2, R19.21).
     It is no purchase: it does not count towards the packs per round, the repeat of R19.17, Easy's spending, or Easy's "round's first pack" (our reading, P70.5).
     From the next round on nothing tells it from a bought pack, so for R19.19 a drop of the round before counts as a pack bought in it.
@@ -2388,7 +2402,7 @@ Escape does nothing on the main menu when no panel is open.
   It is there against the AI too, and whether the player is ready or not.
   Against the AI an emptied name stays empty in the seat, as it does when that lobby opens with an empty name, and is shown as "Player" and the seat's number (section 10.1).
 - An AI seat's level (R19.2): for whoever owns the lobby, the host or the player against the AI, the level is a value control like a match setting's, named "Level of" and the AI's name; everyone else reads it as text.
-  A change is seen by everyone at once and clears no READY, as adding or removing an AI clears none (R16.9; our reading, P63.1).
+  A change is seen by everyone at once and clears no READY, as adding or removing an AI clears none (R16.9; P63.1).
 - Entry taken: a swatch another player holds is marked "taken" and cannot be picked; the arrow keys still stop on it (Q115).
 - Rematch: reached from Game over with the same seats, entries and settings, each AI seat at the level it had, nobody ready.
 - A setting changed: every READY clears.
@@ -3918,7 +3932,7 @@ ai_level = "medium"          # "easy", "medium", "hard": the level a new AI seat
 `tutorial_seen` (UI26) is written at once when it is set, as a changed display name is; nothing sets it back, and Apply on the Settings screen keeps it as it is.
 A missing key takes its default, so `version` did not rise for it.
 
-`ai_level` (R19.2) is the level the local player, as host or against the AI, last gave an AI seat; one key serves the online lobbies and those against the AI (our reading, P63.3).
+`ai_level` (R19.2) is the level the local player, as host or against the AI, last gave an AI seat; one key serves the online lobbies and those against the AI (P63.3).
 The game writes it when the player changes an AI seat's level, at once, as it writes a changed display name.
 It made `version` 2: a file of version 1 is read as before and its missing `ai_level` is `"medium"`; the game writes version 2, which a build from before this key sets aside as a newer file (section 13.1).
 
@@ -4343,6 +4357,33 @@ Every worth is a whole number, a division rounded down.
 
 The worth of the kind upgrades but Elite and Veteran, the army-wide cards but Drilled Crews, and the variants is what package 72 measured in battles (`context/design/balance-testing.md`, "What a card is worth in gold"); that of a drop is what its packs cost; the others are from what the AI buys and keeps in its matches.
 A change to what a card does measures it again and changes this table with it.
+
+### 12.19 What a tech is worth to the AI
+
+What Medium and Hard take a tech to be worth for a kind when they choose levels and techs (R19.21, A252); no battle reads it.
+Each number is what the tech's first level added, in points of the margin, to an army with 600 gold of the kind in `mech-harness balance techs` (its "Mean" column, on the numbers of 2026-12-25), a number below 0 written as 0.
+The Sentinel's army there holds 1,000 gold of Sentinels, so its numbers are three fifths of that column, rounded down.
+A point is taken as 8 gold, which is where the 75 of R19.21 comes from (600 / 8): 200 gold of packs added 25 points to such an army, averaged over the kinds.
+A tech for a kind that has no number here, as one Cross-Training opened, is worth 0.
+
+| Kind | Worths |
+| --- | --- |
+| Striker | Range 4, Armour 5, Hardened Frame 2, High-Caliber 5, Rapid Fire 9, Armour Pierce 6 |
+| Sentinel | Armour 14, Splash 3, Overdrive 0, Barrier 18, Taunt Aura 0, Chaff Bay 3, Regeneration 14 |
+| Ranger | Range 13, Armour 13, Hardened Frame 7, High-Caliber 13, Pierce 11, Entrench 28, Toxin 11 |
+| Scout | Range 13, Armour 11, Hardened Frame 5, Evasion 3, Elusive 5 |
+| Bruiser | Armour 20, Splash 12, Overdrive 0, High-Caliber 13, Cleave 0, Charge 0, Toxic Skin 28, Bulk Up 23, Regeneration 17 |
+| Artillery | Armour 0, Splash 26, Hardened Frame 0, Overdrive 0, Blast Radius 33, Slow Shells 2 |
+| Chaff | Hardened Frame 3, Overdrive 0, Frenzy 1, Overwhelm 27, Expendable 3, Scavenge 11 |
+| Sniper | Armour 0, Hardened Frame 0, Stabilizer 0, Armour Pierce 5 |
+| Skirmisher | Range 5, Armour 5, Entrench 4, Incendiary Rounds 4 |
+| Dragoon | Range 10, Armour 22, Overdrive 4, High-Caliber 14, Fortify 28, Regeneration 16 |
+| Berserker | Armour 18, Splash 5, High-Caliber 7, Lifesteal 16, Unstoppable 0, Death Throes 11, Final Stand 25, Undying 19, Retribution 10 |
+| Shield | Armour 1, Overdrive 0, Expand Barrier 0, Fortress Mode 0, Reflective Barrier 14 |
+| Interceptor | Range 1, Armour 5, Hardened Frame 1, High-Caliber 5, Dual Weapon 0, Flak Burst 0 |
+| Echo | Range 3, Armour 2, Hardened Frame 2, High-Caliber 3, Slow Shells 1, Aftershock 10 |
+| Seeder | Range 0, Armour 0, Hardened Frame 0, Incendiary Canisters 8, Cryo Canisters 0, Twin Launch 0, Wide Canisters 0, Lingering Ground 0, Regeneration 0 |
+| Summoner | Armour 31, Hardened Frame 23, High-Caliber 12, Ranged Spawns 49, Necromancy 16, Acidic Retort 50, Healing Spawns 38, Soul Link 41 |
 
 ## 13. Dev tools, logging and test environment
 
@@ -5287,7 +5328,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
   Section 12.4 gains "Points that win a free-for-all: 3,000".
 - **The AI.** R8.34 places a pack along the zone's longer side and near the middle of its shorter side: in it, read "x" as the coordinate along the shorter side and "y" as the one along the longer side.
   For the duel, whose zones are longer along y, this is R8.34 unchanged.
-  The opponent an AI reads in a free-for-all is R19.5's: every other player who is not out for the kinds, and the facing seat alone for positions.
+  The opponent an AI reads in a free-for-all is R19.5's: every other player who is not out, for the kinds and for the positions (A250).
 
 ### 16.3 Round robin
 
@@ -5333,8 +5374,8 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
 - **R19.2 One level per AI seat (Q414).** Each AI seat has a level of its own, Easy, Medium or Hard (section 8.12), and a free-for-all or a round robin can mix them.
   In the lobby an AI seat shows its level after its name, and whoever owns the lobby, the host or the player against the AI, changes it there as a setting is changed: Left and Right or a click go round Easy, Medium, Hard (section 10.3).
   The level travels in `Lobby` as the seat's `level` (section 7.2), so every client holds the same levels; only the owner of the lobby changes one, and no message of a joiner's does.
-  Changing a level clears no `ready` (our reading, P63.1).
-  A seat the host adds an AI to starts at the level the host last gave an AI seat, remembered in the settings file as `ai_level` (section 12.11); it starts at Medium (our reading: her option of Q413 named no starting level, and the proposal she did not pick named Medium).
+  Changing a level clears no `ready` (P63.1).
+  A seat the host adds an AI to starts at the level the host last gave an AI seat, remembered in the settings file as `ai_level` (section 12.11); it starts at Medium (treemom's answer of 2026-12-25).
   "Play against the AI" starts every AI seat the same way, in all three layouts.
   A rematch keeps each seat's level, and the match file records it as the seat's `builder` (section 13.3).
   An AI is never late and sends no digests: a round is checked between the people in the match.
@@ -5347,7 +5388,7 @@ A free-for-all round is one battle with every player who is not out, as R8.14 al
 - **Against the AI, offline.** "Play against the AI" offers the three layouts.
   In a free-for-all the player has three AI opponents, and in a round robin seven; each plays at its seat's level (R19.2).
   The player changes the layout there as a host does (section 16.5); every seat but the player's is then an AI again, each taking the lowest free colour in slot order.
-  An AI seat the new layout still has keeps its level, and a seat it adds starts as R19.2 says (our reading, P63.2).
+  An AI seat the new layout still has keeps its level, and a seat it adds starts as R19.2 says (P63.2).
 
 ### 16.5 Changes to the protocol
 
@@ -6521,6 +6562,8 @@ Package 64 reports what the levels do with them (section 19.8), and a change to 
 Nothing here changes the simulation: an AI's plan is an input like any player's, and it passes R8.22 as before.
 
 **Readings for treemom to confirm.** Where her answers left a point open, this section says "our reading" and the pull request lists them.
+treemom answered them on 2026-12-25 (A250 to A252): the readings stand, but for three changes written in section 8.12, which holds: a free-for-all's AI reads every player's positions (R19.5, R19.8, R19.15), Easy no longer stops buying packs early (R19.19), and Medium and Hard choose levels and techs by what they are worth for their price (R19.21, section 12.19).
+The flanks of R19.15 stay as built while she decides on them.
 
 **Moved by package 62.** R19.1 and R19.4 to R19.21 (sections 19.2 to 19.6) now live in section 8.12 under their own numbers, with the readings package 62 made while building them (P62.2 to P62.9); the roles of R19.10 in section 12.15 and the counter table of R19.16 in section 12.16; the seat's `level`, the settings without `ai_builder` and the protocol version in sections 4.4 and 7.2; the match file's `settings` and `builder` in section 13.3; `play --builder`'s four names in section 13.5; where this section and those differ, they hold.
 The protocol version is 6, not the 5 that R19.3 names, which `SetName` had taken (P62.1).
