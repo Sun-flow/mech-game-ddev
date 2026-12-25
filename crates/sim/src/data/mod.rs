@@ -22,6 +22,7 @@ mod per_kind;
 mod roles;
 mod scavenge;
 mod tech_levels;
+mod tech_worth;
 mod techs;
 mod units;
 
@@ -71,6 +72,8 @@ pub use roles::role;
 pub use roles::row_depth;
 pub(crate) use scavenge::scavenge_offsets;
 pub(crate) use tech_levels::changes_at_level;
+pub use tech_worth::TECH_WORTH_DIVISOR;
+pub use tech_worth::tech_worth;
 pub(crate) use techs::Stat;
 pub(crate) use techs::StatChange;
 pub use techs::Tech;
