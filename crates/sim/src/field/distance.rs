@@ -10,7 +10,7 @@ use crate::state::{BattleState, DistanceField, FieldCell};
 pub const UNREACHABLE: u16 = u16::MAX;
 
 /// The size of the distance-field grid: `cols = arena width / 10` and
-/// `rows = arena height / 10` (R8.2); 96 x 168 in the duel layout.
+/// `rows = arena height / 10` (R8.2); 200 x 350 in the duel layout.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct FieldSize {
     /// Columns: cells along x.
@@ -194,7 +194,7 @@ fn neighbour(size: FieldSize, cell: CellIndex, step: Step) -> Option<CellIndex> 
 /// the step is allowed: it may not enter a blocked cell, and a diagonal step
 /// is allowed only if both cells it passes between (the two straight
 /// neighbours shared by the two cells) are not blocked. The rule reads the
-/// same in both directions, so the search and a unit that follows the field
+/// same in both directions, so the passes and a unit that follows the field
 /// share it.
 fn step_target(
     size: FieldSize,
@@ -559,7 +559,7 @@ pub fn rebuild_field(state: &mut BattleState, team: TeamId) {
     let Some(position) = state.fields.iter().position(|field| field.team == team) else {
         return;
     };
-    // The list is taken out while the search reads the state, and put back,
+    // The list is taken out while the passes read the state, and put back,
     // so its memory is reused.
     let mut cells = std::mem::take(&mut state.fields[position].cells);
     fill_field(state, team, &mut cells);
@@ -703,7 +703,7 @@ mod tests {
         label: UnitId::NONE,
     };
 
-    /// R8.2 written out the slow way, as the check for the search: every
+    /// R8.2 written out the slow way, as the check for the passes: every
     /// cell's (`dist`, `label`) pair is lowered until nothing changes. A pair
     /// is lower when its `dist` is smaller, or the `dist` is equal and the
     /// label is lower.
@@ -1344,7 +1344,7 @@ mod tests {
     }
 
     #[test]
-    fn r8_2_the_search_gives_the_rules_values_in_every_wall_layout() {
+    fn r8_2_the_field_holds_the_rules_values_in_every_wall_layout() {
         // Units of both teams spread over the arena, some sharing a cell,
         // some dead, none in a blocked cell: every wall's blocked cells lie
         // in x 860 to 1,140, and no unit stands there.

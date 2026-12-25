@@ -315,7 +315,7 @@ mod tests {
             .iter()
             .map(|&(kind, level)| PlacedPack {
                 level,
-                ..pack_at(kind, point(900, 1_260), false)
+                ..pack_at(kind, point(1_180, 1_750), false)
             })
             .collect();
         give(&mut state, AI, &placed);

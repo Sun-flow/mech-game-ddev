@@ -33,12 +33,13 @@ const SUMMONERS_200: &str = "summoners-200";
 const RR8_1: &str = "rr8-1";
 
 /// Section 13.8: the benchmark scenarios run 900 ticks, but their golden
-/// digests cover only the first 300 ticks of each.
-const BENCHMARK_GOLDEN_TICKS: u32 = 300;
+/// digests cover only the first 600 ticks of each (300 until A253, when
+/// their armies met sooner).
+const BENCHMARK_GOLDEN_TICKS: u32 = 600;
 
 /// The scenarios whose golden run is cut at [`BENCHMARK_GOLDEN_TICKS`]:
 /// those of section 9.3 and the two section 16.9 adds, which "join the
-/// golden set for their first 300 ticks".
+/// golden set for their first 600 ticks".
 const BENCHMARK_SCENARIOS: [&str; 5] =
     ["duel-2000", "ffa-5000", FFA4_3000, RR8_4000, SUMMONERS_200];
 

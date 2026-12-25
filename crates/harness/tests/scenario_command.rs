@@ -143,9 +143,9 @@ fn a_scenario_prints_its_digests_at_the_ticks_of_r6_28_then_its_result() {
     assert!(words[4] == "0" || words[4] == "1", "{result}");
 }
 
-/// Section 13.8: `duel-2000` is pinned over its first 300 ticks.
+/// Section 13.8: `duel-2000` is pinned over its first 600 ticks.
 #[test]
-fn duel_2000_is_run_for_300_ticks() {
+fn duel_2000_is_run_for_600_ticks() {
     let text = stdout_of(&["scenario", "duel-2000"]);
     let ticks: Vec<u32> = text
         .lines()
@@ -157,8 +157,8 @@ fn duel_2000_is_run_for_300_ticks() {
                 .expect("a tick")
         })
         .collect();
-    assert_eq!(ticks, digest_ticks(300));
-    assert_eq!(text.lines().last(), Some("result duel-2000 300 stopped -"));
+    assert_eq!(ticks, digest_ticks(600));
+    assert_eq!(text.lines().last(), Some("result duel-2000 600 stopped -"));
 }
 
 /// Section 13.5: run twice, the output is byte-for-byte identical.
@@ -241,9 +241,9 @@ fn boards_of(name: &str, text: &str) -> Vec<Vec<Vec<String>>> {
 }
 
 /// Section 16.9: the two benchmarks of the second milestone "join the
-/// golden set for their first 300 ticks".
+/// golden set for their first 600 ticks".
 #[test]
-fn section_16_9_the_new_benchmarks_are_run_for_300_ticks() {
+fn section_16_9_the_new_benchmarks_are_run_for_600_ticks() {
     let text = stdout_of(&["scenario", "ffa4-3000"]);
     let ticks: Vec<u32> = text
         .lines()
@@ -255,8 +255,8 @@ fn section_16_9_the_new_benchmarks_are_run_for_300_ticks() {
                 .expect("a tick")
         })
         .collect();
-    assert_eq!(ticks, digest_ticks(300));
-    assert_eq!(text.lines().last(), Some("result ffa4-3000 300 stopped -"));
+    assert_eq!(ticks, digest_ticks(600));
+    assert_eq!(text.lines().last(), Some("result ffa4-3000 600 stopped -"));
 
     let text = stdout_of(&["scenario", "rr8-4000"]);
     let boards = boards_of("rr8-4000", &text);
@@ -269,7 +269,7 @@ fn section_16_9_the_new_benchmarks_are_run_for_300_ticks() {
         assert_eq!(lines[0][2], "0");
         assert_eq!(lines[0][3], to_hex(&state_digest(&bytes).0));
         let last: u32 = lines.last().expect("a result")[2].parse().expect("a tick");
-        assert!(last <= 300);
+        assert!(last <= 600);
         let ticks: Vec<u32> = lines[..lines.len() - 1]
             .iter()
             .map(|words| words[2].parse().expect("a tick"))

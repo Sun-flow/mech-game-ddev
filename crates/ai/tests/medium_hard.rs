@@ -97,13 +97,12 @@ fn r19_17_hard_fills_the_categories_below_their_share() {
     //   the Sentinels at 121, x = 1,121. No two boxes meet, so each stands
     //   at the anchor.
     // R19.21, with 4,200 left: no pack is from an earlier round, so none
-    //   levels. Artillery, G = 300: Blast Radius 132, rate 66, and Splash
-    //   104, rate 52; the Shields' and the Sentinels' techs are below 50.
-    //   d3 % 2 = 1 picks Splash; Blast Radius for 400 would be a rate of
-    //   33, so 4,000 gold are kept.
-    let d = draws(1, 1, AI, 4);
+    //   levels. Artillery, G = 300: Blast Radius 136, rate 68, is the one
+    //   option: Splash, 80, has the rate 40, and the Shields' and the
+    //   Sentinels' techs are below 50 (Reflective Barrier 26, Regeneration
+    //   48). Splash for 400 would be a rate of 20, so 4,000 gold are kept.
+    let d = draws(1, 1, AI, 3);
     assert_eq!((d[0] % 31, d[1] % 31, d[2] % 31), (0, 19, 11));
-    assert_eq!(d[3] % 2, 1);
     let plan = hard(&duel(1, 5_000), 1);
     assert_eq!(
         plan.packs,
@@ -115,7 +114,7 @@ fn r19_17_hard_fills_the_categories_below_their_share() {
     );
     assert_eq!(
         plan.techs,
-        vec![tech(UnitKind::Artillery, Tech::SplashBoost)]
+        vec![tech(UnitKind::Artillery, Tech::BlastRadius)]
     );
     assert!(plan.levels.is_empty());
 }
@@ -710,14 +709,14 @@ fn rangers_board(gold: u32, count: u32) -> MatchState {
 #[test]
 fn r19_21_hard_picks_among_the_best_three_and_medium_among_the_best_five() {
     // Three packs of Rangers, G = 600, 200 gold: Entrench has the rate
-    // 112, then Range, Armour and High-Caliber 52 in the order of section
-    // 12.3; the others are below 50. Nothing else draws a value: no pack
-    // can be bought, and no level.
+    // 136, then Toxin 64, High-Caliber 56 and Range 52; the others are
+    // below 50 (Armour 48). Nothing else draws a value: no pack can be
+    // bought, and no level.
     let best = [
         Tech::Entrench,
-        Tech::RangeBoost,
-        Tech::ArmourBoost,
+        Tech::Toxin,
         Tech::HighCaliber,
+        Tech::RangeBoost,
     ];
     let state = rangers_board(200, 3);
     let (mut hard_took, mut medium_took) = (Vec::new(), Vec::new());
@@ -736,23 +735,23 @@ fn r19_21_hard_picks_among_the_best_three_and_medium_among_the_best_five() {
     // "there should be some variance in which it does": over the matches
     // each level takes every one of its options, and Hard never the fourth.
     assert!(best[..3].iter().all(|tech| hard_took.contains(tech)));
-    assert!(!hard_took.contains(&Tech::HighCaliber));
+    assert!(!hard_took.contains(&Tech::RangeBoost));
     assert!(best.iter().all(|tech| medium_took.contains(tech)));
 }
 
 /// R19.21: "Medium picks one of the first five at random".
 #[test]
 fn r19_21_medium_picks_among_five_when_there_are_more() {
-    // A Summoner at level 4, G = 1,200, 200 gold: eight techs are worth
-    // it, the best by rate Acidic Retort (400), Ranged Spawns (392), Soul
-    // Link (328), Healing Spawns (304) and Armour (248), then Hardened
-    // Frame (184).
+    // A Summoner at level 4, G = 1,200, 200 gold: seven techs are worth
+    // it, the best by rate Acidic Retort and Healing Spawns (440), in the
+    // order of section 12.3, Armour (416), Soul Link (200) and Hardened
+    // Frame (184), then Necromancy (144).
     let best = [
         Tech::AcidicRetort,
-        Tech::RangedSpawns,
-        Tech::SoulLink,
         Tech::HealingSpawns,
         Tech::ArmourBoost,
+        Tech::SoulLink,
+        Tech::HardenedFrame,
     ];
     let summoner = PlacedPack {
         level: 4,
@@ -777,11 +776,11 @@ fn r19_21_medium_picks_among_five_when_there_are_more() {
 #[test]
 fn r19_21_gold_is_kept_when_nothing_is_worth_half_its_price() {
     for level in [AiLevel::Medium, AiLevel::Hard] {
-        // One pack of Rangers, G = 200: Entrench's rate is 37.
+        // One pack of Rangers, G = 200: Entrench's rate is 45.
         let plan = plan_at(&rangers_board(5_000, 1), 1, level);
         assert_eq!(plan, RoundPlan::default(), "{level:?}");
-        // Two packs, G = 400: Entrench 149 for 200, rate 74, alone above
-        // 50; the second tech costs 400, and Range's 69 is a rate of 17.
+        // Two packs, G = 400: Entrench 181 for 200, rate 90, alone above
+        // 50; the second tech costs 400, and Toxin's 85 is a rate of 21.
         let plan = plan_at(&rangers_board(5_000, 2), 1, level);
         assert_eq!(plan.techs, vec![tech(UnitKind::Ranger, Tech::Entrench)]);
     }
@@ -791,9 +790,9 @@ fn r19_21_gold_is_kept_when_nothing_is_worth_half_its_price() {
 /// treemom: "techs dont need to infinitely repeat".
 #[test]
 fn r19_21_at_most_two_techs_are_bought_in_a_round() {
-    // Six packs of Rangers, G = 1,200: for 400 Entrench has the rate 112
-    // and Range, Armour and High-Caliber 52, so a second tech is always
-    // worth it, and a third would be for 600 (Entrench 74).
+    // Six packs of Rangers, G = 1,200: for 400 Entrench has the rate 136,
+    // Toxin 64, High-Caliber 56 and Range 52, so a second tech is always
+    // worth it, and a third would be for 600 (Entrench 90).
     for match_number in 1..=8 {
         for level in [AiLevel::Medium, AiLevel::Hard] {
             let plan = plan_at(&rangers_board(5_000, 6), match_number, level);
@@ -809,7 +808,8 @@ fn r19_21_at_most_two_techs_are_bought_in_a_round() {
 #[test]
 fn r19_21_levels_are_bought_while_there_is_gold_for_them() {
     // Strikers, G = 200 a pack: no tech of theirs reaches a rate of 50
-    // (Rapid Fire, 9 x 800 / 75 = 96 with both packs at level 2, is 48).
+    // before both packs have their level (Rapid Fire, 10 x 600 / 75 = 80
+    // with one pack at level 2, is 40).
     let own = [strikers(1, 900, 1_440)];
     assert_eq!(hard(&upgrades_board(199, &own), 1), RoundPlan::default());
     assert_eq!(hard(&upgrades_board(200, &own), 1).levels, vec![id(1)]);
@@ -836,8 +836,8 @@ fn r19_21_levels_are_bought_while_there_is_gold_for_them() {
 #[test]
 fn r19_21_levels_and_techs_share_the_gold_left() {
     // Three packs of Rangers, one of which can level, and 400 gold: the
-    // options are Entrench (112), the level (100) and Range, Armour and
-    // High-Caliber (52). Whatever is picked, all 400 gold are spent on two
+    // options are Entrench (136), the level (100), Toxin (64),
+    // High-Caliber (56) and Range (52). Whatever is picked, all 400 gold are spent on two
     // of them, and across the matches both a level and a tech are bought.
     let mut state = rangers_board(400, 3);
     state.player_mut(AI).unwrap().packs[0].xp = 1_000_000;
@@ -853,15 +853,20 @@ fn r19_21_levels_and_techs_share_the_gold_left() {
 
 #[test]
 fn r19_21_comes_after_the_packs_with_the_gold_left() {
-    // Round 2, 800 gold, Strikers only, the AI's Strikers from round 1 can
-    // level. Hard buys three packs of Strikers (600) first; 200 is left
-    // for the level, the one option (with G = 800 Rapid Fire's rate is 48).
-    // With 600 gold nothing is left for the level either. (Before the packs, as Easy does it, the level
-    // would have come first.)
+    // Round 2, 800 gold, Interceptors only, the AI's Interceptors from
+    // round 1 can level. Hard buys three packs of Interceptors (600) first;
+    // 200 is left for the level, the one option (with G = 800 their best
+    // techs, Armour and High-Caliber, 5 x 800 / 75 = 53, have the rate 26).
+    // With 600 gold nothing is left for the level either. (Before the
+    // packs, as Easy does it, the level would have come first.)
     let board = |gold: u32| {
         let mut state = duel(2, gold);
-        give_packs(&mut state, &[strikers(1, 900, 1_440)]);
-        ban_all_but(&mut state, &[UnitKind::Striker]);
+        let interceptors = PlacedPack {
+            xp: 1_000_000,
+            ..placed(UnitKind::Interceptor, 1, 1_260, 900)
+        };
+        give_packs(&mut state, &[interceptors]);
+        ban_all_but(&mut state, &[UnitKind::Interceptor]);
         state
     };
     let plan = hard(&board(800), 1);

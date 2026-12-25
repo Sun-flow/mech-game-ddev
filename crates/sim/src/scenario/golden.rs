@@ -502,7 +502,10 @@ fn beacon_1() -> Scenario {
 /// `summoners-1` (section 13.8): no walls; each player has a front of a
 /// Berserker, a Bruiser pack and a Sentinel pack, each of level 2, and two
 /// packs of Chaff, and three Summoners behind it, slot 1 the mirror image of slot 0,
-/// near enough that the front's dead lie within a Summoner's range. Both
+/// near enough that the front's dead lie within a Summoner's range. The
+/// fronts stand 400 apart: nearer, the fight is over at the pace of A253
+/// before a level 2 unit dies in a Summoner's range, and only Chaff and
+/// Thralls are copied. Both
 /// own Necromancy, Acidic Retort, Healing Spawns and Soul Link for the
 /// Summoner, so that Thralls and copies die on both sides, and not Ranged
 /// Spawns, so that they die among the enemy. Round seed 207.
