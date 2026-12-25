@@ -4385,7 +4385,7 @@ Each number is what the tech's first level added, in points of the margin, to an
 The Sentinel's army there holds 1,000 gold of Sentinels, so its numbers are three fifths of that column, rounded down.
 A point is taken as 8 gold, which is where the 75 of R19.21 comes from (600 / 8): 200 gold of packs added 25 points to such an army, averaged over the kinds.
 A tech for a kind that has no number here, as one Cross-Training opened, is worth 0.
-Incendiary Rounds was measured again with the burn of A255, which moved no other row.
+The table was measured with the burn of A255, at which Incendiary Rounds is worth 39 where the burn before it gave 10 at this pace; A255 moved no other row.
 
 | Kind | Worths |
 | --- | --- |
@@ -4397,7 +4397,7 @@ Incendiary Rounds was measured again with the burn of A255, which moved no other
 | Artillery | Armour 0, Splash 20, Hardened Frame 0, Overdrive 1, Blast Radius 34, Slow Shells 1 |
 | Chaff | Hardened Frame 8, Overdrive 5, Frenzy 4, Overwhelm 39, Expendable 4, Scavenge 13 |
 | Sniper | Armour 0, Hardened Frame 0, Stabilizer 2, Armour Pierce 7 |
-| Skirmisher | Range 7, Armour 5, Entrench 5, Incendiary Rounds 10 |
+| Skirmisher | Range 7, Armour 5, Entrench 5, Incendiary Rounds 39 |
 | Dragoon | Range 3, Armour 17, Overdrive 0, High-Caliber 11, Fortify 20, Regeneration 25 |
 | Berserker | Armour 14, Splash 5, High-Caliber 3, Lifesteal 13, Unstoppable 0, Death Throes 12, Final Stand 11, Undying 20, Retribution 5 |
 | Shield | Armour 1, Overdrive 0, Expand Barrier 0, Fortress Mode 0, Reflective Barrier 13 |
