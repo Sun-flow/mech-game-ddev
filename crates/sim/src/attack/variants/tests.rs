@@ -422,10 +422,10 @@ fn ac123_scorch_flak_and_flame_lance_set_burning_without_a_roll() {
         assert_eq!((foe.burn_ticks, foe.burn_by), (90, UnitId(GUN)));
         assert_eq!(state.rng, rng);
         assert_eq!(lost(&state), whole(dealt));
-        // Six times 30, credited to the gun.
+        // Six times 15, credited to the gun.
         pass(&mut state, 90);
-        assert_eq!(lost(&state), whole(dealt + 180));
-        assert_eq!(of(&state, GUN).damage_dealt, raw_of(dealt + 180));
+        assert_eq!(lost(&state), whole(dealt + 90));
+        assert_eq!(of(&state, GUN).damage_dealt, raw_of(dealt + 90));
     }
 }
 

@@ -412,10 +412,10 @@ fn ac123_a_shell_of_incendiary_shells_leaves_burning_ground_for_120_ticks() {
     for _ in 0..30 {
         tick();
     }
-    // The fire eight times 20 in its 120 ticks, and the burn six times 30:
-    // 160 + 180.
-    assert_eq!(of(&state, FOE).hp, hp - whole(340));
-    assert_eq!(of(&state, GUN).damage_dealt, raw_of(390 + 340));
+    // The fire eight times 20 in its 120 ticks, and the burn six times 15:
+    // 160 + 90.
+    assert_eq!(of(&state, FOE).hp, hp - whole(250));
+    assert_eq!(of(&state, GUN).damage_dealt, raw_of(390 + 250));
     assert_eq!(of(&state, FOE).slow_ticks, 0);
     assert!(state.grounds.is_empty());
 }

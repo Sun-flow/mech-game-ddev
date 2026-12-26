@@ -39,7 +39,7 @@ fn another_nonce(file: &mut MatchFile) {
         .iter_mut()
         .find(|plan| plan.slot == 1)
         .expect("slot 1's plan");
-    plan.nonce.0[1] ^= 1;
+    plan.nonce.0[1] ^= 2;
 }
 
 /// A duel of two people over seven rounds, in which both take cards.

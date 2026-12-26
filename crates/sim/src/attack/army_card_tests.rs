@@ -257,7 +257,7 @@ fn r20_21_a_counterattack_gains_from_neither_card_and_is_not_a_first_attack() {
 #[test]
 fn r20_21_damage_that_is_no_attack_of_step_6_gains_from_neither_card() {
     // Both players hold both cards, at tick 600. Poison takes 2,200 x 1/100,
-    // a burn 30 and a burning ground 20, all in one step 4.
+    // a burn 15 and a burning ground 20, all in one step 4.
     let cards = [Card::OpeningVolley, Card::AttritionDoctrine];
     let mut state = attacker(UnitKind::Striker, &cards);
     give_cards(&mut state, 1, &cards);
@@ -286,7 +286,7 @@ fn r20_21_damage_that_is_no_attack_of_step_6_gains_from_neither_card() {
         acid: false,
     });
     timers(&mut state, 1);
-    assert_eq!(of(&state, FOE).hp, whole(2_200 - 22 - 30 - 20));
+    assert_eq!(of(&state, FOE).hp, whole(2_200 - 22 - 15 - 20));
 
     // Death Throes: 250 less the Sentinel's 60.
     let mut state = attacker(UnitKind::Berserker, &cards);
@@ -676,14 +676,14 @@ fn p67_1_damage_of_step_4_itself_counts_from_its_own_tick() {
         sentinel.burn_by = UnitId(FOE);
         sentinel.unhit_ticks = 59;
     });
-    // The burn's last 30 instead of the heal that was due.
+    // The burn's last 15 instead of the heal that was due.
     timers(&mut state, 1);
     assert_eq!(of(&state, OURS).unhit_ticks, 0);
-    assert_eq!(of(&state, OURS).hp, whole(970));
+    assert_eq!(of(&state, OURS).hp, whole(985));
     timers(&mut state, 59);
-    assert_eq!(of(&state, OURS).hp, whole(970));
+    assert_eq!(of(&state, OURS).hp, whole(985));
     timers(&mut state, 1);
-    assert_eq!(of(&state, OURS).hp, whole(1_058));
+    assert_eq!(of(&state, OURS).hp, whole(1_073));
 
     // The fire of a ground, the unit's own side's included: its 20 in the
     // 15th tick, when the next heal was due.
@@ -702,7 +702,7 @@ fn p67_1_damage_of_step_4_itself_counts_from_its_own_tick() {
     });
     timers(&mut state, 15);
     assert_eq!(of(&state, OURS).unhit_ticks, 0);
-    assert_eq!(of(&state, OURS).hp, whole(1_038));
+    assert_eq!(of(&state, OURS).hp, whole(1_053));
 }
 
 #[test]

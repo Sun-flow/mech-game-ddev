@@ -84,11 +84,13 @@ pub fn card_worth(card: Card) -> CardWorth {
         Card::CryoRounds => Kind(11),
         Card::RendingBlades => Kind(10),
         Card::TracerRounds | Card::Sharpened | Card::Extended => Kind(9),
-        Card::ShockHammer | Card::ScorchFlak => Kind(8),
-        Card::HuntersMark | Card::ConcussiveBlows | Card::FlameLance => Kind(7),
-        Card::ToxicPulse | Card::Reinforced | Card::IncendiaryShells => Kind(6),
+        Card::ShockHammer => Kind(8),
+        Card::HuntersMark | Card::ConcussiveBlows => Kind(7),
+        Card::ToxicPulse | Card::Reinforced => Kind(6),
         Card::Swift => Kind(5),
-        Card::StaticBarrier => Kind(3),
+        Card::FlameLance => Kind(4),
+        Card::StaticBarrier | Card::ScorchFlak => Kind(3),
+        Card::IncendiaryShells => Kind(2),
         Card::Veteran => Price,
         // "Every other card", and the five the AI never takes (R20.31).
         Card::MassProduced
