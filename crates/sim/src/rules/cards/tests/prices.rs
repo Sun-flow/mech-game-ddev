@@ -52,13 +52,19 @@ fn ac123_a_packs_price_with_surplus_stock_mass_produced_and_elite() {
     assert_eq!(price(&[mass(Artillery)], Artillery), 200);
     assert_eq!(price(&[mass(Striker)], Artillery), 300, "its kind only");
     let elite = |kind| since_3_for(Card::Elite, kind);
-    assert_eq!(price(&[elite(Striker)], Striker), 300);
+    // "then x 7/4 with Elite for its kind": 200 x 7/4 = 350, and for the
+    // other tiers 100 x 7/4 = 175 and 300 x 7/4 = 525.
+    assert_eq!(price(&[elite(Striker)], Striker), 350);
     assert_eq!(price(&[elite(Striker)], Chaff), 100);
-    // "150 when it is Mass-Produced as well", whichever was taken first.
-    assert_eq!(price(&[elite(Striker), mass(Striker)], Striker), 150);
-    assert_eq!(price(&[mass(Striker), elite(Striker)], Striker), 150);
-    // "a tier 1 Elite pack with Surplus Stock costs 112": 75 x 3/2 = 112.5.
-    assert_eq!(price(&[elite(Chaff), surplus], Chaff), 112);
+    assert_eq!(price(&[elite(Chaff)], Chaff), 175);
+    assert_eq!(price(&[elite(Artillery)], Artillery), 525);
+    // "175 when it is Mass-Produced as well", whichever was taken first:
+    // (200 - 100) x 7/4.
+    assert_eq!(price(&[elite(Striker), mass(Striker)], Striker), 175);
+    assert_eq!(price(&[mass(Striker), elite(Striker)], Striker), 175);
+    // "a tier 1 Elite pack with Surplus Stock costs 131": 75 x 7/4 =
+    // 131.25.
+    assert_eq!(price(&[elite(Chaff), surplus], Chaff), 131);
 }
 
 #[test]
@@ -222,15 +228,15 @@ fn ac122_a_pack_and_its_levels_have_what_was_paid_for_them_as_paid() {
         &[],
     );
     buying.levels = vec![UnitId(1)];
-    // 75 + 300 + a level at 100.
-    assert_eq!(apply_plan(&mut state, Slot(0), &buying), Ok(525));
+    // 75 + 350 + a level at 100.
+    assert_eq!(apply_plan(&mut state, Slot(0), &buying), Ok(475));
     let packs = &state.players[0].packs;
     let of = |index: usize| (packs[index].level, packs[index].paid);
     assert_eq!(of(0), (2, 300), "200 in round 1 and 100 for the level");
     assert_eq!(of(1), (1, 100), "bought before Surplus Stock was held");
     assert_eq!(of(2), (1, 75));
     // R20.18: an Elite pack is bought at level 2.
-    assert_eq!(of(3), (2, 300));
+    assert_eq!(of(3), (2, 350));
 }
 
 #[test]

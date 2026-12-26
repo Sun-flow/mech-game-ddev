@@ -729,8 +729,8 @@ fn r8_10_what_the_chaff_of_the_bay_do_counts_for_the_sentinels_pack_and_a_surviv
 
 #[test]
 fn r8_10_the_count_follows_the_maximum_hp_after_the_cards() {
-    // Improved: 2,640 x 5 / 2,200 = 6. Mass-Produced: 1,540, 3.5, so 3.
-    for (max_hp, chaff) in [(2_640, 6), (1_540, 3), (2_420, 5)] {
+    // Improved: 2,640 x 5 / 2,200 = 6. Mass-Produced: 1,650, 3.75, so 3.
+    for (max_hp, chaff) in [(2_640, 6), (1_650, 3), (2_420, 5)] {
         let mut state = fallen_sentinel(Vec::new());
         state.players[0].stats[UnitKind::Sentinel as usize].max_hp = whole(max_hp);
         run(&mut state, vec![death(SENTINEL, FOE)]);

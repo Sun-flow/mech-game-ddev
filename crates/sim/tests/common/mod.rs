@@ -194,7 +194,7 @@ pub fn assert_starts_as_a_battle(name: &str, state: &BattleState) {
         assert!(!unit.attacked, "{name}");
         assert_eq!(unit.unhit_ticks, 0, "{name}");
         let shield = if owner.holds_card(Card::DeploymentShields) {
-            stats.max_hp.ratio(1, 10)
+            stats.max_hp.ratio(3, 20)
         } else {
             Fx::ZERO
         };

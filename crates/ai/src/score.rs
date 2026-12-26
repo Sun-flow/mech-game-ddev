@@ -383,7 +383,7 @@ mod tests {
         // One kind upgrade held with Strikers, then two.
         let one = [(Card::Reinforced, striker)];
         assert_eq!(holding(&one, UnitKind::Striker), 4);
-        let two = [(Card::Reinforced, striker), (Card::Swift, striker)];
+        let two = [(Card::Reinforced, striker), (Card::Sharpened, striker)];
         assert_eq!(holding(&two, UnitKind::Striker), 8);
         // A kind upgrade held with another kind adds to that kind alone.
         let other = [(Card::Reinforced, Some(UnitKind::Ranger))];

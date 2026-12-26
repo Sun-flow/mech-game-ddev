@@ -35,19 +35,19 @@ use CardEffect::{Always, ForEachKindPlaced, MostPlacedKind};
 
 /// The cards that change a stat, in the order of the table of R20.19.
 static CARD_EFFECTS: [(Card, CardEffect); 13] = [
-    (Card::Reinforced, Always(&[scale(Stat::MaxHp, 11, 10)])),
-    (Card::HardenedArmy, Always(&[scale(Stat::MaxHp, 11, 10)])),
-    (Card::Swift, Always(&[scale(Stat::MoveSpeed, 23, 20)])),
-    (Card::ForcedMarch, Always(&[scale(Stat::MoveSpeed, 11, 10)])),
-    (Card::Sharpened, Always(&[scale(Stat::Damage, 11, 10)])),
-    (Card::Munitions, Always(&[scale(Stat::Damage, 11, 10)])),
+    (Card::Reinforced, Always(&[scale(Stat::MaxHp, 23, 20)])),
+    (Card::HardenedArmy, Always(&[scale(Stat::MaxHp, 6, 5)])),
+    (Card::Swift, Always(&[scale(Stat::MoveSpeed, 3, 2)])),
+    (Card::ForcedMarch, Always(&[scale(Stat::MoveSpeed, 5, 4)])),
+    (Card::Sharpened, Always(&[scale(Stat::Damage, 6, 5)])),
+    (Card::Munitions, Always(&[scale(Stat::Damage, 6, 5)])),
     (
         Card::Extended,
-        Always(&[StatChange::Add(Stat::AttackRange, whole(30))]),
+        Always(&[StatChange::Add(Stat::AttackRange, whole(60))]),
     ),
     (
         Card::Rapid,
-        Always(&[scale(Stat::AttacksPerSecond, 23, 20)]),
+        Always(&[scale(Stat::AttacksPerSecond, 13, 10)]),
     ),
     (
         Card::Improved,
@@ -59,7 +59,7 @@ static CARD_EFFECTS: [(Card, CardEffect); 13] = [
     ),
     (
         Card::MassProduced,
-        Always(&[scale(Stat::MaxHp, 7, 10), scale(Stat::Damage, 7, 10)]),
+        Always(&[scale(Stat::MaxHp, 3, 4), scale(Stat::Damage, 3, 4)]),
     ),
     (
         Card::CombinedArms,

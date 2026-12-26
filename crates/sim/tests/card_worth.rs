@@ -119,8 +119,8 @@ fn every_card_has_the_worth_section_12_18_gives_it() {
             assert_eq!(card_worth(card), CardWorth::Gold(0), "{card:?}");
         }
     }
-    // 59 cards have a row of their own; 13 are the others.
-    assert_eq!(seen.len(), 59);
+    // 61 cards have a row of their own; 11 are the others.
+    assert_eq!(seen.len(), 61);
 }
 
 #[test]

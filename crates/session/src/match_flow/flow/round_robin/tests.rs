@@ -783,7 +783,7 @@ fn r16_5_a_copy_is_the_copied_players_army_turned_and_seeded_real_player_first()
             .filter(|unit| unit.owner == Slot(2))
             .all(|unit| unit.team == TeamId(2))
     );
-    // Its card is with it: the Sniper's 650 HP x 11/10.
+    // Its card is with it: the Sniper's 650 HP x 6/5.
     let sniper = |slot| {
         let mut units = battle.units.iter();
         units
@@ -793,7 +793,7 @@ fn r16_5_a_copy_is_the_copied_players_army_turned_and_seeded_real_player_first()
     };
     assert_eq!(
         (sniper(2), sniper(5)),
-        (Fx::from_int(715), Fx::from_int(650))
+        (Fx::from_int(780), Fx::from_int(650))
     );
 }
 

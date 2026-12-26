@@ -76,7 +76,7 @@ impl Fired {
 }
 
 /// R8.11, Field Repairs (R20.21), for the unit at `index` if it is still
-/// alive: once no damage has reached it for 90 ticks it gains 1/100 of its
+/// alive: once no damage has reached it for 60 ticks it gains 1/25 of its
 /// maximum HP each 15 ticks, up to maximum HP, if its owner holds the card.
 fn field_repairs(state: &mut BattleState, index: usize) {
     let constants = rule_constants();
@@ -147,7 +147,7 @@ fn count_down_tech_timers(state: &mut BattleState, index: usize, before: Fired) 
 
 /// R8.11, "damage over time", for the living unit at `index`: its poison
 /// counts down and, each 15 ticks, takes its maximum HP x stacks / 100; then,
-/// if it is still alive, its burn counts down and, each 15 ticks, takes 10.
+/// if it is still alive, its burn counts down and, each 15 ticks, takes 15.
 /// Both ignore armour and are credited to the unit whose shot applied them,
 /// alive or not; a death joins this tick's death list.
 fn damage_over_time(state: &mut BattleState, frame: &mut TickFrame, index: usize) {
@@ -440,16 +440,16 @@ mod tests {
 
     #[test]
     fn r17_8_poison_and_burn_name_their_units_as_damagers_and_a_kill_shares_experience() {
-        // A Chaff (tier 1, a pack of 18: w = 360 / 18 = 20) with 15 HP left,
+        // A Chaff (tier 1, a pack of 18: w = 360 / 18 = 20) with 20 HP left,
         // burning by the Skirmisher and poisoned by the Ranger.
         let mut state = scene(vec![Unit {
-            hp: whole(15),
+            hp: whole(20),
             burn_ticks: 16,
             burn_by: UnitId(SKIRMISHER),
             ..poisoned(FOE, UnitKind::Chaff, 5, 32)
         }]);
 
-        // Call 1: the burn takes 10. Call 2: the poison takes the 5 left.
+        // Call 1: the burn takes 15. Call 2: the poison takes the 5 left.
         step_4(&mut state);
         assert_eq!(of(&state, FOE).damagers, vec![UnitId(SKIRMISHER)]);
         step_4(&mut state);
@@ -481,19 +481,19 @@ mod tests {
     }
 
     #[test]
-    fn example_23_a_burn_takes_10_each_15_ticks_six_times_ignoring_armour() {
-        // A Sentinel has armour 60: the 10 is taken whole.
+    fn example_23_a_burn_takes_15_each_15_ticks_six_times_ignoring_armour() {
+        // A Sentinel has armour 60: the 15 is taken whole, 90 in all.
         let mut state = scene(vec![burning(FOE, UnitKind::Sentinel, 90)]);
 
         let lost = losses(&mut state, FOE, 130);
 
-        let expected: Vec<(u32, i32)> = (1..=6).map(|n| (15 * n, 10 * 65_536)).collect();
+        let expected: Vec<(u32, i32)> = (1..=6).map(|n| (15 * n, 15 * 65_536)).collect();
         assert_eq!(lost, expected);
         let sentinel = of(&state, FOE);
-        assert_eq!(sentinel.hp, whole(2_200 - 60));
+        assert_eq!(sentinel.hp, whole(2_200 - 90));
         assert_eq!(sentinel.burn_ticks, 0);
         assert_eq!(sentinel.burn_by, UnitId(SKIRMISHER));
-        assert_eq!(of(&state, SKIRMISHER).damage_dealt, raw_of(60));
+        assert_eq!(of(&state, SKIRMISHER).damage_dealt, raw_of(90));
         assert_eq!(of(&state, RANGER).damage_dealt, 0);
     }
 
@@ -502,15 +502,15 @@ mod tests {
         let mut state = scene(vec![burning(FOE, UnitKind::Sentinel, 90)]);
         assert_eq!(
             losses(&mut state, FOE, 40),
-            vec![(15, 10 * 65_536), (30, 10 * 65_536)]
+            vec![(15, 15 * 65_536), (30, 15 * 65_536)]
         );
         assert_eq!(of(&state, FOE).burn_ticks, 50);
         // Set burning again in step 7 of tick T + 40.
         state.units[2].burn_ticks = 90;
 
-        // 10 in ticks T + 55 to T + 130: calls 15 to 90 from here.
+        // 15 in ticks T + 55 to T + 130: calls 15 to 90 from here.
         let lost = losses(&mut state, FOE, 100);
-        let expected: Vec<(u32, i32)> = (1..=6).map(|n| (15 * n, 10 * 65_536)).collect();
+        let expected: Vec<(u32, i32)> = (1..=6).map(|n| (15 * n, 15 * 65_536)).collect();
         assert_eq!(lost, expected);
     }
 
@@ -537,16 +537,16 @@ mod tests {
                 BattleEvent::Hit {
                     victim: UnitId(FOE),
                     attacker: UnitId(SKIRMISHER),
-                    removed: whole(10),
+                    removed: whole(15),
                     pos,
                 },
             ]
         );
         assert!(frame.deaths.is_empty());
         assert_eq!(of(&state, RANGER).damage_dealt, raw_of(44));
-        assert_eq!(of(&state, SKIRMISHER).damage_dealt, raw_of(10));
+        assert_eq!(of(&state, SKIRMISHER).damage_dealt, raw_of(15));
         let sentinel = of(&state, FOE);
-        assert_eq!(sentinel.damage_soaked, raw_of(54));
+        assert_eq!(sentinel.damage_soaked, raw_of(59));
         assert_eq!((sentinel.poison_ticks, sentinel.burn_ticks), (15, 30));
     }
 
@@ -618,7 +618,8 @@ mod tests {
     fn r8_11_a_death_by_burn_credits_the_unit_that_set_it_burning_alive_or_not() {
         for skirmisher_alive in [true, false] {
             let mut state = scene(vec![Unit {
-                hp: whole(10),
+                // The burn's 15 is all it has.
+                hp: whole(15),
                 ..burning(FOE, UnitKind::Striker, 46)
             }]);
             state.units[1].alive = skirmisher_alive;
@@ -627,7 +628,7 @@ mod tests {
 
             assert!(!of(&state, FOE).alive);
             assert_eq!(of(&state, SKIRMISHER).kills, 1);
-            assert_eq!(of(&state, SKIRMISHER).damage_dealt, raw_of(10));
+            assert_eq!(of(&state, SKIRMISHER).damage_dealt, raw_of(15));
             assert_eq!(of(&state, RANGER).kills, 0);
             assert_eq!(
                 frame.deaths,

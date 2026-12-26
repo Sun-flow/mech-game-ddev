@@ -208,7 +208,7 @@ fn taken_plain(round: u32, army: &[(UnitKind, u32)], cards: &[Card]) -> u8 {
 
 #[test]
 fn r20_31_medium_and_hard_take_the_highest_gain_and_the_first_on_a_tie() {
-    // Round 3, no pack. Munitions (Army 4): 4 in 100 of 0 + 100 x 3 is 12,
+    // Round 3, no pack. Munitions (Army 7): 7 in 100 of 0 + 100 x 3 is 21,
     // less its 200. Swarm Drop: 100, free. Line Drop: 200 - 100 = 100. Recon
     // Drop: 200 - 50 = 150, the most, though Munitions costs the most.
     let cards = [
@@ -237,16 +237,17 @@ fn r20_31_medium_and_hard_take_the_highest_gain_and_the_first_on_a_tie() {
 fn r20_31_medium_and_hard_skip_unless_the_gain_is_more_than_the_skips_50() {
     // Rapid Deployment is worth 50 and free: a gain of exactly 50, a skip.
     assert_eq!(taken_plain(3, &[], &[Card::RapidDeployment]), 0);
-    // Investment (Rounds 75, cost 100) in round 5: 75 x (7 - 5) - 100 = 50,
-    // a skip; in round 4: 75 x 3 - 100 = 125.
+    // Investment (Rounds 60, cost 100) in round 5: 60 x (7 - 5) - 100 = 20,
+    // a skip; in round 4: 60 x 3 - 100 = 80.
     assert_eq!(taken_plain(5, &[], &[Card::Investment]), 0);
     assert_eq!(taken_plain(4, &[], &[Card::Investment]), 1);
     // Supply Line (Rounds 40, cost 100) in round 3: 40 x 4 - 100 = 60, just
     // above; in round 4: 20.
     assert_eq!(taken_plain(3, &[], &[Card::SupplyLine]), 1);
     assert_eq!(taken_plain(4, &[], &[Card::SupplyLine]), 0);
-    // Drill is worth 40 and free; Munitions loses 188; Interest and Forced
-    // March are worth nothing. None is worth the skip, alone or together.
+    // Drill is worth 40 and free; Munitions (7 in 100 of 200 + 100 x 3 is
+    // 35, less its 200) loses 165; Interest and Forced March are worth
+    // nothing. None is worth the skip, alone or together.
     let none = [
         Card::Drill,
         Card::Munitions,
@@ -263,16 +264,19 @@ fn r20_31_medium_and_hard_skip_unless_the_gain_is_more_than_the_skips_50() {
 #[test]
 fn section_12_18_a_rounds_worth_counts_the_rounds_up_to_round_7() {
     // War Chest (Rounds 100, cost 300), Field Academy (Rounds 120, cost
-    // 200) and Investment (Rounds 75, cost 100).
+    // 300) and Investment (Rounds 60, cost 100).
     let cards = [Card::WarChest, Card::FieldAcademy, Card::Investment];
-    // Round 3, four rounds: 400 - 300 = 100, 480 - 200 = 280, 300 - 100 =
-    // 200.
+    // Round 3, four rounds: 400 - 300 = 100, 480 - 300 = 180, 240 - 100 =
+    // 140: Field Academy. Without it, Investment.
     assert_eq!(taken_plain(3, &[], &cards), 2);
-    // Round 4, three: 0, 160 and 125.
-    assert_eq!(taken_plain(4, &[], &cards), 2);
+    assert_eq!(taken_plain(3, &[], &cards[..2]), 2);
+    assert_eq!(taken_plain(3, &[], &[cards[0], cards[2]]), 2);
+    // Round 4, three: 0, 60 and 80.
+    assert_eq!(taken_plain(4, &[], &cards), 3);
+    assert_eq!(taken_plain(4, &[], &cards[..2]), 2);
     assert_eq!(taken_plain(4, &[], &[cards[0], cards[2]]), 2);
-    // Round 5, two: -100, 40 and 50. Round 6, the last that counts: -200,
-    // -80 and -25. From round 7 on they are worth nothing.
+    // Round 5, two: -100, -60 and 20. Round 6, the last that counts: -200,
+    // -180 and -40. From round 7 on they are worth nothing.
     for round in 5..=9 {
         assert_eq!(taken_plain(round, &[], &cards), 0, "round {round}");
     }
@@ -342,9 +346,10 @@ fn section_12_18_an_army_by_kinds_worth_counts_six_kinds_at_most() {
 #[test]
 fn section_12_18_a_kind_worth_is_a_share_of_the_packs_of_the_cards_kind() {
     let sentinel = Some(UnitKind::Sentinel);
-    // Elite (Kind 40) costs 300. Round 5, Sentinels at levels 1 and 2: 40
-    // in 100 of 600 + 50 x 5 is 340, a gain of 40; the Artillery's 1,500
-    // are not counted. At levels 1 and 3: 40 in 100 of 1,050 is 420.
+    // Elite (Kind 20) costs 400. Round 5, Sentinels at levels 1 and 9: 20
+    // in 100 of 2,000 + 50 x 5 is 450, a gain of exactly 50; the
+    // Artillery's 1,500 are not counted, with which it would be 750. At
+    // levels 1 and 10: 20 in 100 of 2,450 is 490, a gain of 90.
     let army = |level| {
         [
             (UnitKind::Sentinel, 1),
@@ -352,12 +357,17 @@ fn section_12_18_a_kind_worth_is_a_share_of_the_packs_of_the_cards_kind() {
             (UnitKind::Sentinel, level),
         ]
     };
-    assert_eq!(taken(5, &army(2), &[(Card::Elite, sentinel)]), 0);
-    assert_eq!(taken(5, &army(3), &[(Card::Elite, sentinel)]), 1);
-    // "A division rounded down": Rapid (Kind 7) costs 100. Sentinels of
-    // 2,000 in round 3: 7 in 100 of 2,150 is 150.5, so 150 and a gain of
-    // exactly 50. In round 5: 7 in 100 of 2,250 is 157.5, so 157.
-    let two = [(UnitKind::Sentinel, 5), (UnitKind::Sentinel, 5)];
+    assert_eq!(taken(5, &army(9), &[(Card::Elite, sentinel)]), 0);
+    assert_eq!(taken(5, &army(10), &[(Card::Elite, sentinel)]), 1);
+    // "A division rounded down": Static Barrier (Kind 3) costs 50. Shields
+    // of 3,000 in round 7: 3 in 100 of 3,350 is 100.5, so 100 and a gain of
+    // exactly 50. In round 8: 3 in 100 of 3,400 is 102.
+    let two = [(UnitKind::Shield, 5), (UnitKind::Shield, 5)];
+    assert_eq!(taken_plain(7, &two, &[Card::StaticBarrier]), 0);
+    assert_eq!(taken_plain(8, &two, &[Card::StaticBarrier]), 1);
+    // Rapid (Kind 13) costs 100. Sentinels of 1,000 in round 3: 13 in 100
+    // of 1,150 is 149.5, so 149. In round 5: 162.5, so 162.
+    let two = [(UnitKind::Sentinel, 3), (UnitKind::Sentinel, 2)];
     assert_eq!(taken(3, &two, &[(Card::Rapid, sentinel)]), 0);
     assert_eq!(taken(5, &two, &[(Card::Rapid, sentinel)]), 1);
     // A variant's kind is the one it names. Corrosive Darts (Kind 20) costs
@@ -370,18 +380,19 @@ fn section_12_18_a_kind_worth_is_a_share_of_the_packs_of_the_cards_kind() {
 
 #[test]
 fn r20_31_medium_and_hard_leave_out_templates_and_variants_of_kinds_they_have_not() {
-    // Round 30, so that a card for a kind without a pack would have a gain:
-    // such a kind's gold is 50 x 30 = 1,500. The AI has Sentinels (200 +
-    // 1,500) and Skirmishers (100 + 1,500); the other player has all.
-    // Elite (Kind 40, cost 300) for Shields: 600 - 300 = 300, left out.
-    // Toxic Canisters (Kind 20, cost 100), the Seeder's: 300 - 100 = 200,
-    // left out. Improved (Kind 13, cost 100) for Sentinels: 221 - 100 = 121.
-    // Corrosive Darts (Kind 20, cost 200), the Skirmisher's: 320 - 200 =
-    // 120.
-    let mut state = duel(30, 5_000);
+    // Round 50, so that a card for a kind without a pack would have a gain:
+    // such a kind's gold is 50 x 50 = 2,500. The AI has Sentinels at level
+    // 4 (800 + 2,500) and Skirmishers (100 + 2,500); the other player has
+    // all.
+    // Elite (Kind 20, cost 400) for Shields: 500 - 400 = 100, left out.
+    // Toxic Canisters (Kind 20, cost 100), the Seeder's: 500 - 100 = 400,
+    // left out. Improved (Kind 13, cost 100) for Sentinels: 429 - 100 = 329.
+    // Corrosive Darts (Kind 20, cost 200), the Skirmisher's: 520 - 200 =
+    // 320.
+    let mut state = duel(50, 5_000);
     give_army(
         &mut state,
-        &[(UnitKind::Sentinel, 1), (UnitKind::Skirmisher, 1)],
+        &[(UnitKind::Sentinel, 4), (UnitKind::Skirmisher, 1)],
     );
     let cards = [
         (Card::Elite, Some(UnitKind::Shield)),
@@ -404,7 +415,7 @@ fn r20_31_medium_and_hard_leave_out_templates_and_variants_of_kinds_they_have_no
         assert_eq!(plan_at(&state, 1, level).card, 0, "{level:?}");
     }
     // Easy takes any of them.
-    assert!(ids_easy_takes_on(30).all(|id| easy_plan(&state, id).card > 0));
+    assert!(ids_easy_takes_on(50).all(|id| easy_plan(&state, id).card > 0));
 }
 
 #[test]
@@ -883,12 +894,13 @@ fn r20_34_packs_are_bought_at_the_ais_prices() {
     assert_eq!(stock(224, UnitKind::Sniper), 2);
     assert_eq!(stock(225, UnitKind::Sniper), 3);
     assert_eq!(stock(199, UnitKind::Striker), 0);
-    // Elite: half as much again, 300 for Strikers.
+    // Elite: x 7/4, 350 for Strikers.
     let elite = |gold| {
         let kind = UnitKind::Striker;
         bought(gold, kind, Card::Elite, Some(kind))
     };
-    assert_eq!((elite(299), elite(300), elite(599)), (0, 1, 1));
+    assert_eq!((elite(349), elite(350), elite(699)), (0, 1, 1));
+    assert_eq!(elite(700), 2);
     // Mass-Produced: 100 less, 100 for Strikers.
     let massed = |gold| {
         let kind = UnitKind::Striker;
@@ -906,28 +918,28 @@ fn r20_34_packs_are_bought_at_the_ais_prices() {
 /// chosen by the player as the card leaves them (R20.34)."
 #[test]
 fn r19_17_the_card_taken_this_round_counts_for_its_kind() {
-    // Round 5, nothing to read: two packs of Strikers at level 2 and three
-    // of Sentinels, 1,000 in all by section 12.2. Ranged holds 400 and is
+    // Round 5, nothing to read: two packs of Strikers, at levels 5 and 6,
+    // and three of Sentinels, 1,000 in all by section 12.2. Ranged holds 400 and is
     // below its share for Strikers (40,000 < 35 x 1,200 = 42,000) and for
     // Artillery (35 x 1,300); support and swarm hold nothing; frontline
     // holds 600. So the best score is 6, and the dearest kinds that have it
     // are Artillery and Shields, Artillery first in section 12.1.
     let army = [
-        (UnitKind::Striker, 2),
-        (UnitKind::Striker, 2),
+        (UnitKind::Striker, 5),
+        (UnitKind::Striker, 6),
         (UnitKind::Sentinel, 1),
         (UnitKind::Sentinel, 1),
         (UnitKind::Sentinel, 1),
     ];
-    let mut without = duel(5, 300);
+    let mut without = duel(5, 350);
     give_army(&mut without, &army);
     let plan = plan_at(&without, 1, AiLevel::Hard);
     assert_eq!(kinds(&plan.packs), vec![UnitKind::Artillery]);
-    // Elite for Strikers (Kind 40, cost 300): 40 in 100 of 2 x 200 x 2 + 50
-    // x 5 = 1,050 is 420, a gain of 120: taken, which leaves 300 of 600.
-    // Strikers now score 6 + 4 = 10 and come before Artillery, which 300
-    // would buy too; they cost 300 with Elite (R20.16).
-    let mut with = duel(5, 600);
+    // Elite for Strikers (Kind 20, cost 400): 20 in 100 of 200 x 5 + 200 x
+    // 6 + 50 x 5 = 2,450 is 490, a gain of 90: taken, which leaves 350 of
+    // 750. Strikers now score 6 + 4 = 10 and come before Artillery, which
+    // 350 would buy too; they cost 350 with Elite (R20.16).
+    let mut with = duel(5, 750);
     give_army(&mut with, &army);
     offer(&mut with, &[(Card::Elite, Some(UnitKind::Striker))]);
     let plan = plan_at(&with, 1, AiLevel::Hard);
@@ -1101,19 +1113,20 @@ fn r20_34_a_tech_that_cross_training_opened_is_worth_nothing_to_the_ai() {
 }
 
 #[test]
-fn r20_34_the_range_read_includes_extendeds_30() {
-    // Snipers read 500: row depth 110 + 400 x 5/4 = 610. With Extended 530:
-    // 647 (647.5 rounded down). d0 % 31 deeper, at most depth 710, where
-    // the box (hd 10) ends at the zone's back edge.
-    let mut state = duel(3, 100);
-    ban_all_but(&mut state, &[UnitKind::Sniper]);
-    for (held, row) in [(false, 610), (true, 647)] {
+fn r20_34_the_range_read_includes_extendeds_60() {
+    // Echoes, a kind Extended is open to (section 12.17), read 240, their
+    // 200 and the first level of Range (R19.10): row depth 110 + 140 x 5/4
+    // = 285. With Extended 300: 110 + 200 x 5/4 = 360. d0 % 31 deeper.
+    // Their box is square, so the pack is not rotated.
+    let mut state = duel(3, 200);
+    ban_all_but(&mut state, &[UnitKind::Echo]);
+    for (held, row) in [(false, 285), (true, 360)] {
         if held {
-            hold(&mut state, Card::Extended, Some(UnitKind::Sniper));
+            hold(&mut state, Card::Extended, Some(UnitKind::Echo));
         }
         for id in 1..=5 {
             let deeper = i32::try_from(draws(id, 3, AI, 1)[0] % 31).unwrap();
-            let expected = planned(UnitKind::Sniper, 1, 720 + row + deeper, 1_260);
+            let expected = planned(UnitKind::Echo, 1, 720 + row + deeper, 1_260);
             let plan = plan_at(&state, id, AiLevel::Hard);
             assert_eq!(plan.packs, vec![expected], "match {id}");
         }

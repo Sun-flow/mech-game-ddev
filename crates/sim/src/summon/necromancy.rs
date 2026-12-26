@@ -119,7 +119,7 @@ impl Necromancers {
 /// R21.16: a copy of `victim` appears where it was, for the owner of
 /// `summoner`: its kind and level, with that owner's stats and techs, at
 /// full strength, and with the shield of Deployment Shields if that owner
-/// holds the card: a tenth of the HP it appears with (P77.3).
+/// holds the card: 3/20 of the HP it appears with (P77.3).
 fn raise_copy(
     state: &mut BattleState,
     frame: &mut TickFrame,

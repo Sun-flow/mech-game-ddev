@@ -122,6 +122,11 @@ impl Run {
     /// random source starts at `first` in place of 0: another match ID and
     /// other nonces, so other offers.
     fn started_from(first: u8) -> Run {
+        Run::started_from_with(first, PLAIN)
+    }
+
+    /// [`Run::started_from`] with `settings` in place of the plain ones.
+    fn started_from_with(first: u8, settings: MatchSettings) -> Run {
         let config = SessionConfig {
             game_version: VERSION.to_string(),
             corrupt_tick: None,
@@ -136,6 +141,9 @@ impl Run {
         run.ok(Command::PlayAgainstAi {
             name: "Player 1".to_string(),
         });
+        if settings != PLAIN {
+            run.ok(Command::SetMatchSettings(settings));
+        }
         run.ok(Command::SetReady(true));
         run.ok(Command::StartMatch);
         run.step(0);
@@ -3308,7 +3316,19 @@ fn of_round<'a>(events: &'a [GameEvent], round: u32, name: &str) -> Vec<&'a Even
 /// is a skip for 50 gold.
 #[test]
 fn r20_4_a_round_from_the_second_has_an_offer_and_a_card_taken_is_held_and_replayed() {
-    let mut run = Run::started();
+    // The first match, by where its random source starts, in which the AI
+    // takes a card of round 2's offer: what is dealt depends on the match
+    // ID, and the AI skips an offer that is worth too little to it.
+    let ai_takes_a_card = |first: &u8| {
+        let mut run = Run::started_from(*first);
+        run.quick_round();
+        run.quick_round();
+        !run.state().players[1].cards.is_empty()
+    };
+    let first = (0..=u8::MAX)
+        .find(ai_takes_a_card)
+        .expect("a match in which the AI takes a card in round 2");
+    let mut run = Run::started_from(first);
     assert_eq!(run.state().offer, None);
     run.quick_round();
     assert!(of_round(&run.events, 1, "card_offered").is_empty());
@@ -3563,8 +3583,21 @@ fn r20_1_with_the_cards_off_a_match_plays_as_before() {
         cards: false,
         ..PLAIN
     };
-    let mut on = Run::started();
-    let mut off = Run::started_with(settings);
+    // The first match, by where its random source starts, in which the AI
+    // skips round 2's offer, as the player does: what is dealt depends on
+    // the match ID, and an AI that takes a card has no skip's gold and may
+    // buy other packs.
+    let ai_skips = |first: &u8| {
+        let mut on = Run::started_from(*first);
+        on.quick_round();
+        on.quick_round();
+        on.state().players[1].cards.is_empty()
+    };
+    let first = (0..=u8::MAX)
+        .find(ai_skips)
+        .expect("a match in which the AI skips the offer of round 2");
+    let mut on = Run::started_from(first);
+    let mut off = Run::started_from_with(first, settings);
     on.quick_round();
     off.quick_round();
     assert!(on.state().offer.is_some());
@@ -3589,6 +3622,11 @@ fn r20_1_with_the_cards_off_a_match_plays_as_before() {
     // Both matches are in Build 3 with the same plans but for the skips:
     // one skip each, of round 2, apart.
     for slot in 0..2 {
+        assert_eq!(on.state().players[slot].cards, []);
+        assert_eq!(
+            on.state().players[slot].packs,
+            off.state().players[slot].packs
+        );
         assert_eq!(
             on.state().players[slot].gold,
             off.state().players[slot].gold + SKIP_GOLD

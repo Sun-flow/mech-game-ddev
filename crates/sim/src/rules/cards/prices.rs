@@ -27,7 +27,7 @@ pub(in crate::rules) fn share_of(amount: u32, by: Ratio) -> u32 {
 
 /// R20.16, a pack: what one pack of `kind` costs `player`: "the cost of
 /// section 12.2; less 25 with Surplus Stock for a tier 1 pack; less 100
-/// with Mass-Produced for its kind; then x 3/2 with Elite for its kind".
+/// with Mass-Produced for its kind; then x 7/4 with Elite for its kind".
 pub fn pack_price(player: &PlayerState, kind: UnitKind) -> u32 {
     let row = pack(kind);
     let mut price = row.cost;

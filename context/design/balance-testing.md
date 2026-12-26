@@ -127,7 +127,42 @@ What the table does not hold:
 - **Not measurable with the harness:** Redeploy, Recycler, Mobile Command, the two beacons, Drilled Crews, Mastery and Cross-Training.
 - **The Summoner:** no card needs a rule or a number of its own for it.
 
-The cards that miss, with the numbers tried for them, are in [../open-questions/P72.md](../open-questions/P72.md).
+The cards that miss, with the numbers tried for them, are in [the answered rows](../questions-answered/2026-12-25-1115-card-balance-pass.md).
+
+**After the balance pass (A254, A255).** treemom's numbers, measured on 2026-12-25 in round 5 with the same method, 100 armies for the army-wide cards and 24 for each kind, the Summoner among the kinds.
+The column Before is the table above.
+
+| Card | Before | After |
+| --- | --- | --- |
+| Reinforced | 60 | 90 ± 9 |
+| Sharpened | 76 | 137 ± 11 |
+| Rapid | 104 | 189 ± 14 |
+| Extended | 39 | 140 ± 23 |
+| Swift | 8 | 82 ± 24 |
+| Mass-Produced | -447 | -405 ± 24 |
+| Forced March | -1 | 16 ± 21 |
+| Deployment Shields | 153 | 123 ± 20 |
+| Last Stand | 67 | 137 ± 22 |
+| Hardened Army | 134 | 172 ± 24 |
+| Munitions | 142 | 219 ± 26 |
+| Field Repairs | 27 | 51 ± 10 |
+| Attrition Doctrine | 2 | 10 ± 6 |
+| Hunter's Mark | 33 | 104 ± 48 |
+| Cryo Rounds | 11 | 168 ± 52 |
+| Frost Bolts | 83 | 176 ± 36 |
+| Concussive Blows | 8 | 105 ± 38 |
+| Shock Hammer | 20 | 119 ± 42 |
+| Static Barrier | 42 | 50 ± 33 |
+| Incendiary Shells | 4 | 34 ± 49 |
+| Flame Lance | 53 | 63 ± 32 |
+| Scorch Flak | 32 | 48 ± 14 |
+
+Army-wide cards read lower with these armies than above, which hold the Summoner and Regeneration: before the pass, on `main`, Adrenaline was 196, Opening Volley 129, Deployment Shields 88, Hardened Army 91 and Munitions 124.
+So an army-wide card's After is to be read against those.
+The Skirmisher's Incendiary Rounds, which shares the burn, went from 4 to 6 points in `mech-harness balance techs` (`SPECS.md` 12.19); no other tech moved.
+The three burn rows are at 30 a second (A256); at the 60 of A255 they were 92, 104 and 126 here.
+At the pace of A253, measured on the two branches together: at 60 a second Flame Lance 301, Scorch Flak 228 and Incendiary Shells 142; at 30 a second 240, 129 and 74; Frost Bolts 3 ± 43, Hunter's Mark 24 ± 17, Attrition Doctrine 27 ± 12, Field Repairs 111 ± 23 (files: `balance/cards-2026-12-25/longer-pace/`).
+Battles become about twice as long with A253, and the worths of `SPECS.md` 12.18 are filled again on that pace.
 
 The AI's worth of each card (`SPECS.md` 12.18) was filled from this table, so a change to a card changes both.
 To judge a rule for the AI's choice, let Hard with the new rule play Hard with the old one from both sides on at least 60 seeds: differences under 5 points need 100 seeds or more.

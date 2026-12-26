@@ -309,8 +309,8 @@ fn r20_17_bulk_order_taken_after_the_packs_places_their_copy_and_leaves_with_it(
     assert_eq!(drops(&draft), []);
     accept(&mut draft, &state, take(1, None));
     assert_eq!(drops(&draft), [(UnitKind::Sniper, 1)]);
-    // 2,000 less 300 for the card and 300 for the packs.
-    assert_eq!(gold_left(&state, PLAYER_0, draft.shown()), 1_400);
+    // 2,000 less 200 for the card and 300 for the packs.
+    assert_eq!(gold_left(&state, PLAYER_0, draft.shown()), 1_500);
     accept(&mut draft, &state, DraftEdit::SkipCard);
     assert_eq!(drops(&draft), []);
 }

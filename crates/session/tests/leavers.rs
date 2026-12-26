@@ -482,7 +482,7 @@ fn r20_4_an_offer_is_worked_out_without_the_only_owner_of_a_kind_who_was_out_bef
     let stepped = stepped_offers(&file);
     assert_eq!(offer_of(&stepped, 2), offer_of(&live, 2));
 
-    // Worked out with slot 1 still in, their Sniper's kind is open to
+    // Worked out with slot 1 still in, their Skirmishers' kind is open to
     // Extended, which is then in the pool: another offer.
     let mut in_at_build = file.clone();
     in_at_build.rounds[1].out_at_build.clear();
