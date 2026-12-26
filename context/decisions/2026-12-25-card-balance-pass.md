@@ -17,7 +17,7 @@ status: stable
 
 treemom asked for "a quick balance pass on the outlier reinforcement cards, like elite", which replaces the wait of [the earlier note](2026-12-23-card-balance-next-build.md).
 The eighteen rows of package 72 (P72.1 to P72.19 without P72.7) went to her on a page, and she answered every one.
-Elite is A254; every other row is A255.
+Elite is A254; every other row is A255; burning and Flame Lance's cost were changed again by A256.
 
 ## Her answers
 
@@ -46,7 +46,7 @@ Elite is A254; every other row is A255.
 
 **Burning.** The page's row said "Burn 30", by which package 72 had meant 30 each half second, the number it measured; burning was 10 each half second, 20 a second.
 We asked her which she meant, and she chose "60 a second".
-The Skirmisher's Incendiary Rounds tech shares the number (R8.11), so it is three times as strong as well.
+The Skirmisher's Incendiary Rounds tech shares the number (R8.11), so it was three times as strong as well, until A256.
 
 **Burning at the longer pace (A256).** Measured a day later on the longer battles of A253, where units fire half as often, 60 a second made Flame Lance worth 301 gold and Scorch Flak 228 for 50 each.
 Asked "Lower burning now that battles are twice as long?", she chose "30 a second, Flame Lance 100": burning takes 15 each 15 ticks, and Flame Lance costs 100 from round 3 as before the pass.
@@ -66,6 +66,6 @@ Hers to change; each is marked "ours" in the decisions table.
 
 ## What it does not decide
 
-- The rows whose worth depends on how long a battle lasts (P72.1, P72.5, P72.6, P72.8, P72.9, P72.12) were answered on today's battles.
+- The rows whose worth depends on how long a battle lasts (P72.1, P72.5, P72.6, P72.9, P72.12; P72.8 since: A256) were answered on today's battles.
   Battles become about twice as long (A253), and treemom wants them measured again on that pace before 0.7.0.
 - Toxic Swarm, Toxic Pulse, Toxic Canisters, War Chest, Interest and the cards of round 7 keep their numbers.

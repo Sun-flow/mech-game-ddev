@@ -162,7 +162,7 @@ So an army-wide card's After is to be read against those.
 The Skirmisher's Incendiary Rounds, which shares the burn, went from 4 to 6 points in `mech-harness balance techs` (`SPECS.md` 12.19); no other tech moved.
 The three burn rows are at 30 a second (A256); at the 60 of A255 they were 92, 104 and 126 here.
 At the pace of A253, measured on the two branches together: at 60 a second Flame Lance 301, Scorch Flak 228 and Incendiary Shells 142; at 30 a second 240, 129 and 74; Frost Bolts 3 ± 43, Hunter's Mark 24 ± 17, Attrition Doctrine 27 ± 12, Field Repairs 111 ± 23 (files: `balance/cards-2026-12-25/longer-pace/`).
-Battles become about twice as long with A253, and every row here that works over time is measured again on that pace.
+Battles become about twice as long with A253, and the worths of `SPECS.md` 12.18 are filled again on that pace.
 
 The AI's worth of each card (`SPECS.md` 12.18) was filled from this table, so a change to a card changes both.
 To judge a rule for the AI's choice, let Hard with the new rule play Hard with the old one from both sides on at least 60 seeds: differences under 5 points need 100 seeds or more.

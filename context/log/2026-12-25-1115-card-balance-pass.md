@@ -19,7 +19,7 @@
   `mech-harness balance` for each changed card in round 5, and `balance techs`: the tables of [balance-testing.md](../design/balance-testing.md) and sections 12.18 and 12.19; files kept as `balance/cards-2026-12-25/after-pass/`.
   Not run: a match of the AI levels against each other with the new card table (`mech-harness ladder`), and nothing was seen in the running game.
 - Open:
-  - Battles become about twice as long (A253, on another branch). The cards that work over time (Swift, Forced March, Last Stand, Field Repairs, Attrition Doctrine, the burn, chill and freeze cards) and the tables of 12.18 and 12.19 are to be measured again on that pace before 0.7.0; whichever of the two branches merges second takes `main` and measures.
+  - Battles become about twice as long (A253, on another branch). Every card was measured once on that pace with the two branches together (`balance/cards-2026-12-25/longer-pace/`; the rows that miss are in balance-testing.md), which gave A256; the tables of 12.18 and 12.19 are still to be filled again on that pace before 0.7.0; whichever of the two branches merges second takes `main` and measures.
   - A256 was built after the second reading and after PR 215 had merged this branch: that branch takes this one again.
   - Ours in A254 and A255, hers to change: the first rounds, the freeze numbers, Incendiary Shells' burn on a hit, "melee kinds", and Investment's worth to the AI (Rounds 60).
   - Mass-Produced still loses about 400 gold of army value at 25%, by her choice; the AI never takes it.
