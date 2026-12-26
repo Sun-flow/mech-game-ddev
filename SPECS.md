@@ -2089,7 +2089,7 @@ Each of these was computed by hand from the rules above and the tables in sectio
 Tests are written from them (CQ3).
 
 1. **Armour.** A Striker (damage 210) hits a Sentinel (armour 60): 150 HP removed.
-   A Chaff (30) hits the same Sentinel: 1, the least a hit removes after armour.
+   A Chaff (45) hits the same Sentinel: 1, the least a hit removes after armour.
    A Sniper with Armour Pierce hits it: 800.
 2. **Attack interval carries its remainder.** A Sentinel attacks 0.4 times per second: raw rate 26,214, interval = (30 << 32) / 26,214 = 4,915,275 raw ticks (just over 75).
    With a target in range from tick 0 it attacks on ticks 0, 76, 151, 226, 301 and 376.
@@ -2103,7 +2103,7 @@ Tests are written from them (CQ3).
    A Sentinel with Overdrive moves 39 per second: 85,196 raw per tick (70,997 without).
    Levels: a Striker with Hardened Frame bought three times has 720, then 792, then raw 57,094,963 HP (about 871.2); with High-Caliber three times it deals 241.5, then raw 17,013,964 (about 259.61), then raw 18,290,011 (about 279.08); with Rapid Fire three times its rate is 54,067, then 60,621, then 67,175 raw (each level adds 0.1, raw 6,554).
    An Artillery with Splash three times has a splash radius of 60, 67.5 and 75; a Berserker 12, 17 and 22; a Dragoon with Fortify three times has 1,150, 1,275 and 1,400 HP and armour 50, 57.5 and 65.
-7. **Overwhelm.** A Chaff with four other living Chaff of its owner within 50 deals 30 + 12 = 42; with fourteen, 30 + 18 = 48, as only 6 are counted.
+7. **Overwhelm.** A Chaff with four other living Chaff of its owner within 50 deals 45 + 12 = 57; with fourteen, 45 + 18 = 63, as only 6 are counted.
 8. **Lifesteal.** A Berserker at 400 of 1,000 HP hits another Berserker (armour 15) and removes 135 - 15 = 120 HP: it heals 120 x 3/10 x 600/1,000 = 21.6 (raw 1,415,577).
 9. **Projectile.** A Striker fires at a target 150 away.
    The bullet moves 436,906 raw (about 6.67) per tick and may travel 165.
@@ -2316,6 +2316,7 @@ One lobby, one escape menu and one end screen serve every way of playing; a larg
   It runs for whichever timer runs for this player, the last player timer included.
   No sound; sound is Later.
 - **Numbers.** Attacks per second is written with at least one decimal and at most three on every screen that shows it, as "1.0", "0.4" and "0.625" (three since A253, whose halved rates need them): the Draft/ban detail line, the Build screen's info box and shop stat block, and the Units guide (Q294).
+  DPS is written the same way wherever it stands, as "120.0", "262.5", "131.25" and "69.375" (A258).
   Every other number keeps its form, so a whole number shows no decimals.
 - **Not colour alone (W4).** A team is a colour and a pattern swatch plus the player's name.
   States (ready, banned, taken, invalid, not verified) always carry a word, an icon or a mark of their own.
@@ -2536,7 +2537,9 @@ What is taller than the window scrolls.
          - Our reading (P58.1): the card stands to the left of the box, as a tile's card does and as wide, its foot level with the foot of the stats, so it stays clear of a tile's card, which stands at the box's foot and can show with it; like a tile's card it opens at once and goes when the pointer leaves the cell.
            The cell is its whole share of the grid's row, the room beside the value too.
          - Our reading (P58.2): the heading is the name the table gives, so "Attacks per second" and "DPS", while the icon's label stays the short name of the text table, "Attacks/s", and DPS's stays "Damage per second".
-       - **DPS.** The damage x the attacks per second of the stats the box shows, written with one decimal, rounded half up, as "131.3" for the Striker's 131.25 and "120.0".
+       - **DPS.** The damage x the attacks per second of the stats the box shows, written with one decimal at least and three at most, rounded half up at the third, as "131.25" for the Striker, "69.375" for the Ranger and "120.0" for the Sniper (A258).
+         The attacks per second count in it as the thousandths they are written with wherever the stored rate is within 2 raw units of them, and as stored otherwise: the Sentinel's 0.4 is stored as 26,214 raw, a little under it, and its DPS is 85 x 0.4 = 34, written "34.0", not "33.999"; a rate that is no number of thousandths, as a card's share of one may be, counts as it is stored.
+         It was written with one decimal until treemom's answer to Q480, "add the true value, not the simplified value": the halved rates of A253 gave the Striker 131.25, which one decimal wrote as "131.3".
          It is what one unit's attacks deal to one target in a second before armour, for every kind by the same formula: no splash, pass-through or second blast, no behaviour tech (Overwhelm, Entrench, Charge), no rage, poison or burn.
          In place of an icon it carries the letters "DPS" in small muted text, with "Damage per second" as their label; its card is that of the other stats.
          Its base value is the kind's own damage x attacks per second at level 1.
@@ -2546,7 +2549,7 @@ What is taller than the window scrolls.
          Our reading (P78.1): the Thrall's stats are in a card and not in the box, as the box must stay as high as it is at a scale of 150% (section 10.13); without a pointer the Thrall's stats before techs are read in the Units guide.
        - **The gains of a level (A171).** While the pointer is on Level up or Level up has the keyboard focus, each stat a level would raise shows that gain beside its value as "+N", in small text in the success colour: the stat at the next level with the same techs, less the stat now, written as the stat is, so HP, damage and armour (R17.7) and, with damage, DPS.
          The plus sign carries the meaning, so the colour is not its only sign (R11.4).
-         DPS's gain is the difference of the two totals as written, so the new total is the old one and the gain added.
+         DPS's gain is the DPS at the next level less the DPS now, taken before either is rounded and then written as DPS is (A258): a Striker's pack at level 1 shows "131.25" and the gain "+131.25", and at level 2 "262.5"; one with High-Caliber at level 2 shows "301.875" and the gain "+150.938", the 150.9375 it gains.
          The gain stands where the base value stands, which is not shown meanwhile.
          The gains show whether or not the level can be bought now, so a player can see what a level will give; they show while planning and after Lock in (A192).
          When a level is bought, the box shows the new totals without gains, until the pointer has left Level up and come back, or the focus has.
@@ -3371,6 +3374,7 @@ Its HP, damage and splash radius were 1,600, 240 and 20 by A193 until treemom ch
 The ranges of the Dragoon, the Echo and the Artillery were 150, 280 and 450 until treemom set them to 120, 200 and 400, in her words to "normalize ranges a bit" (A214).
 The attacks per second, the projectile speed and the move speed of every row are half of what they were up to version 0.6.1 (A253): treemom chose that "all actions take 2x as long", so that a battle lasts more ticks and a player speeds it up at will with the battle speed (R7.18).
 Nothing that is measured in ticks or seconds changed with them, the Summoner's 210 ticks between two groups among them: in treemom's words, "anything measured in seconds should gain here, that's intended".
+The Chaff's damage and move speed were 30 and 75 at that pace until treemom set them to 45 and 100, in her words "let's try out 45 damage on chaff, with 100 speed" (A257): at 30 and 75 it had fallen out of its place, losing to Scouts alone and worth 3.3 points of win percentage less than the average kind for each 100 gold in `mech-harness balance mixes`; at 45 and 100 that is 1.7 less.
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -3380,7 +3384,7 @@ Nothing that is measured in ticks or seconds changed with them, the Summoner's 2
 | Scout | 340 | 80 | 100 | 0 | 0.75 | bullet | 150 | 95 | 8 | 0 | 0 | 0 | 0 |
 | Bruiser | 1,500 | 160 | 100 | 0 | 0.5 | none | 0 | 45 | 15 | 25 | 15 | 0 | 0 |
 | Artillery | 850 | 450 | 400 | 150 | 0.2 | rocket | 150 | 25 | 15 | 0 | 45 | 0 | 0 |
-| Chaff | 110 | 30 | 30 | 0 | 0.75 | none | 0 | 75 | 5 | 0 | 0 | 0 | 0 |
+| Chaff | 110 | 45 | 30 | 0 | 0.75 | none | 0 | 100 | 5 | 0 | 0 | 0 | 0 |
 | Sniper | 650 | 800 | 500 | 150 | 0.15 | instant | 0 | 22.5 | 10 | 0 | 0 | 0 | 0 |
 | Skirmisher | 90 | 30 | 160 | 0 | 1.0 | bullet | 175 | 75 | 5 | 0 | 0 | 0 | 0 |
 | Dragoon | 900 | 180 | 120 | 0 | 0.275 | bullet | 175 | 42.5 | 15 | 35 | 0 | 0 | 0 |
@@ -4089,7 +4093,7 @@ The Thrall has no pack, so its unit value is the 15 of R21.13 and it has no pack
 | Scout | 49,152 | 40 | 2,621,440 | 207,530 | 327,680 | 60 | 16 | 2,040 |
 | Bruiser | 32,768 | 60 | 3,932,160 | 98,304 | - | 80 | 100 | 3,000 |
 | Artillery | 13,107 | 150 | 9,830,550 | 54,613 | 327,680 | 90 | 150 | 1,700 |
-| Chaff | 49,152 | 40 | 2,621,440 | 163,840 | - | 22.5 | 5 | 1,980 |
+| Chaff | 49,152 | 40 | 2,621,440 | 218,453 | - | 33.75 | 5 | 1,980 |
 | Sniper | 9,830 | 200 | 13,107,733 | 49,152 | - (instant) | 120 | 100 | 650 |
 | Skirmisher | 65,536 | 30 | 1,966,080 | 163,840 | 382,293 | 30 | 8 | 1,080 |
 | Dragoon | 18,022 | 109.0909 | 7,149,540 | 92,842 | 382,293 | 49.5 | 50 | 3,600 |
@@ -4167,6 +4171,9 @@ With every action taking twice as long (A253) the matrix was run again on the br
 Sixteen numbers changed with it.
 A Summoner still summons every 210 ticks, so in a battle of twice the length it summons twice the groups: alone it now also beats the Ranger, the Dragoon, the Interceptor and the Echo, from -2 to +2 and theirs against it from +2 to -2, and draws with the Sniper, from -2 to 0 and from +2 to 0.
 The Striker's against the Ranger went from 0 to +2 and the Ranger's against the Striker from 0 to -2; the Skirmisher's against the Scout from 0 to +2 and the Scout's against the Skirmisher from 0 to -2; the Chaff's against the Shield from +2 to 0 and the Shield's against the Chaff from -2 to 0.
+With the Chaff at 45 damage and a move speed of 100 (A257) the matrix was run again; it is kept with the project's files as `balance/chaff-2026-12-26/s100d45-matrix.md`.
+Ten numbers changed with it, all the Chaff's: alone it now beats the Scout, the Dragoon, the Berserker and the Echo, from -2 to +2 and theirs against it from +2 to -2, and the Shield, from 0 to +2 and from 0 to -2.
+It still loses to the Sentinel and the Bruiser, whose armour and splash are what stops it.
 The Thrall, a spawned kind, has no row and no column (R21.13).
 A balance change runs the matrix again and changes the table with it (`context/balance/README.md`).
 
@@ -4175,17 +4182,17 @@ A balance change runs the matrix again and changes the table with it (`context/b
 | Striker | 0 | +2 | +2 | -2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Sentinel | -2 | 0 | -2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 | -2 | +2 | +2 | 0 | +2 | -2 |
 | Ranger | -2 | +2 | 0 | -2 | +2 | -2 | -2 | +2 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | -2 |
-| Scout | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | +2 |
+| Scout | +2 | +2 | +2 | 0 | +2 | +2 | -2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | +2 |
 | Bruiser | -2 | +2 | -2 | -2 | 0 | +2 | +2 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Artillery | +2 | -2 | +2 | -2 | -2 | 0 | -2 | -2 | 0 | -2 | -2 | -2 | -2 | +2 | +2 | +2 |
-| Chaff | +2 | -2 | +2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 | -2 | 0 | +2 | -2 | +2 | +2 |
+| Chaff | +2 | -2 | +2 | +2 | -2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 | +2 | +2 | +2 | +2 |
 | Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | 0 |
 | Skirmisher | +2 | -2 | +2 | +2 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
-| Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 | -2 |
-| Berserker | +2 | +2 | +2 | -2 | +2 | +2 | +2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 |
-| Shield | -2 | -2 | -2 | -2 | -2 | +2 | 0 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 | -2 |
+| Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | -2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 | -2 |
+| Berserker | +2 | +2 | +2 | -2 | +2 | +2 | -2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 |
+| Shield | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 | -2 |
 | Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 |
-| Echo | -2 | 0 | -2 | -2 | -2 | -2 | +2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | -2 |
+| Echo | -2 | 0 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | -2 |
 | Seeder | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 |
 | Summoner | -2 | +2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | -2 | +2 | +2 | +2 | +2 | 0 |
 
@@ -5973,7 +5980,7 @@ Readings made in moving it, for treemom to confirm:
 
 Readings of A169 to A172, made in building treemom's answers of 2026-12-20, for her to confirm:
 - The diamonds are one filled diamond per level, in the text colour, up to level 5; from level 6 the box shows "Lv N" alone. The picture drew three, one filled and two empty, which would read as a highest level of 3, and there is none.
-- DPS is damage x attacks per second of the stats shown, with one decimal, for every kind; it counts no splash, pass-through, second blast, behaviour tech, rage, poison or burn. It carries the letters "DPS" where an icon would stand.
+- DPS is damage x attacks per second of the stats shown, with one decimal (up to three since A258, section 10.5), for every kind; it counts no splash, pass-through, second blast, behaviour tech, rage, poison or burn. It carries the letters "DPS" where an icon would stand.
 - The stats change their order so that DPS stands next to damage and attacks per second: those three are the first row of the grid, then HP, armour and move speed, then range and the rest; the Units guide lists HP, damage, attacks per second, DPS, then range.
 - DPS and projectile speed are in the shop's stat block and the Units guide too, since the three share one list of stats; the unit card of the Battle screen lists no stats and gains nothing.
 - A level's gains show also while Level up is faded, and stand where a stat's base value stands; after a level is bought they stay hidden until the pointer or the focus has left Level up and come back.
