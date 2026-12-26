@@ -8,3 +8,5 @@
 | Changed | Match | Every arena is about 40% longer and wider: the duel's and the round robin's boards are 2,000 x 3,500, from 1,440 x 2,520, and the free-for-all's is 4,000 x 4,000, from 2,880 x 2,880. Deploy zones and walls grew with them. |
 | Changed | Match | The longest battle is 3 minutes to start, from 90 seconds, and a host can choose 3, 4 or 6 minutes, from 90 seconds, 2 or 3 minutes. A longest battle of 90 seconds or 2 minutes remembered from an earlier version becomes 3 minutes. |
 | Changed | Screens | Attack rates are shown with up to three decimals, for example 0.625. |
+| Changed | Balance | Chaff are faster and hit harder, so that they keep their place in the longer battles: move speed 100, from 75, and damage 45, from 30. |
+| Changed | Screens | DPS shows its exact value with up to three decimals, for example 131.25 for Strikers, and the gain a level adds is the exact gain, "+131.25", where it could read "+131.2" before. |
