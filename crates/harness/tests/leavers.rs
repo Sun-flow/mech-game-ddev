@@ -401,7 +401,7 @@ fn r20_4_the_replay_draws_a_round_robins_offer_from_the_seed_over_every_plan() {
     let another_nonce = |file: &mut MatchFile| {
         let last = file.rounds.last_mut().expect("a round");
         let plan = last.plans.iter_mut().find(|plan| plan.slot == 3);
-        plan.expect("slot 3's plan").nonce.0[0] ^= 1;
+        plan.expect("slot 3's plan").nonce.0[4] ^= 1;
     };
     let table = round_robin_with_leavers_and(&mut |table| {
         // Slot 7 buys nothing else in Build 2.

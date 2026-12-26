@@ -153,13 +153,15 @@ The column Before is the table above.
 | Concussive Blows | 8 | 105 ± 38 |
 | Shock Hammer | 20 | 119 ± 42 |
 | Static Barrier | 42 | 50 ± 33 |
-| Incendiary Shells | 4 | 92 ± 48 |
-| Flame Lance | 53 | 104 ± 35 |
-| Scorch Flak | 32 | 126 ± 21 |
+| Incendiary Shells | 4 | 34 ± 49 |
+| Flame Lance | 53 | 63 ± 32 |
+| Scorch Flak | 32 | 48 ± 14 |
 
 Army-wide cards read lower with these armies than above, which hold the Summoner and Regeneration: before the pass, on `main`, Adrenaline was 196, Opening Volley 129, Deployment Shields 88, Hardened Army 91 and Munitions 124.
 So an army-wide card's After is to be read against those.
-The Skirmisher's Incendiary Rounds, which shares the burn, went from 4 to 12 points in `mech-harness balance techs` (`SPECS.md` 12.19); no other tech moved.
+The Skirmisher's Incendiary Rounds, which shares the burn, went from 4 to 6 points in `mech-harness balance techs` (`SPECS.md` 12.19); no other tech moved.
+The three burn rows are at 30 a second (A256); at the 60 of A255 they were 92, 104 and 126 here.
+At the pace of A253, measured on the two branches together: at 60 a second Flame Lance 301, Scorch Flak 228 and Incendiary Shells 142; at 30 a second 240, 129 and 74; Frost Bolts 3 ± 43, Hunter's Mark 24 ± 17, Attrition Doctrine 27 ± 12, Field Repairs 111 ± 23 (files: `balance/cards-2026-12-25/longer-pace/`).
 Battles become about twice as long with A253, and every row here that works over time is measured again on that pace.
 
 The AI's worth of each card (`SPECS.md` 12.18) was filled from this table, so a change to a card changes both.

@@ -147,7 +147,7 @@ pub struct RuleConstants {
     pub incendiary_chance: u32,
     /// Burn: how long it lasts from the newest: 90 ticks (R8.11).
     pub burn_ticks: u16,
-    /// Burn: the damage each time: 30.
+    /// Burn: the damage each time: 15.
     pub burn_damage: Fx,
     /// Poison and Burn do their damage when their time left is a multiple of
     /// this many ticks: 15.
@@ -437,7 +437,7 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     poison_damage_per_stack: ratio(1, 100),
     incendiary_chance: 5_033_165,
     burn_ticks: 90,
-    burn_damage: Fx::from_int(30),
+    burn_damage: Fx::from_int(15),
     status_damage_ticks: 15,
     ground_ticks: 60,
     lingering_ground_first: 60,
@@ -641,7 +641,7 @@ mod tests {
         assert_eq!(constants.poison_damage_per_stack, ratio(1, 100));
         assert_eq!(constants.incendiary_chance, 5_033_165);
         assert_eq!(constants.burn_ticks, 90);
-        assert_eq!(constants.burn_damage, Fx::from_int(30));
+        assert_eq!(constants.burn_damage, Fx::from_int(15));
         assert_eq!(constants.status_damage_ticks, 15);
         assert_eq!(constants.ground_ticks, 60);
         assert_eq!(constants.lingering_ground_first, 60);

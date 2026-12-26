@@ -504,7 +504,7 @@ pub fn free_for_all_with_a_leaver_and(at_build: AtBuild<'_>) -> Table {
     let configs = vec![config(), config(), config(), corrupting];
     // As in [`free_for_all_whose_only_owner_leaves`], a source for the host
     // that deals a card only its own offer allows.
-    let (source, layout) = (Some(Seeded(1)), LayoutId::Ffa4);
+    let (source, layout) = (Some(Seeded(3)), LayoutId::Ffa4);
     let mut table = started_drawing_from(source, 0xA134, fixed_delay(0), layout, configs);
 
     table.buy(0, UnitKind::Sniper, 100, 40);
@@ -582,7 +582,7 @@ pub fn free_for_all_whose_only_owner_leaves(leaves: OwnerLeaves, at_build: AtBui
     // the cards takes it away, another source for the host brings it back.
     let (seed, source) = match leaves {
         OwnerLeaves::BeforeBuild2 => (0x65_01, Some(Seeded(0))),
-        OwnerLeaves::DuringBuild2 => (0x65_02, None),
+        OwnerLeaves::DuringBuild2 => (0x65_02, Some(Seeded(0))),
     };
     let layout = LayoutId::Ffa4;
     let mut table = started_drawing_from(source, seed, fixed_delay(0), layout, configs);

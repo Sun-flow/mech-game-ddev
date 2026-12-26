@@ -248,12 +248,12 @@ fn r20_3_the_pool_of_round_2_with_no_packs_placed_holds_no_template() {
         .filter(|&card| card != Card::Drill)
         .collect();
     assert_eq!(pool, expected);
-    // Corrosive Darts left it for round 5 (A249); seven variants and War
-    // College came to round 2 (A255): Flame Lance, Concussive Blows, Frost
+    // Corrosive Darts left it for round 5 (A249); six variants and War
+    // College came to round 2 (A255): Concussive Blows, Frost
     // Bolts, Shock Hammer, Cryo Rounds, Hunter's Mark and Static Barrier.
-    // So: four drops, three deployment cards, three army-wide cards, nine
+    // So: four drops, three deployment cards, three army-wide cards, eight
     // variants, Field Research and War College.
-    assert_eq!(pool.len(), 21);
+    assert_eq!(pool.len(), 20);
 }
 
 #[test]
@@ -507,18 +507,18 @@ fn r20_4_four_cards_are_picked_from_the_pool_in_table_order_and_leave_it() {
 
 #[test]
 fn r20_4_the_first_card_is_the_one_at_the_first_value_modulo_the_pools_length() {
-    // Round 2, no packs: the pool is the 21 cards of first round 2 that are
+    // Round 2, no packs: the pool is the 20 cards of first round 2 that are
     // no template and need no pack, and the first card is at `next value %
-    // 21`.
+    // 20`.
     let state = duel(2, 0);
     let pool = pool(&state);
-    assert_eq!(pool.len(), 21);
+    assert_eq!(pool.len(), 20);
     for seed in 0..50u64 {
-        let first = Rng::from_seed(seed).next_u64() % 21;
+        let first = Rng::from_seed(seed).next_u64() % 20;
         let offer = draw_offer(&state, seed, no_wild);
         assert_eq!(
             offer.cards[0],
-            offered(pool[usize::try_from(first).expect("below 21")]),
+            offered(pool[usize::try_from(first).expect("below 20")]),
             "seed {seed}"
         );
     }

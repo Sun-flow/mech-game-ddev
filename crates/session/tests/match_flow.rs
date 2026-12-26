@@ -3316,7 +3316,19 @@ fn of_round<'a>(events: &'a [GameEvent], round: u32, name: &str) -> Vec<&'a Even
 /// is a skip for 50 gold.
 #[test]
 fn r20_4_a_round_from_the_second_has_an_offer_and_a_card_taken_is_held_and_replayed() {
-    let mut run = Run::started();
+    // The first match, by where its random source starts, in which the AI
+    // takes a card of round 2's offer: what is dealt depends on the match
+    // ID, and the AI skips an offer that is worth too little to it.
+    let ai_takes_a_card = |first: &u8| {
+        let mut run = Run::started_from(*first);
+        run.quick_round();
+        run.quick_round();
+        !run.state().players[1].cards.is_empty()
+    };
+    let first = (0..=u8::MAX)
+        .find(ai_takes_a_card)
+        .expect("a match in which the AI takes a card in round 2");
+    let mut run = Run::started_from(first);
     assert_eq!(run.state().offer, None);
     run.quick_round();
     assert!(of_round(&run.events, 1, "card_offered").is_empty());
