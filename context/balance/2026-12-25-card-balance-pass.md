@@ -22,8 +22,7 @@ Section 12.17 unless the row names another; times are in ticks in section 12.4.
 | Last Stand | Below; taken | 30%; -25% | 40%; -35% |
 | Field Repairs | Quiet time; heal a second | 3 s; 2% | 2 s; 8% |
 | Attrition Doctrine | From | 30 s | 20 s |
-| Burn (12.4; Incendiary Rounds, Scorch Flak, Flame Lance) | Damage each 15 ticks | 10 | 30 |
-| Flame Lance | Cost, first round | 100, 3 | 50, 2 |
+| Burn (12.4; Incendiary Rounds, Scorch Flak, Flame Lance) | Damage each 15 ticks | 10 | 15 |
 | Hunter's Mark | Mark; cost, first round | +25%; 100, 3 | +100%; free, 2 |
 | Chill (12.4) | Freeze at 15 points | 22 ticks | 60 ticks |
 | Cryo Rounds | Points a hit; cost, first round | 3; 100, 3 | 8; free, 2 |
@@ -33,12 +32,12 @@ Section 12.17 unless the row names another; times are in ticks in section 12.4.
 | Static Barrier | Chill; cost, first round | none; 200, 5 | 1 point each 3rd tick; 50, 2 |
 | Incendiary Shells | Ground; burn; cost, first round | 60 ticks; none; 200, 5 | 120 ticks; the units hit; 100, 3 |
 
-- Reason: treemom's answers to package 72's rows (A254, A255); most cards were worth far less than their target, Elite and Investment far more.
+- Reason: treemom's answers to package 72's rows (A254, A255) and her choice on burning at the longer pace (A256); most cards were worth far less than their target, Elite and Investment far more.
 - Evidence: `mech-harness balance` by [balance-testing.md](../design/balance-testing.md), "After the balance pass"; kept with the project's files as `balance/cards-2026-12-25/`.
 
 | Effect | Value |
 | --- | --- |
-| Golden digests changed | yes: 264 lines, the scenarios with cards or burning |
+| Golden digests changed | yes: the scenarios with cards or burning |
 | Versions raised | none in this pull request |
 | Ships in version | 0.7.0 |
 | Patch-notes row added | no: the cards are in no released version; the burn's row is in `patch-notes/2026-12-25-1115-card-balance-pass.md` |
