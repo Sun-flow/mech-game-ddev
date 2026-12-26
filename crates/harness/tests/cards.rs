@@ -46,7 +46,7 @@ fn another_nonce(file: &mut MatchFile) {
 ///
 /// Round 1: slot 0 fields a Sniper and slot 1 Skirmishers, with which
 /// Build 2's offer holds a card slot 0 can take and still spend whole
-/// hundreds (with two Snipers all four cost 50). In Build 2 slot 0 takes a
+/// hundreds. In Build 2 slot 0 takes a
 /// card of the round's offer where the offer round 1 would give with
 /// another nonce holds one that costs more or asks for something else, and
 /// spends all its gold on techs and Snipers; slot 1 takes none, which

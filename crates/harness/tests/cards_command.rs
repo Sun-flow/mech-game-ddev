@@ -106,7 +106,7 @@ fn section_13_5_cards_prints_four_cards_a_round_from_round_2_on() {
 /// of the match that takes a card chose what the card printed at that place
 /// asks for, and has drops exactly when that card drops something.
 ///
-/// Seed 1 plays six rounds and offers a Wild Drop in the third (R20.15):
+/// Seed 1 offers a Wild Drop in the third round (R20.15):
 /// its line "is followed by one line `wild ROUND SLOT KIND` for each player
 /// who is not out, in slot order". If a rule changes that, take a seed that
 /// does (`mech-harness cards` finds one).
