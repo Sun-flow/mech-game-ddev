@@ -30,7 +30,7 @@ The game keeps its settings in `settings.toml` in the per-user configuration fol
 
 ## Tests
 
-The gate for every change (`SPECS.md` 13.8):
+The gate for every change (`SPECS.md` 13.8), which GitHub's checks run on every pull request; before a push, run the format check, the lints and the tests of the crates you touched, such as `cargo test -p sim`:
 
 ```bash
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace
