@@ -1277,7 +1277,7 @@ Geometry follows section 6.2 exactly.
     **Damage over time (A152, Q356).** Then, for the same unit, before the next unit in ID order:
     if `poison_ticks` is above 0 it decreases by 1; if it is then a multiple of 15 (0 included), the unit takes (its maximum HP x `poison_stacks` / 100, one R6.10 ratio) from the unit `poison_by`, ignoring armour (R8.12); when it has reached 0, `poison_stacks` becomes 0, after that damage.
     Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 15 from the unit `burn_by`, ignoring armour (A256; 10 until then).
-    So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack, in eight parts (a Sentinel of 2,200 HP with five stacks loses 110 each 15 ticks, 220 a second), and a burn 30 a second for 3 seconds, in six parts of 30; a new burn starts the time again and does not stack.
+    So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack, in eight parts (a Sentinel of 2,200 HP with five stacks loses 110 each 15 ticks, 220 a second), and a burn 30 a second for 3 seconds, in six parts of 15; a new burn starts the time again and does not stack.
     The damage is R8.12's: it counts for the statistics of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer, for step 8.
     A unit that dies of poison keeps its `burn_ticks` as they were; `poison_by` and `burn_by` stay as they were when the time has run out.
     A poison whose `poison_by` is a unit of v's own team, as a toxic ground can give it (R20.29), does its damage as R17.21 has it: nothing for that unit's `damage_dealt` and `kills`, no entry in `damagers`, and no experience for anyone.
@@ -4366,7 +4366,7 @@ Every worth is a whole number, a division rounded down.
 | Gold 0 | every other card: Mass-Produced, Interest, Forced March, Attrition Doctrine, Toxic Swarm, Cross-Training, and the five the AI never takes (R20.31) |
 
 The worth of the kind upgrades but Elite and Veteran, the army-wide cards but Drilled Crews, and the variants is what package 72 measured in battles (`context/design/balance-testing.md`, "What a card is worth in gold"); that of a drop is what its packs cost; the others are from what the AI buys and keeps in its matches.
-A change to what a card does measures it again and changes this table with it: the cards that A254 and A255 changed were measured again on 2026-12-25 with their new numbers (the same note, "After the balance pass"), and Investment, which now pays a round later, went from Rounds 75 to Rounds 60.
+A change to what a card does measures it again and changes this table with it: the cards that A254 and A255 changed were measured again on 2026-12-25 with their new numbers, the three that burn with the burn of A256 (the same note, "After the balance pass"), and Investment, which now pays a round later, went from Rounds 75 to Rounds 60.
 
 ### 12.19 What a tech is worth to the AI
 
