@@ -6,7 +6,8 @@ sources:
   - treemom, project thread, 2026-12-25 08:54 and 08:55 UTC (Elite)
   - treemom's answers on the page "Card balance: the numbers that miss", 2026-12-25 08:55 to 09:05 UTC
   - treemom's choice on a card of the project thread, 2026-12-25 (burning)
-updated: 2026-12-25
+  - treemom's choice on a card of the project thread, 2026-12-26 (burning at the longer pace)
+updated: 2026-12-26
 status: stable
 ---
 
@@ -46,6 +47,10 @@ Elite is A254; every other row is A255.
 **Burning.** The page's row said "Burn 30", by which package 72 had meant 30 each half second, the number it measured; burning was 10 each half second, 20 a second.
 We asked her which she meant, and she chose "60 a second".
 The Skirmisher's Incendiary Rounds tech shares the number (R8.11), so it is three times as strong as well.
+
+**Burning at the longer pace (A256).** Measured a day later on the longer battles of A253, where units fire half as often, 60 a second made Flame Lance worth 301 gold and Scorch Flak 228 for 50 each.
+Asked "Lower burning now that battles are twice as long?", she chose "30 a second, Flame Lance 100": burning takes 15 each 15 ticks, and Flame Lance costs 100 from round 3 as before the pass.
+At that number and pace Flame Lance measured 240, Scorch Flak 129 and Incendiary Shells 74.
 
 ## Our readings
 

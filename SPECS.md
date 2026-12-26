@@ -1276,8 +1276,8 @@ Geometry follows section 6.2 exactly.
     If `expendable_ticks > 0` it decreases by 1, and when it reaches 0 `expendable_stacks` becomes 0.
     **Damage over time (A152, Q356).** Then, for the same unit, before the next unit in ID order:
     if `poison_ticks` is above 0 it decreases by 1; if it is then a multiple of 15 (0 included), the unit takes (its maximum HP x `poison_stacks` / 100, one R6.10 ratio) from the unit `poison_by`, ignoring armour (R8.12); when it has reached 0, `poison_stacks` becomes 0, after that damage.
-    Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 30 from the unit `burn_by`, ignoring armour (A255; 10 until then).
-    So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack, in eight parts (a Sentinel of 2,200 HP with five stacks loses 110 each 15 ticks, 220 a second), and a burn 60 a second for 3 seconds, in six parts of 30; a new burn starts the time again and does not stack.
+    Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 15 from the unit `burn_by`, ignoring armour (A256; 10 until then).
+    So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack, in eight parts (a Sentinel of 2,200 HP with five stacks loses 110 each 15 ticks, 220 a second), and a burn 30 a second for 3 seconds, in six parts of 30; a new burn starts the time again and does not stack.
     The damage is R8.12's: it counts for the statistics of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer, for step 8.
     A unit that dies of poison keeps its `burn_ticks` as they were; `poison_by` and `burn_by` stay as they were when the time has run out.
     A poison whose `poison_by` is a unit of v's own team, as a toxic ground can give it (R20.29), does its damage as R17.21 has it: nothing for that unit's `damage_dealt` and `kills`, no entry in `damagers`, and no experience for anyone.
@@ -2141,8 +2141,8 @@ Tests are written from them (CQ3).
     A sixth stack leaves the stacks at 5 and starts the time again.
     A Chaff (110 HP) with five stacks loses 5.5 (raw 360,448) each time.
     A unit that dies of it is the kill of the Ranger whose shot gave the newest stack, alive or dead.
-23. **Burn.** A unit set burning in tick T loses 30 in step 4 of ticks T + 15, T + 30, T + 45, T + 60, T + 75 and T + 90: 180 in all, armour ignored.
-    Set burning again in tick T + 40, it loses 30 in ticks T + 15 and T + 30, then in ticks T + 55 to T + 130: a new burn starts the time again and takes nothing more each time.
+23. **Burn.** A unit set burning in tick T loses 15 in step 4 of ticks T + 15, T + 30, T + 45, T + 60, T + 75 and T + 90: 90 in all, armour ignored.
+    Set burning again in tick T + 40, it loses 15 in ticks T + 15 and T + 30, then in ticks T + 55 to T + 130: a new burn starts the time again and takes nothing more each time.
 24. **A kill's experience and a level (A149).** A level 1 pack of Strikers (tier 2, threshold 1,440) with 1,200 `xp` fights a battle in which one Striker lands the kill on a level 2 Sentinel (w = 720 x 2 / 2 = 720) that four units of other packs had damaged: each of the four earns (720 / 2) / 4 = 90 and the Striker 720 - 360 = 360.
     The pack then holds 1,560, can level, and after buying the level for 200 gold holds 120 at level 2; its next threshold is 1,440 x 2 x 2 = 5,760, and each of its Strikers now gives 720 x 2 / 3 = 480.
     A level 2 Sentinel has 4,400 HP, 170 damage and armour 120 before techs, and with Armour 150; a level 3 one 6,600, 255 and 180 (R17.7).
@@ -3466,7 +3466,7 @@ Every other tech has one level.
 | 31 | `flak_burst` | Flak Burst | behaviour | Interceptor | A rocket it shoots down explodes there: enemy units inside the rocket's splash radius take the rocket's damage, reduced by armour (R8.7). |
 | 32 | `aftershock` | Aftershock | behaviour | Echo | One second after its shot bursts, a second blast in the same area deals half the shot's damage (R8.8). |
 | 33 | `toxin` | Toxin | behaviour | Ranger | Each unit its shot hits has a 50% chance to gain a stack of poison: 2% of its maximum HP a second for 4 s, up to 5 stacks (R8.8, R8.11). |
-| 34 | `incendiary_rounds` | Incendiary Rounds | behaviour | Skirmisher | Each hit has a 30% chance to set the unit burning: 60 damage a second for 3 s (R8.8, R8.11). |
+| 34 | `incendiary_rounds` | Incendiary Rounds | behaviour | Skirmisher | Each hit has a 30% chance to set the unit burning: 30 damage a second for 3 s (R8.8, R8.11). |
 | 35 | `incendiary_canisters` | Incendiary Canisters | behaviour | Seeder | Its ground burns: a unit standing on it loses 40 HP a second, ignoring armour (R17.19). |
 | 36 | `cryo_canisters` | Cryo Canisters | behaviour | Seeder | Its ground freezes: a unit that has stood on it for 1.5 seconds is frozen for 0.75 seconds (R17.19, R17.20). |
 | 37 | `twin_launch` | Twin Launch | behaviour | Seeder | Each launch fires a second canister at a second enemy in range (R17.17). |
@@ -3558,7 +3558,7 @@ Every number below lives once and is read from there by rules and interface alik
 | Toxin | 8,388,608 in 16,777,216 (50%) for each unit the shot hits | R8.8 (A152) |
 | Poison | at most 5 stacks; 120 ticks from the newest stack; each 15 ticks, maximum HP x stacks / 100, ignoring armour | R8.11 (A152) |
 | Incendiary Rounds | 5,033,165 in 16,777,216 (30%) for each hit | R8.8 (A152) |
-| Burn | 90 ticks from the newest; each 15 ticks, 30, ignoring armour | R8.11 (A152, A255) |
+| Burn | 90 ticks from the newest; each 15 ticks, 15, ignoring armour | R8.11 (A152, A256) |
 | Regeneration | in each tick T with T % 15 = 0, 2/100 of maximum HP; the Sentinel 1/100 | R21.11 (A216, A234) |
 | Ground | lies 60 ticks; a unit standing on it has `slow_ticks` of at least 2 | R17.18, R17.19 (A159) |
 | Lingering Ground | a ground lies 60 ticks longer at its first level and 30 more at each later level | R17.18 (A159) |
@@ -4280,10 +4280,10 @@ The effects are specified in sections 20.5 to 20.11; the text here is what the c
 | --- | --- | --- | --- | --- | --- | --- |
 | 50 | `corrosive_darts` | Corrosive Darts | Skirmisher | 200 | 5 | Each hit has a 20% chance to lower the target's armour by 2 for the battle. |
 | 51 | `tracer_rounds` | Tracer Rounds | Scout | 50 | 2 | Each hit marks the target for 3 seconds: it takes +15% damage. |
-| 52 | `scorch_flak` | Scorch Flak | Interceptor | 50 | 2 | Each hit on a unit sets it burning: 60 damage a second for 3 seconds. |
+| 52 | `scorch_flak` | Scorch Flak | Interceptor | 50 | 2 | Each hit on a unit sets it burning: 30 damage a second for 3 seconds. |
 | 53 | `rending_blades` | Rending Blades | Berserker | 100 | 3 | Each hit lowers the target's armour by 5 for the battle. |
 | 54 | `toxic_swarm` | Toxic Swarm | Chaff | 100 | 3 | A Chaff that dies leaves a toxic pool for 10 seconds. It poisons every unit in it, yours too. |
-| 55 | `flame_lance` | Flame Lance | Dragoon | 50 | 2 | Each hit sets the target burning: 60 damage a second for 3 seconds. |
+| 55 | `flame_lance` | Flame Lance | Dragoon | 100 | 3 | Each hit sets the target burning: 30 damage a second for 3 seconds. |
 | 56 | `concussive_blows` | Concussive Blows | Sentinel | free | 2 | Each blow slows and chills its target and every unit its splash reaches. Three chills freeze a unit for 2 seconds. |
 | 57 | `frost_bolts` | Frost Bolts | Ranger | 50 | 2 | Every unit the shot hits is slowed and chilled. Three chills freeze it for 2 seconds. |
 | 58 | `shock_hammer` | Shock Hammer | Bruiser | free | 2 | Every second attack freezes each unit it hits for 1 second. |
@@ -4355,11 +4355,13 @@ Every worth is a whole number, a division rounded down.
 | Kind 11 | Cryo Rounds |
 | Kind 10 | Rending Blades |
 | Kind 9 | Tracer Rounds, Sharpened, Extended |
-| Kind 8 | Shock Hammer, Scorch Flak |
-| Kind 7 | Hunter's Mark, Concussive Blows, Flame Lance |
-| Kind 6 | Toxic Pulse, Reinforced, Incendiary Shells |
+| Kind 8 | Shock Hammer |
+| Kind 7 | Hunter's Mark, Concussive Blows |
+| Kind 6 | Toxic Pulse, Reinforced |
 | Kind 5 | Swift |
-| Kind 3 | Static Barrier |
+| Kind 4 | Flame Lance |
+| Kind 3 | Static Barrier, Scorch Flak |
+| Kind 2 | Incendiary Shells |
 | Price | Veteran |
 | Gold 0 | every other card: Mass-Produced, Interest, Forced March, Attrition Doctrine, Toxic Swarm, Cross-Training, and the five the AI never takes (R20.31) |
 
@@ -4373,7 +4375,7 @@ Each number is what the tech's first level added, in points of the margin, to an
 The Sentinel's army there holds 1,000 gold of Sentinels, so its numbers are three fifths of that column, rounded down.
 A point is taken as 8 gold, which is where the 75 of R19.21 comes from (600 / 8): 200 gold of packs added 25 points to such an army, averaged over the kinds.
 A tech for a kind that has no number here, as one Cross-Training opened, is worth 0.
-Incendiary Rounds was measured again with the burn of A255, which moved no other row.
+Incendiary Rounds was measured again with the burn of A256, which moved no other row.
 
 | Kind | Worths |
 | --- | --- |
@@ -4385,7 +4387,7 @@ Incendiary Rounds was measured again with the burn of A255, which moved no other
 | Artillery | Armour 0, Splash 26, Hardened Frame 0, Overdrive 0, Blast Radius 33, Slow Shells 2 |
 | Chaff | Hardened Frame 3, Overdrive 0, Frenzy 1, Overwhelm 27, Expendable 3, Scavenge 11 |
 | Sniper | Armour 0, Hardened Frame 0, Stabilizer 0, Armour Pierce 5 |
-| Skirmisher | Range 5, Armour 5, Entrench 4, Incendiary Rounds 12 |
+| Skirmisher | Range 5, Armour 5, Entrench 4, Incendiary Rounds 6 |
 | Dragoon | Range 10, Armour 22, Overdrive 4, High-Caliber 14, Fortify 28, Regeneration 16 |
 | Berserker | Armour 18, Splash 5, High-Caliber 7, Lifesteal 16, Unstoppable 0, Death Throes 11, Final Stand 25, Undying 19, Retribution 10 |
 | Shield | Armour 1, Overdrive 0, Expand Barrier 0, Fortress Mode 0, Reflective Barrier 14 |
@@ -5830,8 +5832,8 @@ With Aftershock (tech 32) and the Seeder's five (section 17.9) section 12.3 has 
 - **R17.15 Damage over time.** Each unit gains `poison_stacks` (`u8`), `poison_ticks` (`u16`), `poison_by` (`u32`), `burn_ticks` (`u16`) and `burn_by` (`u32`), all 0 at the start of a battle.
   In step 4 of the tick, for every living unit in ID order, after its other timers:
   if `poison_ticks` is above 0 it decreases by 1; if it is then a multiple of 15, the unit takes (its maximum HP x `poison_stacks` / 100) from the unit `poison_by`, ignoring armour; when it reaches 0, `poison_stacks` becomes 0.
-  Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 30 from the unit `burn_by`, ignoring armour.
-  So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack (a Sentinel of 2,200 HP with five stacks loses 220 a second), and a burn 60 a second for 3 seconds; a new burn starts the time again and does not stack.
+  Then, if the unit is still alive and `burn_ticks` is above 0, it decreases by 1; if it is then a multiple of 15, the unit takes 15 from the unit `burn_by`, ignoring armour.
+  So a stack of poison removes 2% of maximum HP a second for 4 seconds from the newest stack (a Sentinel of 2,200 HP with five stacks loses 220 a second), and a burn 30 a second for 3 seconds; a new burn starts the time again and does not stack.
   The damage counts for the statistics and the experience of the unit named, alive or not, and a death goes to this tick's death list with that unit as the killer.
 - **Look.** A poisoned unit shows a small downward triangle at the left end of its health bar and a burning one a small upward chevron at the right end, in the light marks colour, so neither relies on colour; the unit card of section 10.6 names them, as "Poison x3" and "Burning".
 
@@ -6016,7 +6018,7 @@ Their mark is "Third", the third milestone.
 | AC89 | Third | The worked example of section 17.5 holds in a test: the shares of the kill, the pack's `xp` after the battle, the level bought, the gold taken, the next threshold, and the level 2 units' HP, damage and armour. | UN22 |
 | AC90 | Third | A plan that levels a pack without the `xp`, or a pack of this round, is rejected with reason `level` on every client; a levelled pack's survivors take the same life points as at level 1. | UN22 |
 | AC91 | Third | Each tech of R17.12 can be bought three times and no more, at 200, 400 and 600 when bought alone for a kind, and the kind's stats after each level are those of its table worked by hand; a behaviour tech is refused a second time. | UN23 |
-| AC92 | Third | With seeds chosen by hand from R6.24, a Ranger's hit with Toxin adds a stack on a successful roll and none on a failed one; a unit with three stacks loses 3% of its maximum HP each 15 ticks; a burning unit loses 30 each 15 ticks for 90 ticks; a kill by either credits the unit that applied it. | UN24 |
+| AC92 | Third | With seeds chosen by hand from R6.24, a Ranger's hit with Toxin adds a stack on a successful roll and none on a failed one; a unit with three stacks loses 3% of its maximum HP each 15 ticks; a burning unit loses 15 each 15 ticks for 90 ticks; a kill by either credits the unit that applied it. | UN24 |
 | AC93 | Third | With Starting gold at 100, every client gives each player 300 gold in round 1, and the match file replays to the same digests. | UN25 |
 | AC94 | Third | For a Build screen state with enemy packs known, the first targets of R17.16 equal the targets the battle's units hold after its first tick when the enemy adds no pack; each unit is drawn facing its target. | UI17 |
 | AC95 | Playtest | The info box in the lower right corner shows a pack's level with its diamonds, experience, stats with icons, DPS and projectile speed among them, damage and kills and its techs as tiles; while Level up is hovered or focused each stat a level raises shows its gain as "+N"; a level and a tech level can be bought from it with the mouse and with the keyboard; an opponent's pack shows their techs; a selected pack draws arrowed lines to the packs it aims at. | UI16, UI17 |
