@@ -26,7 +26,7 @@
   - On a virtual screen, a match against the AI: the lobby's longest battle reads "3 min", the shop's stat block shows the Rangers' 0.375 attacks per second, the Build screen shows the larger zone, and the battle clock counts down from 3:00.
   - Not run: Windows; a free-for-all or a round robin on a screen; a join; budgets 5 to 7.
 - Open:
-  - Q478 to Q480 ([open questions](../open-questions/longer-battles.md)): the benchmark runs' length, the counter checks newly missed, and how a level's gain in DPS is rounded.
+  - Q478 to Q480, the benchmark runs' length, the counter checks newly missed and how a level's gain in DPS is rounded, were answered on 2026-12-26 and built on this branch: [log entry](2026-12-26-2110-chaff-and-true-dps.md).
   - Effects with a fixed length a hit (slow, freeze, marks, grounds) now cover half as much of a battle, and effects counted a second gain; cards and techs were not tuned for it.
   - The card worths of section 12.18 are measured at the old pace; the card balance thread measures them again once both branches are in.
   - The game version is raised by the release, which this change needs before it reaches players.
