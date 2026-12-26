@@ -4394,26 +4394,26 @@ Each number is what the tech's first level added, in points of the margin, to an
 The Sentinel's army there holds 1,000 gold of Sentinels, so its numbers are three fifths of that column, rounded down.
 A point is taken as 8 gold, which is where the 75 of R19.21 comes from (600 / 8): 200 gold of packs added 25 points to such an army, averaged over the kinds.
 A tech for a kind that has no number here, as one Cross-Training opened, is worth 0.
-The table was measured with the burn of A255, at which Incendiary Rounds is worth 39 where the burn before it gave 10 at this pace; A255 moved no other row.
+The table was measured again with the Chaff of A257 and the burn of A256, 30 a second: the reference army of the swarm holds Chaff, so the Chaff's numbers move most rows, 60 of the 103 numbers, and Incendiary Rounds is worth 15 where the burn of A255 gave 39 at this pace; the run is kept with the project's files as `balance/chaff-2026-12-26/s100d45-techs.md`.
 
 | Kind | Worths |
 | --- | --- |
-| Striker | Range 7, Armour 8, Hardened Frame 2, High-Caliber 5, Rapid Fire 10, Armour Pierce 6 |
-| Sentinel | Armour 15, Splash 2, Overdrive 0, Barrier 19, Taunt Aura 0, Chaff Bay 4, Regeneration 36 |
-| Ranger | Range 13, Armour 12, Hardened Frame 5, High-Caliber 14, Pierce 8, Entrench 34, Toxin 16 |
-| Scout | Range 17, Armour 15, Hardened Frame 8, Evasion 8, Elusive 6 |
-| Bruiser | Armour 23, Splash 12, Overdrive 0, High-Caliber 10, Cleave 0, Charge 1, Toxic Skin 27, Bulk Up 20, Regeneration 35 |
-| Artillery | Armour 0, Splash 20, Hardened Frame 0, Overdrive 1, Blast Radius 34, Slow Shells 1 |
-| Chaff | Hardened Frame 8, Overdrive 5, Frenzy 4, Overwhelm 39, Expendable 4, Scavenge 13 |
+| Striker | Range 7, Armour 2, Hardened Frame 2, High-Caliber 5, Rapid Fire 9, Armour Pierce 6 |
+| Sentinel | Armour 17, Splash 4, Overdrive 0, Barrier 19, Taunt Aura 0, Chaff Bay 10, Regeneration 36 |
+| Ranger | Range 6, Armour 8, Hardened Frame 1, High-Caliber 13, Pierce 6, Entrench 28, Toxin 13 |
+| Scout | Range 19, Armour 18, Hardened Frame 11, Evasion 8, Elusive 6 |
+| Bruiser | Armour 20, Splash 11, Overdrive 0, High-Caliber 10, Cleave 0, Charge 1, Toxic Skin 26, Bulk Up 17, Regeneration 35 |
+| Artillery | Armour 2, Splash 18, Hardened Frame 0, Overdrive 0, Blast Radius 40, Slow Shells 1 |
+| Chaff | Hardened Frame 11, Overdrive 0, Frenzy 6, Overwhelm 12, Expendable 7, Scavenge 22 |
 | Sniper | Armour 0, Hardened Frame 0, Stabilizer 2, Armour Pierce 7 |
-| Skirmisher | Range 7, Armour 5, Entrench 5, Incendiary Rounds 39 |
-| Dragoon | Range 3, Armour 17, Overdrive 0, High-Caliber 11, Fortify 20, Regeneration 25 |
-| Berserker | Armour 14, Splash 5, High-Caliber 3, Lifesteal 13, Unstoppable 0, Death Throes 12, Final Stand 11, Undying 20, Retribution 5 |
-| Shield | Armour 1, Overdrive 0, Expand Barrier 0, Fortress Mode 0, Reflective Barrier 13 |
-| Interceptor | Range 0, Armour 5, Hardened Frame 1, High-Caliber 5, Dual Weapon 0, Flak Burst 2 |
-| Echo | Range 4, Armour 5, Hardened Frame 5, High-Caliber 10, Slow Shells 1, Aftershock 16 |
+| Skirmisher | Range 8, Armour 8, Entrench 7, Incendiary Rounds 15 |
+| Dragoon | Range 6, Armour 21, Overdrive 0, High-Caliber 10, Fortify 24, Regeneration 26 |
+| Berserker | Armour 20, Splash 6, High-Caliber 3, Lifesteal 12, Unstoppable 0, Death Throes 14, Final Stand 14, Undying 24, Retribution 11 |
+| Shield | Armour 2, Overdrive 1, Expand Barrier 0, Fortress Mode 0, Reflective Barrier 13 |
+| Interceptor | Range 0, Armour 1, Hardened Frame 0, High-Caliber 5, Dual Weapon 0, Flak Burst 2 |
+| Echo | Range 9, Armour 6, Hardened Frame 6, High-Caliber 10, Slow Shells 1, Aftershock 18 |
 | Seeder | Range 0, Armour 0, Hardened Frame 0, Incendiary Canisters 9, Cryo Canisters 0, Twin Launch 0, Wide Canisters 0, Lingering Ground 0, Regeneration 0 |
-| Summoner | Armour 52, Hardened Frame 23, High-Caliber 6, Ranged Spawns 16, Necromancy 18, Acidic Retort 55, Healing Spawns 55, Soul Link 25 |
+| Summoner | Armour 32, Hardened Frame 20, High-Caliber 6, Ranged Spawns 3, Necromancy 13, Acidic Retort 56, Healing Spawns 34, Soul Link 24 |
 
 ## 13. Dev tools, logging and test environment
 
