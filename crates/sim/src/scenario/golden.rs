@@ -470,7 +470,11 @@ fn variants_1() -> Scenario {
 /// of a beacon whose path leads round the block, over its top and down its
 /// right side, and a pack of Chaff and one of Shields outside it; slot 1's
 /// army and beacon are the same turned a half turn, so each path leads past
-/// the other player's Chaff and Shields. No techs; round seed 206.
+/// the other player's Chaff and Shields. The path ends 15 inside the line of
+/// the block's right side, below it: from the bend a follower's straight
+/// line to the end cuts the block's corner, so it follows the field round
+/// it (with the Chaff of A257 no fight draws a follower behind the block,
+/// which is what showed this before). No techs; round seed 206.
 fn beacon_1() -> Scenario {
     let mut state = new_match(LayoutId::Duel, WallLayoutId(1));
     let packs = [
@@ -479,7 +483,7 @@ fn beacon_1() -> Scenario {
         (Chaff, 720, 1_790),
         (Shield, 820, 2_030),
     ];
-    let path = [(860, 1_430), (1_195, 1_530), (1_195, 2_100)];
+    let path = [(860, 1_430), (1_195, 1_530), (1_085, 2_100)];
     for (slot, turned) in [(Slot(0), false), (Slot(1), true)] {
         let at = |(x, y): (i32, i32)| {
             if turned {

@@ -708,17 +708,17 @@ fn rangers_board(gold: u32, count: u32) -> MatchState {
 /// one option."
 #[test]
 fn r19_21_hard_picks_among_the_best_three_and_medium_among_the_best_five() {
-    // Three packs of Rangers, G = 600, 200 gold: Entrench has the rate
-    // 136, then Toxin 64, High-Caliber 56 and Range 52; the others are
-    // below 50 (Armour 48). Nothing else draws a value: no pack can be
-    // bought, and no level.
+    // Five packs of Rangers, G = 1,000, 200 gold: Entrench has the rate
+    // 186, then High-Caliber and Toxin 86, in the order of section 12.3,
+    // and Armour 53; the others are below 50 (Range and Pierce 40). Nothing
+    // else draws a value: no pack can be bought, and no level.
     let best = [
         Tech::Entrench,
-        Tech::Toxin,
         Tech::HighCaliber,
-        Tech::RangeBoost,
+        Tech::Toxin,
+        Tech::ArmourBoost,
     ];
-    let state = rangers_board(200, 3);
+    let state = rangers_board(200, 5);
     let (mut hard_took, mut medium_took) = (Vec::new(), Vec::new());
     for match_number in 1..=12 {
         let d0 = draws(match_number, 2, AI, 1)[0];
@@ -735,17 +735,17 @@ fn r19_21_hard_picks_among_the_best_three_and_medium_among_the_best_five() {
     // "there should be some variance in which it does": over the matches
     // each level takes every one of its options, and Hard never the fourth.
     assert!(best[..3].iter().all(|tech| hard_took.contains(tech)));
-    assert!(!hard_took.contains(&Tech::RangeBoost));
+    assert!(!hard_took.contains(&Tech::ArmourBoost));
     assert!(best.iter().all(|tech| medium_took.contains(tech)));
 }
 
 /// R19.21: "Medium picks one of the first five at random".
 #[test]
 fn r19_21_medium_picks_among_five_when_there_are_more() {
-    // A Summoner at level 4, G = 1,200, 200 gold: seven techs are worth
-    // it, the best by rate Acidic Retort and Healing Spawns (440), in the
-    // order of section 12.3, Armour (416), Soul Link (200) and Hardened
-    // Frame (184), then Necromancy (144).
+    // A Summoner at level 4, G = 1,200, 200 gold: six techs are worth it,
+    // the best by rate Acidic Retort (448), Healing Spawns (272), Armour
+    // (256), Soul Link (192) and Hardened Frame (160), then Necromancy
+    // (104).
     let best = [
         Tech::AcidicRetort,
         Tech::HealingSpawns,
@@ -808,8 +808,8 @@ fn r19_21_at_most_two_techs_are_bought_in_a_round() {
 #[test]
 fn r19_21_levels_are_bought_while_there_is_gold_for_them() {
     // Strikers, G = 200 a pack: no tech of theirs reaches a rate of 50
-    // before both packs have their level (Rapid Fire, 10 x 600 / 75 = 80
-    // with one pack at level 2, is 40).
+    // before both packs have their level (Rapid Fire, 9 x 600 / 75 = 72
+    // with one pack at level 2, is 36).
     let own = [strikers(1, 900, 1_440)];
     assert_eq!(hard(&upgrades_board(199, &own), 1), RoundPlan::default());
     assert_eq!(hard(&upgrades_board(200, &own), 1).levels, vec![id(1)]);
@@ -856,7 +856,7 @@ fn r19_21_comes_after_the_packs_with_the_gold_left() {
     // Round 2, 800 gold, Interceptors only, the AI's Interceptors from
     // round 1 can level. Hard buys three packs of Interceptors (600) first;
     // 200 is left for the level, the one option (with G = 800 their best
-    // techs, Armour and High-Caliber, 5 x 800 / 75 = 53, have the rate 26).
+    // tech, High-Caliber, 5 x 800 / 75 = 53, has the rate 26).
     // With 600 gold nothing is left for the level either. (Before the
     // packs, as Easy does it, the level would have come first.)
     let board = |gold: u32| {

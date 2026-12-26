@@ -2169,7 +2169,7 @@ fn un15_the_info_box_of_an_own_pack() {
     }
     // DPS, 210 x 0.625 = 131.25, and the Striker's projectile speed, which
     // reads as its range with the tech does (A171, A172).
-    assert!(shows(&harness, "131.3"));
+    assert!(shows(&harness, "131.25"));
     assert_eq!(harness.query_all_by_label("200").count(), 2);
     // The stat "Damage" and the row "Damage".
     assert_eq!(harness.query_all_by_label("Damage").count(), 2);
@@ -2780,9 +2780,9 @@ fn stat_of(
     })
 }
 
-/// Section 10.5, "DPS" (A171): damage x attacks per second of the stats
-/// shown, with one decimal, by the same formula for every kind; its base
-/// value is the kind's own at level 1.
+/// Section 10.5, "DPS" (A171, A258): damage x attacks per second of the
+/// stats shown, with one decimal at least and three at most, by the same
+/// formula for every kind; its base value is the kind's own at level 1.
 #[test]
 fn a171_dps_is_damage_times_attacks_per_second() {
     let dps = |kind, techs: &[Tech], level| {
@@ -2791,8 +2791,10 @@ fn a171_dps_is_damage_times_attacks_per_second() {
             .map(|(value, base, _)| (value.to_string(), base.map(str::to_string)))
     };
     let plain = |words: &str| Some((words.to_string(), None));
-    // 210 x 0.625 = 131.25, written 131.3; 800 x 0.15; 85 x 0.4.
-    assert_eq!(dps(UnitKind::Striker, &[], 1), plain("131.3"));
+    // 210 x 0.625; 800 x 0.15 and 85 x 0.4, whose rates are stored a little
+    // under what they are written as and count as written; 185 x 0.375.
+    assert_eq!(dps(UnitKind::Striker, &[], 1), plain("131.25"));
+    assert_eq!(dps(UnitKind::Ranger, &[], 1), plain("69.375"));
     assert_eq!(dps(UnitKind::Sniper, &[], 1), plain("120.0"));
     assert_eq!(dps(UnitKind::Sentinel, &[], 1), plain("34.0"));
     // The Echo's pulse by the same formula: no splash, no second blast.
@@ -2803,16 +2805,21 @@ fn a171_dps_is_damage_times_attacks_per_second() {
         dps(UnitKind::Echo, &[Tech::Aftershock], 1),
         plain(&format!("{expected:.1}"))
     );
-    // Rapid Fire: 210 x 0.825 beside 131.3. The 0.2 it adds is raw 13,107,
-    // a little under 0.2, so the product is 173.2488 and not 173.25, and is
-    // written 173.2. Level 2: 420 x 0.625.
+    // Rapid Fire: 210 x 0.825 beside 131.25. The 0.2 it adds is raw 13,107,
+    // a little under 0.2, and the rate still counts as the 0.825 it is
+    // written as; its third level, 1.025, is stored 1 raw unit over.
+    // Level 2: 420 x 0.625.
     assert_eq!(
         dps(UnitKind::Striker, &[Tech::RapidFire], 1),
-        Some(("173.2".to_string(), Some("131.3".to_string())))
+        Some(("173.25".to_string(), Some("131.25".to_string())))
+    );
+    assert_eq!(
+        dps(UnitKind::Striker, &[Tech::RapidFire; 3], 1).map(|(value, _)| value),
+        Some("215.25".to_string())
     );
     assert_eq!(
         dps(UnitKind::Striker, &[], 2),
-        Some(("262.5".to_string(), Some("131.3".to_string())))
+        Some(("262.5".to_string(), Some("131.25".to_string())))
     );
     // Thousands are grouped as everywhere: 800 x 10 x 0.15.
     assert_eq!(
@@ -2886,13 +2893,13 @@ fn a171_what_a_level_adds_to_each_stat() {
         assert_eq!(gain(&sentinel, stat), None, "{stat:?}");
     }
     // The same from level 2 to 3; with High-Caliber the damage a level
-    // adds is the tech's too: 210 x 23/20 = 241.5. DPS goes from 301.875,
-    // written 301.9, to 452.8125, written 452.8: the gain is what the
-    // written totals differ by.
+    // adds is the tech's too: 210 x 23/20 = 241.5. DPS goes from 301.875
+    // to 452.8125, written 452.813: the gain is the true one, 150.9375,
+    // rounded half up at its third decimal (A258).
     let striker = info_box::box_stats(UnitKind::Striker, &[Tech::HighCaliber], 2);
     assert_eq!(gain(&striker, icons::Stat::Hp), some("+600"));
     assert_eq!(gain(&striker, icons::Stat::Damage), some("+241.5"));
-    assert_eq!(gain(&striker, icons::Stat::Dps), some("+150.9"));
+    assert_eq!(gain(&striker, icons::Stat::Dps), some("+150.938"));
     // A Striker has no armour, and a level adds none.
     assert_eq!(gain(&striker, icons::Stat::Armour), None);
 }
@@ -2919,18 +2926,18 @@ fn a171_one_diamond_per_level_up_to_five() {
 #[test]
 fn a171_level_up_shows_the_gains_while_hovered() {
     // The Strikers of round 1, with Range (200 beside its base 160).
-    // The DPS gain is the DPS written at level 2 less the DPS written now:
-    // 262.5 less 131.3 (210 x 0.625 = 131.25, written 131.3).
+    // The DPS gain is the DPS at level 2 less the DPS now, before either is
+    // rounded (A258): 262.5 less 131.25 (210 x 0.625).
     let mut harness = started(|driver| strikers_xp(driver, 1_560));
     act(&mut harness, &[Action::BuildNextPack]);
     harness.run_ok();
-    for gain in ["+600", "+210", "+131.2"] {
+    for gain in ["+600", "+210", "+131.25"] {
         assert!(!shows(&harness, gain), "{gain}");
     }
     assert!(shows(&harness, "160"));
     let button = tile(&harness, "Level up · 200").rect();
     hover(&mut harness, button.center());
-    for gain in ["+600", "+210", "+131.2"] {
+    for gain in ["+600", "+210", "+131.25"] {
         assert!(shows(&harness, gain), "{gain}");
     }
     // No other stat gains; a base value is not shown meanwhile.
@@ -2965,8 +2972,8 @@ fn a171_level_up_shows_the_gains_while_hovered() {
     for words in ["Lv 2", "1,200", "420", "262.5"] {
         assert!(shows(&harness, words), "{words}");
     }
-    // Level 3 would add 393.8 (630 x 0.625 = 393.75) less 262.5.
-    for gain in ["+600", "+210", "+131.3"] {
+    // Level 3 would add 393.75 (630 x 0.625) less 262.5, the same again.
+    for gain in ["+600", "+210", "+131.25"] {
         assert!(!shows(&harness, gain), "{gain}");
     }
     // Off the button and back on: what the next level would add, though
@@ -2979,7 +2986,7 @@ fn a171_level_up_shows_the_gains_while_hovered() {
             .accesskit_node()
             .is_disabled()
     );
-    for gain in ["+600", "+210", "+131.3"] {
+    for gain in ["+600", "+210", "+131.25"] {
         assert!(shows(&harness, gain), "{gain}");
     }
     hover(&mut harness, field.left_top() + egui::vec2(20.0, 20.0));
@@ -3006,7 +3013,7 @@ fn a171_level_up_shows_the_gains_while_focused() {
     // own is told.
     focus::set_keyboard_in_use(&harness.ctx, true);
     harness.run_ok();
-    for gain in ["+600", "+210", "+131.2"] {
+    for gain in ["+600", "+210", "+131.25"] {
         assert!(shows(&harness, gain), "{gain}");
     }
     press(&mut harness, Modifiers::NONE, Key::Tab);
@@ -3377,7 +3384,7 @@ fn section_10_5_the_shop_stat_block() {
             .rect
     };
     assert!(painted.iter().all(|text| text.words != "Range"));
-    let (damage, rate, dps, letters) = (at("210"), at("0.625"), at("131.3"), at("DPS"));
+    let (damage, rate, dps, letters) = (at("210"), at("0.625"), at("131.25"), at("DPS"));
     assert_eq!(damage.top(), rate.top());
     assert_eq!(damage.top(), dps.top());
     assert!(damage.left() < rate.left() && rate.left() < letters.left());

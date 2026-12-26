@@ -988,7 +988,7 @@ fn r20_34_levels_and_techs_are_bought_at_the_ais_prices() {
     };
     // A level of Echoes costs 200 and is the one option: with G = 200,
     // and 400 once the level is bought, Aftershock, their best tech, is
-    // worth 16 x 400 / 75 = 85, a rate of 42 at 200 gold.
+    // worth 18 x 400 / 75 = 96, a rate of 48 at 200 gold.
     let echoes_that_can_level = |gold: u32| pack_that_can_level(UnitKind::Echo, gold);
     assert_eq!(hard(&echoes_that_can_level(199)), (0, 0));
     assert_eq!(hard(&echoes_that_can_level(5_000)), (1, 0));
@@ -1098,8 +1098,8 @@ fn r20_34_a_tech_that_cross_training_opened_is_worth_nothing_to_the_ai() {
     // Range (tech 1 of section 12.3) for Artillery, which cannot normally
     // have it: it is an option of the kind, but one with no number in
     // section 12.19, so it is worth 0 and never bought. Artillery at
-    // level 2, G = 600: Blast Radius 272 (rate 136) and Splash 160 (rate
-    // 80).
+    // level 2, G = 600: Blast Radius 320 (rate 160) and Splash 144 (rate
+    // 72).
     let mut state = duel(3, 200);
     let artillery = PlacedPack {
         level: 2,
@@ -1182,17 +1182,22 @@ fn r20_34_a_round_hard_saves_in_keeps_its_card_and_its_drops() {
 
 #[test]
 fn r20_34_a_dropped_pack_counts_for_its_kinds_gold() {
-    // Nothing can be bought. One pack of Chaff from round 1, G = 100:
-    // Overwhelm is worth 39 x 100 / 75 = 52, a rate of 26. With the pack
-    // Swarm Drop gives, G = 200: 104, a rate of 52, and it is bought.
+    // Nothing can be bought. One pack of Chaff of level 3 from round 1,
+    // G = 300: Scavenge is worth 22 x 300 / 75 = 88, a rate of 44. With
+    // the pack Swarm Drop gives, G = 400: 117, a rate of 58, and it is
+    // bought.
     let mut state = duel(3, 600);
-    give_packs(&mut state, &[placed(UnitKind::Chaff, 1, 1_040, 300)]);
+    let chaff = PlacedPack {
+        level: 3,
+        ..placed(UnitKind::Chaff, 1, 1_040, 300)
+    };
+    give_packs(&mut state, &[chaff]);
     ban_all_but(&mut state, &[]);
     assert!(plan_at(&state, 1, AiLevel::Hard).techs.is_empty());
     offer_plain(&mut state, &[Card::SwarmDrop]);
     let plan = plan_at(&state, 1, AiLevel::Hard);
     assert_eq!(dropped(&plan), vec![(UnitKind::Chaff, 1)]);
-    assert_eq!(plan.techs, vec![tech(UnitKind::Chaff, Tech::Overwhelm)]);
+    assert_eq!(plan.techs, vec![tech(UnitKind::Chaff, Tech::Scavenge)]);
 }
 
 #[test]

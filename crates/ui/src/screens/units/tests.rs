@@ -423,7 +423,7 @@ fn r18_9_a_stat_line_of_the_guide_shows_its_card() {
     for (name, value, row) in [
         ("HP", "110", 0),
         ("Attacks/s", "0.75", 2),
-        ("DPS", "22.5", 3),
+        ("DPS", "33.75", 3),
     ] {
         let (heading, means) = meanings[row];
         assert!(has_text(&harness, means), "{name}: no card yet");

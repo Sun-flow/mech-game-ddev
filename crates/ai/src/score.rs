@@ -233,8 +233,8 @@ mod tests {
         assert_eq!(counter(UnitKind::Sentinel), 6);
         // Artillery: -2 against both: -6,000 / 300 = -20.
         assert_eq!(counter(UnitKind::Artillery), -20);
-        // Scout: +2 against both: 20.
-        assert_eq!(counter(UnitKind::Scout), 20);
+        // Bruiser: +2 against both: 20.
+        assert_eq!(counter(UnitKind::Bruiser), 20);
         // Chaff: -2 against Sentinel, 0 against itself: -4,000 / 300 =
         // -13.3, truncated towards zero to -13, not rounded down to -14.
         assert_eq!(counter(UnitKind::Chaff), -13);
@@ -497,10 +497,10 @@ mod tests {
                 Skirmisher,
             ]
         );
-        // Against Sentinels and Chaff the score comes first: the kinds at
-        // +2 against both (counter 20), by cost and then by order. The Echo
-        // was one of them with the numbers of A212; with the range of A214
-        // it is 0 against the Sentinel (section 12.16) and comes later.
+        // Against Sentinels and Chaff the score comes first: the kind at +2
+        // against both (counter 20), the Bruiser. The Dragoon, the Berserker
+        // and the Scout were with it until the Chaff of A257, which beats
+        // them (section 12.16).
         let them = Opponent {
             packs: vec![seen(Sentinel, 1, 0), seen(Chaff, 1, 0)],
         };
@@ -510,12 +510,12 @@ mod tests {
         };
         // Then the kinds at 6: +2 against the Sentinels' 200 and -2 against
         // the Chaff's 100 is 2,000 / 300, cut, as is 0 and +2: the Summoner
-        // at 300 before the Striker and the Sentinel at 200.
+        // at 300 before the packs of 200 in the order of section 12.1.
         let ordered = scoring.ordered(&UnitKind::ALL);
         assert_eq!(
             &ordered[..7],
             &[
-                Bruiser, Dragoon, Berserker, Scout, Summoner, Striker, Sentinel
+                Bruiser, Summoner, Striker, Sentinel, Ranger, Dragoon, Berserker
             ]
         );
         // Only the kinds given are ordered.

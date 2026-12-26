@@ -326,7 +326,7 @@ mod tests {
             fx(12)
         );
         assert_eq!(with(UnitKind::Chaff, Tech::HardenedFrame).hp, fx(132));
-        assert_eq!(with(UnitKind::Chaff, Tech::Overdrive).move_speed, fx(90));
+        assert_eq!(with(UnitKind::Chaff, Tech::Overdrive).move_speed, fx(120));
         assert_eq!(with(UnitKind::Dragoon, Tech::HighCaliber).damage, fx(207));
         // 0.75 + 0.25 is exact; 0.625 + 0.2 is 40,960 + 13,107 raw.
         assert_eq!(
@@ -570,11 +570,11 @@ mod tests {
         let frame = three(UnitKind::Chaff, Tech::HardenedFrame, |s| s.hp);
         assert_eq!(frame[0], fx(132));
         assert_eq!([frame[1].raw(), frame[2].raw()], [9_515_827, 10_467_409]);
-        // Overdrive: x 6/5, then x 11/10 each. Chaff 75: 90, 99, 108.9.
+        // Overdrive: x 6/5, then x 11/10 each. Chaff 100: 120, 132, 145.2.
         let overdrive = three(UnitKind::Chaff, Tech::Overdrive, |s| s.move_speed);
-        assert_eq!([overdrive[0], overdrive[1]], [fx(90), fx(99)]);
-        // 99 x 65,536 x 11 / 10 = 7,136,870.4.
-        assert_eq!(overdrive[2].raw(), 7_136_870);
+        assert_eq!([overdrive[0], overdrive[1]], [fx(120), fx(132)]);
+        // 132 x 65,536 x 11 / 10 = 9,515,827.2.
+        assert_eq!(overdrive[2].raw(), 9_515_827);
         // High-Caliber: x 23/20, then x 43/40 each. Dragoon 180: 207,
         // 222.525, 239.214375.
         let caliber = three(UnitKind::Dragoon, Tech::HighCaliber, |s| s.damage);

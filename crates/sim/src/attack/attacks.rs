@@ -908,7 +908,7 @@ mod tests {
 
         let frame = run(&mut state);
 
-        assert_eq!(of(&state, FOE).hp, whole(570));
+        assert_eq!(of(&state, FOE).hp, whole(555));
         assert_eq!(of(&state, FOE + 1).hp, whole(600));
         assert_eq!(frame.events.len(), 2);
     }
@@ -935,27 +935,27 @@ mod tests {
     fn example_7_overwhelm_adds_3_for_each_other_chaff_nearby_counting_at_most_6() {
         let mut four = swarm(4);
         run(&mut four);
-        assert_eq!(of(&four, FOE).hp, whole(600 - 42));
+        assert_eq!(of(&four, FOE).hp, whole(600 - 57));
 
         let mut fourteen = swarm(14);
         run(&mut fourteen);
-        assert_eq!(of(&fourteen, FOE).hp, whole(600 - 48));
+        assert_eq!(of(&fourteen, FOE).hp, whole(600 - 63));
 
         let mut six = swarm(6);
         run(&mut six);
-        assert_eq!(of(&six, FOE).hp, whole(600 - 48));
+        assert_eq!(of(&six, FOE).hp, whole(600 - 63));
 
         let mut five = swarm(5);
         run(&mut five);
-        assert_eq!(of(&five, FOE).hp, whole(600 - 45));
+        assert_eq!(of(&five, FOE).hp, whole(600 - 60));
 
         let mut seven = swarm(7);
         run(&mut seven);
-        assert_eq!(of(&seven, FOE).hp, whole(600 - 48));
+        assert_eq!(of(&seven, FOE).hp, whole(600 - 63));
 
         let mut alone = swarm(0);
         run(&mut alone);
-        assert_eq!(of(&alone, FOE).hp, whole(600 - 30));
+        assert_eq!(of(&alone, FOE).hp, whole(600 - 45));
     }
 
     #[test]
@@ -963,7 +963,7 @@ mod tests {
         let mut state = swarm(4);
         give_techs(&mut state, 0, UnitKind::Chaff, &[]);
         run(&mut state);
-        assert_eq!(of(&state, FOE).hp, whole(600 - 30));
+        assert_eq!(of(&state, FOE).hp, whole(600 - 45));
     }
 
     #[test]
@@ -989,7 +989,7 @@ mod tests {
 
         run(&mut state);
 
-        assert_eq!(of(&state, FOE).hp, whole(600 - 33));
+        assert_eq!(of(&state, FOE).hp, whole(600 - 48));
     }
 
     #[test]
@@ -1010,8 +1010,8 @@ mod tests {
         run(&mut state);
 
         assert!(!of(&state, 12).alive);
-        // Three others left: 30 + 9.
-        assert_eq!(of(&state, FOE + 10).hp, whole(600 - 39));
+        // Three others left: 45 + 9.
+        assert_eq!(of(&state, FOE + 10).hp, whole(600 - 54));
     }
 
     #[test]

@@ -125,8 +125,8 @@ fn r20_21_opening_volley_reaches_the_splash_and_comes_after_overwhelm_and_bulk_u
     // 336 less the Shield's armour of 40.
     assert_eq!(of(&state, FOE_2).hp, whole(1_300 - 296));
 
-    // Two other Chaff beside a Chaff: (30 + 2 x 3) x 3/2 = 54, which the
-    // Bruiser's armour of 25 makes 29. Overwhelm last would give 51.
+    // Two other Chaff beside a Chaff: (45 + 2 x 3) x 3/2 = 76.5, which the
+    // Bruiser's armour of 25 makes 51.5. Overwhelm last would give 48.5.
     let mut chaff = unit(OURS, UnitKind::Chaff, point(500, 500));
     chaff.target = UnitId(FOE);
     let mut state = battle(
@@ -141,7 +141,7 @@ fn r20_21_opening_volley_reaches_the_splash_and_comes_after_overwhelm_and_bulk_u
     give_techs(&mut state, 0, UnitKind::Chaff, &[Tech::Overwhelm]);
     give_cards(&mut state, 0, &[Card::OpeningVolley]);
     attack_now(&mut state);
-    assert_eq!(of(&state, FOE).hp, whole(1_500 - 29));
+    assert_eq!(of(&state, FOE).hp, Fx::from_decimal(2_897, 2));
 
     // A bulked-up Bruiser: (160 + 30) x 3/2 = 285, less 60. Bulk Up last
     // would give 270.
