@@ -10,21 +10,18 @@
 use std::cmp::Reverse;
 
 use protocol::message::AiLevel;
-use sim::Slot;
 use sim::data::{
     Asks, Card, CardCategory, CardWorth, SKIP_GOLD, WORTH_ARMY_GOLD_PER_ROUND,
     WORTH_KIND_GOLD_PER_ROUND, WORTH_LAST_ROUND, WORTH_MOST_KINDS, WORTH_OF_PRICE, card_row,
     card_worth, pack,
 };
-use sim::rules::{
-    MatchState, OfferedCard, PlacedPack, PlayerState, RoundPlan, can_take, card_cost,
-    player_for_plan,
-};
+use sim::rules::{OfferedCard, PlacedPack, PlayerState, RoundPlan, card_cost};
 use sim::{Tech, UnitKind};
 
 use crate::draws::Draws;
 use crate::opponent::Opponent;
 use crate::score::Scoring;
+use crate::seat::SeatView;
 
 /// R20.31: the gold a card must leave the AI.
 const GOLD_KEPT: u32 = 200;
@@ -49,13 +46,13 @@ const NEVER_TAKEN: [Card; 5] = [
 /// chose for it, and nothing else: a skip when it takes none, and the empty
 /// plan in a round with no offer, for which it draws nothing.
 pub(crate) fn choose_card(
-    state: &MatchState,
+    seat: SeatView<'_>,
     player: &PlayerState,
     level: AiLevel,
     opponent: &Opponent,
     draws: &mut Draws,
 ) -> RoundPlan {
-    let Some(offer) = &state.offer else {
+    let Some(offer) = seat.offer() else {
         return RoundPlan::default();
     };
     if level == AiLevel::Random {
@@ -66,7 +63,7 @@ pub(crate) fn choose_card(
     }
     let open: Vec<(u8, OfferedCard)> = (1u8..)
         .zip(offer.cards.iter().copied())
-        .filter(|(_, offered)| ai_can_take(state, player, offered))
+        .filter(|(_, offered)| ai_can_take(seat, player, offered))
         .collect();
     let chosen = if level == AiLevel::Easy {
         draws.pick(&open)
@@ -75,13 +72,13 @@ pub(crate) fn choose_card(
         // on a tie, if its gain is more than the 50 gold a skip gives".
         open.into_iter()
             .filter(|(_, offered)| is_of_use(player, offered))
-            .map(|(position, offered)| (gain(state, player, &offered), position, offered))
+            .map(|(position, offered)| (gain(seat, player, &offered), position, offered))
             .min_by_key(|&(gain, position, _)| (Reverse(gain), position))
             .filter(|&(gain, ..)| gain > i64::from(SKIP_GOLD))
             .map(|(_, position, offered)| (position, offered))
     };
     let choosing = Choosing {
-        state,
+        seat,
         player,
         level,
         opponent,
@@ -94,16 +91,12 @@ pub(crate) fn choose_card(
 /// R20.34: the player in `slot` "as the card leaves them" (step 0 of
 /// R8.22), with the gold "left once its cost is paid or the skip's 50 is
 /// added"; `None` for a slot without a player or a plan step 0 rejects.
-pub(crate) fn player_with_card(
-    state: &MatchState,
-    slot: Slot,
-    taking: &RoundPlan,
-) -> Option<PlayerState> {
-    let before = state.player(slot)?;
+pub(crate) fn player_with_card(seat: SeatView<'_>, taking: &RoundPlan) -> Option<PlayerState> {
+    let before = seat.player()?;
     // Step 0 prices the card for the player before it is taken.
-    let taken = state.offer.as_ref().and_then(|offer| offer.at(taking.card));
+    let taken = seat.offer().and_then(|offer| offer.at(taking.card));
     let cost = taken.map_or(0, |offered| card_cost(before, offered));
-    let mut player = player_for_plan(state, slot, taking).ok()?;
+    let mut player = seat.player_for_plan(taking)?;
     player.gold = player.gold.checked_sub(cost)?;
     Some(player)
 }
@@ -111,11 +104,11 @@ pub(crate) fn player_with_card(
 /// R20.31: whether the AI can take `offered`: the rules let it (R20.3), its
 /// cost leaves at least 200 of the AI's gold, and it is not one of the cards
 /// the AI has no use for.
-fn ai_can_take(state: &MatchState, player: &PlayerState, offered: &OfferedCard) -> bool {
+fn ai_can_take(seat: SeatView<'_>, player: &PlayerState, offered: &OfferedCard) -> bool {
     let left = player.gold.checked_sub(card_cost(player, offered));
     !NEVER_TAKEN.contains(&offered.card)
         && left.is_some_and(|left| left >= GOLD_KEPT)
-        && can_take(state, player, offered)
+        && seat.can_take(player, offered)
 }
 
 /// R20.31, Medium and Hard: whether `offered` is not "a template or a
@@ -135,16 +128,16 @@ fn kind_of(offered: &OfferedCard) -> Option<UnitKind> {
 /// R20.31, Medium and Hard: the gain of `offered`, "its worth in gold by
 /// section 12.18 less its cost", which is below 0 for a card worth less
 /// than it costs.
-fn gain(state: &MatchState, player: &PlayerState, offered: &OfferedCard) -> i64 {
-    let worth = i64::try_from(worth(state, player, offered)).unwrap_or(i64::MAX);
+fn gain(seat: SeatView<'_>, player: &PlayerState, offered: &OfferedCard) -> i64 {
+    let worth = i64::try_from(worth(seat, player, offered)).unwrap_or(i64::MAX);
     worth - i64::from(card_cost(player, offered))
 }
 
 /// Section 12.18: what `offered` is worth in gold to `player`, read as they
 /// are before the card, in the round of `state`: "a whole number, a division
 /// rounded down".
-fn worth(state: &MatchState, player: &PlayerState, offered: &OfferedCard) -> u64 {
-    let round = u64::from(state.round);
+fn worth(seat: SeatView<'_>, player: &PlayerState, offered: &OfferedCard) -> u64 {
+    let round = u64::from(seat.round());
     // "The sum over the AI's packs of the pack's cost (section 12.2) x its
     // level", for the packs `counted`.
     let packs_gold = |counted: &dyn Fn(&PlacedPack) -> bool| {
@@ -159,7 +152,7 @@ fn worth(state: &MatchState, player: &PlayerState, offered: &OfferedCard) -> u64
     match card_worth(offered.card) {
         CardWorth::Gold(gold) => u64::from(gold),
         CardWorth::Rounds(gold) => {
-            u64::from(gold) * u64::from(WORTH_LAST_ROUND.saturating_sub(state.round))
+            u64::from(gold) * u64::from(WORTH_LAST_ROUND.saturating_sub(seat.round()))
         }
         CardWorth::Army(share) => in_100(share, army_gold()),
         CardWorth::ArmyByKinds(share) => {
@@ -186,7 +179,7 @@ fn worth(state: &MatchState, player: &PlayerState, offered: &OfferedCard) -> u64
 
 /// R20.32: who chooses what a card asks for, and from what.
 struct Choosing<'a> {
-    state: &'a MatchState,
+    seat: SeatView<'a>,
     player: &'a PlayerState,
     level: AiLevel,
     opponent: &'a Opponent,
@@ -217,7 +210,7 @@ impl Choosing<'_> {
 
     /// Whether step 0 of R8.22 accepts the card and the choices of `plan`.
     fn accepts(&self, plan: &RoundPlan) -> bool {
-        player_for_plan(self.state, self.player.slot, plan).is_ok()
+        self.seat.player_for_plan(plan).is_some()
     }
 
     /// "Easy picks one at random, in the order of section 12.1. Medium and
@@ -294,7 +287,7 @@ impl Choosing<'_> {
 
 #[cfg(test)]
 mod tests {
-    use sim::LayoutId;
+    use sim::{LayoutId, Slot};
 
     use super::*;
     use crate::testing::{give, match_on, pack_at, point};
@@ -322,8 +315,8 @@ mod tests {
         let player = state.player(AI).expect("the AI's seat");
         let offered = OfferedCard { card, kind };
         (
-            worth(&state, player, &offered),
-            gain(&state, player, &offered),
+            worth(SeatView::of(&state, AI), player, &offered),
+            gain(SeatView::of(&state, AI), player, &offered),
         )
     }
 

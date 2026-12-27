@@ -54,6 +54,7 @@ mod packs;
 mod placement;
 mod placer;
 mod score;
+mod seat;
 mod techs;
 #[cfg(test)]
 mod testing;
@@ -64,6 +65,7 @@ pub use opponent::Opponent;
 pub use opponent::OpponentPack;
 pub use opponent::Positions;
 pub use placement::find_position;
+pub use seat::SeatView;
 
 use protocol::hash::MatchId;
 use protocol::message::AiLevel;
@@ -95,14 +97,14 @@ pub fn plan_round(
     level: AiLevel,
     opponent: &Opponent,
 ) -> RoundPlan {
-    let Some(player) = state.player(slot) else {
+    let seat = SeatView::of(state, slot);
+    let Some(player) = seat.player() else {
         return RoundPlan::default();
     };
-    let mut draws = Draws::for_round(match_id, state.round, slot);
-    let taking = choose_card(state, player, level, opponent, &mut draws);
+    let mut draws = Draws::for_round(match_id, seat.round(), slot);
+    let taking = choose_card(seat, player, level, opponent, &mut draws);
     let round = Round {
-        state,
-        slot,
+        seat,
         level,
         opponent,
     };
@@ -115,8 +117,7 @@ pub fn plan_round(
 
 /// The round the AI in `slot` plans at `level`.
 struct Round<'a> {
-    state: &'a MatchState,
-    slot: Slot,
+    seat: SeatView<'a>,
     level: AiLevel,
     opponent: &'a Opponent,
 }
@@ -125,9 +126,9 @@ impl Round<'_> {
     /// The round's plan with the card `taking` takes, or its skip; `None`
     /// when a drop of that card has no place (R20.33).
     fn plan(&self, taking: RoundPlan, draws: &mut Draws) -> Option<RoundPlan> {
-        let player = player_with_card(self.state, self.slot, &taking)?;
-        let placer = Placer::new(self.state, &player, self.level, self.opponent)?;
-        let buying = Purchases::start(self.state, &player, placer, draws)?;
+        let player = player_with_card(self.seat, &taking)?;
+        let placer = Placer::new(self.seat, &player, self.level, self.opponent)?;
+        let buying = Purchases::start(self.seat, &player, placer, draws)?;
         Some(match self.level {
             AiLevel::Random | AiLevel::Easy => {
                 plan_with_upgrades_first(taking, &player, buying, self.level, draws)
@@ -150,7 +151,7 @@ impl Round<'_> {
         // R19.19: "it buys nothing this round", and R19.21: "A round in
         // which Hard saves buys none"; its card and its drops stay (R20.34).
         if self.level == AiLevel::Hard
-            && hard_saves(self.state, player, buying.drops(), self.opponent)
+            && hard_saves(self.seat, player, buying.drops(), self.opponent)
         {
             return RoundPlan {
                 drops: buying.finish().drops,

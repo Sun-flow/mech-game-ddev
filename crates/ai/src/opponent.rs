@@ -7,6 +7,7 @@ use sim::rules::{MatchState, PlayerState};
 use sim::{LayoutId, Slot, UnitKind};
 
 use crate::field::{Field, FlankSide, mass};
+use crate::seat::SeatView;
 
 /// R19.15: a pack is covered by a Screen or Front pack within this much of
 /// it across.
@@ -104,12 +105,14 @@ impl Opponent {
     /// them, their places across by `positions`. A slot without a player,
     /// or an AI without a seat, adds nothing.
     pub fn read(&mut self, state: &MatchState, slot: Slot, other: Slot, positions: Positions) {
-        let (Some(field), Some(player)) = (Field::of(state, slot), state.player(other)) else {
+        let (Some(field), Some(player)) =
+            (Field::of(SeatView::of(state, slot)), state.player(other))
+        else {
             return;
         };
         // The owner's own zone gives the lanes; a player without a seat
         // has none, and the AI's frame stands in.
-        let own = Field::of(state, other).unwrap_or(field);
+        let own = Field::of(SeatView::of(state, other)).unwrap_or(field);
         self.packs.extend(player.packs.iter().map(|placed| {
             let coordinate = field.across_of(placed.centre);
             OpponentPack {
@@ -190,6 +193,7 @@ fn tech_levels(player: &PlayerState, kind: UnitKind) -> u32 {
 mod tests {
     use super::{Opponent, OpponentPack, Positions};
     use crate::field::{Field, FlankSide};
+    use crate::seat::SeatView;
     use crate::testing::{give, match_on, pack_at, point};
     use sim::rules::{OwnedTech, PlacedPack, put_out};
     use sim::{Fx, LayoutId, Slot, Tech, UnitKind, Vec2};
@@ -507,7 +511,7 @@ mod tests {
     #[test]
     fn r19_15_a_neighbours_packs_count_for_the_half_at_their_end() {
         let state = match_on(LayoutId::Ffa4);
-        let field = Field::of(&state, Slot(0)).unwrap();
+        let field = Field::of(SeatView::of(&state, Slot(0))).unwrap();
         let read = opponent(&[
             seen_of(1, UnitKind::Ranger, 300, 1_000),
             seen_of(3, UnitKind::Sniper, 3_500, 1_000),
@@ -521,7 +525,7 @@ mod tests {
     #[test]
     fn r19_15_the_flank_side_is_the_half_whose_packs_cost_less() {
         let state = match_on(LayoutId::Duel);
-        let field = Field::of(&state, Slot(1)).unwrap();
+        let field = Field::of(SeatView::of(&state, Slot(1))).unwrap();
         let side = |packs: &[OpponentPack]| opponent(packs).flank_side(&field);
         // Rangers (200) below the middle, 1,750, and a Sniper (100) above.
         assert_eq!(

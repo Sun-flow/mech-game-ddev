@@ -1,15 +1,13 @@
 //! The field as the AI measures it (SPECS.md rules R19.7, R19.9 and R19.11)
 //! and where Medium and Hard place a pack (R19.13 to R19.15).
 
-use sim::data::{Tech, layout, pack, row_depth};
-use sim::rules::{
-    MatchState, OwnedTech, PlannedPack, check_placement, own_pack_boxes, pack_box, rects_overlap,
-    tech_applies_for,
-};
+use sim::data::{Tech, pack, row_depth};
+use sim::rules::{OwnedTech, PlannedPack, pack_box, rects_overlap, tech_applies_for};
 use sim::state::player_stats;
-use sim::{Fx, PlayerState, Rect, Slot, UnitKind, Vec2};
+use sim::{Fx, PlayerState, Rect, UnitKind, Vec2};
 
 use crate::placement::{half_rounded_up, whole_part, whole_point};
+use crate::seat::SeatView;
 
 /// R19.11: a clear position keeps the pack's box 10 from the AI's other
 /// packs.
@@ -75,16 +73,16 @@ pub(crate) struct Turned {
 impl Field {
     /// The field of the seat of `slot`; `None` for a slot without a seat.
     /// A zone as long one way as the other counts as longer along y.
-    pub(crate) fn of(state: &MatchState, slot: Slot) -> Option<Field> {
-        let row = layout(state.layout);
-        let Rect { min, max } = row.seat(slot)?.deploy_zone;
+    pub(crate) fn of(seat: SeatView<'_>) -> Option<Field> {
+        let (arena_width, arena_height) = seat.arena();
+        let Rect { min, max } = seat.seat_row()?.deploy_zone;
         let xs = (whole_part(min.x), whole_part(max.x));
         let ys = (whole_part(min.y), whole_part(max.y));
         let long_is_x = xs.1 - xs.0 > ys.1 - ys.0;
         let (across, short, arena_short) = if long_is_x {
-            (xs, ys, whole_part(row.arena_height))
+            (xs, ys, whole_part(arena_height))
         } else {
-            (ys, xs, whole_part(row.arena_width))
+            (ys, xs, whole_part(arena_width))
         };
         // Twice the distance of each end from the arena's centre.
         let from_centre = |end: i64| (2 * end - arena_short).abs();
@@ -169,7 +167,7 @@ pub(crate) fn mass(packs: impl Iterator<Item = (i64, u32)>) -> Option<i64> {
 /// R19.13: the anchor of the round, from the mass of the opponent's packs
 /// whose positions are read (`None` when there are none) and the AI's packs
 /// from earlier rounds.
-pub(crate) fn anchor(field: &Field, state: &MatchState, slot: Slot, opposite: Option<i64>) -> i64 {
+pub(crate) fn anchor(field: &Field, seat: SeatView<'_>, opposite: Option<i64>) -> i64 {
     let (low, high) = (field.a0 + TARGET_MARGIN, field.a1 - TARGET_MARGIN);
     let target = if low > high {
         // A zone shorter than 600 across: the middle of the zone.
@@ -177,22 +175,18 @@ pub(crate) fn anchor(field: &Field, state: &MatchState, slot: Slot, opposite: Op
     } else {
         opposite.unwrap_or(field.middle()).clamp(low, high)
     };
-    let own = state
-        .player(slot)
-        .into_iter()
-        .flat_map(|player| &player.packs);
+    let own = seat.player().into_iter().flat_map(|player| &player.packs);
     match mass(own.map(|placed| (field.across_of(placed.centre), pack(placed.kind).cost))) {
         Some(own_mass) => own_mass + (target - own_mass).clamp(-ANCHOR_STEP, ANCHOR_STEP),
         None => target,
     }
 }
 
-/// What a placement is checked against: the match, the AI's slot and the
-/// packs it bought or was dropped earlier this round.
+/// What a placement is checked against: the match as the AI's seat knows it
+/// and the packs it bought or was dropped earlier this round.
 #[derive(Clone, Copy)]
 pub(crate) struct Board<'a> {
-    pub(crate) state: &'a MatchState,
-    pub(crate) slot: Slot,
+    pub(crate) seat: SeatView<'a>,
     pub(crate) earlier: &'a [PlannedPack],
 }
 
@@ -201,7 +195,11 @@ impl Board<'_> {
     /// (R8.24) and the pack's box, grown by 10 on every side, overlaps no
     /// box of the AI's other packs, placed or bought earlier this round.
     pub(crate) fn is_clear(&self, kind: UnitKind, centre: Vec2, rotated: bool) -> bool {
-        if check_placement(self.state, self.slot, self.earlier, kind, centre, rotated).is_err() {
+        if self
+            .seat
+            .check_placement(self.earlier, kind, centre, rotated)
+            .is_err()
+        {
             return false;
         }
         let gap = Vec2 {
@@ -213,7 +211,9 @@ impl Board<'_> {
             min: own.min - gap,
             max: own.max + gap,
         };
-        !own_pack_boxes(self.state, self.slot, self.earlier)
+        !self
+            .seat
+            .own_pack_boxes(self.earlier)
             .any(|other| rects_overlap(&grown, &other))
     }
 }
@@ -347,12 +347,13 @@ mod tests {
         Board, Field, FlankSide, Lie, anchor, flank_place, mass, range_read, row_place, row_places,
         row_start,
     };
+    use crate::seat::SeatView;
     use crate::testing::{give, match_on, pack_at, point};
     use sim::rules::PlannedPack;
     use sim::{LayoutId, Slot, UnitId, UnitKind};
 
     fn field(layout: LayoutId, slot: u8) -> Field {
-        Field::of(&match_on(layout), Slot(slot)).expect("the seat has a zone")
+        Field::of(SeatView::of(&match_on(layout), Slot(slot))).expect("the seat has a zone")
     }
 
     /// R19.7: "across is the coordinate along the zone's longer side, from
@@ -421,7 +422,10 @@ mod tests {
 
     #[test]
     fn a_slot_without_a_seat_has_no_field() {
-        assert_eq!(Field::of(&match_on(LayoutId::Duel), Slot(4)), None);
+        assert_eq!(
+            Field::of(SeatView::of(&match_on(LayoutId::Duel), Slot(4))),
+            None
+        );
     }
 
     /// R19.7: "A pack is wide when the longer side of its box lies across,
@@ -483,17 +487,29 @@ mod tests {
     fn r19_13_without_own_packs_the_anchor_is_the_target() {
         let state = match_on(LayoutId::Duel);
         let ai = field(LayoutId::Duel, 1);
-        assert_eq!(anchor(&ai, &state, Slot(1), None), 1_750);
-        assert_eq!(anchor(&ai, &state, Slot(1), Some(1_700)), 1_700);
-        assert_eq!(anchor(&ai, &state, Slot(1), Some(100)), 300);
-        assert_eq!(anchor(&ai, &state, Slot(1), Some(300)), 300);
-        assert_eq!(anchor(&ai, &state, Slot(1), Some(3_400)), 3_200);
+        assert_eq!(anchor(&ai, SeatView::of(&state, Slot(1)), None), 1_750);
+        assert_eq!(
+            anchor(&ai, SeatView::of(&state, Slot(1)), Some(1_700)),
+            1_700
+        );
+        assert_eq!(anchor(&ai, SeatView::of(&state, Slot(1)), Some(100)), 300);
+        assert_eq!(anchor(&ai, SeatView::of(&state, Slot(1)), Some(300)), 300);
+        assert_eq!(
+            anchor(&ai, SeatView::of(&state, Slot(1)), Some(3_400)),
+            3_200
+        );
         // The free-for-all's zone runs from 875 to 3,125: 1,175 to 2,825.
         let south = field(LayoutId::Ffa4, 0);
         let ffa = match_on(LayoutId::Ffa4);
-        assert_eq!(anchor(&south, &ffa, Slot(0), None), 2_000);
-        assert_eq!(anchor(&south, &ffa, Slot(0), Some(950)), 1_175);
-        assert_eq!(anchor(&south, &ffa, Slot(0), Some(3_050)), 2_825);
+        assert_eq!(anchor(&south, SeatView::of(&ffa, Slot(0)), None), 2_000);
+        assert_eq!(
+            anchor(&south, SeatView::of(&ffa, Slot(0)), Some(950)),
+            1_175
+        );
+        assert_eq!(
+            anchor(&south, SeatView::of(&ffa, Slot(0)), Some(3_050)),
+            2_825
+        );
     }
 
     /// R19.13: "If the AI has packs from earlier rounds, the anchor is
@@ -513,14 +529,20 @@ mod tests {
             ],
         );
         // The middle, 1,750, is 750 away: 1,000 + 150.
-        assert_eq!(anchor(&ai, &state, Slot(1), None), 1_150);
+        assert_eq!(anchor(&ai, SeatView::of(&state, Slot(1)), None), 1_150);
         // A target 100 above is reached; one below pulls the other way.
-        assert_eq!(anchor(&ai, &state, Slot(1), Some(1_100)), 1_100);
-        assert_eq!(anchor(&ai, &state, Slot(1), Some(1_000)), 1_000);
-        assert_eq!(anchor(&ai, &state, Slot(1), Some(400)), 850);
+        assert_eq!(
+            anchor(&ai, SeatView::of(&state, Slot(1)), Some(1_100)),
+            1_100
+        );
+        assert_eq!(
+            anchor(&ai, SeatView::of(&state, Slot(1)), Some(1_000)),
+            1_000
+        );
+        assert_eq!(anchor(&ai, SeatView::of(&state, Slot(1)), Some(400)), 850);
         // The target is kept inside the zone first: 100 becomes 300, which
         // is 700 below the mass.
-        assert_eq!(anchor(&ai, &state, Slot(1), Some(100)), 850);
+        assert_eq!(anchor(&ai, SeatView::of(&state, Slot(1)), Some(100)), 850);
     }
 
     /// P62.3: in a zone shorter than 600 across, `test-8`'s 480, the
@@ -530,7 +552,7 @@ mod tests {
         let state = match_on(LayoutId::Test8);
         let first = field(LayoutId::Test8, 0);
         for opposite in [None, Some(0), Some(100), Some(470)] {
-            assert_eq!(anchor(&first, &state, Slot(0), opposite), 240);
+            assert_eq!(anchor(&first, SeatView::of(&state, Slot(0)), opposite), 240);
         }
     }
 
@@ -570,8 +592,7 @@ mod tests {
 
     fn board<'a>(state: &'a sim::MatchState, earlier: &'a [PlannedPack]) -> Board<'a> {
         Board {
-            state,
-            slot: Slot(1),
+            seat: SeatView::of(state, Slot(1)),
             earlier,
         }
     }
@@ -750,8 +771,7 @@ mod tests {
         // is brought forward and no row has a place.
         assert_eq!(row_start(&ai, player, UnitKind::Artillery, 5), 490);
         let board = Board {
-            state: &state,
-            slot: Slot(0),
+            seat: SeatView::of(&state, Slot(0)),
             earlier: &[],
         };
         assert_eq!(row_place(&ai, board, UnitKind::Artillery, 240, 490), None);
@@ -802,8 +822,7 @@ mod tests {
             .collect();
         give(&mut state, Slot(0), &row);
         let board = Board {
-            state: &state,
-            slot: Slot(0),
+            seat: SeatView::of(&state, Slot(0)),
             earlier: &[],
         };
         assert_eq!(
@@ -821,8 +840,7 @@ mod tests {
             give(&mut state, Slot(0), &deeper);
         }
         let board = Board {
-            state: &state,
-            slot: Slot(0),
+            seat: SeatView::of(&state, Slot(0)),
             earlier: &[],
         };
         assert_eq!(row_place(&first, board, UnitKind::Chaff, 240, 40), None);
