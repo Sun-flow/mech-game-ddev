@@ -270,7 +270,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `render` | The wgpu renderer, and the two tables that say how things look: the look table (section 12.9) and the team table (section 12.6). It creates the graphics device and surface for the window `game` hands it. It draws everything that lives in the world: ground, grid, centre and deploy-zone lines, walls, units with their patterns, health bars, barrier rings, projectiles, splash and death marks, hit flashes, pack outlines and the ground tint of this round's packs, the selection, range circles, the packs being dragged, and the debug views | `sim` (read-only types), `camera`, `settings` | `wgpu` |
 | `ui` | Every screen of section 10 in egui; the theme (section 12.12); the text table (all player-facing text, Q21). It draws everything that lives on the screen: panels, cards, the drag box, the unit card, damage numbers, and kind icons and team swatches, which it paints from `render`'s two tables | `sim`, `protocol`, `session`, `settings`, `camera`, `render` (the two tables only, read through `render`'s functions; `ui` keeps its own copies of the dragged-pack and debug-view types, so it names nothing else of `render`) | `egui` |
 | `game` | The binary `mech-game`: window, event loop, input layer, the frame loop, the clock, the random source, the clipboard, the first-run display name, the worker thread of section 5.3; the feedback upload's client and the service address (R18.15, R18.16); the keep-or-revert countdown of a display change and the key capture of the Controls page (section 10.9); the view of a replay and of the sandbox (sections 13.3 and 13.7) | every crate above | `winit`, `egui-winit`, `egui-wgpu`, `arboard`, `pollster`, `getrandom`, `reqwest`, `rustls`, `flate2`, `webbrowser`; on Windows only, `win-msgbox` |
-| `harness` | The binary `mech-harness` (section 13.5) | `sim`, `protocol`, `ai`, `session`, `net`, `gamelog` | `serde_json` |
+| `harness` | The binary `mech-harness` (section 13.5) | `sim`, `protocol`, `ai`, `session`, `net`, `gamelog` | `serde`, `serde_json` |
 | `bench` | The binary `mech-bench` (section 13.6) | `sim`, `protocol` | none |
 
 Besides its row, every crate except `sim` may use the `tracing` macros for diagnostics.
@@ -3167,10 +3167,10 @@ The files are read on `game`'s worker thread (section 5.3) when the screen opens
 Each row is one match file, whatever its name: a file the player renamed stays in the list as long as its name ends in `.mgm` (section 13.3; A236).
 - **Played:** the match's start time (section 13.3), in the computer's local time, as "13 Dec 2026, 14:05" (English month abbreviation, 24-hour clock).
 - **Mode:** "Duel", "Duel against the AI" (a duel with an AI seat), "Free-for-all" or "Round robin", from the file's `layout`.
-  For a match that started from a situation (section 13.11) ", starts in round N" follows, N being the situation's round (Q482).
 - **Players:** in a duel the two seats' names in slot order, as "Kestrel vs Halcyon"; a seat whose name is empty reads "Player" and its slot number plus 1 (section 10.1).
   In a larger match, "4 players" or "8 players".
 - **Rounds:** how many rounds the file holds, as "6 rounds" or "1 round".
+  For a match that started from a situation in a later round (section 13.11) which rounds they are, as "Rounds 3 to 6" or "Round 3", so that it does not look like a match with rounds missing (Q482).
 - **Result:** "NAME won" (in a duel the player of the winning team; in a larger match the player placed first), "Draw", "Not finished" (`outcome` 0) or "Could not be completed" (`outcome` 3, and also `outcome` 1 when no player of the winning team can be found).
 - A file whose `game_version` is not this game's is a disabled row (section 10.1): Played as above, Result "Made by version N: cannot be watched" with the version it names, the other columns empty.
   A file that cannot be read at all is a disabled row with Played and the Result "Cannot be read".
@@ -4613,6 +4613,8 @@ Its fields, in order, with the encodings of section 7.2:
     It is the last field.
     A match that began in round 1 as section 4.1 says has a no; every match a player plays has.
     With a yes, `bans` is empty and `rounds` begins with the situation's round.
+    Its fields, in order: `banned`, a list of kinds (`u8`); `round` (`u32`); `offer` (`u8`: 0 drawn, 1 none, 2 given), `offer_cards`, a list of `card` and `kind` (`u8`), and `wild_kinds`, a list of `slot` and `kind` (`u8`), both empty unless `offer` is 2; `seed_before` (`u64`); `fought`, a list of rounds, each a list of two slots (`u8`); `unpaired` (`u8`, 255 for none); and `players`, in slot order.
+    Each player is `slot` (`u8`), `lp` (`i32`), `gold` and `points` (`u32`), `out` (yes/no, then the round as `u32`), `packs`, a list of `kind` (`u8`), `x` and `y` (`i32`, raw), `rotated` (yes/no), `first_unit_id`, `round`, `level`, `xp` and `paid` (`u32`), `techs`, a list of `kind` and `tech` (`u8`), `cards`, a list of `card`, `kind` and `tech` (`u8`, 255 for none), `round` (`u32`) and `used` (yes/no), then `next_unit_counter`, `bulk_count`, the gold spent on units, techs, levels and cards, and the gold from cards (`u32` each).
 
 A match file contains every input of the match, so replaying it reproduces every battle (DV4); section 16.9 adds each round's `pairs` and `out_at_build`, each attempt's `out` and `out_at_end`, which a file of any mode holds (A134).
 The offers of a match are not stored: a replay works each round's offer out again from the match ID, the nonces and the attempts the file holds, and from the round's `out_at_build` (R20.4, section 16.9).
@@ -4639,7 +4641,7 @@ The game does the same: it shows the battles it can replay, then returns to wher
 **A file that starts from a situation** (A266) is replayed from it: the first round's build phase begins with the state and the offer the situation gives, and gold is granted and offers are worked out by R8.20 and R20.4 from the round after it on.
 `run`, `verify`, `xp`, the game's replay and the re-run of a mismatch report all do so.
 A situation that section 13.11 refuses makes the file one that cannot be read.
-The Replays screen lists such a file like any other and says in its row which round it starts in (section 10.16).
+The Replays screen lists such a file like any other and says in its row which rounds it holds (section 10.16).
 
 **One stepper.** The game's replay and the re-run of a mismatch report (section 13.4) rebuild a match from its file with one piece of code, a stepper in `session`: the ban lists; each round's gold and plans, with the players who are out for a plan that is not valid or, in the larger battles, for having none (section 16.9); a round robin's pairs; the players of an attempt's `out`; the battle of an attempt, or in a round robin its boards; the ticks, with the ticks at which a digest is taken and the fault injection (section 13.7); what a verified attempt changes, which is the pack statistics and life points or, in a free-for-all, points; and the players of `out_at_end`.
 The re-run of a round robin's board gives the stepper the pair and the players out that it was itself handed (section 16.9), where a replay takes them from the file.
@@ -4707,11 +4709,13 @@ A headless command-line program (DV1, DV4):
   Everything follows from N: the random source handed to `session` is a generator of section 6.4 seeded with N, giving each of its values as 8 bytes, little-endian; `session` draws the match ID first (16 bytes), then in each round the nonces in slot order (32 bytes each).
   The options come in any order, each once, and `--builder` exactly twice, the first for slot 0; `--rounds 0` is an argument not understood.
   `--starting-gold G` may be given once: it sets the Starting gold setting (R17.13) to G, which is 0, 100 or 200, and any other value is an argument not understood; without it the setting is 100, the value a lobby starts at.
+  `--situation FILE` may be given once: the match then starts from that situation (section 13.11).
   It stops at the first match file that is decided or holds the asked rounds, and writes it; it gives up with status 1 after 10,000 updates without a new match file; it writes no event log and prints nothing when it works (Q191).
 - `mech-harness cards --seed S --rounds N`: prints the offers (R20.4) of the match that `play --seed S --rounds N --builder medium --builder medium` plays (our reading, P70.7): an offer depends on the packs placed, the cards held and the nonces of the rounds before it, so it exists only within a match.
   For each round from 2 on, and each card of its offer in order, it prints one line `offer ROUND POSITION CARD KIND COST`: POSITION is 1 to 4, CARD the card's identifier (section 12.17), KIND the kind a template was drawn with, by the name the event log uses, or `-`, and COST the row's gold, or `-` for Veteran, whose cost each player's packs set.
   A Wild Drop's kind differs by player (R20.15), so its line is followed by one line `wild ROUND SLOT KIND` for each player who is not out, in slot order.
   N is at least 1, and a match decided sooner prints the rounds it had; the options come in either order, each once.
+  With `--situation FILE` (section 13.11) it prints those of the match `play` plays from it, the offer of the situation's round first.
   Its output is the same on every run; a match that reaches no match file is answered as `ladder` answers it.
 - `mech-harness ladder [--seeds N]` (Q425): plays duels between every two of the four builders `random`, `easy`, `medium` and `hard`, each match as `play` plays one: on the `duel` layout, walls random, without draft/ban, at the settings a lobby starts at, Starting gold 100 among them.
   Each of the six pairs plays the seeds 1 to N, each seed twice, once with either one in slot 0, so a pair plays 2N matches; a seed is what `play` takes as `--seed`.
@@ -4973,8 +4977,8 @@ It is a tool for tests and for work on the game: no lobby offers it, no message 
 | `fought`, `unpaired` | in a round robin, the pairs of real players of up to three rounds fought before, oldest first, and who was unpaired in the round before (R16.4) | none |
 | per player: `gold` | what the player has to spend in this build phase, the round's grant included | what R8.20 has given by this round to a player who spent nothing |
 | per player: `lp`, `points`, `out` | life points, points of a free-for-all, and the round the player went out in | the starting life points, 0, still in the match |
-| per player: `packs` | the packs placed, each with kind, centre, rotation, `level`, `xp`, the round it was bought in, what was paid for it (R20.9) and its first unit counter | none; a pack is not rotated, at level 1, without experience, bought in the round before for its price of section 12.2 once per level, with the next free counter |
-| per player: `techs`, `cards` | the techs owned, and the cards held, each card with its kind, its tech, the round it was taken in and whether Field Research is used up; both in order | none; a card was taken in the round before and is not used up |
+| per player: `packs` | the packs placed, each with kind, centre, rotation, `level`, `xp`, the round it was bought in, what was paid for it (R20.9) and its first unit counter | none; a pack is not rotated, at level 1, without experience, bought in round 1 for its price of section 12.2 once per level, with the next free counter |
+| per player: `techs`, `cards` | the techs owned, and the cards held, each card with its kind, its tech, the round it was taken in and whether Field Research is used up; both in order | none; a card was taken in round 1 and is not used up |
 | per player: `bulk_count` | the packs counted for Bulk Order (R20.17) | 0 |
 
 The layout, the walls in use and the settings are not part of it: they are the match's, from its lobby or its file, as for any match.
@@ -4982,8 +4986,9 @@ The rest of the match state (R8.17) follows: the next free unit counter comes af
 Nothing else passes from one round to the next: every battle, AI plan, offer and pairing has a generator of its own, seeded from the match ID, the round and the nonces (R7.9, R8.31, R20.4, R16.4).
 
 **No limits.** A situation is not a plan and is not checked as one: gold, the packs per round, prices, tiers, deploy zones and bans do not apply to it, and a player may hold any card or tech any number of times that the match state can count.
+What a card did at the moment it was taken is not done again: a situation holds what came of it.
 What a player does from there on is checked by the normal rules (R8.22).
-It is refused only when no battle could hold it: players who are not those of the layout's seats, a kind, tech or card that does not exist, a tech its kind cannot have, a card's kind missing or not one the card is open to, a round of 0, a pack level of 0, a pack with a unit outside the arena or inside a wall, or unit counters used up or given twice.
+It is refused only when no battle could hold it: players who are not those of the layout's seats, a kind, tech or card that does not exist, a tech its kind cannot have, a card's kind missing or not one the card is open to, an offer of more than four cards, a round of 0, a pack level of 0, a pack whose box leaves the arena or overlaps a wall, unit counters used up or given twice, fewer than two teams still in the match, or points, pairs or an unpaired player in a mode without them.
 The refusal names the field.
 
 **Starting from one.** `sim` makes the match state from a situation (`rules::situation`), and three callers use it:
@@ -4994,6 +4999,8 @@ The refusal names the field.
   In a test of several clients each is told the same one; a client told another disagrees at the first digest, as any wrong client does.
   The game never calls it.
 - `mech-harness play --situation FILE`: plays the match of section 13.5 from the situation in FILE, a JSON file with the fields above by name, and with `layout` and `walls` (0 for none) beside them; `--layout` and `--starting-gold` are then arguments not understood.
+  Kinds, techs and cards are written by the names the event log uses, positions as whole numbers, a pack's counter as `first_unit_counter`, and an offer as `"drawn"`, `"none"` or `{"cards": [{"card", "kind"}], "wild_kinds": [{"slot", "kind"}]}`.
+  A file that cannot be used prints "That situation file could not be read:" and the reason to the error stream and exits with status 1.
   `--rounds` counts the rounds played, not the round's number.
 - A match file with a `situation` (section 13.3).
 
