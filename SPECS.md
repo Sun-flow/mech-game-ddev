@@ -3167,6 +3167,7 @@ The files are read on `game`'s worker thread (section 5.3) when the screen opens
 Each row is one match file, whatever its name: a file the player renamed stays in the list as long as its name ends in `.mgm` (section 13.3; A236).
 - **Played:** the match's start time (section 13.3), in the computer's local time, as "13 Dec 2026, 14:05" (English month abbreviation, 24-hour clock).
 - **Mode:** "Duel", "Duel against the AI" (a duel with an AI seat), "Free-for-all" or "Round robin", from the file's `layout`.
+  For a match that started from a situation (section 13.11) ", starts in round N" follows, N being the situation's round (Q482).
 - **Players:** in a duel the two seats' names in slot order, as "Kestrel vs Halcyon"; a seat whose name is empty reads "Player" and its slot number plus 1 (section 10.1).
   In a larger match, "4 players" or "8 players".
 - **Rounds:** how many rounds the file holds, as "6 rounds" or "1 round".
@@ -4638,6 +4639,7 @@ The game does the same: it shows the battles it can replay, then returns to wher
 **A file that starts from a situation** (A266) is replayed from it: the first round's build phase begins with the state and the offer the situation gives, and gold is granted and offers are worked out by R8.20 and R20.4 from the round after it on.
 `run`, `verify`, `xp`, the game's replay and the re-run of a mismatch report all do so.
 A situation that section 13.11 refuses makes the file one that cannot be read.
+The Replays screen lists such a file like any other and says in its row which round it starts in (section 10.16).
 
 **One stepper.** The game's replay and the re-run of a mismatch report (section 13.4) rebuild a match from its file with one piece of code, a stepper in `session`: the ban lists; each round's gold and plans, with the players who are out for a plan that is not valid or, in the larger battles, for having none (section 16.9); a round robin's pairs; the players of an attempt's `out`; the battle of an attempt, or in a round robin its boards; the ticks, with the ticks at which a digest is taken and the fault injection (section 13.7); what a verified attempt changes, which is the pack statistics and life points or, in a free-for-all, points; and the players of `out_at_end`.
 The re-run of a round robin's board gives the stepper the pair and the players out that it was itself handed (section 16.9), where a replay takes them from the file.
@@ -4964,36 +4966,39 @@ It is a tool for tests and for work on the game: no lobby offers it, no message 
 
 | Field | What it is | Default |
 | --- | --- | --- |
-| `layout`, `walls` | the layout, and the wall layout in use or none | `duel`, none |
-| `rules` | the match's own numbers of section 4.4 | those a lobby starts at (section 12.4) |
 | `banned` | the kinds banned | none |
 | `round` | the round whose build phase starts, from 1 | 1 |
-| `offer` | `drawn`, worked out by R20.4 from the match ID and a round seed before it of 0; `none`; or up to four cards in order, each with its kind where the card has one, and the kind of a Wild Drop for each player | `drawn` |
+| `offer` | `drawn`, worked out by R20.4; `none`; or up to four cards in order, each with its kind where the card has one, and the kind of a Wild Drop for each player | `drawn` |
+| `seed_before` | the round seed of the round before, which a drawn offer reads (R20.4) | 0 |
+| `fought`, `unpaired` | in a round robin, the pairs of real players of up to three rounds fought before, oldest first, and who was unpaired in the round before (R16.4) | none |
 | per player: `gold` | what the player has to spend in this build phase, the round's grant included | what R8.20 has given by this round to a player who spent nothing |
-| per player: `lp`, `points`, `out` | life points, points of a free-for-all, whether the player is out | the starting life points, 0, no |
+| per player: `lp`, `points`, `out` | life points, points of a free-for-all, and the round the player went out in | the starting life points, 0, still in the match |
 | per player: `packs` | the packs placed, each with kind, centre, rotation, `level`, `xp`, the round it was bought in, what was paid for it (R20.9) and its first unit counter | none; a pack is not rotated, at level 1, without experience, bought in the round before for its price of section 12.2 once per level, with the next free counter |
 | per player: `techs`, `cards` | the techs owned, and the cards held, each card with its kind, its tech, the round it was taken in and whether Field Research is used up; both in order | none; a card was taken in the round before and is not used up |
 | per player: `bulk_count` | the packs counted for Bulk Order (R20.17) | 0 |
 
-The rest of the match state (R8.17) follows: the next free unit counter comes after the last pack's (R6.19), no beacon stands, and the statistics, the gold spent and the gold from cards start at 0, as the rounds before were not played.
-In a round robin no player has a recent opponent and nobody was unpaired (R16.4).
+The layout, the walls in use and the settings are not part of it: they are the match's, from its lobby or its file, as for any match.
+The rest of the match state (R8.17) follows: the next free unit counter comes after the highest a pack uses (R6.19) unless it is given, no beacon stands, and the statistics, the gold spent and the gold from cards are 0 unless they are given, as the rounds before were not played.
+Nothing else passes from one round to the next: every battle, AI plan, offer and pairing has a generator of its own, seeded from the match ID, the round and the nonces (R7.9, R8.31, R20.4, R16.4).
 
 **No limits.** A situation is not a plan and is not checked as one: gold, the packs per round, prices, tiers, deploy zones and bans do not apply to it, and a player may hold any card or tech any number of times that the match state can count.
 What a player does from there on is checked by the normal rules (R8.22).
-It is refused only when no battle could hold it: a layout, wall layout, kind, tech or card that does not exist, a tech its kind cannot have, a card's kind missing or not one the card is open to, a round of 0, a pack level of 0, a pack with a unit outside the arena or inside a wall, or unit counters used up or given twice.
+It is refused only when no battle could hold it: players who are not those of the layout's seats, a kind, tech or card that does not exist, a tech its kind cannot have, a card's kind missing or not one the card is open to, a round of 0, a pack level of 0, a pack with a unit outside the arena or inside a wall, or unit counters used up or given twice.
 The refusal names the field.
 
 **Starting from one.** `sim` makes the match state from a situation (`rules::situation`), and three callers use it:
 
 - `session`: a session at the main menu can be told the situation its next match starts from.
   The match then begins in that round's build phase, with no ban phase, and is otherwise a normal match, against the AI or online.
+  A situation that does not fit the match's layout and walls starts no match.
   In a test of several clients each is told the same one; a client told another disagrees at the first digest, as any wrong client does.
   The game never calls it.
-- `mech-harness play --situation FILE`: plays the match of section 13.5 from the situation in FILE, a JSON file with the fields above by name; `--layout` and `--starting-gold` are then arguments not understood.
+- `mech-harness play --situation FILE`: plays the match of section 13.5 from the situation in FILE, a JSON file with the fields above by name, and with `layout` and `walls` (0 for none) beside them; `--layout` and `--starting-gold` are then arguments not understood.
   `--rounds` counts the rounds played, not the round's number.
 - A match file with a `situation` (section 13.3).
 
-A situation gives the same battles as playing to it would: a test takes a duel and a free-for-all that were played, writes the state and the offer of one of their later build phases as a situation, plays the rest from there with the same match ID, nonces and plans, and compares every digest.
+A situation gives the same battles as playing to it would.
+A test takes a match that was played, of each mode, cuts the first rounds from its file, puts the situation of the next build phase in their place, and has `verify` compare what is left with the digests and the AI's plans the match recorded.
 
 ## 14. Acceptance criteria
 

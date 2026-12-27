@@ -2,9 +2,9 @@
 title: Tests start from the situation they need
 topic: decision
 sources:
-  - treemom, project thread, 2026-12-27 07:38 to 07:41 UTC
+  - treemom, project thread, 2026-12-27 07:38 to 07:41 and 10:01 UTC
 updated: 2026-12-27
-status: draft
+status: stable
 ---
 
 # Tests start from the situation they need
@@ -13,7 +13,7 @@ status: draft
 
 A262 let a test try seeds until one gave the situation it needs.
 treemom read it as the reverse of what was agreed, which was that a test sets its situation up, and proposed starting a match from the situation itself.
-The spec section (`SPECS.md` 13.11) is written for her reading; nothing is built yet.
+She approved the plan of `SPECS.md` 13.11 ("I like the plan youve proposed").
 
 ## Details
 
@@ -28,9 +28,11 @@ The spec section (`SPECS.md` 13.11) is written for her reading; nothing is built
 | A dev tool with the limits removed, for the tests | a situation is not checked against gold, packs per round, prices or places; the harness reads one from a file | A265 |
 | Rather than having to search for it | the tests that search for a seed start from a situation instead | A267 |
 
+She named what matters most to her: starting a match in any round from given conditions, the normal match flow after that, match files that hold the start, a check of the accuracy, replays that work with it, and later a sandbox for players (Q481).
+
 ## Open questions
 
-Q481, Q482 and Q483.
+Q482 and Q483.
 
 ## Related
 
