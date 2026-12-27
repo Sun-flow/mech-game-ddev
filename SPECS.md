@@ -4607,7 +4607,11 @@ Its fields, in order, with the encodings of section 7.2:
    With `reason` 5 (both plans invalid), `out_slot` is 255 and `out_reason` 0.
 10. `started`: `u64`, when the match started, in milliseconds since 1970-01-01 UTC, or 0 when that is not known (A236).
     `gamelog` fills it in as it writes the file, from the time it was handed `match_started`; `session`, which reads no clock, and `mech-harness play` write 0.
-    It is the last field, after `out_at_end` (section 16.9).
+    It comes after `out_at_end` (section 16.9).
+11. `situation`: yes/no, and after a yes the situation the match started from (section 13.11, A266).
+    It is the last field.
+    A match that began in round 1 as section 4.1 says has a no; every match a player plays has.
+    With a yes, `bans` is empty and `rounds` begins with the situation's round.
 
 A match file contains every input of the match, so replaying it reproduces every battle (DV4); section 16.9 adds each round's `pairs` and `out_at_build`, each attempt's `out` and `out_at_end`, which a file of any mode holds (A134).
 The offers of a match are not stored: a replay works each round's offer out again from the match ID, the nonces and the attempts the file holds, and from the round's `out_at_build` (R20.4, section 16.9).
@@ -4630,6 +4634,10 @@ A file that cannot be read, or whose `game_version` is not this game's (its rule
 For a file of another version the harness then prints a second line, "The file is from version X; this is version Y.", X being the file's `game_version` and Y this build's; when the file's `game_version` is not 1 to 32 characters of printable ASCII (space to `~`), the line reads "The file is from another version; this is version Y." (Q303).
 A file that decodes but cannot be replayed to the end (its rounds out of order, for example) is not treated as unreadable by the harness: `run` and `verify` print the lines of everything they could replay, then the same sentence, and exit with status 1 (Q186).
 The game does the same: it shows the battles it can replay, then returns to where the replay was started with "That match file could not be read." (Q225).
+
+**A file that starts from a situation** (A266) is replayed from it: the first round's build phase begins with the state and the offer the situation gives, and gold is granted and offers are worked out by R8.20 and R20.4 from the round after it on.
+`run`, `verify`, `xp`, the game's replay and the re-run of a mismatch report all do so.
+A situation that section 13.11 refuses makes the file one that cannot be read.
 
 **One stepper.** The game's replay and the re-run of a mismatch report (section 13.4) rebuild a match from its file with one piece of code, a stepper in `session`: the ban lists; each round's gold and plans, with the players who are out for a plan that is not valid or, in the larger battles, for having none (section 16.9); a round robin's pairs; the players of an attempt's `out`; the battle of an attempt, or in a round robin its boards; the ticks, with the ticks at which a digest is taken and the fault injection (section 13.7); what a verified attempt changes, which is the pack statistics and life points or, in a free-for-all, points; and the players of `out_at_end`.
 The re-run of a round robin's board gives the stepper the pair and the players out that it was itself handed (section 16.9), where a replay takes them from the file.
@@ -4793,7 +4801,9 @@ The debug screens are in English only, are not in the text table, and are outsid
   `cargo test` still runs any crate's tests where the runner is not installed.
 - **Long battles in tests (A262):** a test plays a whole match only when what it checks needs one.
   Tests that check different things about the same long match share one playing of it, or make their runs of it side by side.
-  A test that needs a certain situation (an offer that holds a certain card, a player who goes out) sets it up or looks for it, and does not rely on what a fixed seed happened to give, so that a change to a number or to the AI does not break it.
+  A test that needs a certain situation (an offer that holds a certain card, a player with a pack about to level) starts from that situation (section 13.11, A267) and does not play or search its way to it, so that a change to a number or to the AI does not break it.
+  Two kinds of test keep the normal rules: a test of a limit itself (gold, packs per round, deploy zones), and a few whole matches of each mode, which show that normal play gets from round to round.
+  A test of how an offer or the pairs are drawn may try values of the seed, but on the draw alone, without playing a match for each.
 - The development profile, which the tests and the debug harness use, compiles every dependency and `sim` at optimization level 2, keeping debug assertions and overflow checks on, so the battles in the tests run several times as fast; the other workspace crates stay unoptimized so an edit rebuilds quickly.
   `sim` uses only integer arithmetic (section 6.1), so its results do not depend on the optimization level, and the golden digests run by the debug build are the check.
   Its debug information is line tables only, so a backtrace still names files and lines while a target folder stays smaller.
@@ -4943,6 +4953,47 @@ It writes each file into DIR under its name, decoding a match file from hexadeci
 It reads a file of format 1 as before: `form`, `too_strong` and `too_weak` are shown as `-`, and `enjoyed.txt` and `frustrated.txt` are not written (P60.6).
 DIR is created if it does not exist; a name that holds a path separator or is not a file name of section 13.1, or a file that already exists in DIR, stops it with status 1, as does a feedback file that cannot be read.
 It never runs or replays what it writes out.
+
+### 13.11 Situations
+
+A **situation** is the state of a match at the start of a round's build phase, written down instead of played to (A265).
+From it a match runs on by the normal rules, with a seed for everything that is drawn afterwards.
+It is a tool for tests and for work on the game: no lobby offers it, no message carries it (section 7.2), and no match between players starts from one.
+
+**What it holds.** Everything has a default, so a test names only what it is about:
+
+| Field | What it is | Default |
+| --- | --- | --- |
+| `layout`, `walls` | the layout, and the wall layout in use or none | `duel`, none |
+| `rules` | the match's own numbers of section 4.4 | those a lobby starts at (section 12.4) |
+| `banned` | the kinds banned | none |
+| `round` | the round whose build phase starts, from 1 | 1 |
+| `offer` | `drawn`, worked out by R20.4 from the match ID and a round seed before it of 0; `none`; or up to four cards in order, each with its kind where the card has one, and the kind of a Wild Drop for each player | `drawn` |
+| per player: `gold` | what the player has to spend in this build phase, the round's grant included | what R8.20 has given by this round to a player who spent nothing |
+| per player: `lp`, `points`, `out` | life points, points of a free-for-all, whether the player is out | the starting life points, 0, no |
+| per player: `packs` | the packs placed, each with kind, centre, rotation, `level`, `xp`, the round it was bought in, what was paid for it (R20.9) and its first unit counter | none; a pack is not rotated, at level 1, without experience, bought in the round before for its price of section 12.2 once per level, with the next free counter |
+| per player: `techs`, `cards` | the techs owned, and the cards held, each card with its kind, its tech, the round it was taken in and whether Field Research is used up; both in order | none; a card was taken in the round before and is not used up |
+| per player: `bulk_count` | the packs counted for Bulk Order (R20.17) | 0 |
+
+The rest of the match state (R8.17) follows: the next free unit counter comes after the last pack's (R6.19), no beacon stands, and the statistics, the gold spent and the gold from cards start at 0, as the rounds before were not played.
+In a round robin no player has a recent opponent and nobody was unpaired (R16.4).
+
+**No limits.** A situation is not a plan and is not checked as one: gold, the packs per round, prices, tiers, deploy zones and bans do not apply to it, and a player may hold any card or tech any number of times that the match state can count.
+What a player does from there on is checked by the normal rules (R8.22).
+It is refused only when no battle could hold it: a layout, wall layout, kind, tech or card that does not exist, a tech its kind cannot have, a card's kind missing or not one the card is open to, a round of 0, a pack level of 0, a pack with a unit outside the arena or inside a wall, or unit counters used up or given twice.
+The refusal names the field.
+
+**Starting from one.** `sim` makes the match state from a situation (`rules::situation`), and three callers use it:
+
+- `session`: a session at the main menu can be told the situation its next match starts from.
+  The match then begins in that round's build phase, with no ban phase, and is otherwise a normal match, against the AI or online.
+  In a test of several clients each is told the same one; a client told another disagrees at the first digest, as any wrong client does.
+  The game never calls it.
+- `mech-harness play --situation FILE`: plays the match of section 13.5 from the situation in FILE, a JSON file with the fields above by name; `--layout` and `--starting-gold` are then arguments not understood.
+  `--rounds` counts the rounds played, not the round's number.
+- A match file with a `situation` (section 13.3).
+
+A situation gives the same battles as playing to it would: a test takes a duel and a free-for-all that were played, writes the state and the offer of one of their later build phases as a situation, plays the rest from there with the same match ID, nonces and plans, and compares every digest.
 
 ## 14. Acceptance criteria
 
