@@ -36,7 +36,8 @@ Visuals are deliberately simple flat shapes; nothing depends on advanced renderi
   It moves only by a deliberate pull request.
 - One Cargo workspace (section 5.1).
   `Cargo.lock` is committed; CI and release builds use `--locked`.
-- The test command, which gates every change (CQ1; D21): `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace`.
+- The test command, which gates every change (CQ1; D21): `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo nextest run --workspace && cargo test --workspace --doc`.
+  Its test runner is cargo-nextest 0.9.154 (A261), a tool installed beside the toolchain and not a dependency of any crate; section 13.8 says why.
   GitHub's checks run it on every pull request; section 13.8 says what a branch runs itself (A259).
 
 ### 2.2 Crates and versions
@@ -1143,6 +1144,8 @@ Geometry follows section 6.2 exactly.
   - Any algorithm that produces exactly these values is acceptable.
     The game lowers the cells in passes down and up the grid until none changes, which on the arenas of A253 costs less than the Dijkstra search with a bucket queue it used before; a test compares its values with the rule written out.
     The cost of one rebuild must not depend on the number of units beyond marking the sources.
+    A rebuild may note only the walls and the cell and ID of each source at that moment, and the cells be worked out from them when a unit or the digest first reads the field (A260): most rebuilt fields are never read, because a unit with a target and a clear line does not look at its field.
+    When they are worked out changes no value, so it is not part of the state, its digest or the match file, and `sim` does it without interior mutability (R6.2): the step that reads the field works it out first.
   - Fields are built for every team when the battle is created, and rebuilt on the schedule of section 6.6 step 1 from the positions at that moment.
 - **Following the field.** A unit "follows the field" like this.
   Let c be its cell in its own team's field.
@@ -2183,7 +2186,7 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 7 | Memory in use by the game | 500 MB | as budget 5, during the last 10 s of its 60 s | read by hand from the operating system's own tools (the memory column of the task manager on Windows, the resident size on Linux) and recorded in the review | first |
 | 8 | Network traffic during a battle, per client, sent | 1 KiB per second at 1x | a two-client match | byte counters in the two-client test | first |
 | 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan that buys no pack level is under 700 bytes with the five packs a host can allow and three drops, plus 16 for each further pack, 17 for each further drop and 5 for each level bought (Q371, A173; R20.8): the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 17 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 149 in all | first |
-| 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds | first |
+| 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds, the cells worked out each time (A260) | first |
 
 Budget 9's round plan: the largest legal one names 219 tech purchases, every level of every tech of every kind (section 12.3; the Summoner's fourteen among them, three levels each of Armour, Hardened Frame and High-Caliber and its five single techs), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 219 x 2 + 4 = 522 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
 The fields of R20.8 add at most the 149 bytes of the table's row, which makes it at most 671; a player who holds Cross-Training (R20.18) can name one more tech for one kind, at most three purchases and 6 bytes more, 677.
@@ -3348,7 +3351,7 @@ The first milestone has no screen-reader support (Q16) and no sound.
   An open menu, dialog or text field blocks game and camera input.
 - **R11.7 Labels (W7).** Every control has a visible text label or a tooltip naming it, also shown on keyboard focus.
   The key bindings are listed on the Controls page of the settings.
-- **R11.8 Automated check (W8).** `cargo test` includes: (a) for every colour pair listed at the end of section 12.12, the contrast computed by the WCAG formula meets the ratio given there; (b) for every screen of section 10 in its default state, and for every dialog and panel that opens over one, driven through the interface library's test harness: pressing Tab from the first stop visits every enabled stop exactly once and returns to the first, without leaving an open dialog, and inside every group the arrow keys reach every item; (c) every control exposes a label or tooltip text; (d) on those screens, at every interface scale from 75% to 150%, everything that can be clicked is at least 24 points on each side (Q109).
+- **R11.8 Automated check (W8).** The tests include: (a) for every colour pair listed at the end of section 12.12, the contrast computed by the WCAG formula meets the ratio given there; (b) for every screen of section 10 in its default state, and for every dialog and panel that opens over one, driven through the interface library's test harness: pressing Tab from the first stop visits every enabled stop exactly once and returns to the first, without leaving an open dialog, and inside every group the arrow keys reach every item; (c) every control exposes a label or tooltip text; (d) on those screens, at every interface scale from 75% to 150%, everything that can be clicked is at least 24 points on each side (Q109).
   The debug screens of section 13.7 are outside these checks.
 - **R11.9 Manual walkthrough (W9).** The final review walks every screen against R11.1 to R11.7 on Windows and Linux and records the result.
 - **R11.10 Scale (W10).** Section 10.13.
@@ -4776,12 +4779,19 @@ The debug screens are in English only, are not in the text table, and are outsid
 ### 13.8 Tests and commands
 
 - `cargo check --workspace --locked` type-checks during development.
-  The full gate is `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace` (CQ1, DV6); because the root is a virtual manifest, each part covers every crate.
+  The full gate is `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo nextest run --workspace && cargo test --workspace --doc` (CQ1, DV6); because the root is a virtual manifest, each part covers every crate.
   GitHub's checks run the full gate on every pull request (section 13.9), and a pull request merges only when they pass (A259).
   Before a push a branch runs the format check, the lints and the tests of what it touched: those of each crate it edited, and any test elsewhere that it knows its change moves.
   It does not run the whole suite first; it reads what the checks report and fixes it.
   In CI the clippy and test parts also get `--locked`.
-- The development profile, which `cargo test` and the debug harness use, compiles every dependency and `sim` at optimization level 2, keeping debug assertions and overflow checks on, so the whole test run takes about a minute rather than seven; the other workspace crates stay unoptimized so an edit rebuilds quickly.
+- **Test runner (A261):** cargo-nextest runs every test in a process of its own and the tests of all crates side by side, where `cargo test` runs one test program after another and leaves the cores idle at the end of each.
+  It runs the same tests with the same checks; it does not run documentation tests, so `cargo test --workspace --doc` runs those.
+  Its settings are in `.config/nextest.toml`: no test is retried, and one failure does not stop the others.
+  `cargo test` still runs any crate's tests where the runner is not installed.
+- **Long battles in tests (A262):** a test plays a whole match only when what it checks needs one.
+  Tests that check different things about the same long match share one playing of it, or make their runs of it side by side.
+  A test that needs a certain situation (an offer that holds a certain card, a player who goes out) sets it up or looks for it, and does not rely on what a fixed seed happened to give, so that a change to a number or to the AI does not break it.
+- The development profile, which the tests and the debug harness use, compiles every dependency and `sim` at optimization level 2, keeping debug assertions and overflow checks on, so the battles in the tests run several times as fast; the other workspace crates stay unoptimized so an edit rebuilds quickly.
   `sim` uses only integer arithmetic (section 6.1), so its results do not depend on the optimization level, and the golden digests run by the debug build are the check.
   Its debug information is line tables only, so a backtrace still names files and lines while a target folder stays smaller.
   CI keeps the compiled dependencies between runs.
@@ -4820,7 +4830,7 @@ The debug screens are in English only, are not in the text table, and are outsid
 
 ### 13.9 Continuous integration and releases
 
-Added with the first build pull request (Q15): a GitHub Actions workflow that, on every pull request and on each push to `main` (whose compiled dependencies every pull request's run can then reuse), on a current Windows runner and a current Ubuntu runner, runs `python3 context/check.py`, `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, and, from the pull request that adds the scenarios (package 19 of section 15.6), `mech-harness scenario` for every golden scenario.
+Added with the first build pull request (Q15): a GitHub Actions workflow that, on every pull request and on each push to `main` (whose compiled dependencies every pull request's run can then reuse), on a current Windows runner and a current Ubuntu runner, runs `python3 context/check.py`, `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo nextest run --workspace --locked` with `cargo test --workspace --doc --locked` (A261), and, from the pull request that adds the scenarios (package 19 of section 15.6), `mech-harness scenario` for every golden scenario.
 A run on `main` keeps its digests for each system; a pull request's run compares its own with those `main` kept for the same system, building `main`'s harness when none are kept, and passes a difference only as section 13.8 says (A144).
 Every run uploads its digests, and a last job compares the two systems' digests with each other (Q98).
 The workflow installs whatever system packages the pinned crates need on Linux and lists them in the workflow file.
