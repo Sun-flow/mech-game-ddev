@@ -87,7 +87,7 @@ Playtest 3, AI levels, reinforcement cards, new techs, the Summoner, and longer 
 | Changed | Units | An Echo pack is one Echo instead of two, and the pack is named "Echo". It still costs 200 gold. |
 | Changed | Balance | Echo HP 700 to 1,800. |
 | Changed | Balance | Echo damage 160 to 280. |
-| Changed | Balance | Echo attacks per second 0.6 to 1.0. |
+| Changed | Balance | Echo attacks per second 0.6 to 0.5: 1.0 before every unit's speeds were halved. |
 | Changed | Balance | Echo splash radius 15 to 25. |
 | Changed | Screens | "Report a problem" holds only the four kinds of problem and no ratings. After a crash, the offer to send feedback opens on it. |
 | Changed | Balance | Dragoon range 150 to 120. |
@@ -138,7 +138,8 @@ The known issues of 0.6.1 still apply. Also:
 | --- | --- | --- |
 | Online | A 0.6.1 player and a 0.7.0 player cannot play each other. | Both download 0.7.0. |
 | Screens | Replays saved by 0.6.1 are listed but cannot be watched. | None. |
-| Match | In 0.7.0 Hard is no stronger than Medium, and Easy is much weaker than both. | None. |
+| Match | Easy is much weaker than Medium: it won no match of 20 against it. | None. |
+| Balance | Four matchups do not go as intended yet: Dragoons lose to Rangers, the Summoner beats the Echo and holds even against Strikers, and it loses nothing against Snipers. | None. |
 | Screens | Send needs a direct internet connection: behind a proxy it reads "Could not send it". | Press "Send on GitHub" or "Send it myself" on that message. |
 | Screens | A feedback file is compressed before it is sent, so about 25 MB of ticked logs fit; one still over 8 MB compressed is saved but not sent. | Untick a log and press Send again, or send the file yourself. |
 | Screens | In a small window with the interface scale above about 110%, the Round result can cover the buttons of the tutorial's panel. | Press Continue, or reach the buttons with Tab. |
