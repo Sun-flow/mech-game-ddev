@@ -757,6 +757,17 @@ impl BattleState {
         stats
     }
 
+    /// The radius of `unit`: that of [`BattleState::stats_of`], which no
+    /// rule changes for one unit alone (Soul Link, R21.19, leaves it). The
+    /// steps that ask it of every unit and of each of its neighbours read
+    /// it here, so as not to copy every stat of each of them.
+    pub fn radius_of(&self, unit: &Unit) -> Fx {
+        let owner = self
+            .player(unit.owner)
+            .expect("the owner of a unit is a player of the battle");
+        owner.stats_at(unit.kind, unit.level).radius
+    }
+
     /// R21.19: the maximum HP that `unit`, a living spawn whose owner has
     /// Soul Link, has while the header's `spawns` of its owner is `spawns`:
     /// what [`BattleState::stats_of`] gives for it at that count. The
@@ -952,6 +963,23 @@ mod tests {
         assert!(!state.holds_card(Slot(0), Card::LastStand));
         // No player sits there.
         assert!(!state.holds_card(Slot(4), Card::LastStand));
+    }
+
+    #[test]
+    fn the_radius_of_a_unit_is_that_of_its_stats_levelled_and_linked_or_not() {
+        // Scenarios with every kind and tech, levels, and Summoners whose
+        // spawns are linked, run until the spawns stand.
+        for name in ["duel-2000", "summoners-200"] {
+            let mut state = crate::scenario::build(name).expect(name).state;
+            let mut frame = crate::state::TickFrame::default();
+            for _ in 0..300 {
+                crate::state::step(&mut state, &mut frame);
+            }
+            assert!(!state.units.is_empty());
+            for unit in &state.units {
+                assert_eq!(state.radius_of(unit), state.stats_of(unit).radius);
+            }
+        }
     }
 
     #[test]
