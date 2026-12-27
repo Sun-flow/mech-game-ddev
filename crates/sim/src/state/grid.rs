@@ -3,13 +3,9 @@
 use super::{BattleState, Unit};
 use crate::num::{Fx, UnitId, Vec2, within};
 
-/// The side of a grid cell (R8.4: an implementation value). It never
-/// changes a result. A rebuild goes over every cell, so on the boards of
-/// section 12.5 a side of 50 made the two rebuilds of a tick cost as much
-/// as the movement of a small battle's units; at 100 they cost a quarter
-/// of that, and a crowd's lookups take as long as before (`mech-bench
-/// steps`, 2026-12-27).
-const CELL_SIDE: Fx = Fx::from_int(100);
+/// The side of a grid cell (R8.4: an implementation value, 50 to start
+/// with). It never changes a result.
+const CELL_SIDE: Fx = Fx::from_int(50);
 
 /// R8.4, "uniform grid": the index every neighbour lookup uses (separation,
 /// target search, splash, auras), so that no step of the tick compares every

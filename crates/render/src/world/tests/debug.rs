@@ -94,7 +94,8 @@ fn section_13_7_the_distance_field_is_drawn_as_shaded_cells() {
     ));
 }
 
-/// Section 13.7: "the uniform grid", whose cells are 100 on a side (R8.4).
+/// Section 13.7: "the uniform grid", whose cells are 50 on a side (R8.4:
+/// "50 to start with").
 #[test]
 fn section_13_7_the_uniform_grid_is_drawn() {
     let state = battle(Vec::new());
@@ -105,7 +106,7 @@ fn section_13_7_the_uniform_grid_is_drawn() {
     let list = debug_frame(&state, views);
     assert!(painted_at(
         &list,
-        [100.0, 333.0],
+        [50.0, 333.0],
         world_colours().debug_uniform_grid
     ));
     assert!(painted_at(
@@ -115,7 +116,7 @@ fn section_13_7_the_uniform_grid_is_drawn() {
     ));
     assert!(!painted_at(
         &list,
-        [50.0, 333.0],
+        [75.0, 333.0],
         world_colours().debug_uniform_grid
     ));
     assert!(!painted(

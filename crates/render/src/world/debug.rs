@@ -14,9 +14,9 @@ use super::unit_look::team_paint;
 use crate::frame::{BattleScene, DebugViews, World};
 use crate::look::{look, world_colours};
 
-/// R8.4: the side of a cell of the uniform grid, 100. The simulation keeps
-/// its own value private, so the view repeats the spec's.
-const UNIFORM_GRID_SIDE: f32 = 100.0;
+/// R8.4: the side of a cell of the uniform grid, "50 to start with". The
+/// simulation keeps its own value private, so the view repeats the spec's.
+const UNIFORM_GRID_SIDE: f32 = 50.0;
 
 /// The opacity of a reachable cell at the source, and far from it.
 const FIELD_NEAR: f32 = 0.5;
