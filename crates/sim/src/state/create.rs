@@ -976,17 +976,17 @@ mod tests {
             assert_eq!(striker.level, 3);
             // 600 x 3 x 6/5.
             assert_eq!(striker.hp, fx(2_160));
-            assert_eq!(battle.stats_of(striker).damage, fx(630));
+            assert_eq!(battle.damage_of(striker), fx(630));
         }
         for id in [6, 7, 8] {
             let striker = battle.unit(UnitId(id)).unwrap();
             assert_eq!(striker.level, 1);
             assert_eq!(striker.hp, fx(720));
-            assert_eq!(battle.stats_of(striker).damage, fx(210));
+            assert_eq!(battle.damage_of(striker), fx(210));
         }
         // The other player's Sentinels of the same kind stay at level 1.
         let theirs = battle.unit(UnitId(SLOT_1 | 1)).unwrap();
         assert_eq!((theirs.level, theirs.hp), (1, fx(2_200)));
-        assert_eq!(battle.stats_of(theirs).armour, fx(60));
+        assert_eq!(battle.armour_stat_of(theirs), fx(60));
     }
 }

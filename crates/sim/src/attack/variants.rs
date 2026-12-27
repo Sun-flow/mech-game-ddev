@@ -183,7 +183,7 @@ pub(super) fn mark_units_in_static_barriers(state: &BattleState, frame: &mut Tic
         {
             continue;
         }
-        let radius = state.stats_of(shield).barrier_radius;
+        let radius = state.barrier_radius_of(shield);
         grid.for_each_within(state, shield.pos, radius, |place| {
             if state.units[place].team != shield.team {
                 in_static_barrier.resize(state.units.len(), false);

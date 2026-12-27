@@ -239,7 +239,7 @@ fn r21_13_a_summoned_thrall_has_the_cards_of_its_owner() {
     assert_eq!(linked.spawns[0], 4);
     linked.unit_mut(first).expect("the first").armour_lost = whole(6);
     let first = of(&linked, first.0);
-    assert_eq!(linked.stats_of(&first).max_hp, whole(529));
+    assert_eq!(linked.max_hp_of(&first), whole(529));
     assert_eq!(linked.armour_of(&first), whole(17));
 }
 

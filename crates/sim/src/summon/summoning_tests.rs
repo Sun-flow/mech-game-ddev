@@ -280,7 +280,7 @@ fn r21_13_a_thrall_has_full_hp_with_its_owners_techs_for_the_summoner() {
     let thrall = of(&state, SPAWN_1);
     // 400 x 6/5, and the Armour tech's 30.
     assert_eq!(thrall.hp, whole(480));
-    assert_eq!(state.stats_of(&thrall).armour, whole(30));
+    assert_eq!(state.armour_stat_of(&thrall), whole(30));
 }
 
 // ---- Where ----

@@ -16,7 +16,7 @@ pub(super) fn regenerate(state: &mut BattleState, index: usize) {
     if !unit.alive || !state.unit_has_tech(unit, Tech::Regeneration) {
         return;
     }
-    let max_hp = state.stats_of(unit).max_hp;
+    let max_hp = state.max_hp_of(unit);
     let healed = max_hp.scaled(constants.regeneration.of(unit.kind));
     let unit = &mut state.units[index];
     unit.hp = (unit.hp + healed).min(max_hp);

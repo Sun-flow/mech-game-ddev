@@ -68,7 +68,7 @@ fn section_13_8_the_run_of_cards_1_shows_the_rules_at_work() {
                 break;
             }
             broken_shield |= was.shield_hp > Fx::ZERO && is.shield_hp == Fx::ZERO;
-            let max_hp = i64::from(state.stats_of(is).max_hp.raw());
+            let max_hp = i64::from(state.max_hp_of(is).raw());
             low |= is.alive && is.hp < was.hp && i64::from(was.hp.raw()) * 5 < max_hp * 2;
             healed |= is.hp > was.hp && is.unhit_ticks >= 60;
         }

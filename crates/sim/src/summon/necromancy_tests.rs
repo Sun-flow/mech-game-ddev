@@ -348,7 +348,7 @@ fn r21_16_a_copied_thrall_has_the_techs_of_its_new_owner() {
     let copy = &copies(&state)[0];
     assert_eq!(copy.kind, UnitKind::Thrall);
     assert_eq!(copy.pack_id, PackId(PACK));
-    assert_eq!(state.stats_of(copy).attack_range, whole(140));
+    assert_eq!(state.attack_range_of(copy), whole(140));
     assert_eq!(state.spawns, [1, 0, 0, 0, 0, 0, 0, 0]);
 }
 

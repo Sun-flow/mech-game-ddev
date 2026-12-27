@@ -3,7 +3,7 @@
 //! rings, death marks and hit flashes that the clock times.
 
 use settings::{HealthBars, InterfaceSettings};
-use sim::{DelayedBlast, EffectiveStats, Ground, Projectile, ProjectileKind, Unit, UnitId};
+use sim::{BattleState, DelayedBlast, Fx, Ground, Projectile, ProjectileKind, Unit, UnitId};
 
 use super::canvas::{Canvas, Dash, Rgba, add, direction, fx, point, sub};
 use super::memory::{MarkKind, Memory};
@@ -147,8 +147,8 @@ pub(super) fn paint(
         paint_lying_ground(canvas, world, ground, memory.now_ms(), motion);
     }
     for drawn in units {
-        if let Some(stats) = stats_of(scene, drawn.unit) {
-            paint_barrier_ring(canvas, world, drawn, &stats);
+        if let Some(state) = state_of(scene, drawn.unit) {
+            paint_barrier_ring(canvas, world, drawn, state.barrier_radius_of(drawn.unit));
         }
     }
     // Section 12.9 (A188): every level outline lies under every unit, so
@@ -200,32 +200,36 @@ pub(super) fn paint(
         paint_marks(canvas, memory, MarkKind::Splash);
     }
     for drawn in scene.carded_units.iter().filter_map(|&id| find(units, id)) {
-        let Some(stats) = stats_of(scene, drawn.unit) else {
+        let Some(state) = state_of(scene, drawn.unit) else {
             continue;
         };
         let centre = canvas.to_screen(drawn.centre);
-        let min_radius = fx(stats.min_range) * canvas.pixels_per_unit();
+        let min_radius = fx(state.min_range_of(drawn.unit)) * canvas.pixels_per_unit();
         paint_min_range(canvas, &[(centre, min_radius)]);
-        let radius = fx(stats.attack_range) * canvas.pixels_per_unit();
+        let radius = fx(state.attack_range_of(drawn.unit)) * canvas.pixels_per_unit();
         paint_range_circles(canvas, &[(centre, radius)]);
     }
     for drawn in units {
-        if let Some(stats) = stats_of(scene, drawn.unit) {
-            paint_barrier_arc(canvas, drawn, &stats);
-            if shows_health_bar(settings.health_bars, drawn.unit, &stats) {
-                paint_health_bar(canvas, drawn, &stats);
+        if let Some(state) = state_of(scene, drawn.unit) {
+            let unit = drawn.unit;
+            if unit.has_barrier() {
+                let (radius, whole) = (state.barrier_radius_of(unit), state.barrier_hp_of(unit));
+                paint_barrier_arc(canvas, drawn, radius, whole);
+            }
+            let max_hp = state.max_hp_of(unit);
+            if shows_health_bar(settings.health_bars, unit, max_hp) {
+                paint_health_bar(canvas, drawn, max_hp);
             }
         }
     }
 }
 
-/// The effective stats of `unit`, from its owner's at the unit's level
-/// (R17.7), with a spawn's share of Soul Link (R21.19), as every rule reads
-/// them; `None` if its owner is not a player of the battle, which R8.14
-/// does not make.
-pub(super) fn stats_of(scene: &BattleScene<'_>, unit: &Unit) -> Option<EffectiveStats> {
+/// The battle state to ask for a stat of `unit` (one getter per stat, as
+/// every rule reads them); `None` if its owner is not a player of the
+/// battle, which R8.14 does not make and the getters do not allow.
+pub(super) fn state_of<'a>(scene: &BattleScene<'a>, unit: &Unit) -> Option<&'a BattleState> {
     let state = scene.state;
-    state.player(unit.owner).map(|_| state.stats_of(unit))
+    state.player(unit.owner).map(|_| state)
 }
 
 /// Section 10.6: "a unit's fill lightens": halfway to white.
@@ -329,7 +333,7 @@ fn paint_canister(
         .and_then(|seeder| {
             let stands = find(units, seeder.id).map_or(point(seeder.pos), |drawn| drawn.centre);
             let towards = direction(lands, stands)?;
-            let speed = fx(stats_of(scene, seeder)?.projectile_speed_per_tick);
+            let speed = fx(state_of(scene, seeder)?.projectile_speed_per_tick_of(seeder));
             let ticks = f32::from(ground.delay) + 1.0 - scene.tick_fraction.clamp(0.0, 1.0);
             let [dx, dy] = sub(stands, lands);
             let away = (ticks * speed).min(dx.hypot(dy));
@@ -479,9 +483,9 @@ fn paint_barrier_ring(
     canvas: &mut Canvas,
     world: &World<'_>,
     drawn: &DrawnUnit<'_>,
-    stats: &EffectiveStats,
+    barrier_radius: Fx,
 ) {
-    let radius = fx(stats.barrier_radius) * canvas.pixels_per_unit();
+    let radius = fx(barrier_radius) * canvas.pixels_per_unit();
     if !drawn.unit.has_barrier() || radius <= 0.0 {
         return;
     }
@@ -498,13 +502,18 @@ fn paint_barrier_ring(
 /// Section 10.6: "with a second arc showing remaining barrier HP": from the
 /// top of the ring, clockwise, as far round as the share of the barrier HP
 /// the unit started with.
-fn paint_barrier_arc(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &EffectiveStats) {
-    let radius = fx(stats.barrier_radius) * canvas.pixels_per_unit();
+fn paint_barrier_arc(
+    canvas: &mut Canvas,
+    drawn: &DrawnUnit<'_>,
+    barrier_radius: Fx,
+    whole_barrier_hp: Fx,
+) {
+    let radius = fx(barrier_radius) * canvas.pixels_per_unit();
     if !drawn.unit.has_barrier() || radius <= 0.0 {
         return;
     }
     let centre = canvas.to_screen(drawn.centre);
-    let share = share_of(fx(drawn.unit.barrier_hp), fx(stats.barrier_hp));
+    let share = share_of(fx(drawn.unit.barrier_hp), fx(whole_barrier_hp));
     let radius = radius + canvas.exact_px(BARRIER_ARC_GAP);
     let width = canvas.px(BARRIER_ARC_WIDTH);
     if canvas.is_visible(centre, radius) {
@@ -531,11 +540,11 @@ fn share_of(part: f32, whole: f32) -> f32 {
 /// Sections 12.9 and 12.11, Health bars: "never, impaired, always". An
 /// impaired unit has lost HP, or is poisoned, burning, frozen or on acid
 /// (A169).
-fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) -> bool {
+fn shows_health_bar(setting: HealthBars, unit: &Unit, max_hp: Fx) -> bool {
     match setting {
         HealthBars::Always => true,
         HealthBars::Impaired => {
-            unit.hp < stats.max_hp
+            unit.hp < max_hp
                 || unit.poison_stacks > 0
                 || unit.burn_ticks > 0
                 || unit.frozen_ticks > 0
@@ -553,7 +562,7 @@ fn shows_health_bar(setting: HealthBars, unit: &Unit, stats: &EffectiveStats) ->
 /// and the zigzag of a unit on acid under it.
 /// An intangible unit's bar is hollow: nothing is inside it but a line
 /// where the HP ends; a reviving unit's fills over nothing as its HP rises.
-fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &EffectiveStats) {
+fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, max_hp: Fx) {
     let p = proportions();
     let radius = look(drawn.unit.kind).radius * canvas.pixels_per_unit();
     let [x, y] = canvas.to_screen(drawn.centre);
@@ -566,7 +575,7 @@ fn paint_health_bar(canvas: &mut Canvas, drawn: &DrawnUnit<'_>, stats: &Effectiv
     if !canvas.is_visible([x, (top + bottom) / 2.0], width) {
         return;
     }
-    let share = share_of(fx(drawn.unit.hp), fx(stats.max_hp));
+    let share = share_of(fx(drawn.unit.hp), fx(max_hp));
     let light = Rgba::opaque(world_colours().light);
     let line = canvas.px(BAR_OUTLINE);
     let hp_end = left + width * share;

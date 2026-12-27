@@ -78,7 +78,7 @@ fn choose_target(
     }
 
     // 3. Search.
-    let reach = state.stats_of(unit).attack_range + constants.target_search_margin;
+    let reach = state.attack_range_of(unit) + constants.target_search_margin;
     if teams.an_enemy_may_be_within(unit, reach)
         && let Some(found) = nearest_candidate(state, grid, unit, reach)
     {
@@ -285,7 +285,7 @@ mod tests {
             let mut state = battle(Vec::new(), units);
             run(&mut state);
             for chooser in &state.units {
-                let reach = state.stats_of(chooser).attack_range + Fx::from_int(50);
+                let reach = state.attack_range_of(chooser) + Fx::from_int(50);
                 let nearest = state
                     .units
                     .iter()
@@ -674,7 +674,7 @@ mod tests {
         if old_alive && (u64::from(state.tick) + u64::from(u.id.0)) % 6 != 0 {
             return u.target;
         }
-        let reach = state.stats_of(u).attack_range + Fx::from_int(50);
+        let reach = state.attack_range_of(u) + Fx::from_int(50);
         let candidates = || enemies().filter(|v| within(u.pos, v.pos, reach));
         let mut in_sight = candidates().filter(|v| has_line_of_sight(&state.walls, u.pos, v.pos));
         if let Some(target) = nearest(&mut in_sight) {

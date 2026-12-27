@@ -90,7 +90,7 @@ fn field_repairs(state: &mut BattleState, index: usize) {
     {
         return;
     }
-    let max_hp = state.stats_of(unit).max_hp;
+    let max_hp = state.max_hp_of(unit);
     let unit = &mut state.units[index];
     unit.hp = (unit.hp + max_hp.scaled(constants.field_repairs_heal)).min(max_hp);
 }
@@ -114,7 +114,7 @@ fn count_down_tech_timers(state: &mut BattleState, index: usize, before: Fired) 
     }
     let constants = rule_constants();
     let now = Fired::of(unit);
-    let max_hp = state.stats_of(unit).max_hp;
+    let max_hp = state.max_hp_of(unit);
     let unit = &mut state.units[index];
 
     if unit.intangible_ticks > 0 && now.final_stand == before.final_stand {
@@ -169,8 +169,7 @@ fn damage_over_time(state: &mut BattleState, frame: &mut TickFrame, index: usize
             // The unit's own maximum HP: its kind's for its owner, at its
             // level (R17.7).
             let amount = state
-                .stats_of(unit)
-                .max_hp
+                .max_hp_of(unit)
                 .ratio(i64::from(stacks) * per_stack.n, per_stack.d);
             // R17.21 covers the poison of a toxic ground of its own side
             // too (R20.29).

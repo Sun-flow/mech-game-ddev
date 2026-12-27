@@ -120,7 +120,7 @@ impl Reach {
             .units
             .iter()
             .filter(|unit| unit.has_barrier())
-            .map(|unit| state.stats_of(unit).barrier_radius)
+            .map(|unit| state.barrier_radius_of(unit))
             .max();
         Reach { body, barrier }
     }
@@ -273,7 +273,7 @@ pub(crate) fn nearest_barrier_touched(
         shielded,
         |(_, unit)| dist_sq(unit.pos, a),
         |(_, unit)| {
-            let radius = state.stats_of(unit).barrier_radius;
+            let radius = state.barrier_radius_of(unit);
             touch(a, b, unit.pos, radius).map(|approach| approach.nearest)
         },
     )
@@ -370,26 +370,27 @@ fn meet_unit(
     // One that an earlier hit of this same tick has killed is still handled
     // as written: it rolls, or it is "hit", which removes no HP (R8.12) but
     // splashes and uses the projectile or its pierce up.
-    let unit = state.units[touched.index].clone();
+    let unit = &state.units[touched.index];
+    let (victim, intangible) = (unit.id, unit.is_intangible());
     // But one that an earlier hit has made intangible is passed through:
     // nothing happens for it, and it is not added to `tested` (R21.1).
-    if unit.is_intangible() {
+    if intangible {
         return Fate::FliesOn;
     }
 
-    if dodges(state, frame, unit.id, Aimed::Projectile(projectile.id)) {
-        projectile.tested.push(unit.id);
+    if dodges(state, frame, victim, Aimed::Projectile(projectile.id)) {
+        projectile.tested.push(victim);
         return Fate::FliesOn;
     }
 
-    let struck = strike(state, frame, blow_of(projectile, unit.id), projectile.slows);
+    let struck = strike(state, frame, blow_of(projectile, victim), projectile.slows);
     // Poison and Burn: the rolls of a hit, never of its splash (A152).
-    roll_statuses(state, projectile, unit.id);
+    roll_statuses(state, projectile, victim);
     // Toxic Skin's roll comes after the hit's own (R21.9).
     if struck {
-        roll_toxic_skin(state, unit.id, projectile.attacker);
+        roll_toxic_skin(state, victim, projectile.attacker);
     }
-    give_variant_status(state, projectile.attacker, unit.id, Reached::ByHit);
+    give_variant_status(state, projectile.attacker, victim, Reached::ByHit);
     if projectile.splash_radius > Fx::ZERO {
         // The unit that was hit is damaged once, not again by the splash.
         splash(
@@ -397,7 +398,7 @@ fn meet_unit(
             frame,
             projectile,
             touched.nearest,
-            Some(unit.id),
+            Some(victim),
             in_splash,
         );
     }
@@ -411,7 +412,7 @@ fn meet_unit(
     projectile.damage = projectile
         .damage
         .scaled(rule_constants().pass_through_damage);
-    projectile.tested.push(unit.id);
+    projectile.tested.push(victim);
     Fate::FliesOn
 }
 
@@ -2432,7 +2433,7 @@ mod tests {
             let mut state = scene(vec![unit(2, UnitKind::Shield, point(540, 560)), sentinel]);
             state.projectiles.push(bullet(1, 500, 500, 36));
             run(&mut state);
-            let full = of(&state, FOE).hp == state.stats_of(&of(&state, FOE)).max_hp;
+            let full = of(&state, FOE).hp == state.max_hp_of(&of(&state, FOE));
             assert_eq!(full, !state.projectiles.is_empty());
             assert_eq!(of(&state, 2).barrier_hp, whole(3_500));
             !full

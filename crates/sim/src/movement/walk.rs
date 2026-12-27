@@ -89,8 +89,7 @@ fn speed_of(state: &BattleState, unit: &Unit) -> Fx {
         return Fx::ZERO;
     }
     let constants = rule_constants();
-    let stats = state.stats_of(unit);
-    let mut speed = stats.move_speed_per_tick;
+    let mut speed = state.move_speed_per_tick_of(unit);
     // R21.6: haste doubles it, before a slow halves it and on top of
     // Unstoppable.
     if unit.haste_ticks > 0 {
@@ -100,7 +99,7 @@ fn speed_of(state: &BattleState, unit: &Unit) -> Fx {
     let below = constants.unstoppable_below;
     let unstoppable = unit.kind == UnitKind::Berserker
         && state.unit_has_tech(unit, Tech::Unstoppable)
-        && i64::from(unit.hp.raw()) * below.d < i64::from(stats.max_hp.raw()) * below.n;
+        && i64::from(unit.hp.raw()) * below.d < i64::from(state.max_hp_of(unit).raw()) * below.n;
     if unstoppable {
         speed.scaled(constants.unstoppable_speed)
     } else if unit.slow_ticks > 0 {
@@ -127,7 +126,6 @@ fn wish_of(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Wish {
         return Wish::Step(Vec2::ZERO);
     }
     let constants = rule_constants();
-    let stats = state.stats_of(unit);
     let p = unit.pos;
 
     // R20.25: where a follower of a beacon walks to, in place of every
@@ -146,14 +144,15 @@ fn wish_of(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Wish {
 
     // Too near for a unit with a minimum range: straight away from the
     // target. With equal positions the step of R6.14 is (0, 0).
-    let retreat_below = stats.min_range.scaled(constants.retreat_below);
-    if stats.min_range > Fx::ZERO && closer_than(p, t, retreat_below) {
+    let min_range = state.min_range_of(unit);
+    let retreat_below = min_range.scaled(constants.retreat_below);
+    if min_range > Fx::ZERO && closer_than(p, t, retreat_below) {
         return Wish::Step(step_towards(t, p, speed));
     }
 
     // Too far, or out of sight: straight towards the target if the walking
     // line is clear, otherwise along the field.
-    let advance_beyond = stats.attack_range.scaled(constants.advance_beyond);
+    let advance_beyond = state.attack_range_of(unit).scaled(constants.advance_beyond);
     if further_than(p, t, advance_beyond) || !has_line_of_sight(&state.walls, p, t) {
         return step_to(unit, route.unwrap_or(t), speed, blocked_rects);
     }
@@ -1088,10 +1087,10 @@ mod tests {
     /// loop over every unit.
     fn separated_by_the_rule(state: &BattleState, index: usize) -> Vec2 {
         let u = &state.units[index];
-        let radius = state.stats_of(u).radius;
+        let radius = state.radius_of(u);
         let mut new_pos = u.pos;
         for o in state.units.iter().filter(|o| o.alive && o.id != u.id) {
-            let m = (radius + state.stats_of(o).radius).ratio(21, 20);
+            let m = (radius + state.radius_of(o)).ratio(21, 20);
             if !closer_than(u.pos, o.pos, m) {
                 continue;
             }

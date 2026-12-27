@@ -112,9 +112,8 @@ fn can_attack_its_target(state: &BattleState, unit: &Unit) -> bool {
     else {
         return false;
     };
-    let stats = state.stats_of(unit);
-    !closer_than(unit.pos, target.pos, stats.min_range)
-        && within(unit.pos, target.pos, stats.attack_range)
+    !closer_than(unit.pos, target.pos, state.min_range_of(unit))
+        && within(unit.pos, target.pos, state.attack_range_of(unit))
         && has_line_of_sight(&state.walls, unit.pos, target.pos)
 }
 
@@ -189,7 +188,7 @@ fn attack_damage(
 ) -> Fx {
     let constants = rule_constants();
     let unit = state.units[index].clone();
-    let mut damage = state.stats_of(&unit).damage;
+    let mut damage = state.damage_of(&unit);
 
     if unit.kind == UnitKind::Chaff && state.unit_has_tech(&unit, Tech::Overwhelm) {
         frame
@@ -257,20 +256,29 @@ pub(super) fn melee_attack(
         return;
     }
     let unit = state.units[index].clone();
-    let stats = state.stats_of(&unit);
+    let splash_radius = state.splash_radius_of(&unit);
+    // Read before the blow, as every stat of the attacker is: the blow can
+    // end spawns of a linked attacker's owner (R21.19).
+    let lifesteals =
+        unit.kind == UnitKind::Berserker && state.unit_has_tech(&unit, Tech::Lifesteal);
+    let max_hp = if lifesteals {
+        state.max_hp_of(&unit)
+    } else {
+        Fx::ZERO
+    };
     // The blow on the target never ignores armour.
     let blow = make_blow(target.id, unit.id, damage, false);
     let mut removed = deal_damage(state, frame, blow);
     give_variant_status(state, unit.id, target.id, Reached::ByHit);
 
-    if stats.splash_radius > Fx::ZERO {
+    if splash_radius > Fx::ZERO {
         let cleaves = unit.kind == UnitKind::Bruiser && state.unit_has_tech(&unit, Tech::Cleave);
         // The units around the target take 7/10 of the blow (A145).
         let splash_damage = damage.scaled(rule_constants().melee_splash);
         let area = Area {
             team: unit.team,
             centre: target.pos,
-            radius: stats.splash_radius,
+            radius: splash_radius,
         };
         let spared = Some(target.id);
         hit_enemies_around(
@@ -287,19 +295,16 @@ pub(super) fn melee_attack(
         );
     }
 
-    if unit.kind == UnitKind::Berserker
-        && state.unit_has_tech(&unit, Tech::Lifesteal)
-        && stats.max_hp > Fx::ZERO
-    {
+    if lifesteals && max_hp > Fx::ZERO {
         // Two R6.10 ratios in this order: x 3/10, then x the fraction of its
         // HP that was missing before the attack.
-        let missing = i64::from((stats.max_hp - unit.hp).max(Fx::ZERO).raw());
+        let missing = i64::from((max_hp - unit.hp).max(Fx::ZERO).raw());
         let heal = removed
             .scaled(rule_constants().lifesteal)
-            .ratio(missing, i64::from(stats.max_hp.raw()));
+            .ratio(missing, i64::from(max_hp.raw()));
         let healed = &mut state.units[index];
         if healed.alive {
-            healed.hp = (healed.hp + heal).min(stats.max_hp);
+            healed.hp = (healed.hp + heal).min(max_hp);
         }
     }
 }

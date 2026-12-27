@@ -49,7 +49,7 @@ fn toxic(radius: i32, ticks_left: u16) -> Ground {
 /// after the step 7 that ended it.
 fn shoot_at(state: &mut BattleState, at: Vec2) {
     let gun = of(state, GUN);
-    let damage = state.stats_of(&gun).damage;
+    let damage = state.damage_of(&gun);
     let mut frame = frame_of(state);
     create_projectile(state, &mut frame, UnitId(GUN), at, damage);
     while !state.projectiles.is_empty() {

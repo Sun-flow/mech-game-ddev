@@ -160,14 +160,14 @@ fn ac143_when_one_dies_the_others_have_22_twentieths_and_no_hp_above_it() {
     assert_eq!(state.spawns, [3, 0, 0, 0, 0, 0, 0, 0]);
     let first = of(&state, THRALL);
     assert_eq!(state.soul_link_of(&first), Some(2));
-    assert_eq!(state.stats_of(&first).max_hp, whole(440));
+    assert_eq!(state.max_hp_of(&first), whole(440));
     // 120 x 22/20.
-    assert_eq!(state.stats_of(&first).damage, whole(132));
+    assert_eq!(state.damage_of(&first), whole(132));
     assert_eq!(first.hp, whole(440));
     assert_eq!(of(&state, THRALL + 1).hp, whole(100));
     let copy = of(&state, COPY);
-    assert_eq!(state.stats_of(&copy).max_hp, whole(2_420));
-    assert_eq!(state.stats_of(&copy).armour, whole(66));
+    assert_eq!(state.max_hp_of(&copy), whole(2_420));
+    assert_eq!(state.armour_stat_of(&copy), whole(66));
     assert_eq!(copy.hp, whole(2_420));
     // The Summoner is no spawn: nothing of it moved.
     assert_eq!(of(&state, SUMMONER).hp, whole(1_200));
@@ -203,7 +203,7 @@ fn ac143_another_players_spawns_change_nothing() {
     // Player 0: one other spawn, its own.
     let mine = of(&state, THRALL);
     assert_eq!(state.soul_link_of(&mine), Some(1));
-    assert_eq!(state.stats_of(&mine).max_hp, whole(420));
+    assert_eq!(state.max_hp_of(&mine), whole(420));
     // Player 1 has no Soul Link: its three have their row.
     let allys = of(&state, theirs(1, 0));
     assert_eq!(state.soul_link_of(&allys), None);
@@ -214,7 +214,7 @@ fn ac143_another_players_spawns_change_nothing() {
     // Player 2 has it and one spawn: n is 0.
     let enemys = of(&state, theirs(2, 0));
     assert_eq!(state.soul_link_of(&enemys), Some(0));
-    assert_eq!(state.stats_of(&enemys).max_hp, whole(400));
+    assert_eq!(state.max_hp_of(&enemys), whole(400));
 
     // An ally's Thrall dies: player 0's keep their HP and their count.
     let index = at(&state, THRALL);
@@ -229,7 +229,7 @@ fn ac143_another_players_spawns_change_nothing() {
     deal_damage(&mut state, &mut frame, blow);
     assert_eq!(state.spawns, [2, 2, 1, 0, 0, 0, 0, 0]);
     assert_eq!(of(&state, THRALL).hp, whole(420));
-    assert_eq!(state.stats_of(&of(&state, THRALL)).max_hp, whole(420));
+    assert_eq!(state.max_hp_of(&of(&state, THRALL)), whole(420));
 }
 
 // ---- The count ----
@@ -394,10 +394,10 @@ fn r21_19_a_copied_sentinel_beside_eleven_thralls_has_3410_hp_and_armour_93() {
 
     let copy = of(&state, THRALL + 11);
     assert_eq!(state.soul_link_of(&copy), Some(11));
-    assert_eq!(state.stats_of(&copy).max_hp, whole(3_410));
-    assert_eq!(state.stats_of(&copy).armour, whole(93));
+    assert_eq!(state.max_hp_of(&copy), whole(3_410));
+    assert_eq!(state.armour_stat_of(&copy), whole(93));
     // 400 x 31/20.
-    assert_eq!(state.stats_of(&of(&state, THRALL)).max_hp, whole(620));
+    assert_eq!(state.max_hp_of(&of(&state, THRALL)), whole(620));
 }
 
 /// R21.19: the link is on the stats of R17.7, the owner's techs and the
@@ -483,7 +483,7 @@ fn crowd(both: bool) -> BattleState {
     for index in 0..state.units.len() {
         let unit = &state.units[index];
         if unit.alive && unit.is_spawn() && unit.hp == effective_stats(unit.kind, &[]).max_hp {
-            state.units[index].hp = state.stats_of(unit).max_hp;
+            state.units[index].hp = state.max_hp_of(unit);
         }
     }
     state
@@ -685,9 +685,9 @@ fn r21_19_a_copy_that_falls_under_undying_is_still_a_living_spawn() {
     count_spawns(&mut state);
     state.spawn_count[0] = 5;
     assert_eq!(state.spawns[0], 5);
-    let linked_hp = state.stats_of(&of(&state, THRALL)).max_hp;
+    let linked_hp = state.max_hp_of(&of(&state, THRALL));
     state.unit_mut(UnitId(THRALL)).unwrap().hp = linked_hp;
-    let max_hp = state.stats_of(&of(&state, berserker)).max_hp;
+    let max_hp = state.max_hp_of(&of(&state, berserker));
     let base = effective_stats(UnitKind::Berserker, &[Tech::Undying]).max_hp;
     assert_eq!(max_hp, base.ratio(24, 20));
 
@@ -733,7 +733,7 @@ fn r21_19_a_copy_that_falls_under_undying_is_still_a_living_spawn() {
 
     kill(&mut state, berserker);
     assert_eq!(state.spawns[0], 4);
-    let now = state.stats_of(&of(&state, THRALL)).max_hp;
+    let now = state.max_hp_of(&of(&state, THRALL));
     assert!(now < linked_hp);
     assert_eq!(of(&state, THRALL).hp, now);
 }
@@ -766,7 +766,7 @@ fn linked_copy(kind: UnitKind, techs: &[Tech]) -> BattleState {
         copied: true,
         ..unit(COPY, kind, point(300, 400))
     };
-    copy.hp = state.stats_of(&copy).max_hp;
+    copy.hp = state.max_hp_of(&copy);
     state.units[index] = copy;
     state
 }
@@ -898,7 +898,7 @@ fn r21_19_two_spawns_that_die_in_step_8_of_one_tick_both_leave_the_count() {
     let mut state = linked();
     for id in [THRALL, THRALL + 1, THRALL + 2, COPY] {
         let index = at(&state, id);
-        state.units[index].hp = state.stats_of(&state.units[index]).max_hp;
+        state.units[index].hp = state.max_hp_of(&state.units[index]);
     }
     let foe = at(&state, FOE);
     state.units[foe] = unit(FOE, UnitKind::Berserker, point(500, 900));

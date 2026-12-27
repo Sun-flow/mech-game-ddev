@@ -23,7 +23,7 @@ impl Necromancer {
     fn of(state: &BattleState, unit: &Unit) -> Necromancer {
         Necromancer {
             id: unit.id,
-            range: state.stats_of(unit).attack_range,
+            range: state.attack_range_of(unit),
             pos: unit.pos,
         }
     }

@@ -41,7 +41,7 @@ fn run(state: &mut BattleState, deaths: Vec<Death>) -> TickFrame {
     let with_max_hp = |death: Death| Death {
         max_hp: state
             .unit(death.victim)
-            .map_or(Fx::ZERO, |victim| state.stats_of(victim).max_hp),
+            .map_or(Fx::ZERO, |victim| state.max_hp_of(victim)),
         ..death
     };
     frame.deaths = deaths.into_iter().map(with_max_hp).collect();
@@ -394,7 +394,7 @@ fn ac108_a_level_2_sentinel_leaves_10_and_a_level_5_one_25() {
     // Level 2: 4,400 HP, 10 Chaff, on the first ten offsets.
     let mut state = fallen_sentinel(Vec::new());
     at_level(&mut state, 2);
-    assert_eq!(state.stats_of(&of(&state, SENTINEL)).max_hp, whole(4_400));
+    assert_eq!(state.max_hp_of(&of(&state, SENTINEL)), whole(4_400));
     let frame = run(&mut state, vec![death(SENTINEL, FOE)]);
     let chaff = spawned_units(&state);
     assert_eq!(chaff.len(), 10);
