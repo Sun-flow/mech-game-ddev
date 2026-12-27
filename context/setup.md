@@ -44,15 +44,20 @@ The old agent setup in `.claude/` was retired on 2026-12-09 (brief B3.4); `.clau
 
 - Check the rule book: `python3 context/check.py` (start of session and before every push).
   Its own test: `python3 context/test_check.py`.
-- Before a push: `cargo fmt --check && cargo clippy --all-targets -- -D warnings`, then the tests of what you touched, such as `cargo test -p sim`.
+- Before a push: `cargo fmt --check && cargo clippy --all-targets -- -D warnings`, then the tests of what you touched, such as `cargo nextest run --workspace -E 'package(sim)'`.
   GitHub's checks run the whole suite and compare the golden digests on every pull request; read what they report and fix it, and run neither first ([decision note](decisions/2026-12-26-github-runs-the-whole-suite.md)).
+- The test runner is cargo-nextest 0.9.154 (A261).
+  In a new cloud container, install the prebuilt program, which takes seconds:
+  `mkdir -p ~/.cargo/bin && curl -LsSf https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.154/cargo-nextest-0.9.154-x86_64-unknown-linux-gnu.tar.gz | tar xz -C ~/.cargo/bin`.
 - Fast type-check while working: `cargo check`
-- On Windows, `cargo test` at full parallelism can run the linker out of memory (LNK1102, seen on a 23 GB machine on 2026-12-11); add `-j 2`.
+- On Windows, building every test at full parallelism can run the linker out of memory (LNK1102, seen on a 23 GB machine on 2026-12-11); add `--build-jobs 2` (`-j 2` for `cargo test`).
 - Dependencies and `sim` are compiled with optimization in the development profile (`SPECS.md` 13.8), so the first build in a fresh target folder takes about six minutes on 4 cores and later ones are incremental.
 - Build output grows with every worktree (12 GB in one, 2026-12-13): `python3 context/clean_builds.py` lists it in the checkout and every worktree, `--delete` removes it, keeping release zips and bundles.
   Clear it when a branch merges or a worktree is no longer used.
-- While fixing, run only what failed: one crate (`cargo test -p ui`) or one test by name (`cargo test -p ui -- router::tests`).
-  Pass the same packages each time: `-p ui` alone and `--workspace` select different dependency features, so switching between them compiles the dependencies again once for each.
+- While fixing, run only what failed: one crate or one test by name.
+  In a session, build with `--workspace` every time and choose the tests with a filter: `cargo nextest run --workspace -E 'package(ui)'`, or `-E 'package(ui) & test(router::tests)'`.
+  `-p ui` alone and `--workspace` select different dependency features, so each new selection compiles the dependencies once more, about two and a half minutes; the harness and the bench come from `cargo build --workspace` for the same reason.
+- Never wait for a command by sleeping and looking again: run it in the foreground, or in the background and be told when it ends.
 
 ## Rules that are easy to break
 

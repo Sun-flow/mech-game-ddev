@@ -30,15 +30,17 @@ The game keeps its settings in `settings.toml` in the per-user configuration fol
 
 ## Tests
 
-The gate for every change (`SPECS.md` 13.8), which GitHub's checks run on every pull request; before a push, run the format check, the lints and the tests of the crates you touched, such as `cargo test -p sim`:
+The gate for every change (`SPECS.md` 13.8), which GitHub's checks run on every pull request; before a push, run the format check, the lints and the tests of the crates you touched, such as `cargo nextest run --workspace -E 'package(sim)'`:
 
 ```bash
-cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo nextest run --workspace && cargo test --workspace --doc
 ```
 
-On Windows, linking every test program at once can run the linker out of memory (error LNK1102, seen with 23 GB); there, cap the parallel jobs with `cargo test --workspace --locked -j 2`.
+The tests run under [cargo-nextest](https://nexte.st), which runs the tests of all crates side by side and takes about a third of the time of `cargo test`. Install version 0.9.154 once with `cargo install cargo-nextest --version 0.9.154 --locked`, or in seconds as a prebuilt program from <https://nexte.st/docs/installation/pre-built-binaries/>; its settings are in `.config/nextest.toml`. Without it, `cargo test` runs the same tests.
 
-CI adds `--locked` to the clippy and test parts, runs `python3 context/check.py`, and compares every golden scenario's digests with those of `main`, on Windows and on Ubuntu, and the two systems' with each other (`.github/workflows/ci.yml`); `python3 context/golden_digests.py` makes the same comparison locally. The digests are not committed: a pull request that changes the battle result says so with `Sim: yes` in its work file or `sim` in its log entry's Compatibility line. Two tests need the internet and are ignored by default; run them with `cargo test --workspace --locked -- --ignored`.
+On Windows, linking every test program at once can run the linker out of memory (error LNK1102, seen with 23 GB); there, cap the parallel builds with `cargo nextest run --workspace --locked --build-jobs 2`.
+
+CI adds `--locked` to the clippy and test parts, runs `python3 context/check.py`, and compares every golden scenario's digests with those of `main`, on Windows and on Ubuntu, and the two systems' with each other (`.github/workflows/ci.yml`); `python3 context/golden_digests.py` makes the same comparison locally. The digests are not committed: a pull request that changes the battle result says so with `Sim: yes` in its work file or `sim` in its log entry's Compatibility line. Two tests need the internet and are ignored by default; run them with `cargo nextest run --workspace --locked --run-ignored only`.
 
 ## Tools
 

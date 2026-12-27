@@ -221,8 +221,8 @@ Layout and controls are specified from the wireframes in `design/wireframes/` on
 
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
-| DV1 | M1: a headless determinism harness runs a battle from recorded inputs and compares state hashes across runs. | B1, B10.6; legacy L44 | `cargo test`; harness command in the spec |
-| DV2 | M1: a two-client test runs without a real network, with simulated latency, loss and reordering. | B1, B8 testing | `cargo test` |
+| DV1 | M1: a headless determinism harness runs a battle from recorded inputs and compares state hashes across runs. | B1, B10.6; legacy L44 | the tests; harness command in the spec |
+| DV2 | M1: a two-client test runs without a real network, with simulated latency, loss and reordering. | B1, B8 testing | the tests |
 | DV3 | M1: a benchmark reproduces each performance budget with one command. | B4.2, B10.6 | Run it |
 | DV4 | M1: a match can be replayed from its log or a recorded input file to reproduce a reported battle. | derived from B7.5 | Replay a saved match; hashes match the original |
 | DV5 | M1: the debug tools named in the spec exist and are off by default in release builds. | B1, B10.6 | Walk the list |
@@ -245,7 +245,7 @@ They apply to every new or rewritten file; the old code is exempt until it is re
 
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
-| CQ1 | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` passes on every new or rewritten file before a task is called done. GitHub's checks run the whole of it on the pull request; the branch itself runs the format check, the lints and the tests of what it touched. | B9; B3.4; treemom, project thread, 2026-12-26 | The pull request's checks pass on Windows and Ubuntu; the log entry says what was run locally |
+| CQ1 | `cargo fmt --check && cargo clippy --all-targets -- -D warnings` and the tests (`SPECS.md` 13.8) pass on every new or rewritten file before a task is called done. GitHub's checks run the whole of it on the pull request; the branch itself runs the format check, the lints and the tests of what it touched. | B9; B3.4; treemom, project thread, 2026-12-26 | The pull request's checks pass on Windows and Ubuntu; the log entry says what was run locally |
 | CQ2 | Tests are written from the spec before the code and seen failing for the expected reason first. | B8 testing (AgentHub-Dashboard and TrackFlow-Company-Overhaul `docs/testing/GUIDELINES.md`) | Commit order; pull request notes the failing run |
 | CQ3 | Expected values in tests come from the spec or a hand calculation, never from running the code. | B8 testing | Review test constants against the spec tables |
 | CQ4 | No existing test is weakened, skipped or deleted to get a green run. A test that looks wrong is reported to treemom. | B8 testing | Diff of test files |
@@ -276,6 +276,6 @@ Screen-reader support is recorded as an open question (Q16).
 | W5 | M1: a reduced-motion setting removes non-essential motion (screen shake, flashes, animated transitions, camera easing). | B8; AgentHub-Dashboard W6 | Toggle it; walkthrough |
 | W6 | M1: Escape closes the open menu or dialog and returns focus to where it came from. An open menu blocks game and camera input. | AgentHub-Dashboard W8; legacy lesson 17 | Keyboard walkthrough |
 | W7 | M1: every control has a visible text label or a tooltip naming it; the key bindings are listed in the settings menu. | AgentHub-Dashboard W3, translated | Walkthrough |
-| W8 | M1: an automated check runs in `cargo test`: every colour pair the UI uses passes W3 and W2, and every screen's controls are reachable in its focus order. | B8 ("an automated check"); AgentHub-Dashboard W9, translated | `cargo test` |
+| W8 | M1: an automated check runs with the tests: every colour pair the UI uses passes W3 and W2, and every screen's controls are reachable in its focus order. | B8 ("an automated check"); AgentHub-Dashboard W9, translated | `cargo test` |
 | W9 | M1: a manual walkthrough of every screen against W1 to W7 is recorded in the final review. | B8 ("a manual walkthrough of every screen") | [deliverables/final-review.md](deliverables/final-review.md) |
 | W10 | M1: the interface scale is adjustable, and the layout holds at every supported scale and display mode. | derived from B7.4; legacy L26 | Walk the settings at minimum and maximum scale |

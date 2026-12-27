@@ -82,8 +82,19 @@ jobs:
       - name: Build
         run: cargo build --workspace --all-targets --locked
 
+      # Section 13.8, A261: the test runner, at the version of
+      # `.config/nextest.toml`.
+      - name: Install the test runner
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.154
+
       - name: Tests
-        run: cargo test --workspace --locked
+        run: cargo nextest run --workspace --locked
+
+      # The runner does not run these.
+      - name: Documentation tests
+        run: cargo test --workspace --doc --locked
 
       # Section 13.8: every golden scenario, run by the debug build of the
       # build step.
