@@ -15,8 +15,8 @@ use crate::state::{BattleState, FieldCell};
 /// walls, and the cell and ID of each living enemy at that moment. The
 /// passes over the grid run when a rule first needs a cell
 /// ([`FieldCells::work_out`]), and not at all when none does before the next
-/// rebuild. The values are the same either way, so nothing that reads them,
-/// the digest included, can tell when they were worked out.
+/// rebuild. The values are the same either way, so nothing that reads them
+/// can tell when they were worked out.
 #[derive(Clone, Debug)]
 pub struct FieldCells {
     size: FieldSize,

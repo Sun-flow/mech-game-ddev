@@ -623,9 +623,10 @@ A ground is a Seeder's canister from the moment it is fired, or a ground a card 
 | 11 | `acid` | `u8` | 1 or 0: the ground of Acidic Retort (R21.17) |
 
 **Distance fields**, a list with one item per team that has a player in the match, in ascending team order (rule R8.2).
-Each item is the team ID (`u8`) followed by the list of that field's cells in row order (row 0 first, each row from column 0; the count is rows x columns), each cell being `dist` (`u16`) then `label` (`u32`).
+Each item is the team ID (`u8`) and the list of that field's cells in row order (row 0 first, each row from column 0; the count is rows x columns), each cell being `dist` (`u16`) then `label` (`u32`).
+The distance fields are part of the state and are in no canonical bytes and no digest (A264): a field follows from the walls and from where its team's enemies stood at its last rebuild, at most 5 ticks before, and those positions were in the digest; two clients whose fields differ differ in a unit's position as soon as a unit follows the field.
 
-A test fails if a field is added to these structures without being added to the digest (HR9).
+A test fails if a field is added to the other structures without being added to the digest (HR9).
 
 ### 6.6 The tick procedure
 
@@ -663,8 +664,8 @@ A Berserker that falls under Undying (R21.6) does not die: it stays alive, reviv
 
 ### 6.7 The state digest
 
-- **R6.26 Canonical bytes.** The digest input is the ASCII text `mgd/state/1` followed by the state fields in the order of section 6.5.
-  Integers are written little-endian at their stated width; an `Fx` is its raw `i32`; a list is a `u32` count followed by its items, and every list in section 6.5 is written this way, the lists of cells included; a group whose size is fixed by the rules (the generator's four words, a value per kind, a value per tech, a value per slot) is written as its items with no count; nothing else (no padding, no type tags) is written.
+- **R6.26 Canonical bytes.** The digest input is the ASCII text `mgd/state/1` followed by the state fields in the order of section 6.5, without the distance fields (A264).
+  Integers are written little-endian at their stated width; an `Fx` is its raw `i32`; a list is a `u32` count followed by its items, and every list in section 6.5 that is written is written this way; a group whose size is fixed by the rules (the generator's four words, a value per kind, a value per tech, a value per slot) is written as its items with no count; nothing else (no padding, no type tags) is written.
 - **R6.27 Digest.** The digest is the first 16 bytes of the BLAKE3 hash (plain hashing mode) of those bytes.
   It is shown and logged as 32 lower-case hexadecimal digits.
   The "result code" of a round is the first 8 of those digits, written as two groups of four separated by a hyphen; it appears in the log and in the debug overlay (section 13.7), not on the result screens.
@@ -1144,7 +1145,7 @@ Geometry follows section 6.2 exactly.
   - Any algorithm that produces exactly these values is acceptable.
     The game lowers the cells in passes down and up the grid until none changes, which on the arenas of A253 costs less than the Dijkstra search with a bucket queue it used before; a test compares its values with the rule written out.
     The cost of one rebuild must not depend on the number of units beyond marking the sources.
-    A rebuild may note only the walls and the cell and ID of each source at that moment, and the cells be worked out from them when a unit or the digest first reads the field (A260): most rebuilt fields are never read, because a unit with a target and a clear line does not look at its field.
+    A rebuild may note only the walls and the cell and ID of each source at that moment, and the cells be worked out from them when a unit first reads the field (A260): most rebuilt fields are never read, because a unit with a target and a clear line does not look at its field.
     When they are worked out changes no value, so it is not part of the state, its digest or the match file, and `sim` does it without interior mutability (R6.2): the step that reads the field works it out first.
   - Fields are built for every team when the battle is created, and rebuilt on the schedule of section 6.6 step 1 from the positions at that moment.
 - **Following the field.** A unit "follows the field" like this.
