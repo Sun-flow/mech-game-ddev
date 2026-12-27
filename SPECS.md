@@ -1223,7 +1223,7 @@ Geometry follows section 6.2 exactly.
   - **Reaching a point.** After sub-step 6 of R8.4, a living follower whose new position is within 20 of its next point has its `route_left` lowered by 1, by 1 a tick at most.
     A route ends only so (treemom, Q446: "route ends when units reach its end"); from then on the unit moves as any other.
 - **Uniform grid.** Neighbour lookups (separation, target search, splash, auras) use a uniform grid rebuilt each tick by a counting sort of the units in ID order.
-  The cell size is an implementation value (50 to start with) and must not change any result: every rule above is defined by distances, not by cells, so when and how often it is rebuilt within a tick (step 2 reads positions from before the move, steps 5 to 8 from after it, and step 8 adds units) is the implementation's choice.
+  The cell size is an implementation value (100; it was 50 until the boards grew, and a rebuild goes over every cell) and must not change any result: every rule above is defined by distances, not by cells, so when and how often it is rebuilt within a tick (step 2 reads positions from before the move, steps 5 to 8 from after it, and step 8 adds units) is the implementation's choice.
   No step of the tick may compare every unit with every other unit (HR4).
   The grid holds living units only, answers for the positions at its last rebuild and leaves out a unit that has died since; a lookup with a negative radius finds nothing, and a position outside the arena counts in the nearest edge cell.
 - **R8.5 Slow.** Slow Shells sets the `slow_ticks` of every unit the shell or the pulse hits, directly or by splash, and of every unit a delayed blast of such a pulse damages, to 60 (R8.8; it does not add up).
