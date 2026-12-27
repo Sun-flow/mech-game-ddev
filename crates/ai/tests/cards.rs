@@ -284,28 +284,28 @@ fn section_12_18_a_rounds_worth_counts_the_rounds_up_to_round_7() {
 
 #[test]
 fn section_12_18_an_army_worth_is_a_share_of_the_packs_by_level_and_of_the_round() {
-    // Opening Volley (Army 5) is free. Sentinels at level 3 are 200 x 3 and
-    // Snipers at level 2 100 x 2: 800. Round 2 adds 200: 5 in 100 of 1,000
-    // is 50, a skip. Round 3 adds 300: 55.
+    // Opening Volley (Army 4) is free. Sentinels at level 3 are 200 x 3 and
+    // Snipers at level 2 100 x 2: 800. Round 4 adds 400: 4 in 100 of 1,200
+    // is 48, a skip. Round 5 adds 500: 52.
     let army = [(UnitKind::Sentinel, 3), (UnitKind::Sniper, 2)];
-    assert_eq!(taken_plain(2, &army, &[Card::OpeningVolley]), 0);
-    assert_eq!(taken_plain(3, &army, &[Card::OpeningVolley]), 1);
-    // With the Snipers at level 1 round 3 has 1,000 again.
+    assert_eq!(taken_plain(4, &army, &[Card::OpeningVolley]), 0);
+    assert_eq!(taken_plain(5, &army, &[Card::OpeningVolley]), 1);
+    // With the Snipers at level 1 round 5 has 1,200 again.
     let lower = [(UnitKind::Sentinel, 3), (UnitKind::Sniper, 1)];
-    assert_eq!(taken_plain(3, &lower, &[Card::OpeningVolley]), 0);
-    // Adrenaline (Army 7) costs 100. Round 5 with 600 + 900 + 100 of packs:
-    // 7 in 100 of 2,100 is 147, a gain of 47. With the Snipers at level 2:
-    // 7 in 100 of 2,200 is 154, a gain of 54.
+    assert_eq!(taken_plain(5, &lower, &[Card::OpeningVolley]), 0);
+    // Adrenaline (Army 5) costs 100. Round 5 with 600 + 1,800 + 100 of
+    // packs: 5 in 100 of 3,000 is 150, a gain of exactly 50. With the
+    // Snipers at level 2: 5 in 100 of 3,100 is 155, a gain of 55.
     let army = |snipers| {
         [
             (UnitKind::Sentinel, 3),
-            (UnitKind::Artillery, 3),
+            (UnitKind::Artillery, 6),
             (UnitKind::Sniper, snipers),
         ]
     };
     assert_eq!(taken_plain(5, &army(1), &[Card::Adrenaline]), 0);
     assert_eq!(taken_plain(5, &army(2), &[Card::Adrenaline]), 1);
-    // The better of the two: Opening Volley's 5 in 100 of 2,200 is 110.
+    // The better of the two: Opening Volley's 4 in 100 of 3,100 is 124.
     let both = [Card::Adrenaline, Card::OpeningVolley];
     assert_eq!(taken_plain(5, &army(2), &both), 2);
 }
@@ -359,40 +359,39 @@ fn section_12_18_a_kind_worth_is_a_share_of_the_packs_of_the_cards_kind() {
     };
     assert_eq!(taken(5, &army(9), &[(Card::Elite, sentinel)]), 0);
     assert_eq!(taken(5, &army(10), &[(Card::Elite, sentinel)]), 1);
-    // "A division rounded down": Static Barrier (Kind 3) costs 50. Shields
-    // of 3,000 in round 7: 3 in 100 of 3,350 is 100.5, so 100 and a gain of
-    // exactly 50. In round 8: 3 in 100 of 3,400 is 102.
-    let two = [(UnitKind::Shield, 5), (UnitKind::Shield, 5)];
-    assert_eq!(taken_plain(7, &two, &[Card::StaticBarrier]), 0);
-    assert_eq!(taken_plain(8, &two, &[Card::StaticBarrier]), 1);
-    // Rapid (Kind 13) costs 100. Sentinels of 1,000 in round 3: 13 in 100
-    // of 1,150 is 149.5, so 149. In round 5: 162.5, so 162.
-    let two = [(UnitKind::Sentinel, 3), (UnitKind::Sentinel, 2)];
-    assert_eq!(taken(3, &two, &[(Card::Rapid, sentinel)]), 0);
-    assert_eq!(taken(5, &two, &[(Card::Rapid, sentinel)]), 1);
-    // A variant's kind is the one it names. Corrosive Darts (Kind 20) costs
-    // 200. Skirmishers of 1,000 in round 5: 20 in 100 of 1,250 is 250, a
-    // gain of 50. In round 6: 260.
-    let skirmishers = [(UnitKind::Skirmisher, 5), (UnitKind::Skirmisher, 5)];
+    // "A division rounded down": Concussive Blows (Kind 1) is free.
+    // Sentinels of 4,800 in round 5: 1 in 100 of 5,050 is 50.5, so 50 and a
+    // gain of exactly 50. In round 6: 1 in 100 of 5,100 is 51.
+    let two = [(UnitKind::Sentinel, 12), (UnitKind::Sentinel, 12)];
+    assert_eq!(taken_plain(5, &two, &[Card::ConcussiveBlows]), 0);
+    assert_eq!(taken_plain(6, &two, &[Card::ConcussiveBlows]), 1);
+    // Rapid (Kind 14) costs 100. Sentinels of 800 in round 5: 14 in 100 of
+    // 1,050 is 147. In round 6: 14 in 100 of 1,100 is 154.
+    let two = [(UnitKind::Sentinel, 2), (UnitKind::Sentinel, 2)];
+    assert_eq!(taken(5, &two, &[(Card::Rapid, sentinel)]), 0);
+    assert_eq!(taken(6, &two, &[(Card::Rapid, sentinel)]), 1);
+    // A variant's kind is the one it names. Corrosive Darts (Kind 8) costs
+    // 200. Skirmishers of 2,800 in round 5: 8 in 100 of 3,050 is 244, a
+    // gain of 44. In round 7: 8 in 100 of 3,150 is 252.
+    let skirmishers = [(UnitKind::Skirmisher, 14), (UnitKind::Skirmisher, 14)];
     assert_eq!(taken_plain(5, &skirmishers, &[Card::CorrosiveDarts]), 0);
-    assert_eq!(taken_plain(6, &skirmishers, &[Card::CorrosiveDarts]), 1);
+    assert_eq!(taken_plain(7, &skirmishers, &[Card::CorrosiveDarts]), 1);
 }
 
 #[test]
 fn r20_31_medium_and_hard_leave_out_templates_and_variants_of_kinds_they_have_not() {
     // Round 50, so that a card for a kind without a pack would have a gain:
     // such a kind's gold is 50 x 50 = 2,500. The AI has Sentinels at level
-    // 4 (800 + 2,500) and Skirmishers (100 + 2,500); the other player has
-    // all.
+    // 4 (800 + 2,500) and Skirmishers at level 7 (700 + 2,500); the other
+    // player has all.
     // Elite (Kind 20, cost 400) for Shields: 500 - 400 = 100, left out.
     // Toxic Canisters (Kind 20, cost 100), the Seeder's: 500 - 100 = 400,
-    // left out. Improved (Kind 13, cost 100) for Sentinels: 429 - 100 = 329.
-    // Corrosive Darts (Kind 20, cost 200), the Skirmisher's: 520 - 200 =
-    // 320.
+    // left out. Improved (Kind 15, cost 100) for Sentinels: 495 - 100 = 395.
+    // Corrosive Darts (Kind 8, cost 200), the Skirmisher's: 256 - 200 = 56.
     let mut state = duel(50, 5_000);
     give_army(
         &mut state,
-        &[(UnitKind::Sentinel, 4), (UnitKind::Skirmisher, 1)],
+        &[(UnitKind::Sentinel, 4), (UnitKind::Skirmisher, 7)],
     );
     let cards = [
         (Card::Elite, Some(UnitKind::Shield)),

@@ -4363,30 +4363,32 @@ Every worth is a whole number, a division rounded down.
 | Rounds 40 | Supply Line |
 | Rounds 35 | Surplus Stock |
 | Rounds 25 | Consolation Fund |
-| Army 8 | Spearhead |
-| Army 7 | Adrenaline, Munitions |
-| Army 5 | Opening Volley, Hardened Army |
-| Army 4 | Deployment Shields, Last Stand |
-| Army 2 | Field Repairs |
+| Army 7 | Spearhead, Hardened Army, Munitions |
+| Army 5 | Adrenaline, Deployment Shields |
+| Army 4 | Opening Volley, Last Stand, Field Repairs |
+| Army 1 | Attrition Doctrine |
 | Army by kinds 2 | Combined Arms |
-| Kind 20 | Elite, Corrosive Darts, Toxic Canisters |
-| Kind 13 | Improved, Rapid |
-| Kind 12 | Plated, Frost Bolts |
-| Kind 11 | Cryo Rounds |
-| Kind 10 | Rending Blades |
-| Kind 9 | Tracer Rounds, Sharpened, Extended |
-| Kind 8 | Shock Hammer |
-| Kind 7 | Hunter's Mark, Concussive Blows |
-| Kind 6 | Toxic Pulse, Reinforced |
-| Kind 5 | Swift |
-| Kind 4 | Flame Lance |
-| Kind 3 | Static Barrier, Scorch Flak |
-| Kind 2 | Incendiary Shells |
+| Kind 20 | Elite, Toxic Canisters |
+| Kind 15 | Improved |
+| Kind 14 | Rapid, Flame Lance |
+| Kind 11 | Plated |
+| Kind 10 | Sharpened, Extended, Toxic Pulse |
+| Kind 9 | Rending Blades |
+| Kind 8 | Tracer Rounds, Corrosive Darts |
+| Kind 7 | Reinforced, Scorch Flak |
+| Kind 6 | Cryo Rounds |
+| Kind 5 | Swift, Incendiary Shells |
+| Kind 4 | Shock Hammer |
+| Kind 3 | Toxic Swarm |
+| Kind 2 | Hunter's Mark, Static Barrier |
+| Kind 1 | Frost Bolts, Concussive Blows |
 | Price | Veteran |
-| Gold 0 | every other card: Mass-Produced, Interest, Forced March, Attrition Doctrine, Toxic Swarm, Cross-Training, and the five the AI never takes (R20.31) |
+| Gold 0 | every other card: Mass-Produced, Interest, Forced March, Cross-Training, and the five the AI never takes (R20.31) |
 
 The worth of the kind upgrades but Elite and Veteran, the army-wide cards but Drilled Crews, and the variants is what package 72 measured in battles (`context/design/balance-testing.md`, "What a card is worth in gold"); that of a drop is what its packs cost; the others are from what the AI buys and keeps in its matches.
 A change to what a card does measures it again and changes this table with it: the cards that A254 and A255 changed were measured again on 2026-12-25 with their new numbers, the three that burn with the burn of A256 (the same note, "After the balance pass"), and Investment, which now pays a round later, went from Rounds 75 to Rounds 60.
+All of them were measured again on 2026-12-27 at the pace of A253 with the Chaff of A257, and the rows Army and Kind filled from that (A263; the same note, "At the longer pace"): a card's worth in round 5 divided by 33 for Army and by 15 for Kind, to the nearest whole number and 20 at most.
+Elite was not measured and keeps Kind 20; Combined Arms, measured at 293 with armies of four or five kinds, keeps Army by kinds 2.
 
 ### 12.19 What a tech is worth to the AI
 
