@@ -4,10 +4,8 @@
 
 mod common;
 
-use std::collections::VecDeque;
-
 use common::{
-    VERSION, fresh_path, harness, lines_of, stdout_of, usage_of, verify, write_match_file,
+    Source, fresh_path, harness, lines_of, play, stdout_of, usage_of, verify, write_match_file,
     write_temp,
 };
 use protocol::MatchFile;
@@ -16,74 +14,12 @@ use protocol::message::{AiLevel, MatchSettings, WALLS_RANDOM};
 use protocol::situation::FileSituation;
 use session::match_flow::{Fought, PairingHistory, seed_for_next_offer};
 use session::replay::Stepper;
-use session::{RandomSource, Session, SessionConfig};
 use sim::rules::begin_round;
 use sim::rules::situation::{Situation, StartingOffer};
-use sim::{LayoutId, MatchState, Rng, Slot, WallLayoutId};
+use sim::{LayoutId, MatchState, Slot, WallLayoutId};
 
-/// The random bytes of a match (R5.3): `said`, then those of a generator.
-struct Source {
-    said: VecDeque<u8>,
-    then: Rng,
-}
-
-impl Source {
-    fn seeded(seed: u64) -> Source {
-        Source {
-            said: VecDeque::new(),
-            then: Rng::from_seed(seed),
-        }
-    }
-
-    /// The bytes `file` was played with, from its round `round` on: the
-    /// match ID, then in each round the nonces in slot order (section 13.5).
-    fn of(file: &MatchFile, round: u32) -> Source {
-        let later = file.rounds.iter().filter(|held| held.round >= round);
-        let nonces = later.flat_map(|held| held.plans.iter().flat_map(|plan| plan.nonce.0));
-        Source {
-            said: file.match_id.0.into_iter().chain(nonces).collect(),
-            then: Rng::from_seed(0),
-        }
-    }
-}
-
-impl RandomSource for Source {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        for byte in bytes {
-            let said = self.said.pop_front();
-            *byte = said.unwrap_or_else(|| self.then.next_u64().to_le_bytes()[0]);
-        }
-    }
-}
-
-/// Plays a match of AI seats, medium against hard, until it is decided or
-/// has `rounds` rounds.
-fn play(
-    layout: LayoutId,
-    settings: MatchSettings,
-    source: Source,
-    rounds: usize,
-    situation: Option<Situation>,
-) -> MatchFile {
-    let config = SessionConfig {
-        game_version: VERSION.to_string(),
-        corrupt_tick: None,
-    };
-    let mut session = Session::new(config, Box::new(source));
-    if let Some(situation) = situation {
-        session
-            .start_next_match_from(situation)
-            .expect("at the main menu");
-    }
-    let levels = [AiLevel::Medium, AiLevel::Hard];
-    session
-        .start_ai_only_match_with(layout, levels, settings)
-        .expect("the match starts");
-    (0..100_000)
-        .flat_map(|update| session.update(update * 1_000, Vec::new()).match_files)
-        .find(|file| file.outcome != MatchOutcome::NotFinished || file.rounds.len() >= rounds)
-        .expect("the match goes on")
-}
+/// The two seats' levels in turn: medium against hard.
+const LEVELS: [AiLevel; 2] = [AiLevel::Medium, AiLevel::Hard];
 
 /// The situation `file` is in at the start of each round's build phase from
 /// the second on, worked out by replaying the rounds before it.
@@ -170,7 +106,7 @@ fn played_and_played_on(
     length: usize,
     rounds: &[u32],
 ) -> (MatchFile, Vec<Situation>) {
-    let file = play(layout, settings, Source::seeded(5), length, None);
+    let file = play(layout, LEVELS, settings, Source::seeded(5), length, None);
     let all = situations_of(&file);
     let mut situations = all.clone();
     situations.retain(|situation| rounds.contains(&situation.round));
@@ -180,7 +116,14 @@ fn played_and_played_on(
         let expected = cut(&file, situation);
         let source = Source::of(&file, round);
         let left = expected.rounds.len();
-        let played_on = play(layout, settings, source, left, Some(situation.clone()));
+        let played_on = play(
+            layout,
+            LEVELS,
+            settings,
+            source,
+            left,
+            Some(situation.clone()),
+        );
         assert_eq!(played_on.rounds, expected.rounds, "from round {round}");
         assert_eq!(played_on, expected, "from round {round}");
 

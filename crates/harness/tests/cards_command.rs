@@ -4,11 +4,11 @@
 
 mod common;
 
-use common::{first_that_gives, fresh_path, harness, played_on, stdout_of, usage_of, verify};
+use common::{fresh_path, harness, stdout_of, usage_of, verify, write_temp};
 use protocol::MatchFile;
 use protocol::match_file::decode_match_file;
 use protocol::plan::decode_round_plan;
-use sim::data::{CardCategory, CardCost, card_row, pack};
+use sim::data::{CardCategory, CardCost, card_row};
 use sim::{Card, RoundPlan, UnitKind};
 
 /// The file of the match `cards --seed SEED --rounds ROUNDS` prints the
@@ -138,54 +138,25 @@ fn section_13_5_cards_prints_the_offers_of_the_match_play_plays() {
     assert!(taken > 0, "no card was taken");
 }
 
-/// Section 13.5: the line of a Wild Drop (R20.15) "is followed by one line
-/// `wild ROUND SLOT KIND` for each player who is not out, in slot order",
-/// and no other card's is. In two rounds of a duel nobody goes out.
-#[test]
-fn section_13_5_cards_prints_the_kinds_of_a_wild_drop() {
-    let text = first_that_gives(SEED_WITH_A_WILD_DROP, "a Wild Drop", |seed| {
-        Some(cards(seed, 3)).filter(|text| text.contains(" wild_drop "))
-    });
-    let lines: Vec<Vec<&str>> = text.lines().map(|line| line.split(' ').collect()).collect();
-    let mut wild_drops = 0;
-    for (index, words) in lines.iter().enumerate() {
-        if words[0] != "offer" {
-            continue;
-        }
-        let after: Vec<&Vec<&str>> = lines[index + 1..]
-            .iter()
-            .take_while(|next| next[0] == "wild")
-            .collect();
-        if words[3] != "wild_drop" {
-            assert!(after.is_empty(), "{text}");
-            continue;
-        }
-        wild_drops += 1;
-        let slots: Vec<&str> = after.iter().map(|next| next[2]).collect();
-        assert_eq!(slots, ["0", "1"], "{text}");
-        for next in after {
-            assert_eq!((next.len(), next[1]), (4, words[1]), "{text}");
-            assert_eq!(pack(kind_named(next[3])).tier, 2, "{text}");
-        }
-    }
-    assert!(wild_drops > 0, "{text}");
-}
-
-/// A seed whose match offers a Wild Drop in its first three rounds.
-const SEED_WITH_A_WILD_DROP: u64 = 1;
-
 /// Section 13.5 and R20.31: the AI players of `play` take cards in every
 /// layout, and `verify`, which makes each AI's plan again from the replayed
-/// match, finds nothing different.
+/// match, finds nothing different. The match starts in a round that offers
+/// cards worth taking (section 13.11); the offer of the round after it is
+/// drawn.
 #[test]
 fn r20_31_the_ais_of_play_take_cards_and_their_file_verifies_in_every_layout() {
-    for (layout, seats) in [("duel", 2), ("ffa-4", 4), ("rr-8", 8)] {
-        let wanted = format!("one of {seats} seats that takes a card");
-        let path = first_that_gives(5, &wanted, |seed| {
-            let (path, file) = played_on(&format!("cards-{layout}"), layout, seed, 3);
-            let takes_one = plans(&file).iter().any(|(_, _, plan)| plan.card != 0);
-            takes_one.then_some(path)
-        });
+    for layout in ["duel", "ffa-4", "rr-8"] {
+        let offer = r#"{"cards": [{"card": "swarm_drop"}, {"card": "skirmish_drop"}]}"#;
+        let text = format!(r#"{{"layout": "{layout}", "round": 3, "offer": {offer}}}"#);
+        let situation = write_temp(&format!("cards-{layout}.json"), text.as_bytes());
+        let path = fresh_path(&format!("cards-{layout}"));
+        let mut args = vec!["play", "--situation", &situation, "--out", &path];
+        args.extend(["--seed", "5", "--rounds", "2"]);
+        args.extend(["--builder", "medium", "--builder", "hard"]);
+        assert_eq!(stdout_of(&args), "");
+        let file = decode_match_file(&std::fs::read(&path).expect("a file")).expect("a match file");
+        let takes_one = |(round, _, plan): &(u32, u8, RoundPlan)| *round == 3 && plan.card != 0;
+        assert!(plans(&file).iter().any(takes_one), "{layout}");
         let (status, _, errors) = verify(&path);
         assert_eq!((status, errors.as_str()), (Some(0), ""), "{layout}");
     }

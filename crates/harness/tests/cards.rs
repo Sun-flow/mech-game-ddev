@@ -24,10 +24,9 @@ use sim::UnitKind;
 
 use support::gold_cards::duel_with_gold_cards;
 use support::leavers::{
-    nonce_bit_that_matters, strictest_take, take_card_and_spend_all, takes_for_whole_hundreds,
-    turn_nonce_bit,
+    nonce_bit_that_matters, strictest_take, take_card_and_spend_all, turn_nonce_bit,
 };
-use support::{FRAME_MS, Table, first_that_gives, fixed_delay};
+use support::{FRAME_MS, Table, fixed_delay};
 
 /// The last round whose plans the match below reveals.
 const LAST_ROUND: u32 = 7;
@@ -38,34 +37,29 @@ const LAST_ROUND: u32 = 7;
 /// 0 takes a card of the round's offer where the offer round 1 would give
 /// with one bit of slot 1's nonce turned holds one that costs more or asks
 /// for something else, and spends all its gold on techs and Snipers; slot 1
-/// takes none, which leaves it gold that is not whole hundreds (R20.7), so
-/// it takes none later either. In Builds 3 to 7 slot 0 takes the card
+/// takes none, ever. In Builds 3 to 7 slot 0 takes the card
 /// [`strictest_take`] names and again spends everything. In Build 8 slot 1
 /// surrenders. The file client 0 wrote at Game over, and the bit.
 ///
 /// The match is the same on every run: the table's random sources are
-/// seeded with `seed`. `None` when an offer of that match holds no card slot
-/// 0 can take and still spend whole hundreds.
-fn duel_with_cards(seed: u64) -> Option<(MatchFile, u64)> {
+/// seeded.
+fn duel_with_cards() -> (MatchFile, u64) {
     let settings = MatchSettings {
         walls: 0,
         draft_ban: false,
         ..MatchSettings::online_start()
     };
-    let mut table = Table::duel(seed, fixed_delay(0), settings);
+    let mut table = Table::duel(0x65_0E, fixed_delay(0), settings);
     table.buy(0, UnitKind::Sniper, 100, 40);
     table.buy(1, UnitKind::Skirmisher, 100, 40);
     let mut turned = 0;
     for round in 1..=LAST_ROUND {
         if round == 2 {
-            if takes_for_whole_hundreds(&table, 0).is_empty() {
-                return None;
-            }
             let (bit, take) = nonce_bit_that_matters(&table, 0, &[], 1, 9);
             turned = bit;
             take_card_and_spend_all(&mut table, 0, take);
         } else if round > 2 {
-            let take = strictest_take(&table, 0, None)?;
+            let take = strictest_take(&table, 0, None).expect("a card slot 0 can take");
             take_card_and_spend_all(&mut table, 0, take);
         }
         table.lock_in_all();
@@ -81,7 +75,7 @@ fn duel_with_cards(seed: u64) -> Option<(MatchFile, u64)> {
     });
     table.step(FRAME_MS);
     let file = table.clients[0].files.last().expect("a file").clone();
-    Some((file, turned))
+    (file, turned)
 }
 
 /// R20.4, section 13.3: the replay works every round's offer out again.
@@ -94,8 +88,7 @@ fn duel_with_cards(seed: u64) -> Option<(MatchFile, u64)> {
 /// forfeits there.
 #[test]
 fn r20_4_a_match_with_cards_taken_verifies_only_with_the_offers_of_the_match() {
-    let wanted = "a card to take in every offer";
-    let (file, turned) = first_that_gives(0x65_0E, wanted, duel_with_cards);
+    let (file, turned) = duel_with_cards();
     assert_eq!(file.rounds.len(), LAST_ROUND as usize);
     // Slot 0 named a card in every round with an offer, and slot 1 none.
     for round in &file.rounds {

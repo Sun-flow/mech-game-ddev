@@ -7,52 +7,56 @@
 mod common;
 
 use common::{
-    CANNOT_READ, duel_file, fight, file_plan, first_that_gives, fresh_path, harness, in_zone,
-    lines_of, played_on, round_1_plan, state_after_round_1_plans, stdout_of, usage_of,
-    write_match_file, write_temp,
+    CANNOT_READ, Source, duel_file, fight, file_plan, harness, in_zone, lines_of, play, played_on,
+    round_1_plan, state_after_round_1_plans, stdout_of, usage_of, write_match_file, write_temp,
 };
-use protocol::match_file::{AttemptStatus, FileRound, decode_match_file};
+use protocol::MatchFile;
+use protocol::match_file::{AttemptStatus, FileRound};
+use protocol::message::{AiLevel, MatchSettings};
 use protocol::plan::decode_round_plan;
+use protocol::situation::FileSituation;
 use sim::data::pack;
+use sim::rules::situation::Situation;
 use sim::rules::{
     apply_plan, apply_round_result, begin_round, level_threshold, new_match, record_experience,
 };
 use sim::state::{BattleEvent, BattleStatus, TickFrame, step};
 use sim::{Fx, LayoutId, RoundPlan, Slot, UnitId, UnitKind, WallLayoutId};
 
-/// A match of two AI seats with Starting gold at 200, so that packs level
-/// within a few rounds: the path of its file.
-fn played(name: &str, seed: u64, rounds: u32) -> String {
-    let out = fresh_path(name);
-    let output = harness(&[
-        "play",
-        "--seed",
-        &seed.to_string(),
-        "--rounds",
-        &rounds.to_string(),
-        "--builder",
-        "easy",
-        "--builder",
-        "random",
-        "--starting-gold",
-        "200",
-        "--out",
-        &out,
-    ]);
-    assert_eq!(output.status.code(), Some(0));
-    out
-}
-
-/// Whether a plan of the match at `path` buys a pack a level.
-fn buys_a_level(path: &str) -> bool {
-    let file = decode_match_file(&std::fs::read(path).expect("written")).expect("a match file");
-    file.rounds
-        .iter()
-        .flat_map(|round| &round.plans)
-        .any(|plan| {
-            let plan = decode_round_plan(&plan.plan).expect("a plan");
-            !plan.levels.is_empty()
-        })
+/// The file of a match of three rounds between two AI seats that starts
+/// from a situation (section 13.11) in which each player has eight Sniper
+/// packs with the experience of their next level and the gold to buy them
+/// all. These AIs buy each with a chance of a half in every round (R17.10),
+/// so over the match every player buys some. It is played without cards,
+/// because some of them give levels no plan names.
+fn match_with_levels() -> MatchFile {
+    let settings = MatchSettings {
+        walls: 0,
+        draft_ban: false,
+        cards: false,
+        ..MatchSettings::online_start()
+    };
+    let mut situation = Situation::new(LayoutId::Duel, &settings.rules(), 3);
+    for (player, level) in situation.players.iter_mut().zip([1, 2]) {
+        player.gold = 10_000;
+        for column in 0..8 {
+            let centre = in_zone(player.slot.0, 100 + 100 * column, 100);
+            player.place(UnitKind::Sniper, level, centre);
+        }
+        for placed in &mut player.packs {
+            let needed = level_threshold(UnitKind::Sniper, level);
+            placed.xp = u32::try_from(needed).expect("a low level");
+        }
+    }
+    let levels = [AiLevel::Easy, AiLevel::Random];
+    play(
+        LayoutId::Duel,
+        levels,
+        settings,
+        Source::seeded(2),
+        3,
+        Some(situation),
+    )
 }
 
 /// The kind named `name` in lower case, as the event log writes it.
@@ -135,33 +139,34 @@ fn section_13_5_xp_prints_nothing_for_a_round_that_did_not_count() {
 /// every run.
 #[test]
 fn section_13_5_xp_follows_the_levels_of_a_played_match() {
-    let path = first_that_gives(2, "a pack that levels", |seed| {
-        let path = played("xp-played", seed, 4);
-        buys_a_level(&path).then_some(path)
-    });
+    let file = match_with_levels();
+    let path = write_match_file("xp-played", &file);
     let text = stdout_of(&["xp", &path]);
     assert_eq!(stdout_of(&["xp", &path]), text, "the same on every run");
-    let file = decode_match_file(&std::fs::read(&path).expect("written")).expect("a match file");
     let lines = lines_of(&text, "xp");
     assert_eq!(lines.len(), text.lines().count(), "only xp lines");
     // Per slot: the packs placed so far, each with the level it came at,
     // and the levels bought so far.
-    let mut placed: [Vec<(u32, usize)>; 2] = [Vec::new(), Vec::new()];
+    let starts_from = file.situation.as_ref().and_then(FileSituation::read);
+    let starts_from = starts_from.expect("the match starts from a situation");
+    let mut placed: Vec<Vec<(u32, usize)>> = starts_from
+        .players
+        .iter()
+        .map(|player| {
+            let packs = player.packs.iter();
+            packs
+                .map(|pack| (pack.first_unit_id.0, pack.level as usize))
+                .collect()
+        })
+        .collect();
     let mut levels: [Vec<u32>; 2] = [Vec::new(), Vec::new()];
     let mut next = lines.iter();
-    let mut levelled = false;
+    let mut bought_levels = [false; 2];
     for round in &file.rounds {
         for plan in &round.plans {
             let slot = usize::from(plan.slot);
             let plan = decode_round_plan(&plan.plan).expect("a plan");
-            // A card's drops are placed packs too (R20.14), at the level the
-            // card gives; a round's drops stand after the packs it bought.
-            let bought = plan.packs.iter().map(|pack| (pack.first_unit_id.0, 1));
-            let dropped = plan.drops.iter().map(|drop| {
-                let level = usize::from(drop.level);
-                (drop.pack.first_unit_id.0, level)
-            });
-            placed[slot].extend(bought.chain(dropped));
+            placed[slot].extend(plan.packs.iter().map(|pack| (pack.first_unit_id.0, 1)));
             levels[slot].extend(plan.levels.iter().map(|id| id.0));
         }
         if !round
@@ -190,12 +195,12 @@ fn section_13_5_xp_follows_the_levels_of_a_played_match() {
                     Slot(u8::try_from(slot).expect("0 or 1")).0,
                     plan_slot(first)
                 );
-                levelled |= level > 1;
+                bought_levels[slot] |= level > came_at;
             }
         }
     }
     assert!(next.next().is_none(), "no line more");
-    assert!(levelled, "a pack levels in this match");
+    assert_eq!(bought_levels, [true; 2], "a pack of each player levels");
 }
 
 /// A duel's match state after `rounds`, each a pair of plans, and the
