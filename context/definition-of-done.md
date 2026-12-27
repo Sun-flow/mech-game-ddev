@@ -86,7 +86,7 @@ The decision note maps every row to its item.
 | HR6 | Feedback and information gained from playtesters or users is anonymized before it is written anywhere in the repository. | B4.3 | Read any feedback note |
 | HR7 | M1: the game writes no personal information into logs or network messages beyond the display name a player typed, and that name is not written to log files. | derived from B4.3 | Read a log from a two-client match |
 | HR8 | No Mechabellum file, asset or extracted data is committed; reference notes are in our own words and cite the file they came from. | B2.3 | Review `context/` reference notes; search for binary or data files |
-| HR9 | M1: the state digest is specified field by field, gives the same value on every supported platform and Rust version, and covers everything that affects the outcome. | legacy L32, L60 | Spec digest table; golden digests match on Windows and Linux |
+| HR9 | M1: the state digest is specified field by field, gives the same value on every supported platform and Rust version, and covers everything that affects the outcome, but for the distance fields, which follow from positions the digest held when they were rebuilt. | legacy L32, L60; treemom, decision card, 2026-12-27 | Spec digest table; golden digests match on Windows and Linux |
 | HR10 | M1: every random number that affects the outcome comes from a seeded generator held in the simulation state and covered by the digest. | legacy L38, L60 | Search for other random sources; determinism harness |
 
 ## UN. Units and combat
