@@ -366,16 +366,16 @@ fn section_12_18_a_kind_worth_is_a_share_of_the_packs_of_the_cards_kind() {
     assert_eq!(taken_plain(5, &two, &[Card::ConcussiveBlows]), 0);
     assert_eq!(taken_plain(6, &two, &[Card::ConcussiveBlows]), 1);
     // Rapid (Kind 14) costs 100. Sentinels of 800 in round 5: 14 in 100 of
-    // 1,050 is 147. In round 7: 14 in 100 of 1,150 is 161.
+    // 1,050 is 147. In round 6: 14 in 100 of 1,100 is 154.
     let two = [(UnitKind::Sentinel, 2), (UnitKind::Sentinel, 2)];
     assert_eq!(taken(5, &two, &[(Card::Rapid, sentinel)]), 0);
-    assert_eq!(taken(7, &two, &[(Card::Rapid, sentinel)]), 1);
+    assert_eq!(taken(6, &two, &[(Card::Rapid, sentinel)]), 1);
     // A variant's kind is the one it names. Corrosive Darts (Kind 8) costs
-    // 200. Skirmishers of 2,900 in round 4: 8 in 100 of 3,100 is 248, a
-    // gain of 48. In round 5: 252.
-    let skirmishers = [(UnitKind::Skirmisher, 15), (UnitKind::Skirmisher, 14)];
-    assert_eq!(taken_plain(4, &skirmishers, &[Card::CorrosiveDarts]), 0);
-    assert_eq!(taken_plain(5, &skirmishers, &[Card::CorrosiveDarts]), 1);
+    // 200. Skirmishers of 2,800 in round 5: 8 in 100 of 3,050 is 244, a
+    // gain of 44. In round 7: 8 in 100 of 3,150 is 252.
+    let skirmishers = [(UnitKind::Skirmisher, 14), (UnitKind::Skirmisher, 14)];
+    assert_eq!(taken_plain(5, &skirmishers, &[Card::CorrosiveDarts]), 0);
+    assert_eq!(taken_plain(7, &skirmishers, &[Card::CorrosiveDarts]), 1);
 }
 
 #[test]

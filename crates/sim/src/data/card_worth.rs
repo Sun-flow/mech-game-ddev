@@ -88,6 +88,7 @@ pub fn card_worth(card: Card) -> CardWorth {
         Card::CryoRounds => Kind(6),
         Card::Swift | Card::IncendiaryShells => Kind(5),
         Card::ShockHammer => Kind(4),
+        Card::ToxicSwarm => Kind(3),
         Card::HuntersMark | Card::StaticBarrier => Kind(2),
         Card::FrostBolts | Card::ConcussiveBlows => Kind(1),
         Card::Veteran => Price,
@@ -95,7 +96,6 @@ pub fn card_worth(card: Card) -> CardWorth {
         Card::MassProduced
         | Card::Interest
         | Card::ForcedMarch
-        | Card::ToxicSwarm
         | Card::CrossTraining
         | Card::Redeploy
         | Card::Recycler
@@ -121,13 +121,13 @@ mod tests {
                 .filter(|&card| of(&card_worth(card)))
                 .count()
         };
-        // 18 with gold and the 10 of "every other card".
-        assert_eq!(count(|worth| matches!(worth, CardWorth::Gold(_))), 28);
-        assert_eq!(count(|worth| *worth == CardWorth::Gold(0)), 10);
+        // 18 with gold and the 9 of "every other card".
+        assert_eq!(count(|worth| matches!(worth, CardWorth::Gold(_))), 27);
+        assert_eq!(count(|worth| *worth == CardWorth::Gold(0)), 9);
         assert_eq!(count(|worth| matches!(worth, CardWorth::Rounds(_))), 11);
         assert_eq!(count(|worth| matches!(worth, CardWorth::Army(_))), 9);
         assert_eq!(count(|worth| *worth == CardWorth::ArmyByKinds(2)), 1);
-        assert_eq!(count(|worth| matches!(worth, CardWorth::Kind(_))), 22);
+        assert_eq!(count(|worth| matches!(worth, CardWorth::Kind(_))), 23);
         assert_eq!(count(|worth| *worth == CardWorth::Price), 1);
     }
 }
