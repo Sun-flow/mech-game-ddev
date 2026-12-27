@@ -14,7 +14,7 @@
   - `crates/ui`: `attack_rate` writes up to three decimals; Rapid Fire's and Frenzy's texts.
   - Tests in every crate: each pinned number worked out again from the spec, none removed or loosened; where a scenario no longer showed what its test's name says, its places or run length changed.
   - The card balance pass (`claude/project-thread-34vl4v`, A254 and A255) is merged into this branch at treemom's coordinator's word, so that it merges first: worked example 25, section 12.19 and five test files settled by hand, with its card numbers at this branch's pace.
-- Player-facing: [patch notes](../../patch-notes/2026-12-25-0930-longer-battles-and-larger-boards.md): six rows, Changed: Balance three, Match two, Screens one.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): six rows, Changed: Balance three, Match two, Screens one.
 - Compatibility: sim
 - Verified, on Linux:
   - With the card balance pass merged in: `cargo fmt --check`, clippy and `cargo test`: 4,227 passed, 0 failed, 2 ignored.

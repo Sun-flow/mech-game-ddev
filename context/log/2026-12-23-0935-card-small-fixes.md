@@ -7,7 +7,7 @@
   - `SPECS.md`, in commits before the code: R20.3 leaves Consolation Fund out of a free-for-all's pool; R20.16 has each tech of a plan use up one unused Field Research; R20.14 limits Heavy Drop's tech to one that would cost 400 or less; eight texts of 12.17 (rows 9, 18, 43, 52, 55, 61, 63, 64); section 21's sentence on what is built.
   - `sim`: `rules/cards/offer.rs` (the pool), `prices.rs` and `plan.rs` (one card a tech), `drops.rs` and `veterancy.rs` (`is_free_tech` for Heavy Drop and Prototype; the constant is now `FREE_TECH_MOST`), with tests.
   - `ui`: the eight texts in `base/card_texts.rs`.
-- Player-facing: [patch notes](../../patch-notes/2026-12-23-0935-card-small-fixes.md): Field Research, Heavy Drop, Consolation Fund, clearer texts.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): Field Research, Heavy Drop, Consolation Fund, clearer texts.
 - Compatibility: none for a released build, as no release has the cards.
   Between unreleased builds, the offers of a free-for-all and the price of a plan's techs with Field Research differ, and Heavy Drop refuses a tech it took before.
 - Verified: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` on the branch with `main` merged in: 4,038 passed, 0 failed, 2 ignored.

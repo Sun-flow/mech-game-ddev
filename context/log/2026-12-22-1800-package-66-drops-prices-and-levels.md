@@ -10,7 +10,7 @@
   - `protocol`: an entry of a plan's `drops` carries its level. Version 7 is in no released build, so it stays 7.
   - `session`: taking a card, buying and refunding place and remove the drops in the draft; the live match and the stepper give the gold after a battle; the re-run of a mismatch report runs the earlier rounds of a free-for-all and a round robin too.
   - `harness`: its own replay gives the same gold.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-1800-package-66-drops-prices-and-levels.md): what the drop, economy and veterancy cards do.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): what the drop, economy and veterancy cards do.
 - Compatibility: `sim`, `protocol`, `match-file`
 - Merged in, so that they reach `main` in order without conflicts: the branch of package 71 (pull request 194), which holds those of 61, 74, 67, 68 and 69 (184, 190, 193, 196, 195).
   What meeting them took: a drop is sold with the edit `Sell` for its kind's cost times its level and counts against the round's sells, whichever drop is clicked; `salvage` stands after the cards and the beacon in the battle state's header; the gold spent (R18.12) adds up the prices really paid; every edit of the draft settles its drops and is checked in one place (`outcome` in `draft/plan/edits.rs`); a refund with no room for Bulk Order's copy says so.

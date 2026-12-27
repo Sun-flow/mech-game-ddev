@@ -9,7 +9,7 @@
   - `ui`, the Build screen: in the info box a right click on a tile or on Level up sells; `build.sell` does while the focus ring shows there; the dot, the card's line and Level up's line, which stands above the button; two texts in `build/texts.rs`.
   - Tests in files of their own: `session/src/draft/plan/sell_tests.rs` and `ui/src/screens/build/tests/sell_tests.rs`, which cover AC109.
   - `context/definition-of-done.md`: where UN30 is specified and tested.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-0235-package-56-sell-techs-and-levels.md): right click sells a tech or takes back a level bought this round; the Sell key on a focused tile.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): right click sells a tech or takes back a level bought this round; the Sell key on a focused tile.
 - Compatibility: none
 - Verified: `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace` 3,280 passed, 0 failed, 2 ignored, before the last fix, then the tests of `ui` again, 546 passed. `python3 context/check.py` passed. Seen on a virtual display against the AI: the dot, the card's line with its gold, a right click selling a tech and the gold returning, Level up's line, a right click taking a level back; the camera did not pan. Level up's line was seen under the button, covering stats; it was moved above, and a test holds its place, but that place was not seen on a screen again. Not run: Windows; the golden digests, as nothing in `sim` changed.
 - Open:

@@ -9,7 +9,7 @@
   - `session`: `PlayerRoundStatistics` gains `level_gold`; `PackDamage` gains `damage_soaked` and `kills`; `ResultView` gains `spent`, from the new public `round_spending`; `Place` carries a lint exception for its size.
   - `ui`: Game over's "Spending" (`game_over/spending.rs`) in place of "Tech share"; the Round result's "Spent" lines; the switch "Dealt, Soaked, Kills" on both (`round_result/measure.rs`); the router tells both screens when they open anew, so a menu over the screen keeps the choice.
   - `game`: the replay fills `spent` with the same function.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-0330-package-59-statistics.md): Spending, spent this round, dealt or soaked or kills.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): Spending, spent this round, dealt or soaked or kills.
 - Compatibility: none. The match file is unchanged; `sim` is untouched.
 - Verified: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean; `cargo test --workspace -j 2` 3,280 passed, 0 failed, 2 ignored, Linux. Each test added after the second reading was seen to fail with its guard broken. `python3 context/check.py` passed. A replay of a duel of five rounds was seen on a virtual display: the Spent lines, the switch, the Spending chart with units and techs. Not seen on screen: a levels part, Soaked and Kills, a free-for-all, a round robin, eight players' rows, 150%. Not run: Windows; `python3 context/golden_digests.py`, as `sim` is unchanged.
 - Open:

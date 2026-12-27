@@ -191,6 +191,12 @@ class RepeatsAndLinksTest(unittest.TestCase):
         self.assertEqual(
             moved, "- [notes](../../PATCH_NOTES.md), [kept](../../patch-notes/README.md), [site](https://example.com)\n")
 
+    def test_a_note_links_to_the_answered_table_once_its_rows_are_gathered(self):
+        text = "- [answers](../questions-answered/a.md), [kept](../questions-answered/b.md)\n"
+        moved = release.gathered_links(text, "context/decisions/d.md", {"a.md"},
+                                       "context/questions-answered", "context/questions-answered.md")
+        self.assertEqual(moved, "- [answers](../questions-answered.md), [kept](../questions-answered/b.md)\n")
+
 
 class StatusRowTest(unittest.TestCase):
     def test_the_new_row_adds_at_most_four_words(self):

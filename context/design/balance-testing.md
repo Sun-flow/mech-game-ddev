@@ -127,7 +127,7 @@ What the table does not hold:
 - **Not measurable with the harness:** Redeploy, Recycler, Mobile Command, the two beacons, Drilled Crews, Mastery and Cross-Training.
 - **The Summoner:** no card needs a rule or a number of its own for it.
 
-The cards that miss, with the numbers tried for them, are in [the answered rows](../questions-answered/2026-12-25-1115-card-balance-pass.md).
+The cards that miss, with the numbers tried for them, are in [the answered rows](../questions-answered.md).
 
 **After the balance pass (A254, A255).** treemom's numbers, measured on 2026-12-25 in round 5 with the same method, 100 armies for the army-wide cards and 24 for each kind, the Summoner among the kinds.
 The column Before is the table above.

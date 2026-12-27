@@ -11,7 +11,7 @@
   - `ui`, `screens/settings`: the row "Pack names" with its line on the Interface page.
   - Tests: `screens/build/tests/label.rs`, a file of its own; `painted_shapes` of the test harness is now shared; the settings' file and screen tests; `render`'s test settings gain the field.
   - `context/open-questions/P57.md`: three readings.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-0225-package-57-pack-labels.md): tech tiles above a pack, no round in the label, the Pack names setting.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): tech tiles above a pack, no round in the label, the Pack names setting.
 - Compatibility: none. The settings file gains a key and keeps its version.
 - Verified: `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` clean; `cargo test --workspace --locked` 3,834 passed, 0 failed, 2 ignored. `python3 context/golden_digests.py`: the 1,122 lines match the base's. `python3 context/check.py` passed. The label was seen on a virtual display against the AI: one and two tiles over a pack's name, an opponent's label raised over its neighbour's. Not run: Windows; a pack with level bars, diamonds and tiles together was not seen on screen, only in tests.
 - Open:

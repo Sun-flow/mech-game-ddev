@@ -13,7 +13,7 @@
     No step explains them, and their offer stood over the enemy's side that step 10 points at.
     The choice is ours, made in the review and not by treemom; a step about cards is left for a later build.
   - `context/release.py`: a patch-notes row that two pieces of work wrote word for word is listed once, and a log entry's link to a gathered `patch-notes/` file points to `PATCH_NOTES.md`; a rehearsal of `prepare 0.7.0` failed checks 2 and 14 on these.
-- Player-facing: [patch notes](../../patch-notes/2026-12-25-0744-fixes-from-the-0-7-0-review.md): two rows, both Fixed, Screens.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): two rows, both Fixed, Screens.
 - Compatibility: none
 - Verified, on Linux:
   - On `main` at `9ba75a4`: `cargo fmt --check`, clippy and `cargo test`: 4,206 passed, 0 failed, 2 ignored; `python3 context/check.py` passes.

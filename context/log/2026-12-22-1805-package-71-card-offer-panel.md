@@ -11,7 +11,7 @@
   - The branches of packages 74, 67, 68 and 69 (pull requests 190, 193, 196, 195) and 61 (184) are merged in, so that they reach `main` in that order without conflicts.
     A draft edit is now checked for the held-back gold of the skip and for the sells left, and a step of Undo keeps both.
     The tutorial's panel, which the offer covered, stands below it (P71.10).
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-1805-package-71-card-offer-panel.md): the panel, and its key.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): the panel, and its key.
 - Compatibility: `settings` (the file gains the key `build.cards`; its version stays).
 - Verified: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`: 3,845 passed, 0 failed, 2 ignored, with the other branches merged in.
   `python3 context/check.py` passed.
