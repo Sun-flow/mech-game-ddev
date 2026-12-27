@@ -4809,7 +4809,7 @@ The debug screens are in English only, are not in the text table, and are outsid
   Tests that check different things about the same long match share one playing of it, or make their runs of it side by side.
   A test that needs a certain situation (an offer that holds a certain card, a player with a pack about to level) starts from that situation (section 13.11, A267) and does not play or search its way to it, so that a change to a number or to the AI does not break it.
   Two kinds of test keep the normal rules: a test of a limit itself (gold, packs per round, deploy zones), and a few whole matches of each mode, which show that normal play gets from round to round.
-  A test of how an offer or the pairs are drawn may try values of the seed, but on the draw alone, without playing a match for each.
+  A test of how an offer or the pairs are drawn may try values of the seed, on the draw alone or after one short round of a few units, never by playing a match for each.
 - The development profile, which the tests and the debug harness use, compiles every dependency and `sim` at optimization level 2, keeping debug assertions and overflow checks on, so the battles in the tests run several times as fast; the other workspace crates stay unoptimized so an edit rebuilds quickly.
   `sim` uses only integer arithmetic (section 6.1), so its results do not depend on the optimization level, and the golden digests run by the debug build are the check.
   Its debug information is line tables only, so a backtrace still names files and lines while a target folder stays smaller.
