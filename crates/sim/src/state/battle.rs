@@ -737,7 +737,7 @@ impl BattleState {
     /// Only this crate's tests have it, to compare whole rows: a rule, a
     /// screen or a tool asks for the stat it needs with the getters below
     /// (`max_hp_of`, `attack_range_of` and the others), so that no place is
-    /// handed every stat to use one (`context/notes.md`, Conventions).
+    /// handed every stat to use one (CQ16).
     #[cfg(test)]
     pub(crate) fn stats_of(&self, unit: &Unit) -> EffectiveStats {
         EffectiveStats {
@@ -759,7 +759,7 @@ impl BattleState {
     /// The stats of `unit` before Soul Link: those of its owner for its
     /// kind, at the unit's level (R17.7). The readers of one stat below
     /// start here, so that no rule copies every stat of a unit to read one
-    /// (section 6.5, "Reading a unit's stats").
+    /// (CQ16).
     fn stats_before_link(&self, unit: &Unit) -> &EffectiveStats {
         // Every unit's owner is a player of its battle: R8.14 creates units
         // only from the players' packs, and a spawned unit has the owner of
