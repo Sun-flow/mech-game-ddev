@@ -11,6 +11,138 @@ How these notes are kept:
 - **Known issues** lists what a player may run into in that version, with a way around it where there is one. An issue that is fixed later gets a **Fixed** row in that later version.
 - Changes nobody can see while playing (code, tests, tools for developers) are left out.
 
+## 0.7.0 (2026-12-27)
+
+Playtest 3, AI levels, reinforcement cards, new techs, the Summoner, and longer battles on bigger boards. Every player in a match needs 0.7.0.
+
+| Type | Area | Change |
+| --- | --- | --- |
+| New | Match | Each AI seat has a difficulty: Easy, Medium or Hard. The host picks it on the seat in the lobby, and a free-for-all or round robin can mix them. A new AI seat starts at the difficulty you last chose. |
+| New | Screens | On the Build screen a row of small tiles above a pack's name shows the techs its owner has for that kind of unit, one tile per tech, for your packs and your opponents'. A tech at level 2 or 3 has two or three short bars under its tile. |
+| New | Settings | "Pack names" on the Interface page, on to start with. Turn it off and the Build screen writes a pack's name only while you point at the pack, select it or move it; levels and techs still show. |
+| New | Screens | Resting the pointer on a stat in a pack's info box shows a card that says what the stat means, with an example for armour. |
+| New | Screens | In the Units guide each stat line shows the same card, and a new list "What the stats mean" at the end of every kind explains all twelve stats. |
+| New | Techs | Right click a tech you bought this round to sell it again: the gold comes back, and your other techs for that kind are priced again. The tile shows a small dot while it can be sold, and its card says how much gold you get. |
+| New | Units | Right click Level up on a pack you levelled this round to take the level back for what it cost. |
+| New | Controls | With the keyboard on a tech tile or on Level up, the Sell key (Z) sells that purchase instead of the selected packs. |
+| New | Screens | A timer's last 15 seconds show a large "Time is running out" countdown in the middle of the screen for 3 seconds, which then shrinks into the upper right corner. The setting "Timer alert" (Interface) turns it off. It also shows on the Draft/ban screen. |
+| New | Screens | Game over shows "Spending": for each player a bar per round of everything spent so far, split into units, techs and levels. It replaces "Tech share". |
+| New | Screens | The Round result shows under each player what they spent in the round on units, techs and levels. |
+| New | Screens | The damage charts on the Round result and on Game over can show damage dealt, damage soaked or kills: choose "Dealt", "Soaked" or "Kills" above the chart. |
+| New | Techs | Chaff Bay, a tech for the Sentinel: when a Sentinel dies, 5 Chaff appear where it stood and fight for its owner. A Sentinel with more maximum HP leaves more: 10 at level 2, 15 at level 3. |
+| New | Screens | The Feedback screen has three forms: "Your experience", which it opens on, "Balance and units" and "Report a problem". Each keeps its own answers while the screen is open. |
+| New | Screens | "Your experience" asks for six ratings, what you enjoyed, what frustrated or confused you, anything specific, and what you would like added or changed. |
+| New | Screens | "Balance and units" lets you tick the units that felt too strong and too weak, and say why and what you would change. |
+| New | Screens | Send uploads your feedback to the game's developers and keeps a copy on your disk. Nothing is sent until you press Send. "Save only" saves the file as before, and you can still send it yourself. |
+| New | Screens | A tutorial: a real match against the Easy AI in which a panel walks you through fourteen steps: the camera, buying a round's packs, selecting, grabbing, placing and turning them, then techs and levels. Three of the steps are checklists that tick off each control as you try it, in any order. It has a button of its own on the main menu, which also offers it at the first start until you play it or press "Not now". You can skip any step, or leave at any time. |
+| New | Controls | On the Build screen a right click on the field deselects, on a pack too. A drag with the right button still moves the camera. |
+| New | Controls | While you are grabbing packs, a right click puts them back where they were, as Escape does. |
+| New | Controls | A middle click turns the packs you are grabbing or dragging, as R does. |
+| New | Techs | Final Stand, a tech for the Berserker: the first time it falls to 30% of its HP, nothing can target or damage it for 2 seconds and shots pass through it. It keeps fighting. |
+| New | Techs | Undying, a tech for the Berserker: the first time it would die it freezes for 2 seconds instead, out of reach, while its HP rises to 30%. It then fights on, at double move speed for 6 seconds. |
+| New | Techs | Retribution, a tech for the Berserker: when an enemy within its reach strikes it, it has a 30% chance to strike back at once. |
+| New | Techs | Toxic Skin, a tech for the Bruiser: each enemy that strikes it, from any distance, has a 50% chance to gain a stack of poison. |
+| New | Techs | Bulk Up, a tech for the Bruiser: the first time it falls to half its HP, for 10 seconds it takes 30% less damage, heals 20 HP a second and deals 30 more damage. |
+| New | Match | Reinforcement cards: from round 2 on, every build phase offers four cards, the same four to every player. Take one and pay its cost, or skip them all for 50 gold. |
+| New | Techs | Elusive, a tech for the Scout: each attack adds 2% to its chance to dodge a shot or a melee blow aimed at it. The seventh attack shrouds it: it dodges the next one for certain, and the count starts again. |
+| New | Techs | Regeneration, a tech for the Bruiser, the Sentinel, the Dragoon and the Seeder: it heals 4% of its maximum HP a second, the Sentinel 2%, all the time. |
+| New | Units | Fifteen variant cards, one for each unit, change how your units of that kind fight for the rest of the match: they shred armour, mark a target to take more damage, chill until it freezes, set it burning, slow it, or leave toxic or burning ground behind. |
+| New | Units | Toxic ground gives whatever stands on it a stack of poison each second, your own units included. |
+| New | Match | Cards that drop packs: they arrive in your deploy zone at once, some already at level 2 or 3, and you place them like packs you bought. |
+| New | Match | Cards for your economy: cheaper packs, techs and levels, extra gold each round or after a battle, and Bulk Order, which gives a free copy of every third tier 1 pack you buy. |
+| New | Match | Cards that give packs experience or levels, and cards that give or raise a tech. |
+| New | Match | Eight cards change the units of one kind for the rest of the match, those you already own included: Reinforced, Swift, Sharpened, Extended, Rapid, Improved, Plated and Mass-Produced. |
+| New | Match | Eleven cards change your whole army: Forced March, Hardened Army, Munitions, Combined Arms and Spearhead raise its stats; Opening Volley, Deployment Shields, Adrenaline, Last Stand, Field Repairs and Attrition Doctrine act during a battle. |
+| New | Match | Reinforcement cards that change how you deploy: more packs per round, moving packs from earlier rounds, two more sells per round, and beacons that lead the units around them along a path you draw. |
+| New | Units | Once a round you can sell any one of your packs, also one from an earlier round, for the gold you paid for it and its levels. |
+| New | Screens | The Build screen shows the round's four reinforcement cards over the top of the field, with Skip beside them. Click a card to take it and again to put it back; once you have chosen and buy something, the panel folds to a small tab. |
+| New | Controls | C folds and opens the reinforcement cards. The key can be changed in Settings. |
+| New | Screens | Packs that a card drops show on the Build screen as soon as you take the card, with an arrow before their name, and you move, turn and sell them like packs you bought. |
+| New | Controls | A Sell button at the lower left of the field shows what each of your packs is worth; click one to sell it. X sells the selected pack. A pack's info box has Sell too, and Refund for one bought this round. |
+| New | Controls | Drag a pack you bought this round back onto the shop to refund it. |
+| New | Screens | With a beacon card you draw the path on the field: click the start, the bend and the end. A band shows the way your units will go, and stays faintly visible in the battle. |
+| New | Screens | Every player's cards show beside their name. Point at one to read it. |
+| New | Screens | The Round result and Game over screens show what was spent on reinforcements and the gold they gave. |
+| New | Screens | The Units guide has a page with every reinforcement card, its cost and the first round it is offered in. |
+| New | Match | The host can turn the reinforcement cards off, under More settings. |
+| New | Techs | The new techs show on the field: a dashed outline while nothing can hit a unit, a health bar that fills while it comes back, two arrows behind a hastened Berserker, a dotted ring round a shrouded Scout and a second outline on a bulked up Bruiser. |
+| New | Techs | The unit card names the new states: Intangible, Reviving, Elusive with its count, Shrouded, Bulked up, Haste and Regenerating. |
+| New | Match | The AI takes reinforcement cards too. Easy picks one at random and skips three times in ten; Medium and Hard take the card that is worth the most for its cost, skip when nothing beats the 50 gold, and buy more of the units their cards strengthen. It keeps at least 200 gold for its army, and it never takes the cards that move or sell packs or draw a beacon. |
+| New | Techs | Necromancy, a tech for the Summoner: each unit that dies within its range, friend or foe, gives it soul essence. At 15, the next unit to die there rises again on its side. A risen unit rises only once. |
+| New | Techs | Acidic Retort, a tech for the Summoner: a Thrall or a risen unit that dies explodes for 100 damage within 60 and leaves acid for 6 seconds. Any unit on the acid has half its armour and takes 20% more damage. |
+| New | Techs | Healing Spawns, a tech for the Summoner: a Thrall or a risen unit that dies heals allies within 60 by its maximum HP. |
+| New | Units | The Summoner, a tier 3 unit for 300 gold. It never attacks: it summons 4 Thralls, melee fighters with 400 HP and 120 damage each, at the start of a battle and every 7 seconds after. Its Thralls share its level, stat techs and stat cards. |
+| New | Techs | Ranged Spawns, a tech for the Summoner: its Thralls shoot from 140 away. |
+| New | Techs | Soul Link, a tech for the Summoner: each summoned unit has 5% more HP, armour and damage for every other one of yours alive. |
+| New | Match | You can rename a match file as you like: it stays in the Replays list as long as its name ends in `.mgm`, and a file you gave your own name is never deleted by the game. |
+| New | Match | You can sort saved matches into folders of your own inside `matches/kept`: the Replays list shows them under the folder's name. |
+| New | Match | The AI buys, places and levels the Summoner, and knows which units beat it. |
+| Changed | Match | The AI at Medium and Hard places its packs wide, in rows by role and as one group facing your army, sends fast units down a flank against unguarded long-range packs, and buys units that counter the army you fielded last round. |
+| Changed | Match | The AI at Easy turns its packs wide instead of leaving them as deep columns. |
+| Changed | Online | Every player in a match needs this version. |
+| Changed | Screens | A pack's label on the Build screen no longer shows the round the pack was bought ("R1", "R2"). |
+| Changed | Screens | After Lock in the Build screen keeps everything it showed: you can still point at shop items and packs, select packs and read their info box, techs and range circles. The controls that buy, move or sell are faded, and trying one says "Locked in". |
+| Changed | Screens | The timer's warning in the top bar starts at 0:15. |
+| Changed | Screens | The info box no longer says in which round a pack was bought. |
+| Changed | Units | An Echo pack is one Echo instead of two, and the pack is named "Echo". It still costs 200 gold. |
+| Changed | Balance | Echo HP 700 to 1,800. |
+| Changed | Balance | Echo damage 160 to 280. |
+| Changed | Balance | Echo attacks per second 0.6 to 1.0. |
+| Changed | Balance | Echo splash radius 15 to 25. |
+| Changed | Screens | "Report a problem" holds only the four kinds of problem and no ratings. After a crash, the offer to send feedback opens on it. |
+| Changed | Balance | Dragoon range 150 to 120. |
+| Changed | Balance | Echo range 280 to 200. |
+| Changed | Balance | Artillery range 450 to 400. Its minimum range stays 150. |
+| Changed | Controls | Several packs turned together now turn as one block around the middle of the group, and keep their places next to one another. Before, each turned on its own spot, so packs side by side could not turn. A turn with no room now says so. |
+| Changed | Match | The AI at Medium and Hard stands each ranged unit as far back as its range lets it: Dragoons just behind the front, then Strikers and Skirmishers, the Echo, the Seeder, Interceptors, Rangers, Artillery and Snipers at the back. Before, most ranged units shared one row. |
+| Changed | Match | The AI no longer treats the Echo as a long-range unit to flank; it flanks unguarded units with a range of 250 or more. |
+| Changed | Match | The AI at Medium and Hard leaves more space between its layers: each ranged unit stands a quarter further behind the front than before. |
+| Changed | Match | The AI at Medium and Hard no longer stands a layer on one line: each pack stands up to 30 deeper than its layer's line, by chance. |
+| Changed | Match | The AI at Medium and Hard stands a unit that can buy the Range tech as far back as its range with the tech, before it has bought it. |
+| Changed | Units | Giving back a pack, tech or level you bought this round is now called Refund, and has no limit. |
+| Changed | Screens | Clicking Mode or Terrain walls opens a list of all their values. |
+| Changed | Screens | The Draft/ban screen has larger cards, in rows centred on the screen. |
+| Changed | Techs | A tech's text says what it does for the unit you are looking at, and no longer lists other units: Splash did. |
+| Changed | Techs | Death Throes: a Berserker killed by another Berserker's explosion now explodes too. It hurts enemies only, so a chain needs both sides to have the tech. |
+| Changed | Match | A recorded match's file is named by who played, the mode, the date and the game's version, for example `rikuriku-Zob_duel_2026-12-21_v0.7.0.mgm`; a second match of the same players that day gets its start time too. |
+| Changed | Screens | On Linux, "Send on GitHub" tries more ways to open your browser before it says it could not. |
+| Changed | Match | Field Research: each tech you buy uses one card, so a second card waits for your next tech. |
+| Changed | Match | Heavy Drop's free tech is one that would cost you 400 or less, as Prototype's is. |
+| Changed | Match | Consolation Fund is not offered in a free-for-all, where it never paid. |
+| Changed | Match | Clearer card texts: toxic and burning ground from cards hits your own units too, Elite says what its packs cost, and burn cards say how much they burn. |
+| Changed | Screens | Send compresses your feedback file first, so several times more logs fit before it is too large to send. The copy saved on your computer stays as it was. |
+| Changed | Match | In a free-for-all the AI at Medium and Hard looks at every player's army when it places its own, not only at the player opposite. |
+| Changed | Match | The AI at Easy no longer stops buying units early in a round: it uses the packs it may buy while it has the gold. |
+| Changed | Match | The AI at Medium and Hard chooses its level-ups and techs by what they are worth for their price, with some chance in the choice: Medium among its five best options, Hard among its three best. It buys at most two techs a round, and keeps its gold when nothing is worth it. |
+| Changed | Balance | Every unit attacks, moves and fires its shots at half the speed it had, so a battle lasts about twice as long: attacks per second, projectile speed and move speed of every unit are halved, for example the Striker's 1.25 attacks per second to 0.625 and its move speed 140 to 70. Speed a battle up with the speed buttons when you want it faster. |
+| Changed | Balance | Everything counted in seconds stays as it was and so counts for more in a battle: poison, burn, slow and freeze times, Regeneration, Entrench, and the Summoner, which still summons a group every 7 seconds. |
+| Changed | Balance | Rapid Fire adds 0.2 attacks per second, from 0.4, and 0.1 for each later level, from 0.2; Frenzy adds 0.25, from 0.5, and 0.125 for each later level, from 0.25; a Thrall's shot with Ranged Spawns flies at 175, from 350. |
+| Changed | Match | Every arena is about 40% longer and wider: the duel's and the round robin's boards are 2,000 x 3,500, from 1,440 x 2,520, and the free-for-all's is 4,000 x 4,000, from 2,880 x 2,880. Deploy zones and walls grew with them. |
+| Changed | Match | The longest battle is 3 minutes to start, from 90 seconds, and a host can choose 3, 4 or 6 minutes, from 90 seconds, 2 or 3 minutes. A longest battle of 90 seconds or 2 minutes remembered from an earlier version becomes 3 minutes. |
+| Changed | Screens | Attack rates are shown with up to three decimals, for example 0.625. |
+| Changed | Balance | Chaff are faster and hit harder, so that they keep their place in the longer battles: move speed 100, from 75, and damage 45, from 30. |
+| Changed | Screens | DPS shows its exact value with up to three decimals, for example 131.25 for Strikers, and the gain a level adds is the exact gain, "+131.25", where it could read "+131.2" before. |
+| Changed | Balance | A burning unit takes 30 damage a second, up from 20. The Skirmisher's Incendiary Rounds sets units burning. |
+| Fixed | Controls | The keys that step through packs and toggle the grid work while you wait after Lock in. |
+| Fixed | Screens | On Windows, "Send on GitHub" opens the issue page in your browser. It opened a File Explorer window. |
+| Fixed | Controls | Packs dragged with the left button no longer stay stuck to the cursor when another mouse button is let go during the drag. |
+| Fixed | Screens | In a lobby you host, an AI seat's level control no longer lies over READY: it has a line of its own under the seat. |
+| Fixed | Screens | A new match shows the shop from its top again. Before, it kept the place the last match had scrolled it to. |
+| Removed | Settings | The lobby's "AI builder" setting (Random, Counter-picking). The difficulty on each AI seat replaces it. |
+
+### Known issues
+
+The known issues of 0.6.1 still apply. Also:
+
+| Area | Issue | Workaround |
+| --- | --- | --- |
+| Online | A 0.6.1 player and a 0.7.0 player cannot play each other. | Both download 0.7.0. |
+| Screens | Replays saved by 0.6.1 are listed but cannot be watched. | None. |
+| Match | In 0.7.0 Hard is no stronger than Medium, and Easy is much weaker than both. | None. |
+| Screens | Send needs a direct internet connection: behind a proxy it reads "Could not send it". | Press "Send on GitHub" or "Send it myself" on that message. |
+| Screens | A feedback file is compressed before it is sent, so about 25 MB of ticked logs fit; one still over 8 MB compressed is saved but not sent. | Untick a log and press Send again, or send the file yourself. |
+| Screens | In a small window with the interface scale above about 110%, the Round result can cover the buttons of the tutorial's panel. | Press Continue, or reach the buttons with Tab. |
+
 ## 0.6.1 (2026-12-21)
 
 A small update after playtest 3: a pack's level and its level-up arrow show on the field, levelled units have a coloured outline in battle, and you can change your name in the lobby. This version cannot join a match with 0.6.0. Every player in a match needs 0.6.1.

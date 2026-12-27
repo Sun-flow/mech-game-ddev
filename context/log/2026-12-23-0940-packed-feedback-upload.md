@@ -7,7 +7,7 @@
   - `SPECS.md` 2.2, 5.1, 5.3, 10.14, 13.10 (R18.15, R18.17), 18.9, AC114 and AC115 (A248), in a commit before the code.
   - `game`: `upload.rs` packs the file with gzip (`flate2`, already in the build) and counts the 8 MiB on the packed body; the lock file gained one line and no crate.
   - `server/`: the Worker takes packed and plain bodies, stores them as sent, and unpacks at most the first 64 KiB of a packed one to check and index it; `fetch.py` unpacks, up to 256 MiB.
-- Player-facing: [patch notes](../../patch-notes/2026-12-23-0940-packed-feedback-upload.md): more logs fit in a Send; the limitation row of package 60's patch notes is reworded.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): more logs fit in a Send; the limitation row of package 60's patch notes is reworded.
 - Compatibility: none. The new service takes the plain files of older builds; a new build's Send needs the new service, which the merge deploys.
 - Verified:
   - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` clean; `cargo test -p game` 381 passed, 2 failed on the old content type; after the fix those and the other upload tests passed, 16 of 16; `-p harness --test workspace` 6 passed.

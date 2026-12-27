@@ -9,7 +9,7 @@
   - `ui`: the Build screen keeps every part after Lock in, the controls that edit faded, focusable and answering "Locked in"; the info box writes no round; the piece `timer_alert`, on the Build and Draft/ban screens; the Timer alert row on the Settings screen; the test harness records a painted text's opacity and walks disabled stops.
   - `game`, `render`: tests only, and one comment.
   - `context/open-questions/P54.md`: six readings. `context/definition-of-done.md`: UI21 and UI24 point at sections 10.5 and 10.1.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-0320-package-54-locked-build-screen.md): the Build screen after Lock in, the timer alert and its setting, the warning from 0:15, no round in the info box.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): the Build screen after Lock in, the timer alert and its setting, the warning from 0:15, no round in the info box.
 - Compatibility: none. The settings file gains a key with a default, and its version stays.
 - Verified: `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` clean; `cargo test --workspace --locked` 3,268 passed, 0 failed, 2 ignored before the second reading, and the tests of `ui`, `game` and `settings` again after its fixes, 1,029 passed, 0 failed; `python3 context/check.py` passes. Seen on a virtual screen: the alert in the middle at 0:13 and in the corner from 0:09, the top bar's warning. Not seen: the Build screen after Lock in, since against an AI the battle starts at once and a join does not connect in a cloud session; the half second of the alert's move; the Draft/ban screen's alert. `python3 context/golden_digests.py` was not run: nothing under `sim`, `protocol` or `session` changed, and CI compares the digests.
 - Open:
