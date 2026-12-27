@@ -345,20 +345,20 @@ mod tests {
         assert_eq!(of(8, Card::FieldAcademy, None), (0, -300));
         assert_eq!(of(u32::MAX, Card::FieldAcademy, None), (0, -300));
         // Army: 200 x 3 + 100 x 2 + 200 x 1 = 1,000, and 100 x 5 in round
-        // 5. Spearhead: 8 in 100 of 1,500 is 120, less 300. Field Repairs:
-        // 2 in 100 is 30, less 200.
-        assert_eq!(of(5, Card::Spearhead, None), (120, -180));
-        assert_eq!(of(5, Card::FieldRepairs, None), (30, -170));
+        // 5. Spearhead: 7 in 100 of 1,500 is 105, less 300. Field Repairs:
+        // 4 in 100 is 60, less 200.
+        assert_eq!(of(5, Card::Spearhead, None), (105, -195));
+        assert_eq!(of(5, Card::FieldRepairs, None), (60, -140));
         // Army by kinds: 2 in 100 of 1,500 is 30, times the 2 kinds.
         assert_eq!(of(5, Card::CombinedArms, None), (60, -240));
-        // Kind: the Sentinels' 800 and 50 x 5. Plated: 12 in 100 of 1,050
-        // is 126, less 100. The Snipers' 200: Hunter's Mark, 7 in 100 of
-        // 450 is 31.5, so 31, and it is free. A kind without a pack has the
-        // round's 250: Extended, 9 in 100 is 22.5, so 22, less 50.
+        // Kind: the Sentinels' 800 and 50 x 5. Plated: 11 in 100 of 1,050
+        // is 115.5, so 115, less 100. The Snipers' 200: Hunter's Mark, 2 in
+        // 100 of 450 is 9, and it is free. A kind without a pack has the
+        // round's 250: Extended, 10 in 100 is 25, less 50.
         let sentinel = Some(UnitKind::Sentinel);
-        assert_eq!(of(5, Card::Plated, sentinel), (126, 26));
-        assert_eq!(of(5, Card::HuntersMark, None), (31, 31));
-        assert_eq!(of(5, Card::Extended, Some(UnitKind::Ranger)), (22, -28));
+        assert_eq!(of(5, Card::Plated, sentinel), (115, 15));
+        assert_eq!(of(5, Card::HuntersMark, None), (9, 9));
+        assert_eq!(of(5, Card::Extended, Some(UnitKind::Ranger)), (25, -25));
         // Price: Veteran for the two packs of Sentinels costs 150 x 2, and
         // is worth four thirds of it; for the Snipers 75, worth 100.
         assert_eq!(of(7, Card::Veteran, sentinel), (400, 100));
