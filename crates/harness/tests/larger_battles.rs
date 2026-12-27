@@ -10,7 +10,8 @@
 mod common;
 
 use common::{
-    fight, fresh_path, harness, lines_of, played_on, seat, stdout_of, verify, write_match_file,
+    fight, fresh_path, harness, lines_of, played_on, seat, side_by_side, stdout_of, verify,
+    write_match_file,
 };
 use protocol::hash::{round_seed, to_hex};
 use protocol::match_file::{AttemptStatus, FileEndReason, FileSeat, MatchOutcome, NOBODY};
@@ -36,6 +37,12 @@ fn ai_seats(count: u8) -> Vec<FileSeat> {
         })
         .collect()
 }
+
+/// The seeds of the two matches played to their end: any seed does, and
+/// these give short ones, so that a whole match is played, replayed and
+/// verified in seconds.
+const FFA_SEED: u64 = 2;
+const RR_SEED: u64 = 6;
 
 /// Section 16.9: "`--layout` is given at most once, and without it the
 /// layout is `duel`"; a layout no match is played on is not understood.
@@ -81,6 +88,19 @@ fn section_16_9_play_takes_one_layout_and_the_duel_without_it() {
     }
 }
 
+/// What `verify` prints of the file at `path`, which it must find nothing
+/// different in; `run`, started beside it, must print the same.
+fn verified_and_run_alike(path: &str) -> String {
+    let ((status, printed, errors), run) = std::thread::scope(|scope| {
+        let run = scope.spawn(|| stdout_of(&["run", path]));
+        (verify(path), run.join().expect("`run` works"))
+    });
+    assert_eq!(errors, "");
+    assert_eq!(status, Some(0));
+    assert_eq!(run, printed);
+    printed
+}
+
 /// Section 16.9, `run` on a free-for-all, with R16.3: a match of four AI
 /// seats played until a player reaches 3,000 points replays with no
 /// difference; its `result` lines hold "every player's points after the
@@ -88,7 +108,7 @@ fn section_16_9_play_takes_one_layout_and_the_duel_without_it() {
 /// with `sim` alone.
 #[test]
 fn section_16_9_a_free_for_all_is_played_to_its_end_and_replays_the_same() {
-    let (path, file) = played_on("ffa-full", "ffa-4", 7, 60);
+    let (path, file) = played_on("ffa-full", "ffa-4", FFA_SEED, 60);
     assert_eq!(file.layout, LayoutId::Ffa4 as u8);
     assert_eq!(file.seats, ai_seats(4));
     assert_eq!(file.reason, FileEndReason::LifePoints, "decided on points");
@@ -98,10 +118,7 @@ fn section_16_9_a_free_for_all_is_played_to_its_end_and_replays_the_same() {
     ));
     assert_eq!(file.placings.len(), 4);
 
-    let (status, printed, errors) = verify(&path);
-    assert_eq!(errors, "");
-    assert_eq!(status, Some(0));
-    assert_eq!(stdout_of(&["run", &path]), printed);
+    let printed = verified_and_run_alike(&path);
 
     let results = lines_of(&printed, "result");
     assert_eq!(results.len(), file.rounds.len());
@@ -203,17 +220,14 @@ fn section_16_9_a_free_for_all_is_played_to_its_end_and_replays_the_same() {
 /// it (`mgd/round/1`).
 #[test]
 fn section_16_9_a_round_robin_is_played_to_its_end_and_replays_the_same() {
-    let (path, file) = played_on("rr-full", "rr-8", 7, 60);
+    let (path, file) = played_on("rr-full", "rr-8", RR_SEED, 60);
     assert_eq!(file.layout, LayoutId::Rr8 as u8);
     assert_eq!(file.seats, ai_seats(8));
     assert_eq!(file.outcome, MatchOutcome::Won);
     assert_eq!(file.reason, FileEndReason::LifePoints);
     assert_eq!(file.placings.len(), 8);
 
-    let (status, printed, errors) = verify(&path);
-    assert_eq!(errors, "");
-    assert_eq!(status, Some(0));
-    assert_eq!(stdout_of(&["run", &path]), printed);
+    let printed = verified_and_run_alike(&path);
     assert_eq!(
         printed.lines().last(),
         Some(format!("end win {} lp", file.winner_team).as_str())
@@ -323,7 +337,7 @@ fn section_16_9_a_round_robin_is_played_to_its_end_and_replays_the_same() {
 /// byte-for-byte identical", and so is the file `play` writes.
 #[test]
 fn section_16_9_play_and_run_give_the_same_bytes_twice() {
-    for (layout, name) in [("ffa-4", "ffa"), ("rr-8", "rr")] {
+    let same_twice = |layout: &str, name: &str| {
         let (first_path, first) = played_on(&format!("{name}-twice-a"), layout, 11, 2);
         let (second_path, second) = played_on(&format!("{name}-twice-b"), layout, 11, 2);
         assert_eq!(first, second, "{layout}");
@@ -335,7 +349,11 @@ fn section_16_9_play_and_run_give_the_same_bytes_twice() {
         assert_eq!(run.status.code(), Some(0));
         assert!(!run.stdout.is_empty());
         assert_eq!(run.stdout, again.stdout, "{layout}");
-    }
+    };
+    side_by_side(&[
+        ("a free-for-all", &|| same_twice("ffa-4", "ffa")),
+        ("a round robin", &|| same_twice("rr-8", "rr")),
+    ]);
 }
 
 /// Section 16.9: "An attempt with `status` 4 has every board run to the

@@ -22,7 +22,7 @@ use super::super::api::draft::DraftEdit;
 use super::super::api::replay::{Stepper, stop_tick};
 use super::super::api::view::{Confirmation, PhaseView};
 use super::super::api::{Command, SessionConfig};
-use super::{FRAME_MS, Seeded, Table, VERSION, Wire, config, fixed_delay};
+use super::{FRAME_MS, Seeded, Table, VERSION, Wire, config, first_that_gives, fixed_delay};
 
 /// The tick at which client 3 of [`free_for_all_with_a_leaver`] corrupts
 /// its battles (section 13.7): late enough that a battle of one army, over
@@ -182,6 +182,11 @@ fn confirmation(table: &Table) -> Confirmation {
 /// its draft. Every client still in is in the build phase, and nobody has
 /// locked in.
 pub type AtBuild<'a> = &'a mut dyn FnMut(&mut Table);
+
+/// What a caller needs of one of the matches here when Build 2 starts, such
+/// as a certain card in its offer: the match is played with other random
+/// bytes of the host until it is so ([`first_that_gives`]).
+pub type Suits<'a> = &'a dyn Fn(&Table) -> bool;
 
 /// Nothing is done at the start of a build phase.
 fn nothing(_: &mut Table) {}
@@ -368,6 +373,37 @@ pub fn card_only_the_right_offer_allows(
         })
 }
 
+/// Turns one bit of the nonce `slot` revealed in the last round of `file`:
+/// `bit` counts from the lowest bit of the first byte, and those past the
+/// last start again. The round seed of that round, and so the offer of the
+/// next (R20.4), is another.
+pub fn turn_nonce_bit(file: &mut MatchFile, slot: u8, bit: u64) {
+    let last = file.rounds.last_mut().expect("a round");
+    let plan = last.plans.iter_mut().find(|plan| plan.slot == slot);
+    let nonce = &mut plan.expect("the slot's plan").nonce.0;
+    let byte = usize::try_from(bit / 8).expect("a small number") % nonce.len();
+    nonce[byte] ^= 1 << (bit % 8);
+}
+
+/// A bit of the nonce of `slot` in the round before that makes the offer of
+/// this build phase one with which a plan of `client` is not valid, and the
+/// card the client then has to take ([`card_only_the_right_offer_allows`]);
+/// `likely` is the bit tried first ([`first_that_gives`]). `out` is who was
+/// out when the build phase started.
+pub fn nonce_bit_that_matters(
+    table: &Table,
+    client: usize,
+    out: &[u8],
+    slot: u8,
+    likely: u64,
+) -> (u64, Take) {
+    first_that_gives(likely, "a card the other offer does not allow", |bit| {
+        let tamper = |file: &mut MatchFile| turn_nonce_bit(file, slot, bit);
+        let take = card_only_the_right_offer_allows(table, client, out, out, tamper)?;
+        Some((bit, take))
+    })
+}
+
 /// The cards of the client's offer that a test can have it take and still
 /// spend everything ([`spend_all`]), in the offer's order: those that cost
 /// whole hundreds of gold or none and ask for nothing, or for a pack alone
@@ -490,21 +526,43 @@ pub fn spend_down(table: &mut Table, client: usize) {
 /// nobody buys, and slot 0 gains 100 more. In Build 3 slots 2 and 3
 /// surrender, and slot 0 wins.
 pub fn free_for_all_with_a_leaver() -> Table {
-    free_for_all_with_a_leaver_and(&mut nothing)
+    free_for_all_with_a_leaver_and(&|_| true, &mut nothing)
 }
 
-/// [`free_for_all_with_a_leaver`], with `at_build` done at the start of
-/// Build 2 and of Build 3. Round 2's offer is worked out after a round of
-/// two attempts, and without slot 1, who is out (R20.4).
-pub fn free_for_all_with_a_leaver_and(at_build: AtBuild<'_>) -> Table {
+/// [`free_for_all_with_a_leaver`] with a Build 2 that `suits`, and with
+/// `at_build` done at the start of Build 2 and of Build 3. Round 2's offer
+/// is worked out after a round of two attempts, and without slot 1, who is
+/// out (R20.4).
+pub fn free_for_all_with_a_leaver_and(suits: Suits<'_>, at_build: AtBuild<'_>) -> Table {
+    let mut table = first_that_gives(3, "a Build 2 that suits", |source| {
+        let table = to_build_2_with_a_leaver(source);
+        suits(&table).then_some(table)
+    });
+
+    at_build(&mut table);
+    fight(&mut table);
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
+    for client in 0..4 {
+        assert_eq!(table.end(client), None, "client {client}");
+    }
+
+    at_build(&mut table);
+    surrender(&mut table, 2, &[1, 2]);
+    table.ok(3, Command::Surrender);
+    until_game_over(&mut table);
+    table
+}
+
+/// Round 1 of [`free_for_all_with_a_leaver`], with the host's random
+/// `source`: the match in Build 2.
+fn to_build_2_with_a_leaver(source: u64) -> Table {
     let corrupting = SessionConfig {
         game_version: VERSION.to_string(),
         corrupt_tick: Some(CORRUPT_TICK),
     };
     let configs = vec![config(), config(), config(), corrupting];
-    // As in [`free_for_all_whose_only_owner_leaves`], a source for the host
-    // that deals a card only its own offer allows.
-    let (source, layout) = (Some(Seeded(3)), LayoutId::Ffa4);
+    let (source, layout) = (Some(Seeded(source)), LayoutId::Ffa4);
     let mut table = started_drawing_from(source, 0xA134, fixed_delay(0), layout, configs);
 
     table.buy(0, UnitKind::Sniper, 100, 40);
@@ -525,19 +583,6 @@ pub fn free_for_all_with_a_leaver_and(at_build: AtBuild<'_>) -> Table {
     }
     assert_eq!(confirmation(&table), Confirmation::Verified);
     table.continue_all();
-
-    at_build(&mut table);
-    fight(&mut table);
-    assert_eq!(confirmation(&table), Confirmation::Verified);
-    table.continue_all();
-    for client in 0..4 {
-        assert_eq!(table.end(client), None, "client {client}");
-    }
-
-    at_build(&mut table);
-    surrender(&mut table, 2, &[1, 2]);
-    table.ok(3, Command::Surrender);
-    until_game_over(&mut table);
     table
 }
 
@@ -571,39 +616,19 @@ pub enum OwnerLeaves {
 /// its offer was worked out with the Sniper's kind open, and without slot
 /// 1 no template would be in the pool.
 ///
-/// `at_build` is done at the start of Build 2, before a surrender during
-/// it, and of Build 3. In Build 2 slot 0 buys a Sniper if `at_build` left
+/// The match has a Build 2 that `suits`. `at_build` is done at the start of
+/// Build 2, before a surrender during it, and of Build 3. In Build 2 slot 0 buys a Sniper if `at_build` left
 /// them the gold; round 2 is fought. In Build 3 slots 2 and 3 surrender,
 /// and slot 0 wins.
-pub fn free_for_all_whose_only_owner_leaves(leaves: OwnerLeaves, at_build: AtBuild<'_>) -> Table {
-    let configs = (0..4).map(|_| config()).collect();
-    // A test of the harness needs a card in Build 2's offer that only that
-    // offer allows (`card_only_the_right_offer_allows`). Where a change to
-    // the cards takes it away, another source for the host brings it back.
-    let (seed, source) = match leaves {
-        OwnerLeaves::BeforeBuild2 => (0x65_01, Some(Seeded(0))),
-        OwnerLeaves::DuringBuild2 => (0x65_02, Some(Seeded(0))),
-    };
-    let layout = LayoutId::Ffa4;
-    let mut table = started_drawing_from(source, seed, fixed_delay(0), layout, configs);
-
-    match leaves {
-        OwnerLeaves::BeforeBuild2 => table.buy(1, UnitKind::Skirmisher, 100, 40),
-        OwnerLeaves::DuringBuild2 => table.buy(1, UnitKind::Sniper, 100, 40),
-    }
-    match leaves {
-        OwnerLeaves::BeforeBuild2 => {
-            table.buy(0, UnitKind::Chaff, 150, 100);
-            table.lock_in_all();
-            assert_eq!(table.battle_of(1), Some((1, 0)));
-            assert!(table.result(1).is_none(), "the battle is still running");
-            surrender(&mut table, 1, &[1]);
-            table.until_results_final(400_000);
-        }
-        OwnerLeaves::DuringBuild2 => fight(&mut table),
-    }
-    assert_eq!(confirmation(&table), Confirmation::Verified);
-    table.continue_all();
+pub fn free_for_all_whose_only_owner_leaves(
+    leaves: OwnerLeaves,
+    suits: Suits<'_>,
+    at_build: AtBuild<'_>,
+) -> Table {
+    let mut table = first_that_gives(0, "a Build 2 that suits", |source| {
+        let table = to_build_2_with_one_owner(leaves, source);
+        suits(&table).then_some(table)
+    });
 
     at_build(&mut table);
     if leaves == OwnerLeaves::DuringBuild2 {
@@ -624,6 +649,37 @@ pub fn free_for_all_whose_only_owner_leaves(leaves: OwnerLeaves, at_build: AtBui
     surrender(&mut table, 2, &[1, 2]);
     table.ok(3, Command::Surrender);
     until_game_over(&mut table);
+    table
+}
+
+/// Round 1 of [`free_for_all_whose_only_owner_leaves`], with the host's
+/// random `source`: the match in Build 2.
+fn to_build_2_with_one_owner(leaves: OwnerLeaves, source: u64) -> Table {
+    let configs = (0..4).map(|_| config()).collect();
+    let seed = match leaves {
+        OwnerLeaves::BeforeBuild2 => 0x65_01,
+        OwnerLeaves::DuringBuild2 => 0x65_02,
+    };
+    let (source, layout) = (Some(Seeded(source)), LayoutId::Ffa4);
+    let mut table = started_drawing_from(source, seed, fixed_delay(0), layout, configs);
+
+    match leaves {
+        OwnerLeaves::BeforeBuild2 => table.buy(1, UnitKind::Skirmisher, 100, 40),
+        OwnerLeaves::DuringBuild2 => table.buy(1, UnitKind::Sniper, 100, 40),
+    }
+    match leaves {
+        OwnerLeaves::BeforeBuild2 => {
+            table.buy(0, UnitKind::Chaff, 150, 100);
+            table.lock_in_all();
+            assert_eq!(table.battle_of(1), Some((1, 0)));
+            assert!(table.result(1).is_none(), "the battle is still running");
+            surrender(&mut table, 1, &[1]);
+            table.until_results_final(400_000);
+        }
+        OwnerLeaves::DuringBuild2 => fight(&mut table),
+    }
+    assert_eq!(confirmation(&table), Confirmation::Verified);
+    table.continue_all();
     table
 }
 

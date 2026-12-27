@@ -7,7 +7,7 @@ use sim::{Card, UnitKind};
 use super::super::api::Command;
 use super::super::api::draft::DraftEdit;
 use super::leavers::spend_down;
-use super::{Seeded, Table, config, fixed_delay};
+use super::{Seeded, Table, config, first_that_gives, fixed_delay};
 
 /// The round whose offer holds both cards.
 pub const CARD_ROUND: u32 = 3;
@@ -15,10 +15,9 @@ pub const CARD_ROUND: u32 = 3;
 /// The last round of [`duel_with_gold_cards`].
 pub const LAST_ROUND: u32 = 5;
 
-/// The host's random source: with it the offer of round 3 holds both cards.
-/// Where a change to the card table or to the drawing of offers changes
-/// that, try others from 0 on; about 1 in 60 does.
-const SOURCE: u64 = 33;
+/// A random source of the host with which the offer of [`CARD_ROUND`] holds
+/// both cards, for [`first_that_gives`]; about 1 in 60 does.
+const LIKELY_SOURCE: u64 = 33;
 
 /// Plays a duel of two people through [`LAST_ROUND`], each round of which
 /// slot 0 wins, to the build phase after it, and calls `at_build` whenever a
@@ -30,9 +29,35 @@ const SOURCE: u64 = 33;
 /// consolation it was given since, so that its plan is valid only for who
 /// counts that gold.
 pub fn duel_with_gold_cards(mut at_build: impl FnMut(&Table)) -> Table {
+    // The offer of a round follows from the rounds before it, so the source
+    // is found by playing those; the caller sees only the match kept.
+    let source = first_that_gives(LIKELY_SOURCE, "both cards in one offer", |source| {
+        let mut table = started(source);
+        for round in 1..CARD_ROUND {
+            play_round(&mut table, round);
+        }
+        [Card::SalvageRights, Card::ConsolationFund]
+            .into_iter()
+            .all(|card| position_of(&table, 0, card).is_some())
+            .then_some(source)
+    });
+    let mut table = started(source);
+    for round in 1..=LAST_ROUND {
+        if round == CARD_ROUND {
+            take(&mut table, 0, Card::SalvageRights);
+            take(&mut table, 1, Card::ConsolationFund);
+        }
+        play_round(&mut table, round);
+        at_build(&table);
+    }
+    table
+}
+
+/// The match with the host's random `source`, in Build 1.
+fn started(source: u64) -> Table {
     let mut table = Table::new(1);
     table.network.set_delay(fixed_delay(0));
-    let host = table.add_drawing_from(config(), Seeded(SOURCE));
+    let host = table.add_drawing_from(config(), Seeded(source));
     let joiner = table.add();
     let invite = table.host(host, "Player 1");
     table.join(joiner, &invite, "Player 2");
@@ -42,37 +67,40 @@ pub fn duel_with_gold_cards(mut at_build: impl FnMut(&Table)) -> Table {
         ..MatchSettings::online_start()
     });
     table.start();
-    for round in 1..=LAST_ROUND {
-        if round == CARD_ROUND {
-            take(&mut table, 0, Card::SalvageRights);
-            take(&mut table, 1, Card::ConsolationFund);
-        }
-        let row = 60 + 40 * i32::try_from(round).expect("a low round");
-        table.buy(0, UnitKind::Sniper, 100, row);
-        table.buy(0, UnitKind::Sniper, 160, row);
-        if round == LAST_ROUND {
-            spend_down(&mut table, 1);
-        } else {
-            table.buy(1, UnitKind::Sniper, 100, row);
-        }
-        table.lock_in_all();
-        table.until_results_final(400_000);
-        table.continue_all();
-        at_build(&table);
-    }
     table
+}
+
+/// From the build phase of `round` to the next one: what each player buys,
+/// and the battle.
+fn play_round(table: &mut Table, round: u32) {
+    let row = 60 + 40 * i32::try_from(round).expect("a low round");
+    table.buy(0, UnitKind::Sniper, 100, row);
+    table.buy(0, UnitKind::Sniper, 160, row);
+    if round == LAST_ROUND {
+        spend_down(table, 1);
+    } else {
+        table.buy(1, UnitKind::Sniper, 100, row);
+    }
+    table.lock_in_all();
+    table.until_results_final(400_000);
+    table.continue_all();
+}
+
+/// Where the offer the client holds has `card`, counted from 1 (R20.8), or
+/// `None` when it does not hold it.
+fn position_of(table: &Table, client: usize, card: Card) -> Option<u8> {
+    let offer = table
+        .in_match(client, |view| view.state.offer.clone())
+        .expect("a round with an offer");
+    let index = offer.cards.iter().position(|dealt| dealt.card == card)?;
+    Some(u8::try_from(index + 1).expect("one of four"))
 }
 
 /// The client takes `card`, which the round's offer must hold and which asks
 /// for nothing.
 fn take(table: &mut Table, client: usize, card: Card) {
-    let offer = table
-        .in_match(client, |view| view.state.offer.clone())
-        .expect("a round with an offer");
-    let index = offer.cards.iter().position(|dealt| dealt.card == card);
-    let index = index.unwrap_or_else(|| panic!("{card:?} is not in {offer:?}: see `SOURCE`"));
     let edit = DraftEdit::TakeCard {
-        position: u8::try_from(index + 1).expect("one of four"),
+        position: position_of(table, client, card).expect("the source was chosen for it"),
         kind: None,
         tech: None,
         pack: None,

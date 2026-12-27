@@ -87,6 +87,28 @@ impl RandomSource for Seeded {
     }
 }
 
+/// How many values [`first_that_gives`] tries before it says that none does.
+const TRIES: u64 = 500;
+
+/// SPECS.md 13.8, A262: finds a match in which the situation a test needs comes up. It
+/// calls `attempt` with `likely`, then with 0, 1, 2 and so on, and returns
+/// what the first call that finds the situation gives; `wanted` names it
+/// for the message when none does.
+///
+/// `likely` is a value that found it at once when the test was written. A
+/// change to the cards, to a number or to the AI may move it: the test then
+/// searches, and only takes longer until somebody writes the new value in.
+pub fn first_that_gives<T>(
+    likely: u64,
+    wanted: &str,
+    mut attempt: impl FnMut(u64) -> Option<T>,
+) -> T {
+    std::iter::once(likely)
+        .chain((0..TRIES).filter(|value| *value != likely))
+        .find_map(&mut attempt)
+        .unwrap_or_else(|| panic!("none of {TRIES} values gives {wanted}"))
+}
+
 /// R5.3: a random source that counts up from a start value, so the n-th
 /// byte drawn is known: with start 0 it is `n % 256`.
 pub struct CountingSource(pub u8);

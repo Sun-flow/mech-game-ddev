@@ -7,8 +7,9 @@
 mod common;
 
 use common::{
-    CANNOT_READ, duel_file, fight, file_plan, fresh_path, harness, in_zone, lines_of, played_on,
-    round_1_plan, state_after_round_1_plans, stdout_of, usage_of, write_match_file, write_temp,
+    CANNOT_READ, duel_file, fight, file_plan, first_that_gives, fresh_path, harness, in_zone,
+    lines_of, played_on, round_1_plan, state_after_round_1_plans, stdout_of, usage_of,
+    write_match_file, write_temp,
 };
 use protocol::match_file::{AttemptStatus, FileRound, decode_match_file};
 use protocol::plan::decode_round_plan;
@@ -40,6 +41,18 @@ fn played(name: &str, seed: u64, rounds: u32) -> String {
     ]);
     assert_eq!(output.status.code(), Some(0));
     out
+}
+
+/// Whether a plan of the match at `path` buys a pack a level.
+fn buys_a_level(path: &str) -> bool {
+    let file = decode_match_file(&std::fs::read(path).expect("written")).expect("a match file");
+    file.rounds
+        .iter()
+        .flat_map(|round| &round.plans)
+        .any(|plan| {
+            let plan = decode_round_plan(&plan.plan).expect("a plan");
+            !plan.levels.is_empty()
+        })
 }
 
 /// The kind named `name` in lower case, as the event log writes it.
@@ -122,7 +135,10 @@ fn section_13_5_xp_prints_nothing_for_a_round_that_did_not_count() {
 /// every run.
 #[test]
 fn section_13_5_xp_follows_the_levels_of_a_played_match() {
-    let path = played("xp-played", 2, 4);
+    let path = first_that_gives(2, "a pack that levels", |seed| {
+        let path = played("xp-played", seed, 4);
+        buys_a_level(&path).then_some(path)
+    });
     let text = stdout_of(&["xp", &path]);
     assert_eq!(stdout_of(&["xp", &path]), text, "the same on every run");
     let file = decode_match_file(&std::fs::read(&path).expect("written")).expect("a match file");

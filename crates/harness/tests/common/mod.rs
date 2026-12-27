@@ -52,6 +52,41 @@ pub fn stdout_of(args: &[&str]) -> String {
     String::from_utf8(output.stdout).expect("the output is text")
 }
 
+/// Runs every one of `parts` on a thread of its own and waits for all of
+/// them: checks of one long match that do not depend on each other. Each
+/// that fails has printed why; the test then fails with their names.
+pub fn side_by_side(parts: &[(&str, &(dyn Fn() + Sync))]) {
+    let failed: Vec<&str> = std::thread::scope(|scope| {
+        let running: Vec<_> = parts
+            .iter()
+            .map(|(name, part)| (*name, scope.spawn(part)))
+            .collect();
+        running
+            .into_iter()
+            .filter_map(|(name, part)| part.join().is_err().then_some(name))
+            .collect()
+    });
+    assert!(failed.is_empty(), "failed: {}", failed.join("; "));
+}
+
+/// How many seeds [`first_that_gives`] tries before it says that none does.
+const TRIES: u64 = 100;
+
+/// SPECS.md 13.8, A262: finds a seed whose match has what a test needs. It
+/// calls `attempt` with `likely`, a seed that had it when the test was
+/// written, then with 0, 1, 2 and so on, and returns what the first call
+/// that finds it gives; `wanted` names it for the message when none does.
+pub fn first_that_gives<T>(
+    likely: u64,
+    wanted: &str,
+    mut attempt: impl FnMut(u64) -> Option<T>,
+) -> T {
+    std::iter::once(likely)
+        .chain((0..TRIES).filter(|seed| *seed != likely))
+        .find_map(&mut attempt)
+        .unwrap_or_else(|| panic!("none of {TRIES} seeds gives {wanted}"))
+}
+
 /// The usage text of a run with arguments the program does not understand
 /// (section 13.1): the status must be 2, nothing printed to standard
 /// output, and the error stream must hold the usage text, which is returned

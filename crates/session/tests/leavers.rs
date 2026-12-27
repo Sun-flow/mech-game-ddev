@@ -333,7 +333,8 @@ fn holds_a_template(offer: &Option<Offer>) -> bool {
 #[test]
 fn r20_4_the_offer_after_a_round_fought_twice_is_the_same_live_and_replayed() {
     let mut seen = Vec::new();
-    let table = free_for_all_with_a_leaver_and(&mut |table| seen.push(live_offer(table)));
+    let table =
+        free_for_all_with_a_leaver_and(&|_| true, &mut |table| seen.push(live_offer(table)));
     let file = live_end(&table).file;
     let rounds: Vec<(u32, &[u8], usize)> = seen
         .iter()
@@ -417,9 +418,10 @@ fn r20_4_the_offers_of_a_round_robin_with_leavers_are_the_same_live_and_replayed
 #[test]
 fn r20_4_an_offer_stands_when_the_only_owner_of_a_kind_leaves_during_the_build_phase() {
     let mut seen = Vec::new();
-    let table = free_for_all_whose_only_owner_leaves(OwnerLeaves::DuringBuild2, &mut |table| {
-        seen.push(live_offer(table));
-    });
+    let table =
+        free_for_all_whose_only_owner_leaves(OwnerLeaves::DuringBuild2, &|_| true, &mut |table| {
+            seen.push(live_offer(table));
+        });
     let file = live_end(&table).file;
     let rounds: Vec<(u32, &[u8], usize)> = seen
         .iter()
@@ -455,9 +457,10 @@ fn r20_4_an_offer_stands_when_the_only_owner_of_a_kind_leaves_during_the_build_p
 #[test]
 fn r20_4_an_offer_is_worked_out_without_the_only_owner_of_a_kind_who_was_out_before_it() {
     let mut seen = Vec::new();
-    let table = free_for_all_whose_only_owner_leaves(OwnerLeaves::BeforeBuild2, &mut |table| {
-        seen.push(live_offer(table));
-    });
+    let table =
+        free_for_all_whose_only_owner_leaves(OwnerLeaves::BeforeBuild2, &|_| true, &mut |table| {
+            seen.push(live_offer(table));
+        });
     let file = live_end(&table).file;
     let rounds: Vec<(u32, &[u8], usize)> = seen
         .iter()

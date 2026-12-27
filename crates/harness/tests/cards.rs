@@ -23,59 +23,49 @@ use protocol::plan::decode_round_plan;
 use sim::UnitKind;
 
 use support::gold_cards::duel_with_gold_cards;
-use support::leavers::{card_only_the_right_offer_allows, strictest_take, take_card_and_spend_all};
-use support::{FRAME_MS, Table, fixed_delay};
+use support::leavers::{
+    nonce_bit_that_matters, strictest_take, take_card_and_spend_all, takes_for_whole_hundreds,
+    turn_nonce_bit,
+};
+use support::{FRAME_MS, Table, first_that_gives, fixed_delay};
 
 /// The last round whose plans the match below reveals.
 const LAST_ROUND: u32 = 7;
 
-/// The nonce of slot 1 in the file's last round with one bit turned: the
-/// round seed of that round, and so the offer of the next (R20.4), is
-/// another.
-fn another_nonce(file: &mut MatchFile) {
-    let last = file.rounds.last_mut().expect("a round");
-    let plan = last
-        .plans
-        .iter_mut()
-        .find(|plan| plan.slot == 1)
-        .expect("slot 1's plan");
-    plan.nonce.0[1] ^= 2;
-}
-
 /// A duel of two people over seven rounds, in which both take cards.
 ///
-/// Round 1: slot 0 fields a Sniper and slot 1 Skirmishers, with which
-/// Build 2's offer holds a card slot 0 can take and still spend whole
-/// hundreds. In Build 2 slot 0 takes a
-/// card of the round's offer where the offer round 1 would give with
-/// another nonce holds one that costs more or asks for something else, and
-/// spends all its gold on techs and Snipers; slot 1 takes none, which
-/// leaves it gold
-/// that is not whole hundreds (R20.7), so it takes none later either. In
-/// Builds 3 to 7 slot 0 takes the card [`strictest_take`] names and again
-/// spends everything. In Build 8 slot 1 surrenders. The file client 0
-/// wrote at Game over.
+/// Round 1: slot 0 fields a Sniper and slot 1 Skirmishers. In Build 2 slot
+/// 0 takes a card of the round's offer where the offer round 1 would give
+/// with one bit of slot 1's nonce turned holds one that costs more or asks
+/// for something else, and spends all its gold on techs and Snipers; slot 1
+/// takes none, which leaves it gold that is not whole hundreds (R20.7), so
+/// it takes none later either. In Builds 3 to 7 slot 0 takes the card
+/// [`strictest_take`] names and again spends everything. In Build 8 slot 1
+/// surrenders. The file client 0 wrote at Game over, and the bit.
 ///
 /// The match is the same on every run: the table's random sources are
-/// seeded. If the card table changes so that an offer here holds no such
-/// card, change which bit [`another_nonce`] turns, or what is bought.
-fn duel_with_cards() -> MatchFile {
+/// seeded with `seed`. `None` when an offer of that match holds no card slot
+/// 0 can take and still spend whole hundreds.
+fn duel_with_cards(seed: u64) -> Option<(MatchFile, u64)> {
     let settings = MatchSettings {
         walls: 0,
         draft_ban: false,
         ..MatchSettings::online_start()
     };
-    let mut table = Table::duel(0x65_0E, fixed_delay(0), settings);
+    let mut table = Table::duel(seed, fixed_delay(0), settings);
     table.buy(0, UnitKind::Sniper, 100, 40);
     table.buy(1, UnitKind::Skirmisher, 100, 40);
+    let mut turned = 0;
     for round in 1..=LAST_ROUND {
         if round == 2 {
-            let take = card_only_the_right_offer_allows(&table, 0, &[], &[], another_nonce)
-                .expect("a card the other offer does not allow at its position");
+            if takes_for_whole_hundreds(&table, 0).is_empty() {
+                return None;
+            }
+            let (bit, take) = nonce_bit_that_matters(&table, 0, &[], 1, 9);
+            turned = bit;
             take_card_and_spend_all(&mut table, 0, take);
         } else if round > 2 {
-            let take = strictest_take(&table, 0, None)
-                .expect("a card that leaves whole hundreds to spend");
+            let take = strictest_take(&table, 0, None)?;
             take_card_and_spend_all(&mut table, 0, take);
         }
         table.lock_in_all();
@@ -90,7 +80,8 @@ fn duel_with_cards() -> MatchFile {
         (0..2).all(|client| table.end(client).is_some())
     });
     table.step(FRAME_MS);
-    table.clients[0].files.last().expect("a file").clone()
+    let file = table.clients[0].files.last().expect("a file").clone();
+    Some((file, turned))
 }
 
 /// R20.4, section 13.3: the replay works every round's offer out again.
@@ -103,7 +94,8 @@ fn duel_with_cards() -> MatchFile {
 /// forfeits there.
 #[test]
 fn r20_4_a_match_with_cards_taken_verifies_only_with_the_offers_of_the_match() {
-    let file = duel_with_cards();
+    let wanted = "a card to take in every offer";
+    let (file, turned) = first_that_gives(0x65_0E, wanted, duel_with_cards);
     assert_eq!(file.rounds.len(), LAST_ROUND as usize);
     // Slot 0 named a card in every round with an offer, and slot 1 none.
     for round in &file.rounds {
@@ -130,7 +122,7 @@ fn r20_4_a_match_with_cards_taken_verifies_only_with_the_offers_of_the_match() {
     let mut tampered = file;
     tampered.rounds.truncate(2);
     let round_2 = tampered.rounds.pop().expect("round 2");
-    another_nonce(&mut tampered);
+    turn_nonce_bit(&mut tampered, 1, turned);
     tampered.rounds.push(round_2);
     let path = write_match_file("cards-duel-another-nonce.mgm", &tampered);
     let printed = stdout_of(&["run", &path]);

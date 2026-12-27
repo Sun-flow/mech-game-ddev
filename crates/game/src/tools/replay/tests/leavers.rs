@@ -13,6 +13,7 @@ mod api {
 #[path = "../../../../../session/tests/support/mod.rs"]
 mod support;
 
+use protocol::MatchFile;
 use session::Command;
 use session::view::PhaseView;
 
@@ -97,14 +98,14 @@ fn section_16_9_a_replay_of_a_round_robin_with_leavers_matches_the_match() {
     assert_eq!(shown.life_points, live.life_points);
     assert_eq!(shown.out, live.out);
     assert_eq!(shown.placings, live.placings);
+    // The same match, whose file lost the pairs of a round (A262).
+    a_round_robin_round_without_pairs_breaks_the_replay(live.file);
 }
 
 /// Section 16.9: "A file whose round of a round robin has an attempt and
 /// no pairs cannot be replayed to the end": the replay shows the rounds
 /// before it and is then broken (13.3).
-#[test]
-fn section_16_9_a_round_robin_round_without_pairs_breaks_the_replay() {
-    let mut file = live_end(&round_robin_with_leavers()).file;
+fn a_round_robin_round_without_pairs_breaks_the_replay(mut file: MatchFile) {
     file.rounds[1].pairs.clear();
     let mut replay = Replay::start(file, None);
     assert!(!replay.is_broken());

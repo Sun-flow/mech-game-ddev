@@ -14,7 +14,7 @@ mod common;
 #[path = "../../session/tests/support/mod.rs"]
 mod support;
 
-use common::{harness, lines_of, stdout_of, verify, write_match_file};
+use common::{harness, lines_of, side_by_side, stdout_of, verify, write_match_file};
 use protocol::hash::to_hex;
 use protocol::match_file::{FileEndReason, NOBODY, OutReason};
 use protocol::plan::decode_round_plan;
@@ -23,9 +23,9 @@ use protocol::MatchFile;
 use support::Table;
 use support::leavers::{
     LiveEnd, OwnerLeaves, card_only_the_right_offer_allows, free_for_all_whose_only_owner_leaves,
-    free_for_all_with_a_leaver, free_for_all_with_a_leaver_and, live_offer, out_on,
-    round_robin_with_an_offender, round_robin_with_leavers, round_robin_with_leavers_and,
-    take_card_and_spend_all,
+    free_for_all_with_a_leaver, free_for_all_with_a_leaver_and, live_offer, nonce_bit_that_matters,
+    out_on, round_robin_with_an_offender, round_robin_with_leavers, round_robin_with_leavers_and,
+    take_card_and_spend_all, turn_nonce_bit,
 };
 
 /// The live end of the match `name`: `leaver-ffa`, a free-for-all with a
@@ -41,14 +41,45 @@ fn live_end(name: &str) -> LiveEnd {
     support::leavers::live_end(&table)
 }
 
+/// Sections 13.5 and 16.9: what `verify`, `run` and `xp` make of the
+/// free-for-all with a leaver, played once (A262).
+#[test]
+fn section_16_9_a_free_for_all_with_a_leaver_is_replayed_as_it_was_played() {
+    let live = live_end("leaver-ffa");
+    side_by_side(&[
+        ("verify and the live points", &|| {
+            a_free_for_all_with_a_leaver_verifies_and_gives_the_live_points(&live);
+        }),
+        ("xp and a player who is out", &|| {
+            xp_lists_the_packs_of_a_player_who_is_out(&live);
+        }),
+    ]);
+}
+
+/// Section 16.9: what `verify` and `run` make of the round robin with
+/// leavers, played once, and of its file changed by hand (A262).
+#[test]
+fn section_16_9_a_round_robin_with_leavers_is_replayed_as_it_was_played() {
+    let live = live_end("leaver-rr");
+    side_by_side(&[
+        ("verify and the live life points", &|| {
+            a_round_robin_with_leavers_verifies_and_gives_the_live_life_points(&live);
+        }),
+        ("a file decided on life points", &|| {
+            verify_judges_life_points_with_the_players_out_at_the_end(&live);
+        }),
+        ("a round without pairs", &|| {
+            a_round_robin_round_without_pairs_cannot_be_replayed(&live);
+        }),
+    ]);
+}
+
 /// Section 16.9: "Before a replay creates an attempt's battle ..., it puts
 /// out every player of that attempt's `out` who is not out yet". Slot 1
 /// surrendered during attempt 0 of round 1, which was then fought again
 /// without their Sniper: `verify` finds no difference, and the points `run`
 /// prints are those of the match (R16.3).
-#[test]
-fn section_16_9_a_free_for_all_with_a_leaver_verifies_and_gives_the_live_points() {
-    let live = live_end("leaver-ffa");
+fn a_free_for_all_with_a_leaver_verifies_and_gives_the_live_points(live: &LiveEnd) {
     let path = write_match_file("leaver-ffa.mgm", &live.file);
     let (status, printed, errors) = verify(&path);
     assert_eq!(errors, "");
@@ -78,9 +109,7 @@ fn section_16_9_a_free_for_all_with_a_leaver_verifies_and_gives_the_live_points(
 /// round 1 and surrendered during that round's first attempt: the lines of
 /// round 1, fought again without them, and of round 2 still hold each of
 /// their packs, at level 1 with the experience they had, none.
-#[test]
-fn section_13_5_xp_lists_the_packs_of_a_player_who_is_out() {
-    let live = live_end("leaver-ffa");
+fn xp_lists_the_packs_of_a_player_who_is_out(live: &LiveEnd) {
     assert!(live.out.contains(&1), "slot 1 is out");
     let path = write_match_file("leaver-ffa-xp.mgm", &live.file);
     let text = stdout_of(&["xp", &path]);
@@ -118,9 +147,7 @@ fn section_13_5_xp_lists_the_packs_of_a_player_who_is_out() {
 /// worked out, and slot 2 during the battle of round 3: `verify` finds no
 /// difference, the `pairs` lines are the file's, every `round` line is the
 /// file's attempt, and the last one holds the life points of the match.
-#[test]
-fn section_16_9_a_round_robin_with_leavers_verifies_and_gives_the_live_life_points() {
-    let live = live_end("leaver-rr");
+fn a_round_robin_with_leavers_verifies_and_gives_the_live_life_points(live: &LiveEnd) {
     let file = &live.file;
     let path = write_match_file("leaver-rr.mgm", file);
     let (status, printed, errors) = verify(&path);
@@ -176,9 +203,8 @@ fn section_16_9_a_round_robin_with_leavers_verifies_and_gives_the_live_life_poin
 /// is left and `verify` agrees; without the players who surrendered, the
 /// replayed life points leave several teams in and decide nothing, and the
 /// players the replay has out (slots 2 and 5) are missing from the file.
-#[test]
-fn section_16_9_verify_judges_life_points_with_the_players_out_at_the_end() {
-    let mut file = live_end("leaver-rr").file;
+fn verify_judges_life_points_with_the_players_out_at_the_end(live: &LiveEnd) {
+    let mut file = live.file.clone();
     file.reason = FileEndReason::LifePoints;
     file.out_slot = NOBODY;
     file.out_reason = OutReason::None;
@@ -202,9 +228,8 @@ fn section_16_9_verify_judges_life_points_with_the_players_out_at_the_end() {
 /// Section 16.9: "A file whose round of a round robin has an attempt and
 /// no pairs cannot be replayed to the end (13.3)": `run` prints the lines
 /// of the rounds before it, then the sentence, and exits with status 1.
-#[test]
-fn section_16_9_a_round_robin_round_without_pairs_cannot_be_replayed() {
-    let mut file = live_end("leaver-rr").file;
+fn a_round_robin_round_without_pairs_cannot_be_replayed(live: &LiveEnd) {
+    let mut file = live.file.clone();
     let whole = stdout_of(&["run", &write_match_file("leaver-rr-whole.mgm", &file)]);
     file.rounds[1].pairs.clear();
     let path = write_match_file("leaver-rr-no-pairs.mgm", &file);
@@ -331,9 +356,12 @@ fn forfeits_in_round_2(name: &str, file: &MatchFile, slot: &str) {
 #[test]
 fn r20_4_the_replay_draws_the_offer_from_the_seed_of_the_last_attempt() {
     let first_attempt_only = |file: &mut MatchFile| file.rounds[0].attempts.truncate(1);
-    let table = free_for_all_with_a_leaver_and(&mut |table| {
-        take_a_card_in_build_2(table, &[1], &[1], first_attempt_only);
-    });
+    let table = free_for_all_with_a_leaver_and(
+        &|table| {
+            card_only_the_right_offer_allows(table, 0, &[1], &[1], first_attempt_only).is_some()
+        },
+        &mut |table| take_a_card_in_build_2(table, &[1], &[1], first_attempt_only),
+    );
     let file = support::leavers::live_end(&table).file;
     assert_eq!(file.rounds[0].attempts.len(), 2);
     verifies_with_no_forfeit("offer-last-attempt.mgm", &file);
@@ -353,9 +381,11 @@ fn r20_4_the_replay_draws_the_offer_from_the_seed_of_the_last_attempt() {
 #[test]
 fn section_16_9_the_replay_works_the_offer_out_without_the_players_of_out_at_build() {
     let nothing = |_: &mut MatchFile| {};
-    let table = free_for_all_whose_only_owner_leaves(OwnerLeaves::BeforeBuild2, &mut |table| {
-        take_a_card_in_build_2(table, &[1], &[], nothing);
-    });
+    let table = free_for_all_whose_only_owner_leaves(
+        OwnerLeaves::BeforeBuild2,
+        &|table| card_only_the_right_offer_allows(table, 0, &[1], &[], nothing).is_some(),
+        &mut |table| take_a_card_in_build_2(table, &[1], &[], nothing),
+    );
     let file = support::leavers::live_end(&table).file;
     assert_eq!(file.rounds[1].out_at_build, [1]);
     verifies_with_no_forfeit("offer-out-at-build.mgm", &file);
@@ -375,9 +405,11 @@ fn section_16_9_the_replay_works_the_offer_out_without_the_players_of_out_at_bui
 #[test]
 fn section_16_9_the_replay_works_the_offer_out_before_it_puts_out_a_player_without_a_plan() {
     let nothing = |_: &mut MatchFile| {};
-    let table = free_for_all_whose_only_owner_leaves(OwnerLeaves::DuringBuild2, &mut |table| {
-        take_a_card_in_build_2(table, &[], &[1], nothing);
-    });
+    let table = free_for_all_whose_only_owner_leaves(
+        OwnerLeaves::DuringBuild2,
+        &|table| card_only_the_right_offer_allows(table, 0, &[], &[1], nothing).is_some(),
+        &mut |table| take_a_card_in_build_2(table, &[], &[1], nothing),
+    );
     let file = support::leavers::live_end(&table).file;
     assert!(file.rounds[1].out_at_build.is_empty());
     assert!(file.rounds[1].plans.iter().all(|plan| plan.slot != 1));
@@ -397,18 +429,14 @@ fn section_16_9_the_replay_works_the_offer_out_before_it_puts_out_a_player_witho
 /// and slot 7 forfeits there.
 #[test]
 fn r20_4_the_replay_draws_a_round_robins_offer_from_the_seed_over_every_plan() {
-    // The nonce of slot 3 in the file's last round with one bit turned.
-    let another_nonce = |file: &mut MatchFile| {
-        let last = file.rounds.last_mut().expect("a round");
-        let plan = last.plans.iter_mut().find(|plan| plan.slot == 3);
-        plan.expect("slot 3's plan").nonce.0[4] ^= 1;
-    };
+    // The bit of slot 3's nonce that is turned.
+    let mut turned = 0;
     let table = round_robin_with_leavers_and(&mut |table| {
         // Slot 7 buys nothing else in Build 2.
         if live_offer(table).round == 2 {
             let out = out_on(table, 0);
-            let take = card_only_the_right_offer_allows(table, 7, &out, &out, another_nonce)
-                .expect("a card the other offer does not allow at its position");
+            let (bit, take) = nonce_bit_that_matters(table, 7, &out, 3, 32);
+            turned = bit;
             take_card_and_spend_all(table, 7, take);
         }
     });
@@ -419,7 +447,7 @@ fn r20_4_the_replay_draws_a_round_robins_offer_from_the_seed_over_every_plan() {
     let mut tampered = file;
     tampered.rounds.truncate(2);
     let round_2 = tampered.rounds.pop().expect("round 2");
-    another_nonce(&mut tampered);
+    turn_nonce_bit(&mut tampered, 3, turned);
     tampered.rounds.push(round_2);
     forfeits_in_round_2("offer-rr-another-nonce.mgm", &tampered, "7");
 }
