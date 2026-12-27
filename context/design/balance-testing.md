@@ -163,7 +163,7 @@ The Skirmisher's Incendiary Rounds, which shares the burn, went from 4 to 6 poin
 The three burn rows are at 30 a second (A256); at the 60 of A255 they were 92, 104 and 126 here.
 At the pace of A253, measured on the two branches together: at 60 a second Flame Lance 301, Scorch Flak 228 and Incendiary Shells 142; at 30 a second 240, 129 and 74; Frost Bolts 3 ± 43, Hunter's Mark 24 ± 17, Attrition Doctrine 27 ± 12, Field Repairs 111 ± 23 (files: `balance/cards-2026-12-25/longer-pace/`).
 
-**At the longer pace (A260).** On `main` of 2026-12-27, with the battles of A253, the burn of A256 and the Chaff of A257, in round 5, 100 armies for the army-wide cards and 24 for each kind; `SPECS.md` 12.18 is filled from this table.
+**At the longer pace (A263).** On `main` of 2026-12-27, with the battles of A253, the burn of A256 and the Chaff of A257, in round 5, 100 armies for the army-wide cards and 24 for each kind; `SPECS.md` 12.18 is filled from this table.
 
 | Card | Worth | Card | Worth |
 | --- | --- | --- | --- |

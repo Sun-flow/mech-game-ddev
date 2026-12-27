@@ -2,7 +2,7 @@
 
 - Date and who: 2026-12-27, Claude (Fable 5.2; read a second time by Opus at high effort in a session of its own) for treemom
 - PR and branch: not opened when this was written (the pull request links this entry), `claude/project-thread-34vl4v`
-- Input: the open point of the card balance pass ([log](2026-12-25-1115-card-balance-pass.md)): section 12.18 was measured at the old pace; decision A260.
+- Input: the open point of the card balance pass ([log](2026-12-25-1115-card-balance-pass.md)): section 12.18 was measured at the old pace; decision A263.
 - Changed:
   - `SPECS.md` 12.18, in a commit before the code: the Army and Kind rows.
   - `sim` (data only): `data/card_worth.rs`, with `tests/card_worth.rs` comparing the two.
