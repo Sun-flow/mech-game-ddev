@@ -33,6 +33,7 @@ pub mod match_file;
 pub mod message;
 pub mod plan;
 pub mod report;
+pub mod situation;
 mod words;
 
 pub use envelope::CloseCode;

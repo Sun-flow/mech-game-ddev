@@ -51,6 +51,7 @@ fn file_on(layout_id: LayoutId, bans: Vec<FilePlan>, rounds: Vec<FileRound>) -> 
         out_reason: OutReason::None,
         out_at_end: Vec::new(),
         started: 0,
+        situation: None,
     }
 }
 

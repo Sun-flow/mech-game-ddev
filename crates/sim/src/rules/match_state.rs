@@ -8,7 +8,7 @@ use crate::data::{
 use crate::num::{PackId, Slot, TeamId, UnitId, Vec2};
 
 /// R6.19: the counter of the first unit a player buys in a match.
-const FIRST_UNIT_COUNTER: u32 = 1;
+pub(super) const FIRST_UNIT_COUNTER: u32 = 1;
 
 /// R8.17: what the rules of sections 8.9 and 8.11 read and change. `session`
 /// keeps it. All of it follows from the match's inputs (the lobby settings,

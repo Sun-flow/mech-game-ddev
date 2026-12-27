@@ -390,12 +390,13 @@ fn cells(row: &ReplayRow) -> [String; 5] {
             mode,
             players,
             rounds,
+            first_round,
             result,
         } => [
             played,
             text(mode_entry(*mode)).to_string(),
             players_text(players),
-            rounds_text(*rounds),
+            rounds_text(*first_round, *rounds),
             result_text(result),
         ],
         ReplaySummary::OtherVersion(version) => [
@@ -557,12 +558,18 @@ fn players_text(players: &ReplayPlayers) -> String {
     }
 }
 
-/// Rounds: "6 rounds" or "1 round".
-fn rounds_text(rounds: u32) -> String {
-    if rounds == 1 {
-        text(&ONE_ROUND).to_string()
-    } else {
-        fill(&ROUND_COUNT, &[(NUMBER, &rounds.to_string())])
+/// Rounds: "6 rounds" or "1 round", and of a match that did not start in
+/// round 1 which they are: "Rounds 3 to 6" or "Round 3".
+fn rounds_text(first: u32, rounds: u32) -> String {
+    let last = first.saturating_add(rounds.saturating_sub(1));
+    match (first, rounds) {
+        (1, 1) => text(&ONE_ROUND).to_string(),
+        (1, _) | (_, 0) => fill(&ROUND_COUNT, &[(NUMBER, &rounds.to_string())]),
+        (_, 1) => fill(&THE_ROUND, &[(NUMBER, &first.to_string())]),
+        _ => fill(
+            &ROUNDS_FROM_TO,
+            &[("A", &first.to_string()), ("B", &last.to_string())],
+        ),
     }
 }
 
@@ -652,6 +659,11 @@ texts! {
     pub const ROUND_COUNT: TextEntry = entry("replays.rounds.count", "N rounds");
     /// Rounds, one.
     pub const ONE_ROUND: TextEntry = entry("replays.rounds.one", "1 round");
+    /// Rounds of a match that started from a situation: the first and the
+    /// last.
+    pub const ROUNDS_FROM_TO: TextEntry = entry("replays.rounds.from_to", "Rounds A to B");
+    /// The same with one round.
+    pub const THE_ROUND: TextEntry = entry("replays.rounds.the", "Round N");
     /// Result: a player won.
     pub const WON: TextEntry = entry("replays.result.won", "NAME won");
     /// Result: a draw.

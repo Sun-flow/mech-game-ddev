@@ -103,8 +103,13 @@ fn can_be_cross_trained(kind: UnitKind, tech: Tech) -> bool {
 /// lists the kind for it, or the player "holds Cross-Training with [it] for
 /// that kind" (R20.18).
 pub fn tech_applies_for(player: &PlayerState, kind: UnitKind, tech: Tech) -> bool {
+    tech_applies_with(&player.cards, kind, tech)
+}
+
+/// [`tech_applies_for`] a player who holds `cards`.
+pub(in crate::rules) fn tech_applies_with(cards: &[HeldCard], kind: UnitKind, tech: Tech) -> bool {
     tech.applies_to(kind)
-        || player.cards.iter().any(|held| {
+        || cards.iter().any(|held| {
             held.card == Card::CrossTraining && held.kind == Some(kind) && held.tech == Some(tech)
         })
 }

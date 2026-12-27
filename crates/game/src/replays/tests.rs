@@ -11,7 +11,10 @@ use protocol::match_file::{
     FileEndReason, FilePlacing, FileRound, FileSeat, MatchOutcome, NOBODY, encode_match_file,
 };
 use protocol::message::{AiLevel, SeatKind};
+use protocol::situation::FileSituation;
 use protocol::{EventKind, MatchFile, MatchId};
+use sim::LayoutId;
+use sim::rules::situation::Situation;
 use ui::frame::{
     LocalTime, ReplayMode, ReplayName, ReplayPlace, ReplayPlayers, ReplayResult, ReplaySummary,
     ReplaysMessage,
@@ -184,9 +187,25 @@ fn section_10_16_the_row_of_a_duel() {
             mode: ReplayMode::Duel,
             players: ReplayPlayers::Duel([name_of(0, "Kestrel"), name_of(1, "Halcyon")]),
             rounds: 6,
+            first_round: 1,
             result: ReplayResult::Won(name_of(0, "Kestrel")),
         }
     );
+
+    // Started from a situation in round 3 (section 13.11).
+    let mut later = duel(6);
+    later.rounds.drain(..2);
+    let rules = later.settings.rules();
+    let situation = Situation::new(LayoutId::Duel, &rules, 3);
+    later.situation = Some(FileSituation::from(&situation));
+    assert!(matches!(
+        summary_of(&encode_match_file(&later), VERSION),
+        ReplaySummary::Match {
+            rounds: 4,
+            first_round: 3,
+            ..
+        }
+    ));
 
     // With an AI seat, slot order kept whatever the file's order; the AI
     // won; the seat with no name is passed on empty.
@@ -201,6 +220,7 @@ fn section_10_16_the_row_of_a_duel() {
         players,
         rounds,
         result,
+        ..
     } = summary_of(&encode_match_file(&file), VERSION)
     else {
         panic!("a row of a match");
@@ -258,6 +278,7 @@ fn section_10_16_the_row_of_a_larger_match() {
             mode: ReplayMode::FreeForAll,
             players: ReplayPlayers::Count(4),
             rounds: 9,
+            first_round: 1,
             result: ReplayResult::Won(name_of(2, "P2")),
         }
     );
