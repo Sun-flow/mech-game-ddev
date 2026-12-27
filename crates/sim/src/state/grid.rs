@@ -15,8 +15,15 @@ const CELL_SIDE: Fx = Fx::from_int(50);
 /// is an implementation value and never changes a result: every rule is
 /// defined by distances, not by cells. It is working memory of the tick, not
 /// part of the state or its digest.
+///
+/// Its cells are those of the arena's grid that the units stand in and the
+/// ones between them, not the whole arena's: a rebuild goes over every cell
+/// it has, and on a large board a small battle stands in a few of them.
 #[derive(Clone, Debug, Default)]
 pub struct UniformGrid {
+    /// The raw x and y of the corner of the grid's first cell: a multiple
+    /// of the cell's side, so the cells are those of a grid over the arena.
+    origin: (i64, i64),
     /// How many cells the grid is wide; 0 before the first rebuild.
     cols: usize,
     /// How many cells the grid is high.
@@ -56,8 +63,24 @@ impl UniformGrid {
     /// accepts, and no others: a grid of one sort of unit, for a lookup that
     /// only ever wants that sort and would otherwise read past all the rest.
     pub(crate) fn rebuild_with(&mut self, state: &BattleState, keep: impl Fn(&Unit) -> bool) {
-        self.cols = cells_along(state.arena_width);
-        self.rows = cells_along(state.arena_height);
+        // The cells from the lowest to the highest the kept units stand in,
+        // along each axis; one cell when there is no such unit.
+        let side = i64::from(CELL_SIDE.raw());
+        let mut bounds: Option<[i64; 4]> = None;
+        for unit in state.units.iter().filter(|unit| unit.alive && keep(unit)) {
+            let (x, y) = (i64::from(unit.pos.x.raw()), i64::from(unit.pos.y.raw()));
+            bounds = Some(match bounds {
+                Some([low_x, high_x, low_y, high_y]) => {
+                    [low_x.min(x), high_x.max(x), low_y.min(y), high_y.max(y)]
+                }
+                None => [x, x, y, y],
+            });
+        }
+        let [low_x, high_x, low_y, high_y] = bounds.unwrap_or([0; 4]);
+        let first = (low_x.div_euclid(side), low_y.div_euclid(side));
+        self.origin = (first.0 * side, first.1 * side);
+        self.cols = cells_between(first.0, high_x.div_euclid(side));
+        self.rows = cells_between(first.1, high_y.div_euclid(side));
         let cell_count = self.cols * self.rows;
 
         // A counting sort in three passes over the units in ID order, so the
@@ -164,7 +187,19 @@ impl UniformGrid {
         // the grid counts as in the nearest cell, here as in `rebuild`, so
         // every unit within the radius is in one of these cells.
         let reach = i64::from(radius.raw());
-        let (x, y) = (i64::from(centre.x.raw()), i64::from(centre.y.raw()));
+        let (x, y) = (
+            i64::from(centre.x.raw()) - self.origin.0,
+            i64::from(centre.y.raw()) - self.origin.1,
+        );
+        // A circle that ends before the first cell or begins after the last
+        // holds no unit of the grid: every one stands inside its cells.
+        if x + reach < 0 || y + reach < 0 {
+            return;
+        }
+        let side = i64::from(CELL_SIDE.raw());
+        if x - reach >= to_i64(self.cols) * side || y - reach >= to_i64(self.rows) * side {
+            return;
+        }
         let (first_col, last_col) = (
             cell_along(x - reach, self.cols),
             cell_along(x + reach, self.cols),
@@ -196,8 +231,8 @@ impl UniformGrid {
 
     /// The number of the cell that holds `pos`.
     fn cell_of(&self, pos: Vec2) -> usize {
-        let col = cell_along(i64::from(pos.x.raw()), self.cols);
-        let row = cell_along(i64::from(pos.y.raw()), self.rows);
+        let col = cell_along(i64::from(pos.x.raw()) - self.origin.0, self.cols);
+        let row = cell_along(i64::from(pos.y.raw()) - self.origin.1, self.rows);
         row * self.cols + col
     }
 }
@@ -217,16 +252,20 @@ fn living_index(state: &BattleState, entry: &GridEntry) -> Option<usize> {
         .map(|_| index)
 }
 
-/// How many cells cover a side of the arena of length `length`: at least one.
-fn cells_along(length: Fx) -> usize {
-    let side = i64::from(CELL_SIDE.raw());
-    let cells = (i64::from(length.raw()) + side - 1).div_euclid(side).max(1);
-    usize::try_from(cells).unwrap_or(1)
+/// How many cells there are from cell `first` to cell `last` along an axis:
+/// at least one.
+fn cells_between(first: i64, last: i64) -> usize {
+    usize::try_from(last - first + 1).unwrap_or(1).max(1)
 }
 
-/// The column (or row) of the raw coordinate `raw` in a grid of `count`
-/// columns (or rows): the cell it falls in, or the nearest one when it lies
-/// outside the grid.
+/// `count` as an `i64`; a count that does not fit is as large as one can be.
+fn to_i64(count: usize) -> i64 {
+    i64::try_from(count).unwrap_or(i64::MAX)
+}
+
+/// The column (or row) of the raw coordinate `raw`, counted from the grid's
+/// origin, in a grid of `count` columns (or rows): the cell it falls in, or
+/// the nearest one when it lies outside the grid.
 fn cell_along(raw: i64, count: usize) -> usize {
     crate::num::cell_along(raw, i64::from(CELL_SIDE.raw()), count)
 }
