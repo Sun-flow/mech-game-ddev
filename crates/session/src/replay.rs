@@ -38,6 +38,7 @@ use protocol::event::{LpChange, PairingBoard, PointsChange};
 use protocol::match_file::{AttemptStatus, FileAttempt, FilePlan, FileRound};
 use protocol::plan::{decode_ban_list, decode_round_plan};
 use protocol::{MatchFile, MatchId, Nonce};
+use sim::rules::situation::Situation;
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
     begin_round, match_decision, new_match_with, put_out, record_statistics,
@@ -59,8 +60,9 @@ pub use crate::match_flow::counted;
 /// pair or, with none, by every player.
 pub use crate::match_flow::result_on;
 use crate::match_flow::{
-    boards_of_round, confirmation_of, create_round_battle, deal_round_offer, give_gold_of_cards,
-    is_round_robin, match_bans, match_status, points_gained, scores_points, seed_for_next_offer,
+    boards_of_round, confirmation_of, create_round_battle, deal_round_offer, deal_situation_offer,
+    give_gold_of_cards, is_round_robin, match_bans, match_status, points_gained, scores_points,
+    seed_for_next_offer,
 };
 use crate::view::Confirmation;
 
@@ -193,11 +195,16 @@ pub struct Stepper {
     /// ([`seed_for_next_offer`]): that of the last attempt the file holds
     /// for the round begun last; 0 before the first round.
     seed_for_offer: u64,
+    /// Section 13.11: the situation the file starts from, until its round's
+    /// build phase is replayed.
+    starts_from: Option<Situation>,
 }
 
 impl Stepper {
-    /// The match of `file` after its ban phase. `None` when the file names
-    /// a layout or a wall layout that is not one of section 12.5.
+    /// The match of `file` after its ban phase, or in the build phase of the
+    /// situation it starts from (section 13.11). `None` when the file names
+    /// a layout or a wall layout that is not one of section 12.5, or a
+    /// situation that is refused.
     ///
     /// R8.29, R16.10 and R7.11: each ban list, in slot order, is validated;
     /// a player whose list is not valid is out; the vote over the valid
@@ -209,16 +216,26 @@ impl Stepper {
         if file.walls_in_use > WallLayoutId::MAX {
             return None;
         }
-        let state = new_match_with(
-            layout,
-            WallLayoutId(file.walls_in_use),
-            file.settings.rules(),
-        );
-        // R16.3: "Every player starts with 0 points."
+        let (situation, state) = match file.start_from_situation().ok()? {
+            Some((situation, state)) => (Some(situation), state),
+            None => {
+                let walls = WallLayoutId(file.walls_in_use);
+                (None, new_match_with(layout, walls, file.settings.rules()))
+            }
+        };
+        // R16.3: "Every player starts with 0 points", or with those of the
+        // situation (section 13.11), whose players are in slot order too.
         let points = if scores_points(layout) {
             let mut slots: Vec<Slot> = state.players.iter().map(|player| player.slot).collect();
             slots.sort_unstable();
-            slots.into_iter().map(|slot| (slot, 0)).collect()
+            let points = |slot: Slot| {
+                let given = situation.iter().flat_map(|situation| &situation.players);
+                given
+                    .filter(|player| player.slot == slot)
+                    .map(|player| player.points)
+                    .sum()
+            };
+            slots.into_iter().map(|slot| (slot, points(slot))).collect()
         } else {
             Vec::new()
         };
@@ -230,6 +247,7 @@ impl Stepper {
             points,
             match_status: AttemptStatus::Verified,
             seed_for_offer: 0,
+            starts_from: situation,
         };
         stepper.apply_ban_lists(&file.bans);
         Some(stepper)
@@ -283,7 +301,12 @@ impl Stepper {
     /// its pair (section 16.9) and reads none from the file. `None` when
     /// the round's number is not the next one.
     pub(crate) fn build_phase(&mut self, file_round: &FileRound) -> Option<RoundBegun> {
-        begin_round(&mut self.state);
+        // Section 13.3: "the first round's build phase begins with the
+        // state and the offer the situation gives".
+        let situation = self.starts_from.take();
+        if situation.is_none() {
+            begin_round(&mut self.state);
+        }
         if self.state.round != file_round.round {
             return None;
         }
@@ -291,7 +314,12 @@ impl Stepper {
         // were out when the build phase started, whom the file names.
         self.put_out_all(file_round.out_at_build.iter().map(|slot| Slot(*slot)));
         // Section 13.3: "a replay works each round's [offer] out again".
-        deal_round_offer(&mut self.state, &self.match_id, self.seed_for_offer);
+        match situation {
+            Some(situation) => {
+                deal_situation_offer(&mut self.state, &self.match_id, &situation);
+            }
+            None => deal_round_offer(&mut self.state, &self.match_id, self.seed_for_offer),
+        }
         if self.players_go_out_mid_match() {
             self.put_out_the_planless(&file_round.plans);
         }

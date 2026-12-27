@@ -208,6 +208,7 @@ pub mod test_support {
             out_reason: OutReason::None,
             out_at_end: Vec::new(),
             started: 0,
+            situation: None,
         }
     }
 

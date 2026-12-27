@@ -8,6 +8,7 @@ use protocol::hash::walls_in_use;
 use protocol::match_file::{AttemptStatus, FileSeat, OutReason};
 use protocol::message::{self as wire, AiLevel, BattleSpeed, LobbyState, PhaseKind, SeatKind};
 use protocol::{EventContext, GameEvent, MatchId, Message};
+use sim::rules::situation::Situation;
 use sim::rules::{begin_round, new_match_with};
 use sim::{LayoutId, MatchState, Slot, TeamId, UnitKind};
 
@@ -15,8 +16,10 @@ use super::Ctx;
 use super::exchange::Exchange;
 use super::fight::Fight;
 use super::placings::{OutHow, PlacingRule, Standing, WentOut, placings};
+use super::points::scores_points;
 use super::robin::Robin;
-use super::round_boards::deal_round_offer;
+use super::round_boards::{deal_round_offer, deal_situation_offer};
+use super::round_robin::PairingHistory;
 use crate::command::{Command, Refusal, SurrenderBlocked};
 use crate::constants::FLOW_CONSTANTS;
 use crate::draft::DraftPlan;
@@ -174,12 +177,35 @@ pub(super) fn paces(mode: PlayMode, local_slot: Slot) -> bool {
 }
 
 /// The first `Phase` after `Start`: (0, 0, ban) with draft/ban on, otherwise
-/// (1, 0, build) (section 7.3).
-pub(super) fn first_phase(lobby: &LobbyState) -> (u32, u8, PhaseKind) {
-    if lobby.settings.draft_ban {
+/// (1, 0, build) (section 7.3); from a situation, its round's build phase
+/// (section 13.11).
+pub(super) fn first_phase(
+    lobby: &LobbyState,
+    situation: Option<&Situation>,
+) -> (u32, u8, PhaseKind) {
+    if let Some(situation) = situation {
+        (situation.round, 0, PhaseKind::Build)
+    } else if lobby.settings.draft_ban {
         (0, 0, PhaseKind::Ban)
     } else {
         (1, 0, PhaseKind::Build)
+    }
+}
+
+/// The state a match of `lobby` with the ID `match_id` starts in (R8.20), or
+/// the one `situation` gives (section 13.11). `None` when the lobby's layout
+/// is not one of the game's, or the situation does not fit the match.
+pub(super) fn starting_state(
+    lobby: &LobbyState,
+    match_id: &MatchId,
+    situation: Option<&Situation>,
+) -> Option<MatchState> {
+    let layout = LayoutId::from_number(lobby.layout)?;
+    let walls = walls_in_use(layout, lobby.settings.walls, match_id);
+    let rules = lobby.settings.rules();
+    match situation {
+        Some(situation) => situation.start(layout, walls, rules).ok(),
+        None => Some(new_match_with(layout, walls, rules)),
     }
 }
 
@@ -231,6 +257,22 @@ fn players_at_start(state: &MatchState, lobby: &LobbyState) -> Vec<Player> {
         .collect()
 }
 
+/// Section 13.11: the points of `situation` and who went out in which round
+/// before it. How they went out is not said: the rounds were not played, so
+/// each is said to have gone out the way of the mode, on life points, or by
+/// surrendering where nobody has any (R16.3).
+fn take_standings(players: &mut [Player], situation: &Situation, layout: LayoutId) {
+    let how = if scores_points(layout) {
+        OutHow::Surrender
+    } else {
+        OutHow::LifePoints
+    };
+    for (player, given) in players.iter_mut().zip(&situation.players) {
+        player.points = given.points;
+        player.went_out = given.out.map(|round| WentOut { round, how });
+    }
+}
+
 /// Section 13.3: the seats of the match file, one per player of the match,
 /// in slot order.
 fn file_seats(players: &[Player]) -> Vec<FileSeat> {
@@ -258,24 +300,30 @@ pub(super) fn timer_ms(elapsed_ms: u64) -> u32 {
 impl Match {
     /// `Start` (section 7.3): the match of `lobby` with the ID `match_id`,
     /// in its first phase. An AI seat plays at its lobby seat's level
-    /// (R19.2). `None` when the lobby's layout is not one of the game's.
+    /// (R19.2). With a `situation` the match starts from that instead, in
+    /// its round's build phase, with no ban phase (section 13.11). `None`
+    /// when [`starting_state`] has none.
     pub(super) fn begin(
         ctx: &mut Ctx<'_>,
         mode: PlayMode,
         local_slot: Slot,
         lobby: LobbyState,
         match_id: MatchId,
+        situation: Option<&Situation>,
     ) -> Option<Match> {
-        let layout = LayoutId::from_number(lobby.layout)?;
-        let walls = walls_in_use(layout, lobby.settings.walls, &match_id);
-        let state = new_match_with(layout, walls, lobby.settings.rules());
-        let players = players_at_start(&state, &lobby);
+        let state = starting_state(&lobby, &match_id, situation)?;
+        let walls = state.wall_layout;
+        let mut players = players_at_start(&state, &lobby);
+        if let Some(situation) = situation {
+            take_standings(&mut players, situation, state.layout);
+        }
         let record = MatchRecord::start(
             &ctx.config.game_version,
             match_id,
             &lobby,
             walls,
             file_seats(&players),
+            situation,
         );
         let started = EventKind::MatchStarted {
             layout: lobby.layout,
@@ -328,7 +376,9 @@ impl Match {
         ctx.pending
             .presentation
             .push(PresentationEvent::MatchStarted);
-        if draft_ban {
+        if let Some(situation) = situation {
+            game.enter_situation(ctx, situation);
+        } else if draft_ban {
             game.log(
                 ctx,
                 EventKind::PhaseStarted {
@@ -539,6 +589,22 @@ impl Match {
         // R20.4: "The offer is worked out once, when the build phase
         // starts".
         deal_round_offer(&mut self.state, &self.match_id, self.seed_for_offer);
+        self.open_build(ctx);
+    }
+
+    /// Section 13.11: the match starts in the build phase of `situation`,
+    /// whose state it has: the round's gold is granted already, and the
+    /// offer is worked out only where the situation leaves it to R20.4.
+    fn enter_situation(&mut self, ctx: &mut Ctx<'_>, situation: &Situation) {
+        self.seed_for_offer = situation.seed_before;
+        self.robin.history = PairingHistory::before(situation);
+        deal_situation_offer(&mut self.state, &self.match_id, situation);
+        self.open_build(ctx);
+    }
+
+    /// The build phase of the round the match state is in begins, its gold
+    /// granted and its offer worked out.
+    fn open_build(&mut self, ctx: &mut Ctx<'_>) {
         self.out_at_build = out_numbers(&self.state);
         self.phase = MatchPhase::Build(BuildPhase {
             exchange: Exchange::new(

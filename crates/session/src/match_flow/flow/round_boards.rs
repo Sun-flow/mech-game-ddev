@@ -23,6 +23,7 @@ use ai::Opponent;
 use protocol::event::PairingBoard;
 use protocol::hash::{card_offer_seed, round_digest, round_seed, wild_drop_seed};
 use protocol::{MatchId, Nonce, StateDigest};
+use sim::rules::situation::{Situation, StartingOffer};
 use sim::rules::{MatchState, RoundResult, deal_offer, grant_card_gold, round_result};
 use sim::state::create_battle;
 use sim::{BattleState, LayoutId, Slot};
@@ -93,6 +94,20 @@ pub fn deal_round_offer(state: &mut MatchState, match_id: &MatchId, seed_of_roun
     deal_offer(state, seed, |slot| {
         wild_drop_seed(match_id, round, seed_of_round_before, slot.0)
     });
+}
+
+/// Section 13.11: the offer of the round a match starts in from `situation`,
+/// whose state `state` is: worked out like any round's when the situation
+/// says so, and otherwise the one it gave the state, or none. The live match
+/// and the stepper both call it.
+pub(crate) fn deal_situation_offer(
+    state: &mut MatchState,
+    match_id: &MatchId,
+    situation: &Situation,
+) {
+    if situation.offer == StartingOffer::Drawn {
+        deal_round_offer(state, match_id, situation.seed_before);
+    }
 }
 
 /// A board that was fought: who fought on it, and its battle. The pair is

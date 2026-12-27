@@ -1679,6 +1679,7 @@ dependencies = [
  "gamelog",
  "net",
  "protocol",
+ "serde",
  "serde_json",
  "session",
  "sim",

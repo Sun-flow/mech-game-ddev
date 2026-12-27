@@ -207,7 +207,11 @@ impl Lobby {
     /// encoded ([`super::start_ai_only_match`]); the match file is where
     /// level 0 is written (section 13.3). No command of a lobby gives a
     /// seat level 0.
-    pub(super) fn of_ai_seats(layout: LayoutId, levels: [AiLevel; 2], starting_gold: u16) -> Lobby {
+    pub(super) fn of_ai_seats(
+        layout: LayoutId,
+        levels: [AiLevel; 2],
+        settings: MatchSettings,
+    ) -> Lobby {
         let seat = |slot: u8| Seat {
             slot,
             kind: SeatKind::Ai,
@@ -222,10 +226,8 @@ impl Lobby {
             state: LobbyState {
                 layout: layout as u8,
                 settings: MatchSettings {
-                    walls: WALLS_RANDOM,
                     draft_ban: false,
-                    starting_gold,
-                    ..MatchSettings::against_ai_start()
+                    ..settings
                 },
                 seats: (0..seat_count(layout)).map(seat).collect(),
             },

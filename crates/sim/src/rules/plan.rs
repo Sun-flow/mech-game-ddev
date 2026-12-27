@@ -704,7 +704,7 @@ fn spans_overlap(a_from: Fx, a_to: Fx, b_from: Fx, b_to: Fx) -> bool {
 }
 
 /// Whether `inner` lies wholly inside `outer`; touching its edge is allowed.
-fn rect_inside(inner: &Rect, outer: &Rect) -> bool {
+pub(super) fn rect_inside(inner: &Rect, outer: &Rect) -> bool {
     inner.min.x >= outer.min.x
         && inner.min.y >= outer.min.y
         && inner.max.x <= outer.max.x
@@ -825,7 +825,7 @@ pub fn pack_boxes_of<'a>(
 
 /// Whether `placed` overlaps the blocked rectangle (R8.2) of a wall of the
 /// wall layout in use.
-fn overlaps_wall(wall_layout_in_use: WallLayoutId, placed: &Rect) -> bool {
+pub(super) fn overlaps_wall(wall_layout_in_use: WallLayoutId, placed: &Rect) -> bool {
     wall_layout(wall_layout_in_use).is_some_and(|row| {
         row.walls
             .iter()

@@ -5,6 +5,7 @@
 
 #![allow(dead_code, reason = "each test file uses its own part")]
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
@@ -18,10 +19,12 @@ use protocol::match_file::{
 use protocol::message::{AiLevel, MatchSettings, SeatKind};
 use protocol::plan::encode_round_plan;
 use protocol::{MatchFile, MatchId, Nonce, StateDigest};
+use session::{RandomSource, Session, SessionConfig};
 use sim::data::layout;
+use sim::rules::situation::Situation;
 use sim::rules::{MatchState, RoundResult, apply_plan, begin_round, round_result};
 use sim::state::{BattleStatus, TickFrame, create_battle, step, write_state_bytes};
-use sim::{BattleState, Fx, LayoutId, PlannedPack, RoundPlan, Slot, UnitId, UnitKind, Vec2};
+use sim::{BattleState, Fx, LayoutId, PlannedPack, Rng, RoundPlan, Slot, UnitId, UnitKind, Vec2};
 
 /// The game's version: every crate shares it (section 7.2). `run` and
 /// `verify` refuse a file of another version, so it is read from the build.
@@ -69,22 +72,68 @@ pub fn side_by_side(parts: &[(&str, &(dyn Fn() + Sync))]) {
     assert!(failed.is_empty(), "failed: {}", failed.join("; "));
 }
 
-/// How many seeds [`first_that_gives`] tries before it says that none does.
-const TRIES: u64 = 100;
+/// The random bytes of a match (R5.3): `said`, then those of a generator.
+pub struct Source {
+    said: VecDeque<u8>,
+    then: Rng,
+}
 
-/// SPECS.md 13.8, A262: finds a seed whose match has what a test needs. It
-/// calls `attempt` with `likely`, a seed that had it when the test was
-/// written, then with 0, 1, 2 and so on, and returns what the first call
-/// that finds it gives; `wanted` names it for the message when none does.
-pub fn first_that_gives<T>(
-    likely: u64,
-    wanted: &str,
-    mut attempt: impl FnMut(u64) -> Option<T>,
-) -> T {
-    std::iter::once(likely)
-        .chain((0..TRIES).filter(|seed| *seed != likely))
-        .find_map(&mut attempt)
-        .unwrap_or_else(|| panic!("none of {TRIES} seeds gives {wanted}"))
+impl Source {
+    pub fn seeded(seed: u64) -> Source {
+        Source {
+            said: VecDeque::new(),
+            then: Rng::from_seed(seed),
+        }
+    }
+
+    /// The bytes `file` was played with, from its round `round` on: the
+    /// match ID, then in each round the nonces in slot order (section 13.5).
+    pub fn of(file: &MatchFile, round: u32) -> Source {
+        let later = file.rounds.iter().filter(|held| held.round >= round);
+        let nonces = later.flat_map(|held| held.plans.iter().flat_map(|plan| plan.nonce.0));
+        Source {
+            said: file.match_id.0.into_iter().chain(nonces).collect(),
+            then: Rng::from_seed(0),
+        }
+    }
+}
+
+impl RandomSource for Source {
+    fn fill(&mut self, bytes: &mut [u8]) {
+        for byte in bytes {
+            let said = self.said.pop_front();
+            *byte = said.unwrap_or_else(|| self.then.next_u64().to_le_bytes()[0]);
+        }
+    }
+}
+
+/// Plays a match of AI seats with `levels` in turn, from `situation` where
+/// one is given (section 13.11), until it is decided or has `rounds` rounds.
+pub fn play(
+    layout: LayoutId,
+    levels: [AiLevel; 2],
+    settings: MatchSettings,
+    source: Source,
+    rounds: usize,
+    situation: Option<Situation>,
+) -> MatchFile {
+    let config = SessionConfig {
+        game_version: VERSION.to_string(),
+        corrupt_tick: None,
+    };
+    let mut session = Session::new(config, Box::new(source));
+    if let Some(situation) = situation {
+        session
+            .start_next_match_from(situation)
+            .expect("at the main menu");
+    }
+    session
+        .start_ai_only_match_with(layout, levels, settings)
+        .expect("the match starts");
+    (0..100_000)
+        .flat_map(|update| session.update(update * 1_000, Vec::new()).match_files)
+        .find(|file| file.outcome != MatchOutcome::NotFinished || file.rounds.len() >= rounds)
+        .expect("the match goes on")
 }
 
 /// The usage text of a run with arguments the program does not understand
@@ -298,6 +347,7 @@ pub fn duel_file(rounds: Vec<FileRound>) -> MatchFile {
         out_reason: OutReason::None,
         out_at_end: Vec::new(),
         started: 0,
+        situation: None,
     }
 }
 

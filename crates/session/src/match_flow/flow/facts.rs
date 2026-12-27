@@ -74,11 +74,15 @@ pub(crate) fn context(session: &Session) -> EventContext {
 /// Section 7.3 and R7.7, on a joiner in the lobby: the first `Phase` of the
 /// host's `Start` that arrived, as (round, attempt, phase), until it
 /// arrives and the match begins: "(0, 0, ban) with draft/ban on, otherwise
-/// (1, 0, build)". `None` when no `Start` arrived in the lobby the session
+/// (1, 0, build)", or the round of the situation this client was told
+/// (section 13.11). `None` when no `Start` arrived in the lobby the session
 /// is in, and outside a lobby.
 pub(crate) fn first_phase_awaited(session: &Session) -> Option<(u32, u8, PhaseKind)> {
     match &session.flow.stage {
-        Stage::Lobby(lobby) => lobby.starting.map(|_| first_phase(&lobby.state)),
+        Stage::Lobby(lobby) => {
+            let situation = session.flow.next_situation.as_ref();
+            lobby.starting.map(|_| first_phase(&lobby.state, situation))
+        }
         Stage::Menu | Stage::Match(_) => None,
     }
 }

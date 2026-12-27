@@ -18,6 +18,7 @@ use gamelog::DataFolders;
 use gamelog::matches::{folder_names, is_match_file_name, match_file_names, start_ms};
 use protocol::match_file::{MatchOutcome, decode_match_file, read_game_version};
 use protocol::message::SeatKind;
+use protocol::situation::FileSituation;
 use protocol::{EventContext, EventKind, GameEvent, MatchFile, MatchId};
 use sim::LayoutId;
 use ui::frame::{
@@ -271,6 +272,7 @@ fn summed_up(file: &MatchFile) -> ReplaySummary {
         mode,
         players,
         rounds: u32::try_from(file.rounds.len()).unwrap_or(u32::MAX),
+        first_round: file.situation.as_ref().map_or(1, FileSituation::round),
         result,
     }
 }

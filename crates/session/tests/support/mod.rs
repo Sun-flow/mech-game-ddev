@@ -32,6 +32,7 @@ use protocol::{
 };
 use sim::data::layout;
 use sim::num::split_mix_64;
+use sim::rules::situation::Situation;
 use sim::state::write_state_bytes;
 use sim::{BattleState, Fx, LayoutId, PackId, Slot, UnitKind, Vec2};
 
@@ -88,16 +89,16 @@ impl RandomSource for Seeded {
 }
 
 /// How many values [`first_that_gives`] tries before it says that none does.
-const TRIES: u64 = 500;
+const TRIES: u64 = 100;
 
-/// SPECS.md 13.8, A262: finds a match in which the situation a test needs comes up. It
-/// calls `attempt` with `likely`, then with 0, 1, 2 and so on, and returns
-/// what the first call that finds the situation gives; `wanted` names it
-/// for the message when none does.
+/// SPECS.md 13.8: finds a draw a test of the draw itself can use: it calls
+/// `attempt` with `likely`, then with 0, 1, 2 and so on, and returns what
+/// the first call that finds one gives; `wanted` names it for the message
+/// when none does. A test that needs a certain match state starts from it
+/// instead ([`Table::duel_from`], A267).
 ///
-/// `likely` is a value that found it at once when the test was written. A
-/// change to the cards, to a number or to the AI may move it: the test then
-/// searches, and only takes longer until somebody writes the new value in.
+/// `likely` is a value that found it at once when the test was written; when
+/// a change moves it the test searches, and only takes longer.
 pub fn first_that_gives<T>(
     likely: u64,
     wanted: &str,
@@ -633,6 +634,36 @@ impl Table {
         table.set_settings(settings);
         table.start();
         table
+    }
+
+    /// As [`Table::duel`], but the match starts from `situation` (section
+    /// 13.11), which both sessions are told while they are at the main menu.
+    pub fn duel_from(
+        seed: u64,
+        delay: DelayModel,
+        settings: MatchSettings,
+        situation: &Situation,
+    ) -> Table {
+        let mut table = Table::new(seed);
+        table.network.set_delay(delay);
+        let host = table.add();
+        let joiner = table.add();
+        table.start_next_match_from(situation);
+        let invite = table.host(host, "Player 1");
+        table.join(joiner, &invite, "Player 2");
+        table.set_settings(settings);
+        table.start();
+        table
+    }
+
+    /// Section 13.11: every client's next match starts from `situation`.
+    pub fn start_next_match_from(&mut self, situation: &Situation) {
+        for client in &mut self.clients {
+            client
+                .session
+                .start_next_match_from(situation.clone())
+                .expect("at the main menu");
+        }
     }
 
     /// The host edits the match settings, if they differ from what a lobby

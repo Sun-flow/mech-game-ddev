@@ -10,8 +10,10 @@ use protocol::match_file::{
     FileSeat, MatchOutcome, NOBODY, OutReason,
 };
 use protocol::message::{LobbyState, MatchSettings};
+use protocol::situation::FileSituation;
 use protocol::{MatchFile, MatchId, StateDigest};
 use sim::rules::MatchState;
+use sim::rules::situation::Situation;
 use sim::{Slot, WallLayoutId};
 
 use crate::session::Session;
@@ -31,13 +33,15 @@ pub(super) struct MatchRecord {
 
 impl MatchRecord {
     /// The record of a match at `Start`: fields 1 to 6, no bans, no rounds,
-    /// and "not finished" as the outcome.
+    /// "not finished" as the outcome, and the situation it starts from, if
+    /// it does (field 11).
     pub(super) fn start(
         game_version: &str,
         match_id: MatchId,
         lobby: &LobbyState,
         walls_in_use: WallLayoutId,
         seats: Vec<FileSeat>,
+        situation: Option<&Situation>,
     ) -> MatchRecord {
         MatchRecord {
             file: MatchFile {
@@ -57,6 +61,7 @@ impl MatchRecord {
                 out_reason: OutReason::None,
                 out_at_end: Vec::new(),
                 started: 0,
+                situation: situation.map(FileSituation::from),
             },
         }
     }
@@ -200,6 +205,7 @@ pub(crate) fn match_file(session: &Session) -> MatchFile {
             },
             WallLayoutId::NONE,
             Vec::new(),
+            None,
         )
         .file(),
     }

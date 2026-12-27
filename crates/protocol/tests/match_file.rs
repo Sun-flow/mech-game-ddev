@@ -13,6 +13,9 @@ use protocol::match_file::{
     decode_match_file, encode_match_file, read_game_version,
 };
 use protocol::message::{AiLevel, MatchSettings, SeatKind};
+use protocol::situation::FileSituation;
+use sim::rules::situation::{Situation, StartingOffer};
+use sim::{Card, Fx, GoldSpent, Offer, OfferedCard, Slot, Tech, UnitKind, Vec2};
 
 fn sample_file() -> MatchFile {
     MatchFile {
@@ -109,6 +112,7 @@ fn sample_file() -> MatchFile {
         out_reason: OutReason::InvalidPlan,
         out_at_end: Vec::new(),
         started: 0,
+        situation: None,
     }
 }
 
@@ -134,6 +138,7 @@ fn minimal_file() -> MatchFile {
         out_reason: OutReason::None,
         out_at_end: Vec::new(),
         started: 0,
+        situation: None,
     }
 }
 
@@ -184,13 +189,14 @@ fn section_13_3_minimal_file_bytes() {
         0,    // out_reason
         0,    // out_at_end
         0,    // started
+        0,    // situation: none (A266)
     ]);
     let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(
         &expected[0..12],
         &[
-            0x4D, 0x47, 0x44, 0x31, 0x07, 0x00, 100, 0x00, 48, 0x00, 0x00, 0x00
+            0x4D, 0x47, 0x44, 0x31, 0x07, 0x00, 100, 0x00, 49, 0x00, 0x00, 0x00
         ]
     );
     assert_eq!(encode_match_file(&minimal_file()), expected);
@@ -253,6 +259,8 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
     // out_at_end (none), started 1,766,293,200,000 ms (A236).
     payload.extend_from_slice(&[0, 0, 255, 0, 255, 0, 0]);
     payload.extend_from_slice(&[0x80, 0xB9, 0x9D, 0xFA, 0xB3, 0x33]);
+    // situation: none (A266).
+    payload.push(0);
     let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
@@ -350,9 +358,10 @@ fn section_13_3_payload_that_does_not_decode() {
 #[test]
 fn section_13_3_choice_numbers_out_of_range() {
     let good = encode_match_file(&minimal_file());
-    // The file's last byte is `started` 0 (A236), the one before it the
-    // length of `out_at_end` (section 16.9); `out_reason` comes before both.
-    let last = good.len() - 3;
+    // The file's last byte is `situation` no (A266), the ones before it
+    // `started` 0 (A236) and the length of `out_at_end` (section 16.9);
+    // `out_reason` comes before them.
+    let last = good.len() - 4;
     // out_reason 6.
     let mut bad = good.clone();
     bad[last] = 6;
@@ -465,8 +474,8 @@ fn section_16_7_placings_bytes_follow_the_outcome() {
     payload.extend_from_slice(&[2, 3, 3, 1]);
     // out_at_end: one slot, 3 (section 16.9).
     payload.extend_from_slice(&[1, 3]);
-    // started: not known (A236).
-    payload.push(0);
+    // started: not known (A236), and no situation (A266).
+    payload.extend_from_slice(&[0, 0]);
     let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
@@ -743,8 +752,8 @@ fn section_16_9_pairs_and_out_bytes() {
     // out_reason 0, out_at_end of four slots.
     payload.extend_from_slice(&[1, 0, 0, 2, 7, 0]);
     payload.extend_from_slice(&[4, 2, 3, 5, 7]);
-    // started: not known (A236).
-    payload.push(0);
+    // started: not known (A236), and no situation (A266).
+    payload.extend_from_slice(&[0, 0]);
     let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
@@ -846,6 +855,102 @@ fn r20_1_the_card_settings_are_in_the_file_and_ruleset_0_is_the_only_one() {
         file.settings.card_ruleset = ruleset;
         assert_out_of_range(&file);
     }
+}
+
+/// The minimal file, started from `situation`.
+fn file_from(situation: &Situation) -> MatchFile {
+    MatchFile {
+        layout: 0,
+        situation: Some(FileSituation::from(situation)),
+        rounds: Vec::new(),
+        bans: Vec::new(),
+        ..minimal_file()
+    }
+}
+
+/// Field 11: every field of a situation is read back as it was written.
+#[test]
+fn a266_a_situation_round_trips() {
+    let mut situation = Situation::new(sim::LayoutId::Duel, &minimal_file().settings.rules(), 3);
+    situation.banned = vec![UnitKind::Scout];
+    situation.seed_before = u64::MAX;
+    situation.offer = StartingOffer::Given(Offer {
+        cards: vec![
+            OfferedCard {
+                card: Card::Elite,
+                kind: Some(UnitKind::Sniper),
+            },
+            OfferedCard {
+                card: Card::WildDrop,
+                kind: None,
+            },
+        ],
+        wild_kinds: vec![(Slot(0), UnitKind::Shield), (Slot(1), UnitKind::Dragoon)],
+    });
+    let player = &mut situation.players[1];
+    player.lp = -5;
+    player.gold = 1_000_000;
+    player.bulk_count = 2;
+    player.gold_from_cards = 50;
+    player.spent = GoldSpent {
+        units: 1,
+        techs: 2,
+        levels: 3,
+        cards: 4,
+    };
+    let centre = Vec2 {
+        x: Fx::from_int(900),
+        y: Fx::from_int(700),
+    };
+    player.place(UnitKind::Shield, 300, centre);
+    player.packs[0].rotated = true;
+    player.packs[0].xp = 7;
+    player.own(UnitKind::Chaff, Tech::Scavenge);
+    player.hold(Card::Elite, Some(UnitKind::Shield), None);
+    player.cards[0].used = true;
+    let file = file_from(&situation);
+    assert_round_trips(&file);
+    let read = file.situation.as_ref().and_then(FileSituation::read);
+    assert_eq!(read, Some(situation.clone()));
+
+    for offer in [StartingOffer::Drawn, StartingOffer::None] {
+        situation.offer = offer;
+        let file = file_from(&situation);
+        assert_round_trips(&file);
+        let read = file.situation.as_ref().and_then(FileSituation::read);
+        assert_eq!(read, Some(situation.clone()));
+    }
+}
+
+/// Section 13.3: "A situation that section 13.11 refuses makes the file one
+/// that cannot be read", and with one "`bans` is empty and `rounds` begins
+/// with the situation's round".
+#[test]
+fn a266_a_file_with_a_situation_no_match_starts_from_is_refused() {
+    let situation = Situation::new(sim::LayoutId::Duel, &minimal_file().settings.rules(), 3);
+    let file = file_from(&situation);
+    assert_round_trips(&file);
+
+    let mut refused = situation.clone();
+    refused.players.pop();
+    assert_out_of_range(&file_from(&refused));
+
+    let mut banned = file.clone();
+    banned.bans = sample_file().bans;
+    assert!(!banned.bans.is_empty());
+    assert_out_of_range(&banned);
+
+    let mut earlier = file;
+    earlier.rounds = vec![FileRound {
+        round: 2,
+        plans: Vec::new(),
+        pairs: Vec::new(),
+        attempts: Vec::new(),
+        out_at_build: Vec::new(),
+    }];
+    assert_out_of_range(&earlier);
+    earlier.rounds[0].round = 3;
+    assert_round_trips(&earlier);
 }
 
 proptest! {
