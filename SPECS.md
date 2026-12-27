@@ -37,6 +37,7 @@ Visuals are deliberately simple flat shapes; nothing depends on advanced renderi
 - One Cargo workspace (section 5.1).
   `Cargo.lock` is committed; CI and release builds use `--locked`.
 - The test command, which gates every change (CQ1; D21): `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace`.
+  GitHub's checks run it on every pull request; section 13.8 says what a branch runs itself (A259).
 
 ### 2.2 Crates and versions
 
@@ -4778,6 +4779,9 @@ The debug screens are in English only, are not in the text table, and are outsid
 
 - `cargo check --workspace --locked` type-checks during development.
   The full gate is `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace` (CQ1, DV6); because the root is a virtual manifest, each part covers every crate.
+  GitHub's checks run the full gate on every pull request (section 13.9), and a pull request merges only when they pass (A259).
+  Before a push a branch runs the format check, the lints and the tests of what it touched: those of each crate it edited, and any test elsewhere that it knows its change moves.
+  It does not run the whole suite first; it reads what the checks report and fixes it.
   In CI the clippy and test parts also get `--locked`.
 - The development profile, which `cargo test` and the debug harness use, compiles every dependency and `sim` at optimization level 2, keeping debug assertions and overflow checks on, so the whole test run takes about a minute rather than seven; the other workspace crates stay unoptimized so an edit rebuilds quickly.
   `sim` uses only integer arithmetic (section 6.1), so its results do not depend on the optimization level, and the golden digests run by the debug build are the check.

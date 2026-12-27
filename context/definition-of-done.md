@@ -245,7 +245,7 @@ They apply to every new or rewritten file; the old code is exempt until it is re
 
 | ID | Requirement | Source | How a reviewer checks it |
 | --- | --- | --- | --- |
-| CQ1 | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` passes on every new or rewritten file before a task is called done. | B9; B3.4 | Run it; the pull request quotes the result |
+| CQ1 | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` passes on every new or rewritten file before a task is called done. GitHub's checks run the whole of it on the pull request; the branch itself runs the format check, the lints and the tests of what it touched. | B9; B3.4; treemom, project thread, 2026-12-26 | The pull request's checks pass on Windows and Ubuntu; the log entry says what was run locally |
 | CQ2 | Tests are written from the spec before the code and seen failing for the expected reason first. | B8 testing (AgentHub-Dashboard and TrackFlow-Company-Overhaul `docs/testing/GUIDELINES.md`) | Commit order; pull request notes the failing run |
 | CQ3 | Expected values in tests come from the spec or a hand calculation, never from running the code. | B8 testing | Review test constants against the spec tables |
 | CQ4 | No existing test is weakened, skipped or deleted to get a green run. A test that looks wrong is reported to treemom. | B8 testing | Diff of test files |

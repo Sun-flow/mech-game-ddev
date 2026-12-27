@@ -44,10 +44,11 @@ The old agent setup in `.claude/` was retired on 2026-12-09 (brief B3.4); `.clau
 
 - Check the rule book: `python3 context/check.py` (start of session and before every push).
   Its own test: `python3 context/test_check.py`.
-- Test command (the gate for every new or rewritten file): `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`
+- Before a push: `cargo fmt --check && cargo clippy --all-targets -- -D warnings`, then the tests of what you touched, such as `cargo test -p sim`.
+  GitHub's checks run the whole suite and compare the golden digests on every pull request; read what they report and fix it, and run neither first ([decision note](decisions/2026-12-26-github-runs-the-whole-suite.md)).
 - Fast type-check while working: `cargo check`
 - On Windows, `cargo test` at full parallelism can run the linker out of memory (LNK1102, seen on a 23 GB machine on 2026-12-11); add `-j 2`.
-- Dependencies and `sim` are compiled with optimization in the development profile (`SPECS.md` 13.8), so the first build in a fresh target folder takes about six minutes on 4 cores and later ones are incremental; the whole test run then takes about a minute (it took seven before, 2026-12-12).
+- Dependencies and `sim` are compiled with optimization in the development profile (`SPECS.md` 13.8), so the first build in a fresh target folder takes about six minutes on 4 cores and later ones are incremental.
 - Build output grows with every worktree (12 GB in one, 2026-12-13): `python3 context/clean_builds.py` lists it in the checkout and every worktree, `--delete` removes it, keeping release zips and bundles.
   Clear it when a branch merges or a worktree is no longer used.
 - While fixing, run only what failed: one crate (`cargo test -p ui`) or one test by name (`cargo test -p ui -- router::tests`).
@@ -66,7 +67,7 @@ The old agent setup in `.claude/` was retired on 2026-12-09 (brief B3.4); `.clau
    The reviewer is named only by the handle treemom (Q19).
 7. **Nothing from the reference game is committed:** no files, assets or extracted data; notes are in our own words and cite the file (B2.3).
 8. **Nothing outside `spikes/` and `context/` may mention or depend on a path inside `spikes/`.** Nothing is copied from a spike into the build.
-9. **Verify with the test command before saying done.** A written file is not a compiled file. (Carried from the old `.claude/CLAUDE.md`, B3.4.)
+9. **Verify before saying done:** the tests of what you touched pass here, and the pull request's checks pass on GitHub. A written file is not a compiled file. (Carried from the old `.claude/CLAUDE.md`, B3.4.)
 10. **Re-read a file before editing it, and check afterwards that the edit applied.** (Carried from the old `.claude/CLAUDE.md`, B3.4.)
 11. **When renaming anything, search separately** for calls and references, type-level uses (generics, trait bounds, `impl` blocks), string literals, `use` and `mod` lines, and re-exports.
     One search does not catch them all. (Carried from the old `.claude/CLAUDE.md`, B3.4.)
