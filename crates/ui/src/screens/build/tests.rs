@@ -203,6 +203,7 @@ fn match_view<'a>(
                 can_undo,
                 sells_left: 1,
                 moves_left: 0,
+                planning: None,
             }),
             escape: EscapeOptions {
                 surrender: Ok(()),
@@ -3444,6 +3445,7 @@ fn larger_build(plan: &sim::RoundPlan) -> PhaseView<'_> {
         can_undo: false,
         sells_left: 1,
         moves_left: 0,
+        planning: None,
     })
 }
 
@@ -3478,6 +3480,15 @@ fn section_16_8_an_unpaired_player_is_against_a_copy() {
             .query_by_label("Board 2 against a copy of Osprey")
             .is_some()
     );
+}
+
+/// The match state the field of `in_match`'s build phase shows when it is
+/// not the match's own: the board of the planning picture.
+fn planning_state(in_match: &MatchView<'_>) -> Option<MatchState> {
+    let PhaseView::Build(build) = &in_match.phase else {
+        panic!("a build phase");
+    };
+    in_match.planning(build).board.clone()
 }
 
 /// Section 16.8 with R16.6: a round robin's field is the player's own

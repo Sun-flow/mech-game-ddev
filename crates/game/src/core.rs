@@ -586,17 +586,19 @@ impl Core {
     /// and what the Build screen holds.
     pub fn with_world<R>(&self, draw: impl FnOnce(&render::FrameInput<'_>) -> R) -> R {
         let view = current_view(&self.tools, &self.session);
-        // Section 16.8: a round robin's Build screen shows the player's own
-        // board in their planning frame, as the interface lays it out.
+        // The board as the player is planning it, which the session keeps
+        // between changes of the match state and the draft; the Build
+        // screen lays its field out from the same one.
         let planning = match &view.place {
-            Place::Match(in_match) if matches!(in_match.phase, PhaseView::Build(_)) => {
-                ui::screens::build::planning_state(in_match)
-            }
+            Place::Match(in_match) => match &in_match.phase {
+                PhaseView::Build(build) => Some(in_match.planning(build)),
+                _ => None,
+            },
             _ => None,
         };
         let shown = scene::Shown {
             board: self.shown.board_in_view,
-            planning: planning.as_ref(),
+            planning: planning.as_deref(),
         };
         let input = render::FrameInput {
             camera: &self.camera,

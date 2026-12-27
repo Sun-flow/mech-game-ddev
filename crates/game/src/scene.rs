@@ -10,12 +10,12 @@ use render::frame::{
     World,
 };
 use session::view::{
-    BuildStage, BuildView, MatchView, PhaseView, Place, PlayMode, RoundBoard, TickFraction, View,
-    own_pair,
+    BuildStage, BuildView, MatchView, PhaseView, Place, PlanningPicture, PlayMode, RoundBoard,
+    TickFraction, View,
 };
 use settings::{InputContext, InputState, Settings};
 use sim::data::layout;
-use sim::{BattleEvent, Fx, LayoutId, MatchState, Slot};
+use sim::{BattleEvent, Fx, LayoutId, Slot};
 use ui::base::theme::COLOURS;
 use ui::debug::DebugViewChoices;
 use ui::frame::WorldOverlay;
@@ -243,16 +243,18 @@ pub fn merged_camera_input(interface: CameraInput, game: CameraInput) -> CameraI
 
 /// What the interface chose that the world follows (section 16.8): the
 /// number of the board the Battle or Result screen shows, which only a
-/// round robin's boards have, and the match state of a round robin's
-/// planning frame ([`ui::screens::build::planning_state`]).
+/// round robin's boards have, and the board as the player is planning it
+/// ([`PlanningPicture`]).
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Shown<'a> {
     /// The board in view, from the interface's output; `None` for the one
     /// battle of a duel or a free-for-all.
     pub board: Option<u8>,
-    /// The match state the Build screen's field shows, when it is not the
-    /// match's own.
-    pub planning: Option<&'a MatchState>,
+    /// The planning picture of the build phase on screen: the match state
+    /// its field shows, the player as the draft leaves them and their
+    /// units' first targets. `None` leaves the field the match's own state
+    /// with no first targets.
+    pub planning: Option<&'a PlanningPicture>,
 }
 
 /// Section 5.4, step 5: the world the renderer draws for the session's
@@ -279,9 +281,14 @@ pub fn world<'a>(
     let (scene, outlined_zone) = match &in_match.phase {
         PhaseView::Build(build) => {
             let mut planning = planning_scene(in_match, build, overlay);
-            if let Some(state) = shown.planning {
-                planning.match_state = state;
-                planning.board = planning_board(in_match);
+            if let Some(picture) = shown.planning {
+                planning.match_state = picture.shown(in_match.state);
+                planning.board = picture.pair.map(|pair| PlanningBoard {
+                    opponent: pair.opponent,
+                    local_seat_1: pair.local_seat_1,
+                });
+                planning.owner_after = picture.after.as_ref();
+                planning.first_targets = picture.first_targets(in_match.state);
             }
             (
                 render::frame::Scene::Planning(planning),
@@ -317,20 +324,6 @@ pub fn world<'a>(
     })
 }
 
-/// Section 16.8: the local player's board of a round robin, as the Build
-/// screen's field shows it; `None` for a player with no board this round.
-fn planning_board(in_match: &MatchView<'_>) -> Option<PlanningBoard> {
-    let local = in_match.local_slot;
-    // R16.4 and R16.5: the pair in which the local player fights as
-    // themselves.
-    let pair = own_pair(in_match.pairs(), local)?;
-    let (opponent, _) = pair.opponent_of(local);
-    Some(PlanningBoard {
-        opponent,
-        local_seat_1: pair.seat0 != local,
-    })
-}
-
 /// Per slot, the team entry its units are drawn with; 0 for a slot with no
 /// player.
 fn team_entries(in_match: &MatchView<'_>) -> [u8; Slot::COUNT] {
@@ -355,6 +348,8 @@ fn planning_scene<'a>(
         match_state: in_match.state,
         owner: in_match.local_slot,
         draft: build.plan,
+        owner_after: in_match.state.player(in_match.local_slot),
+        first_targets: &[],
         draft_movable: build.stage == BuildStage::Planning,
         selection: &overlay.selection,
         ranges: &overlay.ranges,
@@ -803,5 +798,63 @@ mod round_robin_tests {
         assert_eq!(scene_of(Some(1)), (10, 0), "board 1, without them");
         assert_eq!(scene_of(Some(4)), (13, 0));
         assert_eq!(scene_of(None), (11, 1), "the session's battle");
+    }
+
+    /// Sections 16.8 and 20.10, R17.16: the Build screen's world is drawn
+    /// from the planning picture: its board, its pair, the player as the
+    /// draft leaves them and their units' first targets. Nothing of it is
+    /// worked out here.
+    #[test]
+    fn the_build_screens_world_is_the_planning_picture() {
+        let fixture = Fixture::new();
+        let plan = sim::RoundPlan::default();
+        let mut view = fixture.view(0, true);
+        let Place::Match(in_match) = &mut view.place else {
+            panic!("a match");
+        };
+        let build = session::view::BuildView {
+            round: 2,
+            timer_left_ms: None,
+            stage: session::view::BuildStage::Planning,
+            plan: &plan,
+            skip_clicked: false,
+            own_sold: 0,
+            can_undo: false,
+            sells_left: 0,
+            moves_left: 0,
+            planning: None,
+        };
+        in_match.phase = PhaseView::Build(build);
+        let picture = in_match.planning(&build);
+        let state = in_match.state;
+        let overlay = WorldOverlay::default();
+        let planning_of = |planning| {
+            let shown = Shown {
+                board: None,
+                planning,
+            };
+            match world(&view, &overlay, &[], shown).map(|world| world.scene) {
+                Some(Scene::Planning(scene)) => scene,
+                _ => panic!("a build phase"),
+            }
+        };
+
+        let scene = planning_of(Some(&*picture));
+        let board = picture.board.as_ref().expect("a round robin's board");
+        assert_eq!(scene.match_state, board);
+        let pair = picture.pair.expect("the local player's pair");
+        let shown = scene.board.expect("the board of the pair");
+        assert_eq!(
+            (shown.opponent, shown.local_seat_1),
+            (pair.opponent, pair.local_seat_1)
+        );
+        assert_eq!(scene.owner_after, picture.after.as_ref());
+        assert_eq!(scene.first_targets, picture.first_targets(state));
+
+        // Without a picture the field is the match's own state.
+        let bare = planning_of(None);
+        assert_eq!(bare.match_state, state);
+        assert!(bare.board.is_none() && bare.first_targets.is_empty());
+        assert_eq!(bare.owner_after, state.player(Slot(0)));
     }
 }

@@ -376,6 +376,10 @@ fn section_5_4_a_frame_is_handed_sim_values_the_camera_and_the_settings() {
         match_state: &state,
         owner: Slot(0),
         draft: &plan,
+        // What the scene's maker works out: the owner as the draft leaves
+        // them, and their units' first targets (R17.16).
+        owner_after: state.player(Slot(0)),
+        first_targets: &[],
         draft_movable: true,
         selection: &[PackId(1)],
         ranges: &[],

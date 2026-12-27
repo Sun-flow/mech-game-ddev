@@ -26,6 +26,8 @@ fn build_frame_through(camera: &Camera, grid: bool) -> DrawList {
         match_state: &match_state,
         owner: Slot(0),
         draft: &draft,
+        owner_after: match_state.player(Slot(0)),
+        first_targets: &[],
         draft_movable: true,
         selection: &[],
         ranges: &[],

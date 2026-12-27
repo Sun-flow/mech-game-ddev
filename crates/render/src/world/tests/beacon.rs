@@ -48,6 +48,8 @@ fn planning(held: Option<PlannedBeacon>, drawn: Option<BeaconPreview>) -> DrawLi
             match_state: &state,
             owner: Slot(0),
             draft: &draft,
+            owner_after: state.player(Slot(0)),
+            first_targets: &[],
             draft_movable: true,
             selection: &[],
             ranges: &[],

@@ -6,9 +6,7 @@
 
 use std::collections::HashMap;
 
-use sim::{
-    BattleEvent, FirstTarget, MatchState, Slot, UnitId, first_targets, first_targets_on_board,
-};
+use sim::{BattleEvent, Slot, UnitId};
 
 use super::canvas::{fx, point};
 use crate::frame::BattleScene;
@@ -34,17 +32,6 @@ pub(super) struct Mark {
     pub radius: f32,
     /// The time it is gone, in the clock's milliseconds.
     ends_ms: u64,
-}
-
-/// The first targets of the packs the Build screen shows, and the match
-/// state they were worked out from.
-#[derive(Default)]
-struct FirstTargets {
-    /// The match state with the draft plan in it, and on a round robin's
-    /// board the player in board seat 1.
-    of: Option<(MatchState, Option<Slot>)>,
-    /// Its units' first targets, in ascending unit ID.
-    targets: Vec<FirstTarget>,
 }
 
 /// The line of one instant shot (section 12.9).
@@ -73,9 +60,6 @@ impl ShotLine {
 /// Facings, timed marks and first targets.
 #[derive(Default)]
 pub(super) struct Memory {
-    /// R17.16: kept while the Build screen's packs do not change, so they
-    /// are worked out again only after an edit, at most once a frame.
-    first_targets: FirstTargets,
     /// The tick count of the battle last drawn.
     tick: Option<u32>,
     /// The way each unit last faced, of length 1, in world units.
@@ -91,33 +75,9 @@ pub(super) struct Memory {
 }
 
 impl Memory {
-    /// Forgets the battle's facings and marks: no battle is shown. The
-    /// first targets stay, for the next frame of the Build screen.
+    /// Forgets the battle's facings and marks: no battle is shown.
     pub(super) fn forget(&mut self) {
-        let kept = std::mem::take(&mut self.first_targets);
         *self = Memory::default();
-        self.first_targets = kept;
-    }
-
-    /// R17.16: the first targets of the units of `state`, in ascending unit
-    /// ID, worked out again only when `state` or `seat_1` differs from the
-    /// last one. `seat_1` is the player in board seat 1 when `state` is a
-    /// round robin's board (R16.6).
-    pub(super) fn first_targets(
-        &mut self,
-        state: MatchState,
-        seat_1: Option<Slot>,
-    ) -> &[FirstTarget] {
-        let cache = &mut self.first_targets;
-        let of = (state, seat_1);
-        if cache.of.as_ref() != Some(&of) {
-            cache.targets = match seat_1 {
-                Some(slot) => first_targets_on_board(&of.0, slot),
-                None => first_targets(&of.0),
-            };
-            cache.of = Some(of);
-        }
-        &cache.targets
     }
 
     /// Section 12.9: remembers the way `unit` faces on the Build screen,

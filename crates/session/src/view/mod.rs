@@ -18,6 +18,7 @@ mod lobby;
 mod match_view;
 mod online;
 mod phases;
+mod planning;
 mod result;
 mod round_robin;
 
@@ -50,6 +51,8 @@ pub use phases::BuildStage;
 pub use phases::BuildView;
 pub use phases::RevealedBan;
 pub use phases::TickFraction;
+pub use planning::PlanningPair;
+pub use planning::PlanningPicture;
 pub use result::Confirmation;
 pub use result::DamageRow;
 pub use result::GameOverView;

@@ -8,8 +8,8 @@ use super::game::{BanPhase, BuildPhase, Match, MatchPhase};
 use super::lobby::Lobby;
 use crate::view::{
     BanStage, BanView, BattleView, BuildStage, BuildView, Confirmation, EscapeOptions,
-    GameOverView, LobbyView, MatchCheck, MatchView, PhaseView, PlayMode, PlayerView, ResultClock,
-    ResultView,
+    GameOverView, LobbyView, MatchCheck, MatchView, PhaseView, PlanningPicture, PlayMode,
+    PlayerView, ResultClock, ResultView,
 };
 
 impl Lobby {
@@ -126,7 +126,20 @@ impl Match {
             can_undo: stage == BuildStage::Planning && build.draft.can_undo(),
             sells_left: build.draft.sells_left(&self.state),
             moves_left: build.draft.moves_left(&self.state),
+            planning: Some(self.planning_kept(build)),
         }
+    }
+
+    /// The planning picture the build phase keeps. A debug build works it
+    /// out again and compares: whatever changed the match state, the pairs
+    /// or the draft has then called [`Match::picture_planning`].
+    fn planning_kept<'a>(&self, build: &'a BuildPhase) -> &'a PlanningPicture {
+        debug_assert_eq!(
+            *build.planning,
+            self.planning_of(build.draft.plan()),
+            "the planning picture is older than the match state or the draft"
+        );
+        &build.planning
     }
 
     /// The Battle state, or the Result state once the battle is over

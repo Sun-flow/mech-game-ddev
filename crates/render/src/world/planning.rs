@@ -6,12 +6,9 @@
 
 use settings::TeamPatterns;
 use sim::data::layout;
-use sim::rules::{pack_box, player_after_plan};
+use sim::rules::pack_box;
 use sim::state::pack_unit_positions;
-use sim::{
-    FirstTarget, MatchState, PackId, PlacedPack, PlayerState, RoundPlan, Slot, UnitId, UnitKind,
-    Vec2,
-};
+use sim::{FirstTarget, PackId, PlacedPack, PlayerState, RoundPlan, Slot, UnitId, UnitKind, Vec2};
 
 use super::canvas::fx;
 
@@ -128,15 +125,6 @@ impl PackDraw {
     }
 }
 
-/// The scene's owner as their draft leaves them (section 20.10, "The board
-/// as the draft leaves it"), or as the match state has them where the draft
-/// is no valid plan, which `session` never makes (R8.25).
-pub(super) fn owner_after(scene: &PlanningScene<'_>) -> Option<PlayerState> {
-    player_after_plan(scene.match_state, scene.owner, scene.draft)
-        .ok()
-        .or_else(|| scene.match_state.player(scene.owner).cloned())
-}
-
 /// Every pack of the scene, in the order they are drawn: the other
 /// players' by slot, then those of `owner`, the scene's owner as the draft
 /// leaves them, with a pack of this round last.
@@ -183,38 +171,6 @@ fn in_draft(draft: &RoundPlan, pack: &PlacedPack) -> bool {
     draft.packs.iter().any(|bought| bought.first_unit_id == id)
         || draft.drops.iter().any(|drop| drop.pack.first_unit_id == id)
         || draft.moves.iter().any(|moved| moved.first_unit_id == id)
-}
-
-/// R17.16: the match state the Build screen's packs give a battle: the
-/// scene's match state with `owner`, the scene's owner as the draft leaves
-/// them, in place of the player it holds.
-///
-/// On a round robin's board (R16.6) the opponent's packs go back to where
-/// their plans put them, since the battle turns units, not packs, and the
-/// opponent is in the battle: a copy of a player who is out still fights,
-/// and one who is out and no copy has no pack in the scene.
-pub(super) fn with_draft(scene: &PlanningScene<'_>, owner: Option<&PlayerState>) -> MatchState {
-    let mut state = scene.match_state.clone();
-    if let Some(board) = scene.board {
-        let row = layout(state.layout);
-        for player in &mut state.players {
-            if player.slot == board.opponent {
-                player.out = false;
-                for pack in &mut player.packs {
-                    pack.centre = Vec2 {
-                        x: row.arena_width - pack.centre.x,
-                        y: row.arena_height - pack.centre.y,
-                    };
-                }
-            }
-        }
-    }
-    for player in &mut state.players {
-        if let Some(owner) = owner.filter(|owner| owner.slot == player.slot) {
-            player.clone_from(owner);
-        }
-    }
-    state
 }
 
 /// Section 20.10, "Moves": where each pack the draft moves stood when the
@@ -312,20 +268,10 @@ pub(super) fn paint(
     scene: &PlanningScene<'_>,
     arena: &ArenaPlan,
 ) {
-    let owner = owner_after(scene);
-    let packs = packs_of(scene, owner.as_ref());
+    let packs = packs_of(scene, scene.owner_after);
     // R16.6: on a round robin's board the army of board seat 1 is turned.
-    let seat_1 = scene.board.map(|board| {
-        if board.local_seat_1 {
-            scene.owner
-        } else {
-            board.opponent
-        }
-    });
     let local_turned = scene.board.is_some_and(|board| board.local_seat_1);
-    let targets = memory
-        .first_targets(with_draft(scene, owner.as_ref()), seat_1)
-        .to_vec();
+    let targets = scene.first_targets;
     let centres = drawn_centres(&packs);
     let centre_of = |unit: UnitId| {
         centres
@@ -356,7 +302,7 @@ pub(super) fn paint(
         let paint = unit_paint(world, scene, pack);
         let up = seat_up(world, pack.owner);
         for (id, centre) in pack.unit_ids().zip(pack.unit_centres()) {
-            let target = target_of(&targets, id).and_then(|first| centre_of(first.target));
+            let target = target_of(targets, id).and_then(|first| centre_of(first.target));
             let facing = planned_facing(centre, target, up, arena.centre());
             // The battle of a player in board seat 1 is this frame turned
             // a half turn, and so is the way a unit faces in it.
@@ -392,7 +338,7 @@ pub(super) fn paint(
         .filter(|pack| scene.selection.contains(&pack.id))
     {
         let ids: Vec<UnitId> = pack.unit_ids().take(pack.unit_centres().count()).collect();
-        for (target, share) in focus_of(pack.id, &ids, &targets) {
+        for (target, share) in focus_of(pack.id, &ids, targets) {
             if let Some(target) = packs.iter().find(|each| each.id == target) {
                 let from = canvas.screen_box(&pack.bounds());
                 let to = canvas.screen_box(&target.bounds());

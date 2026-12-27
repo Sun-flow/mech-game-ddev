@@ -11,13 +11,11 @@ use super::*;
 use crate::frame::{Drag, PlanningBoard, PlanningColours, PlanningScene};
 use crate::look::{Rgb, world_colours};
 use crate::world::canvas::{Bounds, Canvas, ClipRect, ScreenBox, ScreenTransform, point};
-use crate::world::planning::{
-    box_edge_towards, focus_of, owner_after, paint_focus_line, planned_facing,
-};
+use crate::world::planning::{box_edge_towards, focus_of, paint_focus_line, planned_facing};
 
 /// The match state the scene's packs give a battle.
 fn with_draft(scene: &PlanningScene<'_>) -> MatchState {
-    crate::world::planning::with_draft(scene, owner_after(scene).as_ref())
+    super::with_draft(scene, owner_after(scene).as_ref())
 }
 
 const COLOURS: PlanningColours = PlanningColours {
@@ -117,10 +115,12 @@ impl Build {
     }
 
     fn scene<'a>(&'a self, selection: &'a [PackId]) -> PlanningScene<'a> {
-        PlanningScene {
+        planned(PlanningScene {
             match_state: &self.match_state,
             owner: Slot(0),
             draft: &self.draft,
+            owner_after: None,
+            first_targets: &[],
             draft_movable: true,
             selection,
             ranges: &[],
@@ -129,7 +129,7 @@ impl Build {
             beacon: None,
             grid: false,
             colours: COLOURS,
-        }
+        })
     }
 }
 
@@ -484,31 +484,6 @@ fn section_10_5_a_focus_lines_width_follows_the_share() {
     assert!(!painted_at(&list, [104.0, 101.3], COLOURS.selection));
 }
 
-/// R17.16: the first targets are worked out again after an edit of the
-/// draft plan, and kept while nothing changes.
-#[test]
-fn r17_16_first_targets_follow_an_edit_of_the_draft() {
-    let mut build = Build::new();
-    let mut memory = Memory::default();
-    let before = memory
-        .first_targets(with_draft(&build.scene(&[])), None)
-        .to_vec();
-    assert_eq!(before, sim::first_targets(&with_draft(&build.scene(&[]))));
-    // The memory is forgotten between frames of the Build screen; the
-    // targets stay.
-    memory.forget();
-    assert_eq!(
-        memory.first_targets(with_draft(&build.scene(&[])), None),
-        &before[..]
-    );
-    build.draft.packs.clear();
-    let after = memory
-        .first_targets(with_draft(&build.scene(&[])), None)
-        .to_vec();
-    assert_eq!(after, sim::first_targets(&with_draft(&build.scene(&[]))));
-    assert_ne!(after, before);
-}
-
 /// Section 16.8 and R16.6: on a round robin's board the battle turns the
 /// units of board seat 1, not their packs. The scene's opponent pack has
 /// its centre turned; the battle gets it back where its plan put it, with
@@ -524,6 +499,8 @@ fn section_16_8_a_boards_opponent_is_turned_unit_by_unit() {
     };
     let mut scene = build.scene(&[]);
     scene.board = Some(board);
+    // The scene's maker works the first targets out for the board.
+    let scene = super::planned(scene);
     let state = with_draft(&scene);
     assert!(!state.players[1].out);
     assert_eq!(
@@ -574,6 +551,7 @@ fn section_12_9_a_seat_1_players_facing_is_turned_into_the_battle() {
         opponent: Slot(1),
         local_seat_1: true,
     });
+    let scene = super::planned(scene);
     let (camera, settings) = (identity_camera(), settings());
     let mut painter = Painter::new();
     let planned = painter.paint(&input(
