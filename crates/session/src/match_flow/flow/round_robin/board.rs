@@ -6,7 +6,7 @@ use protocol::hash::board_seed;
 use protocol::{MatchId, Nonce};
 use sim::field::build_fields;
 use sim::rules::{MatchState, round_result};
-use sim::state::create_battle;
+use sim::state::create_battle_without_fields;
 use sim::{BattleState, Fx, Rng, RoundResult, Slot, Vec2};
 
 /// R16.6: where a point of the planning frame stands for the player in
@@ -95,7 +95,7 @@ pub fn create_board(
         .collect();
     let seed = board_seed(match_id, state.round, attempt, pair.board, &board_nonces);
 
-    let mut battle = create_battle(&board_state, seed);
+    let mut battle = create_battle_without_fields(&board_state, seed);
     let (width, height) = (battle.arena_width, battle.arena_height);
     for unit in &mut battle.units {
         if unit.owner == pair.seat1 {
