@@ -57,15 +57,15 @@ fn ac140_a_thrall_with_armour_hardened_frame_and_high_caliber_has_the_stats_work
     assert_eq!(thrall.armour, whole(30));
     assert_eq!(thrall.max_hp, whole(480));
     assert_eq!(thrall.damage, whole(138));
-    // The rest is its row: melee at 30, one attack a second, speed 130.
+    // The rest is its row: melee at 30, 0.5 attacks a second, speed 65.
     let plain = effective_stats(UnitKind::Thrall, &[]);
     assert_eq!(plain.max_hp, whole(400));
     assert_eq!(plain.damage, whole(120));
     assert_eq!(plain.armour, whole(0));
     assert_eq!(thrall.attack_range, whole(30));
-    assert_eq!(thrall.attacks_per_second, whole(1));
+    assert_eq!(thrall.attacks_per_second, Fx::from_decimal(5, 10));
     assert_eq!(thrall.projectile_speed_per_tick, whole(0));
-    assert_eq!(thrall.move_speed_per_tick, whole(130).div_int(30));
+    assert_eq!(thrall.move_speed_per_tick, whole(65).div_int(30));
     assert_eq!(thrall.radius, whole(6));
     assert_eq!(
         (thrall.min_range, thrall.splash_radius, thrall.barrier_hp),
@@ -257,18 +257,18 @@ fn r21_13_no_tech_is_owned_for_the_thrall() {
 
 // ---- Ranged Spawns ----
 
-/// R21.15: attack range = 140, projectile = bullet, projectile speed = 350,
-/// which is 350 / 30 a tick: raw 22,937,600 / 30 = 764,586. Damage, attacks
+/// R21.15: attack range = 140, projectile = bullet, projectile speed = 175,
+/// which is 175 / 30 a tick: raw 11,468,800 / 30 = 382,293. Damage, attacks
 /// per second and HP stay, and nothing of the Summoner's changes.
 #[test]
 fn r21_15_ranged_spawns_changes_the_thralls_row_and_nothing_of_the_summoners() {
     let ranged = effective_stats(UnitKind::Thrall, &[Tech::RangedSpawns]);
     let melee = effective_stats(UnitKind::Thrall, &[]);
     assert_eq!(ranged.attack_range, whole(140));
-    assert_eq!(ranged.projectile_speed_per_tick, Fx::from_raw(764_586));
+    assert_eq!(ranged.projectile_speed_per_tick, Fx::from_raw(382_293));
     assert_eq!(
         (ranged.max_hp, ranged.damage, ranged.attacks_per_second),
-        (whole(400), whole(120), whole(1))
+        (whole(400), whole(120), Fx::from_decimal(5, 10))
     );
     assert_eq!(
         (ranged.armour, ranged.radius, ranged.move_speed_per_tick),
@@ -299,8 +299,8 @@ fn ac140_a_melee_thrall_strikes_from_30_and_no_farther() {
     assert_eq!(of(&state, FOE).hp, whole(480));
     assert!(state.projectiles.is_empty());
     assert_eq!(of(&state, THRALL).damage_dealt, raw_of(120));
-    // One attack a second: 30 ticks.
-    assert_eq!(of(&state, THRALL).cooldown, whole(30));
+    // 0.5 attacks a second: 60 ticks.
+    assert_eq!(of(&state, THRALL).cooldown, whole(60));
 
     let mut beyond = thrall_and_striker(30);
     beyond.units[1].pos.x += RAW_1;
@@ -343,15 +343,15 @@ fn ac140_with_ranged_spawns_a_thrall_shoots_a_bullet_from_140() {
     assert_eq!(bullet.splash_radius, whole(0));
     assert_eq!(bullet.pierce_left, 0);
     assert!(!bullet.armour_pierce && !bullet.slows && !bullet.poisons && !bullet.burns);
-    // 350 a second along x.
+    // 175 a second along x.
     assert_eq!(
         bullet.step,
         Vec2 {
-            x: Fx::from_raw(764_586),
+            x: Fx::from_raw(382_293),
             y: whole(0)
         }
     );
-    assert_eq!(of(&state, THRALL).cooldown, whole(30));
+    assert_eq!(of(&state, THRALL).cooldown, whole(60));
 }
 
 /// R21.15 is the owner's tech: another player's Ranged Spawns does nothing

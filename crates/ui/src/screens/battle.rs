@@ -360,7 +360,7 @@ pub(crate) fn interception(unit: &Unit) -> Option<String> {
 }
 
 /// Section 10.6: the battle clock counts down from the match's longest
-/// battle (1:30 to start; A142) in battle time: what is left of
+/// battle (3:00 to start; A142) in battle time: what is left of
 /// `longest_ticks` after `tick` ticks, in milliseconds.
 pub(crate) fn battle_clock_ms(tick: u32, longest_ticks: u32) -> u64 {
     let constants = sim::data::rule_constants();

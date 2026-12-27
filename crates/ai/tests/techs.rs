@@ -12,10 +12,11 @@ use common::{AI, draws, duel, give_packs, give_techs, placed, planned, random_pl
 use sim::{Tech, UnitKind};
 
 /// Out of the way of every random position of R8.34: the AI's zone runs
-/// from x 720 to 1,440 (section 12.5), so x is 1,030 to 1,130, which widened
-/// by the widest half box (72) stays right of 935, where this box ends.
+/// from x 1,000 to 2,000 (section 12.5), so x is 1,450 to 1,550, which
+/// widened by the widest half box (72) stays right of 1,355, where this box
+/// ends.
 fn strikers_out_of_the_way() -> sim::PlacedPack {
-    placed(UnitKind::Striker, 1, 900, 900)
+    placed(UnitKind::Striker, 1, 1_320, 900)
 }
 
 #[test]
@@ -27,15 +28,15 @@ fn r8_32_without_a_placed_pack_no_tech_is_bought_and_no_value_is_drawn() {
     let d = draws(1, 1, AI, 3);
     assert_eq!(d[0] % 4, 3);
     // R8.34: Skirmishers are 47.5 x 35, so hh = 18 and y = 18 +
-    // d2 % (2,520 - 36 + 1) = 18 + d2 % 2,485.
-    // x = 1,080 + d1 % 101 - 50 = 1,080 + 99 - 50 = 1,129;
-    // y = 18 + 1,106 = 1,124.
-    assert_eq!((d[1] % 101, d[2] % 2_485), (99, 1_106));
+    // d2 % (3,500 - 36 + 1) = 18 + d2 % 3,465.
+    // x = 1,500 + d1 % 101 - 50 = 1,500 + 99 - 50 = 1,549;
+    // y = 18 + 1,036 = 1,054.
+    assert_eq!((d[1] % 101, d[2] % 3_465), (99, 1_036));
     let plan = random_plan(&duel(1, 100), 1);
     assert!(plan.techs.is_empty());
     assert_eq!(
         plan.packs,
-        vec![planned(UnitKind::Skirmisher, 1, 1_129, 1_124)]
+        vec![planned(UnitKind::Skirmisher, 1, 1_549, 1_054)]
     );
 }
 
@@ -51,28 +52,28 @@ fn r8_32_a_value_is_drawn_for_the_kind_also_when_there_is_one_kind() {
     assert_eq!(d[1] % 6, 3);
     // R8.33 with B = 400: all 16 packs are affordable; d6 % 16 = 15 picks
     // the last, the Summoner (30 x 30, so hh = 15).
-    // R8.34: x = 1,080 + 45 - 50 = 1,075; y = 15 + d8 % 2,491 = 15 + 1,787
-    // = 1,802. Its box, y 1,787 to 1,817, misses the Strikers' (y 1,250
-    // to 1,270). Unit 4.
+    // R8.34: x = 1,500 + 45 - 50 = 1,495; y = 15 + d8 % 3,471 = 15 + 3,449
+    // = 3,464. Its box, y 3,449 to 3,479, misses the Strikers' (y 1,740
+    // to 1,760). Unit 4.
     assert_eq!(d[6] % 16, 15);
-    assert_eq!((d[7] % 101, d[8] % 2_491), (45, 1_787));
+    assert_eq!((d[7] % 101, d[8] % 3_471), (45, 3_449));
     // B is now 100: four packs cost no more, [Scout, Chaff, Sniper,
     // Skirmisher]; d9 % 4 = 0 picks the Scouts (56 x 36, hh = 18).
-    // x = 1,080 + 26 - 50 = 1,056; y = 18 + d11 % 2,485 = 18 + 2,238 =
-    // 2,256 (y 2,238 to 2,274). Units 5 to 10. Then 0 gold is left and
+    // x = 1,500 + 26 - 50 = 1,476; y = 18 + d11 % 3,465 = 18 + 2,763 =
+    // 2,781 (y 2,763 to 2,799). Units 5 to 10. Then 0 gold is left and
     // nothing is affordable.
     assert_eq!(d[9] % 4, 0);
-    assert_eq!((d[10] % 101, d[11] % 2_485), (26, 2_238));
+    assert_eq!((d[10] % 101, d[11] % 3_465), (26, 2_763));
 
     let mut state = duel(2, 600);
-    give_packs(&mut state, &[placed(UnitKind::Striker, 1, 1_080, 1_260)]);
+    give_packs(&mut state, &[placed(UnitKind::Striker, 1, 1_500, 1_750)]);
     let plan = random_plan(&state, 1);
     assert_eq!(plan.techs, vec![tech(UnitKind::Striker, Tech::HighCaliber)]);
     assert_eq!(
         plan.packs,
         vec![
-            planned(UnitKind::Summoner, 4, 1_075, 1_802),
-            planned(UnitKind::Scout, 5, 1_056, 2_256),
+            planned(UnitKind::Summoner, 4, 1_495, 3_464),
+            planned(UnitKind::Scout, 5, 1_476, 2_781),
         ]
     );
 }
@@ -81,42 +82,42 @@ fn r8_32_a_value_is_drawn_for_the_kind_also_when_there_is_one_kind() {
 fn r8_32_the_budget_is_a_third_of_the_gold_rounded_down() {
     // Gold 599: the budget is 199 and the cheapest tech costs 200, so none
     // is bought; each of the five attempts still draws its kind (d0 to d4).
-    // The packs start at d5, with B = 599. The Strikers stand at (1,080,
-    // 2,424), box x 1,045 to 1,115, y 2,414 to 2,434, where the
+    // The packs start at d5, with B = 599. The Strikers stand at (1,500,
+    // 2,154), box x 1,465 to 1,535, y 2,144 to 2,164, where the
     // Berserkers' first try below lands, so that a second try is drawn.
     let d = draws(1, 2, AI, 16);
-    // d5 % 16 = 1: Sentinels (90 x 40, hh = 20). x = 1,080 + 86 - 50 =
-    // 1,116; y = 20 + d7 % 2,481 = 20 + 630 = 650 (box x 1,071 to 1,161,
-    // y 630 to 670). Units 4 and 5.
+    // d5 % 16 = 1: Sentinels (90 x 40, hh = 20). x = 1,500 + 86 - 50 =
+    // 1,536; y = 20 + d7 % 3,461 = 20 + 992 = 1,012 (box x 1,491 to 1,581,
+    // y 992 to 1,032). Units 4 and 5.
     assert_eq!(d[5] % 16, 1);
-    assert_eq!((d[6] % 101, d[7] % 2_481), (86, 630));
+    assert_eq!((d[6] % 101, d[7] % 3_461), (86, 992));
     // 399 left: all 16 packs still cost no more; d8 % 16 = 10 picks the
     // Berserkers (105 x 30, hh = 15).
-    // Try 1: x = 1,080 + 96 - 50 = 1,126, y = 15 + d10 % 2,491 = 15 +
-    // 2,409 = 2,424: the box x 1,073.5 to 1,178.5, y 2,409 to 2,439
-    // overlaps the Strikers' box (x 1,045 to 1,115, y 2,414 to 2,434).
-    // Try 2: x = 1,080 + 94 - 50 = 1,124, y = 15 + d12 % 2,491 = 15 + 1,889
-    // = 1,904: valid. Units 6 to 8.
+    // Try 1: x = 1,500 + 96 - 50 = 1,546, y = 15 + d10 % 3,471 = 15 +
+    // 2,139 = 2,154: the box x 1,493.5 to 1,598.5, y 2,139 to 2,169
+    // overlaps the Strikers' box (x 1,465 to 1,535, y 2,144 to 2,164).
+    // Try 2: x = 1,500 + 94 - 50 = 1,544, y = 15 + d12 % 3,471 = 15 + 2,240
+    // = 2,255: valid. Units 6 to 8.
     assert_eq!(d[8] % 16, 10);
-    assert_eq!((d[9] % 101, d[10] % 2_491), (96, 2_409));
-    assert_eq!((d[11] % 101, d[12] % 2_491), (94, 1_889));
+    assert_eq!((d[9] % 101, d[10] % 3_471), (96, 2_139));
+    assert_eq!((d[11] % 101, d[12] % 3_471), (94, 2_240));
     // 199 left: [Scout, Chaff, Sniper, Skirmisher]; d13 % 4 = 2, a Sniper
-    // (20 x 20, hh = 10): x = 1,080 + 80 - 50 = 1,110, y = 10 + d15 %
-    // 2,501 = 10 + 432 = 442. Unit 9. It is the third pack, and 99 is
+    // (20 x 20, hh = 10): x = 1,500 + 80 - 50 = 1,530, y = 10 + d15 %
+    // 3,481 = 10 + 1,521 = 1,531. Unit 9. It is the third pack, and 99 is
     // left, which no pack costs.
     assert_eq!(d[13] % 4, 2);
-    assert_eq!((d[14] % 101, d[15] % 2_501), (80, 432));
+    assert_eq!((d[14] % 101, d[15] % 3_481), (80, 1_521));
 
     let mut state = duel(2, 599);
-    give_packs(&mut state, &[placed(UnitKind::Striker, 1, 1_080, 2_424)]);
+    give_packs(&mut state, &[placed(UnitKind::Striker, 1, 1_500, 2_154)]);
     let plan = random_plan(&state, 1);
     assert!(plan.techs.is_empty());
     assert_eq!(
         plan.packs,
         vec![
-            planned(UnitKind::Sentinel, 4, 1_116, 650),
-            planned(UnitKind::Berserker, 6, 1_124, 1_904),
-            planned(UnitKind::Sniper, 9, 1_110, 442),
+            planned(UnitKind::Sentinel, 4, 1_536, 1_012),
+            planned(UnitKind::Berserker, 6, 1_544, 2_255),
+            planned(UnitKind::Sniper, 9, 1_530, 1_531),
         ]
     );
 }
@@ -199,7 +200,7 @@ fn strikers_and_skirmishers(gold: u32) -> sim::MatchState {
         &mut state,
         &[
             strikers_out_of_the_way(),
-            placed(UnitKind::Skirmisher, 4, 900, 800),
+            placed(UnitKind::Skirmisher, 4, 1_320, 800),
         ],
     );
     state
@@ -293,7 +294,7 @@ fn r8_32_a_tech_over_the_budget_continues_to_the_next_attempt() {
         &mut state,
         &[
             strikers_out_of_the_way(),
-            placed(UnitKind::Sniper, 4, 900, 800),
+            placed(UnitKind::Sniper, 4, 1_320, 800),
         ],
     );
     give_techs(&mut state, &[(UnitKind::Striker, Tech::RangeBoost)]);
@@ -321,7 +322,7 @@ fn r8_32_the_cost_counts_the_techs_owned_for_that_kind_only() {
         &mut state,
         &[
             strikers_out_of_the_way(),
-            placed(UnitKind::Sniper, 4, 900, 800),
+            placed(UnitKind::Sniper, 4, 1_320, 800),
         ],
     );
     give_techs(

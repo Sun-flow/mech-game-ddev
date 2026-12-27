@@ -243,7 +243,7 @@ const LOBBY_KEYS: &[Key<LobbyTable>] = keys! {
     "bans_per_player" => bans_per_player, "# 1 to 3";
     "gold_per_round" => gold_per_round, "# 150, 200, 300";
     "packs_per_round" => packs_per_round, "# 2 to 5";
-    "longest_battle_s" => longest_battle_s, "# 90, 120, 180";
+    "longest_battle_s" => longest_battle_s, "# 180, 240, 360";
     "starting_gold" => starting_gold, "# 0, 100, 200";
     "cards" => cards, "# reinforcement cards (R20.1)";
 };

@@ -54,14 +54,15 @@ fn pack(slot: u8, kind: UnitKind, counter: u32, centre: Vec2) -> PlannedPack {
     }
 }
 
-/// Round 1 of slot 0: a Scout pack at the back of the zone and a Sniper
-/// (200 gold). The Scouts' bullets are the battle's projectiles, as the
-/// Sniper's shots are instant (R8.11); the battle lasts to tick 240.
+/// Round 1 of slot 0: a Scout pack 380 from the back of the zone and a
+/// Sniper (200 gold), so that the two Scout packs start 1,240 apart and the
+/// two Snipers 600. The Scouts' bullets are the battle's projectiles, as the
+/// Sniper's shots are instant (R8.11); the battle lasts to tick 483.
 fn plan_0_round_1() -> RoundPlan {
     RoundPlan {
         packs: vec![
-            pack(0, UnitKind::Scout, 1, in_duel_zone(0, 100, 800)),
-            pack(0, UnitKind::Sniper, 7, in_duel_zone(0, 300, 900)),
+            pack(0, UnitKind::Scout, 1, in_duel_zone(0, 380, 800)),
+            pack(0, UnitKind::Sniper, 7, in_duel_zone(0, 580, 900)),
         ],
         techs: Vec::new(),
         levels: Vec::new(),
@@ -69,7 +70,8 @@ fn plan_0_round_1() -> RoundPlan {
     }
 }
 
-/// Round 1 of slot 1: a Scout pack at the back of the zone and a Sniper.
+/// Round 1 of slot 1: a Scout pack 380 from the back of the zone and a
+/// Sniper.
 fn plan_1_round_1() -> RoundPlan {
     RoundPlan {
         packs: vec![
@@ -84,7 +86,7 @@ fn plan_1_round_1() -> RoundPlan {
 
 /// Round 2 of slot `slot`: one more Sniper (the next counter is 8).
 fn plan_round_2(slot: u8) -> RoundPlan {
-    let dx = if slot == 0 { 300 } else { 180 };
+    let dx = if slot == 0 { 580 } else { 180 };
     RoundPlan {
         packs: vec![pack(slot, UnitKind::Sniper, 8, in_duel_zone(slot, dx, 700))],
         techs: Vec::new(),
@@ -503,12 +505,12 @@ fn section_7_5_a_digest_for_a_tick_after_the_local_end_counts_at_the_final_tick(
 fn section_13_4_the_window_holds_every_tick_from_30_before_the_first_bad_tick() {
     let snapshots = round_1_run();
     let mut digests = both_digests(&snapshots);
-    spoil(&mut digests, 1, 210);
+    spoil(&mut digests, 1, 420);
     let report = rerun(&round_1_request(digests));
 
-    assert_eq!(report.first_bad_tick, 210);
+    assert_eq!(report.first_bad_tick, 420);
     assert_eq!(report.window.len(), 31);
-    assert_eq!(window_of(&report), expected_window(&snapshots, 210));
+    assert_eq!(window_of(&report), expected_window(&snapshots, 420));
     for tick in &report.window {
         let snap = &snapshots[tick.tick as usize];
         assert_eq!(tick.units, snap.units, "units at tick {}", tick.tick);

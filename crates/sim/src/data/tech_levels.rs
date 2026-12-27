@@ -72,7 +72,7 @@ static LEVEL_ROWS: [LevelRow; 13] = [
         tech: Tech::RapidFire,
         changes: &[StatChange::Add(
             Stat::AttacksPerSecond,
-            Fx::from_decimal(2, 10),
+            Fx::from_decimal(1, 10),
         )],
         kind_changes: &[],
     },
@@ -80,7 +80,7 @@ static LEVEL_ROWS: [LevelRow; 13] = [
         tech: Tech::Frenzy,
         changes: &[StatChange::Add(
             Stat::AttacksPerSecond,
-            Fx::from_decimal(25, 100),
+            Fx::from_decimal(125, 1000),
         )],
         kind_changes: &[],
     },
@@ -173,8 +173,8 @@ mod tests {
                 Tech::HighCaliber,
                 vec![StatChange::Scale(Stat::Damage, ratio(43, 40))],
             ),
-            (Tech::RapidFire, vec![add(Stat::AttacksPerSecond, 2, 10)]),
-            (Tech::Frenzy, vec![add(Stat::AttacksPerSecond, 25, 100)]),
+            (Tech::RapidFire, vec![add(Stat::AttacksPerSecond, 1, 10)]),
+            (Tech::Frenzy, vec![add(Stat::AttacksPerSecond, 125, 1000)]),
             (Tech::ExpandBarrier, vec![add(Stat::BarrierRadius, 15, 1)]),
             (Tech::BlastRadius, vec![add(Stat::SplashRadius, 125, 10)]),
             (

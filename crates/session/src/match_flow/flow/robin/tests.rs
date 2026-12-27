@@ -508,7 +508,7 @@ fn r16_6_to_r16_8_a_round_of_eight_is_four_boards_settled_at_once() {
 
     // R19.5 and R19.8 in Build 2, when there are boards to read: the
     // `Opponent` an AI is given holds the packs of the other seat of its
-    // board, each "2,520 less that coordinate" across, the coordinate being
+    // board, each "3,500 less that coordinate" across, the coordinate being
     // the pack's centre along the zone's longer side, y in `rr-8`, rounded
     // down. It is so from either seat of a board.
     rig.after_result();
@@ -536,7 +536,7 @@ fn r16_6_to_r16_8_a_round_of_eight_is_four_boards_settled_at_once() {
         let expected: Vec<_> = placed
             .iter()
             .map(|pack| {
-                let across = 2_520 - i64::from(pack.centre.y.floor());
+                let across = 3_500 - i64::from(pack.centre.y.floor());
                 (pack.kind, pack.level, Some(across))
             })
             .collect();

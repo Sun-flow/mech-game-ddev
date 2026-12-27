@@ -75,11 +75,11 @@ fn r20_19_each_kind_card_changes_its_stats_and_no_other() {
             ..striker
         }
     );
-    // A melee kind, as Swift is open to those only: 90 x 3/2.
+    // A melee kind, as Swift is open to those only: 45 x 3/2.
     assert_eq!(
         with_kind_card(Card::Swift, Bruiser),
         UnitStats {
-            move_speed: whole(135),
+            move_speed: Fx::from_decimal(675, 10),
             ..*unit_stats(Bruiser)
         }
     );
@@ -108,11 +108,11 @@ fn r20_19_each_kind_card_changes_its_stats_and_no_other() {
             ..*unit_stats(Artillery)
         }
     );
-    // 81,920 raw x 13/10 = 106,496.
+    // 40,960 raw x 13/10 = 53,248.
     assert_eq!(
         with_kind_card(Card::Rapid, Striker),
         UnitStats {
-            attacks_per_second: Fx::from_raw(106_496),
+            attacks_per_second: Fx::from_raw(53_248),
             ..striker
         }
     );
@@ -200,7 +200,7 @@ fn r20_19_the_three_plain_army_wide_cards_change_every_kind() {
     );
     assert_eq!(
         with_army_card(Card::ForcedMarch, &[], Striker).move_speed,
-        whole(175)
+        Fx::from_decimal(875, 10)
     );
 }
 
@@ -317,12 +317,12 @@ fn r20_19_cards_come_after_the_level_and_the_techs_in_the_order_taken() {
 
 #[test]
 fn r20_19_the_speeds_are_divided_after_the_cards() {
-    // A Sentinel's 65 x 3/2 = 97.5 a second; raw 6,389,760 / 30 = 212,992.
-    // The other way round, 4,259,840 / 30 = 141,994 (.67 cut), x 3/2 =
-    // 212,991, would give one less.
+    // A Sentinel's 32.5 x 3/2 = 48.75 a second; raw 3,194,880 / 30 = 106,496.
+    // The other way round, 2,129,920 / 30 = 70,997 (.33 cut), x 3/2 =
+    // 106,495 (.5 cut), would give one less.
     let player = holder(&[held(Card::Swift, Some(Sentinel))], &[]);
     let sentinel = player_effective_stats(&player, Sentinel, 1);
-    assert_eq!(sentinel.move_speed_per_tick, Fx::from_raw(212_992));
+    assert_eq!(sentinel.move_speed_per_tick, Fx::from_raw(106_496));
 }
 
 #[test]

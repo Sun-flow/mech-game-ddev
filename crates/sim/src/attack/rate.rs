@@ -116,18 +116,18 @@ mod tests {
 
     #[test]
     fn examples_2_to_5_and_18_the_attack_interval_is_30_ticks_divided_by_the_rate() {
-        // Example 2: a Sentinel (0.8) and a Dragoon (0.55).
-        assert_eq!(attack_interval(raw(52_429)), raw(2_457_590));
-        assert_eq!(attack_interval(raw(36_045)), raw(3_574_671));
+        // Example 2: a Sentinel (0.4) and a Dragoon (0.275).
+        assert_eq!(attack_interval(raw(26_214)), raw(4_915_275));
+        assert_eq!(attack_interval(raw(18_022)), raw(7_149_540));
         // Example 3: a Berserker at half HP.
-        assert_eq!(attack_interval(raw(114_688)), raw(1_123_474));
+        assert_eq!(attack_interval(raw(86_016)), raw(1_497_965));
         // Example 4: a Ranger with 3 stacks and a Skirmisher with 4.
-        assert_eq!(attack_interval(raw(66_846)), raw(1_927_550));
-        assert_eq!(attack_interval(raw(193_986)), raw(664_218));
+        assert_eq!(attack_interval(raw(33_423)), raw(3_855_100));
+        assert_eq!(attack_interval(raw(96_993)), raw(1_328_436));
         // Example 5: a Chaff with 3 Expendable stacks.
-        assert_eq!(attack_interval(raw(142_540)), raw(903_949));
-        // Example 18: an Interceptor (1.2).
-        assert_eq!(attack_interval(raw(78_643)), raw(1_638_404));
+        assert_eq!(attack_interval(raw(71_270)), raw(1_807_899));
+        // Example 18: an Interceptor (0.6).
+        assert_eq!(attack_interval(raw(39_322)), raw(3_276_766));
         // Whole numbers of ticks: 1.5 per second is 20 ticks, 1 is 30.
         assert_eq!(attack_interval(raw(98_304)), Fx::from_int(20));
         assert_eq!(attack_interval(Fx::ONE), Fx::from_int(30));
@@ -143,25 +143,25 @@ mod tests {
 
     #[test]
     fn section_8_5_a_unit_without_rage_or_stacks_attacks_at_its_stat() {
-        assert_eq!(rate_of(UnitKind::Sentinel, &[], |_| {}), raw(52_429));
+        assert_eq!(rate_of(UnitKind::Sentinel, &[], |_| {}), raw(26_214));
         // Lost HP changes nothing for a kind other than the Berserker.
         let hurt = |unit: &mut Unit| unit.hp = Fx::from_int(300);
-        assert_eq!(rate_of(UnitKind::Striker, &[], hurt), raw(81_920));
+        assert_eq!(rate_of(UnitKind::Striker, &[], hurt), raw(40_960));
         // The stat is the effective one (example 6: Rapid Fire).
         assert_eq!(
             rate_of(UnitKind::Striker, &[Tech::RapidFire], |_| {}),
-            raw(108_134)
+            raw(54_067)
         );
     }
 
     #[test]
     fn example_3_berserker_rage_rises_in_a_straight_line_to_two_and_a_half_times() {
         let at = |hp: i32| rate_of(UnitKind::Berserker, &[], |unit| unit.hp = Fx::from_int(hp));
-        assert_eq!(at(1_000), raw(98_304));
-        assert_eq!(at(500), raw(172_032));
-        assert_eq!(at(0), raw(245_760));
-        // 98,304 x (2,000 + 3 x 999) / 2,000 = 245,612.544.
-        assert_eq!(at(1), raw(245_612));
+        assert_eq!(at(1_000), raw(49_152));
+        assert_eq!(at(500), raw(86_016));
+        assert_eq!(at(0), raw(122_880));
+        // 49,152 x (2,000 + 3 x 999) / 2,000 = 122,806.272.
+        assert_eq!(at(1), raw(122_806));
     }
 
     #[test]
@@ -169,21 +169,21 @@ mod tests {
         let held = |ticks: u16| move |unit: &mut Unit| unit.still_ticks = ticks;
         assert_eq!(
             rate_of(UnitKind::Ranger, &[Tech::Entrench], held(95)),
-            raw(66_846)
+            raw(33_423)
         );
         assert_eq!(
             rate_of(UnitKind::Skirmisher, &[Tech::Entrench], held(120)),
-            raw(193_986)
+            raw(96_993)
         );
         assert_eq!(
             rate_of(UnitKind::Ranger, &[Tech::Entrench], held(29)),
-            raw(49_152)
+            raw(24_576)
         );
         // Without the tech, holding position changes nothing.
-        assert_eq!(rate_of(UnitKind::Ranger, &[], held(95)), raw(49_152));
+        assert_eq!(rate_of(UnitKind::Ranger, &[], held(95)), raw(24_576));
         assert_eq!(
             rate_of(UnitKind::Ranger, &[Tech::Pierce], held(95)),
-            raw(49_152)
+            raw(24_576)
         );
     }
 
@@ -192,39 +192,39 @@ mod tests {
         let mut state = battle(Vec::new(), vec![unit(1, UnitKind::Ranger, point(100, 100))]);
         give_techs(&mut state, 0, UnitKind::Skirmisher, &[Tech::Entrench]);
         state.units[0].still_ticks = 95;
-        assert_eq!(attacks_per_second(&state, &state.units[0]), raw(49_152));
+        assert_eq!(attacks_per_second(&state, &state.units[0]), raw(24_576));
     }
 
     #[test]
     fn example_5_expendable_adds_three_twentieths_per_stack() {
         let stacks = |n: u8| move |unit: &mut Unit| unit.expendable_stacks = n;
-        assert_eq!(rate_of(UnitKind::Chaff, &[], stacks(3)), raw(142_540));
-        // 98,304 x 23 / 20 = 113,049.6.
-        assert_eq!(rate_of(UnitKind::Chaff, &[], stacks(1)), raw(113_049));
-        assert_eq!(rate_of(UnitKind::Chaff, &[], stacks(0)), raw(98_304));
+        assert_eq!(rate_of(UnitKind::Chaff, &[], stacks(3)), raw(71_270));
+        // 49,152 x 23 / 20 = 56,524.8.
+        assert_eq!(rate_of(UnitKind::Chaff, &[], stacks(1)), raw(56_524));
+        assert_eq!(rate_of(UnitKind::Chaff, &[], stacks(0)), raw(49_152));
     }
 
     #[test]
     fn section_8_5_entrench_is_applied_before_expendable() {
-        // 131,072 x 28 / 25 = 146,800.64, cut to 146,800; x 23 / 20 = 168,820.
-        // The other order gives 150,732 x 28 / 25 = 168,819.84, cut to 168,819.
+        // 65,536 x 28 / 25 = 73,400.32, cut to 73,400; x 23 / 20 = 84,410.
+        // The other order gives 75,366 x 28 / 25 = 84,409.92, cut to 84,409.
         let rate = rate_of(UnitKind::Skirmisher, &[Tech::Entrench], |unit| {
             unit.still_ticks = 30;
             unit.expendable_stacks = 1;
         });
-        assert_eq!(rate, raw(168_820));
+        assert_eq!(rate, raw(84_410));
     }
 
     #[test]
     fn section_8_5_rage_is_applied_before_expendable() {
         let rate = rate_of(UnitKind::Berserker, &[], |unit| {
-            unit.hp = Fx::from_int(333);
+            unit.hp = Fx::from_int(331);
             unit.expendable_stacks = 3;
         });
-        // 98,304 x (2,000 + 3 x 667) / 2,000 = 196,657.152, cut to 196,657;
-        // x 29 / 20 = 285,152.65, cut to 285,152. The other order gives
-        // 142,540 x 4,001 / 2,000 = 285,151.27, cut to 285,151.
-        assert_eq!(rate, raw(285_152));
+        // 49,152 x (2,000 + 3 x 669) / 2,000 = 98,476.032, cut to 98,476;
+        // x 29 / 20 = 142,790.2, cut to 142,790. The other order gives
+        // 71,270 x 4,007 / 2,000 = 142,789.445, cut to 142,789.
+        assert_eq!(rate, raw(142_790));
     }
     /// The rate at `tick` of one unit of `kind` whose owner holds
     /// Adrenaline, after `change`.
@@ -239,32 +239,31 @@ mod tests {
     #[test]
     fn example_25_adrenaline_is_a_quarter_more_in_the_first_150_ticks() {
         let striker = |tick| rate_with_adrenaline(UnitKind::Striker, tick, |_| {});
-        assert_eq!(striker(0), raw(102_400));
-        assert_eq!(striker(149), raw(102_400));
-        assert_eq!(attack_interval(striker(149)), raw(1_258_291));
-        assert_eq!(striker(150), raw(81_920));
-        assert_eq!(attack_interval(striker(150)), raw(1_572_864));
+        assert_eq!(striker(0), raw(51_200));
+        assert_eq!(striker(149), raw(51_200));
+        assert_eq!(attack_interval(striker(149)), raw(2_516_582));
+        assert_eq!(striker(150), raw(40_960));
+        assert_eq!(attack_interval(striker(150)), raw(3_145_728));
         // Without the card tick 0 is like any other.
-        assert_eq!(rate_of(UnitKind::Striker, &[], |_| {}), raw(81_920));
+        assert_eq!(rate_of(UnitKind::Striker, &[], |_| {}), raw(40_960));
     }
 
     #[test]
     fn r20_21_adrenaline_comes_after_expendable() {
-        // 98,304 x 23 / 20 = 113,049 (113,049.6 cut), x 5/4 = 141,311
-        // (141,311.25 cut). The other order gives 122,880 x 23 / 20 =
-        // 141,312.
+        // 49,152 x 23 / 20 = 56,524 (56,524.8 cut), x 5/4 = 70,655. The
+        // other order gives 61,440 x 23 / 20 = 70,656.
         let rate = rate_with_adrenaline(UnitKind::Chaff, 0, |unit| unit.expendable_stacks = 1);
-        assert_eq!(rate, raw(141_311));
+        assert_eq!(rate, raw(70_655));
     }
 
     #[test]
     fn r20_21_a_launch_and_an_interception_pay_adrenalines_interval() {
-        // A Seeder: 16,384 raw x 5/4 = 20,480, 96 ticks instead of 120. An
-        // Interceptor: 78,643 x 5/4 = 98,303 (98,303.75 cut), an interval
-        // of 1,310,733 raw.
+        // A Seeder: 8,192 raw x 5/4 = 10,240, 192 ticks instead of 240. An
+        // Interceptor: 39,322 x 5/4 = 49,152 (49,152.5 cut), an interval
+        // of 40 ticks where 39,322 gives 3,276,766 raw.
         for (kind, interval) in [
-            (UnitKind::Seeder, Fx::from_int(96)),
-            (UnitKind::Interceptor, raw(1_310_733)),
+            (UnitKind::Seeder, Fx::from_int(192)),
+            (UnitKind::Interceptor, Fx::from_int(40)),
         ] {
             let mut state = battle(Vec::new(), vec![unit(1, kind, point(100, 100))]);
             give_cards(&mut state, 0, &[Card::Adrenaline]);

@@ -491,7 +491,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
         applies_to: &[UnitKind::Striker],
         stat_changes: &[StatChange::Add(
             Stat::AttacksPerSecond,
-            Fx::from_decimal(4, 10),
+            Fx::from_decimal(2, 10),
         )],
         kind_changes: &[],
     },
@@ -501,7 +501,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
         applies_to: &[UnitKind::Chaff],
         stat_changes: &[StatChange::Add(
             Stat::AttacksPerSecond,
-            Fx::from_decimal(5, 10),
+            Fx::from_decimal(25, 100),
         )],
         kind_changes: &[],
     },
@@ -804,7 +804,7 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
             &[
                 StatChange::Set(Stat::AttackRange, whole(140)),
                 StatChange::Shoots(ProjectileKind::Bullet),
-                StatChange::Set(Stat::ProjectileSpeed, whole(350)),
+                StatChange::Set(Stat::ProjectileSpeed, whole(175)),
             ],
         )],
     },
@@ -1024,13 +1024,13 @@ mod tests {
                 Tech::RapidFire,
                 StatTech,
                 &[Striker],
-                vec![StatChange::Add(AttacksPerSecond, Fx::from_decimal(4, 10))],
+                vec![StatChange::Add(AttacksPerSecond, Fx::from_decimal(2, 10))],
             ),
             expected_row(
                 Tech::Frenzy,
                 StatTech,
                 &[Chaff],
-                vec![StatChange::Add(AttacksPerSecond, Fx::from_decimal(5, 10))],
+                vec![StatChange::Add(AttacksPerSecond, Fx::from_decimal(25, 100))],
             ),
             expected_row(
                 Tech::Stabilizer,

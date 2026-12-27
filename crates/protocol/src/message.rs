@@ -283,7 +283,7 @@ pub const STARTING_GOLD_CHOICES: [u16; 3] = [0, 100, 200];
 pub const PACKS_PER_ROUND_CHOICES: [u8; 4] = [2, 3, 4, 5];
 
 /// Section 4.4: the longest battle in seconds.
-pub const LONGEST_BATTLE_CHOICES_S: [u16; 3] = [90, 120, 180];
+pub const LONGEST_BATTLE_CHOICES_S: [u16; 3] = [180, 240, 360];
 
 /// R20.4: the `card_ruleset` of the random draw, "0 for this draw and any
 /// other value is a protocol error" until another way of drawing is built.
@@ -344,7 +344,7 @@ impl MatchSettings {
             bans_per_player: 2,
             gold_per_round: 200,
             packs_per_round: 3,
-            longest_battle_s: 90,
+            longest_battle_s: 180,
             starting_gold: 100,
             cards: true,
             card_ruleset: CARD_RULESET_RANDOM,

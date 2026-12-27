@@ -128,7 +128,8 @@ mod tests {
         }
     }
 
-    /// Two armies of several kinds, near and far, on both sides.
+    /// Two armies of several kinds, near and far, on both sides, none in the
+    /// blocked cells of wall layouts 1 and 2.
     fn armies(wall_layout: u8) -> MatchState {
         duel(
             wall_layout,
@@ -136,18 +137,18 @@ mod tests {
                 player(
                     0,
                     vec![
-                        placed(UnitKind::Striker, 400, 600, 1),
-                        placed(UnitKind::Sentinel, 900, 500, 4),
-                        placed(UnitKind::Artillery, 700, 250, 6),
-                        placed(UnitKind::Chaff, 200, 700, 8),
+                        placed(UnitKind::Striker, 555, 835, 1),
+                        placed(UnitKind::Sentinel, 1250, 695, 4),
+                        placed(UnitKind::Artillery, 970, 345, 6),
+                        placed(UnitKind::Chaff, 280, 970, 8),
                     ],
                 ),
                 player(
                     1,
                     vec![
-                        placed(UnitKind::Ranger, 500, 1900, SLOT_1 | 1),
-                        placed(UnitKind::Bruiser, 1000, 1800, SLOT_1 | 4),
-                        placed(UnitKind::Scout, 300, 1700, SLOT_1 | 6),
+                        placed(UnitKind::Ranger, 695, 2640, SLOT_1 | 1),
+                        placed(UnitKind::Bruiser, 1390, 2500, SLOT_1 | 4),
+                        placed(UnitKind::Scout, 415, 2360, SLOT_1 | 6),
                     ],
                 ),
             ],

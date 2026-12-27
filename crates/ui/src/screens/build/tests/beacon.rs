@@ -183,7 +183,7 @@ fn section_20_10_a_point_that_cannot_be_set_says_why() {
         driver.match_state.wall_layout = WallLayoutId(1);
     });
     press(&mut harness, BEACON);
-    click(&mut harness, 900.0, 600.0);
+    click(&mut harness, 1100.0, 600.0);
     assert!(shows(&harness, "A beacon starts in your deploy zone"));
     assert!(drawing(&harness).is_some_and(|shown| !shown.valid && shown.bend.is_none()));
     click(&mut harness, 400.0, 2000.0);

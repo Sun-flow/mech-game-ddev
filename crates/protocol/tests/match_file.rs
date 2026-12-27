@@ -167,29 +167,30 @@ fn section_13_3_minimal_file_bytes() {
         1, // layout
         0, // walls
         0, // draft_ban
-        60, 0, 0xB8, 0x17, 0xB8, 0x17, 2, 0xC8, 0x01, 3, 90,  // the settings of section 4.4
-        100, // starting_gold (R17.13)
-        1,   // cards (R20.1)
-        0,   // card_ruleset, the last of them
-        0,   // walls_in_use
-        0,   // seats
-        0,   // bans
-        0,   // rounds
-        0,   // outcome
-        0,   // placings
-        255, // winner_team
-        0,   // reason
-        255, // out_slot
-        0,   // out_reason
-        0,   // out_at_end
-        0,   // started
+        60, 0, 0xB8, 0x17, 0xB8, 0x17, 2, 0xC8, 0x01, 3, 0xB4,
+        0x01, // the settings of section 4.4
+        100,  // starting_gold (R17.13)
+        1,    // cards (R20.1)
+        0,    // card_ruleset, the last of them
+        0,    // walls_in_use
+        0,    // seats
+        0,    // bans
+        0,    // rounds
+        0,    // outcome
+        0,    // placings
+        255,  // winner_team
+        0,    // reason
+        255,  // out_slot
+        0,    // out_reason
+        0,    // out_at_end
+        0,    // started
     ]);
     let mut expected = header_bytes(7, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(
         &expected[0..12],
         &[
-            0x4D, 0x47, 0x44, 0x31, 0x07, 0x00, 100, 0x00, 47, 0x00, 0x00, 0x00
+            0x4D, 0x47, 0x44, 0x31, 0x07, 0x00, 100, 0x00, 48, 0x00, 0x00, 0x00
         ]
     );
     assert_eq!(encode_match_file(&minimal_file()), expected);
@@ -217,7 +218,7 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
         pairs: Vec::new(),
         attempts: vec![FileAttempt {
             attempt: 0,
-            final_tick: 2_700,
+            final_tick: 5_400,
             digest: StateDigest([0xBB; 16]),
             status: AttemptStatus::NotConfirmed,
             out: vec![1],
@@ -241,9 +242,9 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
     payload.extend_from_slice(&[2, 0, 0]);
     // pairs: none (section 16.9).
     payload.push(0);
-    // one attempt: attempt 0, final_tick 2,700 = 8C 15, digest, status 3,
+    // one attempt: attempt 0, final_tick 5,400 = 98 2A, digest, status 3,
     // and its `out`: one slot, 1.
-    payload.extend_from_slice(&[1, 0, 0x8C, 0x15]);
+    payload.extend_from_slice(&[1, 0, 0x98, 0x2A]);
     payload.extend_from_slice(&[0xBB; 16]);
     payload.extend_from_slice(&[3, 1, 1]);
     // out_at_build: none (R20.4).

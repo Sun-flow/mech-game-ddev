@@ -87,7 +87,14 @@ pub(super) fn build(name: &str) -> Option<Scenario> {
     for &kind in tech_row(solo.tech).applies_to {
         own_techs(&mut state, Slot(0), kind, &[solo.tech]);
     }
-    place_column(&mut state, Slot(0), solo.left, (620, MIDDLE_Y), 120, false);
-    place_column(&mut state, Slot(1), solo.right, (820, MIDDLE_Y), 120, false);
+    place_column(&mut state, Slot(0), solo.left, (900, MIDDLE_Y), 120, false);
+    place_column(
+        &mut state,
+        Slot(1),
+        solo.right,
+        (1_100, MIDDLE_Y),
+        120,
+        false,
+    );
     Some(to_the_end(solo.name, &state, 300 + n))
 }

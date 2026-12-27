@@ -48,7 +48,7 @@ fn battle_state() -> BattleState {
         grounds: Vec::new(),
         fields: Vec::new(),
         spawns: [0; Slot::COUNT],
-        longest_battle_ticks: 2_700,
+        longest_battle_ticks: 5_400,
     }
 }
 

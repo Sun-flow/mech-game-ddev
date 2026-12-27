@@ -360,53 +360,53 @@ mod tests {
     /// end of its shorter side that is nearer the arena's centre."
     #[test]
     fn r19_7_across_and_depth_in_the_duel() {
-        // Slot 1: x 720 to 1,440, y 0 to 2,520; the arena's centre is at x
-        // 720, so the front edge is x = 720 and depth grows with x.
+        // Slot 1: x 1,000 to 2,000, y 0 to 3,500; the arena's centre is at x
+        // 1,000, so the front edge is x = 1,000 and depth grows with x.
         let ai = field(LayoutId::Duel, 1);
         assert_eq!(
             (ai.a0, ai.a1, ai.depth(), ai.middle()),
-            (0, 2_520, 720, 1_260)
+            (0, 3_500, 1_000, 1_750)
         );
-        assert_eq!(ai.point(1_000, 40), Some(point(760, 1_000)));
-        // Slot 0: x 0 to 720; the front edge is x = 720 and depth grows as
-        // x falls.
+        assert_eq!(ai.point(1_000, 40), Some(point(1_040, 1_000)));
+        // Slot 0: x 0 to 1,000; the front edge is x = 1,000 and depth grows
+        // as x falls.
         let other = field(LayoutId::Duel, 0);
-        assert_eq!((other.a0, other.a1, other.depth()), (0, 2_520, 720));
-        assert_eq!(other.point(1_000, 40), Some(point(680, 1_000)));
+        assert_eq!((other.a0, other.a1, other.depth()), (0, 3_500, 1_000));
+        assert_eq!(other.point(1_000, 40), Some(point(960, 1_000)));
     }
 
     #[test]
     fn r19_7_across_and_depth_in_the_free_for_all() {
-        // Slot 0: x 630 to 2,250, y 2,250 to 2,880: across is x; the centre
-        // is at y 1,440, so the front edge is y = 2,250.
+        // Slot 0: x 875 to 3,125, y 3,125 to 4,000: across is x; the centre
+        // is at y 2,000, so the front edge is y = 3,125.
         let south = field(LayoutId::Ffa4, 0);
-        assert_eq!((south.a0, south.a1, south.depth()), (630, 2_250, 630));
-        assert_eq!(south.middle(), 1_440);
-        assert_eq!(south.point(1_000, 40), Some(point(1_000, 2_290)));
-        // Slot 2: y 0 to 630: the front edge is y = 630.
+        assert_eq!((south.a0, south.a1, south.depth()), (875, 3_125, 875));
+        assert_eq!(south.middle(), 2_000);
+        assert_eq!(south.point(1_000, 40), Some(point(1_000, 3_165)));
+        // Slot 2: y 0 to 875: the front edge is y = 875.
         assert_eq!(
             field(LayoutId::Ffa4, 2).point(1_000, 40),
-            Some(point(1_000, 590))
+            Some(point(1_000, 835))
         );
-        // Slot 1: x 0 to 630, y 630 to 2,250: across is y, the front edge
-        // x = 630. Slot 3: x 2,250 to 2,880: the front edge x = 2,250.
+        // Slot 1: x 0 to 875, y 875 to 3,125: across is y, the front edge
+        // x = 875. Slot 3: x 3,125 to 4,000: the front edge x = 3,125.
         let west = field(LayoutId::Ffa4, 1);
-        assert_eq!((west.a0, west.a1), (630, 2_250));
-        assert_eq!(west.point(1_000, 40), Some(point(590, 1_000)));
+        assert_eq!((west.a0, west.a1), (875, 3_125));
+        assert_eq!(west.point(1_000, 40), Some(point(835, 1_000)));
         assert_eq!(
             field(LayoutId::Ffa4, 3).point(1_000, 40),
-            Some(point(2_290, 1_000))
+            Some(point(3_165, 1_000))
         );
     }
 
     #[test]
     fn r19_7_across_and_depth_in_the_round_robin_and_test_8() {
-        // Every seat of `rr-8` plans on x 0 to 720, y 0 to 2,520 of a board
-        // 1,440 wide: the front edge is x = 720.
+        // Every seat of `rr-8` plans on x 0 to 1,000, y 0 to 3,500 of a
+        // board 2,000 wide: the front edge is x = 1,000.
         for slot in 0..8 {
             let seat = field(LayoutId::Rr8, slot);
-            assert_eq!((seat.a0, seat.a1, seat.depth()), (0, 2_520, 720));
-            assert_eq!(seat.point(1_000, 40), Some(point(680, 1_000)));
+            assert_eq!((seat.a0, seat.a1, seat.depth()), (0, 3_500, 1_000));
+            assert_eq!(seat.point(1_000, 40), Some(point(960, 1_000)));
         }
         // `test-8`, 1,680 wide: slot 0 has x 0 to 420, y 0 to 480, the
         // front edge x = 420; slot 5 has x 420 to 840, y 480 to 960, the
@@ -483,17 +483,17 @@ mod tests {
     fn r19_13_without_own_packs_the_anchor_is_the_target() {
         let state = match_on(LayoutId::Duel);
         let ai = field(LayoutId::Duel, 1);
-        assert_eq!(anchor(&ai, &state, Slot(1), None), 1_260);
+        assert_eq!(anchor(&ai, &state, Slot(1), None), 1_750);
         assert_eq!(anchor(&ai, &state, Slot(1), Some(1_700)), 1_700);
         assert_eq!(anchor(&ai, &state, Slot(1), Some(100)), 300);
         assert_eq!(anchor(&ai, &state, Slot(1), Some(300)), 300);
-        assert_eq!(anchor(&ai, &state, Slot(1), Some(2_500)), 2_220);
-        // The free-for-all's zone runs from 630 to 2,250: 930 to 1,950.
+        assert_eq!(anchor(&ai, &state, Slot(1), Some(3_400)), 3_200);
+        // The free-for-all's zone runs from 875 to 3,125: 1,175 to 2,825.
         let south = field(LayoutId::Ffa4, 0);
         let ffa = match_on(LayoutId::Ffa4);
-        assert_eq!(anchor(&south, &ffa, Slot(0), None), 1_440);
-        assert_eq!(anchor(&south, &ffa, Slot(0), Some(700)), 930);
-        assert_eq!(anchor(&south, &ffa, Slot(0), Some(2_200)), 1_950);
+        assert_eq!(anchor(&south, &ffa, Slot(0), None), 2_000);
+        assert_eq!(anchor(&south, &ffa, Slot(0), Some(950)), 1_175);
+        assert_eq!(anchor(&south, &ffa, Slot(0), Some(3_050)), 2_825);
     }
 
     /// R19.13: "If the AI has packs from earlier rounds, the anchor is
@@ -508,11 +508,11 @@ mod tests {
             &mut state,
             Slot(1),
             &[
-                pack_at(UnitKind::Striker, point(900, 900), true),
-                pack_at(UnitKind::Chaff, point(800, 1_200), true),
+                pack_at(UnitKind::Striker, point(1_180, 900), true),
+                pack_at(UnitKind::Chaff, point(1_080, 1_200), true),
             ],
         );
-        // The middle, 1,260, is 260 away: 1,000 + 150.
+        // The middle, 1,750, is 750 away: 1,000 + 150.
         assert_eq!(anchor(&ai, &state, Slot(1), None), 1_150);
         // A target 100 above is reached; one below pulls the other way.
         assert_eq!(anchor(&ai, &state, Slot(1), Some(1_100)), 1_100);
@@ -582,12 +582,12 @@ mod tests {
     #[test]
     fn r19_11_a_clear_position_keeps_10_from_the_ais_other_packs() {
         let mut state = match_on(LayoutId::Duel);
-        // Chaff, rotated, at (760, 1,000): its box runs from y 963.75 to
-        // 1,036.25 and from x 742.5 to 777.5.
+        // Chaff, rotated, at (1,040, 1,000): its box runs from y 963.75 to
+        // 1,036.25 and from x 1,022.5 to 1,057.5.
         give(
             &mut state,
             Slot(1),
-            &[pack_at(UnitKind::Chaff, point(760, 1_000), true)],
+            &[pack_at(UnitKind::Chaff, point(1_040, 1_000), true)],
         );
         let board = board(&state, &[]);
         let sniper_at = |x, y| board.is_clear(UnitKind::Sniper, point(x, y), false);
@@ -599,23 +599,23 @@ mod tests {
                 Slot(1),
                 &[],
                 UnitKind::Sniper,
-                point(760, 1_047),
+                point(1_040, 1_047),
                 false
             )
             .is_ok()
         );
-        assert!(!sniper_at(760, 1_047));
+        assert!(!sniper_at(1_040, 1_047));
         // Grown, the box at y 1,056 starts at 1,036, inside by a quarter;
         // at 1,057 it starts at 1,037.
-        assert!(!sniper_at(760, 1_056));
-        assert!(sniper_at(760, 1_057));
-        // Across the depth: the Chaff ends at x 777.5; a Sniper at x 797
-        // grows to 777, at x 798 to 778.
-        assert!(!sniper_at(797, 1_000));
-        assert!(sniper_at(798, 1_000));
+        assert!(!sniper_at(1_040, 1_056));
+        assert!(sniper_at(1_040, 1_057));
+        // Across the depth: the Chaff ends at x 1,057.5; a Sniper at x
+        // 1,077 grows to 1,057, at x 1,078 to 1,058.
+        assert!(!sniper_at(1_077, 1_000));
+        assert!(sniper_at(1_078, 1_000));
         // A position that is not valid is not clear: outside the zone.
-        assert!(!sniper_at(725, 2_000));
-        assert!(sniper_at(730, 2_000));
+        assert!(!sniper_at(1_005, 2_000));
+        assert!(sniper_at(1_010, 2_000));
     }
 
     #[test]
@@ -623,15 +623,15 @@ mod tests {
         let state = match_on(LayoutId::Duel);
         let earlier = [PlannedPack {
             kind: UnitKind::Sniper as u8,
-            centre: point(900, 500),
+            centre: point(1_180, 500),
             rotated: false,
             first_unit_id: UnitId::from_parts(Slot(1), 1),
         }];
         // The earlier Sniper ends at y 510: the next needs its grown box to
         // start there, at y 530.
         let board = board(&state, &earlier);
-        assert!(!board.is_clear(UnitKind::Sniper, point(900, 529), false));
-        assert!(board.is_clear(UnitKind::Sniper, point(900, 530), false));
+        assert!(!board.is_clear(UnitKind::Sniper, point(1_180, 529), false));
+        assert!(board.is_clear(UnitKind::Sniper, point(1_180, 530), false));
     }
 
     /// R19.14: "The pack is wide. ... the first clear position is used.", at
@@ -643,28 +643,28 @@ mod tests {
         let player = state.player(Slot(1)).expect("the AI's seat");
         let place = |kind| {
             let start = row_start(&ai, player, kind, 0);
-            row_place(&ai, board(&state, &[]), kind, 1_260, start)
+            row_place(&ai, board(&state, &[]), kind, 1_750, start)
         };
         // Melee kinds by their role, Screen 40, Front 110, Support 180,
-        // from the front edge x = 720.
-        assert_eq!(place(UnitKind::Chaff), Some((point(760, 1_260), true)));
-        assert_eq!(place(UnitKind::Sentinel), Some((point(830, 1_260), true)));
-        assert_eq!(place(UnitKind::Shield), Some((point(900, 1_260), true)));
+        // from the front edge x = 1,000.
+        assert_eq!(place(UnitKind::Chaff), Some((point(1_040, 1_750), true)));
+        assert_eq!(place(UnitKind::Sentinel), Some((point(1_110, 1_750), true)));
+        assert_eq!(place(UnitKind::Shield), Some((point(1_180, 1_750), true)));
         // A kind that is not melee at 110 + (r - 100) x 5/4 (R19.10, A226),
         // r counting the first level of Range where the kind can buy it:
         // the Dragoon 160 gives 185, the Striker 200 gives 235, the Seeder
         // 260 gives 310, the Artillery, which cannot, 400 gives 485.
-        assert_eq!(place(UnitKind::Dragoon), Some((point(905, 1_260), true)));
-        assert_eq!(place(UnitKind::Striker), Some((point(955, 1_260), true)));
-        assert_eq!(place(UnitKind::Seeder), Some((point(1_030, 1_260), true)));
+        assert_eq!(place(UnitKind::Dragoon), Some((point(1_185, 1_750), true)));
+        assert_eq!(place(UnitKind::Striker), Some((point(1_235, 1_750), true)));
+        assert_eq!(place(UnitKind::Seeder), Some((point(1_310, 1_750), true)));
         assert_eq!(
             place(UnitKind::Artillery),
-            Some((point(1_205, 1_260), true))
+            Some((point(1_485, 1_750), true))
         );
         // A square box is not rotated: the Echo, 240, at 285; the Sniper,
         // 500, at 610.
-        assert_eq!(place(UnitKind::Echo), Some((point(1_005, 1_260), false)));
-        assert_eq!(place(UnitKind::Sniper), Some((point(1_330, 1_260), false)));
+        assert_eq!(place(UnitKind::Echo), Some((point(1_285, 1_750), false)));
+        assert_eq!(place(UnitKind::Sniper), Some((point(1_610, 1_750), false)));
     }
 
     /// R19.10 (A226): "the range the kind has for the AI with the levels of
@@ -725,23 +725,29 @@ mod tests {
             assert_eq!(row_start(&ai, player, UnitKind::Chaff, drawn), 40 + more);
             assert_eq!(row_start(&ai, player, UnitKind::Shield, drawn), 180 + more);
             assert_eq!(row_start(&ai, player, UnitKind::Striker, drawn), 235 + more);
-            // The duel's zone is 720 deep: a Sniper (half 10) fits to 710.
+            // The duel's zone is 1,000 deep: a Sniper (half 10) fits to 990.
             assert_eq!(row_start(&ai, player, UnitKind::Sniper, drawn), 610 + more);
         }
-        // The free-for-all's zone is 630 deep: a Sniper fits to 620, so a
-        // depth drawn past it is 620.
-        let state = match_on(LayoutId::Ffa4);
-        let ai = field(LayoutId::Ffa4, 0);
-        let player = state.player(Slot(0)).expect("the AI's seat");
-        assert_eq!(ai.depth(), 630);
-        assert_eq!(row_start(&ai, player, UnitKind::Sniper, 0), 610);
-        assert_eq!(row_start(&ai, player, UnitKind::Sniper, 10), 620);
-        assert_eq!(row_start(&ai, player, UnitKind::Sniper, 30), 620);
-        // `test-8`'s zone is 420 deep: the Artillery's row depth of 485 is
-        // outside it, so nothing is brought forward and no row has a place.
-        let state = match_on(LayoutId::Test8);
+        // `test-8`'s zone is 420 deep: Interceptors (half 10) fit to 410.
+        // With three levels of Range their range is 330 and their row
+        // depth 110 + 230 x 5/4 = 397, rounded down, so a depth drawn past
+        // 410 is 410.
+        let mut state = match_on(LayoutId::Test8);
         let ai = field(LayoutId::Test8, 0);
+        let ranged = sim::rules::OwnedTech {
+            kind: UnitKind::Interceptor,
+            tech: sim::data::Tech::RangeBoost,
+        };
+        let owner = state.player_mut(Slot(0)).expect("the AI's seat");
+        owner.techs.extend([ranged; 3]);
         let player = state.player(Slot(0)).expect("the AI's seat");
+        assert_eq!(ai.depth(), 420);
+        assert_eq!(row_start(&ai, player, UnitKind::Interceptor, 0), 397);
+        assert_eq!(row_start(&ai, player, UnitKind::Interceptor, 10), 407);
+        assert_eq!(row_start(&ai, player, UnitKind::Interceptor, 13), 410);
+        assert_eq!(row_start(&ai, player, UnitKind::Interceptor, 30), 410);
+        // The Artillery's row depth of 485 is outside that zone, so nothing
+        // is brought forward and no row has a place.
         assert_eq!(row_start(&ai, player, UnitKind::Artillery, 5), 490);
         let board = Board {
             state: &state,
@@ -755,28 +761,28 @@ mod tests {
     fn r19_14_the_first_clear_place_of_the_row_is_used() {
         let ai = field(LayoutId::Duel, 1);
         let mut state = match_on(LayoutId::Duel);
-        // Chaff at the anchor: y 1,223.75 to 1,296.25. The next Chaff
-        // (half 36.25, and 10 clear) fits at 1,342.5 or more above and at
-        // 1,177.5 or less below: in the order 1,280, 1,240, 1,300, 1,220,
-        // 1,320, 1,200, 1,340, 1,180, 1,360 the first is 1,360.
+        // Chaff at the anchor: y 1,713.75 to 1,786.25. The next Chaff
+        // (half 36.25, and 10 clear) fits at 1,832.5 or more above and at
+        // 1,667.5 or less below: in the order 1,770, 1,730, 1,790, 1,710,
+        // 1,810, 1,690, 1,830, 1,670, 1,850 the first is 1,850.
         give(
             &mut state,
             Slot(1),
-            &[pack_at(UnitKind::Chaff, point(760, 1_260), true)],
+            &[pack_at(UnitKind::Chaff, point(1_040, 1_750), true)],
         );
         assert_eq!(
-            row_place(&ai, board(&state, &[]), UnitKind::Chaff, 1_260, 40),
-            Some((point(760, 1_360), true))
+            row_place(&ai, board(&state, &[]), UnitKind::Chaff, 1_750, 40),
+            Some((point(1_040, 1_850), true))
         );
-        // With that place taken too, the next in order is 1,160.
+        // With that place taken too, the next in order is 1,650.
         give(
             &mut state,
             Slot(1),
-            &[pack_at(UnitKind::Chaff, point(760, 1_360), true)],
+            &[pack_at(UnitKind::Chaff, point(1_040, 1_850), true)],
         );
         assert_eq!(
-            row_place(&ai, board(&state, &[]), UnitKind::Chaff, 1_260, 40),
-            Some((point(760, 1_160), true))
+            row_place(&ai, board(&state, &[]), UnitKind::Chaff, 1_750, 40),
+            Some((point(1_040, 1_650), true))
         );
     }
 
@@ -831,30 +837,30 @@ mod tests {
         let ai = field(LayoutId::Duel, 1);
         let mut state = match_on(LayoutId::Duel);
         // Scouts are 56 x 36: deep in the duel they are not rotated, ha =
-        // 18 and hd = 28: depth 48 is x = 768; the first place is 60 + 18
+        // 18 and hd = 28: depth 48 is x = 1,048; the first place is 60 + 18
         // = 78 from the end.
         let flank = |state: &sim::MatchState, side| {
             flank_place(&ai, board(state, &[]), UnitKind::Scout, side)
         };
         assert_eq!(
             flank(&state, FlankSide::Lower),
-            Some((point(768, 78), false))
+            Some((point(1_048, 78), false))
         );
         assert_eq!(
             flank(&state, FlankSide::Upper),
-            Some((point(768, 2_442), false))
+            Some((point(1_048, 3_422), false))
         );
         // A Sniper on the first place: the next is 20 nearer the middle.
         give(
             &mut state,
             Slot(1),
-            &[pack_at(UnitKind::Sniper, point(768, 78), false)],
+            &[pack_at(UnitKind::Sniper, point(1_048, 78), false)],
         );
         // The Sniper covers y 68 to 88; Scouts at 98 (80 to 116) overlap
         // it; at 118 (100 to 136) they are 12 clear.
         assert_eq!(
             flank(&state, FlankSide::Lower),
-            Some((point(768, 118), false))
+            Some((point(1_048, 118), false))
         );
     }
 
@@ -862,7 +868,7 @@ mod tests {
     fn r19_15_eleven_flank_places_are_tried_and_no_more() {
         let ai = field(LayoutId::Duel, 1);
         let mut state = match_on(LayoutId::Duel);
-        // A Dragoon, rotated, is 30 along x and 142.5 along y: at x 768
+        // A Dragoon, rotated, is 30 along x and 142.5 along y: at x 1,048
         // and y 150 it covers y 78.75 to 221.25. A Sniper at y 255 covers
         // 245 to 265. Scouts (18 across, and 10 clear) need 28 on either
         // side of their place: the first nine places, 78 to 238, are not
@@ -872,22 +878,22 @@ mod tests {
             &mut state,
             Slot(1),
             &[
-                pack_at(UnitKind::Dragoon, point(768, 150), true),
-                pack_at(UnitKind::Sniper, point(768, 255), false),
+                pack_at(UnitKind::Dragoon, point(1_048, 150), true),
+                pack_at(UnitKind::Sniper, point(1_048, 255), false),
             ],
         );
         let taken = board(&state, &[]);
         for place in 0..11 {
             let y = 78 + 20 * place;
             assert!(
-                !taken.is_clear(UnitKind::Scout, point(768, y), false),
+                !taken.is_clear(UnitKind::Scout, point(1_048, y), false),
                 "place {} at {y}",
                 place + 1
             );
         }
         // The twelfth place is clear, and is not tried: the pack is not
         // placed on the flank.
-        assert!(taken.is_clear(UnitKind::Scout, point(768, 298), false));
+        assert!(taken.is_clear(UnitKind::Scout, point(1_048, 298), false));
         assert_eq!(
             flank_place(&ai, taken, UnitKind::Scout, FlankSide::Lower),
             None
@@ -899,11 +905,11 @@ mod tests {
         give(
             &mut state,
             Slot(1),
-            &[pack_at(UnitKind::Dragoon, point(768, 150), true)],
+            &[pack_at(UnitKind::Dragoon, point(1_048, 150), true)],
         );
         assert_eq!(
             flank_place(&ai, board(&state, &[]), UnitKind::Scout, FlankSide::Lower),
-            Some((point(768, 258), false))
+            Some((point(1_048, 258), false))
         );
     }
 }

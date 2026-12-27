@@ -29,7 +29,7 @@ pub struct RuleConstants {
     pub bans_per_player: u32,
     /// Ticks per second: 30 (R6.4).
     pub ticks_per_second: u32,
-    /// The longest battle: 2,700 ticks (R8.15).
+    /// The longest battle: 5,400 ticks to start (R8.15).
     pub longest_battle_ticks: u32,
     /// Side of a distance-field cell: 10 (R8.2).
     pub field_cell: Fx,
@@ -389,7 +389,7 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     tech_cost_step: 200,
     bans_per_player: 2,
     ticks_per_second: 30,
-    longest_battle_ticks: 2700,
+    longest_battle_ticks: 5400,
     field_cell: Fx::from_int(10),
     field_refresh_ticks: 6,
     wall_growth_paths: Fx::from_int(15),
@@ -553,7 +553,7 @@ mod tests {
         assert_eq!(constants.tech_cost_step, 200);
         assert_eq!(constants.bans_per_player, 2);
         assert_eq!(constants.ticks_per_second, 30);
-        assert_eq!(constants.longest_battle_ticks, 2700);
+        assert_eq!(constants.longest_battle_ticks, 5400);
     }
 
     /// Section 16: R16.3, "Section 12.4 gains 'Points that win a

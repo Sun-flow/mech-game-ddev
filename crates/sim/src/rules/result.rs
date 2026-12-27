@@ -223,7 +223,7 @@ mod tests {
     use crate::testing::point;
 
     /// The tick at which a battle's time runs out (R8.15).
-    const TIME_LIMIT: u32 = 2_700;
+    const TIME_LIMIT: u32 = 5_400;
 
     fn open_duel() -> MatchState {
         new_match(LayoutId::Duel, WallLayoutId::NONE)
@@ -403,7 +403,7 @@ mod tests {
 
     #[test]
     fn example_16_time_limit() {
-        // At tick 2,700 player 0 has 4 living units and player 1 has 7: a
+        // At tick 5,400 player 0 has 4 living units and player 1 has 7: a
         // draw; player 0 loses 7 LP and player 1 loses 4.
         let survivors = [
             living(0, UnitKind::Sentinel, 1, 2),
@@ -878,8 +878,8 @@ mod tests {
             apply_plan(&mut state, Slot(0), &plan(&[strikers], &[])),
             Ok(0)
         );
-        let chaff = planned_pack(UnitKind::Chaff, 1, 1, point(1_000, 100));
-        let scouts = planned_pack(UnitKind::Scout, 1, 19, point(1_000, 200));
+        let chaff = planned_pack(UnitKind::Chaff, 1, 1, point(1_500, 100));
+        let scouts = planned_pack(UnitKind::Scout, 1, 19, point(1_500, 200));
         assert_eq!(
             apply_plan(&mut state, Slot(1), &plan(&[chaff, scouts], &[])),
             Ok(0)
@@ -910,7 +910,7 @@ mod tests {
             apply_plan(&mut state, Slot(0), &plan(&[sentinels], &[range])),
             Ok(0)
         );
-        let artillery = planned_pack(UnitKind::Artillery, 1, 25, point(1_000, 300));
+        let artillery = planned_pack(UnitKind::Artillery, 1, 25, point(1_500, 300));
         assert_eq!(
             apply_plan(&mut state, Slot(1), &plan(&[artillery], &[])),
             Ok(100)
@@ -946,10 +946,10 @@ mod tests {
             apply_plan(&mut state, Slot(0), &plan(&[rangers], &[armour])),
             Ok(0)
         );
-        let shields = planned_pack(UnitKind::Shield, 1, 27, point(1_000, 400));
-        let dragoons = planned_pack(UnitKind::Dragoon, 1, 29, point(1_000, 500));
-        let sniper = planned_pack(UnitKind::Sniper, 1, 33, point(1_000, 600));
-        let fourth = planned_pack(UnitKind::Sniper, 1, 34, point(1_000, 700));
+        let shields = planned_pack(UnitKind::Shield, 1, 27, point(1_500, 400));
+        let dragoons = planned_pack(UnitKind::Dragoon, 1, 29, point(1_500, 500));
+        let sniper = planned_pack(UnitKind::Sniper, 1, 33, point(1_500, 600));
+        let fourth = planned_pack(UnitKind::Sniper, 1, 34, point(1_500, 700));
         assert_eq!(
             validate_plan(
                 &state,

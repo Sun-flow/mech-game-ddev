@@ -835,8 +835,8 @@ fn section_10_17_step_5_turns_three_chaff_as_bought() {
         buy_in_the_shop(&mut harness, "Chaff");
     }
     click_ground_with(&mut harness, 200.0, 1200.0, PointerButton::Secondary);
-    hold_drag(&mut harness, (5.0, 100.0), (590.0, 1490.0));
-    release(&mut harness, (590.0, 1490.0));
+    hold_drag(&mut harness, (5.0, 100.0), (820.0, 2070.0));
+    release(&mut harness, (820.0, 2070.0));
     assert!(is_grabbed(&harness));
     let before: Vec<bool> = turned(&harness);
     act_on(&mut harness, &[Action::BuildRotate]);

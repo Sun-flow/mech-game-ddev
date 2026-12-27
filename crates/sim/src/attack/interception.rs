@@ -179,8 +179,8 @@ mod tests {
     const GUARD: u32 = 1;
     /// An Artillery of player 1, far away: the rockets are its.
     const GUN: u32 = SLOT_1 | 1;
-    /// The interval of an Interceptor: 30 ticks / 1.2 (example 18).
-    const INTERVAL: Fx = Fx::from_raw(1_638_404);
+    /// The interval of an Interceptor: 30 ticks / 0.6 (example 18).
+    const INTERVAL: Fx = Fx::from_raw(3_276_766);
 
     fn guard() -> Unit {
         unit(GUARD, UnitKind::Interceptor, point(500, 500))
@@ -246,7 +246,7 @@ mod tests {
 
         run(&mut state);
 
-        assert_eq!(cooldown(&state, GUARD), Fx::from_raw(1_638_404 - 30_000));
+        assert_eq!(cooldown(&state, GUARD), Fx::from_raw(3_276_766 - 30_000));
     }
 
     #[test]

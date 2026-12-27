@@ -344,12 +344,12 @@ fn r20_23_two_packs_can_change_places() {
 
 #[test]
 fn r20_23_the_board_after_the_moves_must_be_valid() {
-    // The centre block's blocked rectangle is x 640 to 800, y 1,120 to
-    // 1,400.
+    // The centre block's blocked rectangle is x 900 to 1,100, y 1,570 to
+    // 1,930.
     let state = holding(duel_on(WallLayoutId(1), 4), Card::Redeploy, 4);
     for (x, y, fault) in [
-        (715, 700, PlacementFault::OutsideDeployZone),
-        (650, 1_260, PlacementFault::OverlapsWall),
+        (995, 700, PlacementFault::OutsideDeployZone),
+        (910, 1_750, PlacementFault::OverlapsWall),
         (400, 490, PlacementFault::OverlapsPack),
     ] {
         assert_eq!(
@@ -439,22 +439,22 @@ fn r20_25_the_beacon_is_kept_for_the_battle_of_its_round() {
 
 #[test]
 fn r20_25_the_centre_lies_in_the_zone_and_the_path_in_the_arena_edges_included() {
-    // Player 0's zone is x 0 to 720, y 0 to 2,520; the arena 1,440 wide.
+    // Player 0's zone is x 0 to 1,000, y 0 to 3,500; the arena 2,000 wide.
     let state = holding(duel(9), Card::CommandBeacon, 3);
     let raw = |p: Vec2, dx: Fx, dy: Fx| Vec2 {
         x: p.x + dx,
         y: p.y + dy,
     };
     let minus_1 = Fx::ZERO - RAW_1;
-    let on_the_edges = beacon(point(720, 2_520), point(1_440, 0), point(0, 0));
+    let on_the_edges = beacon(point(1_000, 3_500), point(2_000, 0), point(0, 0));
     assert_eq!(check(&state, &drawing(&[on_the_edges])), Ok(100));
     let zone = BeaconFault::OutsideDeployZone;
     let arena = BeaconFault::OutsideArena;
     for (x, y, dx, dy) in [
-        (720, 480, RAW_1, Fx::ZERO),
+        (1_000, 480, RAW_1, Fx::ZERO),
         (400, 0, Fx::ZERO, minus_1),
         (0, 480, minus_1, Fx::ZERO),
-        (400, 2_520, Fx::ZERO, RAW_1),
+        (400, 3_500, Fx::ZERO, RAW_1),
     ] {
         let off = PlannedBeacon {
             centre: raw(point(x, y), dx, dy),
@@ -470,8 +470,8 @@ fn r20_25_the_centre_lies_in_the_zone_and_the_path_in_the_arena_edges_included()
         y: Fx::from_raw(i32::MIN),
     };
     for outside in [
-        raw(point(1_440, 0), RAW_1, Fx::ZERO),
-        raw(point(0, 2_520), Fx::ZERO, RAW_1),
+        raw(point(2_000, 0), RAW_1, Fx::ZERO),
+        raw(point(0, 3_500), Fx::ZERO, RAW_1),
         raw(point(0, 0), minus_1, Fx::ZERO),
         far,
     ] {
@@ -495,31 +495,32 @@ fn r20_25_the_centre_lies_in_the_zone_and_the_path_in_the_arena_edges_included()
 
 #[test]
 fn r20_25_neither_leg_may_touch_a_walls_blocked_rectangle() {
-    // The centre block's blocked rectangle is x 640 to 800 less raw 1, y
-    // 1,120 to 1,400 less raw 1.
+    // The centre block's blocked rectangle is x 900 to 1,100 less raw 1, y
+    // 1,570 to 1,930 less raw 1. Every first leg below rises from (400,
+    // 1,750) steeply enough to pass above its corner at (900, 1,570).
     let state = holding(duel_on(WallLayoutId(1), 9), Card::CommandBeacon, 3);
     let meets = of_whole_plan(PlanFault::Beacon(BeaconFault::MeetsWall));
-    let ask = |bend, end| check(&state, &drawing(&[beacon(point(400, 1_260), bend, end)]));
+    let ask = |bend, end| check(&state, &drawing(&[beacon(point(400, 1_750), bend, end)]));
     // Straight through it by the first leg, and by the second.
-    assert_eq!(ask(point(1_000, 1_260), point(1_000, 900)), meets);
-    assert_eq!(ask(point(700, 900), point(700, 1_600)), meets);
+    assert_eq!(ask(point(1_500, 1_750), point(1_500, 1_300)), meets);
+    assert_eq!(ask(point(1_000, 1_300), point(1_000, 2_200)), meets);
     // Along its left edge touches; raw 1 beside it does not.
-    assert_eq!(ask(point(640, 900), point(640, 1_600)), meets);
+    assert_eq!(ask(point(900, 1_300), point(900, 2_200)), meets);
     let beside = |y| Vec2 {
-        x: point(640, 0).x - RAW_1,
+        x: point(900, 0).x - RAW_1,
         y: point(0, y).y,
     };
-    assert_eq!(ask(beside(900), beside(1_600)), Ok(100));
-    // Its right edge is as closed as its left one: at x = 800, raw 1 past
+    assert_eq!(ask(beside(1_300), beside(2_200)), Ok(100));
+    // Its right edge is as closed as its left one: at x = 1,100, raw 1 past
     // the blocked cells, a path is refused, and raw 1 further it is not.
     let right_of = |raw: i32, y| Vec2 {
-        x: point(800, 0).x + Fx::from_raw(raw),
+        x: point(1_100, 0).x + Fx::from_raw(raw),
         y: point(0, y).y,
     };
-    assert_eq!(ask(point(800, 1_000), point(800, 1_600)), meets);
-    assert_eq!(ask(right_of(1, 1_000), right_of(1, 1_600)), Ok(100));
+    assert_eq!(ask(point(1_100, 1_400), point(1_100, 2_200)), meets);
+    assert_eq!(ask(right_of(1, 1_400), right_of(1, 2_200)), Ok(100));
     // Round it.
-    assert_eq!(ask(point(720, 1_000), point(1_000, 1_260)), Ok(100));
+    assert_eq!(ask(point(1_000, 1_400), point(1_500, 1_750)), Ok(100));
 }
 
 /// R16.6: a round robin turns the path of the player in board seat 1 a half
@@ -528,7 +529,7 @@ fn r20_25_neither_leg_may_touch_a_walls_blocked_rectangle() {
 /// so a path that is allowed is clear on either side.
 #[test]
 fn r20_25_a_path_that_is_allowed_is_clear_after_the_half_turn_of_a_round_robin() {
-    let arena = point(1_440, 2_520);
+    let arena = point(2_000, 3_500);
     for number in 1..=5 {
         let row = crate::data::wall_layout(WallLayoutId(number)).expect("a wall layout");
         let rects: Vec<_> = row.walls.iter().map(wall_for_a_path).collect();

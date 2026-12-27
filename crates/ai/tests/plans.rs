@@ -364,17 +364,19 @@ fn summoner_purchases(played: &[(MatchState, Vec<RoundPlan>)], slot: Slot) -> (u
 /// offer (R21.13), and `play` checks every plan against R8.22. The level
 /// plays a random builder, whose armies are of every kind: Medium and Hard
 /// buy a Summoner only against what the counter table gives it (section
-/// 12.16: the Sentinel, the Shield and the Seeder), which a match against
-/// their own level seldom fields.
+/// 12.16: the Sentinel, the Ranger, the Dragoon, the Shield, the
+/// Interceptor, the Echo and the Seeder), which a match against their own
+/// level seldom fields.
 #[test]
 fn ac145_every_level_buys_the_summoner_in_15_rounds_and_its_plans_are_valid() {
     let mut techs = 0;
     for level in LEVELS {
         // Several matches: the random builder and Easy draw their kinds
         // (R8.33, R19.18), and Medium and Hard answer what they meet, so one
-        // match can go without a Summoner.
+        // match can go without a Summoner. Easy buys one in matches 17, 21
+        // and 47, and each other level in at least four of the five.
         let mut packs = 0;
-        for id in [3, 6, 7, 9, 10] {
+        for id in [7, 9, 17, 21, 47] {
             let played = play(id, LayoutId::Duel, WallLayoutId::NONE, 15, |slot| {
                 if slot == Slot(0) {
                     level

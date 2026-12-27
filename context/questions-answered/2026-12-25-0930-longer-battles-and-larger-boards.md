@@ -1,0 +1,8 @@
+# Battles last more ticks: all actions take twice as long, and the boards are larger
+
+| # | Question | Answer | Decision note |
+| --- | --- | --- | --- |
+| Q477 | Which change makes battles longer, and by how much? | Changed: "All actions take 2x as long", not the two thirds proposed, and everything measured in seconds stays and gains: "that's intended". No gap between the zones; the boards of every mode about 40% larger in both directions (A253). | [note](../decisions/2026-12-25-longer-battles-and-larger-boards.md) |
+| Q478 | Should the benchmark runs of `mech-bench` become 1,800 ticks, as battles now last twice as long? | Changed: "60 seconds after 0.7.0". Version 0.7.0 ships on the runs of 900 ticks; afterwards they become 1,800, with the work that makes battles of many Summoners cheaper to compute. | [note](../decisions/2026-12-26-chaff-and-true-dps.md) |
+| Q479 | Six checks of the counter suite are newly missed at the new pace: fix before version 0.7.0 or keep them as known misses? | Changed: "let's fix chaff numbers, leave summoner alone for now and see how it looks", then "let's try out 45 damage on chaff, with 100 speed. ship it for 0.7.0" (A257). The three checks with Chaff are met again; the Summoner's three and `dragoon-v-ranger` stay known misses. | [note](../decisions/2026-12-26-chaff-and-true-dps.md) |
+| Q480 | Is a level's gain in DPS the difference of the two numbers shown ("+131.2") or the exact gain? | She chose "Shown numbers add up" and wrote "add the true value, not the simplified value": DPS is written with up to three decimals and the gain is taken before rounding, "+131.25" (A258, our reading of the two together). | [note](../decisions/2026-12-26-chaff-and-true-dps.md) |

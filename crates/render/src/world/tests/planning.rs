@@ -245,14 +245,14 @@ fn section_12_9_with_no_enemy_a_unit_faces_along_its_seats_direction() {
 
     // A unit beyond the arena's centre along that direction faces back;
     // a target, where it has one, wins.
-    let centre = [720.0, 1_260.0];
+    let centre = [1_000.0, 1_750.0];
     assert_eq!(
-        planned_facing([1_000.0, 300.0], None, up, centre),
+        planned_facing([1_300.0, 300.0], None, up, centre),
         [-up[0], -up[1]]
     );
     assert_eq!(planned_facing([240.0, 300.0], None, up, centre), up);
     assert_eq!(
-        planned_facing([1_000.0, 300.0], Some([1_000.0, 400.0]), up, centre),
+        planned_facing([1_300.0, 300.0], Some([1_300.0, 400.0]), up, centre),
         [0.0, 1.0]
     );
 }
@@ -528,7 +528,7 @@ fn section_16_8_a_boards_opponent_is_turned_unit_by_unit() {
     assert!(!state.players[1].out);
     assert_eq!(
         state.players[1].packs[0].centre,
-        at(1_440.0 - SENTINELS[0], 2_520.0 - SENTINELS[1])
+        at(2_000.0 - SENTINELS[0], 3_500.0 - SENTINELS[1])
     );
     assert_eq!(
         state.players[0].packs[0].centre,

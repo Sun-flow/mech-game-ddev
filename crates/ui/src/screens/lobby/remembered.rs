@@ -158,7 +158,7 @@ mod tests {
             bans_per_player: 3,
             gold_per_round: 300,
             packs_per_round: 5,
-            longest_battle_s: 180,
+            longest_battle_s: 360,
             starting_gold: 200,
             cards: false,
             card_ruleset: 0,

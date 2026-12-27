@@ -1287,22 +1287,51 @@ fn raw_rate(raw: i64) -> String {
     attack_rate(Fx::from_raw(i32::try_from(raw).unwrap_or(i32::MAX)))
 }
 
-/// DPS in tenths: damage x attacks per second, rounded half up (section
-/// 10.5, "DPS"). The same for every kind: what one unit's attacks deal to
-/// one target in a second before armour.
-fn dps_tenths(stats: &UnitStats) -> i64 {
-    let product = i128::from(stats.damage.raw()) * i128::from(stats.attacks_per_second.raw()) * 10;
-    let one = 1_i128 << (2 * Fx::FRACTION_BITS);
-    i64::try_from((product + one / 2).div_euclid(one)).unwrap_or(i64::MAX)
+/// How far a stored attack rate may stand from a number of thousandths and
+/// still count as that number, in raw units (section 10.5, "DPS"): a rate
+/// of the tables is stored to the nearest raw unit, and a tech adds a few
+/// such parts.
+const RATE_SLACK: i64 = 2;
+
+/// DPS before it is rounded: damage x attacks per second, in parts of
+/// 2^32 x 1,000 (section 10.5, "DPS"; A258). The same for every kind: what
+/// one unit's attacks deal to one target in a second before armour.
+///
+/// The rate counts as the thousandths it is written with wherever it is
+/// stored within [`RATE_SLACK`] of them, so the Sentinel's 0.4, stored as
+/// 26,214 raw, gives 85 x 0.4 = 34 and not 33.999; a rate that is no number
+/// of thousandths, as a card's share of one, counts as stored. A level's
+/// gain is the difference of two of these, so it is the true gain and not
+/// that of two rounded numbers.
+fn dps_exact(stats: &UnitStats) -> i64 {
+    let one = 1_i64 << Fx::FRACTION_BITS;
+    let rate = i64::from(stats.attacks_per_second.raw());
+    let thousandths = (rate * 1_000 + one / 2).div_euclid(one);
+    let written = i64::from(Fx::from_decimal(thousandths, 1_000).raw());
+    let rate = if (rate - written).abs() <= RATE_SLACK {
+        thousandths * one
+    } else {
+        rate * 1_000
+    };
+    i64::try_from(i128::from(stats.damage.raw()) * i128::from(rate)).unwrap_or(i64::MAX)
 }
 
-/// Tenths with one decimal: "262.5", "240.0", "1,050.0".
-fn tenths(value: i64) -> String {
-    format!(
-        "{}.{}",
-        thousands(value.div_euclid(10)),
-        value.rem_euclid(10)
-    )
+/// A [`dps_exact`] value with one decimal at least and three at most,
+/// rounded half up at the third: "262.5", "240.0", "131.25", "69.375",
+/// "1,050.0".
+fn dps(exact: i64) -> String {
+    let one = 1_i128 << (2 * Fx::FRACTION_BITS);
+    let thousandths =
+        i64::try_from((i128::from(exact) + one / 2).div_euclid(one)).unwrap_or(i64::MAX);
+    let mut words = format!(
+        "{}.{:03}",
+        thousands(thousandths.div_euclid(1_000)),
+        thousandths.rem_euclid(1_000)
+    );
+    while words.ends_with('0') && !words.ends_with(".0") {
+        words.pop();
+    }
+    words
 }
 
 /// The stats of a kind with `techs` at `level`, in the order of the Units
@@ -1310,9 +1339,9 @@ fn tenths(value: i64) -> String {
 /// changed one, and what the next level would add. Minimum range, splash
 /// and the barrier only where the kind has them, and projectile speed only
 /// for a kind that is not melee; an instant shot's reads "instant".
-/// Attacks per second has one decimal at least, "1.0", DPS exactly one,
-/// and the other stats keep [`number`]'s form (section 10.1, "Numbers";
-/// Q294).
+/// Attacks per second and DPS have one decimal at least, "1.0", and three
+/// at most, and the other stats keep [`number`]'s form (section 10.1,
+/// "Numbers"; Q294, A258).
 pub(crate) fn stat_lines(kind: UnitKind, techs: &[Tech], level: u32) -> Vec<StatLine> {
     lines_of(
         unit_stats(kind),
@@ -1346,7 +1375,7 @@ fn lines_of(base: &UnitStats, now: &UnitStats, next: &UnitStats) -> Vec<StatLine
             raw_rate,
             Shown::Always,
         ),
-        (Stat::Dps, &texts::DPS, dps_tenths, tenths, Shown::Always),
+        (Stat::Dps, &texts::DPS, dps_exact, dps, Shown::Always),
         (
             Stat::Range,
             &texts::RANGE,

@@ -64,7 +64,7 @@ fn r6_27_state_digest_is_the_first_16_bytes() {
 #[test]
 fn r6_28_a_digest_is_due_at_tick_0_every_30th_tick_and_of_the_final_state() {
     assert_eq!(DIGEST_EVERY_TICKS, 30);
-    for tick in 0..=2_700 {
+    for tick in 0..=5_400 {
         assert_eq!(digest_due(tick, false), tick % 30 == 0, "tick {tick}");
         assert!(digest_due(tick, true), "the final state at tick {tick}");
     }

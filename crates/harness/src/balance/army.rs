@@ -253,7 +253,7 @@ const LAYOUT: LayoutId = LayoutId::Duel;
 const ROUND: u32 = 1;
 
 /// The x of the middle line of the duel arena, between the two zones.
-const MIDDLE_X: i32 = 720;
+const MIDDLE_X: i32 = 1_000;
 
 /// The least distance from the middle line to the front edge of each line,
 /// front line first: the front lines start 160 apart, and a long-range
@@ -267,7 +267,7 @@ const GAP: i32 = 10;
 const FLANK_GAP: i32 = 300;
 
 /// The y of the middle of the arena, where each line is centred.
-const MIDDLE_Y: i32 = 1_260;
+const MIDDLE_Y: i32 = 1_750;
 
 /// How far, at most, a line's centre is moved along y by the seed.
 const JITTER_Y: u64 = 40;
@@ -723,8 +723,10 @@ mod tests {
 
     /// Section 13.5: "a pack on the flank that has no valid place there,
     /// because its row runs out of the deploy zone or a wall stands in it,
-    /// is an error". A line of the longest length leaves room beside it
-    /// for one pack of Berserkers and not for six.
+    /// is an error". Twelve packs of Sentinels reach y 2,435 at most, so
+    /// the flank starts at 2,735 at most and at 2,655 at least: one pack of
+    /// Berserkers (105 along y) has room before y 3,500 and eight, which
+    /// with their gaps are 910 long, have not.
     #[test]
     fn section_13_5_a_flank_pack_with_no_place_is_an_error() {
         let flank = |count: u32| {
@@ -738,7 +740,7 @@ mod tests {
         let enemy = Side::mono(UnitKind::Chaff, 1);
         for slot in 0..2 {
             assert_eq!(
-                build_battle(&flank(6), &enemy, slot, 0, 1).err(),
+                build_battle(&flank(8), &enemy, slot, 0, 1).err(),
                 Some(NoPlace {
                     kind: UnitKind::Berserker
                 }),
@@ -748,5 +750,6 @@ mod tests {
         // The same line is placed without the flank, and a pack of a line
         // that finds no place is still left out without an error.
         assert!(build_battle(&flank(0), &enemy, 0, 0, 1).is_ok());
+        assert!(build_battle(&flank(1), &enemy, 0, 0, 1).is_ok());
     }
 }

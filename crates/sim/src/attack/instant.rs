@@ -115,8 +115,8 @@ mod tests {
         assert_eq!(of(&state, SNIPER).damage_dealt, raw_of(740));
         assert!(state.projectiles.is_empty());
         assert_eq!(state.next_projectile_id, 1);
-        // The cooldown is spent: 0.3 attacks per second.
-        assert_eq!(of(&state, SNIPER).cooldown, Fx::from_raw(6_553_533));
+        // The cooldown is spent: 0.15 attacks per second.
+        assert_eq!(of(&state, SNIPER).cooldown, Fx::from_raw(13_107_733));
         assert_eq!(
             frame.events,
             vec![
@@ -364,7 +364,7 @@ mod tests {
         assert!(!of(&state, FOE).alive);
         // The Sniper attacked and spent its cooldown, but drew no line and
         // the barrier on the way lost nothing.
-        assert_eq!(of(&state, SNIPER).cooldown, Fx::from_raw(6_553_533));
+        assert_eq!(of(&state, SNIPER).cooldown, Fx::from_raw(13_107_733));
         assert!(frame.events.contains(&attacked()));
         assert!(
             !frame

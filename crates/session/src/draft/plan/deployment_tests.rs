@@ -234,7 +234,7 @@ fn r8_25_a_bought_pack_can_drop_where_a_sold_one_stood() {
     // With the Strikers moved to the zone's centre the first drop avoids
     // them; sold, the centre is free.
     let mut state = holding(&[]);
-    let centre = point(360, 1_260);
+    let centre = point(500, 1_750);
     state.players[0].packs[0].centre = centre;
     let mut draft = DraftPlan::new(PLAYER_0);
     accept(&mut draft, &state, buy(UnitKind::Sniper));
@@ -363,7 +363,7 @@ fn r20_23_placements_are_checked_on_the_board_as_the_draft_leaves_it() {
     refuse(
         &mut draft,
         &state,
-        move_by(&[strikers()], 300, 0),
+        move_by(&[strikers()], 600, 0),
         EditRefusal::Placement(PlacementFault::OutsideDeployZone),
     );
     // Its old place is free once it has moved, and its new one is taken; a
@@ -402,7 +402,7 @@ fn r20_25_a_beacon_is_drawn_drawn_again_removed_and_undone() {
     refuse(
         &mut draft,
         &state,
-        draw(2_521),
+        draw(3_501),
         EditRefusal::Beacon(BeaconFault::OutsideArena),
     );
     accept(&mut draft, &state, DraftEdit::RemoveBeacon);

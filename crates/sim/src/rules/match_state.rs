@@ -51,7 +51,7 @@ pub struct MatchRules {
     pub packs_per_round: u32,
     /// Bans per player (R8.29): 1 to 3; 2 to start.
     pub bans_per_player: u32,
-    /// The longest battle in ticks (R8.15): 2,700, 3,600 or 5,400; 2,700
+    /// The longest battle in ticks (R8.15): 5,400, 7,200 or 10,800; 5,400
     /// to start.
     pub longest_battle_ticks: u32,
     /// Gold each player starts the match with (R8.20, R17.13): 0, 100 or

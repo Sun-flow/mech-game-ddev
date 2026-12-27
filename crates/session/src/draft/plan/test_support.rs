@@ -10,19 +10,19 @@ use sim::{
 
 use crate::draft::{DraftEdit, DraftPlan, EditRefusal, check_edit};
 
-/// Wall layout 1, "Centre block": one wall at (720, 1,260), half width 60,
-/// half height 120 (section 12.5). Its blocked rectangle (R8.2), by hand: the
-/// wall grown by 15 spans x 645 to 795 and y 1,125 to 1,395; the cells whose
-/// centres (10 c + 5) lie in it are columns 64 to 79 and rows 112 to 139, so
-/// the rectangle runs from (640, 1,120) to (800 less raw 1, 1,400 less raw
-/// 1).
+/// Wall layout 1, "Centre block": one wall at (1,000, 1,750), half width 85,
+/// half height 165 (section 12.5). Its blocked rectangle (R8.2), by hand: the
+/// wall grown by 15 spans x 900 to 1,100 and y 1,570 to 1,930; the cells
+/// whose centres (10 c + 5) lie in it are columns 90 to 109 and rows 157 to
+/// 192, so the rectangle runs from (900, 1,570) to (1,100 less raw 1, 1,930
+/// less raw 1).
 pub(crate) const CENTRE_BLOCK: WallLayoutId = WallLayoutId(1);
 
-/// The player of slot 0, whose deploy zone in the duel layout is x 0 to 720,
-/// y 0 to 2,520 (section 12.5).
+/// The player of slot 0, whose deploy zone in the duel layout is x 0 to
+/// 1,000, y 0 to 3,500 (section 12.5).
 pub(crate) const PLAYER_0: Slot = Slot(0);
 
-/// The player of slot 1, whose deploy zone is x 720 to 1,440, y 0 to 2,520.
+/// The player of slot 1, whose deploy zone is x 1,000 to 2,000, y 0 to 3,500.
 pub(crate) const PLAYER_1: Slot = Slot(1);
 
 /// The point (x, y) in whole world units.

@@ -264,9 +264,9 @@ mod tests {
         y: Fx::ZERO,
     };
 
-    /// A Striker's move speed per tick: 140 / 30, raw 305,834 (section
+    /// A Striker's move speed per tick: 70 / 30, raw 152,917 (section
     /// 12.13).
-    const STRIKER_SPEED: Fx = Fx::from_raw(305_834);
+    const STRIKER_SPEED: Fx = Fx::from_raw(152_917);
 
     /// The point `raw_x` raw units east of (`x`, `y`).
     fn east_of(x: i32, y: i32, raw_x: i32) -> Vec2 {
@@ -304,20 +304,20 @@ mod tests {
     fn r8_4_a_unit_far_from_its_target_steps_towards_it_by_its_speed() {
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 152_917));
         assert_eq!(pos_of(&state, ENEMY_1), point(900, 480));
     }
 
     #[test]
     fn r6_14_the_step_towards_a_target_is_split_along_the_direction_and_truncated() {
-        // Direction (300, 400), length 500, speed raw 305,834: the step is
-        // raw 305,834 x 3/5 = 183,500.4 and 305,834 x 4/5 = 244,667.2,
+        // Direction (300, 400), length 500, speed raw 152,917: the step is
+        // raw 152,917 x 3/5 = 91,750.2 and 152,917 x 4/5 = 122,333.6,
         // truncated.
         let mut state = striker_and_target(Vec::new(), point(100, 100), point(400, 500));
         run(&mut state);
         assert_eq!(
             pos_of(&state, 1),
-            point(100, 100) + raw_point(183_500, 244_667)
+            point(100, 100) + raw_point(91_750, 122_333)
         );
     }
 
@@ -330,7 +330,7 @@ mod tests {
 
         state.units[1].pos.x += RAW_1;
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 152_917));
     }
 
     #[test]
@@ -338,7 +338,7 @@ mod tests {
         // With the Range tech the range is 200: it holds up to 180.
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(280, 480));
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 152_917));
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(280, 480));
         give_techs(&mut state, 0, UnitKind::Striker, &[Tech::RangeBoost]);
         run(&mut state);
@@ -362,17 +362,17 @@ mod tests {
     #[test]
     fn r8_4_a_unit_with_a_minimum_range_steps_away_from_a_target_that_is_too_near() {
         // An Artillery (minimum range 150) retreats when the target is closer
-        // than 120. Its speed per tick is 50 / 30: raw 109,226.
+        // than 120. Its speed per tick is 25 / 30: raw 54,613.
         let mut state = artillery_and_target(point(400, 480));
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(500, 480) + raw_point(109_226, 0));
+        assert_eq!(pos_of(&state, 1), point(500, 480) + raw_point(54_613, 0));
 
         // Just inside 120 it still retreats; at exactly 120 it does not, and
         // since 120 is not beyond nine tenths of its range (405) it holds.
         let mut state = artillery_and_target(point(380, 480));
         state.units[1].pos.x += RAW_1;
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(500, 480) + raw_point(109_226, 0));
+        assert_eq!(pos_of(&state, 1), point(500, 480) + raw_point(54_613, 0));
         let mut state = artillery_and_target(point(380, 480));
         run(&mut state);
         assert_eq!(pos_of(&state, 1), point(500, 480));
@@ -381,13 +381,13 @@ mod tests {
     #[test]
     fn r8_4_the_retreat_goes_straight_away_from_the_target() {
         // The target is at (-30, -40) from the unit, 50 away: the step of
-        // 109,226 raw is split (3/5, 4/5) and truncated: 65,535.6 and
-        // 87,380.8.
+        // 54,613 raw is split (3/5, 4/5) and truncated: 32,767.8 and
+        // 43,690.4.
         let mut state = artillery_and_target(point(470, 440));
         run(&mut state);
         assert_eq!(
             pos_of(&state, 1),
-            point(500, 480) + raw_point(65_535, 87_380)
+            point(500, 480) + raw_point(32_767, 43_690)
         );
     }
 
@@ -421,13 +421,13 @@ mod tests {
         state.units[0].target = UnitId(ENEMY_1);
         build_fields(&mut state);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(810, 480) - raw_point(109_226, 0));
+        assert_eq!(pos_of(&state, 1), point(810, 480) - raw_point(54_613, 0));
     }
 
     #[test]
     fn r8_4_the_retreat_distance_uses_the_effective_minimum_range() {
-        // A Sniper (minimum range 150, speed 45 / 30 = 1.5 per tick, raw
-        // 98,304) retreats from a target 60 away. With Stabilizer its minimum
+        // A Sniper (minimum range 150, speed 22.5 / 30 = 0.75 per tick, raw
+        // 49,152) retreats from a target 60 away. With Stabilizer its minimum
         // range is 75: it retreats below 60, not at 60.
         let sniper_and_target = |stabilizer: bool, target: Vec2| {
             let mut state = battle(
@@ -444,7 +444,7 @@ mod tests {
             run(&mut state);
             pos_of(&state, 1)
         };
-        let retreated = point(500, 480) + raw_point(98_304, 0);
+        let retreated = point(500, 480) + raw_point(49_152, 0);
         assert_eq!(sniper_and_target(false, point(440, 480)), retreated);
         assert_eq!(sniper_and_target(true, point(440, 480)), point(500, 480));
         assert_eq!(
@@ -457,9 +457,9 @@ mod tests {
     fn r8_4_a_slowed_unit_follows_the_field_at_half_speed() {
         // As the test without a target below: towards (115, 485), direction
         // (15, 5), whose raw length is 1,036,215. At half speed (raw
-        // 305,834 x 1/2 = 152,917) the step is raw 983,040 x 152,917 /
-        // 1,036,215 = 145,069.6 and 327,680 x 152,917 / 1,036,215 =
-        // 48,356.5, truncated.
+        // 152,917 x 1/2 = 76,458, truncated) the step is raw 983,040 x
+        // 76,458 / 1,036,215 = 72,534.4 and 327,680 x 76,458 / 1,036,215 =
+        // 24,178.2, truncated.
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         state.units[0].target = UnitId::NONE;
         state.units[0].slow_ticks = 3;
@@ -467,7 +467,7 @@ mod tests {
         run(&mut state);
         assert_eq!(
             pos_of(&state, 1),
-            point(100, 480) + raw_point(145_069, 48_356)
+            point(100, 480) + raw_point(72_534, 24_178)
         );
         assert_eq!(state.units[0].slow_ticks, 2);
     }
@@ -529,7 +529,7 @@ mod tests {
         let mut state = striker_and_target(test_arena_walls(1), point(340, 730), point(640, 730));
         build_fields(&mut state);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), east_of(340, 730, 305_834));
+        assert_eq!(pos_of(&state, 1), east_of(340, 730, 152_917));
     }
 
     #[test]
@@ -603,16 +603,16 @@ mod tests {
     #[test]
     fn r8_4_a_slowed_unit_moves_at_half_speed_and_its_slow_counts_down() {
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
-        // Half of raw 305,834 is 152,917.
+        // Half of raw 152,917 is 76,458, truncated.
         state.units[0].slow_ticks = 2;
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), east_of(100, 480, 152_917));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 76_458));
         assert_eq!(state.units[0].slow_ticks, 1);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), east_of(100, 480, 2 * 152_917));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 2 * 76_458));
         assert_eq!(state.units[0].slow_ticks, 0);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), east_of(100, 480, 2 * 152_917 + 305_834));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 2 * 76_458 + 152_917));
         assert_eq!(state.units[0].slow_ticks, 0);
     }
 
@@ -654,18 +654,18 @@ mod tests {
 
     #[test]
     fn r8_4_unstoppable_below_half_hp_is_six_fifths_speed_and_ignores_slow() {
-        // A Berserker moves 130 / 30 per tick: raw 283,989. Six fifths of it
-        // is raw 340,786 (340,786.8 truncated); half of it is raw 141,994.
-        assert_eq!(berserker_step(1_000, 0, true), (283_989, 0));
-        assert_eq!(berserker_step(499, 0, true), (340_786, 0));
+        // A Berserker moves 65 / 30 per tick: raw 141,994. Six fifths of it
+        // is raw 170,392 (170,392.8 truncated); half of it is raw 70,997.
+        assert_eq!(berserker_step(1_000, 0, true), (141_994, 0));
+        assert_eq!(berserker_step(499, 0, true), (170_392, 0));
         // Slow is ignored but still counts down.
-        assert_eq!(berserker_step(499, 5, true), (340_786, 4));
+        assert_eq!(berserker_step(499, 5, true), (170_392, 4));
         // At exactly half HP, `hp x 2 < maximum HP` is false.
-        assert_eq!(berserker_step(500, 0, true), (283_989, 0));
-        assert_eq!(berserker_step(500, 5, true), (141_994, 4));
+        assert_eq!(berserker_step(500, 0, true), (141_994, 0));
+        assert_eq!(berserker_step(500, 5, true), (70_997, 4));
         // Without the tech nothing changes at low HP.
-        assert_eq!(berserker_step(499, 0, false), (283_989, 0));
-        assert_eq!(berserker_step(499, 5, false), (141_994, 4));
+        assert_eq!(berserker_step(499, 0, false), (141_994, 0));
+        assert_eq!(berserker_step(499, 5, false), (70_997, 4));
     }
 
     #[test]
@@ -676,11 +676,11 @@ mod tests {
         give_techs(&mut state, 0, UnitKind::Berserker, &[Tech::Unstoppable]);
         state.units[0].hp = Fx::from_int(1);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 152_917));
     }
 
     #[test]
-    fn worked_example_6_a_sentinel_with_overdrive_moves_170393_raw_per_tick() {
+    fn worked_example_6_a_sentinel_with_overdrive_moves_85196_raw_per_tick() {
         let mut state = battle(
             Vec::new(),
             vec![
@@ -692,13 +692,13 @@ mod tests {
         );
         state.units[0].target = UnitId(ENEMY_1);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), point(100, 480) + raw_point(141_994, 0));
+        assert_eq!(pos_of(&state, 1), point(100, 480) + raw_point(70_997, 0));
 
         give_techs(&mut state, 0, UnitKind::Sentinel, &[Tech::Overdrive]);
         state.units[1].target = UnitId(ENEMY_2);
         state.units[0].target = UnitId::NONE;
         run(&mut state);
-        assert_eq!(pos_of(&state, 2), point(100, 600) + raw_point(170_393, 0));
+        assert_eq!(pos_of(&state, 2), point(100, 600) + raw_point(85_196, 0));
     }
 
     #[test]
@@ -865,7 +865,7 @@ mod tests {
 
     #[test]
     fn r8_4_the_wish_and_the_pushes_are_added() {
-        // The Striker walks raw 305,834 east towards its target and is
+        // The Striker walks raw 152,917 east towards its target and is
         // pushed 5.5 (raw 360,448) west by the ally 10 to its east.
         let mut state = battle(
             Vec::new(),
@@ -879,7 +879,7 @@ mod tests {
         run(&mut state);
         assert_eq!(
             pos_of(&state, 1),
-            raw_point(100 * 65_536 + 305_834 - 360_448, 480 * 65_536)
+            raw_point(100 * 65_536 + 152_917 - 360_448, 480 * 65_536)
         );
     }
 
@@ -895,8 +895,8 @@ mod tests {
         state.units[0].target = UnitId(ENEMY_1);
         state.units[1].target = UnitId(1);
         run(&mut state);
-        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
-        assert_eq!(pos_of(&state, ENEMY_1), east_of(400, 480, -305_834));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 152_917));
+        assert_eq!(pos_of(&state, ENEMY_1), east_of(400, 480, -152_917));
     }
 
     #[test]
@@ -1001,22 +1001,22 @@ mod tests {
 
     #[test]
     fn r8_6_a_walking_unit_loses_its_still_ticks_when_it_leaves_its_anchors_range() {
-        // A Striker walks raw 305,834 (about 4.67) per tick: about 4.67 and
-        // 9.33 from the anchor are within 10, about 14 is not. Then the
-        // anchor moves to where it is.
+        // A Striker walks raw 152,917 (about 2.33) per tick: about 2.33,
+        // 4.67, 7 and 9.33 from the anchor are within 10, about 11.67 is
+        // not. Then the anchor moves to where it is.
         let mut state = striker_and_target(Vec::new(), point(100, 480), point(900, 480));
         state.units[0].still_ticks = 90;
-        run(&mut state);
-        assert_eq!(state.units[0].still_ticks, 91);
-        run(&mut state);
-        assert_eq!(state.units[0].still_ticks, 92);
+        for still in 91..=94 {
+            run(&mut state);
+            assert_eq!(state.units[0].still_ticks, still);
+        }
         assert_eq!(state.units[0].anchor, point(100, 480));
         run(&mut state);
         assert_eq!(state.units[0].still_ticks, 0);
-        assert_eq!(state.units[0].anchor, east_of(100, 480, 3 * 305_834));
+        assert_eq!(state.units[0].anchor, east_of(100, 480, 5 * 152_917));
         run(&mut state);
         assert_eq!(state.units[0].still_ticks, 1);
-        assert_eq!(state.units[0].anchor, east_of(100, 480, 3 * 305_834));
+        assert_eq!(state.units[0].anchor, east_of(100, 480, 5 * 152_917));
     }
 
     #[test]
@@ -1139,17 +1139,18 @@ mod tests {
 
     #[test]
     fn section_6_6_in_whole_ticks_two_sides_find_each_other_and_close_in() {
-        // Rangers (range 300, speed 80) 760 apart, as far as the duel arena
+        // Rangers (range 300, speed 40) 760 apart, as far as the test arena
         // (960 from back edge to back edge) lets two units stand 100 from
         // their own back edges, on the row between the two pillars of wall
         // layout 2, which are off their line. Tick 0 gives each the field's
         // label as target (760 is beyond the search reach of 350) and one
-        // step; they stop once within nine tenths of their range, 270.
-        // They also shoot: closing by 2 x 80 / 30 a tick, they come within
-        // range (300) after 460 x 30 / 160 = 86.25, so 87 steps, and fire
-        // once every 40 ticks (0.75 per second) from then on. By tick 201
-        // each has fired at most 3 times for 160 each, less than a Ranger's
-        // 750 HP, so both are still alive and nothing asserted here changes.
+        // step; they stop once within nine tenths of their range, 270,
+        // after 490 x 30 / 80 = 183.75, so 184 steps.
+        // They also shoot: closing by 2 x 40 / 30 a tick, they come within
+        // range (300) after 460 x 30 / 80 = 172.5, so 173 steps, and fire
+        // once every 80 ticks (0.375 per second) from then on. By tick 241
+        // each has fired at most twice for 185 each, less than a Ranger's
+        // 850 HP, so both are still alive and nothing asserted here changes.
         let mut state = battle(
             test_arena_walls(2),
             vec![
@@ -1162,21 +1163,21 @@ mod tests {
         assert_eq!(step(&mut state, &mut frame), BattleStatus::Running);
         assert_eq!(state.units[0].target, UnitId(ENEMY_1));
         assert_eq!(state.units[1].target, UnitId(1));
-        // 80 / 30 per tick is raw 174,762.
-        assert_eq!(pos_of(&state, 1), point(100, 840) + raw_point(174_762, 0));
+        // 40 / 30 per tick is raw 87,381.
+        assert_eq!(pos_of(&state, 1), point(100, 840) + raw_point(87_381, 0));
         assert_eq!(
             pos_of(&state, ENEMY_1),
-            point(860, 840) - raw_point(174_762, 0)
+            point(860, 840) - raw_point(87_381, 0)
         );
 
-        for _ in 0..200 {
+        for _ in 0..240 {
             step(&mut state, &mut frame);
         }
         let gap = pos_of(&state, ENEMY_1).x - pos_of(&state, 1).x;
         assert!(gap <= Fx::from_int(270));
         // Each stopped on the first tick the gap was no more than 270: the
-        // last step of both together was less than 2 x 80 / 30.
-        assert!(gap > Fx::from_int(270) - Fx::from_raw(2 * 174_762));
+        // last step of both together was less than 2 x 40 / 30.
+        assert!(gap > Fx::from_int(270) - Fx::from_raw(2 * 87_381));
         assert_eq!(pos_of(&state, 1).y, Fx::from_int(840));
         // Having stood still since, each holds its position.
         assert!(state.units[0].still_ticks > 30);
@@ -1197,7 +1198,7 @@ mod tests {
         choose_targets(&mut state, &mut frame);
         move_units(&mut state, &mut frame);
         assert_eq!(state.units[0].target, UnitId(ENEMY_1));
-        assert_eq!(pos_of(&state, 1), east_of(100, 480, 305_834));
+        assert_eq!(pos_of(&state, 1), east_of(100, 480, 152_917));
     }
 }
 

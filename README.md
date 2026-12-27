@@ -69,7 +69,7 @@ Choose **Play against the AI**. In the lobby you can set **Terrain walls** and *
 | --- | --- | --- |
 | Ban (only with draft/ban on) | 30 s | Pick up to 2 unit kinds that nobody may buy this match |
 | Build | 60 s | Buy up to 3 packs, place, move and rotate them in your deploy zone, buy techs, then press **Lock in**. When the timer runs out you are locked in as you are. |
-| Battle | up to 90 s | Watch. Move the camera, inspect units, pick a battle speed (1x, 2x or 4x; the slower of the two players' choices is used) |
+| Battle | up to 3 min | Watch. Move the camera, inspect units, pick a battle speed (1x, 2x or 4x; the slower of the two players' choices is used) |
 | Result | 4 s | See who won the round and how many life points it cost |
 
 Each player starts with 3,000 life points and gets 200 gold in round 1, 400 in round 2, and so on; gold you do not spend carries over. Packs from earlier rounds stay on the field and can no longer be moved or sold.

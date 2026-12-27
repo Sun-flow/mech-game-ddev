@@ -71,7 +71,7 @@ fn summon(state: &mut BattleState) -> Unit {
 }
 
 /// R21.13: each card held for the Summoner makes on the Thrall's row, 400 HP,
-/// 120 damage, range 30, 1 attack a second, speed 130 and armour 0, the
+/// 120 damage, range 30, 0.5 attacks a second, speed 65 and armour 0, the
 /// change it makes on a row, and no other.
 #[test]
 fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
@@ -85,13 +85,13 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
                 ..row
             },
         ),
-        // 130 x 3/2. Swift is offered for melee kinds only (A255), so no
+        // 65 x 3/2. Swift is offered for melee kinds only (A255), so no
         // plan can take it for the Summoner; held with it, it would change
         // the row as every kind card does.
         (
             Card::Swift,
             UnitStats {
-                move_speed: whole(195),
+                move_speed: Fx::from_decimal(975, 10),
                 ..row
             },
         ),
@@ -111,11 +111,11 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
                 ..row
             },
         ),
-        // 65,536 raw x 13/10 = 85,196.8, cut.
+        // 32,768 raw x 13/10 = 42,598.4, cut.
         (
             Card::Rapid,
             UnitStats {
-                attacks_per_second: Fx::from_raw(85_196),
+                attacks_per_second: Fx::from_raw(42_598),
                 ..row
             },
         ),
@@ -158,9 +158,9 @@ fn r21_13_a_kind_card_for_the_summoner_changes_the_thralls_row() {
 fn r21_13_the_army_wide_cards_change_the_thralls_row() {
     let row = *unit_stats(Thrall);
     let with = |card: Card| player_stats(&holder(&[held(card, None)], &[]), Thrall, 1);
-    // 400 x 6/5, 130 x 5/4 = 162.5 and 120 x 6/5.
+    // 400 x 6/5, 65 x 5/4 = 81.25 and 120 x 6/5.
     assert_eq!(with(Card::HardenedArmy).hp, whole(480));
-    assert_eq!(with(Card::ForcedMarch).move_speed, whole(325).ratio(1, 2));
+    assert_eq!(with(Card::ForcedMarch).move_speed, whole(325).ratio(1, 4));
     assert_eq!(with(Card::Munitions).damage, whole(144));
     // One kind placed, the Summoner: x 103/100.
     assert_eq!(with(Card::CombinedArms).hp, whole(412));

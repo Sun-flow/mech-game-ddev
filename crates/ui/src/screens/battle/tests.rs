@@ -143,17 +143,17 @@ const HALCYON_FIRST: u32 = (1 << UnitId::COUNTER_BITS) | 1;
 // Numbers and words.
 // ---------------------------------------------------------------------------
 
-/// Section 10.6: the battle clock counts down from 1:30 in battle time (the
-/// longest battle, 2,700 ticks at 30 a second, R8.15 and R6.4).
+/// Section 10.6: the battle clock counts down from 3:00 in battle time (the
+/// longest battle, 5,400 ticks at 30 a second, R8.15 and R6.4).
 #[test]
-fn section_10_6_the_battle_clock_counts_down_from_1_30() {
-    assert_eq!(clock(battle_clock_ms(0, 2_700)), "1:30");
-    assert_eq!(clock(battle_clock_ms(1, 2_700)), "1:30");
-    assert_eq!(clock(battle_clock_ms(30, 2_700)), "1:29");
-    // Tick 690: 2,010 ticks left, 67 s.
-    assert_eq!(clock(battle_clock_ms(690, 2_700)), "1:07");
-    assert_eq!(clock(battle_clock_ms(2700, 2_700)), "0:00");
-    assert_eq!(clock(battle_clock_ms(5000, 2_700)), "0:00");
+fn section_10_6_the_battle_clock_counts_down_from_3_00() {
+    assert_eq!(clock(battle_clock_ms(0, 5_400)), "3:00");
+    assert_eq!(clock(battle_clock_ms(1, 5_400)), "3:00");
+    assert_eq!(clock(battle_clock_ms(30, 5_400)), "2:59");
+    // Tick 690: 4,710 ticks left, 157 s.
+    assert_eq!(clock(battle_clock_ms(690, 5_400)), "2:37");
+    assert_eq!(clock(battle_clock_ms(5400, 5_400)), "0:00");
+    assert_eq!(clock(battle_clock_ms(10_000, 5_400)), "0:00");
 }
 
 /// R7.18: the speeds step 1, 2, 4 and stop at the ends.
@@ -269,7 +269,7 @@ fn section_10_6_the_bars_and_the_arena_view() {
     for label in [
         "Round 3",
         "Battle clock",
-        "1:30",
+        "3:00",
         "2,602 LP",
         "2,868 LP",
         "Speed",

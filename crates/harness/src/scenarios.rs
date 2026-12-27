@@ -33,12 +33,13 @@ const SUMMONERS_200: &str = "summoners-200";
 const RR8_1: &str = "rr8-1";
 
 /// Section 13.8: the benchmark scenarios run 900 ticks, but their golden
-/// digests cover only the first 300 ticks of each.
-const BENCHMARK_GOLDEN_TICKS: u32 = 300;
+/// digests cover only the first 600 ticks of each (300 until A253, when
+/// their armies met sooner).
+const BENCHMARK_GOLDEN_TICKS: u32 = 600;
 
 /// The scenarios whose golden run is cut at [`BENCHMARK_GOLDEN_TICKS`]:
 /// those of section 9.3 and the two section 16.9 adds, which "join the
-/// golden set for their first 300 ticks".
+/// golden set for their first 600 ticks".
 const BENCHMARK_SCENARIOS: [&str; 5] =
     ["duel-2000", "ffa-5000", FFA4_3000, RR8_4000, SUMMONERS_200];
 
@@ -339,15 +340,15 @@ fn third_1() -> Scenario {
     for (slot, levelled) in [Slot(0), Slot(1)].into_iter().zip(THIRD_1_LEVELLED) {
         for (from_middle, kinds) in THIRD_1_COLUMNS {
             let x = if slot.0 == 0 {
-                720 - from_middle
+                1_000 - from_middle
             } else {
-                720 + from_middle
+                1_000 + from_middle
             };
             let count = i32::try_from(kinds.len()).unwrap_or(0);
             for (&kind, index) in kinds.iter().zip(0i32..) {
                 let centre = Vec2 {
                     x: Fx::from_int(x),
-                    y: Fx::from_int(1_260 + 130 * index - 65 * (count - 1)),
+                    y: Fx::from_int(1_750 + 130 * index - 65 * (count - 1)),
                 };
                 place_pack(&mut state, slot, kind, centre, true);
             }

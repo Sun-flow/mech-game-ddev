@@ -2,9 +2,9 @@
 //! per rule on offers and boards worked by hand.
 //!
 //! Every test plays a duel without walls in which the AI is player 1: its
-//! zone runs from x 720 to 1,440 and across from y 0 to 2,520, depth d is
-//! x = 720 + d, and with nothing to read and no pack of its own the anchor
-//! is y = 1,260 (R19.13). Whether every plan of whole matches with cards is
+//! zone runs from x 1,000 to 2,000 and across from y 0 to 3,500, depth d is
+//! x = 1,000 + d, and with nothing to read and no pack of its own the
+//! anchor is y = 1,750 (R19.13). Whether every plan of whole matches with cards is
 //! valid (AC127) is in `plans.rs`.
 
 mod common;
@@ -165,7 +165,7 @@ fn r20_31_no_level_takes_a_card_it_has_no_use_for() {
     ] {
         let mut state = duel(5, 5_000);
         // A pack from an earlier round, so that there is one to move.
-        give_packs(&mut state, &[placed(UnitKind::Sentinel, 1, 900, 1_260)]);
+        give_packs(&mut state, &[placed(UnitKind::Sentinel, 1, 1_180, 1_260)]);
         offer_plain(&mut state, &[card]);
         for level in READERS {
             assert_eq!(plan_at(&state, 1, level).card, 0, "{card:?} {level:?}");
@@ -183,7 +183,7 @@ fn give_army(state: &mut MatchState, packs: &[(UnitKind, u32)]) {
         .zip(packs)
         .map(|(n, &(kind, level))| PlacedPack {
             level,
-            ..placed(kind, 1 + 100 * n, 900, 200 + 200 * n as i32)
+            ..placed(kind, 1 + 100 * n, 1_180, 200 + 200 * n as i32)
         })
         .collect();
     give_packs(state, &owned);
@@ -484,7 +484,7 @@ fn r20_32_medium_and_hard_choose_the_first_kind_of_the_order() {
             assert_eq!(
                 plan.drops,
                 vec![PlannedDrop {
-                    pack: planned_wide(UnitKind::Striker, 1, 955 + deeper, 1_260),
+                    pack: planned_wide(UnitKind::Striker, 1, 1_235 + deeper, 1_750),
                     level: 1,
                 }],
                 "{level:?} match {id}"
@@ -499,26 +499,29 @@ fn r20_32_medium_and_hard_choose_the_first_kind_of_the_order() {
 
 #[test]
 fn r20_32_medium_and_hard_choose_the_kind_by_what_they_read() {
-    // Against Rangers, of the tier 2 kinds, the Dragoon and the Berserker
-    // have +2 (section 12.16). With no pack of its own every kind needs its 6: 26
-    // each, the Dragoons first in section 12.1.
+    // Against Artillery, of the tier 2 kinds, the Sentinel, the Bruiser,
+    // the Dragoon, the Berserker and the Interceptor have +2 (section
+    // 12.16). With no pack of its own every kind needs its 6: 26 each, the
+    // Sentinels first in section 12.1.
     let mut state = duel(3, 300);
     give_other_packs(
         &mut state,
-        &[placed_by(OTHER, UnitKind::Ranger, 1, 300, 1_260)],
+        &[placed_by(OTHER, UnitKind::Artillery, 1, 300, 1_750)],
     );
     offer_plain(&mut state, &[Card::LineDrop]);
     let chosen = |state: &MatchState, level| plan_at(state, 1, level).card_kind;
     for level in READERS {
-        assert_eq!(chosen(&state, level), UnitKind::Dragoon as u8, "{level:?}");
+        assert_eq!(chosen(&state, level), UnitKind::Sentinel as u8, "{level:?}");
     }
     // With 400 gold of Sentinels, 100 x 400 < 35 x (400 + 200) is false:
-    // frontline kinds have no need. Dragoons 20, Berserkers (swarm) 26.
+    // frontline kinds have no need: Sentinels, Bruisers and Dragoons 20.
+    // Berserkers (swarm) and Interceptors (support) 26, the Berserkers
+    // first in section 12.1.
     give_packs(
         &mut state,
         &[
-            placed(UnitKind::Sentinel, 1, 900, 1_000),
-            placed(UnitKind::Sentinel, 3, 900, 1_500),
+            placed(UnitKind::Sentinel, 1, 1_180, 1_000),
+            placed(UnitKind::Sentinel, 3, 1_180, 1_500),
         ],
     );
     for level in READERS {
@@ -631,7 +634,7 @@ fn r20_32_a_pack_is_the_dearest_kinds_highest_level_or_easys_random_one() {
     let mut state = duel(3, 1_000);
     let at_level = |kind, counter, y, level| PlacedPack {
         level,
-        ..placed(kind, counter, 900, y)
+        ..placed(kind, counter, 1_180, y)
     };
     give_packs(
         &mut state,
@@ -673,19 +676,19 @@ fn r20_32_a_pack_is_the_dearest_kinds_highest_level_or_easys_random_one() {
 
 // Drops and free copies (R20.33).
 
-/// Covers the AI's zone with Sentinels of round 1 (90 x 40, in 8 columns
-/// from x 720 and 63 rows from y 0) but for the places `free`, (column,
-/// row).
+/// Covers the AI's zone, and a little past its far sides, with Sentinels of
+/// round 1 (90 x 40, in 12 columns from x 1,000 and 88 rows from y 0) but
+/// for the places `free`, (column, row).
 fn cover_the_zone(state: &mut MatchState, free: &[(i32, i32)]) {
-    let blocks: Vec<PlacedPack> = (0..63)
-        .flat_map(|row| (0..8).map(move |column| (column, row)))
+    let blocks: Vec<PlacedPack> = (0..88)
+        .flat_map(|row| (0..12).map(move |column| (column, row)))
         .filter(|place| !free.contains(place))
         .zip(0u32..)
         .map(|((column, row), n)| {
             placed(
                 UnitKind::Sentinel,
                 1 + 2 * n,
-                765 + 90 * column,
+                1_045 + 90 * column,
                 20 + 40 * row,
             )
         })
@@ -708,14 +711,14 @@ fn r20_33_a_drop_comes_before_the_packs_and_takes_the_first_ids() {
         let expected = RoundPlan {
             card: 1,
             drops: vec![PlannedDrop {
-                pack: planned_wide(UnitKind::Chaff, 1, 760 + deeper(d[0]), 1_260),
+                pack: planned_wide(UnitKind::Chaff, 1, 1_040 + deeper(d[0]), 1_750),
                 level: 1,
             }],
             packs: vec![planned_wide(
                 UnitKind::Artillery,
                 19,
-                1_205 + deeper(d[1]),
-                1_260,
+                1_485 + deeper(d[1]),
+                1_750,
             )],
             ..RoundPlan::default()
         };
@@ -726,14 +729,14 @@ fn r20_33_a_drop_comes_before_the_packs_and_takes_the_first_ids() {
 #[test]
 fn r20_33_easy_places_a_drop_by_r8_34() {
     // d0 the skip, d1 the card, d2 and d3 the position of the Chaff, wide
-    // (35 x 72.5, hh = 37): x = 1,030 + d2 % 101, y = 37 + d3 % (2,520 - 74
+    // (35 x 72.5, hh = 37): x = 1,450 + d2 % 101, y = 37 + d3 % (3,500 - 74
     // + 1).
     let mut state = duel(3, 300);
     offer_plain(&mut state, &[Card::SwarmDrop]);
     for id in ids_easy_takes_on(3) {
         let d = draws(id, 3, AI, 4);
-        let x = 1_030 + i32::try_from(d[2] % 101).unwrap();
-        let y = 37 + i32::try_from(d[3] % 2_447).unwrap();
+        let x = 1_450 + i32::try_from(d[2] % 101).unwrap();
+        let y = 37 + i32::try_from(d[3] % 3_427).unwrap();
         let expected = planned_wide(UnitKind::Chaff, 1, x, y);
         assert_eq!(easy_plan(&state, id).drops[0].pack, expected, "match {id}");
     }
@@ -743,7 +746,7 @@ fn r20_33_easy_places_a_drop_by_r8_34() {
 fn r20_33_a_flanking_drop_is_the_rounds_one_pack_there() {
     // Rangers of theirs at y 400, alone: exposed, and the flank side is the
     // upper half (the test of R19.15). The Scouts of Recon Drop, at level
-    // 2, go there, at (768, 2,442) and not rotated; the Scouts bought after
+    // 2, go there, at (1,048, 3,422) and not rotated; the Scouts bought after
     // them stand wide in their row.
     let mut state = duel(2, 350);
     ban_all_but(&mut state, &[UnitKind::Scout]);
@@ -756,7 +759,7 @@ fn r20_33_a_flanking_drop_is_the_rounds_one_pack_there() {
     assert_eq!(
         plan.drops,
         vec![PlannedDrop {
-            pack: planned(UnitKind::Scout, 1, 768, 2_442),
+            pack: planned(UnitKind::Scout, 1, 1_048, 3_422),
             level: 2,
         }]
     );
@@ -788,11 +791,12 @@ fn r20_33_a_drop_without_a_place_leaves_the_card_and_skips() {
 
 #[test]
 fn r20_33_a_card_is_not_taken_when_only_one_of_its_two_drops_has_a_place() {
-    // One place of 90 x 40 is free, x 720 to 810, and every kind but the
-    // Echo (24 x 24, so one row of them) is banned: two fit in it. With a
-    // Sniper at x 775 (765 to 785) one fits left of it, in 45, and 25 are
-    // free on its right: the scan's steps of 10 from x 732 reach 792 (780
-    // to 804), over the Sniper, and 802 (790 to 814), over the next pack.
+    // One place of 90 x 40 is free, x 1,000 to 1,090, and every kind but
+    // the Echo (24 x 24, so one row of them) is banned: two fit in it. With
+    // a Sniper at x 1,055 (1,045 to 1,065) one fits left of it, in 45, and
+    // 25 are free on its right: the scan's steps of 10 from x 1,012 reach
+    // 1,072 (1,060 to 1,084), over the Sniper, and 1,082 (1,070 to 1,094),
+    // over the next pack.
     let twin = |blocker: Option<PlacedPack>| {
         let mut state = duel(5, 400);
         ban_all_but(&mut state, &[UnitKind::Echo]);
@@ -802,7 +806,7 @@ fn r20_33_a_card_is_not_taken_when_only_one_of_its_two_drops_has_a_place() {
         plan_at(&state, 1, AiLevel::Hard)
     };
     assert_eq!(dropped(&twin(None)), vec![(UnitKind::Echo, 1); 2]);
-    let plan = twin(Some(placed(UnitKind::Sniper, 5_000, 775, 20)));
+    let plan = twin(Some(placed(UnitKind::Sniper, 5_000, 1_055, 20)));
     assert_eq!((plan.card, plan.drops.len()), (0, 0));
     // The skip's gold is there to spend, and the one place for a pack.
     assert_eq!(kinds(&plan.packs), vec![UnitKind::Echo]);
@@ -837,7 +841,7 @@ fn r20_33_bulk_orders_copy_is_placed_straight_after_the_pack_that_brings_it() {
 #[test]
 fn r20_33_a_pack_whose_free_copy_has_no_place_is_not_bought() {
     // One place of 90 x 80 is free: two packs of Scouts, wide (36 x 56),
-    // fit in it, at x 738 and 778. With one tier 1 pack counted the round's
+    // fit in it, at x 1,018 and 1,058. With one tier 1 pack counted the round's
     // second pack brings a copy, which would be the third there: that pack
     // is not bought, and no more are this round.
     let buy = |bulk: bool| {
@@ -959,17 +963,21 @@ fn r20_34_the_dearer_kind_first_reads_the_cost_of_section_12_2() {
     assert_eq!(kinds(&plan.packs), vec![UnitKind::Artillery]);
 }
 
-/// The AI with one pack of Sentinels from round 1 that can level, nothing
+/// The AI with one pack of `kind` from round 1 that can level, nothing
 /// else to buy a pack of, and `gold`.
-fn sentinels_that_can_level(gold: u32) -> MatchState {
+fn pack_that_can_level(kind: UnitKind, gold: u32) -> MatchState {
     let mut state = duel(3, gold);
-    let sentinels = PlacedPack {
+    let pack = PlacedPack {
         xp: 1_000_000,
-        ..placed(UnitKind::Sentinel, 1, 900, 1_260)
+        ..placed(kind, 1, 1_180, 1_260)
     };
-    give_packs(&mut state, &[sentinels]);
+    give_packs(&mut state, &[pack]);
     ban_all_but(&mut state, &[]);
     state
+}
+
+fn sentinels_that_can_level(gold: u32) -> MatchState {
+    pack_that_can_level(UnitKind::Sentinel, gold)
 }
 
 #[test]
@@ -978,26 +986,28 @@ fn r20_34_levels_and_techs_are_bought_at_the_ais_prices() {
         let plan = plan_at(state, 1, AiLevel::Hard);
         (plan.levels.len(), plan.techs.len())
     };
-    // A level of Sentinels costs 200 and is the one option: with G = 200,
-    // and 400 once the level is bought, Barrier, their best tech, is worth
-    // 18 x 400 / 75 = 96, a rate of 48 at 200 gold.
-    assert_eq!(hard(&sentinels_that_can_level(199)), (0, 0));
-    assert_eq!(hard(&sentinels_that_can_level(5_000)), (1, 0));
+    // A level of Echoes costs 200 and is the one option: with G = 200,
+    // and 400 once the level is bought, Aftershock, their best tech, is
+    // worth 18 x 400 / 75 = 96, a rate of 48 at 200 gold.
+    let echoes_that_can_level = |gold: u32| pack_that_can_level(UnitKind::Echo, gold);
+    assert_eq!(hard(&echoes_that_can_level(199)), (0, 0));
+    assert_eq!(hard(&echoes_that_can_level(5_000)), (1, 0));
     // Field Academy: the level costs 100.
-    let mut state = sentinels_that_can_level(100);
+    let mut state = echoes_that_can_level(100);
     hold(&mut state, Card::FieldAcademy, None);
     assert_eq!(hard(&state), (1, 0));
-    // Research Grant: a tech at 125 after the level's 200, where Barrier
-    // (76), Armour and Regeneration (74 x 100 / 125 = 59) are worth it;
-    // the second, at 325, is not.
+    // Research Grant: a tech at 125 after the level's 200, where
+    // Aftershock (85 x 100 / 125 = 68) alone is worth it, and not before
+    // the level (42 x 100 / 125 = 33); the second, at 325, is not.
     for (gold, techs) in [(324, 0), (325, 1), (5_000, 1)] {
-        let mut state = sentinels_that_can_level(gold);
+        let mut state = echoes_that_can_level(gold);
         hold(&mut state, Card::ResearchGrant, None);
         assert_eq!(hard(&state), (1, techs), "{gold} gold");
     }
-    // Field Research, unused: 100 less for the first tech alone.
+    // Field Research, unused: 100 less for the first tech alone, where
+    // Aftershock (85) and High-Caliber (53) are worth it after the level.
     for (gold, techs) in [(299, 0), (300, 1), (5_000, 1)] {
-        let mut state = sentinels_that_can_level(gold);
+        let mut state = echoes_that_can_level(gold);
         hold(&mut state, Card::FieldResearch, None);
         assert_eq!(hard(&state), (1, techs), "{gold} gold");
     }
@@ -1018,7 +1028,7 @@ fn r20_34_easys_levels_and_techs_read_the_same_prices() {
     // 200 is not.
     let techs = |granted: bool| -> usize {
         let mut state = duel(3, 375);
-        give_packs(&mut state, &[placed(UnitKind::Sentinel, 1, 900, 1_260)]);
+        give_packs(&mut state, &[placed(UnitKind::Sentinel, 1, 1_180, 1_260)]);
         if granted {
             hold(&mut state, Card::ResearchGrant, None);
         }
@@ -1032,13 +1042,14 @@ fn r20_34_a_tech_of_the_card_counts_as_owned_and_a_level_of_it_as_gained() {
     // Prototype (100): the first kind of the order that has a tech, for
     // which one is owned then: the next costs 400, not 200.
     // Everything is banned but the AI's Sentinels, so it chooses for them;
-    // at level 8 their G is 1,600, with which two of Armour (298, rate
-    // 74), Barrier (384, rate 96) and Regeneration at least are worth 400.
+    // at level 8 their G is 1,600, with which Armour (320, rate 80),
+    // Barrier (405, rate 101) and Regeneration (768, rate 192) are worth
+    // 400, so two of them at least whichever tech is given.
     for (gold, techs) in [(499, 0), (500, 1)] {
         let mut state = duel(3, gold);
         let sentinels = PlacedPack {
             level: 8,
-            ..placed(UnitKind::Sentinel, 1, 900, 1_260)
+            ..placed(UnitKind::Sentinel, 1, 1_180, 1_260)
         };
         give_packs(&mut state, &[sentinels]);
         ban_all_but(&mut state, &[UnitKind::Sentinel]);
@@ -1086,10 +1097,15 @@ fn r20_34_rapid_deployment_lets_the_ai_buy_two_more_packs() {
 fn r20_34_a_tech_that_cross_training_opened_is_worth_nothing_to_the_ai() {
     // Range (tech 1 of section 12.3) for Artillery, which cannot normally
     // have it: it is an option of the kind, but one with no number in
-    // section 12.19, so it is worth 0 and never bought. Artillery, G =
-    // 300: Blast Radius 132 (rate 66) and Splash 104 (rate 52).
+    // section 12.19, so it is worth 0 and never bought. Artillery at
+    // level 2, G = 600: Blast Radius 320 (rate 160) and Splash 144 (rate
+    // 72).
     let mut state = duel(3, 200);
-    give_packs(&mut state, &[placed(UnitKind::Artillery, 1, 1_205, 1_260)]);
+    let artillery = PlacedPack {
+        level: 2,
+        ..placed(UnitKind::Artillery, 1, 1_485, 1_750)
+    };
+    give_packs(&mut state, &[artillery]);
     ban_all_but(&mut state, &[]);
     let worth_it = [
         tech(UnitKind::Artillery, Tech::BlastRadius),
@@ -1126,7 +1142,7 @@ fn r20_34_the_range_read_includes_extendeds_60() {
         }
         for id in 1..=5 {
             let deeper = i32::try_from(draws(id, 3, AI, 1)[0] % 31).unwrap();
-            let expected = planned(UnitKind::Echo, 1, 720 + row + deeper, 1_260);
+            let expected = planned(UnitKind::Echo, 1, 1_000 + row + deeper, 1_750);
             let plan = plan_at(&state, id, AiLevel::Hard);
             assert_eq!(plan.packs, vec![expected], "match {id}");
         }
@@ -1142,7 +1158,7 @@ fn r20_34_a_round_hard_saves_in_keeps_its_card_and_its_drops() {
     let mut state = duel(3, 250);
     let echo = PlacedPack {
         round: 2,
-        ..placed(UnitKind::Echo, 1, 1_005, 1_260)
+        ..placed(UnitKind::Echo, 1, 1_285, 1_750)
     };
     give_packs(&mut state, &[echo]);
     give_other_packs(
@@ -1166,23 +1182,22 @@ fn r20_34_a_round_hard_saves_in_keeps_its_card_and_its_drops() {
 
 #[test]
 fn r20_34_a_dropped_pack_counts_for_its_kinds_gold() {
-    // Nothing can be bought. Two packs of Chaff from round 1, G = 200:
-    // Overwhelm is worth 27 x 200 / 75 = 72, a rate of 36. With the pack
-    // Swarm Drop gives, G = 300: 108, a rate of 54, and it is bought.
+    // Nothing can be bought. One pack of Chaff of level 3 from round 1,
+    // G = 300: Scavenge is worth 22 x 300 / 75 = 88, a rate of 44. With
+    // the pack Swarm Drop gives, G = 400: 117, a rate of 58, and it is
+    // bought.
     let mut state = duel(3, 600);
-    give_packs(
-        &mut state,
-        &[
-            placed(UnitKind::Chaff, 1, 760, 300),
-            placed(UnitKind::Chaff, 19, 760, 500),
-        ],
-    );
+    let chaff = PlacedPack {
+        level: 3,
+        ..placed(UnitKind::Chaff, 1, 1_040, 300)
+    };
+    give_packs(&mut state, &[chaff]);
     ban_all_but(&mut state, &[]);
     assert!(plan_at(&state, 1, AiLevel::Hard).techs.is_empty());
     offer_plain(&mut state, &[Card::SwarmDrop]);
     let plan = plan_at(&state, 1, AiLevel::Hard);
     assert_eq!(dropped(&plan), vec![(UnitKind::Chaff, 1)]);
-    assert_eq!(plan.techs, vec![tech(UnitKind::Chaff, Tech::Overwhelm)]);
+    assert_eq!(plan.techs, vec![tech(UnitKind::Chaff, Tech::Scavenge)]);
 }
 
 #[test]

@@ -73,7 +73,7 @@ fn thousands_groups_by_three() {
 }
 
 /// Section 10.1, "Numbers" (Q294): attacks per second has at least one
-/// decimal and at most two, on every screen.
+/// decimal and at most three, on every screen (A253).
 #[test]
 fn q294_attacks_per_second_has_one_decimal_at_least() {
     assert_eq!(attack_rate(Fx::ONE), "1.0");
@@ -82,11 +82,26 @@ fn q294_attacks_per_second_has_one_decimal_at_least() {
     assert_eq!(attack_rate(Fx::from_decimal(125, 100)), "1.25");
     assert_eq!(attack_rate(Fx::from_decimal(3, 2)), "1.5");
     assert_eq!(attack_rate(Fx::from_decimal(11, 20)), "0.55");
-    // Rapid Fire on a Striker (section 12.3): 1.25 + 0.4.
+    // The Striker of section 12.1, and with Rapid Fire (section 12.3):
+    // 0.625 + 0.2.
+    assert_eq!(attack_rate(Fx::from_decimal(625, 1000)), "0.625");
     assert_eq!(
-        attack_rate(Fx::from_decimal(125, 100) + Fx::from_decimal(2, 5)),
-        "1.65"
+        attack_rate(Fx::from_decimal(625, 1000) + Fx::from_decimal(2, 10)),
+        "0.825"
     );
+    // The Sniper's 0.15 and the Echo's 0.3 are not whole in sixteen bits
+    // after the point (raw 9,830 and 19,661), and read as written.
+    assert_eq!(attack_rate(Fx::from_decimal(15, 100)), "0.15");
+    assert_eq!(attack_rate(Fx::from_decimal(3, 10)), "0.3");
+    // Frenzy's later levels add 0.125: the Chaff's 0.75 + 0.25 + 0.125.
+    assert_eq!(
+        attack_rate(Fx::from_decimal(3, 4) + Fx::from_decimal(1, 4) + Fx::from_decimal(125, 1000)),
+        "1.125"
+    );
+    // A fourth decimal is rounded to the nearest thousandth, and zeros at
+    // the end are not written: 0.4375 reads 0.438, 0.9996 reads 1.0.
+    assert_eq!(attack_rate(Fx::from_decimal(4375, 10_000)), "0.438");
+    assert_eq!(attack_rate(Fx::from_decimal(9996, 10_000)), "1.0");
     assert_eq!(attack_rate(Fx::ZERO), "0.0");
 }
 
