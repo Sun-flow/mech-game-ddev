@@ -18,8 +18,9 @@
 use protocol::envelope::FROM_HOST;
 use protocol::event::PairingBoard;
 use protocol::match_file::{AttemptStatus, OutReason};
-use protocol::message::{self as wire, AiLevel, PhaseKind};
+use protocol::message::{self as wire, AiLevel, MatchSettings, PhaseKind};
 use protocol::{MatchId, Message};
+use sim::rules::situation::Situation;
 use sim::{LayoutId, MatchState, Slot};
 
 pub(crate) use self::facts::At;
@@ -32,7 +33,7 @@ pub(crate) use self::facts::match_id;
 pub(crate) use self::facts::others_are_gone;
 pub(crate) use self::facts::out_player_may_follow;
 pub(crate) use self::facts::phase_that_follows;
-use self::game::{Match, MatchPhase, MatchStep, first_phase};
+use self::game::{Match, MatchPhase, MatchStep, first_phase, starting_state};
 use self::lobby::{Lobby, LobbyStep};
 pub use self::placings::OutHow;
 pub use self::placings::WentOut;
@@ -48,6 +49,7 @@ pub use self::round_boards::boards_of_round;
 pub use self::round_boards::counted;
 pub use self::round_boards::create_round_battle;
 pub use self::round_boards::deal_round_offer;
+pub(crate) use self::round_boards::deal_situation_offer;
 pub(crate) use self::round_boards::give_gold_of_cards;
 pub use self::round_boards::result_on;
 pub use self::round_boards::seed_for_next_offer;
@@ -109,6 +111,9 @@ pub(crate) struct Flow {
     /// Section 12.11: the host's remembered match settings, which a lobby
     /// this client opens starts from (A142).
     remembered: RememberedSettings,
+    /// Section 13.11: the situation the next match starts from; none in the
+    /// game, whose matches begin as section 4.1 says.
+    next_situation: Option<Situation>,
 }
 
 /// The top of the state machine of section 4.1: no lobby and no match, the
@@ -211,13 +216,18 @@ impl Flow {
         };
         let mut match_id = MatchId([0; 16]);
         ctx.random.fill(&mut match_id.0);
+        // Section 13.11: "a situation that does not fit the match's layout
+        // and walls starts no match", so nothing is said of one.
+        if starting_state(&lobby.state, &match_id, self.next_situation.as_ref()).is_none() {
+            return;
+        }
         let from = lobby.local_slot.0;
         ctx.outgoing.push(Message::Start(wire::Start {
             from,
             match_id,
             lobby: lobby.state.clone(),
         }));
-        let (round, attempt, phase) = first_phase(&lobby.state);
+        let (round, attempt, phase) = first_phase(&lobby.state, self.next_situation.as_ref());
         ctx.outgoing.push(Message::Phase(wire::Phase {
             from,
             round,
@@ -228,22 +238,23 @@ impl Flow {
     }
 
     /// The match of the lobby the session is in begins, in its first phase.
-    /// A lobby whose layout is not one of the game's stays as it is.
+    /// A lobby whose layout is not one of the game's stays as it is, and so
+    /// does one whose match a situation does not fit (section 13.11). The
+    /// situation is the one match's: a rematch begins in round 1.
     fn begin_match(&mut self, ctx: &mut Ctx<'_>, match_id: MatchId) {
         let Stage::Lobby(lobby) = &self.stage else {
             return;
         };
-        if LayoutId::from_number(lobby.state.layout).is_none() {
-            return;
-        }
         let begun = Match::begin(
             ctx,
             lobby.mode,
             lobby.local_slot,
             lobby.state.clone(),
             match_id,
+            self.next_situation.as_ref(),
         );
         if let Some(game) = begun {
+            self.next_situation = None;
             self.stage = Stage::Match(Box::new(game));
             self.follow_up(ctx);
         }
@@ -351,7 +362,7 @@ impl Flow {
             Message::Phase(said) if from_host => {
                 let asked = (said.round, said.attempt, said.phase);
                 if let Some(match_id) = lobby.starting
-                    && asked == first_phase(&lobby.state)
+                    && asked == first_phase(&lobby.state, self.next_situation.as_ref())
                 {
                     self.begin_match(ctx, match_id);
                 }
@@ -402,14 +413,14 @@ pub(crate) fn command(session: &mut Session, command: Command) -> Result<(), Ref
 
 /// Sections 13.5 and 16.9: starts a match on `layout` in which every seat
 /// is an AI, with no person in it: the seats with an even slot play at
-/// `levels[0]` and those with an odd slot at `levels[1]`, with the
-/// Starting gold setting at `starting_gold`. Called by
+/// `levels[0]` and those with an odd slot at `levels[1]`, with `settings`
+/// but for draft/ban, which is off. Called by
 /// [`Session::start_ai_only_match_with`].
 pub(crate) fn start_ai_only_match(
     session: &mut Session,
     layout: LayoutId,
     levels: [AiLevel; 2],
-    starting_gold: u16,
+    settings: MatchSettings,
 ) -> Result<(), Refusal> {
     // A seat of the random builder has level 0, which no `Lobby` or `Start`
     // on the wire may carry (R19.3): such a match exists only where nobody
@@ -421,8 +432,28 @@ pub(crate) fn start_ai_only_match(
     if !matches!(flow.stage, Stage::Menu) || layout == LayoutId::Test8 {
         return Err(Refusal::NotNow);
     }
-    flow.stage = Stage::Lobby(Lobby::of_ai_seats(layout, levels, starting_gold));
+    flow.stage = Stage::Lobby(Lobby::of_ai_seats(layout, levels, settings));
     flow.start_match(&mut ctx);
+    // Section 13.11: a situation that does not fit the layout and the walls
+    // starts no match.
+    if matches!(flow.stage, Stage::Lobby(_)) {
+        flow.stage = Stage::Menu;
+        return Err(Refusal::NotNow);
+    }
+    Ok(())
+}
+
+/// Section 13.11: the next match of `session` starts from `situation`.
+/// Refused unless the session is at the main menu. Called by
+/// [`Session::start_next_match_from`].
+pub(crate) fn start_next_match_from(
+    session: &mut Session,
+    situation: Situation,
+) -> Result<(), Refusal> {
+    if !matches!(session.flow.stage, Stage::Menu) {
+        return Err(Refusal::NotNow);
+    }
+    session.flow.next_situation = Some(situation);
     Ok(())
 }
 

@@ -34,6 +34,7 @@ fn duel(mode: ReplayMode, a: &str, b: &str, rounds: u32, result: ReplayResult) -
         mode,
         players: ReplayPlayers::Duel([seat(0, a), seat(1, b)]),
         rounds,
+        first_round: 1,
         result,
     }
 }
@@ -389,8 +390,12 @@ fn section_10_16_the_words_of_the_cells() {
     assert_eq!(played_text(time(1, 2, 0, 7)), "2 Jan 2027, 00:07");
     assert_eq!(played_text(time(9, 30, 23, 59)), "30 Sep 2027, 23:59");
     assert_eq!(players_text(&ReplayPlayers::Count(4)), "4 players");
-    assert_eq!(rounds_text(0), "0 rounds");
-    assert_eq!(rounds_text(1), "1 round");
+    assert_eq!(rounds_text(1, 0), "0 rounds");
+    assert_eq!(rounds_text(1, 1), "1 round");
+    // A match that started from a situation (section 13.11, Q482).
+    assert_eq!(rounds_text(3, 0), "0 rounds");
+    assert_eq!(rounds_text(3, 1), "Round 3");
+    assert_eq!(rounds_text(3, 4), "Rounds 3 to 6");
     assert_eq!(result_text(&ReplayResult::Won(seat(3, ""))), "Player 4 won");
     assert_eq!(
         result_text(&ReplayResult::NotCompleted),

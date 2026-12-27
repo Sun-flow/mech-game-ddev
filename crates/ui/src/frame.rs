@@ -205,6 +205,9 @@ pub enum ReplaySummary {
         players: ReplayPlayers,
         /// How many rounds the file holds.
         rounds: u32,
+        /// The number of the first of them: 1, or the round of the situation
+        /// the match started from (section 13.11).
+        first_round: u32,
         /// The column Result.
         result: ReplayResult,
     },

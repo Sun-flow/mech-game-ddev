@@ -18,6 +18,7 @@ mod replay;
 mod report_match;
 mod run;
 mod scenarios;
+mod situation;
 
 use std::io::{self, Write};
 use std::path::Path;
@@ -40,10 +41,13 @@ usage:
   mech-harness scenario NAME               run a golden scenario and print its digests
   mech-harness scenario --list             print the names of the golden scenarios
   mech-harness play --seed N --rounds R --builder A --builder B --out FILE [--layout L]
-      [--starting-gold G]                  play a match of AI players (A and B: random,
+      [--starting-gold G] [--situation JSON]
+                                           play a match of AI players (A and B: random,
                                            easy, medium or hard; L: duel, ffa-4 or rr-8;
-                                           G: 0, 100 or 200) and write its match file
-  mech-harness cards --seed S --rounds N   print the reinforcement cards offered in the match
+                                           G: 0, 100 or 200; JSON: a file with the
+                                           situation to start from) and write its match file
+  mech-harness cards --seed S --rounds N [--situation JSON]
+                                           print the reinforcement cards offered in the match
                                            play plays with seed S and two medium builders
   mech-harness ladder [--seeds N]          play duels between every two of random, easy,
                                            medium and hard, N seeds each (100 unless

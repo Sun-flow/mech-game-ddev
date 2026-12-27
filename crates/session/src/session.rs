@@ -2,8 +2,9 @@
 //! (SPECS.md sections 5.1 and 5.4).
 
 use protocol::Message;
-use protocol::message::{AiLevel, MatchSettings};
+use protocol::message::{AiLevel, MatchSettings, WALLS_RANDOM};
 use sim::LayoutId;
+use sim::rules::situation::Situation;
 
 use crate::command::{Command, CommandOwner, Refusal};
 use crate::match_flow::Flow;
@@ -113,20 +114,34 @@ impl Session {
         layout: LayoutId,
         levels: [AiLevel; 2],
     ) -> Result<(), Refusal> {
-        let starting_gold = MatchSettings::against_ai_start().starting_gold;
-        self.start_ai_only_match_with(layout, levels, starting_gold)
+        let settings = MatchSettings {
+            walls: WALLS_RANDOM,
+            ..MatchSettings::against_ai_start()
+        };
+        self.start_ai_only_match_with(layout, levels, settings)
     }
 
-    /// Section 13.5, `mech-harness play --starting-gold`: the same with the
-    /// Starting gold setting (R17.13) at `starting_gold`, which the caller
-    /// has checked to be 0, 100 or 200.
+    /// Section 13.5, `mech-harness play` with its options: the same with
+    /// `settings`, whose values the caller has checked, but for draft/ban,
+    /// which is always off.
     pub fn start_ai_only_match_with(
         &mut self,
         layout: LayoutId,
         levels: [AiLevel; 2],
-        starting_gold: u16,
+        settings: MatchSettings,
     ) -> Result<(), Refusal> {
-        match_flow::start_ai_only_match(self, layout, levels, starting_gold)
+        match_flow::start_ai_only_match(self, layout, levels, settings)
+    }
+
+    /// Section 13.11: the next match starts from `situation` instead of
+    /// round 1, whichever way it is started: by a command of the lobby, by
+    /// the host's `Start`, or with [`Session::start_ai_only_match_with`].
+    /// Refused unless the session is at the main menu. A situation that does
+    /// not fit the match's layout and walls starts no match.
+    ///
+    /// For tests and for work on the game: `game` never calls it.
+    pub fn start_next_match_from(&mut self, situation: Situation) -> Result<(), Refusal> {
+        match_flow::start_next_match_from(self, situation)
     }
 
     /// Section 5.4, step 1: an edit of the local player's draft plan. It is

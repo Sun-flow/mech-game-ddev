@@ -324,16 +324,16 @@ pub struct Take {
 
 /// In a build phase with an offer, a card with which the offer a replay
 /// works out for the round decides whether the plan of `client` is valid:
-/// one of [`takes_for_whole_hundreds`] in the offer the clients hold, where the
-/// offer the file `tamper` makes of what client 0 has written so far holds
-/// a card that costs more, and brings no drop to sell, or that asks for
-/// something else; `None` when the two
+/// one of [`takes`] in the offer the clients hold, where the offer the file
+/// `tamper` makes of what client 0 has written so far holds a card that
+/// costs more than the client has once it has spent everything, and brings
+/// no drop to sell, or that asks for something else; `None` when the two
 /// offers have no such position. `out_at_build` is who was out when the
 /// build phase started, and `tampered_out` who the tampered file says was.
 ///
 /// When the client takes that card and spends all its gold
 /// ([`take_card_and_spend_all`]), the plan is valid with the offer of the
-/// match and paid for to the last piece of gold; with the other offer it
+/// match and leaves less than 100 gold; with the other offer it
 /// cannot be paid for (R8.22 step 5) or names a choice its card does not
 /// ask for (step 0), and the player forfeits (R7.11). A replay that prints
 /// nothing of an offer shows a wrong one that way.
@@ -354,23 +354,28 @@ pub fn card_only_the_right_offer_allows(
     let mut tampered = so_far;
     tamper(&mut tampered);
     let other = next_offer(&tampered, tampered_out).expect("a round with an offer");
-    takes_for_whole_hundreds(table, client)
-        .into_iter()
-        .find(|take| {
-            let (Some(ours), Some(theirs)) = (live.at(take.position), other.at(take.position))
-            else {
-                return false;
-            };
-            let (ours, theirs) = (card_row(ours.card), card_row(theirs.card));
-            // A drop the plan does not hold was sold (R8.22), and its gold
-            // would pay for a dearer drop card.
-            let sells_a_drop = theirs.category == CardCategory::UnitDrop;
-            let dearer = match (ours.cost, theirs.cost) {
-                (CardCost::Gold(ours), CardCost::Gold(theirs)) => theirs > ours && !sells_a_drop,
-                _ => false,
-            };
-            dearer || theirs.asks != ours.asks
-        })
+    // What the draft leaves would count the 50 of a skipped card (R20.7).
+    let gold = table.in_match(client, |view| {
+        let player = view.state.player(view.local_slot);
+        player.expect("the client's own player").gold
+    });
+    takes(table, client).into_iter().find(|take| {
+        let (Some(ours), Some(theirs)) = (live.at(take.position), other.at(take.position)) else {
+            return false;
+        };
+        let (ours, theirs) = (card_row(ours.card), card_row(theirs.card));
+        // A drop the plan does not hold was sold (R8.22), and its gold
+        // would pay for a dearer drop card.
+        let sells_a_drop = theirs.category == CardCategory::UnitDrop;
+        let dearer = match (ours.cost, theirs.cost) {
+            (CardCost::Gold(ours), CardCost::Gold(theirs)) => {
+                let left = gold.saturating_sub(ours) % 100;
+                theirs > ours + left && !sells_a_drop
+            }
+            _ => false,
+        };
+        dearer || theirs.asks != ours.asks
+    })
 }
 
 /// Turns one bit of the nonce `slot` revealed in the last round of `file`:
@@ -404,12 +409,11 @@ pub fn nonce_bit_that_matters(
     })
 }
 
-/// The cards of the client's offer that a test can have it take and still
-/// spend everything ([`spend_all`]), in the offer's order: those that cost
-/// whole hundreds of gold or none and ask for nothing, or for a pack alone
-/// when the client placed one in an earlier round, which is then the pack
-/// named.
-pub fn takes_for_whole_hundreds(table: &Table, client: usize) -> Vec<Take> {
+/// The cards of the client's offer that a test can have it take, in the
+/// offer's order: those that have a price in gold or none and ask for
+/// nothing, or for a pack alone when the client placed one in an earlier
+/// round, which is then the pack named.
+pub fn takes(table: &Table, client: usize) -> Vec<Take> {
     let (offer, placed) = table.in_match(client, |view| {
         let placed = view
             .state
@@ -422,7 +426,7 @@ pub fn takes_for_whole_hundreds(table: &Table, client: usize) -> Vec<Take> {
     (1..=4u8)
         .filter_map(|position| {
             let row = card_row(offer.at(position)?.card);
-            if !matches!(row.cost, CardCost::Gold(gold) if gold % 100 == 0) {
+            if !matches!(row.cost, CardCost::Gold(_)) {
                 return None;
             }
             let pack = if row.asks == Asks::NONE {
@@ -437,7 +441,7 @@ pub fn takes_for_whole_hundreds(table: &Table, client: usize) -> Vec<Take> {
         .collect()
 }
 
-/// Of [`takes_for_whole_hundreds`], the card that fewest other cards could
+/// Of [`takes`], the card that fewest other cards could
 /// stand in for at its position once the client has spent everything: one
 /// that asks for a pack before one that asks for nothing, then the
 /// cheapest, since another card passes there only if it asks for the same
@@ -448,29 +452,27 @@ pub fn strictest_take(table: &Table, client: usize, avoid: Option<u8>) -> Option
     let offer = table
         .in_match(client, |view| view.state.offer.clone())
         .expect("a round with an offer");
-    takes_for_whole_hundreds(table, client)
-        .into_iter()
-        .min_by_key(|take| {
-            let cost = match offer
-                .at(take.position)
-                .map(|dealt| card_row(dealt.card).cost)
-            {
-                Some(CardCost::Gold(gold)) => gold,
-                _ => u32::MAX,
-            };
-            (Some(take.position) == avoid, take.pack.is_none(), cost)
-        })
+    takes(table, client).into_iter().min_by_key(|take| {
+        let cost = match offer
+            .at(take.position)
+            .map(|dealt| card_row(dealt.card).cost)
+        {
+            Some(CardCost::Gold(gold)) => gold,
+            _ => u32::MAX,
+        };
+        (Some(take.position) == avoid, take.pack.is_none(), cost)
+    })
 }
 
 /// In a build phase with an offer, the client takes `take`, one of
-/// [`takes_for_whole_hundreds`], then spends every piece of gold it has
-/// ([`spend_all`]).
+/// [`takes`], then spends its gold until less than 100 is left
+/// ([`spend_down`]).
 ///
 /// The plan is then valid only while the card at that position asks for
-/// the same and costs no more: that is how a test makes a replayer's offer
+/// the same and costs hardly more: that is how a test makes a replayer's offer
 /// matter to what it prints, which holds nothing of an offer.
 pub fn take_card_and_spend_all(table: &mut Table, client: usize, take: Take) {
-    assert!(takes_for_whole_hundreds(table, client).contains(&take));
+    assert!(takes(table, client).contains(&take));
     table.ok(
         client,
         Command::Draft(DraftEdit::TakeCard {
@@ -480,14 +482,9 @@ pub fn take_card_and_spend_all(table: &mut Table, client: usize, take: Take) {
             pack: take.pack,
         }),
     );
-    spend_all(table, client);
-}
-
-/// The client spends every piece of gold its draft leaves, which must be
-/// whole hundreds, as [`spend_down`] does.
-pub fn spend_all(table: &mut Table, client: usize) {
     spend_down(table, client);
-    assert_eq!(gold_left(table, client), 0, "client {client} spent it all");
+    let left = gold_left(table, client);
+    assert!(left < 100, "client {client} has {left} left");
 }
 
 /// The client spends the gold its draft leaves until less than 100 is left:

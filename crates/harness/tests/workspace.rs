@@ -165,7 +165,7 @@ const CRATES: [Row; 13] = [
     Row {
         name: "harness",
         workspace: &["sim", "protocol", "ai", "session", "net", "gamelog"],
-        outside: &["serde_json"],
+        outside: &["serde", "serde_json"],
         windows: &[],
         development: &["net"],
     },

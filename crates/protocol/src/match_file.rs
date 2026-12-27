@@ -17,7 +17,9 @@ use crate::message::{
     AiLevel, MatchSettings, SeatKind, is_colour, is_game_version, is_layout, is_name, is_slot,
     is_walls_setting, require, wire_enum,
 };
-use sim::Slot;
+use crate::situation::FileSituation;
+use sim::rules::situation::Situation;
+use sim::{LayoutId, MatchState, Slot, WallLayoutId};
 
 /// The message type of a match file: a type that is never sent.
 pub const MATCH_FILE_TYPE: u8 = 100;
@@ -221,7 +223,7 @@ pub struct FileRound {
     pub out_at_build: Vec<u8>,
 }
 
-/// The payload of a match file: fields 1 to 10 of section 13.3, in order,
+/// The payload of a match file: fields 1 to 11 of section 13.3, in order,
 /// with `placings` after `outcome` (section 16.7) and `out_at_end` after
 /// `out_reason` (section 16.9). It has no `from`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -262,9 +264,30 @@ pub struct MatchFile {
     /// 0 when that is not known (A236). `gamelog` fills it in as it writes
     /// the file.
     pub started: u64,
+    /// 11: the situation the match started from (section 13.11, A266);
+    /// `None` for a match that began in round 1, as every match a player
+    /// plays does.
+    pub situation: Option<FileSituation>,
 }
 
 impl MatchFile {
+    /// Section 13.11: the situation the match started from, if it did, with
+    /// the match state it gives; an error when that situation is
+    /// refused, which [`decode_match_file`] lets no file have.
+    pub fn start_from_situation(&self) -> Result<Option<(Situation, MatchState)>, DecodeError> {
+        let Some(written) = &self.situation else {
+            return Ok(None);
+        };
+        let refused = DecodeError::OutOfRange;
+        let layout = LayoutId::from_number(self.layout).ok_or(refused)?;
+        let walls = WallLayoutId(self.walls_in_use);
+        let situation = written.read().ok_or(refused)?;
+        let state = situation
+            .start(layout, walls, self.settings.rules())
+            .map_err(|_| refused)?;
+        Ok(Some((situation, state)))
+    }
+
     /// The same file with every seat's `name` emptied: the copy that goes
     /// into a mismatch report (section 13.4) or a feedback file (section
     /// 13.10), so what a tester sends holds no display name (A133).
@@ -340,7 +363,18 @@ fn check_file(file: &MatchFile) -> Result<(), DecodeError> {
     }
     check_placings(file)?;
     check_out(&file.out_at_end)?;
-    check_outcome(file)
+    check_outcome(file)?;
+    check_situation(file)
+}
+
+/// Field 11: a situation that a match can start from (section 13.11), with
+/// no bans, and the first round its own.
+fn check_situation(file: &MatchFile) -> Result<(), DecodeError> {
+    let Some((situation, _)) = file.start_from_situation()? else {
+        return Ok(());
+    };
+    let first = file.rounds.first().map(|round| round.round);
+    require(file.bans.is_empty() && first.is_none_or(|first| first == situation.round))
 }
 
 /// Section 16.9: pairs only in a round robin, at most 4; each `board` is

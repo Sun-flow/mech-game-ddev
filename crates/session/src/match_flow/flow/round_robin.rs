@@ -18,6 +18,7 @@ use protocol::MatchId;
 use protocol::event::PairingBoard;
 use protocol::hash::pairs_seed;
 use sim::rules::MatchState;
+use sim::rules::situation::Situation;
 use sim::{LayoutId, Rng, Slot};
 
 use super::vote::shuffle;
@@ -75,6 +76,26 @@ pub struct PairingHistory {
 }
 
 impl PairingHistory {
+    /// Section 13.11: the history of a match that starts from `situation`.
+    pub(crate) fn before(situation: &Situation) -> PairingHistory {
+        PairingHistory {
+            fought: situation.fought.clone(),
+            unpaired: situation
+                .unpaired
+                .map(|slot| (situation.round.saturating_sub(1), slot)),
+        }
+    }
+
+    /// Section 13.11: writes the history into `situation`, which starts in
+    /// the round after those it holds.
+    pub fn write_to(&self, situation: &mut Situation) {
+        situation.fought.clone_from(&self.fought);
+        situation.unpaired = self
+            .unpaired
+            .filter(|(round, _)| round.checked_add(1) == Some(situation.round))
+            .map(|(_, slot)| slot);
+    }
+
     /// R16.4 and R16.5: the pairs of the round the match state is in
     /// (`state.round`, after `sim`'s `begin_round`), in board order: "at the
     /// start of each build phase n, every client works out the round's pairs

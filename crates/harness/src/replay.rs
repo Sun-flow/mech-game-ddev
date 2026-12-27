@@ -45,6 +45,7 @@ use session::match_flow::{
     points_gained,
 };
 use sim::data::{CardCost, card_row};
+use sim::rules::situation::{Situation, StartingOffer};
 use sim::rules::{
     MatchDecision, MatchState, RoundResult, apply_bans, apply_plan, apply_round_result,
     begin_round, deal_offer, grant_card_gold, level_threshold, match_decision, new_match_with,
@@ -89,6 +90,9 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
     if file.walls_in_use > WallLayoutId::MAX {
         return Err(nothing_replayed());
     }
+    let started = file
+        .start_from_situation()
+        .map_err(|_| nothing_replayed())?;
     let mut replaying = Replaying {
         file,
         state: new_match_with(
@@ -98,8 +102,22 @@ pub fn replay(file: &MatchFile) -> Result<Replay, CannotReplay> {
         ),
         points: Vec::new(),
         seed_for_offer: 0,
+        starts_from: None,
         out: Replay::default(),
     };
+    // Section 13.11: the state, the points and the round seed before it are
+    // the situation's; its round then starts without `begin_round`.
+    if let Some((situation, state)) = started {
+        replaying.state = state;
+        replaying.points = situation
+            .players
+            .iter()
+            .filter(|player| player.points > 0)
+            .map(|player| (player.slot, player.points))
+            .collect();
+        replaying.seed_for_offer = situation.seed_before;
+        replaying.starts_from = Some(situation);
+    }
     replaying.ban_phase();
     for file_round in &file.rounds {
         if !replaying.round(file_round) {
@@ -136,6 +154,9 @@ struct Replaying<'a> {
     /// over every plan applied in the round before, for its last attempt;
     /// 0 before the first round.
     seed_for_offer: u64,
+    /// Section 13.11: the situation the match starts from, until its round
+    /// is replayed.
+    starts_from: Option<Situation>,
     out: Replay,
 }
 
@@ -175,7 +196,10 @@ impl Replaying<'_> {
     /// the round of a round robin has an attempt and no pairs (section
     /// 16.9).
     fn round(&mut self, file_round: &FileRound) -> bool {
-        begin_round(&mut self.state);
+        let situation = self.starts_from.take();
+        if situation.is_none() {
+            begin_round(&mut self.state);
+        }
         if self.state.round != file_round.round {
             return false;
         }
@@ -187,7 +211,10 @@ impl Replaying<'_> {
         // the match ID and the round before, without the players the file
         // says were out when the build phase started.
         self.put_out_all(&file_round.out_at_build);
-        self.deal_offer();
+        match situation {
+            Some(situation) if situation.offer != StartingOffer::Drawn => self.offer_lines(),
+            _ => self.deal_offer(),
+        }
         // Section 16.9: in the larger battles "a player who is in the
         // match and has no plan in a round's list is out before the
         // round's plans are applied", and "after the round's offer is

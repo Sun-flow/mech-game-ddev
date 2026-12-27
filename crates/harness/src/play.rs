@@ -1,16 +1,19 @@
 //! `mech-harness play --seed N --rounds R --builder A --builder B --out FILE
-//! [--layout L] [--starting-gold G]` (SPECS.md section 13.5): an offline match between two AI players, played
-//! by `session` and written as its match file. With `--layout ffa-4` or
+//! [--layout L] [--starting-gold G] [--situation FILE]` (SPECS.md section
+//! 13.5): an offline match between two AI players, played by `session` and
+//! written as its match file. With `--layout ffa-4` or
 //! `--layout rr-8` every seat of that layout is an AI (section 16.9).
 
 use std::path::PathBuf;
 
 use protocol::MatchFile;
 use protocol::match_file::{MatchOutcome, encode_match_file};
-use protocol::message::{AiLevel, MatchSettings, STARTING_GOLD_CHOICES};
+use protocol::message::{AiLevel, MatchSettings, STARTING_GOLD_CHOICES, WALLS_RANDOM};
 use session::{RandomSource, Session, SessionConfig};
+use sim::rules::situation::Situation;
 use sim::{LayoutId, Rng};
 
+use crate::situation::{self, CANNOT_READ, SituationFile};
 use crate::{GAME_VERSION, fail, option_pairs, usage, write_match_file};
 
 /// The fake clock's step between two updates, in milliseconds. A battle
@@ -40,8 +43,11 @@ pub(crate) struct Asked {
     pub builders: [AiLevel; 2],
     /// Section 16.9: "without it the layout is `duel`".
     pub layout: LayoutId,
-    /// Section 13.5: the Starting gold setting, 100 without the option.
-    pub starting_gold: u16,
+    /// Section 13.5: the match's settings: random walls and Starting gold
+    /// at 100, without an option that says otherwise.
+    pub settings: MatchSettings,
+    /// Section 13.11: the situation the match starts from.
+    pub situation: Option<Situation>,
 }
 
 impl Asked {
@@ -53,8 +59,21 @@ impl Asked {
             rounds,
             builders,
             layout: LayoutId::Duel,
-            starting_gold: MatchSettings::against_ai_start().starting_gold,
+            settings: MatchSettings {
+                walls: WALLS_RANDOM,
+                ..MatchSettings::against_ai_start()
+            },
+            situation: None,
         }
+    }
+
+    /// The match from the situation, on the layout and with the walls of
+    /// `file`.
+    pub(crate) fn starting_from(mut self, file: SituationFile) -> Asked {
+        self.layout = file.layout;
+        self.settings.walls = file.walls;
+        self.situation = Some(file.situation);
+        self
     }
 }
 
@@ -63,9 +82,15 @@ pub(crate) const NO_MATCH_FILE: &str = "The match did not reach a match file.";
 
 /// `mech-harness play ...`.
 pub fn play_command(args: &[String]) -> u8 {
-    let Some((asked, out)) = parse(args) else {
+    let Some((mut asked, out, situation)) = parse(args) else {
         return usage();
     };
+    if let Some(path) = situation {
+        match situation::read(&path) {
+            Ok(file) => asked = asked.starting_from(file),
+            Err(why) => return fail(&format!("{CANNOT_READ} {why}.")),
+        }
+    }
     match play(&asked) {
         Some(file) => write_match_file(&out, &encode_match_file(&file)),
         None => fail(NO_MATCH_FILE),
@@ -76,14 +101,16 @@ pub fn play_command(args: &[String]) -> u8 {
 /// decimal number from 1, `--builder` twice (slot 0's first), each `random`,
 /// `easy`, `medium` or `hard`, `--out` once, and `--layout` at most once: `duel`, `ffa-4`
 /// or `rr-8` (section 16.9), and `--starting-gold` at most once: 0, 100 or
-/// 200 (section 13.5). Anything else is not understood.
-fn parse(args: &[String]) -> Option<(Asked, PathBuf)> {
+/// 200 (section 13.5), or in place of those two `--situation` with a path
+/// (section 13.11), which comes last here. Anything else is not understood.
+fn parse(args: &[String]) -> Option<(Asked, PathBuf, Option<PathBuf>)> {
     let mut seed = None;
     let mut rounds = None;
     let mut builders = Vec::new();
     let mut out = None;
     let mut layout = None;
     let mut starting_gold = None;
+    let mut situation = None;
     for (option, value) in option_pairs(args)? {
         match option {
             "--seed" if seed.is_none() => seed = Some(value.parse::<u64>().ok()?),
@@ -98,8 +125,12 @@ fn parse(args: &[String]) -> Option<(Asked, PathBuf)> {
                 starting_gold = Some(gold).filter(|gold| STARTING_GOLD_CHOICES.contains(gold));
                 starting_gold?;
             }
+            "--situation" if situation.is_none() => situation = Some(PathBuf::from(value)),
             _ => return None,
         }
+    }
+    if situation.is_some() && (layout.is_some() || starting_gold.is_some()) {
+        return None;
     }
     let [a, b] = builders.as_slice() else {
         return None;
@@ -109,9 +140,9 @@ fn parse(args: &[String]) -> Option<(Asked, PathBuf)> {
         asked.layout = layout;
     }
     if let Some(gold) = starting_gold {
-        asked.starting_gold = gold;
+        asked.settings.starting_gold = gold;
     }
-    Some((asked, out?))
+    Some((asked, out?, situation))
 }
 
 /// A level's name on the command line (section 13.5; R19.1).
@@ -124,7 +155,7 @@ fn builder(name: &str) -> Option<AiLevel> {
 
 /// A layout's name on the command line (sections 12.5 and 16.1): one a
 /// match is played on.
-fn layout_named(name: &str) -> Option<LayoutId> {
+pub(crate) fn layout_named(name: &str) -> Option<LayoutId> {
     match name {
         "duel" => Some(LayoutId::Duel),
         "ffa-4" => Some(LayoutId::Ffa4),
@@ -142,8 +173,11 @@ pub(crate) fn play(asked: &Asked) -> Option<MatchFile> {
         corrupt_tick: None,
     };
     let mut session = Session::new(config, Box::new(SeededSource::new(asked.seed)));
+    if let Some(situation) = &asked.situation {
+        session.start_next_match_from(situation.clone()).ok()?;
+    }
     session
-        .start_ai_only_match_with(asked.layout, asked.builders, asked.starting_gold)
+        .start_ai_only_match_with(asked.layout, asked.builders, asked.settings)
         .ok()?;
     let mut now_ms = 0;
     let mut quiet_updates = 0;
