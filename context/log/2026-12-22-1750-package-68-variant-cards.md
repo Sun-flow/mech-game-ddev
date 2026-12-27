@@ -11,7 +11,7 @@
     `attack/variants.rs` holds what a hit gives, Shock Hammer's count, Static Barrier and the timers; `ground/cards.rs` the grounds of Toxic Swarm, Toxic Pulse and Incendiary Shells; `ground/standing.rs` the toxic effect and `slows`; `attack/damage.rs` the mark and the armour lost.
   - For package 71: `Unit::is_marked` and `is_chilled`, `BattleState::armour_of` (the armour that counts now), and `Ground::toxic` and `slows`.
   - The golden scenario `variants-1`: one pack of every kind and all fifteen cards on each side; a test sees each card at work in its run.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-1750-package-68-variant-cards.md): the variant cards, and toxic ground.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): the variant cards, and toxic ground.
 - Compatibility: `sim`.
 - Verified: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` on Linux: 3,598 passed, 0 failed, 2 ignored.
   AC119: with the fields this work adds left out of the bytes, all 1,137 digest and result lines of the scenarios without cards equal `main`'s, so those battles are unchanged to the last field; the digests themselves differ, as the state has more fields.

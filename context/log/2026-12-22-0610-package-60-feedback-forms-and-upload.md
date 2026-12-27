@@ -12,7 +12,7 @@
   - `ui`: the Feedback screen's three forms and every state of section 10.14.
   - `harness`: `mech-harness feedback` prints and writes the new fields; `tests/workspace.rs` lists the two crates.
   - Root `README.md`: "Report a problem or give feedback" rewritten for Send. `context/playtests/README.md`: the code `EXP`. `context/definition-of-done.md`: LG5 and LG7. `context/status.md`: the Feedback row.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-0610-package-60-feedback-forms-and-upload.md): the three forms, Send, "Report a problem" without ratings, "Send on GitHub" repaired; two known issues (a proxy, a file over 8 MB).
+- Player-facing: [patch notes](../../PATCH_NOTES.md): the three forms, Send, "Report a problem" without ratings, "Send on GitHub" repaired; two known issues (a proxy, a file over 8 MB).
 - Compatibility: `events` (a new event, `feedback_sent`). The feedback file is format 2; `mech-harness feedback` reads both.
 - Verified:
 

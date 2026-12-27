@@ -10,7 +10,7 @@
   - `crates/ui/src/screens/units.rs`: the group "What the stats mean" after Techs, all twelve for every kind.
   - Tests: `build/tests_stat_cards.rs` (new, six tests), three new tests in `units/tests.rs`; four older guide tests now look for a stat's line above the group, since the group names every stat; the Build text table's count in `build/tests.rs` is 82.
   - `context/open-questions/P58.md`: two readings.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-0225-package-58-stat-cards.md): a card for each stat in the info box and the Units guide, and the guide's list of what the stats mean.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): a card for each stat in the info box and the Units guide, and the guide's list of what the stats mean.
 - Compatibility: none
 - Verified: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean; `cargo test` 3,259 passed, 0 failed, 2 ignored before the second reading; after its fixes, which touched `ui` alone, `cargo test -p ui` 566 passed, 0 failed. `python3 context/check.py` passed. The guide's group and card and the info box's card were seen on a virtual display, the info box's before its card moved down. Not run: Windows; AC111 is a playtest check.
 - Open:

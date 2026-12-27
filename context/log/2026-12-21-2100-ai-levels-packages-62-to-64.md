@@ -13,7 +13,7 @@
   - `ui`, `game`: the lobby shows a level control on each AI seat for the host and plain text for a joiner; the "AI builder" setting is gone.
   - `harness`: `play --builder random|easy|medium|hard`; replay and `verify` make AI plans again at each seat's level; `ladder`.
   - `context/balance/README.md`: a balance change runs the matrix again for the counter table. `context/notes.md`: the packages a cloud session needs to see the game.
-- Player-facing: [patch notes](../../patch-notes/2026-12-21-2100-ai-levels-packages-62-to-64.md): difficulty per AI seat, the AI's packs wide and grouped, the "AI builder" setting removed.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): difficulty per AI seat, the AI's packs wide and grouped, the "AI builder" setting removed.
 - Compatibility: `protocol` (version 6), `match-file` (the settings lose the builder, a seat's builder holds a level), `settings` (file version 2). The game version must be raised before a zip reaches players.
 - Verified: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean; `cargo test` 3,251 passed, 0 failed, 2 ignored, on package 63's head; after the two last fixes (a joiner keeps the remembered level; the ladder counts a win with no winner as a draw) the tests of `session` and `harness` again. `python3 context/golden_digests.py`: the 1,122 lines match the base's. `python3 context/check.py` passed. The lobby with three AI seats at three levels was seen on a virtual display. Not run: Windows, an online match between two machines at version 6.
 - Open:

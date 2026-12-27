@@ -11,7 +11,7 @@
   - `protocol`: version 7, the settings `cards` and `card_ruleset`, the plan's fields, the seeds of the offer and of Wild Drop, the events `card_offered` and `card_taken`, and `out_at_build` in the match file.
   - `session`: the offer in the live match and in the stepper; the draft edits `TakeCard` and `SkipCard`.
   - `settings`, `ui`, `gamelog`, `harness`: the remembered setting, the events as JSON, and the harness's own replay of the offers.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-0950-package-65-card-base.md): the reinforcement cards, one row that the later packages add to.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): the reinforcement cards, one row that the later packages add to.
 - Compatibility: `protocol`, `match-file`, `settings` (the lobby table gains a key; the file's version stays), `events`. The golden digests match, so not `sim`.
 - Verified: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` on the code merged with package 73: 3,551 passed, 0 failed, 2 ignored. `python3 context/golden_digests.py`: the digests match the base's. `python3 context/check.py` passed. The tests that compare live and replayed offers were each seen to fail with the rule broken by hand. Not run: Windows; a match on a screen, as no screen changed.
 - Open:

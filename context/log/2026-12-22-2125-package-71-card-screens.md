@@ -10,7 +10,7 @@
   - `settings`: `build.sell` is now `build.refund`, and a file with the old name is read; the new `build.sell_pack` has X, unless an older file gives X to another action.
   - `render`: dropped and moved packs, the dashed place a moved pack left, the beacon's band on the Build screen and in battle.
   - `ui`: `build/sell.rs`, `build/beacon.rs`, `base/pieces/held.rs` (held cards), `base/controls/value_list.rs` (lists of values), `units/cards.rs` (the guide's page), and the spending charts.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-2125-package-71-card-screens.md): drops, selling, beacons, held cards, statistics, the guide's page and the lobby's lists.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): drops, selling, beacons, held cards, statistics, the guide's page and the lobby's lists.
 - Compatibility: `settings` (a key renamed and a key added; the file's version stays).
 - Verified: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`: 3,964 passed, 0 failed, 2 ignored.
   One change to where a sale's value stands came after it; the tests of `ui` passed again with it.

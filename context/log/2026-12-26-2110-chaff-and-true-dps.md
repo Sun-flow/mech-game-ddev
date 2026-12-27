@@ -12,8 +12,8 @@
     In the harness's verify tests, one Chaff of the match that ends with both players out stands further left in round 12, so that the round 14 timeout again puts both out (life points 2 and 31 before it, -1 and -6 after).
   - The card balance pass's branch is merged in again, with A256 (burning 30 a second, Flame Lance 100 from round 3); section 12.19 and `tech_worth.rs` settled by hand.
     It has merged since, and `main` is merged in.
-  - Q478 to Q480 leave `open-questions/` for [the answered rows](../questions-answered/2026-12-25-0930-longer-battles-and-larger-boards.md); `todo.md`, "Later": the benchmark runs of 1,800 ticks.
-- Player-facing: [patch notes](../../patch-notes/2026-12-25-0930-longer-battles-and-larger-boards.md): two more rows, Changed: Balance one, Screens one.
+  - Q478 to Q480 leave `open-questions/` for [the answered rows](../questions-answered.md); `todo.md`, "Later": the benchmark runs of 1,800 ticks.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): two more rows, Changed: Balance one, Screens one.
 - Compatibility: sim
 - Verified, on Linux:
   - `cargo fmt --check` and clippy pass.
