@@ -4,6 +4,7 @@
 use crate::data::{Tech, UnitKind, rule_constants};
 use crate::field::{
     blocked_rect, follow_field, has_line_of_sight, point_in_rect, segment_touches_rect,
+    work_out_field,
 };
 use crate::num::{Fx, Rect, Vec2, closer_than, dist_sq, len, step_towards, within};
 use crate::state::{BattleState, TickFrame, UniformGrid, Unit, confine_position, inside_arena};
@@ -23,12 +24,21 @@ pub(crate) fn move_units(state: &mut BattleState, frame: &mut TickFrame) {
     // computed before the first one is written.
     let mut nearby = Vec::new();
     let mut new_positions = Vec::with_capacity(state.units.len());
-    for (index, unit) in state.units.iter().enumerate() {
+    for index in 0..state.units.len() {
+        let unit = &state.units[index];
         if !unit.alive {
             continue;
         }
+        let wish = match wish_of(state, unit, &blocked_rects) {
+            Wish::Step(step) => step,
+            Wish::AlongField => {
+                let team = unit.team;
+                work_out_field(state, team);
+                step_along_field(state, &state.units[index])
+            }
+        };
+        let unit = &state.units[index];
         let radius = state.stats_of(unit).radius;
-        let wish = wish_of(state, unit, &blocked_rects);
         let pushes = pushes_on(state, &frame.grid, unit, widest_radius, &mut nearby);
         let new_pos = confine_position(state, unit.pos + wish + pushes, radius);
         // R20.25, "reaching a point": by the new position, one point a tick.
@@ -100,13 +110,21 @@ fn speed_of(state: &BattleState, unit: &Unit) -> Fx {
     }
 }
 
+/// What R8.4 step 2 has a unit wish for.
+enum Wish {
+    /// This step, which may be no step at all.
+    Step(Vec2),
+    /// To follow the field of its team ([`step_along_field`]).
+    AlongField,
+}
+
 /// R8.4 steps 1 and 2: the step `unit` wishes to make, from the snapshot.
 /// `blocked_rects` are the blocked rectangles of the walls (R8.2).
-fn wish_of(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Vec2 {
+fn wish_of(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Wish {
     let speed = speed_of(state, unit);
     // A unit with move speed 0 has no wish.
     if speed == Fx::ZERO {
-        return Vec2::ZERO;
+        return Wish::Step(Vec2::ZERO);
     }
     let constants = rule_constants();
     let stats = state.stats_of(unit);
@@ -120,8 +138,8 @@ fn wish_of(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Vec2 {
     // living unit or none; anything else counts as none.
     let Some(target) = state.living_unit(unit.target) else {
         return match route {
-            Some(point) => step_to(state, unit, point, speed, blocked_rects),
-            None => step_along_field(state, unit, speed),
+            Some(point) => step_to(unit, point, speed, blocked_rects),
+            None => Wish::AlongField,
         };
     };
     let t = target.pos;
@@ -130,36 +148,30 @@ fn wish_of(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) -> Vec2 {
     // target. With equal positions the step of R6.14 is (0, 0).
     let retreat_below = stats.min_range.scaled(constants.retreat_below);
     if stats.min_range > Fx::ZERO && closer_than(p, t, retreat_below) {
-        return step_towards(t, p, speed);
+        return Wish::Step(step_towards(t, p, speed));
     }
 
     // Too far, or out of sight: straight towards the target if the walking
     // line is clear, otherwise along the field.
     let advance_beyond = stats.attack_range.scaled(constants.advance_beyond);
     if further_than(p, t, advance_beyond) || !has_line_of_sight(&state.walls, p, t) {
-        return step_to(state, unit, route.unwrap_or(t), speed, blocked_rects);
+        return step_to(unit, route.unwrap_or(t), speed, blocked_rects);
     }
 
     // Otherwise it holds its position.
-    Vec2::ZERO
+    Wish::Step(Vec2::ZERO)
 }
 
 /// R8.4 step 2: the step of length `speed` straight towards `goal` if the
 /// walking line is clear of `blocked_rects`, otherwise along the field.
-fn step_to(
-    state: &BattleState,
-    unit: &Unit,
-    goal: Vec2,
-    speed: Fx,
-    blocked_rects: &[Rect],
-) -> Vec2 {
+fn step_to(unit: &Unit, goal: Vec2, speed: Fx, blocked_rects: &[Rect]) -> Wish {
     let walking_line_clear = blocked_rects
         .iter()
         .all(|rect| !segment_touches_rect(unit.pos, goal, rect));
     if walking_line_clear {
-        step_towards(unit.pos, goal, speed)
+        Wish::Step(step_towards(unit.pos, goal, speed))
     } else {
-        step_along_field(state, unit, speed)
+        Wish::AlongField
     }
 }
 
@@ -169,10 +181,11 @@ fn further_than(p: Vec2, q: Vec2, r: Fx) -> bool {
     !within(p, q, r)
 }
 
-/// R8.2, "following the field": the step of length `speed` towards the centre
-/// of the neighbouring cell the field of the unit's team leads to, or no step
-/// when the field leads nowhere.
-fn step_along_field(state: &BattleState, unit: &Unit, speed: Fx) -> Vec2 {
+/// R8.2, "following the field": the step of the length of R8.4 step 1 towards
+/// the centre of the neighbouring cell the field of the unit's team leads to,
+/// or no step when the field leads nowhere.
+fn step_along_field(state: &BattleState, unit: &Unit) -> Vec2 {
+    let speed = speed_of(state, unit);
     follow_field(state, unit.team, unit.pos).map_or(Vec2::ZERO, |cell_centre| {
         step_towards(unit.pos, cell_centre, speed)
     })

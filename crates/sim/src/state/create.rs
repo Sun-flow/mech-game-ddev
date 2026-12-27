@@ -660,15 +660,15 @@ mod tests {
         assert_eq!(state.fields[0].team, TeamId(0));
         assert_eq!(state.fields[1].team, TeamId(1));
         for field in &state.fields {
-            assert_eq!(field.cells.len(), 200 * 350);
+            assert_eq!(field.cells.read().len(), 200 * 350);
         }
         // Team 0's sources are team 1's units: the Shield at (1,341.25, 300)
         // stands in column 134, row 30.
-        let cell = state.fields[0].cells[30 * 200 + 134];
+        let cell = state.fields[0].cells.read()[30 * 200 + 134];
         assert_eq!((cell.dist, cell.label), (0, UnitId(SLOT_1 | 1)));
         // Team 1's sources are team 0's units: the Sentinel at (275, 200)
         // stands in column 27, row 20.
-        let cell = state.fields[1].cells[20 * 200 + 27];
+        let cell = state.fields[1].cells.read()[20 * 200 + 27];
         assert_eq!((cell.dist, cell.label), (0, UnitId(1)));
         // The fields are exactly what a rebuild from the same positions gives.
         let mut rebuilt = state.clone();

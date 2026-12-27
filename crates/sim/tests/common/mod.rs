@@ -158,7 +158,7 @@ pub fn assert_starts_as_a_battle(name: &str, state: &BattleState) {
     let size = field_size(state.arena_width, state.arena_height);
     for field in &state.fields {
         assert_eq!(
-            field.cells.len(),
+            field.cells.read().len(),
             (size.cols * size.rows) as usize,
             "{name}: the cells of team {:?}",
             field.team

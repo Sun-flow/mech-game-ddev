@@ -1027,11 +1027,12 @@ mod tests {
                         dist: 65_535,
                         label: UnitId::NONE,
                     },
-                ],
+                ]
+                .into(),
             },
             DistanceField {
                 team: TeamId(6),
-                cells: Vec::new(),
+                cells: Vec::new().into(),
             },
         ];
 
@@ -1304,7 +1305,8 @@ mod tests {
                 cells: vec![FieldCell {
                     dist: 7,
                     label: UnitId(1),
-                }],
+                }]
+                .into(),
             });
             state
         };
@@ -1354,10 +1356,14 @@ mod tests {
             seen.push(bytes);
         }
         // A264: the distance fields are in no canonical bytes.
+        fn one_cell(dist: u16, label: u32) -> crate::field::FieldCells {
+            let label = UnitId(label);
+            vec![FieldCell { dist, label }].into()
+        }
         let field_changes: [fn(&mut BattleState); 4] = [
             |s| s.fields[0].team.0 += 1,
-            |s| s.fields[0].cells[0].dist += 1,
-            |s| s.fields[0].cells[0].label.0 += 1,
+            |s| s.fields[0].cells = one_cell(8, 1),
+            |s| s.fields[0].cells = one_cell(7, 2),
             |s| s.fields.clear(),
         ];
         for change in field_changes {

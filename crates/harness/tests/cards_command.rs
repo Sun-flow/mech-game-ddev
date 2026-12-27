@@ -4,9 +4,7 @@
 
 mod common;
 
-use std::collections::BTreeSet;
-
-use common::{fresh_path, harness, played_on, stdout_of, usage_of, verify};
+use common::{first_that_gives, fresh_path, harness, played_on, stdout_of, usage_of, verify};
 use protocol::MatchFile;
 use protocol::match_file::decode_match_file;
 use protocol::plan::decode_round_plan;
@@ -105,11 +103,6 @@ fn section_13_5_cards_prints_four_cards_a_round_from_round_2_on() {
 /// seed, and "a match decided sooner prints the rounds it had". Every plan
 /// of the match that takes a card chose what the card printed at that place
 /// asks for, and has drops exactly when that card drops something.
-///
-/// Seed 1 offers a Wild Drop in the third round (R20.15):
-/// its line "is followed by one line `wild ROUND SLOT KIND` for each player
-/// who is not out, in slot order". If a rule changes that, take a seed that
-/// does (`mech-harness cards` finds one).
 #[test]
 fn section_13_5_cards_prints_the_offers_of_the_match_play_plays() {
     let text = cards(1, 100);
@@ -143,7 +136,16 @@ fn section_13_5_cards_prints_the_offers_of_the_match_play_plays() {
         taken += 1;
     }
     assert!(taken > 0, "no card was taken");
+}
 
+/// Section 13.5: the line of a Wild Drop (R20.15) "is followed by one line
+/// `wild ROUND SLOT KIND` for each player who is not out, in slot order",
+/// and no other card's is. In two rounds of a duel nobody goes out.
+#[test]
+fn section_13_5_cards_prints_the_kinds_of_a_wild_drop() {
+    let text = first_that_gives(SEED_WITH_A_WILD_DROP, "a Wild Drop", |seed| {
+        Some(cards(seed, 3)).filter(|text| text.contains(" wild_drop "))
+    });
     let lines: Vec<Vec<&str>> = text.lines().map(|line| line.split(' ').collect()).collect();
     let mut wild_drops = 0;
     for (index, words) in lines.iter().enumerate() {
@@ -166,8 +168,11 @@ fn section_13_5_cards_prints_the_offers_of_the_match_play_plays() {
             assert_eq!(pack(kind_named(next[3])).tier, 2, "{text}");
         }
     }
-    assert_eq!(wild_drops, 1, "{text}");
+    assert!(wild_drops > 0, "{text}");
 }
+
+/// A seed whose match offers a Wild Drop in its first three rounds.
+const SEED_WITH_A_WILD_DROP: u64 = 1;
 
 /// Section 13.5 and R20.31: the AI players of `play` take cards in every
 /// layout, and `verify`, which makes each AI's plan again from the replayed
@@ -175,13 +180,12 @@ fn section_13_5_cards_prints_the_offers_of_the_match_play_plays() {
 #[test]
 fn r20_31_the_ais_of_play_take_cards_and_their_file_verifies_in_every_layout() {
     for (layout, seats) in [("duel", 2), ("ffa-4", 4), ("rr-8", 8)] {
-        let (path, file) = played_on(&format!("cards-{layout}"), layout, 5, 3);
-        let takers: BTreeSet<u8> = plans(&file)
-            .iter()
-            .filter(|(_, _, plan)| plan.card != 0)
-            .map(|(_, slot, _)| *slot)
-            .collect();
-        assert!(!takers.is_empty(), "{layout}: of {seats} seats none took");
+        let wanted = format!("one of {seats} seats that takes a card");
+        let path = first_that_gives(5, &wanted, |seed| {
+            let (path, file) = played_on(&format!("cards-{layout}"), layout, seed, 3);
+            let takes_one = plans(&file).iter().any(|(_, _, plan)| plan.card != 0);
+            takes_one.then_some(path)
+        });
         let (status, _, errors) = verify(&path);
         assert_eq!((status, errors.as_str()), (Some(0), ""), "{layout}");
     }

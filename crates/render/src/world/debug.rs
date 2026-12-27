@@ -57,8 +57,8 @@ fn paint_distance_field(canvas: &mut Canvas, state: &BattleState, team: TeamId) 
     };
     let size = field_size(state.arena_width, state.arena_height);
     let side = fx(rule_constants().field_cell);
-    let farthest = field
-        .cells
+    let cells = field.cells.read();
+    let farthest = cells
         .iter()
         .filter(|cell| cell.dist != UNREACHABLE)
         .map(|cell| cell.dist)
@@ -66,7 +66,7 @@ fn paint_distance_field(canvas: &mut Canvas, state: &BattleState, team: TeamId) 
         .unwrap_or(0)
         .max(1);
     let cell_radius = side * canvas.pixels_per_unit();
-    for (index, cell) in field.cells.iter().enumerate() {
+    for (index, cell) in cells.iter().enumerate() {
         let cols = size.cols.max(1) as usize;
         let corner = [(index % cols) as f32 * side, (index / cols) as f32 * side];
         let bounds = Bounds {

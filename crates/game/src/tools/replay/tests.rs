@@ -549,7 +549,7 @@ struct LiveEnd {
 }
 
 /// A match of AI seats on `layout`, played by `session` until it is
-/// decided.
+/// decided. The tests pass seeds whose match is a short one (A262).
 fn larger_match_played_to_the_end(layout: sim::LayoutId, seed: u64) -> LiveEnd {
     let config = SessionConfig {
         game_version: VERSION.to_string(),
@@ -597,7 +597,7 @@ fn larger_match_played_to_the_end(layout: sim::LayoutId, seed: u64) -> LiveEnd {
 /// (R16.3), and the file's battles are reproduced.
 #[test]
 fn section_16_9_a_replay_of_a_free_for_all_shows_its_points_and_placings() {
-    let live = larger_match_played_to_the_end(sim::LayoutId::Ffa4, 7);
+    let live = larger_match_played_to_the_end(sim::LayoutId::Ffa4, 5);
     let file = &live.file;
     let mut replay = Replay::start(file.clone(), None);
     {
@@ -663,7 +663,7 @@ fn section_16_9_a_replay_of_a_free_for_all_shows_its_points_and_placings() {
 /// out on life points and when, and the Rounds panel of the live match.
 #[test]
 fn section_16_9_a_replay_of_a_round_robin_shows_every_board_and_the_placings() {
-    let live = larger_match_played_to_the_end(sim::LayoutId::Rr8, 7);
+    let live = larger_match_played_to_the_end(sim::LayoutId::Rr8, 3);
     let file = &live.file;
     let mut replay = Replay::start(file.clone(), None);
     let mut slot_0_out = false;

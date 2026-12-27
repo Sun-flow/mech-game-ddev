@@ -464,7 +464,7 @@ mod tests {
     }
 
     /// The field of `team` as a build from the present positions gives it.
-    fn fresh_field(state: &BattleState, team: u8) -> Vec<crate::state::FieldCell> {
+    fn fresh_field(state: &BattleState, team: u8) -> crate::field::FieldCells {
         let mut copy = state.clone();
         build_fields(&mut copy);
         copy.fields

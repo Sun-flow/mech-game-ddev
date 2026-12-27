@@ -1,5 +1,6 @@
 //! One distance field per team (SPECS.md rule R8.2).
 
+use super::cells::FieldCells;
 use super::sight::{grown_wall, point_in_rect};
 use crate::data::{Wall, rule_constants};
 use crate::num::{Fx, Rect, TeamId, UnitId, Vec2};
@@ -287,7 +288,7 @@ fn steps_into(down: bool) -> [Step; 4] {
     ]
 }
 
-/// What the passes of [`fill_field`] read about the grid.
+/// What the passes of [`fill_cells`] read about the grid.
 struct Grid<'a> {
     size: FieldSize,
     /// For every cell, whether it is blocked (R8.2).
@@ -430,8 +431,8 @@ fn pass(
     }
 }
 
-/// R8.2: writes the field of `team` into `cells`, from the positions in
-/// `state`.
+/// R8.2: writes a field into `cells`: that of the team whose living enemies
+/// stand in the cells of `sources`, each with its ID, among `walls`.
 ///
 /// The values of R8.2 are the one set in which no cell can be lowered by a
 /// step from a neighbour: each cell's (`dist`, `label`) is the lowest that
@@ -444,10 +445,14 @@ fn pass(
 /// cells itself, because every other cell still has the neighbours it was
 /// settled against. On open ground two passes reach the values and a third
 /// finds nothing to change; walls add a pass for each turn a shortest path
-/// makes round them. The cost is one pass over the units to mark the
-/// sources and then depends only on the grid.
-fn fill_field(state: &BattleState, team: TeamId, cells: &mut Vec<FieldCell>) {
-    let size = field_size(state.arena_width, state.arena_height);
+/// makes round them. The cost is one pass over the sources to mark them
+/// and then depends only on the grid.
+pub(super) fn fill_cells(
+    size: FieldSize,
+    walls: &[Wall],
+    sources: &[(CellIndex, UnitId)],
+    cells: &mut Vec<FieldCell>,
+) {
     let no_path = FieldCell {
         dist: UNREACHABLE,
         label: UnitId::NONE,
@@ -457,17 +462,13 @@ fn fill_field(state: &BattleState, team: TeamId, cells: &mut Vec<FieldCell>) {
     if cells.is_empty() {
         return;
     }
-    let blocked = blocked_cells(&state.walls, size);
+    let blocked = blocked_cells(walls, size);
 
     // The sources: the cells that hold a living enemy, each labelled with the
     // lowest ID among those enemies. `source_rows` is the lowest and the
     // highest row that holds one.
     let mut source_rows: Option<(u32, u32)> = None;
-    for unit in &state.units {
-        if !unit.alive || unit.team == team {
-            continue;
-        }
-        let at = cell_of(size, unit.pos);
+    for &(at, id) in sources {
         let index = list_index(size, at);
         // No living unit is in a blocked cell (R8.2); if one ever were, the
         // cell stays blocked, as the rule says of every blocked cell.
@@ -476,12 +477,9 @@ fn fill_field(state: &BattleState, team: TeamId, cells: &mut Vec<FieldCell>) {
         }
         let cell = &mut cells[index];
         if cell.dist == 0 {
-            cell.label = cell.label.min(unit.id);
+            cell.label = cell.label.min(id);
         } else {
-            *cell = FieldCell {
-                dist: 0,
-                label: unit.id,
-            };
+            *cell = FieldCell { dist: 0, label: id };
         }
         source_rows = Some(match source_rows {
             Some((low, high)) => (low.min(at.row), high.max(at.row)),
@@ -491,15 +489,15 @@ fn fill_field(state: &BattleState, team: TeamId, cells: &mut Vec<FieldCell>) {
 
     // With no walls no cell is near one, and the list of blocked cells,
     // all of them free, says so.
-    let near_wall = if state.walls.is_empty() {
+    let near_wall = if walls.is_empty() {
         Vec::new()
     } else {
-        cells_near_walls(&state.walls, size)
+        cells_near_walls(walls, size)
     };
     let grid = Grid {
         size,
         blocked: &blocked,
-        near_wall: if state.walls.is_empty() {
+        near_wall: if walls.is_empty() {
             &blocked
         } else {
             &near_wall
@@ -534,24 +532,24 @@ fn fill_field(state: &BattleState, team: TeamId, cells: &mut Vec<FieldCell>) {
 }
 
 /// R8.14: builds the field of every team that has a player in the battle,
-/// from the positions in `state`, and stores them in `state.fields` in
-/// ascending team order.
+/// from the positions in `state`, and stores them, worked out, in
+/// `state.fields` in ascending team order.
 pub fn build_fields(state: &mut BattleState) {
     let mut teams: Vec<TeamId> = state.players.iter().map(|player| player.team).collect();
     teams.sort_unstable();
     teams.dedup();
     let fields = teams
         .into_iter()
-        .map(|team| {
-            let mut cells = Vec::new();
-            fill_field(state, team, &mut cells);
-            DistanceField { team, cells }
+        .map(|team| DistanceField {
+            team,
+            cells: FieldCells::of(state, team),
         })
         .collect();
     state.fields = fields;
 }
 
 /// R8.2: rebuilds the field of `team` in place from the positions in `state`.
+/// The cells are worked out when they are first needed ([`FieldCells`]).
 /// Any algorithm that produces exactly the values of R8.2 is acceptable; the
 /// cost must not depend on the number of units beyond marking the sources.
 pub fn rebuild_field(state: &mut BattleState, team: TeamId) {
@@ -559,11 +557,21 @@ pub fn rebuild_field(state: &mut BattleState, team: TeamId) {
     let Some(position) = state.fields.iter().position(|field| field.team == team) else {
         return;
     };
-    // The list is taken out while the passes read the state, and put back,
-    // so its memory is reused.
-    let mut cells = std::mem::take(&mut state.fields[position].cells);
-    fill_field(state, team, &mut cells);
+    // The cells are taken out while the rebuild reads the state, and put
+    // back, so their memory is reused.
+    let nothing = FieldCells::from(Vec::new());
+    let mut cells = std::mem::replace(&mut state.fields[position].cells, nothing);
+    cells.rebuild(state, team);
     state.fields[position].cells = cells;
+}
+
+/// Works out the cells of the field of `team`, if that has not been done
+/// since its last rebuild. A step of the tick calls it before a unit reads
+/// the field with [`field_cell`] or [`follow_field`].
+pub fn work_out_field(state: &mut BattleState, team: TeamId) {
+    if let Some(field) = state.fields.iter_mut().find(|field| field.team == team) {
+        field.cells.work_out();
+    }
 }
 
 /// The field of `team`, or `None` when no player of the battle is on it.
@@ -576,7 +584,8 @@ pub fn field_of(state: &BattleState, team: TeamId) -> Option<&DistanceField> {
 pub(crate) fn field_cell(state: &BattleState, team: TeamId, p: Vec2) -> Option<FieldCell> {
     let field = field_of(state, team)?;
     let size = field_size(state.arena_width, state.arena_height);
-    field.cells.get(list_index(size, cell_of(size, p))).copied()
+    let index = list_index(size, cell_of(size, p));
+    field.cells.read().get(index).copied()
 }
 
 /// R8.2, "following the field": where a unit of `team` standing at `p` walks.
@@ -586,7 +595,8 @@ pub(crate) fn field_cell(state: &BattleState, team: TeamId, p: Vec2) -> Option<F
 pub(crate) fn follow_field(state: &BattleState, team: TeamId, p: Vec2) -> Option<Vec2> {
     let field = field_of(state, team)?;
     let size = field_size(state.arena_width, state.arena_height);
-    let dist_of = |cell: CellIndex| field.cells.get(list_index(size, cell)).map(|c| c.dist);
+    let cells = field.cells.read();
+    let dist_of = |cell: CellIndex| cells.get(list_index(size, cell)).map(|c| c.dist);
     let here = cell_of(size, p);
     let dist_here = dist_of(here)?;
     if dist_here == 0 || dist_here == UNREACHABLE {
@@ -690,8 +700,8 @@ mod tests {
     fn at(state: &BattleState, team: u8, col: u32, row: u32) -> FieldCell {
         let size = field_size(state.arena_width, state.arena_height);
         let field = field_of(state, TeamId(team)).expect("the team has a field");
-        assert_eq!(field.cells.len(), (size.cols * size.rows) as usize);
-        field.cells[(row * size.cols + col) as usize]
+        assert_eq!(field.cells.read().len(), (size.cols * size.rows) as usize);
+        field.cells.read()[(row * size.cols + col) as usize]
     }
 
     fn dist(state: &BattleState, team: u8, col: u32, row: u32) -> u16 {
@@ -787,9 +797,9 @@ mod tests {
     fn assert_matches_reference(state: &BattleState, team: u8) {
         let field = field_of(state, TeamId(team)).expect("the team has a field");
         let expected = reference_field(state, team);
-        assert_eq!(field.cells.len(), expected.len());
+        assert_eq!(field.cells.read().len(), expected.len());
         let size = field_size(state.arena_width, state.arena_height);
-        for (i, (got, want)) in field.cells.iter().zip(&expected).enumerate() {
+        for (i, (got, want)) in field.cells.read().iter().zip(&expected).enumerate() {
             let (col, row) = (i as u32 % size.cols, i as u32 / size.cols);
             assert_eq!(got, want, "team {team}, column {col}, row {row}");
         }
@@ -1143,8 +1153,8 @@ mod tests {
     fn r8_2_a_team_with_no_living_enemy_has_no_reachable_cell() {
         let state = duel(Vec::new(), vec![unit(1, 0, point(5, 5))]);
         let field = field_of(&state, TeamId(0)).expect("team 0 has a field");
-        assert_eq!(field.cells.len(), 96 * 168);
-        assert!(field.cells.iter().all(|&c| c == NO_PATH));
+        assert_eq!(field.cells.read().len(), 96 * 168);
+        assert!(field.cells.read().iter().all(|&c| c == NO_PATH));
     }
 
     #[test]
@@ -1428,7 +1438,7 @@ mod tests {
             for team in [0, 1] {
                 let field = field_of(&state, TeamId(team)).expect("the team has a field");
                 assert_eq!(
-                    field.cells,
+                    field.cells.read(),
                     reference_field(&state, team),
                     "case {case}, team {team}: arena {width} x {height}, walls {:?}",
                     state.walls
@@ -1487,7 +1497,7 @@ mod tests {
         let teams: Vec<TeamId> = state.fields.iter().map(|field| field.team).collect();
         assert_eq!(teams, [TeamId(0), TeamId(3)]);
         for field in &state.fields {
-            assert_eq!(field.cells.len(), 168 * 96);
+            assert_eq!(field.cells.read().len(), 168 * 96);
         }
         assert_eq!(
             at(&state, 0, 9, 0),
@@ -1516,7 +1526,7 @@ mod tests {
         let first = state.fields.clone();
         state.fields.push(DistanceField {
             team: TeamId(7),
-            cells: Vec::new(),
+            cells: Vec::new().into(),
         });
         build_fields(&mut state);
         assert_eq!(state.fields, first);
@@ -1886,11 +1896,16 @@ mod tests {
         let mut state = battle(9, 9, vec![wall(point(5, 5), 1, 1)], &[0, 1], units);
         build_fields(&mut state);
         assert_eq!(state.fields.len(), 2);
-        assert!(state.fields.iter().all(|field| field.cells.is_empty()));
+        assert!(
+            state
+                .fields
+                .iter()
+                .all(|field| field.cells.read().is_empty())
+        );
         assert_eq!(field_cell(&state, TeamId(0), point(0, 0)), None);
         assert_eq!(follow_field(&state, TeamId(0), point(0, 0)), None);
         rebuild_field(&mut state, TeamId(0));
-        assert!(state.fields[0].cells.is_empty());
+        assert!(state.fields[0].cells.read().is_empty());
     }
 
     #[test]
@@ -1929,7 +1944,7 @@ mod tests {
         // With only the unit in the blocked cell, nothing is reachable.
         let state = small_arena_with_block(vec![unit(5, 1, point(25, 25))]);
         let field = field_of(&state, TeamId(0)).expect("team 0 has a field");
-        assert!(field.cells.iter().all(|&c| c == NO_PATH));
+        assert!(field.cells.read().iter().all(|&c| c == NO_PATH));
     }
 
     #[test]
@@ -1964,20 +1979,24 @@ mod tests {
         // A field written by hand, which no search produces: every cell has
         // dist 50, so no neighbour's dist is smaller than the cell's own.
         let mut state = duel(Vec::new(), vec![unit(2, 1, point(5, 5))]);
-        for one_cell in &mut state.fields[0].cells {
+        let mut cells = state.fields[0].cells.read().into_owned();
+        for one_cell in &mut cells {
             one_cell.dist = 50;
         }
+        state.fields[0].cells = cells.clone().into();
         assert_eq!(follow_field(&state, TeamId(0), point(55, 55)), None);
         // One neighbour lower than the rest, but equal to the unit's cell,
         // is not enough; one lower than the cell is.
         let south_west = (6 * DUEL.cols + 4) as usize;
-        state.fields[0].cells[south_west].dist = 49;
+        cells[south_west].dist = 49;
+        state.fields[0].cells = cells.clone().into();
         assert_eq!(
             follow_field(&state, TeamId(0), point(55, 55)),
             Some(point(45, 65))
         );
         let own = (5 * DUEL.cols + 5) as usize;
-        state.fields[0].cells[own].dist = 49;
+        cells[own].dist = 49;
+        state.fields[0].cells = cells.clone().into();
         assert_eq!(follow_field(&state, TeamId(0), point(55, 55)), None);
     }
 
