@@ -8,7 +8,9 @@ use super::choose_targets;
 use crate::field::build_fields;
 use crate::num::{PackId, Slot, UnitId, Vec2};
 use crate::rules::MatchState;
-use crate::state::{BattleState, TickFrame, create_battle, fields_step};
+use crate::state::{
+    BattleState, TickFrame, create_battle, create_battle_without_fields, fields_step,
+};
 
 /// One unit's first target.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -39,7 +41,7 @@ pub fn first_targets(match_state: &MatchState) -> Vec<FirstTarget> {
 /// turn about the arena's centre, and the fields built from where the units
 /// then stand.
 pub fn first_targets_on_board(match_state: &MatchState, seat_1: Slot) -> Vec<FirstTarget> {
-    let mut state = create_battle(match_state, 0);
+    let mut state = create_battle_without_fields(match_state, 0);
     let (width, height) = (state.arena_width, state.arena_height);
     for unit in &mut state.units {
         if unit.owner == seat_1 {

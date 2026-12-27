@@ -1,0 +1,11 @@
+# The grid covers where the units stand, a board builds its fields once, a radius is read without its stats
+
+- Date and who: 2026-12-27, Claude (Fable 5.2) for treemom
+- PR and branch: opened with this entry, `claude/project-thread-2nxi8c`; it waits for the v0.7.0 tag
+- Input: treemom, project thread, 2026-12-27 04:39 UTC: find what is worked out and not used, or worked out more than once; these are the follow-ups PR 219's log entry listed, on the fields of A260
+- Changed: `crates/sim/src/state/grid.rs` (the uniform grid's cells run from the lowest to the highest cell a unit stands in, on the arena's grid of 50, in place of the whole arena; a lookup wholly outside them returns at once); `crates/sim/src/state/create.rs` (`create_battle_without_fields`, which `create_battle` calls before `build_fields`); `crates/session/src/match_flow/flow/round_robin/board.rs` and `first_targets_on_board` use it, as both move the units and then build the fields; `crates/sim/src/state/battle.rs` (`radius_of`), read by `movement/walk.rs` and `projectile/flight.rs` where only the radius is wanted
+- Player-facing: none
+- Compatibility: none
+- Verified: three matches of AI players (`mech-harness play`: a duel of 6 rounds, `ffa-4` of 5, `rr-8` of 4) give byte-identical match files before and after, digests included; `cargo test -p sim --lib` 1,276 passed (one new: the radius against the full stats, levelled and linked); `cargo test -p session round_robin` passed; `cargo clippy -p sim -p session --all-targets` clean; `python3 context/check.py` passes. The whole gate and the golden digests are GitHub's (A259).
+- Measured: the 6-round duel of two Hard AI players takes 4.81 in place of 5.49 thousand million instructions (callgrind), 12% fewer, nearly all of it the grid; `mech-bench`, three runs each: `rr8-4000` 3.45 in place of 3.60 ms, the slowest tick of `summoners-200` 9.3 in place of 9.5 ms, the other lines the same. That duel took 2.7 s before A260 and A264 and takes 0.28 s after them.
+- Open: `create_battle` still works out every field at once, as A260 left it, 5% of the duel above: leaving them for the first reader moves up to four fills into one tick, which the slowest-tick budgets measure. A field is worked out when a unit with no enemy in reach reads it, now 70% of the duel.

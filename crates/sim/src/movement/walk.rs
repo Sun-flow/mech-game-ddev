@@ -38,7 +38,7 @@ pub(crate) fn move_units(state: &mut BattleState, frame: &mut TickFrame) {
             }
         };
         let unit = &state.units[index];
-        let radius = state.stats_of(unit).radius;
+        let radius = state.radius_of(unit);
         let pushes = pushes_on(state, &frame.grid, unit, widest_radius, &mut nearby);
         let new_pos = confine_position(state, unit.pos + wish + pushes, radius);
         // R20.25, "reaching a point": by the new position, one point a tick.
@@ -71,7 +71,7 @@ fn next_route_point(state: &BattleState, unit: &Unit, blocked_rects: &[Rect]) ->
     } else {
         beacon.bend
     };
-    let radius = state.stats_of(unit).radius;
+    let radius = state.radius_of(unit);
     let moved = inside_arena(state, own + unit.route_offset, radius);
     let blocked = blocked_rects.iter().any(|rect| point_in_rect(moved, rect));
     Some(if blocked {
@@ -201,7 +201,7 @@ fn pushes_on(
     nearby: &mut Vec<usize>,
 ) -> Vec2 {
     let separation = rule_constants().separation;
-    let radius = state.stats_of(unit).radius;
+    let radius = state.radius_of(unit);
     let p = unit.pos;
     // No unit beyond this distance can be closer than its own m.
     let reach = (radius + widest_radius).scaled(separation);
@@ -213,7 +213,7 @@ fn pushes_on(
         if other.id == unit.id || !other.alive {
             continue;
         }
-        let m = (radius + state.stats_of(other).radius).scaled(separation);
+        let m = (radius + state.radius_of(other)).scaled(separation);
         if !closer_than(p, other.pos, m) {
             continue;
         }

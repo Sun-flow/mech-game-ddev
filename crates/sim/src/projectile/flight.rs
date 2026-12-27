@@ -343,7 +343,7 @@ fn collect_touched(
         {
             continue;
         }
-        let radius = state.stats_of(unit).radius + margin;
+        let radius = state.radius_of(unit) + margin;
         if let Some(approach) = touch(a, b, unit.pos, radius) {
             touched.push(Touched {
                 key: approach.key,

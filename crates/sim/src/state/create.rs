@@ -21,6 +21,17 @@ use crate::rules::{MatchState, PlacedPack, PlannedBeacon, PlayerState};
 /// So the battle's player list can skip slots; [`BattleState::player`] finds
 /// a player by slot.
 pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
+    let mut state = create_battle_without_fields(match_state, round_seed);
+    build_fields(&mut state);
+    state
+}
+
+/// [`create_battle`] before its last step: the battle of R8.14 with no
+/// distance field yet. For a caller that moves the units before the battle
+/// starts, as a round robin's board does (R16.6): it calls
+/// [`build_fields`] itself once they stand where they will, and the fields
+/// are then worked out once, not twice.
+pub fn create_battle_without_fields(match_state: &MatchState, round_seed: u64) -> BattleState {
     let layout = layout(match_state.layout);
     let walls =
         wall_layout(match_state.wall_layout).map_or_else(Vec::new, |row| row.walls.to_vec());
@@ -47,7 +58,7 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
     }
     units.sort_by_key(|unit| unit.id);
 
-    let mut state = BattleState {
+    BattleState {
         tick: 0,
         rng: Rng::from_seed(round_seed),
         next_projectile_id: 1,
@@ -63,9 +74,7 @@ pub fn create_battle(match_state: &MatchState, round_seed: u64) -> BattleState {
         fields: Vec::new(),
         spawns: [0; Slot::COUNT],
         longest_battle_ticks: match_state.rules.longest_battle_ticks,
-    };
-    build_fields(&mut state);
-    state
+    }
 }
 
 /// The header's item for one player: the effective stats of each kind (R8.1),
