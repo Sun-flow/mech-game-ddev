@@ -781,7 +781,7 @@ mod tests {
             level: 3,
             stats: crate::state::effective_stats_at_level(UnitKind::Chaff, &[Tech::Scavenge], 3),
         }];
-        assert_eq!(state.stats_of(&state.units[scavenger]).max_hp, whole(330));
+        assert_eq!(state.max_hp_of(&state.units[scavenger]), whole(330));
 
         run(&mut state, vec![death(FOE, SCAVENGER)]);
 
@@ -789,7 +789,7 @@ mod tests {
             let chaff = of(&state, spawned);
             assert_eq!((chaff.level, chaff.hp), (1, whole(110)));
             assert_eq!(chaff.pack_id, PackId(3));
-            assert_eq!(state.stats_of(&chaff).max_hp, whole(110));
+            assert_eq!(state.max_hp_of(&chaff), whole(110));
         }
     }
 

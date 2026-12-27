@@ -64,7 +64,7 @@ pub(crate) fn healing_spawns(
         if !ally.alive || ally.team != victim.team || ally.id == victim.id || ally.is_reviving() {
             continue;
         }
-        let max_hp = state.stats_of(ally).max_hp;
+        let max_hp = state.max_hp_of(ally);
         let ally = &mut state.units[index];
         ally.hp = (ally.hp + death.max_hp).min(max_hp);
     }

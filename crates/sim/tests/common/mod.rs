@@ -173,14 +173,13 @@ pub fn assert_starts_as_a_battle(name: &str, state: &BattleState) {
         let owner = state
             .player(unit.owner)
             .unwrap_or_else(|| panic!("{name}: unit {:?} has no owner", unit.id));
-        // Its stats at its level (R17.7).
-        let stats = state.stats_of(unit);
+        // Its stats are those at its level (R17.7).
         assert_eq!(unit.id.owner(), unit.owner, "{name}");
         assert!(!unit.id.is_spawned(), "{name}");
         assert_eq!(unit.team, owner.team, "{name}");
         assert!(unit.alive, "{name}");
-        assert_eq!(unit.hp, stats.max_hp, "{name}");
-        assert_eq!(unit.barrier_hp, stats.barrier_hp, "{name}");
+        assert_eq!(unit.hp, state.max_hp_of(unit), "{name}");
+        assert_eq!(unit.barrier_hp, state.barrier_hp_of(unit), "{name}");
         assert_eq!(unit.start_pos, unit.pos, "{name}");
         assert_eq!(unit.anchor, unit.pos, "{name}");
         assert_eq!(unit.target, UnitId::NONE, "{name}");
@@ -194,7 +193,7 @@ pub fn assert_starts_as_a_battle(name: &str, state: &BattleState) {
         assert!(!unit.attacked, "{name}");
         assert_eq!(unit.unhit_ticks, 0, "{name}");
         let shield = if owner.holds_card(Card::DeploymentShields) {
-            stats.max_hp.ratio(3, 20)
+            state.max_hp_of(unit).ratio(3, 20)
         } else {
             Fx::ZERO
         };

@@ -124,7 +124,7 @@ fn shoot_at_rockets(state: &mut BattleState, frame: &mut TickFrame) {
 /// within the Interceptor's attack range and in its line of sight; the lower
 /// ID on a tie, which is the earlier one in the list.
 fn nearest_rocket(state: &BattleState, rockets: &[Rocket], interceptor: &Unit) -> Option<usize> {
-    let range = state.stats_of(interceptor).attack_range;
+    let range = state.attack_range_of(interceptor);
     let in_range = rockets.iter().enumerate().filter(|(_, rocket)| {
         rocket.team != interceptor.team && within(interceptor.pos, rocket.pos, range)
     });

@@ -520,7 +520,7 @@ mod tests {
             let striker = battle.unit(UnitId(counter)).unwrap();
             assert_eq!(striker.level, 2);
             assert_eq!(striker.hp, Fx::from_int(1_200));
-            assert_eq!(battle.stats_of(striker).damage, Fx::from_int(420));
+            assert_eq!(battle.damage_of(striker), Fx::from_int(420));
         }
         assert_eq!(battle.unit(UnitId(CHAFF)).unwrap().level, 1);
     }

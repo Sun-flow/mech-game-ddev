@@ -210,7 +210,7 @@ fn r21_2_the_explosion_does_not_strike() {
     give_techs(&mut state, 1, UnitKind::Berserker, &[Tech::Retribution]);
     let frame = kill_by(&mut state, SPAWN, FOE);
     // The Berserker's own armour is 0.
-    let armour = state.stats_of(&of(&state, FOE)).armour;
+    let armour = state.armour_stat_of(&of(&state, FOE));
     assert_eq!(hp_of(&state, FOE), whole(900) + armour);
     assert!(frame.counters.is_empty());
 }
@@ -563,7 +563,7 @@ fn ac142_a_copy_and_a_levelled_thrall_heal_by_their_own_maximum_hp() {
         ..copy(SPAWN, UnitKind::Sentinel, beside(0))
     };
     let mut state = scene(&[Tech::HealingSpawns], vec![ally(), sentinel, foe()]);
-    let max = state.stats_of(&of(&state, ALLY)).max_hp;
+    let max = state.max_hp_of(&of(&state, ALLY));
     assert_eq!(max, whole(2_200));
     kill_by(&mut state, SPAWN, FOE);
     assert_eq!(hp_of(&state, ALLY), whole(2_200));

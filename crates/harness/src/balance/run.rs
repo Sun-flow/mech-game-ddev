@@ -222,7 +222,7 @@ impl Tallies {
             tally.kills += unit.kills;
             if unit.alive {
                 tally.survivors += 1;
-                let max = state.stats_of(unit).max_hp.raw().max(1);
+                let max = state.max_hp_of(unit).raw().max(1);
                 // A level costs its pack's cost again (R17.10), so a unit
                 // is worth its value once per level.
                 // A Thrall, which has no pack, has the 15 of R21.13.

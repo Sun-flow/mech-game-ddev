@@ -665,15 +665,6 @@ pub(crate) fn teams_left(mut teams: impl Iterator<Item = TeamId>) -> TeamsLeft {
     }
 }
 
-/// R21.19: the maximum HP, the armour and the damage of `stats` with the
-/// link of a spawn that has `others` other living spawns beside it: each
-/// x (20 + others) / 20, one R6.10 ratio.
-fn link_stats(stats: &mut EffectiveStats, others: u32) {
-    stats.max_hp = with_link(stats.max_hp, others);
-    stats.armour = with_link(stats.armour, others);
-    stats.damage = with_link(stats.damage, others);
-}
-
 /// R21.19: `value` x (20 + `others`) / 20, one R6.10 ratio, which cuts
 /// towards zero: for a value that is not negative it never falls as
 /// `others` rises.
@@ -737,35 +728,129 @@ impl BattleState {
             .or_else(|| self.players.iter().find(|player| player.slot == slot))
     }
 
-    /// The effective stats of `unit`: those of its owner for its kind, at
-    /// the unit's level (R17.7), and for a spawn whose owner has Soul Link
-    /// its maximum HP, armour and damage with the link's share (R21.19).
-    /// A level the owner has no row for reads as level 1; a battle made by
-    /// R8.14 has a row for every level it fields. Every rule reads a unit's
-    /// stats here.
-    pub fn stats_of(&self, unit: &Unit) -> EffectiveStats {
+    /// Every effective stat of `unit` at once: those of its owner for its
+    /// kind, at the unit's level (R17.7), and for a spawn whose owner has
+    /// Soul Link its maximum HP, armour and damage with the link's share
+    /// (R21.19). A level the owner has no row for reads as level 1; a battle
+    /// made by R8.14 has a row for every level it fields.
+    ///
+    /// Only this crate's tests have it, to compare whole rows: a rule, a
+    /// screen or a tool asks for the stat it needs with the getters below
+    /// (`max_hp_of`, `attack_range_of` and the others), so that no place is
+    /// handed every stat to use one (CQ16).
+    #[cfg(test)]
+    pub(crate) fn stats_of(&self, unit: &Unit) -> EffectiveStats {
+        EffectiveStats {
+            max_hp: self.max_hp_of(unit),
+            damage: self.damage_of(unit),
+            attack_range: self.attack_range_of(unit),
+            min_range: self.min_range_of(unit),
+            attacks_per_second: self.attacks_per_second_of(unit),
+            projectile_speed_per_tick: self.projectile_speed_per_tick_of(unit),
+            move_speed_per_tick: self.move_speed_per_tick_of(unit),
+            radius: self.radius_of(unit),
+            armour: self.armour_stat_of(unit),
+            splash_radius: self.splash_radius_of(unit),
+            barrier_radius: self.barrier_radius_of(unit),
+            barrier_hp: self.barrier_hp_of(unit),
+        }
+    }
+
+    /// The stats of `unit` before Soul Link: those of its owner for its
+    /// kind, at the unit's level (R17.7). The readers of one stat below
+    /// start here, so that no rule copies every stat of a unit to read one
+    /// (CQ16).
+    fn stats_before_link(&self, unit: &Unit) -> &EffectiveStats {
         // Every unit's owner is a player of its battle: R8.14 creates units
         // only from the players' packs, and a spawned unit has the owner of
         // the unit that spawned it (R8.10).
         let owner = self
             .player(unit.owner)
             .expect("the owner of a unit is a player of the battle");
-        let mut stats = *owner.stats_at(unit.kind, unit.level);
-        if let Some(others) = self.soul_link_of(unit) {
-            link_stats(&mut stats, others);
-        }
-        stats
+        owner.stats_at(unit.kind, unit.level)
     }
 
-    /// The radius of `unit`: that of [`BattleState::stats_of`], which no
-    /// rule changes for one unit alone (Soul Link, R21.19, leaves it). The
-    /// steps that ask it of every unit and of each of its neighbours read
-    /// it here, so as not to copy every stat of each of them.
+    /// One stat of `unit` that Soul Link changes (R21.19): `stat` of its
+    /// stats, with the link's share for a spawn whose owner has it.
+    fn linked(&self, unit: &Unit, stat: Fx) -> Fx {
+        match self.soul_link_of(unit) {
+            Some(others) => with_link(stat, others),
+            None => stat,
+        }
+    }
+
+    /// The maximum HP of `unit`: that of [`BattleState::stats_of`], with
+    /// Soul Link's share (R21.19).
+    pub fn max_hp_of(&self, unit: &Unit) -> Fx {
+        self.linked(unit, self.stats_before_link(unit).max_hp)
+    }
+
+    /// The damage of one attack of `unit`: that of
+    /// [`BattleState::stats_of`], with Soul Link's share (R21.19) and
+    /// before what R8.11 changes at the attack.
+    pub fn damage_of(&self, unit: &Unit) -> Fx {
+        self.linked(unit, self.stats_before_link(unit).damage)
+    }
+
+    /// The armour stat of `unit`: that of [`BattleState::stats_of`], with
+    /// Soul Link's share (R21.19). The armour that counts against a hit is
+    /// [`BattleState::armour_of`].
+    pub fn armour_stat_of(&self, unit: &Unit) -> Fx {
+        self.linked(unit, self.stats_before_link(unit).armour)
+    }
+
+    /// The attack range, of `unit`: that of
+    /// [`BattleState::stats_of`], which Soul Link (R21.19) leaves.
+    pub fn attack_range_of(&self, unit: &Unit) -> Fx {
+        self.stats_before_link(unit).attack_range
+    }
+
+    /// The minimum range, 0 for none, of `unit`: that of
+    /// [`BattleState::stats_of`], which Soul Link (R21.19) leaves.
+    pub fn min_range_of(&self, unit: &Unit) -> Fx {
+        self.stats_before_link(unit).min_range
+    }
+
+    /// The attacks per second, before what R8.5 changes at the attack, of `unit`: that of
+    /// [`BattleState::stats_of`], which Soul Link (R21.19) leaves.
+    pub fn attacks_per_second_of(&self, unit: &Unit) -> Fx {
+        self.stats_before_link(unit).attacks_per_second
+    }
+
+    /// The projectile speed per tick, of `unit`: that of
+    /// [`BattleState::stats_of`], which Soul Link (R21.19) leaves.
+    pub fn projectile_speed_per_tick_of(&self, unit: &Unit) -> Fx {
+        self.stats_before_link(unit).projectile_speed_per_tick
+    }
+
+    /// The move speed per tick, before what R8.4 changes, of `unit`: that of
+    /// [`BattleState::stats_of`], which Soul Link (R21.19) leaves.
+    pub fn move_speed_per_tick_of(&self, unit: &Unit) -> Fx {
+        self.stats_before_link(unit).move_speed_per_tick
+    }
+
+    /// The radius, of `unit`: that of
+    /// [`BattleState::stats_of`], which Soul Link (R21.19) leaves.
     pub fn radius_of(&self, unit: &Unit) -> Fx {
-        let owner = self
-            .player(unit.owner)
-            .expect("the owner of a unit is a player of the battle");
-        owner.stats_at(unit.kind, unit.level).radius
+        self.stats_before_link(unit).radius
+    }
+
+    /// The splash radius, 0 for none, of `unit`: that of
+    /// [`BattleState::stats_of`], which Soul Link (R21.19) leaves.
+    pub fn splash_radius_of(&self, unit: &Unit) -> Fx {
+        self.stats_before_link(unit).splash_radius
+    }
+
+    /// The barrier radius, 0 for none, of `unit`: that of
+    /// [`BattleState::stats_of`], which Soul Link (R21.19) leaves.
+    pub fn barrier_radius_of(&self, unit: &Unit) -> Fx {
+        self.stats_before_link(unit).barrier_radius
+    }
+
+    /// The barrier HP a unit starts the battle with, 0 for none, of `unit`: that of
+    /// [`BattleState::stats_of`], which Soul Link (R21.19) leaves.
+    pub fn barrier_hp_of(&self, unit: &Unit) -> Fx {
+        self.stats_before_link(unit).barrier_hp
     }
 
     /// R21.19: the maximum HP that `unit`, a living spawn whose owner has
@@ -815,7 +900,7 @@ impl BattleState {
     /// less what it has lost (R20.26), never under 0, and half of that on
     /// acid (R21.17). The damage rule and the unit card both ask here.
     pub fn armour_of(&self, unit: &Unit) -> Fx {
-        let armour = (self.stats_of(unit).armour - unit.armour_lost).max(Fx::ZERO);
+        let armour = (self.armour_stat_of(unit) - unit.armour_lost).max(Fx::ZERO);
         if unit.is_on_acid() {
             armour.scaled(rule_constants().acid_armour)
         } else {
@@ -966,9 +1051,10 @@ mod tests {
     }
 
     #[test]
-    fn the_radius_of_a_unit_is_that_of_its_stats_levelled_and_linked_or_not() {
+    fn each_stat_of_a_unit_is_its_owners_at_its_level_and_three_have_the_link() {
         // Scenarios with every kind and tech, levels, and Summoners whose
         // spawns are linked, run until the spawns stand.
+        let mut linked = 0;
         for name in ["duel-2000", "summoners-200"] {
             let mut state = crate::scenario::build(name).expect(name).state;
             let mut frame = crate::state::TickFrame::default();
@@ -977,9 +1063,18 @@ mod tests {
             }
             assert!(!state.units.is_empty());
             for unit in &state.units {
-                assert_eq!(state.radius_of(unit), state.stats_of(unit).radius);
+                let owner = state.player(unit.owner).expect("its owner");
+                let mut row = *owner.stats_at(unit.kind, unit.level);
+                if let Some(others) = state.soul_link_of(unit) {
+                    row.max_hp = with_link(row.max_hp, others);
+                    row.armour = with_link(row.armour, others);
+                    row.damage = with_link(row.damage, others);
+                    linked += u32::from(others > 0);
+                }
+                assert_eq!(state.stats_of(unit), row, "{name}");
             }
         }
+        assert!(linked > 0, "no linked spawn was checked");
     }
 
     #[test]
@@ -997,8 +1092,8 @@ mod tests {
         state.players[1].stats[striker] = effective_stats(UnitKind::Striker, &bought);
         state.players[1].techs[striker] = tech_levels(&bought);
 
-        assert_eq!(state.stats_of(&state.units[0]).max_hp, Fx::from_int(600));
-        assert_eq!(state.stats_of(&state.units[1]).max_hp, Fx::from_int(720));
+        assert_eq!(state.max_hp_of(&state.units[0]), Fx::from_int(600));
+        assert_eq!(state.max_hp_of(&state.units[1]), Fx::from_int(720));
 
         assert!(state.has_tech(Slot(1), UnitKind::Striker, Tech::ArmourPierce));
         assert!(state.has_tech(Slot(1), UnitKind::Striker, Tech::HardenedFrame));

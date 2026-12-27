@@ -141,7 +141,7 @@ fn r20_25_a_follower_holds_for_a_target_in_range_and_steps_away_from_one_too_nea
         route_left: 2,
         ..artillery
     };
-    let speed = state.stats_of(&state.units[0]).move_speed_per_tick;
+    let speed = state.move_speed_per_tick_of(&state.units[0]);
     run(&mut state);
     let mut expected = point(400, 100);
     expected.x -= speed;
@@ -195,7 +195,7 @@ fn r20_25_a_point_beyond_the_arena_is_brought_inside_by_the_units_radius() {
         beacon.end = point(950, 5);
     }
     state.units[0].route_offset = point(30, -10);
-    let radius = state.stats_of(&state.units[0]).radius;
+    let radius = state.radius_of(&state.units[0]);
     let corner = Vec2 {
         x: Fx::from_int(960) - radius,
         y: radius,
@@ -227,7 +227,7 @@ fn r20_25_the_beacons_own_point_is_brought_inside_too() {
         beacon.end = Vec2::ZERO;
     }
     state.units[0].route_offset = point(90, 0);
-    let radius = state.stats_of(&state.units[0]).radius;
+    let radius = state.radius_of(&state.units[0]);
     let corner = Vec2 {
         x: radius,
         y: radius,

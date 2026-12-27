@@ -370,7 +370,7 @@ fn r8_14_deployment_shields_gives_each_unit_three_twentieths_of_its_maximum_hp()
             _ => Fx::ZERO,
         };
         assert_eq!(unit.shield_hp, shield, "{:?}", unit.id);
-        assert_eq!(unit.hp, battle.stats_of(unit).max_hp);
+        assert_eq!(unit.hp, battle.max_hp_of(unit));
     }
     // 600 x 6/5 = 720, x 3/20 = 108; a level 2 Sentinel has 4,400, x 3/20 =
     // 660.

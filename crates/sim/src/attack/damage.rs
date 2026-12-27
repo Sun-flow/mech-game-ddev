@@ -123,8 +123,7 @@ pub(crate) fn deal_blow(state: &mut BattleState, frame: &mut TickFrame, blow: Bl
         return Dealt::NOTHING;
     }
     let constants = rule_constants();
-    let stats = state.stats_of(victim);
-    let max_hp = stats.max_hp;
+    let max_hp = state.max_hp_of(victim);
     let armour = state.armour_of(victim);
     let (victim_hp, victim_pos, kind) = (victim.hp, victim.pos, victim.kind);
 

@@ -18,14 +18,14 @@ pub(crate) fn units_to_pick_from(
     nearby: &mut Vec<usize>,
     out: &mut Vec<usize>,
 ) {
-    let stats = state.stats_of(seeder);
+    let min_range = state.min_range_of(seeder);
     // The grid lists living units within the range, in ID order.
-    grid.units_within(state, seeder.pos, stats.attack_range, nearby);
+    grid.units_within(state, seeder.pos, state.attack_range_of(seeder), nearby);
     for &place in nearby.iter() {
         let other = &state.units[place];
         if other.team != seeder.team
             && !other.is_intangible()
-            && !closer_than(seeder.pos, other.pos, stats.min_range)
+            && !closer_than(seeder.pos, other.pos, min_range)
             && has_line_of_sight(&state.walls, seeder.pos, other.pos)
         {
             out.push(place);
@@ -73,7 +73,6 @@ fn pick(state: &mut BattleState, count: usize) -> Option<usize> {
 /// added to the end of the state's grounds, with an `Attacked` event.
 fn create_canister(state: &mut BattleState, frame: &mut TickFrame, index: usize, picked: usize) {
     let seeder = &state.units[index];
-    let stats = state.stats_of(seeder);
     let target = &state.units[picked];
     let level = state.player(seeder.owner).map_or(0, |owner| {
         owner.techs[seeder.kind as usize].level(Tech::LingeringGround)
@@ -82,8 +81,12 @@ fn create_canister(state: &mut BattleState, frame: &mut TickFrame, index: usize,
         team: seeder.team,
         attacker: seeder.id,
         pos: target.pos,
-        radius: stats.splash_radius,
-        delay: flight_ticks(seeder.pos, target.pos, stats.projectile_speed_per_tick),
+        radius: state.splash_radius_of(seeder),
+        delay: flight_ticks(
+            seeder.pos,
+            target.pos,
+            state.projectile_speed_per_tick_of(seeder),
+        ),
         ticks_left: ground_ticks(level),
         burns: state.unit_has_tech(seeder, Tech::IncendiaryCanisters),
         freezes: state.unit_has_tech(seeder, Tech::CryoCanisters),

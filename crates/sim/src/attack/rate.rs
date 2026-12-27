@@ -16,13 +16,17 @@ pub(crate) fn entrench_stacks(unit: &Unit) -> u32 {
 /// the card Adrenaline, in that order.
 fn attacks_per_second(state: &BattleState, unit: &Unit) -> Fx {
     let constants = rule_constants();
-    let stats = state.stats_of(unit);
-    let mut rate = stats.attacks_per_second;
+    let mut rate = state.attacks_per_second_of(unit);
 
     // 1. Berserker rage: x (2 x max + 3 x (max - HP)) / (2 x max), with the
     // 3/2 of the data table. Every kind's maximum HP is above zero.
-    if unit.kind == UnitKind::Berserker && stats.max_hp > Fx::ZERO {
-        let max_hp = i64::from(stats.max_hp.raw());
+    let max_hp = if unit.kind == UnitKind::Berserker {
+        state.max_hp_of(unit)
+    } else {
+        Fx::ZERO
+    };
+    if max_hp > Fx::ZERO {
+        let max_hp = i64::from(max_hp.raw());
         let missing = (max_hp - i64::from(unit.hp.raw())).max(0);
         let Ratio { n, d } = constants.berserker_rage;
         rate = rate.ratio(d * max_hp + n * missing, d * max_hp);

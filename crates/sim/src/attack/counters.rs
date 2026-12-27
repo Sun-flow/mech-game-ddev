@@ -35,13 +35,12 @@ pub(crate) fn make_counters(state: &mut BattleState, frame: &mut TickFrame) {
         if !b.alive || b.is_frozen() || !k.can_be_reached() {
             continue;
         }
-        let stats = state.stats_of(b);
-        if !within(b.pos, k.pos, stats.attack_range)
+        if !within(b.pos, k.pos, state.attack_range_of(b))
             || !has_line_of_sight(&state.walls, b.pos, k.pos)
         {
             continue;
         }
-        let damage = stats.damage;
+        let damage = state.damage_of(b);
         let target = k.clone();
         if !state.rng.chance(rule_constants().retribution_chance) {
             continue;

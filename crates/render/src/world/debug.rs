@@ -7,7 +7,7 @@ use sim::field::{UNREACHABLE, field_of, field_size};
 use sim::{BattleState, TeamId};
 
 use super::arena::paint_lines_every;
-use super::battle::{DrawnUnit, find, stats_of};
+use super::battle::{DrawnUnit, find, state_of};
 use super::canvas::{Bounds, Canvas, Rgba, fx};
 use super::digits::paint_number;
 use super::unit_look::team_paint;
@@ -102,11 +102,11 @@ pub(super) fn paint_over(
     for drawn in units {
         let centre = canvas.to_screen(drawn.centre);
         if views.hit_discs
-            && let Some(stats) = stats_of(scene, drawn.unit)
+            && let Some(state) = state_of(scene, drawn.unit)
         {
             canvas.ring(
                 centre,
-                fx(stats.radius) * scale,
+                fx(state.radius_of(drawn.unit)) * scale,
                 width,
                 Rgba::opaque(world_colours().light),
             );

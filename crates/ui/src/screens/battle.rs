@@ -944,7 +944,7 @@ impl World<'_, '_> {
 
     /// A unit's radius, in world units.
     fn radius(&self, unit: &Unit) -> f32 {
-        world_units(self.battle.battle.stats_of(unit).radius)
+        world_units(self.battle.battle.radius_of(unit))
     }
 
     /// The living units, in ID order.
@@ -1229,7 +1229,8 @@ fn unit_card(
     unit: &Unit,
     salt: &'static str,
 ) {
-    let stats = world.battle.battle.stats_of(unit);
+    let battle = world.battle.battle;
+    let (max_hp, whole_barrier_hp) = (battle.max_hp_of(unit), battle.barrier_hp_of(unit));
     let regenerates = (world.battle.battle.player(unit.owner))
         // Nobody owns a tech for the Thrall (R21.13).
         .and_then(|owner| owner.techs.get(unit.kind as usize))
@@ -1282,13 +1283,13 @@ fn unit_card(
                     ui.horizontal(|ui| {
                         ui.label(fill(
                             &CARD_HP,
-                            &[(NUMBER, &hp(unit.hp)), (MAX, &hp(stats.max_hp))],
+                            &[(NUMBER, &hp(unit.hp)), (MAX, &hp(max_hp))],
                         ));
-                        if stats.barrier_hp > Fx::ZERO {
+                        if whole_barrier_hp > Fx::ZERO {
                             ui.add_space(ITEM_SPACING_POINTS);
                             ui.label(fill(
                                 &CARD_BARRIER,
-                                &[(NUMBER, &hp(unit.barrier_hp)), (MAX, &hp(stats.barrier_hp))],
+                                &[(NUMBER, &hp(unit.barrier_hp)), (MAX, &hp(whole_barrier_hp))],
                             ));
                         }
                     });
