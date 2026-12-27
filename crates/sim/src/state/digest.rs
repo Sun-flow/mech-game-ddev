@@ -8,8 +8,8 @@
 //! is written too (HR9).
 
 use super::{
-    BattleCard, BattlePlayer, BattleState, DelayedBlast, DistanceField, EffectiveStats, FieldCell,
-    Ground, Projectile, TechLevels, Unit,
+    BattleCard, BattlePlayer, BattleState, DelayedBlast, EffectiveStats, Ground, Projectile,
+    TechLevels, Unit,
 };
 use crate::data::Wall;
 use crate::num::{Fx, Rng, Vec2};
@@ -19,7 +19,8 @@ use crate::rules::PlannedBeacon;
 const STATE_TEXT: &[u8] = b"mgd/state/1";
 
 /// R6.26: appends the digest input of `state` to `out`: the ASCII text
-/// `mgd/state/1` followed by the state's fields in the order of section 6.5.
+/// `mgd/state/1` followed by the state's fields in the order of section 6.5,
+/// without the distance fields (A264).
 /// Integers are little-endian at their stated width; an `Fx` is its raw
 /// `i32`; a list is a `u32` count followed by its items; a group whose size
 /// the rules fix is written with no count; nothing else is written.
@@ -37,7 +38,10 @@ pub fn write_state_bytes(state: &BattleState, out: &mut Vec<u8>) {
         projectiles,
         delayed_blasts,
         grounds,
-        fields,
+        // In no canonical bytes and no digest (A264): a field follows from
+        // the walls and from where its team's enemies stood at its last
+        // rebuild, and those positions were in the digest.
+        fields: _,
         spawns,
         // Not a field of section 6.5: it comes from the lobby settings and
         // is in no digest (A142).
@@ -67,7 +71,6 @@ pub fn write_state_bytes(state: &BattleState, out: &mut Vec<u8>) {
     put_list(out, projectiles, write_projectile_bytes);
     put_list(out, delayed_blasts, write_delayed_blast_bytes);
     put_list(out, grounds, write_ground_bytes);
-    put_list(out, fields, write_field_bytes);
 }
 
 /// Appends the canonical bytes of one unit to `out`: its fields in the order
@@ -383,19 +386,6 @@ fn write_stats_bytes(stats: &EffectiveStats, out: &mut Vec<u8>) {
     ] {
         put_fx(out, *value);
     }
-}
-
-/// A distance field: the team, then the list of its cells, each `dist` then
-/// `label`.
-fn write_field_bytes(field: &DistanceField, out: &mut Vec<u8>) {
-    let DistanceField { team, cells } = field;
-    out.push(team.0);
-    out.reserve(cells.len() * 6);
-    put_list(out, cells, |cell, out| {
-        let FieldCell { dist, label } = cell;
-        put_u16(out, *dist);
-        put_u32(out, label.0);
-    });
 }
 
 /// A list: a `u32` count followed by its items.
@@ -781,7 +771,6 @@ mod tests {
         b.extend([0, 0, 0, 0]); // projectiles: count 0
         b.extend([0, 0, 0, 0]); // delayed blasts: count 0
         b.extend([0, 0, 0, 0]); // grounds: count 0
-        b.extend([0, 0, 0, 0]); // distance fields: count 0
         b
     }
 
@@ -875,7 +864,7 @@ mod tests {
     #[test]
     fn r6_26_the_header_follows_the_text_and_empty_lists_are_a_zero_count() {
         let bytes = bytes_of(&bare_state());
-        assert_eq!(bytes.len(), 135);
+        assert_eq!(bytes.len(), 131);
         assert_eq!(bytes, bare_state_bytes());
     }
 
@@ -1005,7 +994,8 @@ mod tests {
     }
 
     #[test]
-    fn r6_26_units_projectiles_blasts_grounds_and_fields_are_counted_lists_in_that_order() {
+    fn r6_26_units_projectiles_blasts_and_grounds_are_counted_lists_in_that_order_and_no_field_is_written()
+     {
         let mut state = bare_state();
         let second = Unit {
             id: UnitId(0x0200_0008),
@@ -1062,16 +1052,11 @@ mod tests {
         let mut flying_bytes = sample_ground_bytes();
         flying_bytes[17..19].copy_from_slice(&[3, 0]);
         tail.extend(flying_bytes);
-        tail.extend([2, 0, 0, 0]); // two fields
-        tail.push(0); // team 0
-        tail.extend([2, 0, 0, 0]); // its cells are a counted list too
-        tail.extend([0x0B, 0x0A, 0x02, 0x00, 0x00, 0x01]); // dist u16, label u32
-        tail.extend([0xFF, 0xFF, 0, 0, 0, 0]);
-        tail.push(6); // team 6
-        tail.extend([0, 0, 0, 0]);
+        // The two distance fields are not written (A264): the bytes end
+        // with the grounds.
 
         let mut expected = bare_state_bytes();
-        let at = expected.len() - 20;
+        let at = expected.len() - 16;
         expected.splice(at.., tail);
         assert_eq!(bytes_of(&state), expected);
     }
@@ -1094,13 +1079,10 @@ mod tests {
             state
         };
         let bytes = bytes_of(&state);
-        // 135 for the bare state, two players, two units, one projectile, one
-        // delayed blast, one ground and two fields of 96 x 168 cells.
-        let cells = 96 * 168 * 6;
-        assert_eq!(
-            bytes.len(),
-            135 + 2 * 1_662 + 2 * 162 + 56 + 24 + 26 + 2 * (1 + 4 + cells)
-        );
+        // 131 for the bare state, two players, two units, one projectile, one
+        // delayed blast and one ground; the two fields of 96 x 168 cells
+        // add nothing (A264).
+        assert_eq!(bytes.len(), 131 + 2 * 1_662 + 2 * 162 + 56 + 24 + 26);
         // The eight `spawns` stand between the players and the units.
         let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_662 + 16 + 4;
         assert_eq!(bytes[units_at..units_at + 162], unit_bytes(&state.units[0]));
@@ -1326,7 +1308,7 @@ mod tests {
             });
             state
         };
-        let changes: [fn(&mut BattleState); 39] = [
+        let changes: [fn(&mut BattleState); 35] = [
             |s| s.tick += 1,
             |s| s.rng.s[0] += 1,
             |s| s.rng.s[3] -= 1,
@@ -1362,10 +1344,6 @@ mod tests {
             |s| s.delayed_blasts.clear(),
             |s| s.grounds[0].ticks_left -= 1,
             |s| s.grounds.clear(),
-            |s| s.fields[0].team.0 += 1,
-            |s| s.fields[0].cells[0].dist += 1,
-            |s| s.fields[0].cells[0].label.0 += 1,
-            |s| s.fields[0].cells.clear(),
         ];
         let mut seen = vec![bytes_of(&state)];
         for change in changes {
@@ -1374,6 +1352,18 @@ mod tests {
             let bytes = bytes_of(&changed);
             assert!(!seen.contains(&bytes), "two changes gave the same bytes");
             seen.push(bytes);
+        }
+        // A264: the distance fields are in no canonical bytes.
+        let field_changes: [fn(&mut BattleState); 4] = [
+            |s| s.fields[0].team.0 += 1,
+            |s| s.fields[0].cells[0].dist += 1,
+            |s| s.fields[0].cells[0].label.0 += 1,
+            |s| s.fields.clear(),
+        ];
+        for change in field_changes {
+            let mut changed = state.clone();
+            change(&mut changed);
+            assert_eq!(bytes_of(&changed), seen[0]);
         }
     }
 
