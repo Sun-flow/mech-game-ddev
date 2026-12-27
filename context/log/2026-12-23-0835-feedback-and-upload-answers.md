@@ -7,7 +7,7 @@
   - `SPECS.md` 2.2, 5.1 and 13.10 (R18.25), A244, in commits before the code; `context/open-questions/P60.md` is gone, its rows answered; `server/README.md` says what she kept.
   - `game`: `browser.rs`, which opens the issue page through `webbrowser` on a thread of its own and falls back to `xdg-open` on Linux; `launch_command` now starts the file manager only.
   - `harness`: `tests/workspace.rs` lists the crate. The lock file gained no crate.
-- Player-facing: [patch notes](../../patch-notes/2026-12-23-0835-feedback-and-upload-answers.md): more ways to open the browser on Linux.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): more ways to open the browser on Linux.
 - Compatibility: none
 - Verified:
   - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` clean; `cargo test --workspace` on Linux 4,029 passed, 0 failed, 2 ignored. After the `xdg-open` fallback was added: `cargo test -p game` 385 passed, `-p ui feedback` 40, `-p harness --test workspace` 6.

@@ -8,7 +8,7 @@
     `context/domain.md` rule 9 names the cards.
   - `sim`: `data/card_effects.rs` (what each card does to stats), `state/stats.rs` (`player_stats`, a kind's stats for a player after level, techs and cards), `state/create.rs` (the shield), `attack/` (the six rules), the golden scenario `cards-1`.
   - `session`: a test that a round robin's copy fights with the copied player's cards.
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-1800-package-67-kind-and-army-cards.md): the eight kind cards that change stats and the eleven army-wide cards that act in battle.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): the eight kind cards that change stats and the eleven army-wide cards that act in battle.
 - Compatibility: `sim`
 - Verified: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace`: 3,592 passed, 0 failed, 2 ignored.
   `python3 context/golden_digests.py`'s comparison: the digests differ, as the state gained fields, and `cards-1` is new; the 79 result lines of the scenarios that existed are the same, tick, outcome and winner.

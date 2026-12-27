@@ -11,7 +11,7 @@
   - The branches of packages 74, 67, 68 (pull requests 190, 193, 196) and 61 (184) are merged in, so that they reach `main` in that order without conflicts.
     A unit's two beacon fields are therefore 54 and 55, after package 68's, and `beacon-1` is listed after `variants-1`.
     Package 61 turns several packs as one block; packs of earlier rounds that have a move are part of the block, and one left alone is not (R8.25).
-- Player-facing: [patch notes](../../patch-notes/2026-12-22-1805-package-69-deployment-cards.md): the deployment cards, selling one pack a round, and Refund.
+- Player-facing: [patch notes](../../PATCH_NOTES.md): the deployment cards, selling one pack a round, and Refund.
 - Compatibility: `sim`: each unit and each player's header gain fields, so every golden digest moves, and `beacon-1` is new.
   Not `protocol`: package 65 had put the plan's fields on the wire.
 - Verified: `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings` clean; every test binary of the workspace: 3,600 passed, 0 failed; there are no doc tests.

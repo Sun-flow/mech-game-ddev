@@ -431,6 +431,20 @@ def check_version(version):
 # ---------------------------------------------------------------- commands
 
 
+def relink_notes(names, folder, table):
+    """Point every note of `context/` that links to a gathered file of
+    `folder` (`names`) to `table` instead, as the release removes the file."""
+    for top, _dirs, files in os.walk(path("context")):
+        for name in sorted(files):
+            if not name.endswith(".md"):
+                continue
+            rel = posixpath.join(*os.path.relpath(os.path.join(top, name), ROOT).split(os.sep))
+            text = read(rel)
+            moved = gathered_links(text, rel, names, folder, table)
+            if moved != text:
+                write(rel, moved)
+
+
 def cmd_prepare(args):
     new = args.version
     check_version(new)
@@ -483,6 +497,7 @@ def cmd_prepare(args):
         write(table_rel, text)
         for _name, rel in waiting:
             git("rm", "-q", rel)
+        relink_notes({name for name, _rel in waiting}, folder, table_rel)
         gathered.append("%d row(s) of `%s/` moved into `%s`" % (moved, folder, table_rel))
     readme = read("README.md")
     readme = replace_once(readme, "version %s." % old, "version %s." % new, "README.md")
@@ -516,7 +531,7 @@ def cmd_prepare(args):
     git("rm", "-q", work_rel)
     git("add", "-A", "Cargo.toml", "Cargo.lock", "PATCH_NOTES.md", "README.md", "release/README.txt",
         *[table_rel for table_rel, _folder in ROW_FOLDERS],
-        "context/status.md", "context/releases/%s.md" % new, "context/log")
+        "context")
     commit("Release %s: version, patch notes, status, record, log entry" % new)
     print("Made %s with the release commit of %s (%s to %s)." % (branch, new, old, new))
 
