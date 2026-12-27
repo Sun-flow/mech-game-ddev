@@ -40,10 +40,10 @@ fn with_field() -> BattleState {
                 }
             }
         })
-        .collect();
+        .collect::<Vec<_>>();
     state.fields.push(DistanceField {
         team: TeamId(0),
-        cells,
+        cells: cells.into(),
     });
     state
 }

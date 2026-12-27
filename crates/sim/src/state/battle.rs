@@ -7,6 +7,7 @@
 use crate::data::{
     Card, ProjectileKind, Tech, UnitKind, Wall, rule_constants, shot_with, unit_stats,
 };
+use crate::field::FieldCells;
 use crate::num::{Fx, PackId, ProjectileId, Ratio, Rng, Slot, TeamId, UnitId, Vec2};
 use crate::rules::PlannedBeacon;
 
@@ -625,9 +626,8 @@ impl Ground {
 pub struct DistanceField {
     /// The team whose units follow this field.
     pub team: TeamId,
-    /// The cells in row order: row 0 first, each row from column 0; rows x
-    /// columns of them ([`crate::field::field_size`]).
-    pub cells: Vec<FieldCell>,
+    /// The cells, worked out when they are first needed.
+    pub cells: FieldCells,
 }
 
 /// One cell of a distance field (R8.2).

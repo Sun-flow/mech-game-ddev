@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 
 use protocol::hash::battle_digest;
 use sim::BattleState;
-use sim::field::rebuild_field;
+use sim::field::{rebuild_field, work_out_field};
 use sim::num::TeamId;
 use sim::scenario::{self, Scenario};
 use sim::state::{BattleStatus, TickFrame, TickPart, step, step_with};
@@ -530,12 +530,14 @@ fn time_digest(state: &BattleState) -> Duration {
     })
 }
 
-/// Budget 10: the median of [`REPEATS`] rebuilds of team 0's field on the
+/// Budget 10: the median of [`REPEATS`] rebuilds of team 0's field, its
+/// cells worked out each time, on the
 /// tick-0 state of `scenario`.
 fn time_field(scenario: &Scenario) -> Duration {
     let mut state = scenario.state.clone();
     median_of_repeats(|| {
         rebuild_field(&mut state, TeamId(0));
+        work_out_field(&mut state, TeamId(0));
         black_box(&state.fields);
     })
 }

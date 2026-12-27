@@ -1,7 +1,7 @@
 //! Tick step 2: choosing targets (SPECS.md rule R8.3).
 
 use crate::data::{Tech, UnitKind, rule_constants};
-use crate::field::{field_cell, has_line_of_sight};
+use crate::field::{field_cell, has_line_of_sight, work_out_field};
 use crate::num::{Fx, TeamId, UnitId, dist_sq};
 use crate::state::{BattleState, TickFrame, UniformGrid, Unit};
 
@@ -33,7 +33,14 @@ pub(crate) fn choose_targets(state: &mut BattleState, frame: &mut TickFrame) {
         if !unit.alive {
             continue;
         }
-        let target = choose_target(state, &frame.grid, &taunting, &teams, unit);
+        let target = match choose_target(state, &frame.grid, &taunting, &teams, unit) {
+            Some(target) => target,
+            None => {
+                let team = unit.team;
+                work_out_field(state, team);
+                target_of_the_field(state, &state.units[index])
+            }
+        };
         state.units[index].target = target;
     }
 }
@@ -43,8 +50,9 @@ fn taunts(state: &BattleState, unit: &Unit) -> bool {
     unit.kind == UnitKind::Sentinel && state.unit_has_tech(unit, Tech::TauntAura)
 }
 
-/// R8.3 for the living unit `unit`: the target it has after this tick's
-/// choice. `grid` holds every living unit and `taunting` the living
+/// R8.3 steps 1 to 3 for the living unit `unit`: the target it has after
+/// this tick's choice, or `None` when step 4 chooses it
+/// ([`target_of_the_field`]). `grid` holds every living unit and `taunting` the living
 /// Sentinels whose owner has Taunt Aura, both at the positions of the start
 /// of the step.
 fn choose_target(
@@ -53,20 +61,20 @@ fn choose_target(
     taunting: &UniformGrid,
     teams: &TeamBounds,
     unit: &Unit,
-) -> UnitId {
+) -> Option<UnitId> {
     let constants = rule_constants();
 
     // 1. Taunt. Without the tech in play the grid of Sentinels is empty.
     if let Some(sentinel) = nearest_taunting_sentinel(state, taunting, unit, constants.taunt_radius)
     {
-        return sentinel;
+        return Some(sentinel);
     }
 
     // 2. Keep. The sum is taken in `u64` so that it cannot wrap.
     let old_target_alive = is_living(state, unit.target);
     let ticks_and_id = u64::from(state.tick) + u64::from(unit.id.0);
     if old_target_alive && ticks_and_id % u64::from(constants.target_research_ticks) != 0 {
-        return unit.target;
+        return Some(unit.target);
     }
 
     // 3. Search.
@@ -74,13 +82,14 @@ fn choose_target(
     if teams.an_enemy_may_be_within(unit, reach)
         && let Some(found) = nearest_candidate(state, grid, unit, reach)
     {
-        return found;
+        return Some(found);
     }
-    if old_target_alive {
-        return unit.target;
-    }
+    old_target_alive.then_some(unit.target)
+}
 
-    // 4. Fall back to the field.
+/// R8.3 step 4 for `unit`, which no earlier step gave a target: it falls
+/// back to the field of its team.
+fn target_of_the_field(state: &BattleState, unit: &Unit) -> UnitId {
     let label = field_cell(state, unit.team, unit.pos).map_or(UnitId::NONE, |cell| cell.label);
     if is_living(state, label) {
         label

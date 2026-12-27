@@ -390,8 +390,9 @@ fn write_stats_bytes(stats: &EffectiveStats, out: &mut Vec<u8>) {
 fn write_field_bytes(field: &DistanceField, out: &mut Vec<u8>) {
     let DistanceField { team, cells } = field;
     out.push(team.0);
+    let cells = cells.read();
     out.reserve(cells.len() * 6);
-    put_list(out, cells, |cell, out| {
+    put_list(out, &cells, |cell, out| {
         let FieldCell { dist, label } = cell;
         put_u16(out, *dist);
         put_u32(out, label.0);
@@ -1037,11 +1038,12 @@ mod tests {
                         dist: 65_535,
                         label: UnitId::NONE,
                     },
-                ],
+                ]
+                .into(),
             },
             DistanceField {
                 team: TeamId(6),
-                cells: Vec::new(),
+                cells: Vec::new().into(),
             },
         ];
 
@@ -1322,10 +1324,15 @@ mod tests {
                 cells: vec![FieldCell {
                     dist: 7,
                     label: UnitId(1),
-                }],
+                }]
+                .into(),
             });
             state
         };
+        fn one_cell(dist: u16, label: u32) -> crate::field::FieldCells {
+            let label = UnitId(label);
+            vec![FieldCell { dist, label }].into()
+        }
         let changes: [fn(&mut BattleState); 39] = [
             |s| s.tick += 1,
             |s| s.rng.s[0] += 1,
@@ -1363,9 +1370,9 @@ mod tests {
             |s| s.grounds[0].ticks_left -= 1,
             |s| s.grounds.clear(),
             |s| s.fields[0].team.0 += 1,
-            |s| s.fields[0].cells[0].dist += 1,
-            |s| s.fields[0].cells[0].label.0 += 1,
-            |s| s.fields[0].cells.clear(),
+            |s| s.fields[0].cells = one_cell(8, 1),
+            |s| s.fields[0].cells = one_cell(7, 2),
+            |s| s.fields[0].cells = Vec::new().into(),
         ];
         let mut seen = vec![bytes_of(&state)];
         for change in changes {
