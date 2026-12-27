@@ -115,10 +115,11 @@ pub fn shown_board(
         .or_else(|| order.first().map(|pair| pair.board))
 }
 
-/// Makes `board` the one shown in this round and attempt.
-fn choose(ctx: &egui::Context, view: &MatchView<'_>, round: u32, attempt: u8, board: u8) {
+/// Makes `board` the one shown in this round and attempt of the match
+/// `match_id`.
+fn choose(ctx: &egui::Context, match_id: MatchId, round: u32, attempt: u8, board: u8) {
     let chosen = Chosen {
-        match_id: view.match_id,
+        match_id,
         round,
         attempt,
         board,
@@ -150,7 +151,13 @@ pub fn step_boards(context: &ScreenContext<'_, '_>, view: &MatchView<'_>, round:
         } else {
             (index + count - 1) % count
         };
-        choose(context.egui, view, round, attempt, order[next].board);
+        choose(
+            context.egui,
+            view.match_id,
+            round,
+            attempt,
+            order[next].board,
+        );
     }
 }
 
@@ -261,7 +268,7 @@ pub fn board_tabs(
                 tab.show(ui, sense, view, looks, weight)
             });
         if response.clicked() {
-            choose(&ctx, view, round, attempt, pair.board);
+            choose(&ctx, view.match_id, round, attempt, pair.board);
         }
     }
 }
