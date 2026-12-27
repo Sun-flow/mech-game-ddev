@@ -4378,14 +4378,16 @@ Every worth is a whole number, a division rounded down.
 | Kind 6 | Cryo Rounds |
 | Kind 5 | Swift, Incendiary Shells |
 | Kind 4 | Shock Hammer |
+| Kind 3 | Toxic Swarm |
 | Kind 2 | Hunter's Mark, Static Barrier |
 | Kind 1 | Frost Bolts, Concussive Blows |
 | Price | Veteran |
-| Gold 0 | every other card: Mass-Produced, Interest, Forced March, Toxic Swarm, Cross-Training, and the five the AI never takes (R20.31) |
+| Gold 0 | every other card: Mass-Produced, Interest, Forced March, Cross-Training, and the five the AI never takes (R20.31) |
 
 The worth of the kind upgrades but Elite and Veteran, the army-wide cards but Drilled Crews, and the variants is what package 72 measured in battles (`context/design/balance-testing.md`, "What a card is worth in gold"); that of a drop is what its packs cost; the others are from what the AI buys and keeps in its matches.
 A change to what a card does measures it again and changes this table with it: the cards that A254 and A255 changed were measured again on 2026-12-25 with their new numbers, the three that burn with the burn of A256 (the same note, "After the balance pass"), and Investment, which now pays a round later, went from Rounds 75 to Rounds 60.
 All of them were measured again on 2026-12-27 at the pace of A253 with the Chaff of A257, and the rows Army and Kind filled from that (A259; the same note, "At the longer pace"): a card's worth in round 5 divided by 33 for Army and by 15 for Kind, to the nearest whole number and 20 at most.
+Elite was not measured and keeps Kind 20; Combined Arms, measured at 293 with armies of four or five kinds, keeps Army by kinds 2.
 
 ### 12.19 What a tech is worth to the AI
 
