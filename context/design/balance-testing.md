@@ -162,7 +162,34 @@ So an army-wide card's After is to be read against those.
 The Skirmisher's Incendiary Rounds, which shares the burn, went from 4 to 6 points in `mech-harness balance techs` (`SPECS.md` 12.19); no other tech moved.
 The three burn rows are at 30 a second (A256); at the 60 of A255 they were 92, 104 and 126 here.
 At the pace of A253, measured on the two branches together: at 60 a second Flame Lance 301, Scorch Flak 228 and Incendiary Shells 142; at 30 a second 240, 129 and 74; Frost Bolts 3 ± 43, Hunter's Mark 24 ± 17, Attrition Doctrine 27 ± 12, Field Repairs 111 ± 23 (files: `balance/cards-2026-12-25/longer-pace/`).
-Battles become about twice as long with A253, and the worths of `SPECS.md` 12.18 are filled again on that pace.
+
+**At the longer pace (A263).** On `main` of 2026-12-27, with the battles of A253, the burn of A256 and the Chaff of A257, in round 5, 100 armies for the army-wide cards and 24 for each kind; `SPECS.md` 12.18 is filled from this table.
+
+| Card | Worth | Card | Worth |
+| --- | --- | --- | --- |
+| Hardened Army | 228 ± 32 | Improved | 226 |
+| Spearhead | 227 ± 33 | Rapid | 207 |
+| Munitions | 219 ± 36 | Plated | 167 |
+| Adrenaline | 158 ± 27 | Extended | 149 |
+| Deployment Shields | 151 ± 25 | Sharpened | 145 |
+| Last Stand | 142 ± 28 | Reinforced | 107 |
+| Opening Volley | 132 ± 31 | Swift | 68 |
+| Field Repairs | 117 ± 20 | Mass-Produced | -475 |
+| Attrition Doctrine | 34 ± 15 | Toxic Canisters | 389 ± 58 |
+| Forced March | 2 ± 23 | Flame Lance | 216 ± 50 |
+| Combined Arms | 293 ± 37 | Toxic Pulse | 144 ± 47 |
+| Rending Blades | 135 ± 66 | Tracer Rounds | 127 ± 58 |
+| Corrosive Darts | 116 ± 60 | Scorch Flak | 112 ± 25 |
+| Cryo Rounds | 92 ± 35 | Incendiary Shells | 74 ± 40 |
+| Shock Hammer | 62 ± 36 | Toxic Swarm | 44 ± 62 |
+| Hunter's Mark | 33 ± 18 | Static Barrier | 30 ± 16 |
+| Concussive Blows | 22 ± 40 | Frost Bolts | 21 ± 38 |
+
+The kind upgrades are the mean over the sixteen kinds' runs.
+Worth less than their cost in round 5 at this pace: Attrition Doctrine, Field Repairs, Corrosive Darts and Toxic Pulse (200 each); Toxic Swarm and Incendiary Shells (100 each); Frost Bolts and Static Barrier (50 each); Mass-Produced, by treemom's choice. Spearhead and Combined Arms (300 each) open in round 7, where armies are larger than these.
+Free and worth less than the skip's 50: Forced March, Hunter's Mark and Concussive Blows.
+Worth more than twice their cost: Toxic Canisters, Flame Lance, Improved, Rapid, Tracer Rounds and Scorch Flak.
+Files: `balance/cards-2026-12-27/`.
 
 The AI's worth of each card (`SPECS.md` 12.18) was filled from this table, so a change to a card changes both.
 To judge a rule for the AI's choice, let Hard with the new rule play Hard with the old one from both sides on at least 60 seeds: differences under 5 points need 100 seeds or more.
