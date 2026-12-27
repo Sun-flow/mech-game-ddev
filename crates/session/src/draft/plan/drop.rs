@@ -128,24 +128,47 @@ fn nearest_free_centre(zone: &Rect, half_size: Vec2, obstacles: &[Rect]) -> Opti
             y: (raw(obstacle.min.y) - half_y, raw(obstacle.max.y) + half_y),
         })
         .collect();
+    // The raw y at which an obstacle starts or stops reaching a row, in
+    // ascending order. Two rows on the same side of every one of them are
+    // reached by the same obstacles, so they have the same free x.
+    let mut edges: Vec<i64> = grown
+        .iter()
+        .flat_map(|grown| [grown.y.0, grown.y.1])
+        .collect();
+    edges.sort_unstable();
+    edges.dedup();
     let mut best: Option<Spot> = None;
     let mut reaching = Vec::new();
     let mut blocked = Vec::new();
+    // The answer of the last row searched on each side of the centre,
+    // which the next row on that side often shares: a zone without room is
+    // searched whole, and most of its rows lie between the same edges.
+    let mut last_searched: [Option<(RowClass, Option<i64>)>; 2] = [None, None];
     for y in rows_outward(rows, centre_twice.1) {
         // A spot on this row is at least as far from the centre as the row.
         let down = i128::from(2 * y * ONE - centre_twice.1);
         if best.is_some_and(|best| down * down > best.distance) {
             break;
         }
-        reaching.clear();
-        reaching.extend(
-            grown
-                .iter()
-                .filter(|grown| grown.y.0 < y * ONE && y * ONE < grown.y.1)
-                .map(|grown| grown.x),
-        );
-        merge_spans(&mut reaching, &mut blocked);
-        let Some(x) = nearest_free_on_row(columns, centre_twice.0, &blocked) else {
+        let class = RowClass::of(&edges, y * ONE);
+        let side = usize::from(down > 0);
+        let x = match last_searched[side] {
+            Some((searched, x)) if searched == class => x,
+            _ => {
+                reaching.clear();
+                reaching.extend(
+                    grown
+                        .iter()
+                        .filter(|grown| grown.y.0 < y * ONE && y * ONE < grown.y.1)
+                        .map(|grown| grown.x),
+                );
+                merge_spans(&mut reaching, &mut blocked);
+                let x = nearest_free_on_row(columns, centre_twice.0, &blocked);
+                last_searched[side] = Some((class, x));
+                x
+            }
+        };
+        let Some(x) = x else {
             continue;
         };
         let spot = Spot::new(x, y, centre_twice);
@@ -158,6 +181,29 @@ fn nearest_free_centre(zone: &Rect, half_size: Vec2, obstacles: &[Rect]) -> Opti
         x: Fx::from_int(i32::try_from(best.x).ok()?),
         y: Fx::from_int(i32::try_from(best.y).ok()?),
     })
+}
+
+/// Where a row lies among the raw y at which the obstacles start and stop
+/// reaching rows: how many of those lie below it, and whether it lies on
+/// one. An obstacle reaches the rows strictly between its two edges, so the
+/// rows of one class are reached by the same obstacles.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct RowClass {
+    /// How many edges lie below the row.
+    below: usize,
+    /// Whether the row lies on an edge.
+    on_edge: bool,
+}
+
+impl RowClass {
+    /// The class of the row at raw `y`, for `edges` in ascending order.
+    fn of(edges: &[i64], y: i64) -> RowClass {
+        let below = edges.partition_point(|&edge| edge < y);
+        RowClass {
+            below,
+            on_edge: edges.get(below) == Some(&y),
+        }
+    }
 }
 
 /// An obstacle grown by the box's half size: the open spans of raw x and of
