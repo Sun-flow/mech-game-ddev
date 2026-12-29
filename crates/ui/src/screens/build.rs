@@ -588,7 +588,7 @@ impl<'v> Build<'v> {
             if let Some(pack) = self.pack(id)
                 && let Some(player) = self.player(pack.owner)
             {
-                let stats = player_stats(player, pack.kind, info_box::unit_level(pack.level));
+                let stats = player_stats(player, pack.kind, sim::state::unit_level(pack.level));
                 ranges.push((id, stats.range, stats.min_range));
             }
         }

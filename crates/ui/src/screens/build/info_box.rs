@@ -16,7 +16,7 @@ use session::DraftEdit;
 use session::EditRefusal;
 use sim::data::{pack, rule_constants, techs_for, unit_stats};
 use sim::rules::{level_threshold, tech_applies_for};
-use sim::state::{player_stats, stats_at_level};
+use sim::state::{player_stats, stats_at_level, unit_level};
 use sim::{
     Fx, HeldCard, PackId, PlayerState, ProjectileKind, Slot, StatTotals, Tech, TechFault, UnitKind,
     UnitStats,
@@ -327,11 +327,6 @@ fn levelled_this_phase(build: &Build<'_>, pack: PackId) -> bool {
 fn tile_gap() -> f32 {
     let inner = BOX_POINTS - 2.0 * MARGIN;
     (inner - TILE_POINTS * TILES_PER_ROW as f32) / (TILES_PER_ROW - 1) as f32
-}
-
-/// The level of `pack` as a unit's `level`.
-pub(super) fn unit_level(level: u32) -> u8 {
-    u8::try_from(level).unwrap_or(u8::MAX)
 }
 
 /// The selection, as the box shows it.
