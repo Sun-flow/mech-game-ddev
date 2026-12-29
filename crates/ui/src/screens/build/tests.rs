@@ -3837,6 +3837,7 @@ fn level_mark_of(
     };
     let build = Build::new(in_match, phase);
     let pack = build
+        .planning
         .packs
         .iter()
         .find(|pack| pack.kind == kind)

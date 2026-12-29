@@ -58,6 +58,7 @@ pub(super) fn after_field(
         }
         if coach::points_at(ctx, Target::LevelPack) {
             let pack = build
+                .planning
                 .packs
                 .iter()
                 .find(|pack| pack.owner == build.slot() && build.level_mark(pack).can_level);

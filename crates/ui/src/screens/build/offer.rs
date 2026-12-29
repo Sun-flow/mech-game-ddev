@@ -189,6 +189,7 @@ fn choices<'b>(
     if row.asks.pack {
         // R20.18: "packs placed in earlier rounds only".
         let own = build
+            .planning
             .packs
             .iter()
             .filter(|pack| pack.owner == build.slot() && !pack.this_round());
@@ -292,6 +293,7 @@ impl Panel {
             return Vec::new();
         };
         build
+            .planning
             .packs
             .iter()
             .filter(|pack| {

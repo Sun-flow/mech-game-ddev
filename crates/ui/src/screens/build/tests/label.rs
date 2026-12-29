@@ -95,6 +95,7 @@ fn marks_of(driver: &Driver, kind: UnitKind) -> Vec<TechMark> {
     };
     let build = Build::new(in_match, phase);
     let pack = build
+        .planning
         .packs
         .iter()
         .find(|pack| pack.kind == kind)

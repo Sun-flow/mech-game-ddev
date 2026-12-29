@@ -8,9 +8,10 @@ use std::cell::OnceCell;
 
 use protocol::event::PairingBoard;
 use sim::data::layout;
-use sim::rules::player_after_plan;
+use sim::rules::{PlacedPack, player_after_plan, player_for_plan};
 use sim::{
-    FirstTarget, MatchState, PlayerState, RoundPlan, Slot, first_targets, first_targets_on_board,
+    FirstTarget, MatchState, PackId, PlayerState, RoundPlan, Slot, UnitKind, Vec2, first_targets,
+    first_targets_on_board,
 };
 
 use super::{BuildView, MatchView, own_pair};
@@ -26,6 +27,50 @@ pub struct PlanningPair {
     /// Whether the local player sits in board seat 1, whose army the
     /// battle turns (R16.6).
     pub local_seat_1: bool,
+}
+
+/// Where a pack on the field comes from, which says what can be done to it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PackOrigin {
+    /// Placed in an earlier round, by any player.
+    Earlier,
+    /// Bought this round by the local player: it can be refunded.
+    Bought,
+    /// Dropped this round for the local player (R20.14): it can be sold,
+    /// not refunded.
+    Dropped,
+}
+
+/// A pack on the field: the local player's as the draft plan leaves them,
+/// the other players' as the match state has them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FieldPack {
+    /// Its ID: its first unit's ID (R6.20).
+    pub id: PackId,
+    /// Its owner.
+    pub owner: Slot,
+    /// Its kind.
+    pub kind: UnitKind,
+    /// Its centre.
+    pub centre: Vec2,
+    /// Whether it is turned a quarter.
+    pub rotated: bool,
+    /// Where it comes from.
+    pub origin: PackOrigin,
+    /// Its level (R17.6), for an own pack with what this round's plan makes
+    /// of it: the levels bought (Q139) and those the card taken gives.
+    pub level: u32,
+    /// Its experience, after the levels bought.
+    pub xp: u32,
+    /// The gold paid for it (R20.9), which selling it returns.
+    pub paid: u32,
+}
+
+impl FieldPack {
+    /// Whether it is a pack of this round.
+    pub fn this_round(&self) -> bool {
+        self.origin != PackOrigin::Earlier
+    }
 }
 
 /// The board as the local player is planning it, for one match state, one
@@ -49,6 +94,18 @@ pub struct PlanningPicture {
     /// plan that is not valid, which no edit leaves (R8.25). `None` when
     /// they have no seat.
     pub after: Option<PlayerState>,
+    /// The local player as step 0 of R8.22 leaves them for the draft: with
+    /// the card taken, and the gold and packs of its sells and moves, before
+    /// anything is bought. Prices and limits are asked of it. As the match
+    /// state has them for a plan that is not valid; `None` when they have no
+    /// seat.
+    pub buyer: Option<PlayerState>,
+    /// Every pack on the field, in the order `build.next_pack` steps
+    /// through them: the local player's in purchase order, then the other
+    /// players' by slot and purchase order (section 10.5). Another player's
+    /// packs of this round are not in the match state, so they are not
+    /// here. In a round robin the field is the player's own board.
+    pub packs: Vec<FieldPack>,
     /// [`PlanningPicture::first_targets`], once something has asked for
     /// them. They take a battle to work out, and only the drawing of the
     /// world reads them: a match nobody watches never works them out.
@@ -57,7 +114,20 @@ pub struct PlanningPicture {
 
 impl PartialEq for PlanningPicture {
     fn eq(&self, other: &PlanningPicture) -> bool {
-        (&self.board, self.pair, &self.after) == (&other.board, other.pair, &other.after)
+        /// What two pictures are compared by: everything but the first
+        /// targets, which follow from the rest.
+        fn parts(picture: &PlanningPicture) -> impl PartialEq + '_ {
+            let PlanningPicture {
+                board,
+                pair,
+                after,
+                buyer,
+                packs,
+                first_targets: _,
+            } = picture;
+            (board, pair, after, buyer, packs)
+        }
+        parts(self) == parts(other)
     }
 }
 
@@ -84,10 +154,16 @@ impl PlanningPicture {
         let after = player_after_plan(state, local, plan)
             .ok()
             .or_else(|| state.player(local).cloned());
+        let buyer = player_for_plan(state, local, plan)
+            .ok()
+            .or_else(|| state.player(local).cloned());
+        let packs = field_packs(board.as_ref().unwrap_or(state), local, after.as_ref(), plan);
         PlanningPicture {
             board,
             pair,
             after,
+            buyer,
+            packs,
             first_targets: OnceCell::new(),
         }
     }
@@ -120,6 +196,54 @@ impl<'a> MatchView<'a> {
             None => Cow::Owned(PlanningPicture::of(state, local, pairs, build.plan)),
         }
     }
+}
+
+/// [`PlanningPicture::packs`]: the packs of `after`, the local player as the
+/// draft `plan` leaves them, then those of the other players of `shown` by
+/// slot.
+fn field_packs(
+    shown: &MatchState,
+    local: Slot,
+    after: Option<&PlayerState>,
+    plan: &RoundPlan,
+) -> Vec<FieldPack> {
+    let mut others: Vec<&PlayerState> = shown
+        .players
+        .iter()
+        .filter(|player| player.slot != local)
+        .collect();
+    others.sort_by_key(|player| player.slot);
+    let own = |placed: &PlacedPack| {
+        let id = placed.first_unit_id;
+        if plan.packs.iter().any(|bought| bought.first_unit_id == id) {
+            PackOrigin::Bought
+        } else if plan.drops.iter().any(|drop| drop.pack.first_unit_id == id) {
+            PackOrigin::Dropped
+        } else {
+            PackOrigin::Earlier
+        }
+    };
+    after
+        .into_iter()
+        .chain(others)
+        .flat_map(|player| {
+            player.packs.iter().map(move |placed| FieldPack {
+                id: PackId(placed.first_unit_id.0),
+                owner: player.slot,
+                kind: placed.kind,
+                centre: placed.centre,
+                rotated: placed.rotated,
+                origin: if player.slot == local {
+                    own(placed)
+                } else {
+                    PackOrigin::Earlier
+                },
+                level: placed.level,
+                xp: placed.xp,
+                paid: placed.paid,
+            })
+        })
+        .collect()
 }
 
 /// [`PlanningPicture::board`] for `local`, who faces `facing`: the other

@@ -232,7 +232,7 @@ fn holds(pack: &FieldPack, point: WorldPoint) -> bool {
 
 /// The pack whose box holds a ground point: the first in the field's order.
 fn pack_at<'b>(build: &'b Build<'_>, point: WorldPoint) -> Option<&'b FieldPack> {
-    build.packs.iter().find(|pack| holds(pack, point))
+    build.planning.packs.iter().find(|pack| holds(pack, point))
 }
 
 /// The corners of a pack's box on the screen, moved by `delta`.
@@ -390,7 +390,7 @@ pub(super) fn show(
             keys.pack_names,
         );
         if state.selling.on {
-            let boxes: Vec<Rect> = build.packs.iter().map(area_of).collect();
+            let boxes: Vec<Rect> = build.planning.packs.iter().map(area_of).collect();
             let places: Vec<Rect> = labels.iter().map(|&(_, label)| label).collect();
             let priced: Vec<super::sell::Priced> = super::sell::own_packs(build)
                 .map(|pack| super::sell::Priced {
@@ -803,6 +803,7 @@ fn end_drag(
         }) => {
             let area = Rect::from_two_pos(origin, corner);
             let inside: Vec<PackId> = build
+                .planning
                 .packs
                 .iter()
                 .filter(|pack| pack.this_round())
@@ -1062,7 +1063,7 @@ fn paint_labels(
             3
         }
     };
-    let mut order: Vec<&FieldPack> = build.packs.iter().collect();
+    let mut order: Vec<&FieldPack> = build.planning.packs.iter().collect();
     // A stable sort keeps the order the packs were bought within a rank.
     order.sort_by_key(|pack| rank(pack));
     let mut placed: Vec<Rect> = Vec::new();

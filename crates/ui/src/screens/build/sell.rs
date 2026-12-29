@@ -52,7 +52,11 @@ pub(super) struct Selling {
 /// The player's own packs, any of which a sale can be of.
 pub(super) fn own_packs<'b>(build: &'b Build<'_>) -> impl Iterator<Item = &'b FieldPack> {
     let slot = build.slot();
-    build.packs.iter().filter(move |pack| pack.owner == slot)
+    build
+        .planning
+        .packs
+        .iter()
+        .filter(move |pack| pack.owner == slot)
 }
 
 impl State {

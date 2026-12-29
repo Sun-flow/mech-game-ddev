@@ -51,6 +51,8 @@ pub use phases::BuildStage;
 pub use phases::BuildView;
 pub use phases::RevealedBan;
 pub use phases::TickFraction;
+pub use planning::FieldPack;
+pub use planning::PackOrigin;
 pub use planning::PlanningPair;
 pub use planning::PlanningPicture;
 pub use result::Confirmation;
