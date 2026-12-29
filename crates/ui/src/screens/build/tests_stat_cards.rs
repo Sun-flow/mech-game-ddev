@@ -72,6 +72,7 @@ fn view<'a>(sample: &'a SampleMatch, plan: &'a RoundPlan, stage: BuildStage) -> 
             can_undo: false,
             sells_left: 1,
             moves_left: 0,
+            planning: None,
         }),
         OnlineView::default(),
     )

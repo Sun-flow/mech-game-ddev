@@ -1,5 +1,6 @@
 //! Ban, build and battle (SPECS.md sections 10.4 to 10.6).
 
+use super::PlanningPicture;
 use crate::draft::DraftShown;
 use protocol::message::BattleSpeed;
 use sim::{BattleState, RoundPlan, Slot, UnitId, UnitKind, Vec2};
@@ -81,6 +82,12 @@ pub struct BuildView<'a> {
     /// The packs of earlier rounds the player can still move this build
     /// phase, besides those the plan moves already (R20.23).
     pub moves_left: u32,
+    /// The board as the player is planning it, which the session works out
+    /// when the match state or the draft changes and keeps between. `None`
+    /// in a view made by hand without one: ask
+    /// [`MatchView::planning`](super::MatchView::planning), which then
+    /// works it out.
+    pub planning: Option<&'a PlanningPicture>,
 }
 
 impl<'a> BuildView<'a> {

@@ -26,7 +26,8 @@ use crate::draft::DraftPlan;
 use crate::match_flow::record::{MatchRecord, out_numbers};
 use crate::output::PresentationEvent;
 use crate::view::{
-    MatchEnd, PlayMode, RevealedBan, RoundCheck, RoundStatistics, RoundSummary, TickDigest,
+    MatchEnd, PlanningPicture, PlayMode, RevealedBan, RoundCheck, RoundStatistics, RoundSummary,
+    TickDigest,
 };
 
 /// A match on one client, from `Start` to the moment the player leaves it
@@ -159,6 +160,12 @@ pub(super) struct BuildPhase {
     pub(super) exchange: Exchange,
     /// The local player's draft plan (R8.25).
     pub(super) draft: DraftPlan,
+    /// The board as the local player is planning it, for the match state,
+    /// the round's pairs and the draft as they stand: worked out again by
+    /// [`Match::picture_planning`] after each change of one of them, and
+    /// never between.
+    /// Boxed, so that the phases stay close in size.
+    pub(super) planning: Box<PlanningPicture>,
 }
 
 /// What a command of a match leaves the session in.
@@ -613,6 +620,7 @@ impl Match {
                 self.lobby.settings.build_timer_ms(),
             ),
             draft: DraftPlan::new(self.local_slot),
+            planning: Box::default(),
         });
         // The digest shown is of "the current battle": there is none now.
         self.last_digest = None;
@@ -625,6 +633,26 @@ impl Match {
         // R16.4: "at the start of each build phase n, every client works
         // out the round's pairs".
         self.pair_round(ctx);
+        self.picture_planning();
+    }
+
+    /// Works out the planning picture of the build phase the match is in,
+    /// if it is in one. Whatever changes the match state, the round's pairs
+    /// or the draft during a build phase calls it; the view checks in a
+    /// debug build that none forgot.
+    pub(in crate::match_flow) fn picture_planning(&mut self) {
+        let MatchPhase::Build(build) = &self.phase else {
+            return;
+        };
+        let planning = self.planning_of(build.draft.plan());
+        if let MatchPhase::Build(build) = &mut self.phase {
+            *build.planning = planning;
+        }
+    }
+
+    /// The planning picture for `plan` as the match stands.
+    pub(super) fn planning_of(&self, plan: &sim::RoundPlan) -> PlanningPicture {
+        PlanningPicture::of(&self.state, self.local_slot, &self.robin.pairs, plan)
     }
 
     /// Section 5.4, step 2: lets `elapsed_ms` of real time pass for the

@@ -30,8 +30,72 @@ use super::canvas::{DrawList, Rgba};
 use super::memory::Memory;
 use super::paint::paint;
 use super::unit_look::UnitLooks;
-use crate::frame::{BattleScene, DebugViews, FrameInput, Scene, World};
+use crate::frame::{BattleScene, DebugViews, FrameInput, PlanningScene, Scene, World};
 use crate::look::Rgb;
+use sim::data::layout;
+use sim::rules::player_after_plan;
+use sim::{MatchState, PlayerState, first_targets, first_targets_on_board};
+
+/// The scene's owner as their draft leaves them (section 20.10, "The board
+/// as the draft leaves it"), as whoever makes a scene works it out for
+/// [`PlanningScene::owner_after`].
+pub(super) fn owner_after(scene: &PlanningScene<'_>) -> Option<PlayerState> {
+    player_after_plan(scene.match_state, scene.owner, scene.draft)
+        .ok()
+        .or_else(|| scene.match_state.player(scene.owner).cloned())
+}
+
+/// R17.16: the match state the Build screen's packs give a battle: the
+/// scene's match state with `owner`, the scene's owner as the draft leaves
+/// them, in place of the player it holds.
+///
+/// On a round robin's board (R16.6) the opponent's packs go back to where
+/// their plans put them, since the battle turns units, not packs, and the
+/// opponent is in the battle: a copy of a player who is out still fights,
+/// and one who is out and no copy has no pack in the scene.
+#[cfg(test)]
+pub(super) fn with_draft(scene: &PlanningScene<'_>, owner: Option<&PlayerState>) -> MatchState {
+    let mut state = scene.match_state.clone();
+    if let Some(board) = scene.board {
+        let row = layout(state.layout);
+        for player in &mut state.players {
+            if player.slot == board.opponent {
+                player.out = false;
+                for pack in &mut player.packs {
+                    pack.centre = Vec2 {
+                        x: row.arena_width - pack.centre.x,
+                        y: row.arena_height - pack.centre.y,
+                    };
+                }
+            }
+        }
+    }
+    for player in &mut state.players {
+        if let Some(owner) = owner.filter(|owner| owner.slot == player.slot) {
+            player.clone_from(owner);
+        }
+    }
+    state
+}
+
+/// `scene` with what its maker works out for it: its owner as the draft
+/// leaves them and the first targets of its field (R17.16), on a round
+/// robin's board those of the board's battle (R16.6). They live as long as
+/// the test's process.
+pub(super) fn planned<'a>(scene: PlanningScene<'a>) -> PlanningScene<'a> {
+    let after = owner_after(&scene);
+    let state = with_draft(&scene, after.as_ref());
+    let targets = match scene.board {
+        Some(board) if board.local_seat_1 => first_targets_on_board(&state, scene.owner),
+        Some(board) => first_targets_on_board(&state, board.opponent),
+        None => first_targets(&state),
+    };
+    PlanningScene {
+        owner_after: after.map(|player| &*Box::leak(Box::new(player))),
+        first_targets: Box::leak(targets.into_boxed_slice()),
+        ..scene
+    }
+}
 
 /// A surface larger than every view of the tests.
 pub(super) const SURFACE: [u32; 2] = [2_000, 1_200];

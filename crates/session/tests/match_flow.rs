@@ -600,6 +600,51 @@ fn the_main_menu_refuses_every_command_of_a_lobby_or_a_match() {
 // Section 7.3: Start.
 // ---------------------------------------------------------------------------
 
+/// Section 20.10 and R17.16: the view's planning picture is the board as the
+/// draft leaves it, worked out again by the session after each edit and kept
+/// between: the player with the packs of the draft, and their units' first
+/// targets.
+#[test]
+fn the_planning_picture_follows_each_edit_of_the_draft() {
+    let mut run = Run::in_lobby(PLAIN, None);
+    run.ok(Command::StartMatch);
+    run.step(0);
+    let picture = |run: &Run| {
+        let view = run.session.view();
+        let Place::Match(in_match) = &view.place else {
+            panic!("a match");
+        };
+        let PhaseView::Build(build) = &in_match.phase else {
+            panic!("a build phase");
+        };
+        let kept = build.planning.expect("the session keeps the picture");
+        // It is the one any reader works out for the same state and plan.
+        let again = session::view::PlanningPicture::of(in_match.state, Slot(0), &[], build.plan);
+        assert_eq!(*kept, again);
+        kept.clone()
+    };
+    let state = build_one_state(WallLayoutId::NONE);
+    let before = picture(&run);
+    assert!(before.board.is_none() && before.pair.is_none(), "a duel");
+    assert!(before.after.as_ref().is_some_and(|me| me.packs.is_empty()));
+    assert!(before.first_targets(&state).is_empty());
+
+    run.ok(buy(UnitKind::Sniper));
+    let bought = picture(&run);
+    let me = bought.after.as_ref().expect("the local player");
+    assert_eq!(me.packs.len(), 1);
+    assert_eq!(
+        bought.first_targets(&state).len(),
+        1,
+        "one Sniper, with no target"
+    );
+    // No time has to pass for it: the same picture stays for the next frame.
+    assert_eq!(picture(&run), bought);
+
+    run.ok(Command::Draft(DraftEdit::Undo));
+    assert_eq!(picture(&run), before);
+}
+
 /// Section 7.3: "`Start` carries a fresh `match_id` of 16 random bytes and is
 /// followed at once by the first `Phase`: ... otherwise (1, 0, build). Every
 /// player's battle speed is 1 at `Start`." R8.20: 3,000 LP, and 200 gold at
@@ -661,6 +706,9 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
     assert_eq!(state.players[0].gold, 300, "R8.20, R17.13: 100 + 200 x 1");
     assert_eq!(state.players[1].lp, 3_000, "R8.20");
     let no_plan = RoundPlan::default();
+    // The board as the draft leaves it: the player as the state has them.
+    let planning = session::view::PlanningPicture::of(&state, Slot(0), &[], &no_plan);
+    assert_eq!(planning.after.as_ref(), state.player(Slot(0)));
     let view = run.session.view();
     assert_eq!(view.online, OnlineView::default());
     assert_eq!(
@@ -707,6 +755,7 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
                 can_undo: false,
                 sells_left: 1,
                 moves_left: 0,
+                planning: Some(&planning),
             }),
             escape: EscapeOptions {
                 surrender: Ok(()),

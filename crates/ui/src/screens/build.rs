@@ -37,17 +37,18 @@ mod tests;
 #[cfg(test)]
 mod tests_stat_cards;
 
+use std::borrow::Cow;
+
 use egui::{Rect, UiBuilder};
 use protocol::MatchId;
 use session::draft::{DraftShown, can_buy, check_edit, gold_back, gold_left};
-use session::match_flow::half_turned;
-use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, own_pair};
+use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, PlanningPicture};
 use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack};
 use sim::rules::{
     army_value, level_price, level_threshold, moves_per_round, next_tech_price, pack_price,
-    packs_per_round, player_after_plan, player_for_plan, sells_per_round,
+    packs_per_round, player_for_plan, sells_per_round,
 };
 use sim::state::player_stats;
 use sim::{
@@ -200,7 +201,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let list = if state.offer_open(&build) {
         None
     } else {
-        let own_cards = build.after.as_ref().map(|player| player.cards.as_slice());
+        let own_cards = build.after().map(|player| player.cards.as_slice());
         standings(context, regions.field, true, own_cards)
     };
     let zoom = scale::zoom(context.input.settings.display.interface_scale);
@@ -501,9 +502,10 @@ struct Build<'v> {
     /// the card taken, and the gold and packs of its sells and moves. Prices
     /// and limits are asked of it. `None` when they have no seat.
     buyer: Option<PlayerState>,
-    /// The local player as the whole draft leaves them (section 20.10, "The
-    /// board as the draft leaves it"): what the screen shows and counts.
-    after: Option<PlayerState>,
+    /// The board as the player is planning it; with the local player as
+    /// the whole draft leaves them (section 20.10, "The board as the draft
+    /// leaves it"): what the screen shows and counts.
+    planning: Cow<'v, PlanningPicture>,
     /// Every pack on the field, in the order `build.next_pack` steps
     /// through them: the local player's in purchase order, then the other
     /// players' by slot and purchase order (section 10.5).
@@ -519,25 +521,30 @@ impl<'v> Build<'v> {
         let buyer = player_for_plan(view.state, view.local_slot, phase.plan)
             .ok()
             .or_else(as_it_was);
-        let after = player_after_plan(view.state, view.local_slot, phase.plan)
-            .ok()
-            .or_else(as_it_was);
-        let packs = field_packs(view, phase, after.as_ref());
+        // The board as the draft leaves it: the session's, kept between
+        // changes.
+        let planning = view.planning(phase);
+        let packs = field_packs(view, phase, &planning);
         Build {
             view,
             phase,
             seat,
             buyer,
-            after,
+            planning,
             packs,
         }
+    }
+
+    /// The local player as the whole draft leaves them.
+    fn after(&self) -> Option<&PlayerState> {
+        self.planning.after.as_ref()
     }
 
     /// The player in `slot` as the screen shows them: the local player as
     /// the draft leaves them, another as the match state has them.
     fn player(&self, slot: Slot) -> Option<&PlayerState> {
         if slot == self.slot() {
-            self.after.as_ref()
+            self.after()
         } else {
             self.view.state.player(slot)
         }
@@ -739,7 +746,7 @@ impl<'v> Build<'v> {
 
     /// The army value (R8.26) of the packs as the draft leaves them.
     fn army_value(&self) -> u32 {
-        self.after.as_ref().map_or(0, army_value)
+        self.after().map_or(0, army_value)
     }
 
     /// The world direction that points up the local player's screen at the
@@ -757,60 +764,18 @@ pub(crate) fn focus_field(ctx: &egui::Context) {
     ctx.memory_mut(|memory| memory.request_focus(field::field_id()));
 }
 
-/// Section 16.8, the Build screen of a round robin: the field is "the
-/// player's own board in their planning frame: their half at the bottom,
-/// and the opponent's packs from earlier rounds on the other half, turned
-/// as they will stand in the battle (R16.6)". The match state as that field
-/// shows it: the local player as they are, the opponent of this round's
-/// pair (for a copy, the copied player) with every pack turned a half turn
-/// about the arena's centre, and no other player. An opponent who has gone
-/// out since the pairing has no units on the board (R16.6), and shows
-/// none; a copy of such a player is still their army. `None` in every other
-/// mode, whose field shows the match state itself.
-///
-/// `game` hands the renderer the same state, so the world and the labels
-/// agree.
-pub fn planning_state(view: &MatchView<'_>) -> Option<MatchState> {
-    if !view.is_round_robin() {
-        return None;
-    }
-    let local = view.local_slot;
-    let facing = own_pair(view.pairs(), local).map(|pair| pair.opponent_of(local));
-    let row = layout(view.state.layout);
-    let mut state = view.state.clone();
-    state.players.retain_mut(|player| {
-        if player.slot == local {
-            return true;
-        }
-        let Some((other, copy)) = facing else {
-            return false;
-        };
-        if player.slot != other {
-            return false;
-        }
-        if player.out && !copy {
-            player.packs.clear();
-        }
-        for pack in &mut player.packs {
-            pack.centre = half_turned(row.arena_width, row.arena_height, pack.centre);
-        }
-        true
-    });
-    Some(state)
-}
-
 /// Every pack on the field in the order of [`Build::packs`]: the local
 /// player's as `after`, the player the draft leaves, has them. Another
 /// player's packs of this round are not in the match state, so they are not
 /// shown. In a round robin the field is the player's own board
-/// ([`planning_state`]).
+/// ([`PlanningPicture::board`]).
 fn field_packs(
     view: &MatchView<'_>,
     phase: &BuildView<'_>,
-    after: Option<&PlayerState>,
+    planning: &PlanningPicture,
 ) -> Vec<FieldPack> {
-    let planning = planning_state(view);
-    let state = planning.as_ref().unwrap_or(view.state);
+    let after = planning.after.as_ref();
+    let state = planning.shown(view.state);
     let mut players: Vec<&PlayerState> = state
         .players
         .iter()

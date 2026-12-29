@@ -29,6 +29,7 @@ fn build_phase(round: u32, stage: BuildStage) -> PhaseView<'static> {
         own_sold: 0,
         sells_left: 1,
         moves_left: 0,
+        planning: None,
     })
 }
 
@@ -877,6 +878,7 @@ fn section_10_17_the_fourteen_steps_in_order() {
             own_sold: 0,
             sells_left: 1,
             moves_left: 0,
+            planning: None,
         })
     };
     let mut harness = tutored(&sample, build_phase(1, BuildStage::Planning), 1);

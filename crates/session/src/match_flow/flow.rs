@@ -584,6 +584,13 @@ pub(crate) fn planning(session: &mut Session) -> Option<Planning<'_>> {
     })
 }
 
+/// Works out the planning picture again after an edit of the draft.
+pub(crate) fn picture_planning(session: &mut Session) {
+    if let Stage::Match(game) = &mut session.flow.stage {
+        game.picture_planning();
+    }
+}
+
 /// Whether the match the session is in is decided (R8.30, R16.3): from the
 /// first match-ending event on, a round that decides it on life points or
 /// on points included, while its Result screen is still up. Only the tests

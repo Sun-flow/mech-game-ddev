@@ -1172,6 +1172,7 @@ fn section_12_10_wasd_pan_on_build_but_move_in_its_menus() {
         can_undo: false,
         sells_left: 1,
         moves_left: 0,
+        planning: None,
     });
     let mut harness = wasd_harness(sample.view(build, OnlineView::default()));
     harness.run_ok();
@@ -1205,6 +1206,7 @@ fn build_harness(sample: &SampleMatch) -> Harness<'_, Driver<'_>> {
         can_undo: false,
         sells_left: 1,
         moves_left: 0,
+        planning: None,
     });
     let mut harness = wasd_harness(sample.view(build, OnlineView::default()));
     harness.run_ok();

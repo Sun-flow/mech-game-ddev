@@ -57,6 +57,7 @@ pub(crate) use flow::give_gold_of_cards;
 pub use flow::half_turned;
 pub use flow::is_round_robin;
 pub use flow::match_bans;
+pub(crate) use flow::picture_planning;
 pub(crate) use flow::planning;
 pub use flow::points_decision;
 pub use flow::points_gained;

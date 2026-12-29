@@ -91,7 +91,7 @@ pub(super) fn top_bar(
     };
     let extras = TopBar {
         units_icon: true,
-        own_cards: build.after.as_ref().map(|player| player.cards.as_slice()),
+        own_cards: build.after().map(|player| player.cards.as_slice()),
         left_width,
     };
     let view = build.view;

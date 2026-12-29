@@ -764,6 +764,7 @@ fn section_4_1_every_state_of_the_state_machine_has_a_view() {
             can_undo: false,
             sells_left: 1,
             moves_left: 0,
+            planning: None,
         })
     };
     let fight = PhaseView::Battle(BattleView {
@@ -1166,6 +1167,7 @@ fn section_10_5_the_view_has_each_packs_kind_and_round() {
         can_undo: true,
         sells_left: 1,
         moves_left: 0,
+        planning: None,
     };
     let labels: Vec<(Option<UnitKind>, u32)> = build
         .plan

@@ -12,8 +12,8 @@ use settings::InterfaceSettings;
 
 use crate::look::Rgb;
 use sim::{
-    BattleEvent, BattleState, Fx, LayoutId, MatchState, PackId, RoundPlan, Slot, TeamId, UnitId,
-    Vec2, WallLayoutId,
+    BattleEvent, BattleState, FirstTarget, Fx, LayoutId, MatchState, PackId, PlayerState,
+    RoundPlan, Slot, TeamId, UnitId, Vec2, WallLayoutId,
 };
 
 /// Everything one frame of the world is drawn from.
@@ -84,6 +84,16 @@ pub struct PlanningScene<'a> {
     /// That player's draft plan: this round's own packs. A pack's ID is its
     /// `first_unit_id` (R6.20).
     pub draft: &'a RoundPlan,
+    /// That player as the whole draft leaves them (section 20.10, "The
+    /// board as the draft leaves it"): whoever makes the scene works it out
+    /// when the match state or the draft changes, not the renderer on each
+    /// frame. `None` for an owner with no seat.
+    pub owner_after: Option<&'a PlayerState>,
+    /// R17.16: the first targets of the units of the field with the draft
+    /// in it, in ascending unit ID, worked out by whoever makes the scene,
+    /// as `owner_after` is. On a round robin's board they are those of the
+    /// board's battle (R16.6).
+    pub first_targets: &'a [FirstTarget],
     /// Whether the packs of the draft can still be moved: while the player
     /// plans, and no longer once the plan is locked in. While they can, each
     /// is marked by an outline around its box and a tint on the ground

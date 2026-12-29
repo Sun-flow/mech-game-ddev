@@ -56,6 +56,7 @@ impl Match {
         }
         self.log_in_battle(ctx, EventKind::Surrender { player: slot });
         put_out(&mut self.state, slot);
+        self.picture_planning();
         self.note_who_went_out(OutHow::Surrender);
         self.decide_after_out(
             ctx,
@@ -88,6 +89,7 @@ impl Match {
             put_out(&mut self.state, *slot);
             first = first.or(Some(*slot));
         }
+        self.picture_planning();
         self.note_who_went_out(OutHow::Forfeit(reason));
         let Some(first) = first else {
             return;

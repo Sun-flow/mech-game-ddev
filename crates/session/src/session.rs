@@ -157,7 +157,9 @@ impl Session {
         planning
             .draft
             .apply(planning.match_state, &edit)
-            .map_err(Refusal::Draft)
+            .map_err(Refusal::Draft)?;
+        match_flow::picture_planning(self);
+        Ok(())
     }
 
     /// Section 5.4, step 2: takes what arrived from the transport, advances
