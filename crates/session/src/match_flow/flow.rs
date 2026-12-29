@@ -67,6 +67,7 @@ pub(crate) use self::snap::Step;
 pub(crate) use self::snap::snapshot;
 pub use self::statistics::at_battle_start;
 pub use self::statistics::damage_rows;
+pub use self::statistics::pack_damage;
 pub use self::statistics::round_spending;
 pub(crate) use self::views::confirmation_of;
 pub(crate) use self::views::match_status;

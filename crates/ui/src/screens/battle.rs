@@ -20,6 +20,7 @@ use egui::{
 };
 use protocol::event::PairingBoard;
 use protocol::message::{BattleSpeed, SeatKind};
+use session::match_flow::pack_damage;
 use session::view::{BattleView, MatchView, PhaseView, Place, PlayMode, RoundBoard, SyncLine};
 use session::{Command, PresentationEvent};
 use settings::{Action, Bindings};
@@ -1200,22 +1201,6 @@ pub(crate) fn number_motion(age_ms: u64, reduced_motion: bool) -> (f32, f32) {
     (DAMAGE_NUMBER_RISE_POINTS * age, 1.0 - age)
 }
 
-/// Section 10.6 (UI16): the damage dealt (a raw `Fx` sum) and the kills of
-/// the pack `pack` in `battle` so far, summed over its units, dead or
-/// alive, and those a Scavenge or a Chaff Bay spawned for it.
-pub(crate) fn pack_this_round(battle: &sim::BattleState, pack: sim::PackId) -> (i64, u32) {
-    battle
-        .units
-        .iter()
-        .filter(|unit| unit.pack_id == pack)
-        .fold((0_i64, 0_u32), |(dealt, kills), unit| {
-            (
-                dealt.saturating_add(unit.damage_dealt),
-                kills.saturating_add(unit.kills),
-            )
-        })
-}
-
 /// Section 10.6: the card of a unit: its kind, its pack's level, HP of
 /// maximum, barrier HP if it has a barrier, the owner's swatch and name,
 /// its damage dealt, soaked and kills this round, and a line with its
@@ -1247,7 +1232,8 @@ fn unit_card(
     };
     // The pack's damage and kills: this round's battle so far, and the
     // match's, which the match state holds up to the round before.
-    let (round_dealt, round_kills) = pack_this_round(world.battle.battle, unit.pack_id);
+    let (round_dealt, round_kills) = pack_damage(world.battle.battle, unit.pack_id)
+        .map_or((0, 0), |pack| (pack.damage_dealt, pack.kills));
     let before = in_match
         .state
         .pack_totals

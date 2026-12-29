@@ -34,19 +34,7 @@ pub fn damage_rows(state: &MatchState, battle: &BattleState) -> Vec<DamageRow> {
         // are too.
         for placed in &player.packs {
             let pack = PackId(placed.first_unit_id.0);
-            let mut part: Option<PackDamage> = None;
-            for unit in battle.units.iter().filter(|unit| unit.pack_id == pack) {
-                let part = part.get_or_insert(PackDamage {
-                    pack,
-                    damage_dealt: 0,
-                    damage_soaked: 0,
-                    kills: 0,
-                });
-                part.damage_dealt = part.damage_dealt.saturating_add(unit.damage_dealt);
-                part.damage_soaked = part.damage_soaked.saturating_add(unit.damage_soaked);
-                part.kills = part.kills.saturating_add(unit.kills);
-            }
-            let Some(part) = part else {
+            let Some(part) = pack_damage(battle, pack) else {
                 continue;
             };
             let row = rows
@@ -64,6 +52,27 @@ pub fn damage_rows(state: &MatchState, battle: &BattleState) -> Vec<DamageRow> {
     }
     rank(&mut rows);
     rows
+}
+
+/// Section 10.6 (UI16) and 10.7: the damage dealt and soaked and the kills
+/// of the pack `pack` in `battle` so far, summed over its units, dead or
+/// alive, and those a Scavenge or a Chaff Bay spawned for it. `None` for a
+/// pack the battle holds no unit of. The one sum of them: the Battle
+/// screen's unit card and the damage chart both read it.
+pub fn pack_damage(battle: &BattleState, pack: PackId) -> Option<PackDamage> {
+    let mut part: Option<PackDamage> = None;
+    for unit in battle.units.iter().filter(|unit| unit.pack_id == pack) {
+        let part = part.get_or_insert(PackDamage {
+            pack,
+            damage_dealt: 0,
+            damage_soaked: 0,
+            kills: 0,
+        });
+        part.damage_dealt = part.damage_dealt.saturating_add(unit.damage_dealt);
+        part.damage_soaked = part.damage_soaked.saturating_add(unit.damage_soaked);
+        part.kills = part.kills.saturating_add(unit.kills);
+    }
+    part
 }
 
 /// Section 10.7: the order of the rows: the highest damage first; "on a tie
