@@ -4,10 +4,7 @@
 
 use protocol::message::AiLevel;
 use sim::data::{category, pack};
-use sim::rules::{
-    GivenDrop, MatchState, PlannedDrop, PlannedPack, PlayerState, drops_given, is_banned,
-    pack_price, packs_per_round,
-};
+use sim::rules::{GivenDrop, PlannedDrop, PlannedPack, PlayerState, pack_price};
 use sim::{UnitId, UnitKind};
 
 use crate::category::{PerCategory, category_index, chosen_category, pick_in_category};
@@ -15,6 +12,7 @@ use crate::draws::Draws;
 use crate::opponent::Opponent;
 use crate::placer::Placer;
 use crate::score::Scoring;
+use crate::seat::SeatView;
 
 /// R19.19: Hard saves when the best kind it could buy next round scores at
 /// least this much above the best it can afford.
@@ -23,7 +21,7 @@ const SAVING_MARGIN: i64 = 8;
 /// What the AI has bought and been dropped so far this round, with the next
 /// free unit counter (R8.22 step 2, R8.25).
 pub(crate) struct Purchases<'a> {
-    state: &'a MatchState,
+    seat: SeatView<'a>,
     /// The player as the round's card leaves them (R20.34).
     player: &'a PlayerState,
     placer: Placer<'a>,
@@ -49,13 +47,13 @@ impl<'a> Purchases<'a> {
     /// `player` has just taken are placed; `None` when one of them has no
     /// place (R20.33).
     pub(crate) fn start(
-        state: &'a MatchState,
+        seat: SeatView<'a>,
         player: &'a PlayerState,
         placer: Placer<'a>,
         draws: &mut Draws,
     ) -> Option<Purchases<'a>> {
         let mut purchases = Purchases {
-            state,
+            seat,
             player,
             placer,
             placed: Vec::new(),
@@ -63,7 +61,7 @@ impl<'a> Purchases<'a> {
             drops: Vec::new(),
             next_counter: player.next_unit_counter,
         };
-        let given = drops_given(state, player, &[]);
+        let given = seat.drops_given(player, &[]);
         purchases.place_drops(&given, draws).then_some(purchases)
     }
 
@@ -82,7 +80,7 @@ impl<'a> Purchases<'a> {
 
     /// Whether the AI has bought fewer than its packs per round (R20.20).
     fn may_buy_more(&self) -> bool {
-        let most = packs_per_round(self.state, self.player);
+        let most = self.seat.packs_per_round(self.player);
         self.packs.len() < usize::try_from(most).unwrap_or(usize::MAX)
     }
 
@@ -122,7 +120,9 @@ impl<'a> Purchases<'a> {
             return false;
         };
         self.packs.push(bought);
-        let copies: Vec<GivenDrop> = drops_given(self.state, self.player, &self.packs)
+        let copies: Vec<GivenDrop> = self
+            .seat
+            .drops_given(self.player, &self.packs)
             .into_iter()
             .filter(|drop| drop.copy_of == Some(bought.first_unit_id))
             .collect();
@@ -138,10 +138,10 @@ impl<'a> Purchases<'a> {
 /// R8.33, R19.18: the kinds that are not banned and whose price (R20.16) for
 /// `player` is no more than `gold`, in the order of section 12.1: the
 /// sixteen kinds that can be bought, the Summoner among them.
-fn affordable(state: &MatchState, player: &PlayerState, gold: u32) -> Vec<UnitKind> {
+fn affordable(seat: SeatView<'_>, player: &PlayerState, gold: u32) -> Vec<UnitKind> {
     UnitKind::ALL
         .into_iter()
-        .filter(|&kind| !is_banned(state, kind) && pack_price(player, kind) <= gold)
+        .filter(|&kind| !seat.is_banned(kind) && pack_price(player, kind) <= gold)
         .collect()
 }
 
@@ -162,7 +162,7 @@ pub(crate) fn price_of(player: &PlayerState, bought: &[PlannedPack]) -> u32 {
 pub(crate) fn buy_packs_at_random(buying: &mut Purchases<'_>, gold: u32, draws: &mut Draws) {
     let mut gold_left = gold;
     while buying.may_buy_more() {
-        let affordable = affordable(buying.state, buying.player, gold_left);
+        let affordable = affordable(buying.seat, buying.player, gold_left);
         let Some(kind) = draws.pick(&affordable) else {
             break;
         };
@@ -180,7 +180,7 @@ pub(crate) fn buy_packs_easy(buying: &mut Purchases<'_>, gold: u32, draws: &mut 
     let mut gold_left = gold;
     let mut spent_by_category: PerCategory = [0; 4];
     while buying.may_buy_more() {
-        let affordable = affordable(buying.state, buying.player, gold_left);
+        let affordable = affordable(buying.seat, buying.player, gold_left);
         if affordable.is_empty() {
             break;
         }
@@ -204,7 +204,7 @@ pub(crate) fn buy_packs_easy(buying: &mut Purchases<'_>, gold: u32, draws: &mut 
 /// round before. With no kind it can afford it does not save. The drops of
 /// this round, in `drops`, count for its need (R20.34).
 pub(crate) fn hard_saves(
-    state: &MatchState,
+    seat: SeatView<'_>,
     player: &PlayerState,
     drops: &[PlannedDrop],
     opponent: &Opponent,
@@ -212,7 +212,7 @@ pub(crate) fn hard_saves(
     let bought_last_round = player
         .packs
         .iter()
-        .any(|placed| placed.round.checked_add(1) == Some(state.round));
+        .any(|placed| placed.round.checked_add(1) == Some(seat.round()));
     if !bought_last_round {
         return false;
     }
@@ -223,12 +223,12 @@ pub(crate) fn hard_saves(
         bought: &[],
         drops,
     };
-    let next_grant = state
-        .rules
+    let next_grant = seat
+        .rules()
         .gold_per_round
-        .saturating_mul(state.round.saturating_add(1));
-    let within_reach = affordable(state, player, player.gold.saturating_add(next_grant));
-    let affordable = affordable(state, player, player.gold);
+        .saturating_mul(seat.round().saturating_add(1));
+    let within_reach = affordable(seat, player, player.gold.saturating_add(next_grant));
+    let affordable = affordable(seat, player, player.gold);
     let best = scoring.ordered(&within_reach).first().copied();
     let best_affordable = scoring.ordered(&affordable).first().copied();
     match (best, best_affordable) {
@@ -250,7 +250,7 @@ pub(crate) fn buy_packs_by_score(
 ) {
     let mut gold_left = buying.player.gold;
     while buying.may_buy_more() {
-        let affordable = affordable(buying.state, buying.player, gold_left);
+        let affordable = affordable(buying.seat, buying.player, gold_left);
         if affordable.is_empty() {
             break;
         }

@@ -5,7 +5,7 @@
 use protocol::message::AiLevel;
 use sim::UnitKind;
 use sim::data::is_fast;
-use sim::rules::{MatchState, PlannedPack, PlayerState};
+use sim::rules::{PlannedPack, PlayerState};
 
 use crate::draws::Draws;
 use crate::field::{
@@ -13,10 +13,11 @@ use crate::field::{
 };
 use crate::opponent::Opponent;
 use crate::placement::find_position_turned;
+use crate::seat::SeatView;
 
 /// The placing of one round's packs by the AI `player` at `level`.
 pub(crate) struct Placer<'a> {
-    state: &'a MatchState,
+    seat: SeatView<'a>,
     /// The player as the round's card leaves them (R20.34).
     player: &'a PlayerState,
     level: AiLevel,
@@ -34,19 +35,19 @@ impl<'a> Placer<'a> {
     /// The placer of a round in which nothing is placed yet; `None` for a
     /// player whose slot has no seat.
     pub(crate) fn new(
-        state: &'a MatchState,
+        seat: SeatView<'a>,
         player: &'a PlayerState,
         level: AiLevel,
         opponent: &'a Opponent,
     ) -> Option<Placer<'a>> {
-        let field = Field::of(state, player.slot)?;
+        let field = Field::of(seat)?;
         Some(Placer {
-            state,
+            seat,
             player,
             level,
             opponent,
             field,
-            anchor: anchor(&field, state, player.slot, opponent.mass()),
+            anchor: anchor(&field, seat, opponent.mass()),
             flanked: false,
         })
     }
@@ -77,7 +78,7 @@ impl<'a> Placer<'a> {
         rotated: bool,
         draws: &mut Draws,
     ) -> Option<Place> {
-        find_position_turned(self.state, self.player.slot, earlier, kind, rotated, draws)
+        find_position_turned(self.seat, earlier, kind, rotated, draws)
             .map(|centre| (centre, rotated))
     }
 
@@ -132,8 +133,7 @@ impl<'a> Placer<'a> {
         'a: 'b,
     {
         Board {
-            state: self.state,
-            slot: self.player.slot,
+            seat: self.seat,
             earlier,
         }
     }

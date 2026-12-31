@@ -1,11 +1,12 @@
 //! Where the random builder and Easy place a pack (SPECS.md rules R8.34 and
 //! R19.12, as section 16.2 reads R8.34 for a zone of any shape).
 
-use sim::data::{layout, pack};
-use sim::rules::{MatchState, PlannedPack, check_placement};
+use sim::data::pack;
+use sim::rules::{MatchState, PlannedPack};
 use sim::{Fx, Rect, Slot, UnitKind, Vec2};
 
 use crate::draws::Draws;
+use crate::seat::SeatView;
 
 /// R8.34: the random positions tried before the scan.
 const RANDOM_TRIES: usize = 20;
@@ -84,7 +85,7 @@ pub fn find_position(
     kind: UnitKind,
     draws: &mut Draws,
 ) -> Option<Vec2> {
-    find_position_turned(state, slot, earlier, kind, false, draws)
+    find_position_turned(SeatView::of(state, slot), earlier, kind, false, draws)
 }
 
 /// R8.34 for a pack that is `rotated` or not: [`find_position`] as the
@@ -92,14 +93,13 @@ pub fn find_position(
 /// as Medium and Hard do when a row has no place (R19.14). "hw and hh [are]
 /// half the pack's width and half its height as it is turned".
 pub(crate) fn find_position_turned(
-    state: &MatchState,
-    slot: Slot,
+    seat: SeatView<'_>,
     earlier: &[PlannedPack],
     kind: UnitKind,
     rotated: bool,
     draws: &mut Draws,
 ) -> Option<Vec2> {
-    let zone = deploy_zone(state, slot)?;
+    let zone = deploy_zone(seat)?;
     let (width, height) = pack(kind).extent(rotated);
     // R8.34's hw and hh, read along the zone's sides like its x and y.
     let half_box = (half_rounded_up(width), half_rounded_up(height));
@@ -107,7 +107,7 @@ pub(crate) fn find_position_turned(
     let is_valid = |position: (i64, i64)| {
         let (x, y) = zone.world(position);
         whole_point(x, y)
-            .filter(|&centre| check_placement(state, slot, earlier, kind, centre, rotated).is_ok())
+            .filter(|&centre| seat.check_placement(earlier, kind, centre, rotated).is_ok())
     };
     random_tries(&zone, half_long, draws)
         .find_map(is_valid)
@@ -116,9 +116,8 @@ pub(crate) fn find_position_turned(
 
 /// The deploy zone of the seat of `slot`, its edges rounded down to whole
 /// numbers (every zone of section 12.5 is whole already).
-fn deploy_zone(state: &MatchState, slot: Slot) -> Option<Zone> {
-    let seat = layout(state.layout).seat(slot)?;
-    let Rect { min, max } = seat.deploy_zone;
+fn deploy_zone(seat: SeatView<'_>) -> Option<Zone> {
+    let Rect { min, max } = seat.seat_row()?.deploy_zone;
     Some(Zone::new(
         (whole_part(min.x), whole_part(max.x)),
         (whole_part(min.y), whole_part(max.y)),

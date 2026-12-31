@@ -261,6 +261,7 @@ They apply to every new or rewritten file; the old code is exempt until it is re
 | CQ14 | Each feature area owns a marked region of the code; shared code is generic; ideas ruled out for good are recorded in `notes.md`. | B8 structure for parallel work (AgentHub-Dashboard `context/setup.md`); B10.7 | `setup.md` lists the regions; `notes.md` lists the ideas ruled out; review |
 | CQ15 | Code, tests and git history beat notes; no fact is invented; other ideas are parked under "Later". | B8 agent rules (TrackFlow-Company-Overhaul `AGENTS.md`) | Review of notes against the repository |
 | CQ16 | A rule, a screen or a tool asks for the stat of a unit it uses, through the getter of that stat; every stat of a unit at once is read only where all are used. | treemom, project thread, 2026-12-27 ([decision](decisions/2026-12-27-ask-for-the-stat-you-need.md)) | `BattleState::stats_of` is compiled only for the tests of `crates/sim`; a use elsewhere does not build |
+| CQ17 | Each piece of data the game works out has one place that makes it; every other place reads it there, and a function takes the piece it uses, not the whole it came from. | treemom, project thread, 2026-12-29 ([decision](decisions/2026-12-29-one-source-everything-else-reads.md)) | Review: a pull request that works a value out names where no other place already does; two copies kept for a reason are compared by a test |
 
 ## W. Accessibility
 
