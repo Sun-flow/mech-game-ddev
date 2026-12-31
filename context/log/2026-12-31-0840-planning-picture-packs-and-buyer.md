@@ -1,0 +1,11 @@
+# The planning picture holds the field's packs and the buying position; one sum of a pack's damage (CQ17)
+
+- Date and who: 2026-12-31, Claude (Fable 5.2) for treemom
+- PR and branch: opened with this entry, `claude/project-thread-2nxi8c`
+- Input: treemom, project thread, 2026-12-29 19:42 UTC: each piece of data has one source and everything else reads it ([decision](../decisions/2026-12-29-one-source-everything-else-reads.md), CQ17), said of five places found to make the same data twice
+- Changed: `crates/session/src/view/planning.rs`: `PlanningPicture` gains `packs` (every pack on the field in the Build screen's order; `FieldPack` and `PackOrigin` move here from `crates/ui/src/screens/build.rs`) and `buyer` (the local player as step 0 of R8.22 leaves them), worked out with the rest of the picture when the state or the draft changes; the Build screen reads both and no longer makes them each frame. `session::match_flow::pack_damage` is the one sum of a pack's damage dealt, soaked and kills: `damage_rows` and the Battle screen's unit card read it (the screen's `pack_this_round` is gone). `sim::state::unit_level` is the one level of a pack's units (R17.7): creating a battle and the Build screen's stats read it (the screen's copy is gone).
+- Player-facing: none
+- Compatibility: none
+- Verified: `cargo test -p session -p ui` passed (1,432 tests, 0 failed), then `cargo test -p sim --lib create` and `-p ui --lib build` after the last commit; `python3 context/golden_digests.py`: the 2722 lines match the base's; `cargo clippy --all-targets --locked -- -D warnings` and `cargo fmt --all --check` clean; `python3 context/check.py` passes. The whole gate is GitHub's (A259).
+- Measured: one making of the match view takes 150 ns in a release build (a duel's build phase, 10,000 makings) and borrows from the session, so the eight a frame were left.
+- Open: the renderer still makes its draw list of the packs from the picture's player (`render/src/world/planning.rs`, `packs_of` and `in_draft`), as `crates/render` does not depend on `crates/session`. The deploy zone's three readers already look it up in the layout's seat row. The Build screen with the change was not seen on a screen.
