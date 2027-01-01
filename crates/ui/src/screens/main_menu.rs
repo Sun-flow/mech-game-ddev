@@ -140,7 +140,12 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         state.join = None;
     }
     follow_settings_name(state, &context.input.settings.network.display_name);
-    dismiss_notice_on_input(context);
+    let asks = context.input.app.ask_share_matches && !state.share_answered;
+    // The menu takes no input under the share prompt: the key or the click
+    // that answers it does not clear the message line (section 10.2).
+    if !asks {
+        dismiss_notice_on_input(context);
+    }
     if state.join.is_some() {
         take_clipboard(context, state);
     }
@@ -153,7 +158,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         context.out.menu_open = true;
         draw_join_panel(context, state, column);
     }
-    if context.input.app.ask_share_matches && !state.share_answered {
+    if asks {
         draw_share_prompt(context, state);
     }
 }

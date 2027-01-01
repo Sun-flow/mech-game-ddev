@@ -304,8 +304,8 @@ fn ac150_escape_and_enter_answer_no_thanks() {
 }
 
 /// AC150 (R22.2): the prompt is not shown with the debug tools on or in a
-/// build with no service, which send nothing, and there an answer changes
-/// no setting.
+/// build with no service, which send nothing, or once a key is on; there
+/// an answer changes no setting.
 #[test]
 fn ac150_no_prompt_with_the_debug_tools_on_or_without_a_service() {
     let server = TestServer::start(vec![Answer::Status(201)]);
@@ -313,15 +313,26 @@ fn ac150_no_prompt_with_the_debug_tools_on_or_without_a_service() {
     tools.core.set_feedback_service(server.service(SOON));
     // A build with no service (a test build starts with none).
     let alone = Rig::with(Arc::new(Recording::default()), None, player_one(), false);
-    for (name, mut rig) in [("debug tools", tools), ("no service", alone)] {
+    // `share_matches` set by hand in the file, with `share_asked` off: the
+    // player shares already, and "No thanks" must not turn that off.
+    let mut by_hand = player_one();
+    by_hand.network.share_matches = true;
+    let mut set = Rig::with(Arc::new(Recording::default()), None, by_hand, false);
+    set.core.set_feedback_service(server.service(SOON));
+    for (name, mut rig) in [
+        ("debug tools", tools),
+        ("no service", alone),
+        ("set by hand", set),
+    ] {
         rig.frames(3);
         assert!(!rig.shows(QUESTION), "{name}");
         assert!(rig.control("No thanks").is_none(), "{name}");
         let before = rig.core.settings().network.clone();
-        rig.core
-            .request(AppRequest::AnswerShareMatches { share: true });
-        rig.frames(2);
-        assert_eq!(rig.core.settings().network, before, "{name}");
+        for share in [true, false] {
+            rig.core.request(AppRequest::AnswerShareMatches { share });
+            rig.frames(2);
+            assert_eq!(rig.core.settings().network, before, "{name}");
+        }
     }
     assert!(server.requests().is_empty());
 }

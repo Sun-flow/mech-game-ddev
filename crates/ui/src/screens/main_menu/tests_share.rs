@@ -130,6 +130,55 @@ fn r22_2_a_key_pressed_to_get_on_does_not_consent() {
     }
 }
 
+/// "Once it is answered, focus is back on the control the menu started it
+/// on": with the crash line showing and the tutorial seen, that is the
+/// crash line's "Send feedback", the menu's first control.
+#[test]
+fn section_10_2_focus_goes_back_to_where_the_menu_started_it() {
+    let view = menu_view();
+    let mut plain = asking(false);
+    plain.app.ask_share_matches = false;
+    plain.app.crash_offer = true;
+    let started_on = focused_label(&harness(&view, plain));
+    assert_eq!(started_on.as_deref(), Some("Send feedback"));
+
+    let mut fixture = asking(false);
+    fixture.app.crash_offer = true;
+    let mut harness = harness(&view, fixture);
+    assert_eq!(focused_label(&harness).as_deref(), Some("No thanks"));
+    click_button(&mut harness, "No thanks");
+    harness.run();
+    assert_eq!(focused_label(&harness), started_on);
+    assert_eq!(
+        requests(&harness),
+        [AppRequest::AnswerShareMatches { share: false }],
+        "the crash line's button was not pressed"
+    );
+}
+
+/// "The message line, when one shows under it, is not cleared by the key
+/// or the click that answers it."
+#[test]
+fn section_10_2_the_answer_does_not_clear_the_message_line() {
+    let view = View {
+        place: session::view::Place::Menu,
+        online: session::view::OnlineView {
+            notice: Some(protocol::event::JoinFailure::Lost),
+            ..session::view::OnlineView::default()
+        },
+    };
+    let mut harness = harness(&view, asking(false));
+    assert!(has_text(&harness, "Connection lost."));
+    press(&mut harness, Modifiers::NONE, Key::Tab);
+    click_button(&mut harness, "No thanks");
+    assert_eq!(
+        requests(&harness),
+        [AppRequest::AnswerShareMatches { share: false }],
+        "no DismissNotice"
+    );
+    assert_eq!(commands(&harness), []);
+}
+
 /// The menu behind the prompt takes no input: a click on one of its
 /// buttons does nothing.
 #[test]

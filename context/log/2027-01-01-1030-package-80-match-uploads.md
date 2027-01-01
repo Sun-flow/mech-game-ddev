@@ -1,28 +1,29 @@
 # Package 80: finished matches go to the game's service, with the player's consent
 
-- Date and who: 2027-01-01, Claude (Fable 5.2) for treemom; the second reading by Opus at high effort
-- PR and branch: opened with this entry, `claude/project-thread-4i2ef7`
-- Input: treemom, project chat, 2027-01-01 09:45 UTC: "let's do match uploads too in its own thread on fable high" (brief B0.24); the third stage of the plan for the AI she approved in outline on 2026-12-21 (B0.18), for which R18.18 kept `/v1/match`
+- Date and who: 2027-01-01, Claude (Fable 5.2) for treemom; two second readings by Opus at high effort
+- PR and branch: 228, `claude/project-thread-4i2ef7`
+- Input: treemom, project chat, 2027-01-01 09:45 UTC: "let's do match uploads too in its own thread on fable high" (brief B0.24); the third stage of the plan for the AI she approved in outline on 2026-12-21 (B0.18), for which R18.18 kept `/v1/match`. Built on defaults first; her answers to P80.1 to P80.8 came the same day, before the merge, and the build was changed to them ([decision note](../decisions/2027-01-01-match-uploads.md); A268 to A271).
 - Changed:
-  - `SPECS.md`: section 22 (R22.1 to R22.11, AC149 to AC154), written on the defaults of `open-questions/P80.md`, with one place each in 2.4, 5.3, 7.11, 10.8, 10.9, 12.11, 13.2, 13.10 and 15.2. `definition-of-done.md`: LG8, UI31. `brief.md`: B0.24.
+  - `SPECS.md`: section 22 (R22.1 to R22.11, AC149 to AC154), with one place each in 2.4, 5.3, 7.11, 10.2, 10.9, 12.11, 13.2, 13.10 and 15.2. `definition-of-done.md`: LG8, UI31. `brief.md`: B0.24.
   - `settings`: `[network] share_matches` and `share_asked`, both off; the file's version stays, as a missing key takes its default.
-  - `protocol`: the event `match_sent` (`bytes`, `ok`); `MatchFile::shared_copy`, the file with names emptied and `started` 0.
-  - `game`: `share.rs`, which matches can be sent, the question's stages, one `POST /v1/match` on a thread `match-upload` that nothing waits for; `upload.rs` gains `post_match` and its 256 KiB limit; `core.rs` hands each written match file to it, carries out the answer, and counts a choice on the Settings screen as an answer.
-  - `ui`: the Game over screen's question ("Share matches", "No thanks") and line in its footer, after the screen's own buttons in the Tab order; the Network page's row "Share matches".
+  - `protocol`: the event `match_sent` (`bytes`, `ok`); `MatchFile::shared_copy`, the file with its names and with `started` 0 (A269).
+  - `game`: `share.rs`, which matches can be sent and one `POST /v1/match` for each, once, on a thread `match-upload` that nothing waits for and no screen tells of (A270); `upload.rs` gains `post_match` and its 256 KiB limit; `core.rs` hands each written match file to it, says when the prompt shows, carries out its answer, and counts a choice on the Settings screen as an answer.
+  - `ui`: the main menu's prompt, a dialog with "Share matches" and "No thanks" and focus on "No thanks" (A268); the Network page's row "Share matches". The Game over screen is as it was.
   - `server/`: `POST /v1/match` reads only the file's start, stores the body under `match/YYYY/MM/DD/ID.mgm` with a row of the new table `matches`, and has a rate limit of its own, 20 in 60 seconds; `fetch.py --matches`; the deploy workflow checks the new route.
-  - `README.md`: "Share your matches". `server/README.md`: the second request.
-- Player-facing: [patch-notes/2027-01-01-1030-package-80-match-uploads.md](../../patch-notes/2027-01-01-1030-package-80-match-uploads.md): the question on Game over, the setting, what is sent.
+  - `README.md`: "Share your matches", which says that display names are sent. `server/README.md`: the second request, and that fetched files hold names.
+- Player-facing: [patch-notes/2027-01-01-1030-package-80-match-uploads.md](../../patch-notes/2027-01-01-1030-package-80-match-uploads.md): the prompt at the first start, the setting, what is sent.
 - Compatibility: `events` (the new event `match_sent`). The settings file gains two keys and keeps its version; the match file, the protocol and the simulation are unchanged.
 - Verified:
-  - `cargo nextest run -p game -p protocol -p ui -p settings -p gamelog`: 1,644 passed, 0 failed; of `harness` the test `ac153_a_shared_copy_of_a_match_verifies` alone. The whole gate is GitHub's (A259).
+  - `cargo nextest run -p game -p protocol -p ui -p settings -p gamelog`: 1,649 passed, 0 failed; of `harness` the test `ac153_a_shared_copy_of_a_match_verifies` alone. The whole gate is GitHub's (A259).
   - `node --test server/worker.test.mjs`: 30 passed. `python3 -m unittest discover -s server -p "test_*.py"`: 33 passed.
   - `cargo clippy --workspace --all-targets -- -D warnings` and `cargo fmt --check` clean; `python3 context/check.py` passes.
   - Measured with `mech-harness play`, forty rounds at most: a duel's file is 1,451 bytes, a free-for-all's 4,310, a round robin's 9,034 (6,300 packed), so the limit of 256 KiB is far over any match.
-  - Not run: the game on a screen, so the question's look has not been seen; any request to the deployed service, which gets the route when this merges; AC154, a playtest check on a released build.
-- Second reading: no path was found that sends a match without the setting, twice, or for a match the spec leaves out. It found that R22.4 and the README said a copy does not show the sender's seat, which is false against the AI and after a lost connection: both now say what it can show. It asked for the size limit and for tests of the diagnostics line, of a silent and a missing service on the screen, and of "nothing was started"; all are in.
+  - Seen on a virtual display with software graphics, from a release build: the prompt over the main menu at a first start; "No thanks" wrote `share_asked` to the settings file, and the next start did not ask. Not seen: the focus ring on "No thanks", which the tests hold.
+  - Not run: any request to the deployed service, which gets the route when this merges; AC154, a playtest check on a released build.
+- Second readings: neither found a path that sends a match without the setting, twice, or for a match the spec leaves out, or a way to consent without pressing "Share matches". The first asked for the size limit and more tests. The second, of the change to treemom's answers, found that focus after the answer is not always on Host match, that the answer cleared the menu's message line, that a `share_matches` set by hand was not tested, and that the README had lost the line on which player a copy shows; all are in.
 - Open:
-  - treemom has not answered the ten questions of `open-questions/P80.md`; eight are on her decision page. The build stands on their defaults, and A268 to A271, reserved for her answers, are unused until then.
+  - P80.9 to P80.12 are readings treemom has not answered. P80.12 is the one to look at: a sharer's copy of an online match holds the other players' display names, also of a player who said "No thanks".
   - Merging deploys the service's new route at once; players send nothing until a release carries the game side, and then only after their yes.
   - The rate limiting binding is not exact (`server/README.md`), so 20 in 60 seconds slows a flood and is no hard cap.
   - A release build's first shared match is the first check of the whole path (AC154).
-  - `context/status.md` has no room for a row "not seen on a screen"; this entry holds it.
+  - A key pressed in the game's very first frame reaches the menu before the dialog is modal; it cannot answer the prompt.
