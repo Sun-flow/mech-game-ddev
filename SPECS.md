@@ -2366,7 +2366,8 @@ Section 22.1 has its words, its two buttons and when it is not shown.
 **States.**
 - Default: focus on Host match.
 - Share prompt showing: the dialog of R22.2 is over the menu, which takes no input, with focus on "No thanks".
-  Once it is answered, focus is where the menu would have started it: on "Play the tutorial" while the tutorial is offered, otherwise on Host match.
+  The message line, when one shows under it, is not cleared by the key or the click that answers it.
+  Once it is answered, focus is back on the control the menu started it on: "Play the tutorial" while the tutorial is offered, otherwise the menu's first control.
 - Tutorial offered: focus starts on "Play the tutorial", also when the crash line's "Send feedback" stands above it (P61.9).
   When "Not now" has removed the line, focus goes to Host match (section 10.1, "Focus").
 - First run: the name field holds a generated name, "Player" and four digits, made once at the first start and saved; the game is fully usable without typing a name.
@@ -7513,7 +7514,7 @@ P80.9 to P80.12 of `context/open-questions/P80.md` are readings she has not answ
   "No thanks" turns `share_asked` on and writes the file at once.
   After either the prompt is not shown again, and the setting stays on the Network page.
   Focus starts on "No thanks", which Escape also answers, as in every dialog (A179; P80.11), so a key pressed to get on does not give consent.
-  After the answer focus is where the menu would have started it (section 10.2, "States").
+  After the answer focus is back on the control the menu started it on (section 10.2, "States").
 - **R22.3 Which matches are sent (A271).** A match can be sent when its file is written with an outcome (section 13.3, field 9 not 0), so at Game over, and all of these hold:
   - some attempt of it has status 1, verified: a battle of it counted;
   - it is not the tutorial's match (section 10.17);
@@ -7567,7 +7568,8 @@ P80.9 to P80.12 of `context/open-questions/P80.md` are readings she has not answ
 
 - **R22.11** The upload of R22.5 is the third kind of connection the game opens, after a match's and the feedback upload, and the only thing the game sends without a press; it is made only while `share_matches` is on.
   Section 2.4's bullet on network traffic allows it: "and, while the player has turned on Share matches, the game's own service for each finished match (R22.11)".
-  The answer to Q11, "no telemetry", is narrowed by this section as it was by A200, and by treemom's answer that asks for the prompt (A268): the game still sends nothing about the machine, of a player only the display name typed for the match (A269), and nothing at all until the player has said yes.
+  The answer to Q11, "no telemetry", is narrowed by this section as it was by A200, and by treemom's answer that asks for the prompt (A268): a player's game still sends nothing about the machine, of the players only the display names typed for the match (A269), and nothing at all until that player has said yes.
+  A player's display name can so leave the machine of another player of their match who shares (R22.3; P80.12).
   The service sees the sending machine's network address, as any server does, and does not keep it (R22.8).
   The service has no way for a player to find or take back a match that was sent; the root `README.md` says so where it describes the setting.
 
