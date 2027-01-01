@@ -54,6 +54,10 @@ pub const MATCH_PATH: &str = "/v1/match";
 /// packs to more is not sent.
 pub const UPLOAD_LIMIT_BYTES: u64 = 8 * 1024 * 1024;
 
+/// R22.5: the limit of a match's copy, 256 KiB packed, which the service
+/// holds to as well (R22.8). No match comes near it.
+pub const MATCH_LIMIT_BYTES: u64 = 256 * 1024;
+
 /// R18.15: the limit for the whole exchange, from the start of connecting
 /// to the end of the answer.
 pub const TIME_LIMIT: Duration = Duration::from_secs(30);
@@ -167,21 +171,35 @@ fn pack(file: &[u8]) -> std::io::Result<Vec<u8>> {
 /// It blocks for the packing and then at most the service's time limit: call
 /// it on the worker thread.
 pub fn post_feedback(service: &Service, file: &[u8], game_version: &str) -> Result<(), Failure> {
-    post(service, FEEDBACK_PATH, file, game_version)
+    post(
+        service,
+        FEEDBACK_PATH,
+        UPLOAD_LIMIT_BYTES,
+        file,
+        game_version,
+    )
 }
 
 /// R22.5: packs `file`, the bytes of a finished match's copy, and posts it
-/// to the service's `/v1/match`, with the headers and the limits of
-/// [`post_feedback`]. One request, never tried again. It blocks as that
-/// does: call it on the match's own upload thread (R22.6).
+/// to the service's `/v1/match`, with the headers and the time limit of
+/// [`post_feedback`] and the size limit [`MATCH_LIMIT_BYTES`]. One request,
+/// never tried again. It blocks as that does: call it on the match's own
+/// upload thread (R22.6).
 pub fn post_match(service: &Service, file: &[u8], game_version: &str) -> Result<(), Failure> {
-    post(service, MATCH_PATH, file, game_version)
+    post(service, MATCH_PATH, MATCH_LIMIT_BYTES, file, game_version)
 }
 
-/// One packed `POST` of `file` to `path` of the service (R18.15).
-fn post(service: &Service, path: &str, file: &[u8], game_version: &str) -> Result<(), Failure> {
+/// One packed `POST` of `file` to `path` of the service (R18.15), unless it
+/// packs to more than `limit` bytes.
+fn post(
+    service: &Service,
+    path: &str,
+    limit: u64,
+    file: &[u8],
+    game_version: &str,
+) -> Result<(), Failure> {
     let body = pack(file).map_err(|_| Failure::Pack)?;
-    if u64::try_from(body.len()).unwrap_or(u64::MAX) > UPLOAD_LIMIT_BYTES {
+    if u64::try_from(body.len()).unwrap_or(u64::MAX) > limit {
         return Err(Failure::TooLarge);
     }
     // No test posts anywhere but to this machine, whatever it was handed:

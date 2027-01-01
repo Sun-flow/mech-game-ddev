@@ -14,6 +14,7 @@ import worker from "./src/worker.js";
 const URL_FEEDBACK = "https://service.example/v1/feedback";
 const URL_MATCH = "https://service.example/v1/match";
 const MAX_BODY = 8 * 1024 * 1024;
+const MAX_MATCH_BODY = 256 * 1024;
 
 function fakeEnv({ allow = true, allowMatch = true, failInsert = false, failPut = false } = {}) {
   const env = {
@@ -677,7 +678,7 @@ test("a packed match file far over a megabyte unpacked is taken, and little of i
 test("413 for a match body over the limit, by its header or by its bytes", async () => {
   const env = fakeEnv();
   const raw = rawRequest([new Uint8Array(16)], {
-    "Content-Length": String(MAX_BODY + 1),
+    "Content-Length": String(MAX_MATCH_BODY + 1),
     "CF-Connecting-IP": "192.0.2.7",
   });
   raw.request.url = URL_MATCH;
@@ -685,17 +686,30 @@ test("413 for a match body over the limit, by its header or by its bytes", async
   assert.equal(raw.pulled(), 0, "the body was not read");
   assertNothingStored(env);
 
+  // One byte over, with no header to say so, and with a header that lies.
   const file = matchFile({ rest: 0 });
-  const over = new Uint8Array(MAX_BODY + 1);
+  const over = new Uint8Array(MAX_MATCH_BODY + 1);
   over.set(file);
-  const response = await worker.fetch(postMatch(over), fakeEnv());
-  await assertEmpty(response, 413);
+  const unsaid = fakeEnv();
+  await assertEmpty(await worker.fetch(postMatch(over), unsaid), 413);
+  assertNothingStored(unsaid);
+  const lying = rawRequest([over.subarray(0, 100_000), over.subarray(100_000)], {
+    "Content-Length": "100",
+    "CF-Connecting-IP": "192.0.2.7",
+  });
+  lying.request.url = URL_MATCH;
+  const lied = fakeEnv();
+  await assertEmpty(await worker.fetch(lying.request, lied), 413);
+  assertNothingStored(lied);
 
-  const exact = new Uint8Array(MAX_BODY);
-  exact.set(matchFile({ rest: 0, length: MAX_BODY - 12 }));
+  // Exactly the limit is taken; what feedback may send is far over it.
+  const exact = new Uint8Array(MAX_MATCH_BODY);
+  exact.set(matchFile({ rest: 0, length: MAX_MATCH_BODY - 12 }));
   const taken = fakeEnv();
   assert.equal((await worker.fetch(postMatch(exact), taken)).status, 201);
-  assert.equal(taken.rows[0][6], MAX_BODY);
+  assert.equal(taken.rows[0][6], MAX_MATCH_BODY);
+  assert.equal(MAX_MATCH_BODY, 262144);
+  assert.ok(MAX_MATCH_BODY < MAX_BODY);
 });
 
 test("429 when the match limiter refuses, before the body is read; the feedback's is not asked", async () => {

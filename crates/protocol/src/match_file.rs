@@ -299,6 +299,17 @@ impl MatchFile {
     }
 }
 
+impl MatchFile {
+    /// R22.4: the copy of a finished match that a player shares: the file
+    /// with every seat's name emptied and no clock time of the player's
+    /// machine.
+    pub fn shared_copy(&self) -> MatchFile {
+        let mut copy = self.clone().without_names();
+        copy.started = 0;
+        copy
+    }
+}
+
 /// The whole file: the header with type 100, then the payload.
 pub fn encode_match_file(file: &MatchFile) -> Vec<u8> {
     encode_with_header(MATCH_FILE_TYPE, file)

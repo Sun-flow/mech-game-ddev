@@ -88,9 +88,9 @@ fn ac153_a_shared_copy_of_a_match_verifies() {
     let whole = verify("verify-shared-whole", &file);
     assert_eq!(whole.status, Some(0), "{}", whole.stderr);
 
-    let mut copy = file.clone().without_names();
-    copy.started = 0;
+    let mut copy = file.shared_copy();
     assert!(copy.seats.iter().all(|seat| seat.name.is_empty()));
+    assert_eq!(copy.started, 0);
     let shared = verify("verify-shared-copy", &copy);
     assert_eq!(shared.status, Some(0), "{}", shared.stderr);
     assert_eq!(shared.stdout, whole.stdout);

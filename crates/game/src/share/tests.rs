@@ -18,10 +18,10 @@ use sim::LayoutId;
 use sim::rules::situation::Situation;
 use ui::frame::MatchShare;
 
-use super::{Sharing, THREAD_NAME, can_be_sent, copy_of};
+use super::{Sharing, THREAD_NAME, can_be_sent, copy_of, send};
 use crate::logsink::LogSink;
-use crate::logsink::test_support::{Recording, match_file};
-use crate::upload::test_support::{Answer, TestServer, refused_address};
+use crate::logsink::test_support::{Lines, Recording, match_file};
+use crate::upload::test_support::{Answer, TestServer, noise, refused_address};
 use crate::upload::{MATCH_PATH, Service};
 use crate::worker::Sending;
 
@@ -203,7 +203,7 @@ fn ac149_off_sends_nothing() {
         &sink,
     );
     assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Nothing);
-    sharing.wait();
+    assert_eq!(sharing.started(), 0, "no upload was started");
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
 }
@@ -251,7 +251,7 @@ fn ac149_on_sends_the_copy_once() {
 
     // The file is written again (kept, or a later frame): not sent again.
     sharing.match_file_written(&file, true, &shares(), Some(&service), &sink);
-    sharing.wait();
+    assert_eq!(sharing.started(), 1, "one upload for the match");
     assert_eq!(server.requests().len(), 1);
     assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Sent);
 }
@@ -279,7 +279,7 @@ fn r22_3_nothing_for_a_match_that_may_not_be_sent() {
         sharing.match_file_written(&file, true, &network, None, &sink);
         assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Nothing);
         assert!(!sharing.answer(true, Some(&service), &sink));
-        sharing.wait();
+        assert_eq!(sharing.started(), 0, "no upload was started");
     }
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
@@ -297,7 +297,7 @@ fn r22_2_the_question_and_share_matches() {
     let file = finished(7);
     sharing.match_file_written(&file, true, &not_asked(), Some(&service), &sink);
     assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Ask);
-    sharing.wait();
+    assert_eq!(sharing.started(), 0, "nothing before the answer");
     assert!(server.requests().is_empty());
 
     assert!(sharing.answer(true, Some(&service), &sink));
@@ -310,7 +310,7 @@ fn r22_2_the_question_and_share_matches() {
     assert_eq!(sent_events(&log).len(), 1);
 
     assert!(!sharing.answer(true, Some(&service), &sink));
-    sharing.wait();
+    assert_eq!(sharing.started(), 1);
     assert_eq!(server.requests().len(), 1);
 }
 
@@ -325,12 +325,12 @@ fn r22_2_no_thanks_sends_nothing() {
     sharing.match_file_written(&file, true, &not_asked(), Some(&service), &sink);
     assert!(sharing.answer(false, Some(&service), &sink));
     assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Nothing);
-    sharing.wait();
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
     // An answer with nothing asked, and one before any match.
     assert!(!sharing.answer(true, Some(&service), &sink));
     assert!(!Sharing::default().answer(true, Some(&service), &sink));
+    assert_eq!(sharing.started(), 0, "no upload was started");
 }
 
 /// R22.1: a choice on the Settings screen takes the question back, and the
@@ -348,7 +348,7 @@ fn r22_1_a_choice_in_settings_takes_the_question_back() {
     sharing.chosen_in_settings();
     assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Nothing);
     assert!(!sharing.answer(true, Some(&service), &sink));
-    sharing.wait();
+    assert_eq!(sharing.started(), 0, "no upload was started");
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
 
@@ -395,6 +395,7 @@ fn ac151_a_failed_upload_is_dropped() {
         sharing.match_file_written(&file, true, &shares(), Some(&service), &sink);
         sharing.take_answers();
         assert_eq!(sharing.status(Some(file.match_id)), MatchShare::NotSent);
+        assert_eq!(sharing.started(), 1, "case {number}: one attempt");
         if let Some(server) = server {
             assert_eq!(server.requests().len(), 1, "case {number}");
         }
@@ -402,10 +403,77 @@ fn ac151_a_failed_upload_is_dropped() {
     }
 }
 
-/// R22.6: the request is made on a thread named `match-upload`, and the
-/// caller does not wait for it: with a service that never answers, the
-/// call returns at once and the stage stays "sending" until the answer is
-/// taken.
+/// AC151 (R22.5): each failed attempt writes one diagnostics line, at warn,
+/// that holds the status or the kind of failure and no address, and one
+/// `match_sent` event with `ok` false; a sent match writes no line. The
+/// attempts are made on the test's own thread, where the lines are caught.
+#[test]
+fn ac151_a_failed_upload_writes_one_line_with_no_address() {
+    let log = Recording::default();
+    let failing = TestServer::start(vec![Answer::Status(500), Answer::Status(201)]);
+    let silent = TestServer::start(vec![Answer::Silent]);
+    let refused = refused_address();
+    let nowhere = Service {
+        address: refused.clone(),
+        time_limit: SOON,
+    };
+    let bytes = protocol::match_file::encode_match_file(&copy_of(&finished(0x40)));
+    let id = MatchId([0x40; 16]);
+    let lines = Lines::default();
+    let sent = tracing::subscriber::with_default(lines.clone(), || {
+        [
+            send(&bytes, id, &to(failing.service(SOON)), &log),
+            send(
+                &bytes,
+                id,
+                &to(silent.service(Duration::from_millis(300))),
+                &log,
+            ),
+            send(&bytes, id, &to(nowhere), &log),
+            // Over the limit of R22.5: not sent, with its event and line.
+            send(&noise(400 * 1024), id, &to(failing.service(SOON)), &log),
+            send(&bytes, id, &to(failing.service(SOON)), &log),
+        ]
+    });
+    assert_eq!(sent, [false, false, false, false, true]);
+    assert_eq!(failing.requests().len(), 2);
+    let warn = tracing::Level::WARN;
+    let written = lines.written();
+    assert_eq!(
+        written,
+        [
+            (warn, "a match was not sent: status 500".to_string()),
+            (warn, "a match was not sent: timed_out".to_string()),
+            (warn, "a match was not sent: connect_failed".to_string()),
+            (warn, "a match was not sent: too_large".to_string()),
+        ]
+    );
+    for (_, line) in &written {
+        assert!(
+            !line.contains("127.0.0.1") && !line.contains("http"),
+            "{line}"
+        );
+        assert!(
+            !line.contains(refused.trim_start_matches("http://")),
+            "{line}"
+        );
+    }
+    let size = bytes.len() as u64;
+    assert_eq!(
+        sent_events(&log),
+        [
+            (Some(id), size, false),
+            (Some(id), size, false),
+            (Some(id), size, false),
+            (Some(id), 400 * 1024, false),
+            (Some(id), size, true),
+        ]
+    );
+}
+
+/// R22.6: the caller does not wait for the request: with a service that
+/// never answers, the call returns at once and the stage stays "sending"
+/// until the answer is taken. The thread's name is `match-upload`.
 #[test]
 fn r22_6_nothing_waits_for_the_upload() {
     assert_eq!(THREAD_NAME, "match-upload");

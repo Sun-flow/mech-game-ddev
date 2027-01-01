@@ -45,9 +45,31 @@ pub fn can_be_sent(file: &MatchFile) -> bool {
 /// R22.4: the copy that is sent: the file with every seat's name emptied
 /// and no clock time of this machine.
 pub fn copy_of(file: &MatchFile) -> MatchFile {
-    let mut copy = file.clone().without_names();
-    copy.started = 0;
-    copy
+    file.shared_copy()
+}
+
+/// R22.5: one attempt to send the bytes of a match's copy, with its
+/// `match_sent` event and, when it failed, its diagnostics line, which
+/// holds the status or the kind of failure and no address. Returns whether
+/// the service took it. It blocks: the upload thread calls it (R22.6).
+fn send(bytes: &[u8], match_id: MatchId, to: &Sending, log: &dyn LogSink) -> bool {
+    let sent = panic::catch_unwind(AssertUnwindSafe(|| {
+        upload::post_match(&to.service, bytes, &to.game_version)
+    }));
+    let ok = match sent {
+        Ok(Ok(())) => true,
+        Ok(Err(failure)) => {
+            tracing::warn!("a match was not sent: {}", failure.code());
+            false
+        }
+        Err(_) => {
+            tracing::error!("sending a match failed");
+            false
+        }
+    };
+    let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    log.event(sent_event(match_id, size, ok));
+    ok
 }
 
 /// How the sharing of one match stands.
@@ -72,6 +94,9 @@ pub struct Sharing {
     of: Option<(MatchId, Stage)>,
     done: Sender<(MatchId, bool)>,
     answers: Receiver<(MatchId, bool)>,
+    /// How many uploads were started, for the tests that nothing was.
+    #[cfg(test)]
+    started: u32,
 }
 
 impl Default for Sharing {
@@ -81,6 +106,8 @@ impl Default for Sharing {
             of: None,
             done,
             answers,
+            #[cfg(test)]
+            started: 0,
         }
     }
 }
@@ -199,7 +226,11 @@ impl Sharing {
 
     /// R22.6: sends the copy on a thread of its own, which nothing waits
     /// for; its answer comes back through [`Sharing::take_answers`].
-    fn start(&self, copy: MatchFile, to: &Sending, log: &Arc<dyn LogSink>) {
+    fn start(&mut self, copy: MatchFile, to: &Sending, log: &Arc<dyn LogSink>) {
+        #[cfg(test)]
+        {
+            self.started += 1;
+        }
         let match_id = copy.match_id;
         let bytes = encode_match_file(&copy);
         let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
@@ -208,21 +239,7 @@ impl Sharing {
         let spawned = thread::Builder::new()
             .name(THREAD_NAME.to_string())
             .spawn(move || {
-                let sent = panic::catch_unwind(AssertUnwindSafe(|| {
-                    upload::post_match(&to.service, &bytes, &to.game_version)
-                }));
-                let ok = match sent {
-                    Ok(Ok(())) => true,
-                    Ok(Err(failure)) => {
-                        tracing::warn!("a match was not sent: {}", failure.code());
-                        false
-                    }
-                    Err(_) => {
-                        tracing::error!("sending a match failed");
-                        false
-                    }
-                };
-                thread_log.event(sent_event(match_id, size, ok));
+                let ok = send(&bytes, match_id, &to, thread_log.as_ref());
                 // The main thread may be gone at close: nothing waits then.
                 let _ = done.send((match_id, ok));
             });
@@ -231,6 +248,12 @@ impl Sharing {
             log.event(sent_event(match_id, size, false));
             let _ = self.done.send((match_id, false));
         }
+    }
+
+    /// How many uploads were started since the game did.
+    #[cfg(test)]
+    pub fn started(&self) -> u32 {
+        self.started
     }
 }
 

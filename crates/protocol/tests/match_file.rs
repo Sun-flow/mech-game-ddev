@@ -192,9 +192,7 @@ fn r22_8_the_start_the_upload_service_reads() {
         assert_eq!(bytes[id_at + 16], file.layout);
         // The copy a player shares (R22.4) starts the same way, but for
         // its length, which the names no longer add to.
-        let mut copy = file.clone().without_names();
-        copy.started = 0;
-        let copy = encode_match_file(&copy);
+        let copy = encode_match_file(&file.shared_copy());
         assert_eq!(&copy[..8], &bytes[..8]);
         assert_eq!(&copy[12..id_at + 17], &bytes[12..id_at + 17]);
     }

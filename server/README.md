@@ -40,11 +40,14 @@ A file that is damaged further in is stored like any other; `fetch.py` says so w
 | --- | --- |
 | The file is stored and indexed | 201 |
 | The start of the body does not unpack, or does not start as a match file does | 400 |
-| The body is larger than 8 MiB (8,388,608 bytes) as sent | 413 |
+| The body is larger than 256 KiB (262,144 bytes) as sent | 413 |
 | More than 20 requests in 60 seconds came from one address | 429 |
 | The storage or the index failed | 500 |
 
-The program reads only the start of a match file, at most 1 KiB unpacked: the 12 header bytes (the four bytes `4D 47 44 31`, the protocol version, type 100, a zero byte, and a length of at most 16 MiB), then the game version, the 16 bytes of the match ID and the layout's byte.
+A match file is small: an eight-player round robin of forty rounds, played by the harness on 2027-01-01, was 9,034 bytes and packed to 6,300.
+The limit of 256 KiB is far over any match and keeps a sender from filling the bucket through a path that checks only a file's start.
+
+The program reads only the start of a match file, and keeps at most the first 1 KiB of what a packed one unpacks to: the 12 header bytes (the four bytes `4D 47 44 31`, the protocol version, type 100, a zero byte, and a length of at most 16 MiB), then the game version, the 16 bytes of the match ID and the layout's byte.
 The rest of a match file changes its layout from version to version, so the service does not read it.
 Whether a stored file is a true match is found after it is fetched, with `mech-harness verify`.
 The test `r22_8_the_start_the_upload_service_reads` of `crates/protocol` fails when the game changes that start; `src/worker.js` then changes with it.

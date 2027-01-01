@@ -277,7 +277,13 @@ async function feedback(request, env) {
 // Match files (SPECS.md section 22, R22.8 and R22.9).
 // ---------------------------------------------------------------------------
 
-// Of a packed match file only this much is unpacked: its start is 12 header
+// R22.8: a match file's body is at most 256 KiB as sent. No match comes
+// near it (an eight-player round robin of forty rounds packs to under
+// 8 KiB), and the limit keeps anyone from filling the storage through a
+// path that checks only a file's start.
+const MAX_MATCH_BODY = 256 * 1024;
+
+// Of a packed match file only this much is kept: its start is 12 header
 // bytes, a length byte, a version text of at most 32 bytes, the 16 bytes of
 // the match ID and the layout's byte, 62 bytes at most.
 const MATCH_HEAD_LIMIT = 1024;
@@ -346,10 +352,10 @@ async function match(request, env) {
   }
 
   const declared = request.headers.get("Content-Length");
-  if (declared !== null && /^[0-9]+$/.test(declared) && Number(declared) > MAX_BODY) {
+  if (declared !== null && /^[0-9]+$/.test(declared) && Number(declared) > MAX_MATCH_BODY) {
     return answer(413);
   }
-  const bytes = await readBody(request, MAX_BODY);
+  const bytes = await readBody(request, MAX_MATCH_BODY);
   if (bytes === null) {
     return answer(413);
   }

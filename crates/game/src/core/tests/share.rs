@@ -18,7 +18,8 @@ use super::{Rig, player_one, remove_folder_of, settings_on_file};
 use crate::input::KeyRoute;
 use crate::logsink::test_support::{Entry, Recording, temp_folder};
 use crate::tutorial::TUTORIAL_MATCH_ID;
-use crate::upload::test_support::{Answer, TestServer};
+use crate::upload::Service;
+use crate::upload::test_support::{Answer, TestServer, refused_address};
 
 const QUESTION: &str = "Share your finished matches with the game's developers? It helps the AI learn from real armies.";
 const NOTE: &str =
@@ -118,6 +119,7 @@ fn ac149_with_the_setting_off_nothing_is_sent() {
     assert!(!rig.shows(SHARING) && !rig.shows(SHARED) && !rig.shows(NOT_SHARED));
     rig.activate("Main menu");
     rig.frames(2);
+    assert_eq!(rig.core.sharing.started(), 0, "no upload was started");
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
     remove_folder_of(&path);
@@ -175,6 +177,7 @@ fn ac149_with_the_setting_on_the_match_is_sent_once_without_names() {
     rig.frames(2);
     assert_eq!(server.requests().len(), 1);
     assert_eq!(sent_events(&log).len(), 1);
+    assert_eq!(rig.core.sharing.started(), 1, "one upload for the match");
     remove_folder_of(&path);
 }
 
@@ -193,7 +196,7 @@ fn ac150_the_question_is_asked_once_and_share_matches_sends_this_match() {
     assert!(rig.control("No thanks").is_some());
     assert_ne!(rig.focused.as_deref(), Some("Share matches"));
     assert_ne!(rig.focused.as_deref(), Some("No thanks"));
-    rig.wait_for_the_upload();
+    assert_eq!(rig.core.sharing.started(), 0, "nothing before the answer");
     assert!(server.requests().is_empty(), "nothing before the answer");
     // The lobby wrote the settings file; the question has not.
     assert!(!settings_on_file(&path).network.share_asked);
@@ -267,7 +270,7 @@ fn ac150_no_thanks_is_kept_and_nothing_is_sent() {
     rig.lose_a_match_against_the_ai();
     assert!(!rig.shows(QUESTION));
     assert!(rig.control("Share matches").is_none());
-    rig.wait_for_the_upload();
+    assert_eq!(rig.core.sharing.started(), 0, "no upload was started");
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
     remove_folder_of(&path);
@@ -300,7 +303,7 @@ fn r22_1_the_setting_applied_in_settings_is_what_game_over_goes_by() {
     rig.frames(2);
     assert!(!rig.shows(QUESTION), "the question is taken back");
     assert!(rig.control("Share matches").is_none());
-    rig.wait_for_the_upload();
+    assert_eq!(rig.core.sharing.started(), 0, "no earlier match is sent");
     assert!(server.requests().is_empty(), "no earlier match is sent");
     rig.activate("Main menu");
     rig.frames(2);
@@ -325,32 +328,61 @@ fn r22_1_the_setting_applied_in_settings_is_what_game_over_goes_by() {
     rig.frames(2);
     rig.lose_a_match_against_the_ai();
     assert!(!rig.shows(QUESTION));
-    rig.wait_for_the_upload();
+    assert_eq!(rig.core.sharing.started(), 1, "only the one from before");
     assert_eq!(server.requests().len(), 1);
     remove_folder_of(&path);
 }
 
-/// AC151: a service that answers 500 gets one request; the screen says the
-/// match could not be shared, `match_sent` has `ok` false, and nothing is
-/// tried again.
+/// AC151: a service that answers 500, one that does not answer within the
+/// time limit and one that is not there each leave the Game over screen
+/// usable, show that the match could not be shared and write `match_sent`
+/// with `ok` false; nothing is tried again.
 #[test]
 fn ac151_a_failed_upload_shows_its_line_and_is_not_tried_again() {
-    let server = TestServer::start(vec![Answer::Status(500), Answer::Status(201)]);
-    let (mut rig, log, path) = rig_sending_to("share-failed", sharing(), &server);
-    let match_id = rig.lose_a_match_against_the_ai();
-    rig.wait_for_the_upload();
-    assert!(rig.shows(NOT_SHARED), "{:?}", rig.texts);
-    let events = sent_events(&log);
-    assert_eq!(events.len(), 1);
-    assert_eq!(events[0].0, Some(match_id));
-    assert!(!events[0].2);
-    rig.activate("Save match file");
-    rig.frames(30);
-    rig.wait_for_the_upload();
-    assert!(rig.shows(NOT_SHARED));
-    assert_eq!(server.requests().len(), 1);
-    assert_eq!(sent_events(&log).len(), 1);
-    remove_folder_of(&path);
+    let failing = TestServer::start(vec![Answer::Status(500), Answer::Status(201)]);
+    let silent = TestServer::start(vec![Answer::Silent]);
+    let cases = [
+        ("share-failed-500", failing.service(SOON), Some(&failing)),
+        (
+            "share-failed-silent",
+            silent.service(Duration::from_millis(300)),
+            Some(&silent),
+        ),
+        (
+            "share-failed-nowhere",
+            Service {
+                address: refused_address(),
+                time_limit: SOON,
+            },
+            None,
+        ),
+    ];
+    for (name, service, server) in cases {
+        let path = temp_folder(name).join("settings.toml");
+        let log = Arc::new(Recording::default());
+        let mut rig = Rig::with(log.clone(), Some(path.clone()), sharing(), false);
+        rig.core.set_feedback_service(service);
+        let match_id = rig.lose_a_match_against_the_ai();
+        rig.wait_for_the_upload();
+        assert!(rig.shows(NOT_SHARED), "{name}: {:?}", rig.texts);
+        let events = sent_events(&log);
+        assert_eq!(events.len(), 1, "{name}");
+        assert_eq!(events[0].0, Some(match_id));
+        assert!(!events[0].2, "{name}");
+        // The screen is usable, and nothing is tried again.
+        rig.activate("Save match file");
+        rig.frames(30);
+        assert!(rig.shows(NOT_SHARED), "{name}");
+        assert_eq!(rig.core.sharing.started(), 1, "{name}: one attempt");
+        if let Some(server) = server {
+            assert_eq!(server.requests().len(), 1, "{name}");
+        }
+        assert_eq!(sent_events(&log).len(), 1, "{name}");
+        rig.activate("Main menu");
+        rig.frames(2);
+        assert_eq!(rig.place(), "menu", "{name}");
+        remove_folder_of(&path);
+    }
 }
 
 /// R22.6 and R22.7: while the service does not answer, the frames go on,
@@ -400,7 +432,7 @@ fn ac150_a_match_with_no_counted_battle_is_not_sent_or_asked_about() {
         assert_eq!(rig.place(), "game over");
         rig.frames(2);
         assert_ne!(last_file(&log).outcome, MatchOutcome::NotFinished);
-        rig.wait_for_the_upload();
+        assert_eq!(rig.core.sharing.started(), 0, "no upload was started");
         assert!(!rig.shows(QUESTION), "{:?}", rig.texts);
         assert!(rig.control("Share matches").is_none());
         assert!(!rig.shows(SHARING) && !rig.shows(SHARED));
@@ -432,7 +464,7 @@ fn ac150_debug_tools_the_tutorial_and_a_build_with_no_service_send_nothing() {
             tools.core.sharing.status(Some(file.match_id)),
             MatchShare::Nothing
         );
-        tools.core.wait_for_match_upload();
+        assert_eq!(tools.core.sharing.started(), 0);
 
         // The tutorial's match.
         let mut plain = Rig::with(log.clone(), None, settings.clone(), false);
@@ -446,7 +478,7 @@ fn ac150_debug_tools_the_tutorial_and_a_build_with_no_service_send_nothing() {
             plain.core.sharing.status(Some(TUTORIAL_MATCH_ID)),
             MatchShare::Nothing
         );
-        plain.core.wait_for_match_upload();
+        assert_eq!(plain.core.sharing.started(), 0);
 
         // A build with no service (a test build starts with none).
         let mut alone = Rig::with(log.clone(), None, settings, false);
@@ -460,6 +492,7 @@ fn ac150_debug_tools_the_tutorial_and_a_build_with_no_service_send_nothing() {
             .core
             .request(AppRequest::AnswerShareMatches { share: true });
         assert_eq!(alone.core.settings().network, before);
+        assert_eq!(alone.core.sharing.started(), 0);
         assert!(server.requests().is_empty());
         assert!(sent_events(&log).is_empty());
     }

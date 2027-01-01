@@ -12,7 +12,7 @@ use session::ReportRequest;
 use sim::Slot;
 
 use super::{FeedbackDone, Sending, Upload, Worker};
-use crate::logsink::test_support::{Entry, Recording, match_file, temp_folder};
+use crate::logsink::test_support::{Entry, Lines, Recording, match_file, temp_folder};
 use crate::logsink::{FileLog, LogSink};
 use crate::upload::Service;
 use crate::upload::test_support::{Answer, TestServer, refused_address};
@@ -337,53 +337,6 @@ fn r18_15_not_sent_keeps_the_file_and_try_again_sends_it_again() {
     let _ = std::fs::remove_dir_all(&data);
 }
 
-/// The diagnostics lines this crate writes on this thread while a test
-/// runs: each line's level and its message. The libraries' own lines, which
-/// reach the subscriber when another test has started the log's bridge, are
-/// the log's to judge by its level rules (section 13.2), not this test's.
-#[derive(Clone, Default)]
-struct Lines(Arc<std::sync::Mutex<Vec<(tracing::Level, String)>>>);
-
-/// Keeps a line's message.
-struct Message<'a>(&'a mut String);
-
-impl tracing::field::Visit for Message<'_> {
-    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
-        if field.name() == "message" {
-            *self.0 = format!("{value:?}");
-        } else {
-            // A field would be part of the line too: keep it in sight.
-            self.0.push_str(&format!(" {}={value:?}", field.name()));
-        }
-    }
-}
-
-impl tracing::Subscriber for Lines {
-    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
-        let own = module_path!().split("::").next();
-        metadata.target().split("::").next() == own
-    }
-
-    fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-        tracing::span::Id::from_u64(1)
-    }
-
-    fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
-
-    fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
-
-    fn event(&self, event: &tracing::Event<'_>) {
-        let mut message = String::new();
-        event.record(&mut Message(&mut message));
-        let line = (*event.metadata().level(), message);
-        self.0.lock().expect("the lines").push(line);
-    }
-
-    fn enter(&self, _span: &tracing::span::Id) {}
-
-    fn exit(&self, _span: &tracing::span::Id) {}
-}
-
 /// R18.15: an upload that failed writes one diagnostics line, at warn, that
 /// holds the status or the kind of failure and nothing else: not the file's
 /// path or folder, and no address. The attempt is made on the test's own
@@ -428,7 +381,7 @@ fn r18_15_a_failed_upload_writes_one_line_with_no_path_and_no_address() {
     assert_eq!(uploads, [Upload::NotSent; 3]);
     assert_eq!(server.requests().len(), 1);
 
-    let written = lines.0.lock().expect("the lines").clone();
+    let written = lines.written();
     let warn = tracing::Level::WARN;
     assert_eq!(
         written,
