@@ -1254,9 +1254,23 @@ impl Core {
     /// nothing while the debug tools are on.
     fn share_match_file(&mut self, file: &protocol::MatchFile) {
         let may = !self.debug_tools && file.match_id != TUTORIAL_MATCH_ID;
+        // R22.4: the copy keeps the name of this player's own seat alone,
+        // which the match on screen tells; without it, no person's name.
+        let own = match &self.session.view().place {
+            Place::Match(in_match) if in_match.match_id == file.match_id => {
+                Some(in_match.local_slot.0)
+            }
+            _ => None,
+        };
         let to = self.sending();
-        self.sharing
-            .match_file_written(file, may, &self.settings.network, to.as_ref(), &self.log);
+        self.sharing.match_file_written(
+            file,
+            own,
+            may,
+            &self.settings.network,
+            to.as_ref(),
+            &self.log,
+        );
     }
 
     /// R22.2: whether the main menu shows its prompt: the player has not

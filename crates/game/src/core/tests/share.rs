@@ -23,7 +23,7 @@ use crate::upload::test_support::{Answer, TestServer, refused_address};
 
 const QUESTION: &str =
     "Share your finished matches with the game's developers, for improving and balancing the game?";
-const NOTE: &str = "A match is sent with its players' display names and without chat. You can change this in Settings, under Network.";
+const NOTE: &str = "A match is sent with your display name and without chat. You can change this in Settings, under Network.";
 
 /// A time limit long enough for a server on this machine.
 const SOON: Duration = Duration::from_secs(20);
@@ -132,11 +132,12 @@ fn ac149_with_the_setting_off_nothing_is_sent() {
 
 /// AC149: with `share_matches` on, the match is sent once when Game over
 /// writes its file: one `POST /v1/match` whose body unpacks to the match
-/// file the log was handed, its names in it (A269), with `started` 0;
+/// file the log was handed, the player's own name in it (A269: the game
+/// found its seat in the match on screen), with `started` 0;
 /// `match_sent` with `ok` true; and the Game over screen shows nothing of
 /// it (R22.7).
 #[test]
-fn ac149_with_the_setting_on_the_match_is_sent_once_with_its_names() {
+fn ac149_with_the_setting_on_the_match_is_sent_once_with_the_players_own_name() {
     let server = TestServer::start(vec![Answer::Status(201)]);
     let (mut rig, log, path) = rig_sending_to("share-on", sharing(), &server);
     rig.frames(2);
@@ -160,7 +161,8 @@ fn ac149_with_the_setting_on_the_match_is_sent_once_with_its_names() {
     assert_ne!(sent.outcome, MatchOutcome::NotFinished);
     assert!(sent.seats.iter().any(|seat| seat.name == "Player 1"));
     assert_eq!(sent.started, 0);
-    // The copy is the file on this machine, but for the clock time.
+    // The copy is the file on this machine, but for the clock time: the
+    // one person in it is the sender, and the AI's seat keeps its name.
     let mut expected = last_file(&log);
     expected.started = 0;
     assert_eq!(sent, expected);
@@ -524,11 +526,17 @@ fn r22_3_debug_tools_the_tutorial_and_a_build_with_no_service_send_nothing() {
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
 
-    // The same file in a plain game that shares its matches is sent.
+    // The same file in a plain game that shares its matches is sent. That
+    // game is at its menu and cannot tell which seat was its own, so no
+    // person's name is in the copy (R22.4).
     let (mut rig, log, path) = rig_sending_to("share-plain", sharing(), &server);
     rig.core.share_match_file(&file);
     rig.core.wait_for_match_upload();
-    assert_eq!(server.requests().len(), 1);
+    let requests = server.requests();
+    assert_eq!(requests.len(), 1);
+    let sent = decode_match_file(&requests[0].file()).expect("a match file");
+    assert!(file.seats.iter().any(|seat| seat.name == "Player 1"));
+    assert!(sent.seats.iter().all(|seat| seat.name != "Player 1"));
     assert_eq!(sent_events(&log).len(), 1);
     remove_folder_of(&path);
 }

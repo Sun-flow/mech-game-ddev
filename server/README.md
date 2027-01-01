@@ -34,7 +34,7 @@ A packed file can unpack to far more than 8 MiB, and the free plan gives a reque
 So the program unpacks only the start of it, at most 64 KiB, up to the key `files`, and checks and indexes that.
 A file that is damaged further in is stored like any other; `fetch.py` says so when it is fetched.
 
-`POST /v1/match` takes the copy of a finished match's file that a player shares (`SPECS.md` R22.4): the match file, with its players' display names and without a clock time.
+`POST /v1/match` takes the copy of a finished match's file that a player shares (`SPECS.md` R22.4): the match file, with the sender's own display name, no other person's, and no clock time.
 
 | Case | Answer |
 | --- | --- |
@@ -233,7 +233,7 @@ python3 server/fetch.py --matches --since 2027-01-01 --out ../mech-game-matches
 ```
 
 It prints each row with its game version, protocol version, match ID and layout, and writes each file as `ID.mgm`, unpacked, refusing one that unpacks to more than a match file can hold (12 bytes and 16 MiB).
-A fetched file holds the display names of the match's players, so it is a tester's data: keep the folder outside the repository, as the command above does, and never commit a file from it.
+A fetched file holds the display name of the player who sent it, so it is a tester's data: keep the folder outside the repository, as the command above does, and never commit a file from it.
 Several rows can hold the same match, one from each player who shared it, and anyone can post to a public address, so a fetched file is trusted only once it replays to the digests it holds:
 
 ```

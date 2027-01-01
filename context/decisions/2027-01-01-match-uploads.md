@@ -52,10 +52,10 @@ The texts now read (A270):
 | --- | --- |
 | The prompt | "Share your finished matches with the game's developers, for improving and balancing the game?" |
 | Its buttons | "Share matches", "No thanks" |
-| Its small text | "A match is sent with its players' display names and without chat. You can change this in Settings, under Network." |
+| Its small text | "A match is sent with your display name and without chat. You can change this in Settings, under Network." |
 | The setting's line | "Send each finished match to the game's developers, for improving and balancing the game" |
 
-The small text said "without names or chat" on the page; it says that names are sent because of her answer to P80.2.
+The small text said "without names or chat" on the page; it says that the player's own name is sent, because of her answers to P80.2 and P80.12.
 Its new words are ours, hers to change.
 
 ### Answered as proposed (A271)

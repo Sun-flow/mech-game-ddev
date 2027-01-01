@@ -42,7 +42,7 @@ This build is not signed, so Windows does not know who published it.
 
 ## Play
 
-The main menu has **Host match**, **Join match**, **Play against the AI**, **Settings** and **Quit**, and a **Display name** field. The game makes up a name such as "Player1234" the first time; type your own if you like. Your name is shown only to the players of your match, and it is in the copy of a match that a player of it shares with the developers (see [Share your matches](#share-your-matches)).
+The main menu has **Host match**, **Join match**, **Play against the AI**, **Settings** and **Quit**, and a **Display name** field. The game makes up a name such as "Player1234" the first time; type your own if you like. Your name is shown only to the players of your match, and it is sent to the developers only if you share your matches yourself (see [Share your matches](#share-your-matches)).
 
 ### Host a match
 
@@ -134,7 +134,7 @@ Answer what applies, then press **Send**.
 - your settings without your display name, if **Settings** stays ticked;
 - the logs, match file and reports you tick under **Attach**. The problem form starts with them ticked; the other two forms start with the logs unticked.
 
-Nothing is sent until you press **Send**, and only the file you see named on the screen is sent, once for each press. The game does not send your display name or a file path with feedback, and makes no other connection of its own outside a match. The one exception is **Share matches** (below): while it is on, each finished match is sent, with its players' display names. The service sees the network address of the machine that sends, as any server does, and does not keep it.
+Nothing is sent until you press **Send**, and only the file you see named on the screen is sent, once for each press. The game does not send your display name or a file path with feedback, and makes no other connection of its own outside a match. The one exception is **Share matches** (below): while it is on, each finished match is sent, with your display name. The service sees the network address of the machine that sends, as any server does, and does not keep it.
 
 **If you would rather not upload.** Press **Save only**. The game then saves the file and sends nothing, and offers two ways to send it yourself:
 
@@ -153,12 +153,12 @@ The game can send each match you finish to its developers, for improving and bal
 
 **How you are asked.** The first time the game opens, it asks "Share your finished matches with the game's developers, for improving and balancing the game?" once. **Share matches** turns it on for the matches you finish from then on. **No thanks** leaves it off, and the game does not ask again. You can change it at any time in **Settings > Network > Share matches**.
 
-**What is sent.** A copy of the match file, over an encrypted connection, once, when the match ends: the game's version, the match's settings, the display name of every player in the match, which seats were people and which were the AI, every round's armies and each battle's result. The copy holds no chat, no network address, no file path and no time from your computer's clock. It can show which player sent it: in a match against the AI you are the one person, and a lost connection is recorded the way your computer saw it. Nothing is sent for the tutorial, for a replay, or for a match that ended before a battle was fought.
+**What is sent.** A copy of the match file, over an encrypted connection, once, when the match ends: the game's version, the match's settings, your own display name, which seats were people and which were the AI, every round's armies and each battle's result. The other people's names are taken out of the copy, and it holds no chat, no network address, no file path and no time from your computer's clock. Nothing is sent for the tutorial, for a replay, or for a match that ended before a battle was fought.
 
 **What to know before you say yes.**
 
-- Display names are sent. Use a display name you are happy for the developers to see.
-- Each player of an online match decides for themselves, and your choice is not shown to the others. A match you played is sent by every player of it who shares, with your display name and your armies in it, also if you said no yourself.
+- Your display name is sent with your matches. Use one you are happy for the developers to see.
+- Each player of an online match decides for themselves, and your choice is not shown to the others. A match you played is sent by every player of it who shares, with your armies in it. Your name is in it only if you share too: if you said no, your name is never sent.
 - A sent match cannot be taken back.
 - The service sees the network address of the machine that sends, as any server does, and does not keep it.
 - Sending happens in the background and the game says nothing about it. If an upload fails, the game does not try again. The match file on your computer is not changed either way.

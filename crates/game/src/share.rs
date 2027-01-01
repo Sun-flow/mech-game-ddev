@@ -39,10 +39,11 @@ pub fn can_be_sent(file: &MatchFile) -> bool {
             .any(|attempt| attempt.status == AttemptStatus::Verified)
 }
 
-/// R22.4: the copy that is sent: the file, its players' display names in
-/// it (A269), with no clock time of this machine.
-pub fn copy_of(file: &MatchFile) -> MatchFile {
-    file.shared_copy()
+/// R22.4: the copy that the player in slot `own` sends: the file with no
+/// clock time of this machine, with that player's own display name (A269)
+/// and no other person's (A273).
+pub fn copy_of(file: &MatchFile, own: Option<u8>) -> MatchFile {
+    file.shared_copy(own)
 }
 
 /// R22.5: one attempt to send the bytes of a match's copy, with its
@@ -84,11 +85,13 @@ pub struct Sharing {
 impl Sharing {
     /// A match file was written. When it is one that can be sent (R22.3)
     /// and `may` (not the tutorial's match, the debug tools off), it is
-    /// sent if the player shares their matches. `to` is `None` in a build
-    /// with no service, which sends nothing.
+    /// sent if the player shares their matches, as the copy of the player
+    /// in slot `own` (R22.4). `to` is `None` in a build with no service,
+    /// which sends nothing.
     pub fn match_file_written(
         &mut self,
         file: &MatchFile,
+        own: Option<u8>,
         may: bool,
         network: &NetworkSettings,
         to: Option<&Sending>,
@@ -106,7 +109,7 @@ impl Sharing {
         }
         self.last = Some(file.match_id);
         if network.share_matches {
-            self.start(&copy_of(file), to, log);
+            self.start(&copy_of(file, own), to, log);
         }
     }
 

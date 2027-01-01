@@ -191,8 +191,9 @@ fn r22_8_the_start_the_upload_service_reads() {
         assert_eq!(&bytes[id_at..id_at + 16], &file.match_id.0);
         assert_eq!(bytes[id_at + 16], file.layout);
         // The copy a player shares (R22.4) starts the same way, but for
-        // its length, which the clock time no longer adds to.
-        let copy = encode_match_file(&file.shared_copy());
+        // its length, which the clock time and the names no longer add
+        // to.
+        let copy = encode_match_file(&file.shared_copy(None));
         assert_eq!(&copy[..8], &bytes[..8]);
         assert_eq!(&copy[12..id_at + 17], &bytes[12..id_at + 17]);
     }
@@ -618,18 +619,44 @@ fn a133_without_names_empties_every_seat_name_and_nothing_else() {
     assert_eq!(copy, expected);
 }
 
-/// R22.4 (A269): the copy a player shares keeps every seat's name and has
-/// no clock time; it is the file otherwise.
+/// R22.4 (A269, A273): the copy a player shares keeps that player's own
+/// name and the AI seats' names, empties every other person's, and has no
+/// clock time; it is the file otherwise.
 #[test]
-fn r22_4_the_shared_copy_keeps_the_names_and_has_no_clock_time() {
+fn r22_4_the_shared_copy_keeps_the_senders_name_alone() {
     let mut file = sample_file();
     file.started = 1_798_797_000_000;
-    assert!(file.seats.iter().any(|seat| !seat.name.is_empty()));
-    let copy = file.shared_copy();
-    assert_eq!(copy.started, 0);
-    let mut expected = file;
-    expected.started = 0;
-    assert_eq!(copy, expected);
+    let seat = |slot: u8, kind: SeatKind, name: &str| FileSeat {
+        slot,
+        team: slot,
+        kind,
+        colour: slot + 1,
+        builder: AiLevel::Random,
+        name: name.to_string(),
+    };
+    file.seats = vec![
+        seat(0, SeatKind::Person, "Kestrel"),
+        seat(1, SeatKind::Person, "Halcyon"),
+        seat(2, SeatKind::Ai, "Vector"),
+    ];
+    let names = |sender| -> Vec<String> {
+        let copy = file.shared_copy(sender);
+        assert_eq!(copy.started, 0);
+        let mut expected = file.clone();
+        expected.started = 0;
+        for (seat, copied) in expected.seats.iter_mut().zip(&copy.seats) {
+            seat.name.clone_from(&copied.name);
+        }
+        assert_eq!(copy, expected, "nothing else changes");
+        copy.seats.into_iter().map(|seat| seat.name).collect()
+    };
+    assert_eq!(names(Some(0)), ["Kestrel", "", "Vector"]);
+    assert_eq!(names(Some(1)), ["", "Halcyon", "Vector"]);
+    // An AI seat's slot, a slot that is not there, and no seat known: no
+    // person's name stays.
+    assert_eq!(names(Some(2)), ["", "", "Vector"]);
+    assert_eq!(names(Some(7)), ["", "", "Vector"]);
+    assert_eq!(names(None), ["", "", "Vector"]);
 }
 
 #[test]
