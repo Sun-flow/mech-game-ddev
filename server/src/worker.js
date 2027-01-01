@@ -2,9 +2,15 @@
 // Worker with a bucket of object storage (R2, binding BUCKET), an index
 // database (D1, binding DB) and the host's rate limiting binding (LIMITER).
 //
-// It takes one request, `POST /v1/feedback` with a feedback file of format 2
-// as the body (R18.15), packed with gzip as the game sends it or plain, stores
-// the body as one object and adds one index row.
+// It takes two requests, each with a file as the body, packed with gzip as
+// the game sends it or plain, stores the body as one object and adds one
+// index row:
+//
+// - `POST /v1/feedback`, a feedback file of format 2 (R18.15);
+// - `POST /v1/match`, a finished match's file without names, from a player
+//   who shares their matches (section 22, R22.5 and R22.8), counted by a
+//   rate limiting binding of its own (MATCH_LIMITER, R22.9).
+//
 // Nothing can be read through it: every other method and path is answered
 // 404, and files are fetched by the owner's account only (`fetch.py`).
 //
@@ -79,27 +85,28 @@ async function readBody(request, limit) {
   return bytes;
 }
 
-// A gzip stream starts with these two bytes, and no JSON text does.
+// A gzip stream starts with these two bytes, and neither a JSON text nor a
+// match file does.
 function isPacked(bytes) {
   return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
 }
 
-// The start of what `packed` unpacks to: all of it, or its first HEAD_LIMIT
+// The start of what `packed` unpacks to: all of it, or its first `limit`
 // bytes. Null when it does not unpack that far.
-async function unpackHead(packed) {
+async function unpackHead(packed, limit = HEAD_LIMIT) {
   const stream = new DecompressionStream("gzip");
   const writer = stream.writable.getWriter();
   const reader = stream.readable.getReader();
-  const head = new Uint8Array(HEAD_LIMIT);
+  const head = new Uint8Array(limit);
   let size = 0;
 
   const reading = (async () => {
-    while (size < HEAD_LIMIT) {
+    while (size < limit) {
       const { done, value } = await reader.read();
       if (done) {
         break;
       }
-      const part = value.subarray(0, HEAD_LIMIT - size);
+      const part = value.subarray(0, limit - size);
       head.set(part, size);
       size += part.length;
     }
@@ -108,10 +115,10 @@ async function unpackHead(packed) {
   // so each slice is written only while the head still wants more. The host
   // may take some slices ahead of the reading; they are small for that.
   const writing = (async () => {
-    for (let at = 0; at < packed.length && size < HEAD_LIMIT; at += PACKED_SLICE) {
+    for (let at = 0; at < packed.length && size < limit; at += PACKED_SLICE) {
       await writer.write(packed.subarray(at, at + PACKED_SLICE));
     }
-    if (size < HEAD_LIMIT) {
+    if (size < limit) {
       await writer.close();
     }
   })();
@@ -266,6 +273,123 @@ async function feedback(request, env) {
   return answer(201);
 }
 
+// ---------------------------------------------------------------------------
+// Match files (SPECS.md section 22, R22.8 and R22.9).
+// ---------------------------------------------------------------------------
+
+// Of a packed match file only this much is unpacked: its start is 12 header
+// bytes, a length byte, a version text of at most 32 bytes, the 16 bytes of
+// the match ID and the layout's byte, 62 bytes at most.
+const MATCH_HEAD_LIMIT = 1024;
+
+// The four fixed bytes every message and match file starts with (R7.2).
+const MAGIC = [0x4d, 0x47, 0x44, 0x31];
+const HEADER_LENGTH = 12;
+// A match file's type, and the most its payload may hold (section 13.3).
+const MATCH_FILE_TYPE = 100;
+const MAX_MATCH_PAYLOAD = 16 * 1024 * 1024;
+const MATCH_ID_LENGTH = 16;
+
+const INSERT_MATCH =
+  "INSERT INTO matches (received, id, game_version, protocol, match_id, " +
+  "layout, size) VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+// What the start of a match file says (R22.8): the protocol version of its
+// header, then the payload's first three fields, `game_version`, `match_id`
+// and `layout`. Null when the bytes do not start as a match file does. The
+// rest of the file changes its layout from version to version and is not
+// read here.
+function matchStart(bytes) {
+  if (bytes.length < HEADER_LENGTH + 1) {
+    return null;
+  }
+  if (!MAGIC.every((want, n) => bytes[n] === want)) {
+    return null;
+  }
+  if (bytes[6] !== MATCH_FILE_TYPE || bytes[7] !== 0) {
+    return null;
+  }
+  const protocol = bytes[4] + bytes[5] * 256;
+  const length = bytes[8] + bytes[9] * 256 + bytes[10] * 65536 + bytes[11] * 16777216;
+  // A text's length is written as a variable-length number; one of at most
+  // 32 is one byte, and a longer text is no version.
+  const versionLength = bytes[HEADER_LENGTH];
+  if (versionLength > MAX_VERSION) {
+    return null;
+  }
+  const idAt = HEADER_LENGTH + 1 + versionLength;
+  const end = idAt + MATCH_ID_LENGTH + 1;
+  if (bytes.length < end || length > MAX_MATCH_PAYLOAD || length < end - HEADER_LENGTH) {
+    return null;
+  }
+  let version = "";
+  for (const byte of bytes.subarray(HEADER_LENGTH + 1, idAt)) {
+    version += String.fromCharCode(byte);
+  }
+  if (!isVersion(version)) {
+    return null;
+  }
+  let matchId = "";
+  for (const byte of bytes.subarray(idAt, idAt + MATCH_ID_LENGTH)) {
+    matchId += byte.toString(16).padStart(2, "0");
+  }
+  return { protocol, version, matchId, layout: bytes[end - 1] };
+}
+
+async function match(request, env) {
+  // A limit of its own (R22.9), so that a match upload never uses up the
+  // feedback's. As there, the address is only the limiter's key.
+  const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const { success } = await env.MATCH_LIMITER.limit({ key });
+  if (!success) {
+    return answer(429);
+  }
+
+  const declared = request.headers.get("Content-Length");
+  if (declared !== null && /^[0-9]+$/.test(declared) && Number(declared) > MAX_BODY) {
+    return answer(413);
+  }
+  const bytes = await readBody(request, MAX_BODY);
+  if (bytes === null) {
+    return answer(413);
+  }
+
+  const packed = isPacked(bytes);
+  const head = packed ? await unpackHead(bytes, MATCH_HEAD_LIMIT) : bytes;
+  const start = head === null ? null : matchStart(head);
+  if (start === null) {
+    return answer(400);
+  }
+
+  const received = new Date().toISOString();
+  const id = newId();
+  const objectKey =
+    "match/" +
+    received.slice(0, 4) + "/" + received.slice(5, 7) + "/" + received.slice(8, 10) +
+    "/" + id + ".mgm";
+
+  // The body exactly as received, as for feedback.
+  await env.BUCKET.put(objectKey, bytes, {
+    httpMetadata: { contentType: packed ? "application/gzip" : "application/octet-stream" },
+  });
+
+  // As for feedback: if this insert fails the answer is 500 and the object
+  // stays without a row. The game does not send a match again (R22.5).
+  await env.DB.prepare(INSERT_MATCH)
+    .bind(
+      received,
+      id,
+      start.version,
+      start.protocol,
+      start.matchId,
+      start.layout,
+      bytes.byteLength,
+    )
+    .run();
+
+  return answer(201);
+}
+
 export default {
   async fetch(request, env) {
     try {
@@ -273,8 +397,10 @@ export default {
       if (request.method === "POST" && pathname === "/v1/feedback") {
         return await feedback(request, env);
       }
-      // Everything else is 404. That includes `/v1/match`, which R18.18
-      // keeps for uploading match files in a later stage.
+      if (request.method === "POST" && pathname === "/v1/match") {
+        return await match(request, env);
+      }
+      // Everything else is 404.
       return answer(404);
     } catch {
       // A failure of the storage, the index or the limiter. Nothing about

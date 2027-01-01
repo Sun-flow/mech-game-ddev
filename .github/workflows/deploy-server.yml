@@ -46,6 +46,7 @@ jobs:
           python3 -m unittest discover -s server -p "test_*.py"
 
       - name: Deploy
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -57,8 +58,11 @@ jobs:
           fi
           npx --yes wrangler@4.176.2 d1 execute mech-game-uploads --remote --file schema.sql
           npx --yes wrangler@4.176.2 deploy
+          echo "deployed=yes" >> "$GITHUB_OUTPUT"
 
       - name: The game's address answers as the service
+        env:
+          DEPLOYED: ${{ steps.deploy.outputs.deployed }}
         run: |
           address=$(sed -n 's/^pub const SERVICE_ADDRESS: &str = "\(.*\)";$/\1/p' crates/game/src/upload.rs)
           if [ -z "$address" ]; then
@@ -77,5 +81,24 @@ jobs:
           done
           if [ "$status" != "400" ]; then
             echo "::error::The game's service address answered $status, not 400: the address in crates/game/src/upload.rs and the deployed service do not agree."
+            exit 1
+          fi
+          # One byte that is no match file is refused with 400 by the match
+          # route (SPECS.md R22.8) and stored nowhere; 404 is a service
+          # from before that route.
+          status=000
+          for attempt in 1 2 3 4 5; do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 \
+              --request POST --header 'Content-Type: application/gzip' \
+              --data 'x' "$address/v1/match" || true)
+            [ "$status" = "400" ] && break
+            sleep 15
+          done
+          if [ "$status" != "400" ] && [ "$DEPLOYED" != "yes" ]; then
+            echo "::warning::The service's /v1/match answered $status, not 400, and this run did not deploy: deploy it by hand (server/README.md)."
+            exit 0
+          fi
+          if [ "$status" != "400" ]; then
+            echo "::error::The service's /v1/match answered $status, not 400: the deployed service is not the one in server/."
             exit 1
           fi

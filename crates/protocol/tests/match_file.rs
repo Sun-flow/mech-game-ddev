@@ -164,6 +164,42 @@ fn section_13_3_match_file_round_trips() {
     assert_round_trips(&minimal_file());
 }
 
+/// R22.8: the start of every match file, which the upload service reads
+/// and nothing else does by position: the 12 header bytes (the four fixed
+/// bytes, the protocol version, type 100, a zero byte, the payload's
+/// length), then the game version as a length byte and its characters, the
+/// 16 bytes of the match ID and the layout's byte. A change here needs the
+/// same change in `server/src/worker.js`.
+#[test]
+fn r22_8_the_start_the_upload_service_reads() {
+    for file in [sample_file(), minimal_file()] {
+        let bytes = encode_match_file(&file);
+        assert_eq!(&bytes[0..4], &[0x4D, 0x47, 0x44, 0x31]);
+        assert_eq!(
+            u16::from_le_bytes([bytes[4], bytes[5]]),
+            protocol::envelope::PROTOCOL_VERSION
+        );
+        assert_eq!(bytes[6], 100);
+        assert_eq!(bytes[7], 0);
+        let length = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
+        assert_eq!(length as usize, bytes.len() - 12);
+        let version = file.game_version.as_bytes();
+        assert!(version.len() <= 32, "one length byte");
+        assert_eq!(usize::from(bytes[12]), version.len());
+        let id_at = 13 + version.len();
+        assert_eq!(&bytes[13..id_at], version);
+        assert_eq!(&bytes[id_at..id_at + 16], &file.match_id.0);
+        assert_eq!(bytes[id_at + 16], file.layout);
+        // The copy a player shares (R22.4) starts the same way, but for
+        // its length, which the names no longer add to.
+        let mut copy = file.clone().without_names();
+        copy.started = 0;
+        let copy = encode_match_file(&copy);
+        assert_eq!(&copy[..8], &bytes[..8]);
+        assert_eq!(&copy[12..id_at + 17], &bytes[12..id_at + 17]);
+    }
+}
+
 #[test]
 fn section_13_3_minimal_file_bytes() {
     let mut payload = vec![1, b'v'];

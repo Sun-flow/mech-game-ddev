@@ -38,6 +38,20 @@ def row(**changes):
     return values
 
 
+def match_row(**changes):
+    values = {
+        "received": "2027-01-02T10:20:30.123Z",
+        "id": "0123456789abcdef",
+        "game_version": "0.7.1",
+        "protocol": 7,
+        "match_id": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+        "layout": 2,
+        "size": 20480,
+    }
+    values.update(changes)
+    return values
+
+
 class CheckDate(unittest.TestCase):
     def test_a_date_passes(self):
         self.assertEqual(fetch.check_date("2026-12-22"), "2026-12-22")
@@ -236,8 +250,109 @@ class Unpacking(unittest.TestCase):
         self.assertEqual(os.listdir(out), [rows[0]["id"] + ".json"])
         with open(os.path.join(out, rows[0]["id"] + ".json"), "rb") as file:
             self.assertEqual(file.read(), self.TEXT)
-        self.assertIn("1 written, 0 already there, 1 failed", printed.getvalue())
+        self.assertIn("2 feedback files: 1 written, 0 already there, 1 failed", printed.getvalue())
         self.assertIn("row " + "f" * 16 + ": does not unpack", errors.getvalue())
+
+
+class Matches(unittest.TestCase):
+    """`--matches` (SPECS.md R22.10, AC153)."""
+
+    # The start of a match file, then bytes that stand for the rest.
+    FILE = b"MGD1\x07\x00\x64\x00" + (600).to_bytes(4, "little") + b"\x050.7.1" + bytes(range(256)) * 2 + bytes(82)
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+
+    def test_the_query_and_the_commands(self):
+        self.assertEqual(
+            fetch.select_sql("2027-01-01", fetch.MATCHES),
+            "SELECT received, id, game_version, protocol, match_id, layout, size FROM matches "
+            "WHERE received >= '2027-01-01' ORDER BY received, id",
+        )
+        with self.assertRaises(fetch.Refused):
+            fetch.select_sql("2027-01-01' OR 1=1 --", fetch.MATCHES)
+        self.assertEqual(
+            fetch.list_command("2027-01-01", fetch.MATCHES)[-1], fetch.select_sql("2027-01-01", fetch.MATCHES)
+        )
+        self.assertEqual(
+            fetch.get_command(match_row(), "/tmp/out/0123456789abcdef.mgm.sent", fetch.MATCHES),
+            ["wrangler", "r2", "object", "get",
+             "mech-game-uploads/match/2027/01/02/0123456789abcdef.mgm",
+             "--remote", "--file", "/tmp/out/0123456789abcdef.mgm.sent"],
+        )
+
+    def test_key_and_name(self):
+        self.assertEqual(fetch.object_key(match_row(), fetch.MATCHES), "match/2027/01/02/0123456789abcdef.mgm")
+        self.assertEqual(fetch.file_name(match_row(), fetch.MATCHES), "0123456789abcdef.mgm")
+        for ident in ("../../../etc/passwd", "0123456789ABCDEF", "", None):
+            with self.subTest(ident=ident), self.assertRaises(fetch.Refused):
+                fetch.file_name(match_row(id=ident), fetch.MATCHES)
+        with self.assertRaises(fetch.Refused):
+            fetch.object_key(match_row(received="../../-01-02T10:20:30Z"), fetch.MATCHES)
+
+    def test_the_table(self):
+        lines = fetch.table([match_row(), match_row(id="f" * 16, game_version="x\x1b[2J", layout=None)],
+                            fetch.MATCHES).split("\n")
+        self.assertEqual(lines[0].split(), ["received", "id", "version", "protocol", "match", "layout", "bytes"])
+        self.assertEqual(
+            lines[1].split(),
+            ["2027-01-02T10:20:30.123Z", "0123456789abcdef", "0.7.1", "7",
+             "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf", "2", "20480"],
+        )
+        self.assertEqual(lines[2].split()[2], "x?[2J")
+        self.assertEqual(lines[2].split()[5], "-")
+        self.assertEqual(len(lines), 3)
+
+    def test_the_limit_is_a_match_files(self):
+        self.assertEqual(fetch.MATCHES.limit, 12 + 16 * 1024 * 1024)
+        self.assertEqual(fetch.MATCH_LIMIT, 16_777_228)
+        self.assertEqual(fetch.FEEDBACK.limit, fetch.UNPACKED_LIMIT)
+
+    def test_the_argument(self):
+        self.assertTrue(fetch.parse_args(["--matches", "--since", "2027-01-01", "--out", "files"]).matches)
+        self.assertFalse(fetch.parse_args(["--since", "2027-01-01", "--out", "files"]).matches)
+
+    def test_the_folder_gets_each_copy_unpacked_under_its_id(self):
+        rows = [match_row(), match_row(id="e" * 16), match_row(id="f" * 16), match_row(id="d" * 16)]
+        sent = {
+            rows[0]["id"]: gzip.compress(self.FILE),        # packed, as the game sends it
+            rows[1]["id"]: self.FILE,                       # plain
+            rows[2]["id"]: gzip.compress(self.FILE)[:-9],   # damaged
+            rows[3]["id"]: gzip.compress(self.FILE + b"x"),  # one byte over the limit of this test
+        }
+        asked = []
+
+        def wrangler(arguments, capture):
+            asked.append(arguments)
+            if capture:
+                return json.dumps([{"results": rows, "success": True}])
+            with open(arguments[-1], "wb") as out:
+                out.write(next(body for ident, body in sent.items() if ident in arguments[-1]))
+            return ""
+
+        out = os.path.join(self.folder, "out")
+        printed, errors = io.StringIO(), io.StringIO()
+        small = fetch.MATCHES._replace(limit=len(self.FILE))
+        with mock.patch.object(fetch, "wrangler", wrangler), mock.patch.object(fetch, "MATCHES", small), \
+                contextlib.redirect_stdout(printed), contextlib.redirect_stderr(errors):
+            self.assertEqual(fetch.main(["--matches", "--since", "2027-01-01", "--out", out]), 1)
+            # A second run fetches only what is not there yet.
+            again = len(asked)
+            self.assertEqual(fetch.main(["--matches", "--since", "2027-01-01", "--out", out]), 1)
+        self.assertEqual(sorted(os.listdir(out)), [rows[0]["id"] + ".mgm", rows[1]["id"] + ".mgm"])
+        for name in os.listdir(out):
+            with open(os.path.join(out, name), "rb") as file:
+                self.assertEqual(file.read(), self.FILE)
+        self.assertIn("FROM matches WHERE received >= '2027-01-01'", asked[0][-1])
+        self.assertIn("mech-game-uploads/match/2027/01/02/0123456789abcdef.mgm", asked[1])
+        self.assertIn("4 match files: 2 written, 0 already there, 2 failed", printed.getvalue())
+        self.assertIn("4 match files: 0 written, 2 already there, 2 failed", printed.getvalue())
+        self.assertEqual(len(asked) - again, 3, "the list and the two that failed")
+        self.assertIn("row " + "f" * 16 + ": does not unpack", errors.getvalue())
+        self.assertIn("row " + "d" * 16 + ": unpacks to more than", errors.getvalue())
+        self.assertIn("a0a1a2a3a4a5a6a7a8a9aaabacadaeaf", printed.getvalue())
 
 
 class Arguments(unittest.TestCase):

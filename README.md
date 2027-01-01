@@ -134,7 +134,7 @@ Answer what applies, then press **Send**.
 - your settings without your display name, if **Settings** stays ticked;
 - the logs, match file and reports you tick under **Attach**. The problem form starts with them ticked; the other two forms start with the logs unticked.
 
-Nothing is sent until you press **Send**, and only the file you see named on the screen is sent, once for each press. The game does not send your display name or a file path, and makes no other connection of its own outside a match. The service sees the network address of the machine that sends, as any server does, and does not keep it.
+Nothing is sent until you press **Send**, and only the file you see named on the screen is sent, once for each press. The game does not send your display name or a file path, and makes no other connection of its own outside a match, unless you turned on **Share matches** (below). The service sees the network address of the machine that sends, as any server does, and does not keep it.
 
 **If you would rather not upload.** Press **Save only**. The game then saves the file and sends nothing, and offers two ways to send it yourself:
 
@@ -146,6 +146,21 @@ The same two ways are offered when the upload fails ("Could not send it"), next 
 Please write no names, addresses or other personal details in the text boxes. The logs name players by seat only and hold no names or chat. A diagnostics log holds network addresses only when Settings > Logging > Network diagnostics was on; the screen marks that log and leaves it unticked.
 
 If the game crashed or was closed by the system, the next start says "The game closed unexpectedly last time." on the main menu, and its **Send feedback** button opens **Report a problem** with the logs of that run attached.
+
+## Share your matches
+
+The game can send each match you finish to its developers, so that the AI opponent can later learn from the armies real players build. It is off until you say yes.
+
+**How you are asked.** After your first finished match, the Game over screen asks "Share your finished matches with the game's developers?" once. **Share matches** turns it on and sends that match. **No thanks** leaves it off, and the game does not ask again. You can change it at any time in **Settings > Network > Share matches**.
+
+**What is sent.** A copy of the match file, over an encrypted connection, once, when the match ends: the game's version, the match's settings, which seats were people and which were the AI, every round's armies and each battle's result. The copy holds no display names, no chat, no network address, no file path and no time from your computer's clock, and it does not say which seat was yours. Nothing is sent for the tutorial, for a replay, or for a match that ended before a battle was fought.
+
+**What to know before you say yes.**
+
+- Each player of an online match decides for themselves. Your choice is not shown to the others, and a match you played is sent by every player of it who shares.
+- A sent match cannot be taken back: nothing in it says who sent it, so it cannot be found again.
+- The service sees the network address of the machine that sends, as any server does, and does not keep it.
+- If the upload fails, the Game over screen says "This match could not be shared." and the game does not try again. The match file on your computer is not changed either way.
 
 ## Where the game keeps its files
 
