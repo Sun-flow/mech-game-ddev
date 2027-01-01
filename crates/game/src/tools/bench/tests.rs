@@ -262,7 +262,7 @@ fn tick_of(bench: &Bench) -> u32 {
     battle.battle.tick
 }
 
-/// "runs the scenario at 1x for 60 s, starting it again whenever it ends".
+/// "at 1x for 60 s, starting it again whenever they or the battle end".
 #[test]
 fn section_9_3_the_scenario_runs_at_1x_and_starts_again_when_it_ends() {
     let mut bench = Bench::of(small_scenario(5), false, None);
@@ -272,6 +272,13 @@ fn section_9_3_the_scenario_runs_at_1x_and_starts_again_when_it_ends() {
     // Two more ticks end the run of 5, and it starts again.
     assert_eq!(bench.advance(1_100, 1_000).ticks, 2);
     assert_eq!(tick_of(&bench), 0);
+}
+
+/// "runs the scenario's first 900 ticks" (A272), not `mech-bench`'s 1,800.
+#[test]
+fn section_9_3_the_scene_runs_the_first_900_ticks_of_its_scenario() {
+    let bench = Bench::new(false, None).expect("sim builds the scene's scenario");
+    assert_eq!(bench.ticks, 900);
 }
 
 /// After 60 s of frames the report comes, once.
