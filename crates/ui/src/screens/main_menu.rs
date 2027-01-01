@@ -8,6 +8,8 @@
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_share;
+#[cfg(test)]
 mod tests_tutorial;
 
 use egui::{
@@ -22,7 +24,10 @@ use crate::Screen;
 use crate::base::context::{ScreenContext, text};
 use crate::base::controls::{alert_line, invite_font, invite_job, paint_underline, primary_button};
 use crate::base::focus;
-use crate::base::pieces::{CANCEL, MAX_NAME_CHARS, NUMBER, fill, kind_icon, small_muted};
+use crate::base::pieces::{
+    CANCEL, MAX_NAME_CHARS, NUMBER, dialog_buttons, fill, kind_icon, question_over_screen,
+    small_muted,
+};
 use crate::base::text::{TextEntry, entry, texts};
 use crate::base::theme::{
     BODY_POINTS, COLOURS, CONTROL_HEIGHT_POINTS, HEADING_POINTS, ITEM_SPACING_POINTS,
@@ -49,6 +54,9 @@ pub struct State {
     /// The Invite code field's text, kept when the panel closes (section
     /// 7.3: after "Connection lost." "the Join panel keeps the invite").
     invite: String,
+    /// The share prompt was answered (R22.2): it is not drawn again, also
+    /// in the frame before `game` has taken the answer.
+    share_answered: bool,
 }
 
 /// The Join panel while it is open.
@@ -144,6 +152,33 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     if state.join.is_some() {
         context.out.menu_open = true;
         draw_join_panel(context, state, column);
+    }
+    if context.input.app.ask_share_matches && !state.share_answered {
+        draw_share_prompt(context, state);
+    }
+}
+
+/// R22.2: the prompt that asks, when the game opens for the first time,
+/// whether the player's finished matches may be sent to the game's
+/// developers: a dialog over the menu with "Share matches" and "No thanks".
+/// Focus starts on "No thanks", which Escape also answers, as in every
+/// dialog (A179), so a key pressed to get on does not give consent. The
+/// answer goes to `game`, which writes it to the settings file at once;
+/// focus then goes back to where the menu started it.
+fn draw_share_prompt(context: &mut ScreenContext<'_, '_>, state: &mut State) {
+    const NO: usize = 1;
+    let id = Id::unique("main_menu_share_prompt");
+    let buttons = [text(&SHARE_YES), text(&SHARE_NO)];
+    let answer = question_over_screen(context, id, text(&SHARE_QUESTION), NO, |ui, opens| {
+        ui.label(small_muted(text(&SHARE_NOTE)));
+        ui.add_space(ITEM_SPACING_POINTS);
+        dialog_buttons(ui, id, opens, &buttons, NO)
+    });
+    if let Some(pressed) = answer {
+        state.share_answered = true;
+        context.out.requests.push(AppRequest::AnswerShareMatches {
+            share: pressed != NO,
+        });
     }
 }
 
@@ -749,6 +784,20 @@ texts! {
         "main_menu.crashed",
         "The game closed unexpectedly last time.",
     );
+    /// R22.2: the prompt at the game's first start.
+    pub(crate) const SHARE_QUESTION: TextEntry = entry(
+        "main_menu.share.question",
+        "Share your finished matches with the game's developers, for improving and balancing the game?",
+    );
+    /// The prompt's small text: what is sent, and where the setting is.
+    pub(crate) const SHARE_NOTE: TextEntry = entry(
+        "main_menu.share.note",
+        "A match is sent with its players' display names and without chat. You can change this in Settings, under Network.",
+    );
+    /// The prompt's yes.
+    pub(crate) const SHARE_YES: TextEntry = entry("main_menu.share.yes", "Share matches");
+    /// The prompt's no.
+    pub(crate) const SHARE_NO: TextEntry = entry("main_menu.share.no", "No thanks");
     /// Quit.
     pub(crate) const QUIT: TextEntry = entry("main_menu.quit", "Quit");
     /// The game version in a corner.

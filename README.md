@@ -42,7 +42,7 @@ This build is not signed, so Windows does not know who published it.
 
 ## Play
 
-The main menu has **Host match**, **Join match**, **Play against the AI**, **Settings** and **Quit**, and a **Display name** field. The game makes up a name such as "Player1234" the first time; type your own if you like. Your name is shown only to the players of your match.
+The main menu has **Host match**, **Join match**, **Play against the AI**, **Settings** and **Quit**, and a **Display name** field. The game makes up a name such as "Player1234" the first time; type your own if you like. Your name is shown only to the players of your match, and it is in the copy of a match that a player of it shares with the developers (see [Share your matches](#share-your-matches)).
 
 ### Host a match
 
@@ -149,18 +149,19 @@ If the game crashed or was closed by the system, the next start says "The game c
 
 ## Share your matches
 
-The game can send each match you finish to its developers, so that the AI opponent can later learn from the armies real players build. It is off until you say yes.
+The game can send each match you finish to its developers, for improving and balancing the game. It is off until you say yes.
 
-**How you are asked.** After your first finished match, the Game over screen asks "Share your finished matches with the game's developers?" once. **Share matches** turns it on and sends that match. **No thanks** leaves it off, and the game does not ask again. You can change it at any time in **Settings > Network > Share matches**.
+**How you are asked.** The first time the game opens, it asks "Share your finished matches with the game's developers, for improving and balancing the game?" once. **Share matches** turns it on for the matches you finish from then on. **No thanks** leaves it off, and the game does not ask again. You can change it at any time in **Settings > Network > Share matches**.
 
-**What is sent.** A copy of the match file, over an encrypted connection, once, when the match ends: the game's version, the match's settings, which seats were people and which were the AI, every round's armies and each battle's result. The copy holds no display names, no chat, no network address, no file path and no time from your computer's clock, and nothing in it says who you are. It can show which seat sent it: in a match against the AI you are the one person, and a lost connection is recorded the way your computer saw it. Nothing is sent for the tutorial, for a replay, or for a match that ended before a battle was fought.
+**What is sent.** A copy of the match file, over an encrypted connection, once, when the match ends: the game's version, the match's settings, the display name of every player in the match, which seats were people and which were the AI, every round's armies and each battle's result. The copy holds no chat, no network address, no file path and no time from your computer's clock. Nothing is sent for the tutorial, for a replay, or for a match that ended before a battle was fought.
 
 **What to know before you say yes.**
 
-- Each player of an online match decides for themselves. Your choice is not shown to the others, and a match you played is sent by every player of it who shares.
-- A sent match cannot be taken back: nothing in it says who sent it, so it cannot be found again.
+- Display names are sent. Use a display name you are happy for the developers to see.
+- Each player of an online match decides for themselves, and your choice is not shown to the others. A match you played is sent by every player of it who shares, with your display name and your armies in it, also if you said no yourself.
+- A sent match cannot be taken back.
 - The service sees the network address of the machine that sends, as any server does, and does not keep it.
-- If the upload fails, the Game over screen says "This match could not be shared." and the game does not try again. The match file on your computer is not changed either way.
+- Sending happens in the background and the game says nothing about it. If an upload fails, the game does not try again. The match file on your computer is not changed either way.
 
 ## Where the game keeps its files
 

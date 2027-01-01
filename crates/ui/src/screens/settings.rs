@@ -1007,7 +1007,7 @@ texts! {
     /// Network: the line under "Share matches" (section 10.9).
     pub(crate) const SHARE_MATCHES_NOTE: TextEntry = entry(
         "settings.share_matches.note",
-        "Send each finished match to the game's developers, without names, so the AI can learn from real armies",
+        "Send each finished match to the game's developers, for improving and balancing the game",
     );
     /// Network: the heading the relay address is under.
     pub(crate) const ADVANCED: TextEntry = entry("settings.advanced", "Advanced");

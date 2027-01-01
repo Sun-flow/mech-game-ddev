@@ -75,8 +75,8 @@ fn section_13_5_a_file_whose_attempts_replay_as_recorded_verifies() {
 }
 
 /// AC153 (R22.4, R22.10): the copy of a match a player shares, the file
-/// with every name emptied and `started` 0, replays as the file does: what
-/// is fetched from the service can be verified without either.
+/// with its names and with `started` 0, replays as the file does: what is
+/// fetched from the service can be verified.
 #[test]
 fn ac153_a_shared_copy_of_a_match_verifies() {
     let (_, mut file) = played_on("verify-shared-source", "duel", 11, 3);
@@ -89,7 +89,8 @@ fn ac153_a_shared_copy_of_a_match_verifies() {
     assert_eq!(whole.status, Some(0), "{}", whole.stderr);
 
     let mut copy = file.shared_copy();
-    assert!(copy.seats.iter().all(|seat| seat.name.is_empty()));
+    assert_eq!(copy.seats[0].name, "Kestrel");
+    assert_eq!(copy.seats[1].name, "Halcyon");
     assert_eq!(copy.started, 0);
     let shared = verify("verify-shared-copy", &copy);
     assert_eq!(shared.status, Some(0), "{}", shared.stderr);

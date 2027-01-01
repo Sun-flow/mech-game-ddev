@@ -26,8 +26,8 @@ use ui::debug::{
 };
 use ui::frame::{
     AppRequest, AppStatus, DebugTimings, DragPreview, FeedbackAnswers, FeedbackSave,
-    FeedbackStatus, LocalTime, MatchShare, Monitor, OfferedFile, ReplayPlace, ReplayRow,
-    ReplaySummary, ReplaysMessage, ReplaysStatus, UiInput, UiOutput, VideoMode, WorldOverlay,
+    FeedbackStatus, LocalTime, Monitor, OfferedFile, ReplayPlace, ReplayRow, ReplaySummary,
+    ReplaysMessage, ReplaysStatus, UiInput, UiOutput, VideoMode, WorldOverlay,
 };
 use ui::screens::build::{HINT_LINE, Hint, HintEffect, HintKey};
 use ui::{Screen, Ui};
@@ -347,7 +347,7 @@ fn what_only_game_knows_is_handed_in() {
         crash_offer: true,
         tutorial: false,
         camera_input: camera::CameraInput::default(),
-        match_share: MatchShare::default(),
+        ask_share_matches: false,
         feedback: FeedbackStatus {
             offered: &offered,
             save: FeedbackSave::Saved {

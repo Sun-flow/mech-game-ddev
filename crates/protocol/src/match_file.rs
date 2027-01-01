@@ -300,11 +300,11 @@ impl MatchFile {
 }
 
 impl MatchFile {
-    /// R22.4: the copy of a finished match that a player shares: the file
-    /// with every seat's name emptied and no clock time of the player's
-    /// machine.
+    /// R22.4: the copy of a finished match that a player shares: the file,
+    /// its players' display names in it (A269), with no clock time of the
+    /// player's machine.
     pub fn shared_copy(&self) -> MatchFile {
-        let mut copy = self.clone().without_names();
+        let mut copy = self.clone();
         copy.started = 0;
         copy
     }

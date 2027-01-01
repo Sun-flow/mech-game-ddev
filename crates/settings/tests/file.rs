@@ -719,8 +719,8 @@ tutorial_seen = true         # the main menu no longer offers the tutorial
 [network]
 display_name = "Player 1 é"  # the first start fills in "Player" and four digits
 relay = 'https://relay.example/a?b="c"' # "" is the library's public relays; otherwise a relay URL
-share_matches = true         # send each finished match, without names, to the game's developers
-share_asked = true           # the Game over screen no longer asks about share_matches
+share_matches = true         # send each finished match to the game's developers
+share_asked = true           # the main menu no longer asks about share_matches
 
 [logging]
 event_level = "detail"       # "normal", "detail"

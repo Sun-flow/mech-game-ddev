@@ -257,7 +257,7 @@ pub struct Core {
     /// offers no Send. A shared match goes to the same service (R22.5).
     feedback_service: Service,
     /// Sharing finished matches (section 22): the match that could last be
-    /// sent, and how its sending stands.
+    /// sent.
     sharing: Sharing,
     /// The file being replayed, for the files the Feedback screen offers.
     replay_path: Option<PathBuf>,
@@ -528,7 +528,6 @@ impl Core {
 
         // Steps 2 and 3: the update, with the battle ticks that are due.
         self.take_feedback_outcome();
-        self.sharing.take_answers();
         self.take_replays();
         let arrived = self.online.poll();
         let update_started = Instant::now();
@@ -879,7 +878,7 @@ impl Core {
             } else {
                 CameraInput::default()
             },
-            match_share: self.sharing.status(match_id),
+            ask_share_matches: self.asks_to_share_matches(),
             feedback: self.feedback.status(self.feedback_service.exists()),
             replays: self.replays.status(self.tools.replay_from_list()),
         };
@@ -1251,9 +1250,8 @@ impl Core {
     // -----------------------------------------------------------------
 
     /// R22.3: a match file was written. One that can be sent is sent when
-    /// the player shares their matches, and otherwise the Game over screen
-    /// asks once; never the tutorial's match, and nothing while the debug
-    /// tools are on.
+    /// the player shares their matches; never the tutorial's match, and
+    /// nothing while the debug tools are on.
     fn share_match_file(&mut self, file: &protocol::MatchFile) {
         let may = !self.debug_tools && file.match_id != TUTORIAL_MATCH_ID;
         let to = self.sending();
@@ -1261,23 +1259,31 @@ impl Core {
             .match_file_written(file, may, &self.settings.network, to.as_ref(), &self.log);
     }
 
-    /// R22.2: the answer to the Game over screen's question. "Share
-    /// matches" turns both keys on and sends the match that waited; "No
-    /// thanks" turns `share_asked` on. The settings file is written at
-    /// once. An answer when nothing was asked changes nothing.
+    /// R22.2: whether the main menu shows its prompt: the player has not
+    /// answered and shares nothing, and this run could send a match: the
+    /// build has a service and the debug tools are off.
+    fn asks_to_share_matches(&self) -> bool {
+        let network = &self.settings.network;
+        !network.share_asked
+            && !network.share_matches
+            && !self.debug_tools
+            && self.feedback_service.exists()
+    }
+
+    /// R22.2: the answer to the main menu's prompt. "Share matches" turns
+    /// both keys on, "No thanks" turns `share_asked` on, and the settings
+    /// file is written at once. An answer when nothing was asked changes
+    /// nothing.
     fn answer_share_matches(&mut self, share: bool) {
-        let to = self.sending();
-        if !self.sharing.answer(share, to.as_ref(), &self.log) {
+        if !self.asks_to_share_matches() {
             return;
         }
         self.settings.network.share_asked = true;
-        if share {
-            self.settings.network.share_matches = true;
-        }
+        self.settings.network.share_matches = share;
         self.write_settings();
     }
 
-    /// Waits for the answer of a match upload that is on its way.
+    /// Waits for a match upload that is on its way to end.
     #[cfg(test)]
     pub fn wait_for_match_upload(&mut self) {
         self.sharing.wait();
@@ -1298,12 +1304,9 @@ impl Core {
         // before the tutorial was seen does not bring its offer back.
         staged.interface.tutorial_seen |= self.settings.interface.tutorial_seen;
         // Nor is `share_asked` (R22.1): nothing sets it back, and a choice
-        // made on the Settings screen is an answer to the question.
+        // made on the Settings screen is an answer to the prompt.
         let chose_sharing = staged.network.share_matches != self.settings.network.share_matches;
         staged.network.share_asked |= self.settings.network.share_asked || chose_sharing;
-        if chose_sharing {
-            self.sharing.chosen_in_settings();
-        }
         let applied = apply_staged(&self.settings, staged);
         self.settings = applied.settings;
         // What the player applied is what the file holds from now on.

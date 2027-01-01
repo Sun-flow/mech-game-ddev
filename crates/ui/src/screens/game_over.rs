@@ -42,7 +42,7 @@ use crate::base::theme::{
     COLOURS, CONTROL_HEIGHT_POINTS, HEADING_POINTS, ITEM_SPACING_POINTS, PANEL_MARGIN_POINTS,
     choice_outline, colour, font, outline_stroke, paint_control_box, panel_frame,
 };
-use crate::frame::{AppRequest, MatchShare};
+use crate::frame::AppRequest;
 
 mod spending;
 #[cfg(test)]
@@ -70,9 +70,6 @@ pub struct State {
     /// The button that opened Settings or the Feedback screen from here:
     /// focus goes back to it when the screen comes back on top (W6).
     back_from: Option<Button>,
-    /// The question of R22.2 was answered in the last frame, and its
-    /// buttons go: focus goes to the screen's first control.
-    share_answered: bool,
 }
 
 impl State {
@@ -304,37 +301,6 @@ texts! {
 
     /// Section 10.8: the kept file's name, never its path.
     pub(crate) const SAVED_AS: TextEntry = entry("game_over.saved_as", "Saved as FILE");
-
-    /// Section 22.1 (R22.2): the question, asked once.
-    pub(crate) const SHARE_QUESTION: TextEntry = entry(
-        "game_over.share.question",
-        "Share your finished matches with the game's developers? It helps the AI learn from real armies.",
-    );
-
-    /// R22.2: the answer that turns sharing on and sends this match.
-    pub(crate) const SHARE_YES: TextEntry = entry("game_over.share.yes", "Share matches");
-
-    /// R22.2: the answer that leaves sharing off.
-    pub(crate) const SHARE_NO: TextEntry = entry("game_over.share.no", "No thanks");
-
-    /// R22.2: what is sent, and where to change it, under the buttons.
-    pub(crate) const SHARE_NOTE: TextEntry = entry(
-        "game_over.share.note",
-        "A match is sent without names or chat. You can change this in Settings, under Network.",
-    );
-
-    /// R22.7: this match is on its way.
-    pub(crate) const SHARING: TextEntry = entry("game_over.share.sending", "Sharing this match...");
-
-    /// R22.7: the service took this match.
-    pub(crate) const SHARED: TextEntry = entry(
-        "game_over.share.sent",
-        "This match was shared with the developers.",
-    );
-
-    /// R22.7: this match was not sent.
-    pub(crate) const NOT_SHARED: TextEntry =
-        entry("game_over.share.not_sent", "This match could not be shared.");
 
     /// Section 10.8: Send feedback (section 10.14).
     pub(crate) const SEND_FEEDBACK: TextEntry = entry("game_over.send_feedback", "Send feedback");
@@ -926,19 +892,7 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
         focus::start_on_nothing(context.egui);
         Some(button)
     } else {
-        if std::mem::take(&mut state.share_answered) {
-            // R22.2: the question's buttons are gone; focus goes to where
-            // the screen starts it, its first control.
-            focus::start_on_first_control(context.egui);
-        }
         None
-    };
-    // Section 22.6: neither the question nor the line in a replay or in the
-    // tutorial's match.
-    let share = if replay || tutorial {
-        MatchShare::Nothing
-    } else {
-        context.input.app.match_share
     };
 
     let parts = Parts {
@@ -999,11 +953,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     } else {
         1.0
     };
-    let share_height = share_height(ui, share, room);
     let footer_height = rows * CONTROL_HEIGHT_POINTS
         + (rows - 1.0) * ui.spacing().item_spacing.y
         + 2.0 * ITEM_SPACING_POINTS
-        + share_height
         + if kept.is_some() {
             line_height + ITEM_SPACING_POINTS
         } else {
@@ -1034,18 +986,9 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
     let buttons_rect = Rect::from_min_max(
         Pos2::new(
             inner.left(),
-            (inner.top() + saved_height + share_height).min(inner.bottom()),
-        ),
-        inner.max,
-    );
-    // Section 22.6: the question or the line, above the row of buttons and
-    // under the "Saved as" line.
-    let share_rect = Rect::from_min_max(
-        Pos2::new(
-            inner.left(),
             (inner.top() + saved_height).min(inner.bottom()),
         ),
-        Pos2::new(inner.right(), buttons_rect.top()),
+        inner.max,
     );
     // Section 10.8 (A155): the buttons are added before the "Saved as" line
     // above them, so their ids do not change when it appears and Save match
@@ -1068,20 +1011,6 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
             }
         });
     });
-    // R22.2: the question's buttons are added after the screen's own, so
-    // they come after them in the Tab order and focus never starts on them.
-    let answered = ui
-        .scope_builder(UiBuilder::new().max_rect(share_rect), |ui| {
-            share_block(ui, share)
-        })
-        .inner;
-    if let Some(share) = answered {
-        state.share_answered = true;
-        context
-            .out
-            .requests
-            .push(AppRequest::AnswerShareMatches { share });
-    }
     if let Some(file) = kept {
         ui.scope_builder(UiBuilder::new().max_rect(inner), |ui| {
             // One line: a name can hold four players' names (section 13.3).
@@ -1126,81 +1055,6 @@ pub fn show(context: &mut ScreenContext<'_, '_>, state: &mut State) {
                 context.out.commands.push(Command::Leave);
             }
             Button::MainMenu => {}
-        }
-    }
-}
-
-/// The height of text wrapped to `width`.
-fn wrapped_height(ui: &Ui, words: RichText, width: f32, style: TextStyle) -> f32 {
-    egui::WidgetText::from(words)
-        .into_galley(ui, Some(egui::TextWrapMode::Wrap), width, style)
-        .size()
-        .y
-}
-
-/// Section 22.6: how much of the footer the question or the line takes,
-/// with the space under it; 0 for neither.
-fn share_height(ui: &Ui, share: MatchShare, width: f32) -> f32 {
-    let note = |entry: &TextEntry| {
-        wrapped_height(ui, small_muted(text(entry)), width, TextStyle::Small) + ITEM_SPACING_POINTS
-    };
-    match share {
-        MatchShare::Nothing => 0.0,
-        MatchShare::Ask => {
-            wrapped_height(
-                ui,
-                RichText::new(text(&SHARE_QUESTION)),
-                width,
-                TextStyle::Body,
-            ) + ui.spacing().item_spacing.y
-                + CONTROL_HEIGHT_POINTS
-                + ui.spacing().item_spacing.y
-                + note(&SHARE_NOTE)
-        }
-        MatchShare::Sending => note(&SHARING),
-        MatchShare::Sent => note(&SHARED),
-        MatchShare::NotSent => note(&NOT_SHARED),
-    }
-}
-
-/// Section 22.6: the question of R22.2, or the line of R22.7. Returns the
-/// answer when one of the question's buttons was pressed: `true` for "Share
-/// matches", `false` for "No thanks".
-fn share_block(ui: &mut Ui, share: MatchShare) -> Option<bool> {
-    let line = |ui: &mut Ui, entry: &TextEntry| {
-        ui.add(egui::Label::new(small_muted(text(entry))).wrap());
-    };
-    match share {
-        MatchShare::Nothing => None,
-        MatchShare::Ask => {
-            let mut answer = None;
-            ui.add(egui::Label::new(text(&SHARE_QUESTION)).wrap());
-            ui.horizontal(|ui| {
-                let button = |words: &str| {
-                    egui::Button::new(words.to_string())
-                        .min_size(Vec2::new(0.0, CONTROL_HEIGHT_POINTS))
-                };
-                if ui.add(button(text(&SHARE_YES))).clicked() {
-                    answer = Some(true);
-                }
-                if ui.add(button(text(&SHARE_NO))).clicked() {
-                    answer = Some(false);
-                }
-            });
-            line(ui, &SHARE_NOTE);
-            answer
-        }
-        MatchShare::Sending => {
-            line(ui, &SHARING);
-            None
-        }
-        MatchShare::Sent => {
-            line(ui, &SHARED);
-            None
-        }
-        MatchShare::NotSent => {
-            line(ui, &NOT_SHARED);
-            None
         }
     }
 }

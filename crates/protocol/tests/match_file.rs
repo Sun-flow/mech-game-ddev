@@ -191,7 +191,7 @@ fn r22_8_the_start_the_upload_service_reads() {
         assert_eq!(&bytes[id_at..id_at + 16], &file.match_id.0);
         assert_eq!(bytes[id_at + 16], file.layout);
         // The copy a player shares (R22.4) starts the same way, but for
-        // its length, which the names no longer add to.
+        // its length, which the clock time no longer adds to.
         let copy = encode_match_file(&file.shared_copy());
         assert_eq!(&copy[..8], &bytes[..8]);
         assert_eq!(&copy[12..id_at + 17], &bytes[12..id_at + 17]);
@@ -615,6 +615,20 @@ fn a133_without_names_empties_every_seat_name_and_nothing_else() {
     for seat in &mut expected.seats {
         seat.name = String::new();
     }
+    assert_eq!(copy, expected);
+}
+
+/// R22.4 (A269): the copy a player shares keeps every seat's name and has
+/// no clock time; it is the file otherwise.
+#[test]
+fn r22_4_the_shared_copy_keeps_the_names_and_has_no_clock_time() {
+    let mut file = sample_file();
+    file.started = 1_798_797_000_000;
+    assert!(file.seats.iter().any(|seat| !seat.name.is_empty()));
+    let copy = file.shared_copy();
+    assert_eq!(copy.started, 0);
+    let mut expected = file;
+    expected.started = 0;
     assert_eq!(copy, expected);
 }
 

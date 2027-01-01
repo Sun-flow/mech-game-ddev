@@ -1,7 +1,7 @@
 //! SPECS.md section 22 without the frame: which match files can be sent
-//! (R22.3), the copy that is sent (R22.4), the question and the setting
-//! (R22.1, R22.2), one request on a thread of its own with its event
-//! (R22.5, R22.6), to a server of the test's own (AC149 to AC151).
+//! (R22.3), the copy that is sent (R22.4), the setting (R22.1), one request
+//! on a thread of its own with its event (R22.5, R22.6), to a server of
+//! the test's own (AC149 to AC151).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,7 +16,6 @@ use protocol::{EventKind, MatchFile, MatchId, StateDigest};
 use settings::NetworkSettings;
 use sim::LayoutId;
 use sim::rules::situation::Situation;
-use ui::frame::MatchShare;
 
 use super::{Sharing, THREAD_NAME, can_be_sent, copy_of, send};
 use crate::logsink::LogSink;
@@ -78,7 +77,7 @@ fn finished(id: u8) -> MatchFile {
     }
 }
 
-/// The settings a first start has: nothing shared, nothing asked yet.
+/// The settings a first start has: nothing shared, nothing answered yet.
 fn not_asked() -> NetworkSettings {
     settings::Settings::default().network
 }
@@ -167,43 +166,37 @@ fn r22_3_which_match_files_can_be_sent() {
     assert!(!can_be_sent(&later));
 }
 
-/// R22.4: the copy has every name empty and no clock time, and is the file
-/// otherwise; it still reads as a match file.
+/// R22.4 (A269): the copy keeps every seat's display name and has no clock
+/// time, and is the file otherwise; it still reads as a match file.
 #[test]
-fn r22_4_the_copy_has_no_names_and_no_clock_time() {
+fn r22_4_the_copy_keeps_the_names_and_has_no_clock_time() {
     let file = finished(2);
     let copy = copy_of(&file);
-    assert!(copy.seats.iter().all(|seat| seat.name.is_empty()));
+    let names: Vec<&str> = copy.seats.iter().map(|seat| seat.name.as_str()).collect();
+    assert_eq!(names, ["Kestrel", "Halcyon"]);
     assert_eq!(copy.started, 0);
     let mut expected = file.clone();
-    for seat in &mut expected.seats {
-        seat.name.clear();
-    }
     expected.started = 0;
     assert_eq!(copy, expected);
     let bytes = protocol::match_file::encode_match_file(&copy);
     assert_eq!(decode_match_file(&bytes), Ok(copy));
     // The file on disk is not touched.
-    assert_eq!(file.seats[0].name, "Kestrel");
+    assert_eq!(file.started, 1_798_797_000_000);
 }
 
-/// AC149: with `share_matches` off and the question answered "No thanks"
-/// before, a finished match is not sent and nothing is asked.
+/// AC149: with `share_matches` off, a finished match is not sent, whether
+/// the player answered "No thanks" or has not answered yet.
 #[test]
 fn ac149_off_sends_nothing() {
     let server = TestServer::start(vec![Answer::Status(201)]);
     let (log, sink) = recording();
-    let mut sharing = Sharing::default();
-    let file = finished(3);
-    sharing.match_file_written(
-        &file,
-        true,
-        &declined(),
-        Some(&to(server.service(SOON))),
-        &sink,
-    );
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Nothing);
-    assert_eq!(sharing.started(), 0, "no upload was started");
+    let service = to(server.service(SOON));
+    for (number, network) in [declined(), not_asked()].into_iter().enumerate() {
+        let mut sharing = Sharing::default();
+        let file = finished(3 + number as u8);
+        sharing.match_file_written(&file, true, &network, Some(&service), &sink);
+        assert_eq!(sharing.started(), 0, "no upload was started");
+    }
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
 }
@@ -217,15 +210,10 @@ fn ac149_on_sends_the_copy_once() {
     let server = TestServer::start(vec![Answer::Status(201)]);
     let (log, sink) = recording();
     let mut sharing = Sharing::default();
-    let file = finished(4);
+    let file = finished(5);
     let service = to(server.service(SOON));
     sharing.match_file_written(&file, true, &shares(), Some(&service), &sink);
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Sending);
     sharing.wait();
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Sent);
-    // Another match's Game over screen shows nothing of this one.
-    assert_eq!(sharing.status(Some(MatchId([9; 16]))), MatchShare::Nothing);
-    assert_eq!(sharing.status(None), MatchShare::Nothing);
 
     let requests = server.requests();
     assert_eq!(requests.len(), 1);
@@ -238,12 +226,9 @@ fn ac149_on_sends_the_copy_once() {
     let sent = request.file();
     let read = decode_match_file(&sent).expect("a match file");
     assert_eq!(read, copy_of(&file));
-    assert!(read.seats.iter().all(|seat| seat.name.is_empty()));
+    assert_eq!(read.seats[0].name, "Kestrel");
+    assert_eq!(read.seats[1].name, "Halcyon");
     assert_eq!(read.started, 0);
-    assert!(
-        !sent.windows(7).any(|window| window == b"Kestrel"),
-        "no name is in the bytes"
-    );
     assert_eq!(
         sent_events(&log),
         vec![(Some(file.match_id), sent.len() as u64, true)]
@@ -251,119 +236,65 @@ fn ac149_on_sends_the_copy_once() {
 
     // The file is written again (kept, or a later frame): not sent again.
     sharing.match_file_written(&file, true, &shares(), Some(&service), &sink);
+    sharing.wait();
     assert_eq!(sharing.started(), 1, "one upload for the match");
     assert_eq!(server.requests().len(), 1);
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Sent);
 }
 
-/// R22.3: nothing is sent or asked for a match that may not be (the
-/// tutorial's, or with the debug tools on), for one that cannot be, or in
-/// a build with no service.
+/// R22.3: "Turning the setting on sends no earlier match": a match whose
+/// Game over came with the setting off is not sent when its file is
+/// written again with the setting on; the next match is.
+#[test]
+fn r22_3_turning_the_setting_on_sends_no_earlier_match() {
+    let server = TestServer::start(vec![Answer::Status(201)]);
+    let (log, sink) = recording();
+    let service = to(server.service(SOON));
+    let mut sharing = Sharing::default();
+    let earlier = finished(6);
+    sharing.match_file_written(&earlier, true, &not_asked(), Some(&service), &sink);
+    sharing.match_file_written(&earlier, true, &shares(), Some(&service), &sink);
+    assert_eq!(sharing.started(), 0, "no upload was started");
+    assert!(server.requests().is_empty());
+
+    let next = finished(7);
+    sharing.match_file_written(&next, true, &shares(), Some(&service), &sink);
+    sharing.wait();
+    assert_eq!(sharing.started(), 1);
+    assert_eq!(
+        sent_events(&log)
+            .into_iter()
+            .map(|(id, _, ok)| (id, ok))
+            .collect::<Vec<_>>(),
+        [(Some(next.match_id), true)]
+    );
+}
+
+/// R22.3: nothing is sent for a match that may not be (the tutorial's, or
+/// with the debug tools on), for one that cannot be, or in a build with no
+/// service.
 #[test]
 fn r22_3_nothing_for_a_match_that_may_not_be_sent() {
     let server = TestServer::start(vec![Answer::Status(201)]);
     let (log, sink) = recording();
     let service = to(server.service(SOON));
-    for network in [shares(), not_asked()] {
-        let mut sharing = Sharing::default();
-        let file = finished(5);
-        // May not.
-        sharing.match_file_written(&file, false, &network, Some(&service), &sink);
-        assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Nothing);
-        // Cannot: not finished.
-        let mut running = finished(6);
-        running.outcome = MatchOutcome::NotFinished;
-        sharing.match_file_written(&running, true, &network, Some(&service), &sink);
-        assert_eq!(sharing.status(Some(running.match_id)), MatchShare::Nothing);
-        // No service in this build.
-        sharing.match_file_written(&file, true, &network, None, &sink);
-        assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Nothing);
-        assert!(!sharing.answer(true, Some(&service), &sink));
-        assert_eq!(sharing.started(), 0, "no upload was started");
-    }
-    assert!(server.requests().is_empty());
-    assert!(sent_events(&log).is_empty());
-}
-
-/// R22.2: while neither key is on, the Game over screen asks; nothing is
-/// sent before the answer. "Share matches" sends the match that waited;
-/// a second answer is an answer to nothing.
-#[test]
-fn r22_2_the_question_and_share_matches() {
-    let server = TestServer::start(vec![Answer::Status(201)]);
-    let (log, sink) = recording();
-    let service = to(server.service(SOON));
-    let mut sharing = Sharing::default();
-    let file = finished(7);
-    sharing.match_file_written(&file, true, &not_asked(), Some(&service), &sink);
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Ask);
-    assert_eq!(sharing.started(), 0, "nothing before the answer");
-    assert!(server.requests().is_empty());
-
-    assert!(sharing.answer(true, Some(&service), &sink));
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Sending);
-    sharing.wait();
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Sent);
-    let requests = server.requests();
-    assert_eq!(requests.len(), 1);
-    assert_eq!(decode_match_file(&requests[0].file()), Ok(copy_of(&file)));
-    assert_eq!(sent_events(&log).len(), 1);
-
-    assert!(!sharing.answer(true, Some(&service), &sink));
-    assert_eq!(sharing.started(), 1);
-    assert_eq!(server.requests().len(), 1);
-}
-
-/// R22.2: "No thanks" sends nothing, and the question is gone.
-#[test]
-fn r22_2_no_thanks_sends_nothing() {
-    let server = TestServer::start(vec![Answer::Status(201)]);
-    let (log, sink) = recording();
-    let service = to(server.service(SOON));
     let mut sharing = Sharing::default();
     let file = finished(8);
-    sharing.match_file_written(&file, true, &not_asked(), Some(&service), &sink);
-    assert!(sharing.answer(false, Some(&service), &sink));
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Nothing);
-    assert!(server.requests().is_empty());
-    assert!(sent_events(&log).is_empty());
-    // An answer with nothing asked, and one before any match.
-    assert!(!sharing.answer(true, Some(&service), &sink));
-    assert!(!Sharing::default().answer(true, Some(&service), &sink));
-    assert_eq!(sharing.started(), 0, "no upload was started");
-}
-
-/// R22.1: a choice on the Settings screen takes the question back, and the
-/// match that waited is not sent; it changes nothing of a match on its way.
-#[test]
-fn r22_1_a_choice_in_settings_takes_the_question_back() {
-    let server = TestServer::start(vec![Answer::Status(201)]);
-    let (log, sink) = recording();
-    let service = to(server.service(SOON));
-    let mut sharing = Sharing::default();
-    sharing.chosen_in_settings();
-    let file = finished(0x30);
-    sharing.match_file_written(&file, true, &not_asked(), Some(&service), &sink);
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Ask);
-    sharing.chosen_in_settings();
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Nothing);
-    assert!(!sharing.answer(true, Some(&service), &sink));
+    // May not.
+    sharing.match_file_written(&file, false, &shares(), Some(&service), &sink);
+    // Cannot: not finished.
+    let mut running = finished(9);
+    running.outcome = MatchOutcome::NotFinished;
+    sharing.match_file_written(&running, true, &shares(), Some(&service), &sink);
+    // No service in this build.
+    sharing.match_file_written(&file, true, &shares(), None, &sink);
     assert_eq!(sharing.started(), 0, "no upload was started");
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
-
-    let mut sharing = Sharing::default();
-    let file = finished(0x31);
-    sharing.match_file_written(&file, true, &shares(), Some(&service), &sink);
-    sharing.chosen_in_settings();
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Sending);
-    sharing.wait();
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Sent);
 }
 
 /// AC151: a service that answers 500, one that never answers and one that
-/// is not there each end in "could not be shared", one request at most,
-/// `match_sent` with `ok` false, and no second try.
+/// is not there each end with one request at most, `match_sent` with `ok`
+/// false, and no second try.
 #[test]
 fn ac151_a_failed_upload_is_dropped() {
     let failing = TestServer::start(vec![Answer::Status(500)]);
@@ -386,15 +317,13 @@ fn ac151_a_failed_upload_is_dropped() {
         let file = finished(0x10 + number as u8);
         sharing.match_file_written(&file, true, &shares(), Some(&service), &sink);
         sharing.wait();
-        assert_eq!(sharing.status(Some(file.match_id)), MatchShare::NotSent);
         let events = sent_events(&log);
         assert_eq!(events.len(), 1, "case {number}");
         assert_eq!(events[0].0, Some(file.match_id));
         assert!(!events[0].2, "case {number}");
         // Not tried again, whatever is written of the match later.
         sharing.match_file_written(&file, true, &shares(), Some(&service), &sink);
-        sharing.take_answers();
-        assert_eq!(sharing.status(Some(file.match_id)), MatchShare::NotSent);
+        sharing.wait();
         assert_eq!(sharing.started(), 1, "case {number}: one attempt");
         if let Some(server) = server {
             assert_eq!(server.requests().len(), 1, "case {number}");
@@ -420,22 +349,19 @@ fn ac151_a_failed_upload_writes_one_line_with_no_address() {
     let bytes = protocol::match_file::encode_match_file(&copy_of(&finished(0x40)));
     let id = MatchId([0x40; 16]);
     let lines = Lines::default();
-    let sent = tracing::subscriber::with_default(lines.clone(), || {
-        [
-            send(&bytes, id, &to(failing.service(SOON)), &log),
-            send(
-                &bytes,
-                id,
-                &to(silent.service(Duration::from_millis(300))),
-                &log,
-            ),
-            send(&bytes, id, &to(nowhere), &log),
-            // Over the limit of R22.5: not sent, with its event and line.
-            send(&noise(400 * 1024), id, &to(failing.service(SOON)), &log),
-            send(&bytes, id, &to(failing.service(SOON)), &log),
-        ]
+    tracing::subscriber::with_default(lines.clone(), || {
+        send(&bytes, id, &to(failing.service(SOON)), &log);
+        send(
+            &bytes,
+            id,
+            &to(silent.service(Duration::from_millis(300))),
+            &log,
+        );
+        send(&bytes, id, &to(nowhere), &log);
+        // Over the limit of R22.5: not sent, with its event and line.
+        send(&noise(400 * 1024), id, &to(failing.service(SOON)), &log);
+        send(&bytes, id, &to(failing.service(SOON)), &log);
     });
-    assert_eq!(sent, [false, false, false, false, true]);
     assert_eq!(failing.requests().len(), 2);
     let warn = tracing::Level::WARN;
     let written = lines.written();
@@ -472,27 +398,26 @@ fn ac151_a_failed_upload_writes_one_line_with_no_address() {
 }
 
 /// R22.6: the caller does not wait for the request: with a service that
-/// never answers, the call returns at once and the stage stays "sending"
-/// until the answer is taken. The thread's name is `match-upload`.
+/// never answers, the call returns at once, and the attempt ends on its
+/// own thread with its event. The thread's name is `match-upload`.
 #[test]
 fn r22_6_nothing_waits_for_the_upload() {
     assert_eq!(THREAD_NAME, "match-upload");
     let silent = TestServer::start(vec![Answer::Silent]);
-    let (_log, sink) = recording();
-    let service = to(silent.service(Duration::from_secs(2)));
+    let (log, sink) = recording();
+    let service = to(silent.service(Duration::from_millis(1_500)));
     let mut sharing = Sharing::default();
     let file = finished(0x20);
     let before = std::time::Instant::now();
     sharing.match_file_written(&file, true, &shares(), Some(&service), &sink);
-    sharing.take_answers();
     assert!(before.elapsed() < Duration::from_secs(1));
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Sending);
-    // A new match takes its place on the next Game over screen; the old
-    // answer changes nothing of the new one.
-    let next = finished(0x21);
-    sharing.match_file_written(&next, true, &declined(), Some(&service), &sink);
-    std::thread::sleep(Duration::from_millis(2_300));
-    sharing.take_answers();
-    assert_eq!(sharing.status(Some(next.match_id)), MatchShare::Nothing);
-    assert_eq!(sharing.status(Some(file.match_id)), MatchShare::Nothing);
+    assert!(sent_events(&log).is_empty(), "the attempt is still going");
+    sharing.wait();
+    assert_eq!(
+        sent_events(&log)
+            .into_iter()
+            .map(|(id, _, ok)| (id, ok))
+            .collect::<Vec<_>>(),
+        [(Some(file.match_id), false)]
+    );
 }

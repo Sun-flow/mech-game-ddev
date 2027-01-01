@@ -1281,7 +1281,7 @@ fn r22_1_share_matches_is_a_switch_on_the_network_page() {
     assert!(has_text(&harness, "Share matches"));
     assert!(has_text(
         &harness,
-        "Send each finished match to the game's developers, without names, so the AI can learn from real armies"
+        "Send each finished match to the game's developers, for improving and balancing the game"
     ));
     assert!(!Settings::default().network.share_matches);
     assert!(!Settings::default().network.share_asked);
