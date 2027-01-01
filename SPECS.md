@@ -7525,7 +7525,7 @@ P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answ
   A match against the AI is sent like an online one, and so is one that ended in a surrender or a forfeit.
   A replay, the bench scene and the sandbox write no match file (section 13.2) and send nothing.
   In an online match each client decides by its own setting and sends its own copy; the game does not tell the other players of a match what a player's setting is.
-  That copy holds the sharer's own display name and no other person's (R22.4; A273), so the name of a player who has not agreed leaves no machine.
+  That copy holds the sharer's own display name and no other person's (R22.4; A273), so the name of a player who has not agreed is in no copy that is sent.
   A match is sent at most once by a client, when its file is written at Game over with `share_matches` on.
   Turning the setting on sends no earlier match.
 
@@ -7535,8 +7535,9 @@ P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answ
   So it holds the game version, the match ID, the layout and the settings, each seat's slot, team, colour and whether it is a person or an AI of which level, the sender's display name and the names the match gave its AI seats, the ban lists, every round's plans with their nonces and the attempts with their digests, and the outcome.
   The sender's name stays in it: a display name is not counted as personal information here, and the files are to show one player's boards across matches (A269).
   The other people's names do not: a player's name is sent only by that player's own game, once they have agreed, so the name of a player who declined, or has not been asked, is in no copy (A273).
-  The copies the sharing players of one match send have the same match ID, and together they hold the names of exactly those players.
-  Where the game cannot tell which seat is its own when the file is written, no person's name stays.
+  The copies the sharing players of one match send have the same match ID, and together they hold the names of those players whose copy arrived, and of nobody else.
+  The game remembers its seat in a match the player left, whose file is written when the game is back at the main menu.
+  Where it cannot tell which seat is its own, no person's name stays.
   It holds no chat, no network address, no path and no clock time of the player's machine.
   The one person's name in it shows which seat sent it.
   The file in `matches/` stays as it is, and the copy of a match in a feedback file still has its names emptied (section 13.10).
@@ -7595,7 +7596,7 @@ P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answ
 - **The protocol, the match file and the simulation** are unchanged; no version rises for this section.
 - **Threads (section 5.3).** `game` starts one short-lived thread for each match it sends (R22.6).
 - **Section 15.2 (Later)** loses "Uploading each match file at Game over, with a consent setting" and gains "The board database and what the AI reads from uploaded matches (the AI plan's fourth stage)".
-- **The root `README.md`** gains a section "Share your matches", which says what is sent, display names included, that it is off until the player says yes, where to turn it off, and that a sent match cannot be taken back.
+- **The root `README.md`** gains a section "Share your matches", which says what is sent, the player's own display name included, that it is off until the player says yes, where to turn it off, and that a sent match cannot be taken back.
 
 ### 22.6 Screens
 

@@ -33,7 +33,8 @@ treemom chose "Keep names", whose line on the page read "Names are sent and stor
 
 > display name is not going to be considered "personal information", so don't worry about it if it's included. it should be.
 
-So the copy keeps each seat's display name, and the prompt and the README say that names are sent (A269).
+So the copy keeps display names, and the prompt and the README say that a name is sent (A269).
+Whose names it keeps she settled the same day: the sender's own alone (A273, below).
 This is her ruling for the copy of a match that is uploaded.
 It does not change the feedback file, whose copy of a match still has no names, or the logs (HR7).
 
