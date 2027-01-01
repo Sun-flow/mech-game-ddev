@@ -10,3 +10,4 @@
 | P80.6 | What happens to a match whose upload failed? | It is dropped, as proposed (A271). | [note](../decisions/2027-01-01-match-uploads.md) |
 | P80.7 | Does the player see that a match was sent? | No: sending is silent (A270). | [note](../decisions/2027-01-01-match-uploads.md) |
 | P80.8 | Are matches of a developer's own build sent? | No, as proposed (A271). | [note](../decisions/2027-01-01-match-uploads.md) |
+| P80.12 | A sharer's copy of an online match holds the other players' display names, also of a player who answered "No thanks": is that meant? | No: "strip the names of declined players". A copy keeps the sender's own name and no other person's (A273). | [note](../decisions/2027-01-01-match-uploads.md) |

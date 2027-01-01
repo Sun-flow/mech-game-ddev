@@ -1014,7 +1014,7 @@ The delays come from a seeded generator and a fake clock.
   For it the operating system looks up the service's name, and on Windows the system's certificate check may ask the certificate's issuer whether the certificate was withdrawn; the game sends neither of these itself (P60.7).
   What a feedback file may contain is unchanged (HR7, LG6; section 13.10): no display name, chat, relay address, log folder or path, and network addresses only in a diagnostics log the player ticked although the form marked it.
   The service sees the sending machine's network address, as any server does, and does not keep it (R18.17).
-- **R22.11 What leaves the machine with a shared match** is in section 22.4: while the player has turned on Share matches, and never before, the game sends each finished match's file, with its players' display names, to the same service, the one thing it sends without a press.
+- **R22.11 What leaves the machine with a shared match** is in section 22.4: while the player has turned on Share matches, and never before, the game sends each finished match's file, with that player's display name and no other person's, to the same service, the one thing it sends without a press.
 
 ### 7.12 Reaching eight players
 
@@ -2399,7 +2399,7 @@ Section 22.1 has its words, its two buttons and when it is not shown.
 | Settings | Enter | Settings; Back returns here |
 | Send feedback | Enter | The Feedback screen (section 10.14); Cancel or Done returns here |
 | Send feedback (after the line "The game closed unexpectedly last time.") | Enter | The same screen, on the form "Report a problem" with About set to "Crash or freeze", and the files of that run offered (Q230) |
-| Display name | type; Enter, or moving focus away, saves | Saved in the settings file at once; sent only to the players of a match and, in the copy of a match a player of it shares, to the game's service (R22.4) |
+| Display name | type; Enter, or moving focus away, saves | Saved in the settings file at once; sent only to the players of a match and, in the copy of a match the player shares themselves, to the game's service (R22.4) |
 | "Share matches" and "No thanks" on the share prompt | Enter; Escape answers "No thanks" | Closes the prompt and writes the answer to the settings file (R22.2) |
 | Quit | Enter | Closes the game |
 | Sandbox (only while the debug tools are on) | Enter | The sandbox (section 13.7; Q116) |
@@ -7493,11 +7493,11 @@ It is the third stage of the plan for the AI that she approved in outline on 202
 It is not built until it is merged.
 Everything outside this section that it does not change holds as written; sections 2.4, 5.3, 7.11, 10.2, 10.9, 12.11, 13.2, 13.10 and 15.2 each say in one place that this section adds to them.
 
-**What it builds.** With the player's consent, asked when the game first opens, the game sends the file of each match it finishes, with its players' display names, to the game's own service; the service stores it; treemom's account fetches the files.
+**What it builds.** With the player's consent, asked when the game first opens, the game sends the file of each match it finishes, with the player's own display name, to the game's own service; the service stores it; treemom's account fetches the files.
 What is made of the files, the board database of the plan's fourth stage and anything the AI reads, is not in this section (section 22.8).
 
-**Decisions.** treemom answered P80.1 to P80.8 on 2027-01-01 (A268 to A271).
-P80.9 to P80.12 of `context/open-questions/P80.md` are readings she has not answered: a rule that names one of them is written on its default and holds until she does.
+**Decisions.** treemom answered P80.1 to P80.8 on 2027-01-01 (A268 to A271), and P80.12 the same day (A273).
+P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answered: a rule that names one of them is written on its default and holds until she does.
 
 ### 22.1 Consent: the setting and the prompt
 
@@ -7509,7 +7509,7 @@ P80.9 to P80.12 of `context/open-questions/P80.md` are readings she has not answ
   An Apply that changes `share_matches` turns `share_asked` on too: a player who chose on the Settings screen is not asked.
 - **R22.2 The prompt (A268, A270).** The main menu (section 10.2) asks in a dialog over it (section 10.1, "Dialogs") while both keys are off: so when the game opens for the first time, and at a later start for a player who has not answered, as one who had the game before this section or who closed it with the dialog open.
   It is not shown with the debug tools on (section 13.7) or in a build with no service address (R18.16), which send nothing (R22.3).
-  The dialog reads "Share your finished matches with the game's developers, for improving and balancing the game?", under that in small muted text "A match is sent with its players' display names and without chat. You can change this in Settings, under Network.", and has the buttons "Share matches" and "No thanks".
+  The dialog reads "Share your finished matches with the game's developers, for improving and balancing the game?", under that in small muted text "A match is sent with your display name and without chat. You can change this in Settings, under Network.", and has the buttons "Share matches" and "No thanks".
   "Share matches" turns both keys on and writes the settings file at once; the matches that end from then on are sent (R22.3).
   "No thanks" turns `share_asked` on and writes the file at once.
   After either the prompt is not shown again, and the setting stays on the Network page.
@@ -7525,17 +7525,20 @@ P80.9 to P80.12 of `context/open-questions/P80.md` are readings she has not answ
   A match against the AI is sent like an online one, and so is one that ended in a surrender or a forfeit.
   A replay, the bench scene and the sandbox write no match file (section 13.2) and send nothing.
   In an online match each client decides by its own setting and sends its own copy; the game does not tell the other players of a match what a player's setting is.
-  That copy holds the display name of every player of the match, also of one who does not share (R22.4; P80.12).
+  That copy holds the sharer's own display name and no other person's (R22.4; A273), so the name of a player who has not agreed leaves no machine.
   A match is sent at most once by a client, when its file is written at Game over with `share_matches` on.
   Turning the setting on sends no earlier match.
 
 ### 22.2 What is sent
 
-- **R22.4 The copy (A269; P80.9).** The match file as section 13.3 lays it out and as `session` produced it at Game over, with `started` 0.
-  So it holds the game version, the match ID, the layout and the settings, each seat's display name, slot, team, colour and whether it is a person or an AI of which level, the ban lists, every round's plans with their nonces and the attempts with their digests, and the outcome.
-  The names stay in it: a display name is not counted as personal information here, and the files are to show one player's boards across matches (A269).
-  It holds no chat, no network address, no path and no clock time of the player's machine, and no field of it names the sender.
-  What it records can still show which seat, and so which name, sent it: in a match against the AI the one person is the sender, and a client records a lost connection, and a battle it did not finish, as it saw them itself (section 13.3, fields 8 and 9).
+- **R22.4 The copy (A269, A273; P80.9).** The match file as section 13.3 lays it out and as `session` produced it at Game over, with `started` 0 and with the `name` of every person's seat but the sender's own emptied.
+  So it holds the game version, the match ID, the layout and the settings, each seat's slot, team, colour and whether it is a person or an AI of which level, the sender's display name and the names the match gave its AI seats, the ban lists, every round's plans with their nonces and the attempts with their digests, and the outcome.
+  The sender's name stays in it: a display name is not counted as personal information here, and the files are to show one player's boards across matches (A269).
+  The other people's names do not: a player's name is sent only by that player's own game, once they have agreed, so the name of a player who declined, or has not been asked, is in no copy (A273).
+  The copies the sharing players of one match send have the same match ID, and together they hold the names of exactly those players.
+  Where the game cannot tell which seat is its own when the file is written, no person's name stays.
+  It holds no chat, no network address, no path and no clock time of the player's machine.
+  The one person's name in it shows which seat sent it.
   The file in `matches/` stays as it is, and the copy of a match in a feedback file still has its names emptied (section 13.10).
 - **R22.5 The request.** One HTTPS `POST` to the service address (R18.16) plus `/v1/match`, with the copy's bytes packed with gzip as the body, `Content-Type: application/gzip` and the header `X-Game-Version`, made by the client of R18.15 with its limits: 30 seconds for the whole exchange, no redirect followed, the server's certificate checked against the system's roots, no proxy read.
   A copy that packs to more than 256 KiB is not sent: no match comes near that (an eight-player round robin of forty rounds packs to under 8 KiB), and the service takes no more (R22.8).
@@ -7560,7 +7563,7 @@ P80.9 to P80.12 of `context/open-questions/P80.md` are readings she has not answ
   It keeps no sender address, no header of the request and no log of them, as for feedback, and nothing can be read through it.
 - **R22.9 The limit.** One address may make 20 requests to `/v1/match` in 60 seconds, counted by a rate limiting binding of its own, so that the eight players of a round robin behind one address are all taken and a match upload never uses up the 5 of `/v1/feedback`; a request over it is answered 429 and stored nowhere.
 - **R22.10 Fetching.** `python3 server/fetch.py --matches --since YYYY-MM-DD --out FOLDER` lists the rows of `matches` received on or after that date and writes each object to FOLDER as `ID.mgm`, unpacked, refusing one that unpacks to more than a match file's 12 bytes and 16 MiB.
-  A fetched file holds its players' display names (R22.4): it is a tester's data, kept out of the repository like the files of a data folder (`context/notes.md`, "Hazards").
+  A fetched file holds its sender's display name (R22.4): it is a tester's data, kept out of the repository like the files of a data folder (`context/notes.md`, "Hazards").
   Several clients send the same match, and anyone can post to a public address: the table shows each row's match ID, and what reads the files later keeps one copy of a match and only files that `mech-harness verify` replays to the digests they hold.
   The service is deployed as R18.17 says, on a merge to `main`; the new table is made by `schema.sql`, which that deploy runs.
 
@@ -7568,8 +7571,7 @@ P80.9 to P80.12 of `context/open-questions/P80.md` are readings she has not answ
 
 - **R22.11** The upload of R22.5 is the third kind of connection the game opens, after a match's and the feedback upload, and the only thing the game sends without a press; it is made only while `share_matches` is on.
   Section 2.4's bullet on network traffic allows it: "and, while the player has turned on Share matches, the game's own service for each finished match (R22.11)".
-  The answer to Q11, "no telemetry", is narrowed by this section as it was by A200, and by treemom's answer that asks for the prompt (A268): a player's game still sends nothing about the machine, of the players only the display names typed for the match (A269), and nothing at all until that player has said yes.
-  A player's display name can so leave the machine of another player of their match who shares (R22.3; P80.12).
+  The answer to Q11, "no telemetry", is narrowed by this section as it was by A200, and by treemom's answer that asks for the prompt (A268): a player's game still sends nothing about the machine, of the players only that player's own display name (A269, A273), and nothing at all until that player has said yes.
   The service sees the sending machine's network address, as any server does, and does not keep it (R22.8).
   The service has no way for a player to find or take back a match that was sent; the root `README.md` says so where it describes the setting.
 
@@ -7607,7 +7609,7 @@ Their mark is "Uploads".
 
 | # | Mark | Criterion | Covers |
 | --- | --- | --- | --- |
-| AC149 | Uploads | With `share_matches` off, a match played to Game over posts nothing to a local test server, also after "No thanks"; with it on, one request reaches `/v1/match` for the match, its body unpacking to a match file with the match's ID, rounds and outcome, every seat's name as the match had it and `started` 0, and a `match_sent` event with `ok` true follows; a second write of the file posts nothing more; the Game over screen shows nothing of it. | LG8 |
+| AC149 | Uploads | With `share_matches` off, a match played to Game over posts nothing to a local test server, also after "No thanks"; with it on, one request reaches `/v1/match` for the match, its body unpacking to a match file with the match's ID, rounds and outcome, the sender's name and the AI seats' names as the match had them, every other person's name empty and `started` 0, and a `match_sent` event with `ok` true follows; a second write of the file posts nothing more; the Game over screen shows nothing of it. | LG8 |
 | AC150 | Uploads | With both keys off and a service address, the main menu opens with the prompt over it and focus on "No thanks"; it does not show with the debug tools on, without a service address, or once either key is on; "Share matches" writes both keys, and the next match played to Game over is posted; "No thanks", and Escape, write `share_asked` alone; after an answer the prompt is gone, at the next start too, and focus is where the menu starts it. | LG8, UI31 |
 | AC151 | Uploads | An answer of 500, no answer within the time limit, and no server each leave the Game over screen usable and as it is without sharing, and write `match_sent` with `ok` false and a diagnostics line with no address; nothing is sent again. | LG8 |
 | AC152 | Uploads | The service's program, run locally, stores a match file's copy, packed or plain, as sent, and one row of `matches` with its version, protocol version, match ID and layout, and answers 201; it answers 413 for a body over 256 KiB, 400 for a body that does not start as a match file does or does not unpack, and 429 past the limit; a feedback file posted to `/v1/match` and a match file posted to `/v1/feedback` are refused; nothing it stores holds a header or an address of the request. | LG8 |

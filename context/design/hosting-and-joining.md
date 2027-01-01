@@ -26,7 +26,7 @@ This note is about what the player does to get into a match, whatever transport 
 - The form of the invite depends on [networking-transport.md](networking-transport.md): with iroh it is a string of about 52 characters; with our own relay it can be a short code.
 - No accounts, no friends list, no matchmaking service (Q11).
 - The display name is the only personal detail a player types; it goes to the other players in the match and nowhere else (HR7).
-  Since 2027-01-01 it also goes to the game's service in the copy of a match that a player of it shares (A269; `SPECS.md` R22.4).
+  Since 2027-01-01 it also goes to the game's service in the copy of a match the player shares themselves, and in no other player's copy (A269, A273; `SPECS.md` R22.4).
 
 ## Options
 

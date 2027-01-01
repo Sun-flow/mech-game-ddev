@@ -3,6 +3,7 @@ title: Match uploads, how a player is asked and what is sent
 topic: decision
 sources:
   - treemom, decision page "Match uploads: eight choices", answered 2027-01-01
+  - treemom, project thread, 2027-01-01 23:48 UTC
 updated: 2027-01-01
 status: stable
 ---
@@ -70,14 +71,28 @@ Its new words are ours, hers to change.
 
 - The prompt is a dialog of the kind the game has (A179): focus starts on "No thanks" and Escape answers it. That is P80.11.
 - The page said of P80.3 that a sharer's copy holds the other players' boards "without any name".
-  With names kept, it holds the other players' display names too, also of a player who answered "No thanks".
-  The build follows her two answers as given, and the README says so to players. That is P80.12.
+  With names kept, it held the other players' display names too, also of a player who answered "No thanks".
+  That was put to her as P80.12, and she answered it the same day (below).
 - A player who had the game before this build is asked at the first start of the new one.
 - `LG8` and `UI31` of the definition of done are reworded to the prompt, the names and the silent sending.
 
+### P80.12, the names of players who declined (A273)
+
+Told that a sharer's copy of an online match also held the display names of the other players, even of one who had said "No thanks", treemom wrote:
+
+> strip the names of declined players is a good privacy choice, let's do that.
+
+So a copy keeps the sender's own display name and the names of the AI seats, and the name of every other person's seat is emptied.
+A player's name is then sent only by their own game, after their own yes, and the name of a player who declined is in no copy.
+The copies that the sharing players of one match send carry the same match ID, so together they hold the names of exactly the players who agreed.
+
+How it is done is ours, hers to change: the other way was for the lobby to pass each player's choice to the others, so that a sharer's copy could keep the names of the others who share.
+That changes the protocol and tells each player's choice to the others, which her answer to P80.3 ruled out ("The others are not asked or told. Nothing changes in how games connect.").
+The prompt's small text now reads "A match is sent with your display name and without chat. You can change this in Settings, under Network."
+
 ## Open questions
 
-P80.9 to P80.12 in [open-questions/P80.md](../open-questions/P80.md).
+P80.9 to P80.11 in [open-questions/P80.md](../open-questions/P80.md).
 
 ## Related
 
