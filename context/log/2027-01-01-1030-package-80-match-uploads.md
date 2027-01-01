@@ -1,0 +1,28 @@
+# Package 80: finished matches go to the game's service, with the player's consent
+
+- Date and who: 2027-01-01, Claude (Fable 5.2) for treemom; the second reading by Opus at high effort
+- PR and branch: opened with this entry, `claude/project-thread-4i2ef7`
+- Input: treemom, project chat, 2027-01-01 09:45 UTC: "let's do match uploads too in its own thread on fable high" (brief B0.24); the third stage of the plan for the AI she approved in outline on 2026-12-21 (B0.18), for which R18.18 kept `/v1/match`
+- Changed:
+  - `SPECS.md`: section 22 (R22.1 to R22.11, AC149 to AC154), written on the defaults of `open-questions/P80.md`, with one place each in 2.4, 5.3, 7.11, 10.8, 10.9, 12.11, 13.2, 13.10 and 15.2. `definition-of-done.md`: LG8, UI31. `brief.md`: B0.24.
+  - `settings`: `[network] share_matches` and `share_asked`, both off; the file's version stays, as a missing key takes its default.
+  - `protocol`: the event `match_sent` (`bytes`, `ok`); `MatchFile::shared_copy`, the file with names emptied and `started` 0.
+  - `game`: `share.rs`, which matches can be sent, the question's stages, one `POST /v1/match` on a thread `match-upload` that nothing waits for; `upload.rs` gains `post_match` and its 256 KiB limit; `core.rs` hands each written match file to it, carries out the answer, and counts a choice on the Settings screen as an answer.
+  - `ui`: the Game over screen's question ("Share matches", "No thanks") and line in its footer, after the screen's own buttons in the Tab order; the Network page's row "Share matches".
+  - `server/`: `POST /v1/match` reads only the file's start, stores the body under `match/YYYY/MM/DD/ID.mgm` with a row of the new table `matches`, and has a rate limit of its own, 20 in 60 seconds; `fetch.py --matches`; the deploy workflow checks the new route.
+  - `README.md`: "Share your matches". `server/README.md`: the second request.
+- Player-facing: [patch-notes/2027-01-01-1030-package-80-match-uploads.md](../../patch-notes/2027-01-01-1030-package-80-match-uploads.md): the question on Game over, the setting, what is sent.
+- Compatibility: `events` (the new event `match_sent`). The settings file gains two keys and keeps its version; the match file, the protocol and the simulation are unchanged.
+- Verified:
+  - `cargo nextest run -p game -p protocol -p ui -p settings -p gamelog`: 1,644 passed, 0 failed; of `harness` the test `ac153_a_shared_copy_of_a_match_verifies` alone. The whole gate is GitHub's (A259).
+  - `node --test server/worker.test.mjs`: 30 passed. `python3 -m unittest discover -s server -p "test_*.py"`: 33 passed.
+  - `cargo clippy --workspace --all-targets -- -D warnings` and `cargo fmt --check` clean; `python3 context/check.py` passes.
+  - Measured with `mech-harness play`, forty rounds at most: a duel's file is 1,451 bytes, a free-for-all's 4,310, a round robin's 9,034 (6,300 packed), so the limit of 256 KiB is far over any match.
+  - Not run: the game on a screen, so the question's look has not been seen; any request to the deployed service, which gets the route when this merges; AC154, a playtest check on a released build.
+- Second reading: no path was found that sends a match without the setting, twice, or for a match the spec leaves out. It found that R22.4 and the README said a copy does not show the sender's seat, which is false against the AI and after a lost connection: both now say what it can show. It asked for the size limit and for tests of the diagnostics line, of a silent and a missing service on the screen, and of "nothing was started"; all are in.
+- Open:
+  - treemom has not answered the ten questions of `open-questions/P80.md`; eight are on her decision page. The build stands on their defaults, and A268 to A271, reserved for her answers, are unused until then.
+  - Merging deploys the service's new route at once; players send nothing until a release carries the game side, and then only after their yes.
+  - The rate limiting binding is not exact (`server/README.md`), so 20 in 60 seconds slows a flood and is no hard cap.
+  - A release build's first shared match is the first check of the whole path (AC154).
+  - `context/status.md` has no room for a row "not seen on a screen"; this entry holds it.
