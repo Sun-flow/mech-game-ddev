@@ -26,7 +26,7 @@ pub(super) const SUMMONERS_200: &str = "summoners-200";
 const SUMMONERS_200_ARMY: [(UnitKind, u32); 1] = [(UnitKind::Summoner, 100)];
 
 /// Every benchmark runs this many ticks, or until the battle ends.
-const TICKS: u32 = 900;
+const TICKS: u32 = 1_800;
 /// Every benchmark uses round seed 1.
 const ROUND_SEED: u64 = 1;
 

@@ -2206,25 +2206,26 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
   Unit p of slot s has the ID with slot s and counter p + 1, and is its own pack (`pack_id` = its ID).
   Both players own every tech of every kind, applied in the order of section 12.3, Chaff Bay among them, so each Sentinel that dies there leaves 5 Chaff (R8.10).
   Round seed 1.
-  The run is 900 ticks, or until the battle ends.
+  The run is 1,800 ticks, or until the battle ends (A272).
 - **`ffa-5000`:** the `test-8` layout without walls.
   Each of the eight players has 625 units, in this order: 254 Chaff, 93 Skirmisher, 62 Scout, 37 Striker, 37 Ranger, 31 Bruiser, 25 Sentinel, 25 Dragoon, 25 Berserker, 12 Interceptor, 12 Artillery, 6 Shield, 6 Sniper.
   Unit p of slot s stands at x = (the zone's lowest x) + 18 + 16 x (p % 25), y = (the zone's lowest y) + 48 + 16 x (p / 25), with IDs as above.
   No techs.
   Round seed 1.
-  900 ticks.
+  1,800 ticks, or until the battle ends.
 
 - **`summoners-200`** (section 21.12, AC144): the `duel` layout with wall layout 2.
   Each of the two players has 100 Summoners and nothing else, in the first 100 places of `duel-2000`, with IDs as there, and owns every tech of every kind, the Summoner's among them.
   Round seed 1.
-  900 ticks, or until the battle ends.
+  1,800 ticks, or until the battle ends.
   It is held to the limits of budgets 1, 2 and 4, which hold budget 3's of 20 ms with them; its digest is that of its last state and not of tick 0, as a Summoner battle starts small and its unit list grows (P79.3).
 
-**`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 900, then times every tick with the standard library's monotonic clock.
+**`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 1,800, then times every tick with the standard library's monotonic clock.
 It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with status 1 if a first-milestone limit, or one of the second-milestone limits of section 16.9, is exceeded (DV3, Q97, Q317).
-The runs stay 900 ticks at the pace of A253, which is 30 seconds of a battle that now lasts about twice as long, so a run holds less of its battle than it did.
-`duel-2000`'s armies first hit in tick 154, its slowest tick is near tick 250 and its battle ends in tick 1,622; `summoners-200`'s first hit in tick 400, and its unit list is still growing when the run ends, where its battle ended inside the run before.
-Whether the runs become 1,800 ticks is Q478.
+The runs are 1,800 ticks, 60 seconds of battle (treemom, Q478, A272); they were 900 until version 0.7.0, half of a battle at the pace of A253.
+`duel-2000`'s armies first hit in tick 142, its slowest tick is near tick 260, and 40 units still live when its run ends; `summoners-200`'s first hit in tick 400, its unit list grows to 11,208 units, of which at most 3,400 live at once, and its battle ends inside the run, in tick 1,811.
+The second half of a run holds fewer units in every scenario but `summoners-200`, so the averages of budgets 1, 3 and 11 read lower than over 900 ticks and are not compared with the older ones; the slowest ticks of budgets 2 and 12 are.
+The boards of `rr8-4000` are all over by tick 645, so budget 13 reads as before.
 The third milestone leaves the scenarios and the limits of budgets 1 to 4 and 10 as they are: the armies stay the 13 kinds listed, and the budgets are measured on the state with its new fields (section 6.5), the levels, the status counters, the delayed blasts and the grounds.
 
 **`mech-bench steps`** (Q293) reports where a tick's time goes and judges nothing.
@@ -2234,7 +2235,7 @@ The shares are rounded so that they add up to 100.0.
 It exits with status 0 whatever the times are.
 `mech-bench` with no argument does not run it, so the ticks of the budgets are timed without the hook's clock reads.
 
-**The bench scene.** `mech-game --bench-scene duel-2000` opens a borderless window on the primary monitor, with vertical sync and the frame-rate cap off whatever the settings say, shows the Battle screen with the whole arena in view, and runs the scenario at 1x for 60 s, starting it again whenever it ends.
+**The bench scene.** `mech-game --bench-scene duel-2000` opens a borderless window on the primary monitor, with vertical sync and the frame-rate cap off whatever the settings say, shows the Battle screen with the whole arena in view, and runs the scenario's first 900 ticks at 1x for 60 s, starting it again whenever they or the battle end, so that the armies are in the fight for most of budgets 5 to 7 (A272).
 With `--bench-camera` the camera also moves all the time: the focus circles the arena's centre at a radius of 200 once every 10 s, the rotation turns 36 degrees per second, and the view height swings between the arena fit and half of it every 5 s.
 A frame's time is measured from the start of its input step to the end of presenting it.
 The first 120 frames are not counted.
@@ -5657,7 +5658,7 @@ Mockups of each changed screen come before the screen packages, as in the first 
   For `rr8-4000` a tick is one step of every board that is not over, in board order, on one thread, timed as one; the 30 ticks that are not timed come first, as in section 9.3.
 - Two benchmark scenarios join section 9.3: **`ffa4-3000`**, the `ffa-4` layout without walls, 750 units for each of the four players, in the order and proportions of `ffa-5000` scaled by 6/5 (every count multiplied by 6 and divided by 5, rounded down, the remainder added to Chaff), standing in rows from the inner edge of their zone in the pattern of `ffa-5000`; and **`rr8-4000`**, four boards of the duel layout with wall layout 2, each holding two players of 500 units in the first 500 places of the order of `duel-2000`, standing as in `duel-2000`.
   In `ffa4-3000` a row holds 100 units, as it did in the zone of 1,620 that A253 made longer: slot 0's unit p stands at x = 893 + 16 x (p % 100), y = 3,173 + 16 x (p / 100), and every other seat, units included, is slot 0's turned about (2,000, 2,000): slot n's units are slot 0's with (x, y) taken to (4,000 - y, x) n times.
-  In `rr8-4000` board b holds slots 2b - 2 and 2b - 1, the lower slot standing as `duel-2000`'s slot 0 and the other as its slot 1 (not the half turn of R16.6), each battle has only its pair's two players, every player has every tech, and every board has seed 1 and 900 ticks, as `duel-2000`.
+  In `rr8-4000` board b holds slots 2b - 2 and 2b - 1, the lower slot standing as `duel-2000`'s slot 0 and the other as its slot 1 (not the half turn of R16.6), each battle has only its pair's two players, every player has every tech, and every board has seed 1 and 1,800 ticks, as `duel-2000`.
   Their budgets are second-milestone budgets, and since the second milestone is built, going over one makes `mech-bench` exit with status 1 as a first-milestone limit does (Q317):
 
 | # | Budget | Limit | Scenario |

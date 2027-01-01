@@ -40,10 +40,10 @@ The first unticked box of [todo.md](todo.md).
 | --- | --- | --- | --- |
 | Tests, Windows | Linking every test at once runs the linker out of memory (LNK1102); use `-j 2` | (2026-12-11) | FR, A5 |
 | Rendering | The OpenGL fallback's memory saws up to 737 MB on integrated graphics, over budget 7's 500 MB; Vulkan is flat | (2026-12-11) | FR |
-| Performance | No budget run on a reference-class machine | (2026-12-11) | FR, Not run |
+| Performance | No budget run on a reference-class machine; `summoners-200` is near its slowest-tick limit | (2027-01-01) | [log](log/2027-01-01-0955-benchmark-runs-of-60-seconds.md) |
 | Final review | Not run: a life-point ending between two machines, joins and both clients' logs (B7.3, B7.5), B7.4 on Windows, B7.6, reduced motion | (2026-12-18) | [log](log/2026-12-18-2330-virtual-screen-fixes.md) |
 | Release | Windows builds are unsigned, and 0.2.0 to 0.7.0 go to outside playtesters that way; Smart App Control refuses it | (2026-12-11) | [decision](decisions/2026-12-11-unsigned-playtest-build.md) |
-| Release | The Linux zip needs glibc 2.39 or newer, as it was built on Ubuntu 24.04 | (2026-12-12) | [record](releases/0.3.0.md) |
+| Release | The Linux zip needs glibc 2.39 or newer (Ubuntu 24.04) | (2026-12-12) | [record](releases/0.3.0.md) |
 | Session | With three or more players, a client told `Gone` naming itself stays in the match | (2026-12-11) | [log](log/2026-12-11-0500-online-match-fixes.md) |
 | Feedback | The three forms' look and F8 on screen have not been seen; "Send on GitHub" through its new crate not seen on Windows; a Send behind a proxy reads "Could not send it" | (2026-12-23) | [log](log/2026-12-22-0610-package-60-feedback-forms-and-upload.md) |
 | Units guide | The guide's and the shop stat block's look on screen have not been seen; AC72 is a playtest check | (2026-12-12) | [log](log/2026-12-12-0020-units-guide.md) |

@@ -265,13 +265,13 @@ fn section_13_8_summoners_1_shows_the_copies_the_acid_and_the_healing() {
 /// Section 9.3, `summoners-200` (AC144): the `duel` layout with wall layout
 /// 2; each player has 100 Summoners and nothing else, in the first 100
 /// places of `duel-2000` with its IDs, and owns every tech of every kind;
-/// round seed 1; 900 ticks. It is no golden scenario of `sim`'s list: the
+/// round seed 1; 1,800 ticks. It is no golden scenario of `sim`'s list: the
 /// harness lists it last (section 13.8).
 #[test]
 fn section_9_3_summoners_200_is_built_as_written() {
     let scenario = build("summoners-200");
     let duel = build("duel-2000");
-    assert_eq!(scenario.ticks, 900);
+    assert_eq!(scenario.ticks, 1_800);
     assert!(!scenario::names().contains(&"summoners-200"));
     let state = &scenario.state;
     assert_eq!((state.tick, state.rng), (0, duel.state.rng));

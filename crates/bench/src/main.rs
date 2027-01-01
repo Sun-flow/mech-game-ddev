@@ -650,7 +650,7 @@ mod tests {
         let held = if enforced { Held::First } else { Held::Later };
         Measurement {
             budget: 1,
-            name: "duel-2000: tick, average of 900".to_string(),
+            name: "duel-2000: tick, average of 1800".to_string(),
             value: Duration::from_micros(value_us),
             limit: Duration::from_millis(limit_ms),
             held,
@@ -828,7 +828,7 @@ mod tests {
     #[test]
     fn section_9_3_a_line_names_the_budget_the_value_and_the_limit() {
         let line = measurement(3_042, 8, true).line();
-        assert!(line.starts_with("budget  1  duel-2000: tick, average of 900"));
+        assert!(line.starts_with("budget  1  duel-2000: tick, average of 1800"));
         assert!(line.contains(" 3.042 ms"), "{line}");
         assert!(line.contains("limit  8.000 ms"), "{line}");
         assert_eq!(milliseconds(Duration::from_nanos(16_700_400)), "16.700 ms");
@@ -841,7 +841,7 @@ mod tests {
     fn section_16_9_a_second_milestone_budget_over_its_limit_fails() {
         let over = Measurement {
             budget: 13,
-            name: "rr8-4000: one step of every board, average of 900".to_string(),
+            name: "rr8-4000: one step of every board, average of 1800".to_string(),
             value: Duration::from_micros(12_001),
             limit: Duration::from_millis(12),
             held: Held::Second,
