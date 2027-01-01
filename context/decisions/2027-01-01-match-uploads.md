@@ -1,0 +1,84 @@
+---
+title: Match uploads, how a player is asked and what is sent
+topic: decision
+sources:
+  - treemom, decision page "Match uploads: eight choices", answered 2027-01-01
+updated: 2027-01-01
+status: stable
+---
+
+# Match uploads: how a player is asked and what is sent
+
+## Summary
+
+Package 80 was built on eight proposed defaults (`SPECS.md` section 22).
+treemom answered all eight on 2027-01-01: three differently from the proposal, one with a change of words, four as proposed.
+The spec and the build were changed to her answers in the same pull request, before it merged.
+
+## Details
+
+### Answered differently from the proposal
+
+**P80.1, how a player is asked.** The proposal was a question on the Game over screen after the first real match.
+treemom wrote her own answer:
+
+> I think players should receive a prompt when the game opens for the first time asking them if they consent to share their match data with developers.
+
+So the main menu opens with a dialog while the player has not answered (A268).
+Nothing is sent before a yes, as before.
+
+**P80.2, display names.** The proposal emptied every name in the copy.
+treemom chose "Keep names", whose line on the page read "Names are sent and stored, so you could follow one player's boards across matches. The question's wording would have to say so.", and wrote:
+
+> display name is not going to be considered "personal information", so don't worry about it if it's included. it should be.
+
+So the copy keeps each seat's display name, and the prompt and the README say that names are sent (A269).
+This is her ruling for the copy of a match that is uploaded.
+It does not change the feedback file, whose copy of a match still has no names, or the logs (HR7).
+
+**P80.7, whether the player sees that a match was sent.** The proposal was one small line on the Game over screen.
+treemom chose "Nothing": "Sending is silent; only the log says what happened." (A270).
+
+### Answered as proposed, with a change of words
+
+**P80.5, the words.** treemom chose "These words" and wrote:
+
+> drop the line about "so.the ai can learn," and replace it with "for improving and balancing the game"
+
+The texts now read (A270):
+
+| Where | Text |
+| --- | --- |
+| The prompt | "Share your finished matches with the game's developers, for improving and balancing the game?" |
+| Its buttons | "Share matches", "No thanks" |
+| Its small text | "A match is sent with its players' display names and without chat. You can change this in Settings, under Network." |
+| The setting's line | "Send each finished match to the game's developers, for improving and balancing the game" |
+
+The small text said "without names or chat" on the page; it says that names are sent because of her answer to P80.2.
+Its new words are ours, hers to change.
+
+### Answered as proposed (A271)
+
+| Question | Her choice |
+| --- | --- |
+| P80.3, whose choice sends an online match | Each player's own choice: "A player who shares sends their copy. The others are not asked or told. Nothing changes in how games connect." |
+| P80.4, which matches | Every real match: any that reached Game over with a battle that counted, against the AI or online, also after a surrender or a player leaving; never the tutorial or a replay |
+| P80.6, a match that cannot be sent | Drop it: one try in the background |
+| P80.8, a developer's own build | No: nothing from a debug build or a game started with the debug tools on |
+
+### What follows from the answers, and is ours
+
+- The prompt is a dialog of the kind the game has (A179): focus starts on "No thanks" and Escape answers it. That is P80.11.
+- The page said of P80.3 that a sharer's copy holds the other players' boards "without any name".
+  With names kept, it holds the other players' display names too, also of a player who answered "No thanks".
+  The build follows her two answers as given, and the README says so to players. That is P80.12.
+- A player who had the game before this build is asked at the first start of the new one.
+- `LG8` and `UI31` of the definition of done are reworded to the prompt, the names and the silent sending.
+
+## Open questions
+
+P80.9 to P80.12 in [open-questions/P80.md](../open-questions/P80.md).
+
+## Related
+
+- [2026-12-23-feedback-and-upload.md](2026-12-23-feedback-and-upload.md): the upload service this route was added to.
