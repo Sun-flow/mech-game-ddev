@@ -6591,6 +6591,7 @@ Her answer to Q438 (A201): a guided match against the AI.
   | Interface | Tutorial offer | seen, not seen | not seen | no: the main menu sets it |
 
   A missing key takes its default, so the file's `version` does not rise for these.
+  A feedback file's `settings` (section 13.10) holds the two keys, as it holds every key but the three that section leaves out: they are no name and no address.
   Moved by package 57: `pack_names`, its row and its line on the Interface page are in sections 12.11 and 10.9.
 - **The protocol and the match file** are unchanged by this section but for the range of `tech`, 1 to 40 (section 7.2); the battle state holds 40 tech levels for a kind where it held 39 (section 18.3), so a mismatch report's state has that layout.
 - **The feedback file** is format 2 (section 18.9).
@@ -7498,12 +7499,14 @@ A rule that names one of them is written on its default and holds until she answ
   The Settings screen's Network page (section 10.9) shows it under the display name, as "Share matches", on or off, with the line "Send each finished match to the game's developers, without names, so the AI can learn from real armies" under its name.
   It is staged and applied like the page's other settings, and a change acts on the matches that end after the Apply.
   `share_asked` is not on the screen: the question below sets it, it is written at once, nothing sets it back, and Apply keeps it as it is.
+  An Apply that changes `share_matches` turns `share_asked` on too and takes back a question that is showing, without sending that match: a player who chose on the Settings screen is not asked.
 - **R22.2 The question (P80.1, P80.5).** The Game over screen (section 10.8) of a match that can be sent (R22.3) asks once, while both keys are off.
   It stands in the screen's footer, above the row of buttons: the line "Share your finished matches with the game's developers? It helps the AI learn from real armies.", the buttons "Share matches" and "No thanks", and under them in small muted text "A match is sent without names or chat. You can change this in Settings, under Network."
   "Share matches" turns both keys on, writes the settings file at once and sends this match (R22.5).
   "No thanks" turns `share_asked` on and writes the file at once; the question is not asked again, and the setting stays on the Network page.
   A player who leaves the screen without answering is asked at the next such Game over.
   The two buttons come after the screen's own buttons in the Tab order, and focus never starts on them: the first control of the screen is the one it was (Q198), so a key pressed to get on does not answer the question.
+  After either answer the question is gone and focus goes to that first control.
 - **R22.3 Which matches are sent (P80.3, P80.4, P80.8).** A match can be sent when its file is written with an outcome (section 13.3, field 9 not 0), so at Game over, and all of these hold:
   - some attempt of it has status 1, verified: a battle of it counted;
   - it is not the tutorial's match (section 10.17);
@@ -7572,6 +7575,7 @@ A rule that names one of them is written on its default and holds until she answ
   | Network | Share matches asked (section 22.1) | asked, not asked | not asked | no: the Game over screen sets it |
 
   A missing key takes its default, so the file's `version` does not rise for these.
+  A feedback file's `settings` (section 13.10) holds the two keys, as it holds every key but the three that section leaves out: they are no name and no address.
 - **Events (section 13.2).** `match_sent`, with `match`, `bytes` (the size of the copy, unpacked) and `ok` (`true` or `false`), written once for each match the game tried to send.
 - **The protocol, the match file and the simulation** are unchanged; no version rises for this section.
 - **Threads (section 5.3).** `game` starts one short-lived thread for each match it sends (R22.6).
