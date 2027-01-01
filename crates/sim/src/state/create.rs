@@ -128,7 +128,7 @@ fn battle_player(player: &PlayerState, fielded: &[(UnitKind, u8)]) -> BattlePlay
 fn levels_of<'a>(packs: impl IntoIterator<Item = &'a PlacedPack>) -> Vec<(UnitKind, u8)> {
     let mut levels: Vec<(UnitKind, u8)> = Vec::new();
     for placed in packs {
-        let level = unit_level(placed);
+        let level = unit_level(placed.level);
         if level > 1 {
             levels.push((placed.kind, level));
             if placed.kind == UnitKind::Summoner {
@@ -158,10 +158,11 @@ pub fn follows_beacon(beacon: &PlannedBeacon, pos: Vec2) -> bool {
     within(beacon.centre, pos, rule_constants().beacon_radius)
 }
 
-/// R17.7: the level of the units of `placed`: the pack's level, which the
-/// unit's `u8` holds up to 255.
-fn unit_level(placed: &PlacedPack) -> u8 {
-    u8::try_from(placed.level).unwrap_or(u8::MAX).max(1)
+/// R17.7: the level of the units of a pack at `level`: the pack's level,
+/// which the unit's `u8` holds up to 255. Whoever shows a pack's stats
+/// before its battle asks here too.
+pub fn unit_level(level: u32) -> u8 {
+    u8::try_from(level).unwrap_or(u8::MAX).max(1)
 }
 
 /// R8.14: appends the units of one placed pack of `owner` to `units`, at full
@@ -170,7 +171,7 @@ fn unit_level(placed: &PlacedPack) -> u8 {
 /// `owner` holds the card (R20.21), its place on its player's beacon
 /// ([`route_from`]), and zero in every other field.
 fn create_pack_units(owner: &BattlePlayer, placed: &PlacedPack, units: &mut Vec<Unit>) {
-    let level = unit_level(placed);
+    let level = unit_level(placed.level);
     let stats = owner.stats_at(placed.kind, level);
     let shield_hp = if owner.holds_card(Card::DeploymentShields) {
         stats.max_hp.scaled(rule_constants().shield_share)

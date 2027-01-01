@@ -43,17 +43,18 @@ use egui::{Rect, UiBuilder};
 use protocol::MatchId;
 use session::draft::{DraftShown, can_buy, check_edit, gold_back, gold_left};
 use session::view::{BuildStage, BuildView, MatchView, PhaseView, Place, PlanningPicture};
+use session::view::{FieldPack, PackOrigin as Origin};
 use session::{Command, DraftEdit, EditRefusal};
 use settings::{Action, Bindings};
 use sim::data::{layout, pack};
 use sim::rules::{
     army_value, level_price, level_threshold, moves_per_round, next_tech_price, pack_price,
-    packs_per_round, player_for_plan, sells_per_round,
+    packs_per_round, sells_per_round,
 };
 use sim::state::player_stats;
 use sim::{
-    Direction, Fx, MatchState, Offer, OwnedTech, PackId, PlacedPack, PlayerState, RoundPlan,
-    SeatRow, Slot, Tech, UnitId, UnitKind, Vec2,
+    Direction, Fx, MatchState, Offer, OwnedTech, PackId, PlayerState, RoundPlan, SeatRow, Slot,
+    Tech, UnitId, UnitKind,
 };
 
 use crate::base::context::{ScreenContext, text};
@@ -445,50 +446,6 @@ impl Regions {
 // What a frame of the Build screen knows.
 // ---------------------------------------------------------------------------
 
-/// Where a pack on the field comes from, which says what can be done to it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Origin {
-    /// Placed in an earlier round, by any player.
-    Earlier,
-    /// Bought this round by the local player: it can be refunded.
-    Bought,
-    /// Dropped this round for the local player (R20.14): it can be sold,
-    /// not refunded.
-    Dropped,
-}
-
-/// A pack on the field: the local player's as the draft plan leaves them,
-/// the other players' as the match state has them.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct FieldPack {
-    /// Its ID: its first unit's ID (R6.20).
-    id: PackId,
-    /// Its owner.
-    owner: Slot,
-    /// Its kind.
-    kind: UnitKind,
-    /// Its centre.
-    centre: Vec2,
-    /// Whether it is turned a quarter.
-    rotated: bool,
-    /// Where it comes from.
-    origin: Origin,
-    /// Its level (R17.6), for an own pack with what this round's plan makes
-    /// of it: the levels bought (Q139) and those the card taken gives.
-    level: u32,
-    /// Its experience, after the levels bought.
-    xp: u32,
-    /// The gold paid for it (R20.9), which selling it returns.
-    paid: u32,
-}
-
-impl FieldPack {
-    /// Whether it is a pack of this round.
-    fn this_round(&self) -> bool {
-        self.origin != Origin::Earlier
-    }
-}
-
 /// The facts of one frame of the screen, from the view.
 #[derive(Debug)]
 struct Build<'v> {
@@ -498,40 +455,23 @@ struct Build<'v> {
     phase: &'v BuildView<'v>,
     /// The local player's seat, if the layout has one.
     seat: Option<&'static SeatRow>,
-    /// The local player as step 0 of R8.22 leaves them for the draft: with
-    /// the card taken, and the gold and packs of its sells and moves. Prices
-    /// and limits are asked of it. `None` when they have no seat.
-    buyer: Option<PlayerState>,
     /// The board as the player is planning it; with the local player as
     /// the whole draft leaves them (section 20.10, "The board as the draft
     /// leaves it"): what the screen shows and counts.
     planning: Cow<'v, PlanningPicture>,
-    /// Every pack on the field, in the order `build.next_pack` steps
-    /// through them: the local player's in purchase order, then the other
-    /// players' by slot and purchase order (section 10.5).
-    packs: Vec<FieldPack>,
 }
 
 impl<'v> Build<'v> {
     fn new(view: &'v MatchView<'v>, phase: &'v BuildView<'v>) -> Build<'v> {
         let seat = layout(view.state.layout).seat(view.local_slot);
-        // The draft is valid after every edit (R8.25); a plan that is not
-        // changes nothing here.
-        let as_it_was = || view.state.player(view.local_slot).cloned();
-        let buyer = player_for_plan(view.state, view.local_slot, phase.plan)
-            .ok()
-            .or_else(as_it_was);
         // The board as the draft leaves it: the session's, kept between
         // changes.
         let planning = view.planning(phase);
-        let packs = field_packs(view, phase, &planning);
         Build {
             view,
             phase,
             seat,
-            buyer,
             planning,
-            packs,
         }
     }
 
@@ -552,13 +492,13 @@ impl<'v> Build<'v> {
 
     /// What a pack of `kind` costs the local player now (R20.16).
     fn pack_price(&self, kind: UnitKind) -> u32 {
-        let buyer = self.buyer.as_ref();
+        let buyer = self.planning.buyer.as_ref();
         buyer.map_or_else(|| pack(kind).cost, |player| pack_price(player, kind))
     }
 
     /// What the next level of a pack of `kind` costs them (R20.16).
     fn level_price(&self, kind: UnitKind) -> u32 {
-        let buyer = self.buyer.as_ref();
+        let buyer = self.planning.buyer.as_ref();
         buyer.map_or_else(|| pack(kind).cost, |player| level_price(player, kind))
     }
 
@@ -576,13 +516,14 @@ impl<'v> Build<'v> {
                 })
             })
             .collect();
-        let buyer = self.buyer.as_ref();
+        let buyer = self.planning.buyer.as_ref();
         buyer.map_or(0, |player| next_tech_price(player, &bought, kind))
     }
 
     /// The packs the local player can buy this round (R20.20).
     fn packs_most(&self) -> u32 {
-        self.buyer
+        self.planning
+            .buyer
             .as_ref()
             .map_or(0, |player| packs_per_round(self.state(), player))
     }
@@ -647,7 +588,7 @@ impl<'v> Build<'v> {
             if let Some(pack) = self.pack(id)
                 && let Some(player) = self.player(pack.owner)
             {
-                let stats = player_stats(player, pack.kind, info_box::unit_level(pack.level));
+                let stats = player_stats(player, pack.kind, sim::state::unit_level(pack.level));
                 ranges.push((id, stats.range, stats.min_range));
             }
         }
@@ -655,7 +596,7 @@ impl<'v> Build<'v> {
     }
 
     fn pack(&self, id: PackId) -> Option<&FieldPack> {
-        self.packs.iter().find(|pack| pack.id == id)
+        self.planning.packs.iter().find(|pack| pack.id == id)
     }
 
     /// Whether `pack` can be moved and rotated now: one of the local
@@ -676,7 +617,8 @@ impl<'v> Build<'v> {
     /// Of `selection`, the packs that can be moved and rotated, in the
     /// field's order (section 10.5).
     fn movable(&self, selection: &[PackId]) -> Vec<PackId> {
-        self.packs
+        self.planning
+            .packs
             .iter()
             .filter(|pack| self.can_move(pack) && selection.contains(&pack.id))
             .map(|pack| pack.id)
@@ -689,7 +631,8 @@ impl<'v> Build<'v> {
         if !self.planning() {
             return Vec::new();
         }
-        self.packs
+        self.planning
+            .packs
             .iter()
             .filter(|pack| pack.origin == Origin::Bought && selection.contains(&pack.id))
             .map(|pack| pack.id)
@@ -730,6 +673,7 @@ impl<'v> Build<'v> {
     /// The sells left of the round's, as "1 / 1" (R20.24).
     fn sells_shown(&self) -> String {
         let most = self
+            .planning
             .buyer
             .as_ref()
             .map_or(0, |player| sells_per_round(self.state(), player));
@@ -739,7 +683,7 @@ impl<'v> Build<'v> {
     /// The moves left of the round's, as "1 / 1" (R20.23); `None` in a
     /// round without any.
     fn moves_shown(&self) -> Option<String> {
-        let player = self.buyer.as_ref()?;
+        let player = self.planning.buyer.as_ref()?;
         let most = moves_per_round(self.state(), player);
         (most > 0).then(|| count_of(self.phase.moves_left, most))
     }
@@ -762,58 +706,6 @@ impl<'v> Build<'v> {
 /// screen opens (section 10.5; Q216).
 pub(crate) fn focus_field(ctx: &egui::Context) {
     ctx.memory_mut(|memory| memory.request_focus(field::field_id()));
-}
-
-/// Every pack on the field in the order of [`Build::packs`]: the local
-/// player's as `after`, the player the draft leaves, has them. Another
-/// player's packs of this round are not in the match state, so they are not
-/// shown. In a round robin the field is the player's own board
-/// ([`PlanningPicture::board`]).
-fn field_packs(
-    view: &MatchView<'_>,
-    phase: &BuildView<'_>,
-    planning: &PlanningPicture,
-) -> Vec<FieldPack> {
-    let after = planning.after.as_ref();
-    let state = planning.shown(view.state);
-    let mut players: Vec<&PlayerState> = state
-        .players
-        .iter()
-        .filter(|player| player.slot != view.local_slot)
-        .collect();
-    players.sort_by_key(|player| player.slot);
-    let plan = phase.plan;
-    let own = |placed: &PlacedPack| {
-        let id = placed.first_unit_id;
-        if plan.packs.iter().any(|bought| bought.first_unit_id == id) {
-            Origin::Bought
-        } else if plan.drops.iter().any(|drop| drop.pack.first_unit_id == id) {
-            Origin::Dropped
-        } else {
-            Origin::Earlier
-        }
-    };
-    after
-        .into_iter()
-        .chain(players)
-        .flat_map(|player| {
-            player.packs.iter().map(|placed| FieldPack {
-                id: PackId(placed.first_unit_id.0),
-                owner: player.slot,
-                kind: placed.kind,
-                centre: placed.centre,
-                rotated: placed.rotated,
-                origin: if player.slot == view.local_slot {
-                    own(placed)
-                } else {
-                    Origin::Earlier
-                },
-                level: placed.level,
-                xp: placed.xp,
-                paid: placed.paid,
-            })
-        })
-        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -1098,21 +990,21 @@ impl State {
     /// field after the last one selected; with Shift held it is added to
     /// the selection.
     fn step_selection(&mut self, build: &Build<'_>, forward: bool, extend: bool) {
-        let count = build.packs.len();
+        let count = build.planning.packs.len();
         if count == 0 {
             return;
         }
         let current = self
             .selection
             .last()
-            .and_then(|&id| build.packs.iter().position(|pack| pack.id == id));
+            .and_then(|&id| build.planning.packs.iter().position(|pack| pack.id == id));
         let next = match (current, forward) {
             (Some(index), true) => (index + 1) % count,
             (Some(index), false) => (index + count - 1) % count,
             (None, true) => 0,
             (None, false) => count - 1,
         };
-        let id = build.packs[next].id;
+        let id = build.planning.packs[next].id;
         // The box will show another pack: `build.refund` asked for in this
         // frame is not the old box's tile's.
         self.refund_focus = None;
@@ -1165,6 +1057,7 @@ impl State {
             return;
         }
         let before: Vec<PackId> = build
+            .planning
             .packs
             .iter()
             .filter(|pack| pack.this_round())

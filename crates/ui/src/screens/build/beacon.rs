@@ -75,6 +75,7 @@ impl Drawing {
 /// top bar's button shows only then.
 pub(super) fn has_one(build: &Build<'_>) -> bool {
     build
+        .planning
         .buyer
         .as_ref()
         .is_some_and(|player| has_beacon(build.state(), player))
@@ -82,7 +83,7 @@ pub(super) fn has_one(build: &Build<'_>) -> bool {
 
 /// Why the next point of `drawing` cannot be set where it is.
 fn fault(build: &Build<'_>, drawing: &Drawing) -> Option<BeaconFault> {
-    let player = build.buyer.as_ref()?;
+    let player = build.planning.buyer.as_ref()?;
     may_place_beacon(build.state(), player, &drawing.so_far()).err()
 }
 

@@ -33,6 +33,7 @@ pub use create::create_battle;
 pub use create::create_battle_without_fields;
 pub use create::follows_beacon;
 pub use create::pack_unit_positions;
+pub use create::unit_level;
 pub use digest::write_delayed_blast_bytes;
 pub use digest::write_ground_bytes;
 pub use digest::write_projectile_bytes;

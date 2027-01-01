@@ -23,7 +23,7 @@ texts! {
     /// The player's gold.
     pub(crate) const GOLD: TextEntry = entry("build.gold", "Gold");
     /// "Packs k / 3".
-    pub(crate) const PACKS: TextEntry = entry("build.packs", "Packs");
+    pub(crate) const PACKS: TextEntry = entry("build.planning.packs", "Packs");
     /// The value of "Packs": bought this round of the most a round allows.
     pub(crate) const PACK_COUNT: TextEntry = entry("build.pack_count", "N / M");
     /// The army value (R8.26).

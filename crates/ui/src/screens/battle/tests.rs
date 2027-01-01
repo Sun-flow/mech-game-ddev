@@ -909,8 +909,8 @@ fn ui16_the_card_shows_the_packs_level_and_its_damage_and_kills() {
     second.alive = false;
     second.hp = Fx::ZERO;
     assert_eq!(
-        pack_this_round(&battle, sentinels),
-        (i64::from(Fx::from_int(345).raw()) + 0x8000, 3)
+        pack_damage(&battle, sentinels).map(|pack| (pack.damage_dealt, pack.kills)),
+        Some((i64::from(Fx::from_int(345).raw()) + 0x8000, 3))
     );
     let view = sample.view(battle_phase(&battle, BattleSpeed::X1), online(None));
     let mut harness = driven_harness(&view, fixture(), show);
