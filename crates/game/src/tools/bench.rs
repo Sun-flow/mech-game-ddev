@@ -40,7 +40,7 @@ pub const SCENARIO: &str = "duel-2000";
 pub const SCENE_MS: u64 = 60_000;
 
 /// "the scenario's first 900 ticks": a run of the scene, shorter than
-/// `mech-bench`'s, keeps the armies in the fight (A268).
+/// `mech-bench`'s, keeps the armies in the fight (A272).
 const RUN_TICKS: u32 = 900;
 
 /// "The first 120 frames are not counted."

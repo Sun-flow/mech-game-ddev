@@ -2204,7 +2204,7 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
   Unit p of slot s has the ID with slot s and counter p + 1, and is its own pack (`pack_id` = its ID).
   Both players own every tech of every kind, applied in the order of section 12.3, Chaff Bay among them, so each Sentinel that dies there leaves 5 Chaff (R8.10).
   Round seed 1.
-  The run is 1,800 ticks, or until the battle ends (A268).
+  The run is 1,800 ticks, or until the battle ends (A272).
 - **`ffa-5000`:** the `test-8` layout without walls.
   Each of the eight players has 625 units, in this order: 254 Chaff, 93 Skirmisher, 62 Scout, 37 Striker, 37 Ranger, 31 Bruiser, 25 Sentinel, 25 Dragoon, 25 Berserker, 12 Interceptor, 12 Artillery, 6 Shield, 6 Sniper.
   Unit p of slot s stands at x = (the zone's lowest x) + 18 + 16 x (p % 25), y = (the zone's lowest y) + 48 + 16 x (p / 25), with IDs as above.
@@ -2220,7 +2220,7 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 
 **`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 1,800, then times every tick with the standard library's monotonic clock.
 It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with status 1 if a first-milestone limit, or one of the second-milestone limits of section 16.9, is exceeded (DV3, Q97, Q317).
-The runs are 1,800 ticks, 60 seconds of battle (treemom, Q478, A268); they were 900 until version 0.7.0, half of a battle at the pace of A253.
+The runs are 1,800 ticks, 60 seconds of battle (treemom, Q478, A272); they were 900 until version 0.7.0, half of a battle at the pace of A253.
 `duel-2000`'s armies first hit in tick 142, its slowest tick is near tick 260, and 40 units still live when its run ends; `summoners-200`'s first hit in tick 400, its unit list grows to 11,208 units, of which at most 3,400 live at once, and its battle ends inside the run, in tick 1,811.
 The second half of a run holds fewer units in every scenario but `summoners-200`, so the averages of budgets 1, 3 and 11 read lower than over 900 ticks and are not compared with the older ones; the slowest ticks of budgets 2 and 12 are.
 The boards of `rr8-4000` are all over by tick 645, so budget 13 reads as before.
@@ -2233,7 +2233,7 @@ The shares are rounded so that they add up to 100.0.
 It exits with status 0 whatever the times are.
 `mech-bench` with no argument does not run it, so the ticks of the budgets are timed without the hook's clock reads.
 
-**The bench scene.** `mech-game --bench-scene duel-2000` opens a borderless window on the primary monitor, with vertical sync and the frame-rate cap off whatever the settings say, shows the Battle screen with the whole arena in view, and runs the scenario's first 900 ticks at 1x for 60 s, starting it again whenever they or the battle end, so that the armies are in the fight for most of budgets 5 to 7 (A268).
+**The bench scene.** `mech-game --bench-scene duel-2000` opens a borderless window on the primary monitor, with vertical sync and the frame-rate cap off whatever the settings say, shows the Battle screen with the whole arena in view, and runs the scenario's first 900 ticks at 1x for 60 s, starting it again whenever they or the battle end, so that the armies are in the fight for most of budgets 5 to 7 (A272).
 With `--bench-camera` the camera also moves all the time: the focus circles the arena's centre at a radius of 200 once every 10 s, the rotation turns 36 degrees per second, and the view height swings between the arena fit and half of it every 5 s.
 A frame's time is measured from the start of its input step to the end of presenting it.
 The first 120 frames are not counted.

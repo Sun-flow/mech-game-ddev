@@ -274,7 +274,7 @@ fn section_9_3_the_scenario_runs_at_1x_and_starts_again_when_it_ends() {
     assert_eq!(tick_of(&bench), 0);
 }
 
-/// "runs the scenario's first 900 ticks" (A268), not `mech-bench`'s 1,800.
+/// "runs the scenario's first 900 ticks" (A272), not `mech-bench`'s 1,800.
 #[test]
 fn section_9_3_the_scene_runs_the_first_900_ticks_of_its_scenario() {
     let bench = Bench::new(false, None).expect("sim builds the scene's scenario");

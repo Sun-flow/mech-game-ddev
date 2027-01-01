@@ -3,7 +3,7 @@
 - Date and who: 2027-01-01, Claude (Opus 5.6) for treemom
 - PR and branch: opened with this entry, `claude/project-thread-q0997q`
 - Input: treemom's answer to Q478, "60 seconds after 0.7.0" ([decision](../decisions/2026-12-26-chaff-and-true-dps.md)), and "run speed benchmarks whenever" (project thread, 2027-01-01)
-- Changed: `SPECS.md` 9.3 and 16.9 first (A268), with the facts of each run measured again; `crates/sim/src/scenario/benchmark.rs`, runs of 1,800 ticks in place of 900; `crates/game/src/tools/bench.rs`, the bench scene of budgets 5 to 7 keeps runs of 900 ticks, or its second half would show a nearly empty arena and make those budgets easier; tests of `sim`, `game` and `bench`.
+- Changed: `SPECS.md` 9.3 and 16.9 first (A272; the commits say A268, which another open branch had claimed at the same hour), with the facts of each run measured again; `crates/sim/src/scenario/benchmark.rs`, runs of 1,800 ticks in place of 900; `crates/game/src/tools/bench.rs`, the bench scene of budgets 5 to 7 keeps runs of 900 ticks, or its second half would show a nearly empty arena and make those budgets easier; tests of `sim`, `game` and `bench`.
 - Player-facing: none
 - Compatibility: none. The golden digests cover the first 600 ticks as before.
 - Verified: fmt and clippy clean; the 76 tests of `bench`, of `sim`'s scenarios, of the bench scene and of the harness's scenarios pass; `python3 context/check.py` passes. The whole suite is GitHub's (A259).
