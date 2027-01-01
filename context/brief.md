@@ -276,6 +276,12 @@ After her answers were written into the spec:
 
 [Led to SPECS.md section 21 and Q456 to Q471, recorded as A216 and A225; her answers of the same day as A227, and her word on copies as A228.]
 
+B0.24 (2027-01-01 UTC, project chat, on a list of work that could start next, whose entry read "Match uploads: finished matches go to a database, so the AI can later learn from strong real boards. This needs a spec and a player consent setting."):
+
+> let's do match uploads too in its own thread on fable high
+
+[Led to SPECS.md section 22, the third stage of the plan of B0.18, and to the questions of `context/open-questions/P80.md`.]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.
