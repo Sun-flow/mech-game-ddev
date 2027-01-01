@@ -105,10 +105,31 @@ pub struct AppStatus<'a> {
     /// dialog or a text field has the input. The tutorial's coach ticks
     /// the rows of its camera checklist by it (section 10.17).
     pub camera_input: CameraInput,
+    /// What the Game over screen's footer shows of sharing this match
+    /// (section 22.6): the question, or whether the match was shared.
+    pub match_share: MatchShare,
     /// What the Feedback screen shows of `game`'s work (section 10.14).
     pub feedback: FeedbackStatus<'a>,
     /// What the Replays screen shows of `game`'s work (section 10.16).
     pub replays: ReplaysStatus<'a>,
+}
+
+/// Section 22.6: what the Game over screen's footer shows of sharing the
+/// match on screen with the game's developers (R22.2, R22.7).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum MatchShare {
+    /// Neither the question nor a line: the player shares no matches, or
+    /// this match cannot be sent (R22.3).
+    #[default]
+    Nothing,
+    /// The question, asked once: "Share matches" or "No thanks" (R22.2).
+    Ask,
+    /// "Sharing this match...".
+    Sending,
+    /// "This match was shared with the developers."
+    Sent,
+    /// "This match could not be shared."
+    NotSent,
 }
 
 /// What `game` tells the Replays screen (section 10.16) and a replay's Game
@@ -604,6 +625,14 @@ pub enum AppRequest {
     ApplySettings(Box<Settings>),
     /// Section 10.8, Save match file: keep this match's file (section 13.3).
     KeepMatchFile,
+    /// Section 22.1 (R22.2): the answer to the Game over screen's question.
+    /// With `share`, "Share matches": turn `share_matches` and
+    /// `share_asked` on, write the settings file at once and send this
+    /// match. Without, "No thanks": turn `share_asked` on and write it.
+    AnswerShareMatches {
+        /// "Share matches", not "No thanks".
+        share: bool,
+    },
     /// Section 10.9, Keep: keep the display settings just applied.
     KeepDisplay,
     /// Section 10.9, Revert: go back to the display settings from before

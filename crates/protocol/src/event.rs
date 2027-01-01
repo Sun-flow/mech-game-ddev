@@ -592,6 +592,14 @@ pub enum EventKind {
         /// Whether the service took it.
         ok: bool,
     },
+    /// The game tried to send a finished match to its service, once for
+    /// each such match (R22.5). The event's `match` says which.
+    MatchSent {
+        /// The size of the copy that was to be sent, unpacked.
+        bytes: u64,
+        /// Whether the service took it.
+        ok: bool,
+    },
     /// The start found that the previous run did not close cleanly
     /// (section 13.1).
     UncleanExit {
@@ -671,6 +679,7 @@ impl EventKind {
             EventKind::MatchFileSaved { .. } => "match_file_saved",
             EventKind::FeedbackSaved { .. } => "feedback_saved",
             EventKind::FeedbackSent { .. } => "feedback_sent",
+            EventKind::MatchSent { .. } => "match_sent",
             EventKind::UncleanExit { .. } => "unclean_exit",
             EventKind::UnitDied { .. } => "unit_died",
             EventKind::UnitSpawned { .. } => "unit_spawned",

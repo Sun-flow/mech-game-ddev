@@ -118,6 +118,8 @@ tutorial_seen = true
 [network]
 display_name = "Player 1"
 relay = "https://relay.example/"
+share_matches = true
+share_asked = true
 [logging]
 event_level = "detail"
 diag_level = "debug"
@@ -150,6 +152,8 @@ network_diagnostics = true
     assert!(settings.interface.tutorial_seen);
     assert_eq!(settings.network.display_name, "Player 1");
     assert_eq!(settings.network.relay, "https://relay.example/");
+    assert!(settings.network.share_matches);
+    assert!(settings.network.share_asked);
     assert_eq!(settings.logging.event_level, EventLevel::Detail);
     assert_eq!(settings.logging.diag_level, DiagLevel::Debug);
     assert_eq!(settings.logging.log_dir, "C:\\logs\\mech");
@@ -205,6 +209,10 @@ log_dir = 1
     assert!(!settings.interface.tutorial_seen);
     assert_eq!(settings.network.display_name, "");
     assert_eq!(settings.network.relay, "r");
+    // R22.1: a missing key takes its default, and no match is sent until
+    // the player says yes.
+    assert!(!settings.network.share_matches);
+    assert!(!settings.network.share_asked);
     assert_eq!(settings.logging.event_level, EventLevel::Normal);
     assert_eq!(settings.logging.diag_level, DiagLevel::Info);
     assert_eq!(settings.logging.log_dir, "");
@@ -605,6 +613,8 @@ fn busy_settings() -> Settings {
     settings.interface.tutorial_seen = true;
     settings.network.display_name = "Player 1 \u{e9}".to_string();
     settings.network.relay = "https://relay.example/a?b=\"c\"".to_string();
+    settings.network.share_matches = true;
+    settings.network.share_asked = true;
     settings.logging.event_level = EventLevel::Detail;
     settings.logging.diag_level = DiagLevel::Error;
     settings.logging.log_dir = "C:\\logs\\mech".to_string();
@@ -709,6 +719,8 @@ tutorial_seen = true         # the main menu no longer offers the tutorial
 [network]
 display_name = "Player 1 é"  # the first start fills in "Player" and four digits
 relay = 'https://relay.example/a?b="c"' # "" is the library's public relays; otherwise a relay URL
+share_matches = true         # send each finished match, without names, to the game's developers
+share_asked = true           # the Game over screen no longer asks about share_matches
 
 [logging]
 event_level = "detail"       # "normal", "detail"
@@ -1111,7 +1123,10 @@ fn the_groups_of_the_file_as_plain_data() {
             "tutorial_seen"
         ]
     );
-    assert_eq!(keys(3), ["display_name", "relay"]);
+    assert_eq!(
+        keys(3),
+        ["display_name", "relay", "share_matches", "share_asked"]
+    );
     assert_eq!(
         keys(4),
         [

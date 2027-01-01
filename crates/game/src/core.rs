@@ -39,6 +39,7 @@ use crate::input::{Gate, InputLayer, KeyPress, KeyRoute};
 use crate::logsink::{LogSink, hand_to_log, levels_of};
 use crate::replays;
 use crate::scene;
+use crate::share::Sharing;
 use crate::startup::{app_event, save_settings, this_os};
 use crate::tools::{Phase, PhaseWatch, ToolEvent, Tools, current_view};
 use crate::transport::{Online, TransportFactory, has_network_session};
@@ -253,8 +254,11 @@ pub struct Core {
     feedback: Form,
     /// Where Send uploads a feedback file (R18.15, R18.16): the game's own
     /// service, which no setting changes. A build whose address is empty
-    /// offers no Send.
+    /// offers no Send. A shared match goes to the same service (R22.5).
     feedback_service: Service,
+    /// Sharing finished matches (section 22): the match that could last be
+    /// sent, and how its sending stands.
+    sharing: Sharing,
     /// The file being replayed, for the files the Feedback screen offers.
     replay_path: Option<PathBuf>,
     /// The Replays screen's part that only `game` holds (section 10.16).
@@ -345,6 +349,7 @@ impl Core {
             graphics_backend: GraphicsBackend::None,
             feedback: Form::default(),
             feedback_service: Service::of_this_build(),
+            sharing: Sharing::default(),
             replay_path: None,
             replays: replays::Page::default(),
             times: FrameTimes::default(),
@@ -523,6 +528,7 @@ impl Core {
 
         // Steps 2 and 3: the update, with the battle ticks that are due.
         self.take_feedback_outcome();
+        self.sharing.take_answers();
         self.take_replays();
         let arrived = self.online.poll();
         let update_started = Instant::now();
@@ -873,6 +879,7 @@ impl Core {
             } else {
                 CameraInput::default()
             },
+            match_share: self.sharing.status(match_id),
             feedback: self.feedback.status(self.feedback_service.exists()),
             replays: self.replays.status(self.tools.replay_from_list()),
         };
@@ -1014,6 +1021,7 @@ impl Core {
             AppRequest::DismissNotice => self.match_file_unreadable = false,
             AppRequest::ApplySettings(staged) => self.apply_settings(*staged),
             AppRequest::KeepMatchFile => self.keep_match_file(),
+            AppRequest::AnswerShareMatches { share } => self.answer_share_matches(share),
             AppRequest::KeepDisplay => self.keep_display(),
             AppRequest::RevertDisplay => self.revert_display(),
             AppRequest::CaptureKey => self.input.start_capture(),
@@ -1239,6 +1247,43 @@ impl Core {
     }
 
     // -----------------------------------------------------------------
+    // Sharing finished matches (section 22).
+    // -----------------------------------------------------------------
+
+    /// R22.3: a match file was written. One that can be sent is sent when
+    /// the player shares their matches, and otherwise the Game over screen
+    /// asks once; never the tutorial's match, and nothing while the debug
+    /// tools are on.
+    fn share_match_file(&mut self, file: &protocol::MatchFile) {
+        let may = !self.debug_tools && file.match_id != TUTORIAL_MATCH_ID;
+        let to = self.sending();
+        self.sharing
+            .match_file_written(file, may, &self.settings.network, to.as_ref(), &self.log);
+    }
+
+    /// R22.2: the answer to the Game over screen's question. "Share
+    /// matches" turns both keys on and sends the match that waited; "No
+    /// thanks" turns `share_asked` on. The settings file is written at
+    /// once. An answer when nothing was asked changes nothing.
+    fn answer_share_matches(&mut self, share: bool) {
+        let to = self.sending();
+        if !self.sharing.answer(share, to.as_ref(), &self.log) {
+            return;
+        }
+        self.settings.network.share_asked = true;
+        if share {
+            self.settings.network.share_matches = true;
+        }
+        self.write_settings();
+    }
+
+    /// Waits for the answer of a match upload that is on its way.
+    #[cfg(test)]
+    pub fn wait_for_match_upload(&mut self) {
+        self.sharing.wait();
+    }
+
+    // -----------------------------------------------------------------
     // Settings and display modes (section 10.9).
     // -----------------------------------------------------------------
 
@@ -1252,6 +1297,13 @@ impl Core {
         // Not on the Settings screen (section 12.11): what was staged
         // before the tutorial was seen does not bring its offer back.
         staged.interface.tutorial_seen |= self.settings.interface.tutorial_seen;
+        // Nor is `share_asked` (R22.1): nothing sets it back, and a choice
+        // made on the Settings screen is an answer to the question.
+        let chose_sharing = staged.network.share_matches != self.settings.network.share_matches;
+        staged.network.share_asked |= self.settings.network.share_asked || chose_sharing;
+        if chose_sharing {
+            self.sharing.chosen_in_settings();
+        }
         let applied = apply_staged(&self.settings, staged);
         self.settings = applied.settings;
         // What the player applied is what the file holds from now on.
@@ -1380,6 +1432,9 @@ impl Core {
     /// requests to the transport, and the presentation events to the
     /// interface's next frame, the renderer and the camera.
     fn route(&mut self, output: Output) {
+        for file in &output.match_files {
+            self.share_match_file(file);
+        }
         hand_to_log(self.log.as_ref(), output.game_events, output.match_files);
         for request in output.report_requests {
             self.worker.request(request);

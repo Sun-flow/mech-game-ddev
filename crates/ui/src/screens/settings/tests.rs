@@ -317,7 +317,10 @@ fn section_10_9_the_pages_hold_their_settings() {
             "Timer alert"
         ]
     );
-    assert_eq!(names(Page::Network), ["Display name", "Relay address"]);
+    assert_eq!(
+        names(Page::Network),
+        ["Display name", "Share matches", "Relay address"]
+    );
     assert_eq!(
         names(Page::Logging),
         [
@@ -1091,7 +1094,7 @@ fn section_10_9_a_step_changes_its_own_row_alone() {
             assert_eq!(round, start, "{row:?}");
         }
     }
-    assert_eq!(stepped_rows, 19);
+    assert_eq!(stepped_rows, 20);
 }
 
 /// "Exclusive mode unavailable (Wayland): the option is not offered, and a
@@ -1264,6 +1267,54 @@ fn section_10_9_the_network_page_stages_its_text() {
     relay.type_text("https://relay.example");
     harness.run_ok();
     assert_eq!(staged(&harness).network.relay, "https://relay.example");
+}
+
+/// Sections 10.9 and 22.1 (R22.1, UI31): the Network page has the setting
+/// "Share matches", off by default, under the display name and above
+/// "Advanced", with its line under the name; a switch like the others,
+/// staged until Apply, which carries it to `game`. `share_asked` is not on
+/// the screen: nothing here changes it.
+#[test]
+fn r22_1_share_matches_is_a_switch_on_the_network_page() {
+    let view = menu_view();
+    let mut harness = harness(&view, Fixture::default(), on_page(Page::Network));
+    assert!(has_text(&harness, "Share matches"));
+    assert!(has_text(
+        &harness,
+        "Send each finished match to the game's developers, without names, so the AI can learn from real armies"
+    ));
+    assert!(!Settings::default().network.share_matches);
+    assert!(!Settings::default().network.share_asked);
+    assert!(!staged(&harness).network.share_matches);
+    let top = |role, label: &str| harness.get_by_role_and_label(role, label).rect().top();
+    let switch = top(Role::SpinButton, "Share matches");
+    assert!(top(Role::TextInput, "Display name") < switch);
+    assert!(switch < top(Role::TextInput, "Relay address"));
+
+    press_on(&mut harness, "Share matches", Key::ArrowRight);
+    assert!(staged(&harness).network.share_matches);
+    assert!(!staged(&harness).network.share_asked);
+    assert!(has_text(&harness, "changed"));
+    assert!(applied(&harness).is_empty(), "staged until Apply");
+    click(&mut harness, "Apply");
+    let applied = applied(&harness);
+    assert_eq!(applied.len(), 1);
+    assert!(applied[0].network.share_matches);
+}
+
+/// R22.1: "Reset everything" stages "Share matches" off, as every default;
+/// `share_asked` is no row, and stays as it is.
+#[test]
+fn r22_1_reset_everything_turns_share_matches_off_and_keeps_share_asked() {
+    let view = menu_view();
+    let mut fixture = Fixture::default();
+    fixture.settings.network.share_matches = true;
+    fixture.settings.network.share_asked = true;
+    let mut harness = harness(&view, fixture, State::default());
+    click(&mut harness, "Reset everything");
+    click(&mut harness, "Reset");
+    assert!(!staged(&harness).network.share_matches);
+    assert!(staged(&harness).network.share_asked, "not a row: kept");
 }
 
 /// Sections 10.9 and 12.11 (A196; Q430): the Interface page has the setting

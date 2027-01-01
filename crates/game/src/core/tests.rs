@@ -2315,6 +2315,7 @@ mod buttons;
 mod feedback;
 mod online;
 mod replays;
+mod share;
 mod tools;
 mod tutorial;
 

@@ -24,7 +24,8 @@ use crate::base::context::{ScreenContext, ScreenRequest};
 use crate::base::pieces::Looks;
 use crate::base::{focus, scale, theme};
 use crate::frame::{
-    AppRequest, AppStatus, DebugTimings, FeedbackStatus, ReplaysStatus, UiInput, UiOutput,
+    AppRequest, AppStatus, DebugTimings, FeedbackStatus, MatchShare, ReplaysStatus, UiInput,
+    UiOutput,
 };
 
 use super::MIN_TARGET_POINTS;
@@ -77,6 +78,7 @@ pub(crate) fn app_status() -> AppStatus<'static> {
         crash_offer: false,
         tutorial: false,
         camera_input: camera::CameraInput::default(),
+        match_share: MatchShare::default(),
         feedback: FeedbackStatus::default(),
         replays: ReplaysStatus::default(),
     }

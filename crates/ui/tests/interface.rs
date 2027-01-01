@@ -26,8 +26,8 @@ use ui::debug::{
 };
 use ui::frame::{
     AppRequest, AppStatus, DebugTimings, DragPreview, FeedbackAnswers, FeedbackSave,
-    FeedbackStatus, LocalTime, Monitor, OfferedFile, ReplayPlace, ReplayRow, ReplaySummary,
-    ReplaysMessage, ReplaysStatus, UiInput, UiOutput, VideoMode, WorldOverlay,
+    FeedbackStatus, LocalTime, MatchShare, Monitor, OfferedFile, ReplayPlace, ReplayRow,
+    ReplaySummary, ReplaysMessage, ReplaysStatus, UiInput, UiOutput, VideoMode, WorldOverlay,
 };
 use ui::screens::build::{HINT_LINE, Hint, HintEffect, HintKey};
 use ui::{Screen, Ui};
@@ -347,6 +347,7 @@ fn what_only_game_knows_is_handed_in() {
         crash_offer: true,
         tutorial: false,
         camera_input: camera::CameraInput::default(),
+        match_share: MatchShare::default(),
         feedback: FeedbackStatus {
             offered: &offered,
             save: FeedbackSave::Saved {
@@ -711,6 +712,10 @@ fn every_request_a_screen_makes_of_game() {
         ),
         (AppRequest::TutorialSeen, "10.2 Not now"),
         (
+            AppRequest::AnswerShareMatches { share: true },
+            "10.8 Share matches, No thanks (R22.2)",
+        ),
+        (
             AppRequest::Debug(DebugRequest::Sandbox(SandboxRequest::Step)),
             "13.7 debug tools",
         ),
@@ -742,6 +747,7 @@ fn every_request_a_screen_makes_of_game() {
             | AppRequest::ListReplays
             | AppRequest::WatchReplay { .. }
             | AppRequest::SaveReplay { .. }
+            | AppRequest::AnswerShareMatches { .. }
             | AppRequest::Debug(_) => {}
         }
     }

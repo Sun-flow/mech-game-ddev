@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use super::test_support::{Answer, TestServer, noise, refused_address};
 use super::{
-    FEEDBACK_PATH, Failure, PACKED_TYPE, SERVICE_ADDRESS, Service, TIME_LIMIT, UPLOAD_LIMIT_BYTES,
-    VERSION_HEADER, post_feedback,
+    FEEDBACK_PATH, Failure, MATCH_PATH, PACKED_TYPE, SERVICE_ADDRESS, Service, TIME_LIMIT,
+    UPLOAD_LIMIT_BYTES, VERSION_HEADER, post_feedback, post_match,
 };
 
 /// A time limit long enough for a server on this machine.
@@ -100,6 +100,41 @@ fn r18_15_one_post_with_the_file_as_its_body() {
     for name in ["cookie", "authorization", "referer", "from"] {
         assert_eq!(request.header(name), None, "{name}");
     }
+}
+
+/// R22.5: a match's copy goes the same way to `/v1/match`: one packed
+/// `POST` with the same headers, 201 is success, and any other status is a
+/// failure that is not tried again.
+#[test]
+fn r22_5_a_match_is_posted_to_its_own_path() {
+    assert_eq!(MATCH_PATH, "/v1/match");
+    let copy = [b"MGD1".as_slice(), &noise(2_000)].concat();
+    let server = TestServer::start(vec![Answer::Status(201), Answer::Status(429)]);
+    assert_eq!(post_match(&server.service(SOON), &copy, "0.7.0"), Ok(()));
+    assert_eq!(
+        post_match(&server.service(SOON), &copy, "0.7.0"),
+        Err(Failure::Status(429))
+    );
+    let requests = server.requests();
+    assert_eq!(requests.len(), 2, "one request for each call");
+    let request = &requests[0];
+    assert_eq!(request.method, "POST");
+    assert_eq!(request.path, "/v1/match");
+    assert_eq!(request.header("content-type"), Some("application/gzip"));
+    assert_eq!(request.header("content-encoding"), None);
+    assert_eq!(request.header("x-game-version"), Some("0.7.0"));
+    assert_eq!(request.body[..2], [0x1f, 0x8b]);
+    assert_eq!(request.file(), copy);
+    for name in ["cookie", "authorization", "referer", "from"] {
+        assert_eq!(request.header(name), None, "{name}");
+    }
+    // The limit of R18.15 holds for a match too.
+    let large = noise(12 * 1024 * 1024);
+    assert_eq!(
+        post_match(&server.service(SOON), &large, "0.7.0"),
+        Err(Failure::TooLarge)
+    );
+    assert_eq!(server.requests().len(), 2);
 }
 
 /// R18.15: anything but 201 is "Not sent", with the status as the kind of

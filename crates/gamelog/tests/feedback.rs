@@ -1037,6 +1037,28 @@ fn section_13_2_feedback_sent_as_json() {
     );
 }
 
+/// Section 13.2 (R22.5): `match_sent`, with the match, the copy's size and
+/// whether the service took it.
+#[test]
+fn section_13_2_match_sent_as_json() {
+    let event = GameEvent {
+        context: EventContext {
+            match_id: Some(MatchId([0xab; 16])),
+            ..EventContext::default()
+        },
+        kind: EventKind::MatchSent {
+            bytes: 20_480,
+            ok: true,
+        },
+    };
+    assert_eq!(event.kind.name(), "match_sent");
+    assert_eq!(event.kind.level(), EventLevel::Normal);
+    assert_eq!(
+        Value::Object(event_to_json(&event)),
+        json!({"ev": "match_sent", "match": "ab".repeat(16), "bytes": 20480, "ok": true})
+    );
+}
+
 /// Section 13.2: the JSON of the two new events.
 #[test]
 fn section_13_2_feedback_saved_and_unclean_exit_as_json() {

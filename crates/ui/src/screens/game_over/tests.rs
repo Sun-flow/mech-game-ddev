@@ -28,6 +28,7 @@ use crate::base::access::harness::{
 use crate::base::context::ScreenRequest;
 use crate::frame::AppRequest;
 
+mod share;
 mod statistics;
 
 // ---------------------------------------------------------------------------
