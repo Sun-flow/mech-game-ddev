@@ -7524,10 +7524,12 @@ A rule that names one of them is written on its default and holds until she answ
 
 - **R22.4 The copy (P80.2).** The match file as section 13.3 lays it out and as `session` produced it at Game over, with every seat's `name` emptied, as in the copy a feedback file holds, and with `started` 0.
   So it holds the game version, the match ID, the layout and the settings, each seat's slot, team, colour and whether it is a person or an AI of which level, the ban lists, every round's plans with their nonces and the attempts with their digests, and the outcome.
-  It holds no display name, no chat, no network address, no path, no clock time of the player's machine, and nothing that says which seat the sender sat in.
+  It holds no display name, no chat, no network address, no path and no clock time of the player's machine, and no field of it names the sender.
+  What it records can still show which seat sent it: in a match against the AI the one person is the sender, and a client records a lost connection, and a battle it did not finish, as it saw them itself (section 13.3, fields 8 and 9).
+  It says nothing of who that person is.
   The file in `matches/` stays as it is.
 - **R22.5 The request.** One HTTPS `POST` to the service address (R18.16) plus `/v1/match`, with the copy's bytes packed with gzip as the body, `Content-Type: application/gzip` and the header `X-Game-Version`, made by the client of R18.15 with its limits: 30 seconds for the whole exchange, no redirect followed, the server's certificate checked against the system's roots, no proxy read.
-  A copy that packs to more than 8 MiB is not sent.
+  A copy that packs to more than 256 KiB is not sent: no match comes near that (an eight-player round robin of forty rounds packs to under 8 KiB), and the service takes no more (R22.8).
   A response with status 201 is success; anything else, and any failure to connect, is a failure.
   There is one attempt: a match that was not sent is not tried again, then or at a later start (P80.6).
   Each attempt, and a copy too large to send, ends with a `match_sent` event (section 22.5), and a failure also with one diagnostics line at level warn that holds the status or the kind of failure and no address.
@@ -7540,8 +7542,8 @@ A rule that names one of them is written on its default and holds until she answ
 ### 22.3 The service
 
 - **R22.8 `POST /v1/match`.** The program of R18.17 takes the copy packed, as R22.5 sends it, or plain; a body that starts with gzip's two bytes is a packed one.
-  It refuses a body over 8 MiB as sent (status 413).
-  Of a packed body it unpacks only the start, at most 1 KiB.
+  It refuses a body over 256 KiB as sent (status 413), so that nobody fills the storage through it.
+  Of a packed body it keeps only the start, at most the first 1 KiB of what it unpacks to.
   It reads the start of the file and nothing more: the 12 header bytes of R7.2, which must have the four bytes `4D 47 44 31`, type 100, a zero reserved byte and a length of at most 16 MiB; the protocol version, which it keeps; then `game_version`, a version text; then the 16 bytes of `match_id` and the byte `layout`.
   A body without such a start is refused (400).
   The rest of the file has a layout that changes from version to version, so the service does not read it: whether a file is a true match is found when it is fetched and replayed (R22.10).
@@ -7598,7 +7600,7 @@ Their mark is "Uploads".
 | AC149 | Uploads | With `share_matches` off, a match played to Game over posts nothing to a local test server, also after "No thanks"; with it on, one request reaches `/v1/match` for the match, its body unpacking to a match file with the match's ID, rounds and outcome, every seat's name empty and `started` 0, and a `match_sent` event with `ok` true follows; a second write of the file posts nothing more. | LG8 |
 | AC150 | Uploads | With both keys off, Game over shows the question after a match with a counted battle and not in the tutorial's match, in a replay, with the debug tools on or after a match with no counted battle; focus does not start on its buttons; "Share matches" writes both keys and posts the match; "No thanks" writes `share_asked` alone and the next Game over does not ask. | LG8, UI31 |
 | AC151 | Uploads | An answer of 500, no answer within the time limit, and no server each leave the Game over screen usable throughout, show "This match could not be shared." and write `match_sent` with `ok` false and a diagnostics line with no address; nothing is sent again. | LG8 |
-| AC152 | Uploads | The service's program, run locally, stores a match file's copy, packed or plain, as sent, and one row of `matches` with its version, protocol version, match ID and layout, and answers 201; it answers 413 for a body over 8 MiB, 400 for a body that does not start as a match file does or does not unpack, and 429 past the limit; a feedback file posted to `/v1/match` and a match file posted to `/v1/feedback` are refused; nothing it stores holds a header or an address of the request. | LG8 |
+| AC152 | Uploads | The service's program, run locally, stores a match file's copy, packed or plain, as sent, and one row of `matches` with its version, protocol version, match ID and layout, and answers 201; it answers 413 for a body over 256 KiB, 400 for a body that does not start as a match file does or does not unpack, and 429 past the limit; a feedback file posted to `/v1/match` and a match file posted to `/v1/feedback` are refused; nothing it stores holds a header or an address of the request. | LG8 |
 | AC153 | Uploads | `server/fetch.py --matches` writes each stored copy unpacked under its ID, and `mech-harness verify` passes on a copy the game sent. | LG8 |
 | AC154 | Playtest | On a released build, a match played with Share matches on appears in the list `server/fetch.py --matches` prints, and replays. | LG8 |
 

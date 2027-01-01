@@ -153,7 +153,7 @@ The game can send each match you finish to its developers, so that the AI oppone
 
 **How you are asked.** After your first finished match, the Game over screen asks "Share your finished matches with the game's developers?" once. **Share matches** turns it on and sends that match. **No thanks** leaves it off, and the game does not ask again. You can change it at any time in **Settings > Network > Share matches**.
 
-**What is sent.** A copy of the match file, over an encrypted connection, once, when the match ends: the game's version, the match's settings, which seats were people and which were the AI, every round's armies and each battle's result. The copy holds no display names, no chat, no network address, no file path and no time from your computer's clock, and it does not say which seat was yours. Nothing is sent for the tutorial, for a replay, or for a match that ended before a battle was fought.
+**What is sent.** A copy of the match file, over an encrypted connection, once, when the match ends: the game's version, the match's settings, which seats were people and which were the AI, every round's armies and each battle's result. The copy holds no display names, no chat, no network address, no file path and no time from your computer's clock, and nothing in it says who you are. It can show which seat sent it: in a match against the AI you are the one person, and a lost connection is recorded the way your computer saw it. Nothing is sent for the tutorial, for a replay, or for a match that ended before a battle was fought.
 
 **What to know before you say yes.**
 
