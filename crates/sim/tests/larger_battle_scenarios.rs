@@ -64,7 +64,7 @@ fn assert_starts_as_a_battle(name: &str, state: &BattleState) {
 fn section_16_9_ffa4_3000() {
     let scenario = scenario::build(FFA4_3000).expect("ffa4-3000 is built by name");
     assert_eq!(scenario.name, FFA4_3000);
-    assert_eq!(scenario.ticks, 900);
+    assert_eq!(scenario.ticks, 1_800);
     let state = &scenario.state;
     assert_starts_as_a_battle(FFA4_3000, state);
 
@@ -158,7 +158,7 @@ fn section_16_9_rr8_4000() {
     for (board, lower_slot) in boards.iter().zip([0u8, 2, 4, 6]) {
         let name = format!("rr8-4000 board {}", lower_slot / 2 + 1);
         assert_eq!(board.name, RR8_4000);
-        assert_eq!(board.ticks, 900);
+        assert_eq!(board.ticks, 1_800);
         let state = &board.state;
         assert_starts_as_a_battle(&name, state);
         assert_eq!(state.arena_width, duel.arena_width, "{name}");

@@ -152,7 +152,7 @@ fn section_9_3_the_armies_add_up() {
 #[test]
 fn section_9_3_duel_2000() {
     let scenario = build(DUEL_2000);
-    assert_eq!(scenario.ticks, 900);
+    assert_eq!(scenario.ticks, 1_800);
     let state = &scenario.state;
 
     // The `duel` layout with wall layout 2. Round seed 1.
@@ -226,7 +226,7 @@ fn section_9_3_duel_2000() {
 #[test]
 fn section_9_3_ffa_5000() {
     let scenario = build(FFA_5000);
-    assert_eq!(scenario.ticks, 900);
+    assert_eq!(scenario.ticks, 1_800);
     let state = &scenario.state;
 
     // The `test-8` layout without walls, no techs, round seed 1.

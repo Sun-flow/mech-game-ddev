@@ -36,8 +36,12 @@ use phases::{FrameSpans, PhaseSums};
 /// The scenario's name in `sim`'s scenario module.
 pub const SCENARIO: &str = "duel-2000";
 
-/// "runs the scenario at 1x for 60 s", in milliseconds.
+/// "at 1x for 60 s", in milliseconds.
 pub const SCENE_MS: u64 = 60_000;
+
+/// "the scenario's first 900 ticks": a run of the scene, shorter than
+/// `mech-bench`'s, keeps the armies in the fight (A268).
+const RUN_TICKS: u32 = 900;
 
 /// "The first 120 frames are not counted."
 pub const FRAMES_NOT_COUNTED: usize = 120;
@@ -191,7 +195,10 @@ pub struct Bench {
 impl Bench {
     /// The bench scene, or `None` if `sim` has no scenario of that name.
     pub fn new(moving: bool, corrupt_tick: Option<u32>) -> Option<Bench> {
-        let scenario = scenario::build(SCENARIO)?;
+        let scenario = Scenario {
+            ticks: RUN_TICKS,
+            ..scenario::build(SCENARIO)?
+        };
         Some(Bench::of(scenario, moving, corrupt_tick))
     }
 

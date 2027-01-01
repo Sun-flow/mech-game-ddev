@@ -32,7 +32,7 @@ const SUMMONERS_200: &str = "summoners-200";
 /// The golden round of a round robin (section 16.9).
 const RR8_1: &str = "rr8-1";
 
-/// Section 13.8: the benchmark scenarios run 900 ticks, but their golden
+/// Section 13.8: the benchmark scenarios run 1,800 ticks, but their golden
 /// digests cover only the first 600 ticks of each (300 until A253, when
 /// their armies met sooner).
 const BENCHMARK_GOLDEN_TICKS: u32 = 600;
