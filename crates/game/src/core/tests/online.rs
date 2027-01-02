@@ -56,7 +56,7 @@ impl Rig {
     }
 
     /// The lobby's Copy, and the text it put on the clipboard.
-    fn copy_invite(&mut self) -> String {
+    pub(super) fn copy_invite(&mut self) -> String {
         let _ = self.core.take_effects();
         self.activate("Copy");
         self.core
@@ -72,7 +72,7 @@ impl Rig {
     /// Main menu, Join match, with `clipboard` on the clipboard: the panel
     /// fills its field from it when it is a valid invite (section 10.2);
     /// then Connect.
-    fn join_from_clipboard(&mut self, clipboard: &str) {
+    pub(super) fn join_from_clipboard(&mut self, clipboard: &str) {
         let _ = self.core.take_effects();
         self.activate("Join match");
         assert!(
@@ -87,7 +87,7 @@ impl Rig {
 
 /// Runs frames on both games, the host first, until `done` holds; at most
 /// 600 frames.
-fn run_both(host: &mut Rig, joiner: &mut Rig, done: impl Fn(&Rig, &Rig) -> bool) {
+pub(super) fn run_both(host: &mut Rig, joiner: &mut Rig, done: impl Fn(&Rig, &Rig) -> bool) {
     for _ in 0..600 {
         if done(host, joiner) {
             return;

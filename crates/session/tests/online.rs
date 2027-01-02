@@ -478,6 +478,7 @@ fn section_7_3_joining_sends_hello_and_opens_the_lobby_on_welcome() {
             from: 255,
             game_version: VERSION.to_string(),
             name: "Player 2".to_string(),
+            shares: false,
         })]
     );
     assert!(table.at_menu(joiner));
@@ -524,6 +525,7 @@ fn section_7_2_the_joiner_sends_its_name_within_the_limits() {
             from: 255,
             game_version: VERSION.to_string(),
             name: "N".repeat(24),
+            shares: false,
         })]
     );
 }
@@ -597,6 +599,7 @@ fn r7_6_refuse_1_when_the_game_version_differs() {
         from: 255,
         game_version: OTHER_VERSION.to_string(),
         name: "Player 2".to_string(),
+        shares: false,
     }));
     table.step(FRAME_MS);
     assert_eq!(
@@ -899,6 +902,7 @@ fn section_7_3_the_host_refuses_another_protocol_version_and_closes_with_code_2(
         from: 255,
         game_version: VERSION.to_string(),
         name: "Player 2".to_string(),
+        shares: false,
     }));
     // R7.2: the protocol version is the `u16` after the four magic bytes;
     // version 1 is the first milestone's (section 16.5).
@@ -3515,6 +3519,7 @@ fn r7_3_bytes_that_are_no_message_close_the_connection_with_code_1() {
         from: 255,
         game_version: VERSION.to_string(),
         name: "Player 2".to_string(),
+        shares: false,
     }));
     let mut reserved = hello.clone();
     reserved[7] = 1;
@@ -3572,6 +3577,7 @@ fn r7_19_protocol_errors_of_a_seated_client_in_the_lobby() {
             from: 255,
             game_version: VERSION.to_string(),
             name: "Player 2".to_string(),
+            shares: false,
         }),
         Message::Welcome(wire::Welcome {
             from: 1,
@@ -4136,6 +4142,7 @@ fn r7_19_protocol_errors_of_the_host_in_the_lobby() {
             from: 255,
             game_version: VERSION.to_string(),
             name: "Player 1".to_string(),
+            shares: false,
         })],
         vec![Message::SetColour(wire::SetColour { from: 0, colour: 3 })],
         vec![Message::SetReady(wire::SetReady {

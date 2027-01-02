@@ -57,6 +57,7 @@ fn view<'a>(
                 gone: false,
                 points: u32::from(player.slot.0) * 100 + 40,
                 went_out: None,
+                shares: false,
             })
             .collect(),
         state,

@@ -53,6 +53,13 @@ pub enum Command {
     /// seats start at the remembered level (R19.2). The interface gives
     /// them before Host and Play against the AI.
     Remember(Box<RememberedSettings>),
+    /// R22.12: whether the local player shares their matches, as the
+    /// settings hold it (`share_matches`). The interface gives it when the
+    /// program starts and whenever it changes. A lobby the local player
+    /// hosts or joins from then on holds it in their seat, and in a lobby or
+    /// a match the other players' games are told of a change (`SetShare`).
+    /// Never refused.
+    SetShares(bool),
 
     /// Lobby, Team entry (section 10.3): picks the entry 1 to 8 of section
     /// 12.6. Refused when another seat holds it.
@@ -183,6 +190,7 @@ impl Command {
             | Command::SetMuted { .. } => CommandOwner::Online,
             Command::PlayAgainstAi { .. }
             | Command::Remember(_)
+            | Command::SetShares(_)
             | Command::SetColour(_)
             | Command::SetReady(_)
             | Command::SetName(_)

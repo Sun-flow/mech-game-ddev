@@ -937,6 +937,7 @@ fn lobby(mode: PlayMode, online: OnlineView<'static>) -> View<'static> {
         name: name.to_string(),
         colour: slot + 1,
         ready: false,
+        shares: false,
     };
     let state: &'static LobbyState = Box::leak(Box::new(LobbyState {
         layout: 1,

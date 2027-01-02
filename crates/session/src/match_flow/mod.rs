@@ -97,5 +97,6 @@ pub(crate) use flow::player_gone;
 pub(crate) use flow::receive;
 pub(crate) use flow::seat_joiner;
 pub(crate) use flow::settle_round;
+pub(crate) use flow::shares;
 pub(crate) use flow::snapshot;
 pub(crate) use record::match_file;

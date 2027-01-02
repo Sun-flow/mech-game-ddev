@@ -331,6 +331,7 @@ impl Replay {
                 gone: false,
                 points: self.points_of(Slot(seat.slot)),
                 went_out: self.went_out_of(Slot(seat.slot)),
+                shares: false,
             })
             .collect()
     }

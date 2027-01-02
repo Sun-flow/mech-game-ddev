@@ -202,7 +202,7 @@ impl Match {
                 placings,
             },
         );
-        ctx.pending.match_files.push(self.record.file());
+        self.write_file(ctx);
     }
 
     /// Section 7.6: a player is gone. In Ban, Build and Reveal they forfeit

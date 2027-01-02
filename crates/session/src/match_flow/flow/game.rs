@@ -107,6 +107,10 @@ pub(super) struct Player {
     /// Whether the player asked for a rematch (R7.16). The AI always agrees
     /// (section 8.12).
     pub(super) wants_rematch: bool,
+    /// R22.12: whether the player shares their matches, as their game last
+    /// said: the lobby seat's at `Start`, then each `SetShare`. Never an
+    /// AI's.
+    pub(super) shares: bool,
     /// Why the player is gone, once they are (section 7.6).
     pub(super) gone: Option<OutReason>,
     /// When and how the player went out (R8.30), once they are out: what
@@ -256,6 +260,7 @@ fn players_at_start(state: &MatchState, lobby: &LobbyState) -> Vec<Player> {
                 // Start."
                 speed: BattleSpeed::X1,
                 wants_rematch: kind == SeatKind::Ai,
+                shares: kind == SeatKind::Person && seat.is_some_and(|seat| seat.shares),
                 gone: None,
                 went_out: None,
                 points: 0,
@@ -711,8 +716,69 @@ impl Match {
             Message::Surrender(said) => self.surrender(ctx, Slot(said.from)),
             Message::Speed(said) => self.hear_speed(ctx, said),
             Message::Rematch(said) => self.hear_rematch(ctx, said),
+            Message::SetShare(said) => self.hear_share(*said),
             _ => {}
         }
+    }
+
+    /// R22.12: a player's `SetShare`: "every client gives that player the
+    /// value, at Game over too, so that the `Lobby` of a rematch has each
+    /// seat's choice as it stands". A player who is gone keeps the choice
+    /// their game last said, and an AI's seat never shares.
+    fn hear_share(&mut self, said: wire::SetShare) {
+        let Some(player) = self.player_mut(Slot(said.from)) else {
+            return;
+        };
+        if player.kind != SeatKind::Person {
+            return;
+        }
+        player.shares = said.shares;
+        let seat = self
+            .lobby
+            .seats
+            .iter_mut()
+            .find(|seat| seat.slot == said.from && seat.kind == SeatKind::Person);
+        if let Some(seat) = seat {
+            seat.shares = said.shares;
+        }
+    }
+
+    /// R22.12: the local player's choice on Share matches is now `shares`:
+    /// the game says `SetShare`, which the host relays. A replay and the
+    /// sandbox have nobody to tell and nothing to share.
+    pub(super) fn local_shares(&mut self, ctx: &mut Ctx<'_>, shares: bool) {
+        let told = matches!(self.mode, PlayMode::Online | PlayMode::AgainstAi);
+        if !told || !self.local_is_person() {
+            return;
+        }
+        let from = self.local_slot.0;
+        self.say_and_hear(ctx, Message::SetShare(wire::SetShare { from, shares }));
+    }
+
+    /// Hands the match file as it stands to the update's output (section
+    /// 13.3), and with it the seats whose names a shared copy of it keeps
+    /// (R22.4): the people who share now. They are read here, as the file
+    /// is written, so that a `SetShare` taken just before counts whatever
+    /// the match does next.
+    pub(super) fn write_file(&self, ctx: &mut Ctx<'_>) {
+        let named = self
+            .players
+            .iter()
+            .filter(|player| player.kind == SeatKind::Person && player.shares)
+            .map(|player| player.slot.0)
+            .collect();
+        ctx.pending.match_files.push(self.record.file());
+        ctx.pending.shared_names.push(named);
+    }
+
+    /// What the match holds of the local player's choice on Share matches,
+    /// if the local player is a person.
+    pub(super) fn local_shares_now(&self) -> Option<bool> {
+        let local = self.local_slot;
+        self.players
+            .iter()
+            .find(|player| player.slot == local && player.kind == SeatKind::Person)
+            .map(|player| player.shares)
     }
 
     /// R7.18: a player's `Speed`: "a change applies on each client when the
@@ -881,6 +947,7 @@ impl Match {
             | Command::CancelJoin
             | Command::PlayAgainstAi { .. }
             | Command::Remember(_)
+            | Command::SetShares(_)
             | Command::SetAiLevel { .. }
             | Command::DismissNotice
             | Command::SetColour(_)

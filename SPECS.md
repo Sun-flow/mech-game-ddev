@@ -207,6 +207,7 @@ Starting gold (R17.13) and the round plan's `levels` (R8.21) make it version 4; 
 `SetName` (section 7.2; A190) makes it version 5; clients of versions 4 and 5 refuse each other the same way.
 The level of each AI seat in `Lobby`, in place of the setting `ai_builder` (R19.3), makes it version 6; clients of versions 5 and 6 refuse each other the same way.
 The settings `cards` and `card_ruleset` (R20.1, R20.4) and the round plan's card fields (R20.8) make it version 7; clients of versions 6 and 7 refuse each other the same way.
+`shares` in `Hello` and in each seat of `Lobby`, and `SetShare` (R22.12; A274), make it version 8; clients of versions 7 and 8 refuse each other the same way.
 
 | Setting | Values | Starts at online | Starts at against the AI | Changes the simulation |
 | --- | --- | --- | --- | --- |
@@ -690,7 +691,7 @@ This happens outside `sim`, in floats, and never changes the state (CA4, ST5).
 
 No client ever sends game state.
 Players exchange their plans before each battle, every client runs the battle itself, and clients compare digests of their states to prove they agree (HR1 to HR3).
-During a battle the network carries only digests, chat, speed choices and keep-alives (and, rarely, a surrender or the news that a player is gone), so latency and loss cannot change or stall a fight (NE3).
+During a battle the network carries only digests, chat, speed choices and keep-alives (and, rarely, a surrender, the news that a player is gone or a changed choice on sharing, R22.12), so latency and loss cannot change or stall a fight (NE3).
 
 - **R7.1 Topology.** A match is a star: every client has one connection, to the host's client.
   The host relays the messages marked "relayed" below, unchanged, to every other client; its own messages of those types go to every client.
@@ -705,7 +706,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 ### 7.2 Messages on the wire
 
-- **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone, 4 since the third, 5 since `SetName`, 6 since the AI's levels, 7 since the reinforcement cards: section 4.4); the message type as one byte; one zero byte; the payload length as `u32` little-endian.
+- **R7.2 Envelope.** Every message is 12 header bytes followed by a payload: the four bytes `4D 47 44 31`; the protocol version as `u16` little-endian (1 in the first milestone, 4 since the third, 5 since `SetName`, 6 since the AI's levels, 7 since the reinforcement cards, 8 since the lobby's sharing agreement: section 4.4); the message type as one byte; one zero byte; the payload length as `u32` little-endian.
   The payload is the message's fields in the listed order, encoded with postcard 1 (`serde` derive on a struct with exactly those fields).
   The payload is at most 65,536 bytes.
   On the stream, envelopes follow each other with nothing between them: a reader takes 12 bytes, checks them, then takes the payload.
@@ -738,10 +739,10 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 
 | Type | Name | Route | Fields after `from` |
 | --- | --- | --- | --- |
-| 1 | `Hello` | joiner to host | `game_version`: text; `name`: text, at most 24 characters |
+| 1 | `Hello` | joiner to host | `game_version`: text; `name`: text, at most 24 characters; `shares`: yes/no, whether the joiner shares their matches (R22.12) |
 | 2 | `Welcome` | host to joiner | `your_slot`: `u8`; `lobby`: the `Lobby` fields below |
 | 3 | `Refuse` | host to joiner | `reason`: `u8` (1 version differs, 2 match is full, 3 match already started, 4 lobby closed); `host_version`: text |
-| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 180, 240 or 360), `starting_gold` (`u16`: 0, 100 or 200; R17.13), `cards` (yes/no; R20.1), `card_ruleset` (`u8`: 0, the random draw of R20.4, the only one there is); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `level` (`u8`: the level of an AI seat, 1 Easy, 2 Medium or 3 Hard, and 0 for a person or an empty seat; any other value, 4 included, is a protocol error; R19.1, R19.3), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no) |
+| 4 | `Lobby` | host to all | `layout`: `u8` (section 12.5); `settings`: `walls` (`u8`: 0 off, 1 to 5 that wall layout of section 12.5, 6 random), `draft_ban` (yes/no), then the settings of section 4.4 (A142): `build_timer_s` (`u16`: 30, 60, 90, 120 or 180, or 0 for No limit), `last_player_timer` (yes/no), `starting_lp` (`u16`: 1 to 10,000), `points_to_win` (`u16`: 2,000, 3,000 or 5,000), `bans_per_player` (`u8`: 1 to 3), `gold_per_round` (`u16`: 150, 200 or 300), `packs_per_round` (`u8`: 2 to 5), `longest_battle_s` (`u16`: 180, 240 or 360), `starting_gold` (`u16`: 0, 100 or 200; R17.13), `cards` (yes/no; R20.1), `card_ruleset` (`u8`: 0, the random draw of R20.4, the only one there is); a value outside its list is a protocol error; `seats`: a list with one item per seat of the layout, in slot order: `slot` (`u8`), `kind` (`u8`: 0 person, 1 AI, 2 empty), `level` (`u8`: the level of an AI seat, 1 Easy, 2 Medium or 3 Hard, and 0 for a person or an empty seat; any other value, 4 included, is a protocol error; R19.1, R19.3), `name` (text; empty for an empty seat), `colour` (`u8`: the entry number 1 to 8 of section 12.6; 0 for an empty seat), `ready` (yes/no), `shares` (yes/no: whether the seat's player shares their matches, R22.12; no for an AI's seat and an empty one) |
 | 5 | `SetColour` | client to host | `colour`: `u8`, 1 to 8 |
 | 6 | `SetReady` | client to host | `ready`: yes/no |
 | 7 | `Start` | host to all | `match_id`: 16 bytes; then the `Lobby` fields as they stand |
@@ -759,6 +760,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 | 19 | `Pong` | the reply | `n`: `u32`, the value of the `Ping` it answers |
 | 20 | `Speed` | relayed | `speed`: `u8` (1, 2 or 4) |
 | 21 | `SetName` | client to host | `name`: text, at most 24 characters (A190) |
+| 22 | `SetShare` | client to host in the lobby; relayed from `Start` | `shares`: yes/no (R22.12; A274) |
 
 The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`; then the fields of R20.8: `card` `u8`, `card_kind` `u8`, `card_tech` `u8`, `card_pack` `u32`, `drops` as a list of packs like `packs`, each followed by its `level` `u8`, `moves` as a list of `first_unit_id` `u32`, `x` `i32`, `y` `i32`, `rotated` yes/no, `sells` as a list of `u32`, and `beacon` as a list of six `i32`, the x and y of the circle's centre, of the bend and of the end) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre, and so is every coordinate of a move and of a beacon.
@@ -781,11 +783,11 @@ Two things never change, so that clients of different versions can still tell ea
   | Case | What the receiver does |
   | --- | --- |
   | A host-only type (`Welcome`, `Refuse`, `Lobby`, `Start`, `Phase`, `Gone`) arriving at the host; `Hello` a second time; a second `Commit` or `Reveal` from the same player for the same round and phase; a second `Digest` from the same player for the same round, attempt and tick; a `Digest` whose tick is not a multiple of 30 and that is not `last`, or whose tick is over the match's longest battle in ticks (section 4.4); a `Phase` that does not follow from the receiver's match state (R7.7); a client-only type (`Hello`, `SetColour`, `SetReady`, `SetName`, `Leave`) arriving at a client; a second `Welcome`; `Lobby` or `Start` arriving during a match before Game over; a first message to the host that is not `Hello`; `Start` arriving anywhere but in the lobby; `Lobby` before `Welcome`; `Refuse` after `Welcome`; a `Commit`, `Reveal`, `Digest` or `Continue` for a round or attempt that has not started yet, or a `Commit` or `Reveal` whose `attempt` is not 0; a host-only type whose `from` is not the host's slot 0 | Protocol error |
-  | Anything about a round, attempt or phase that is already over (`Commit`, `Reveal`, `Digest`, `Continue`); `SetColour`, `SetReady` or `SetName` after `Start`; a match message (`Phase`, `Commit`, `Reveal`, `Digest`, `Continue`, `Surrender`, `Speed`) in the lobby or after the receiver reached Game over; `SetColour` for an entry another seat holds; a second `Continue` for the same round and attempt; a `Rematch` that arrives when the receiver is back in the lobby | Ignored |
+  | Anything about a round, attempt or phase that is already over (`Commit`, `Reveal`, `Digest`, `Continue`); `SetColour`, `SetReady` or `SetName` after `Start`; a match message (`Phase`, `Commit`, `Reveal`, `Digest`, `Continue`, `Surrender`, `Speed`) in the lobby or after the receiver reached Game over; `SetColour` for an entry another seat holds; a second `Continue` for the same round and attempt; a `Rematch` that arrives when the receiver is back in the lobby; a `SetShare` arriving at a client in the lobby, where the host's `Lobby` says a seat's choice | Ignored |
   | `Reveal` before the receiver has every `Commit`; `Digest` for the current round and attempt at a tick the receiver's battle has not reached (handled when it gets there, or as a difference if its battle ends first, section 7.5); `Continue` before the receiver's Result screen; `Rematch` before the receiver reached Game over | Kept, and handled when the receiver gets there |
-  | `Chat`, `Ping`, `Pong`, `Speed` during a match | Handled in every state |
+  | `Chat`, `Ping`, `Pong`, `Speed` during a match; `SetShare` at the host in the lobby, and everywhere from `Start`, Game over included (R22.12) | Handled in every state |
 
-  Where more than one row fits: a message of a type its sender may never send is a protocol error whatever else holds; otherwise a message about something already over, or one arriving in the lobby or after Game over, is ignored; otherwise a message for the current round and attempt that fits the "kept" row is kept.
+  Where more than one row fits: a message of a type its sender may never send is a protocol error whatever else holds; otherwise a message about something already over, or one arriving in the lobby or after Game over, is ignored, but for a `SetShare`, which the last row takes; otherwise a message for the current round and attempt that fits the "kept" row is kept.
   "Already over" and "not started yet" are judged against the receiver's own match state: the round and attempt it is in.
 
   Readings that stand (Q180): before `Welcome` a joiner expects only `Welcome` or `Refuse`; it ignores `Ping` and `Pong`, and anything else is a protocol error, shown as an unreachable host (section 7.3).
@@ -800,6 +802,7 @@ Two things never change, so that clients of different versions can still tell ea
   A message that passes these checks is relayed at once, whatever the host's own state then does with it (handles it, keeps it or ignores it), because clients need not be in the same state.
   Whether a revealed plan follows the game's rules is not the host's business: every client judges that for itself (R7.11).
   A match message (`Phase`, `Commit`, `Reveal`, `Digest`, `Continue`, `Surrender`, `Speed`) that reaches the host while it is in the lobby is neither used nor relayed (Q176).
+  A `SetShare` is used in the lobby and relayed from `Start`, Game over included (R22.12).
 
 ### 7.3 Hosting and joining
 
@@ -824,6 +827,7 @@ Two things never change, so that clients of different versions can still tell ea
   A connection that has not sent `Hello` within 10 s of the moment the host learns of it is closed.
   On the network transport the host learns of a connection only with its first message, so a connection that never sends anything is never seen by the game and holds no seat; the network library's own idle limit drops it (Q83).
   The name is trimmed and stripped of control characters (a name of more than 24 characters is refused on arrival, R7.3); an empty name becomes "Player" and the slot number plus 1.
+  The joiner's seat takes the `shares` of its `Hello` (R22.12).
 - **A different protocol version.** A host whose first message from a joiner has another protocol version in its envelope answers with `Refuse` 1 and closes with code 2.
   A joiner that receives a message with another protocol version reads it as a `Refuse` if its type is 3 (that layout never changes) and closes with code 2 otherwise.
   In both cases, and when it sees the connection closed with code 2, it shows the version message below, with "another version" in place of X when it has no `host_version`, or when the `host_version` of that `Refuse` is not at most 32 bytes of printable ASCII (space to `~`; Q118).
@@ -839,9 +843,10 @@ Two things never change, so that clients of different versions can still tell ea
   | `Refuse` 4, or `Gone` naming the host with reason 1 while in the lobby | "The host closed the lobby." | Main menu |
   | The connection closes in the lobby without such a message | "Connection lost." | Main menu; the Join panel keeps the invite |
 
-- **Lobby.** The host's client owns the lobby: it applies `SetColour` (only an entry no other seat holds), `SetReady` and `SetName`, and sends `Lobby` after every change, including its own edits of the match settings.
+- **Lobby.** The host's client owns the lobby: it applies `SetColour` (only an entry no other seat holds), `SetReady`, `SetName` and `SetShare`, and sends `Lobby` after every change, including its own edits of the match settings.
   A `SetName` gives the sender's seat that name, treated as the name of a `Hello` is (R7.6): trimmed, stripped of control characters, and an empty one becomes "Player" and the slot number plus 1; the host changes its own name the same way, with no message (A190).
   A changed name leaves every `ready` as it is, and two seats may hold the same name, as two joiners with one name always could.
+  A `SetShare` gives the sender's seat that `shares` and leaves every `ready` as it is; the host changes its own seat's the same way, with no message (R22.12).
   The name of a seat stays as it is from `Start` until the players are back in the lobby.
   Changing a setting clears every `ready`.
   Start is possible when every seat of the layout is filled and ready, the host's own included.
@@ -1014,7 +1019,7 @@ The delays come from a seeded generator and a fake clock.
   For it the operating system looks up the service's name, and on Windows the system's certificate check may ask the certificate's issuer whether the certificate was withdrawn; the game sends neither of these itself (P60.7).
   What a feedback file may contain is unchanged (HR7, LG6; section 13.10): no display name, chat, relay address, log folder or path, and network addresses only in a diagnostics log the player ticked although the form marked it.
   The service sees the sending machine's network address, as any server does, and does not keep it (R18.17).
-- **R22.11 What leaves the machine with a shared match** is in section 22.4: while the player has turned on Share matches, and never before, the game sends each finished match's file, with that player's display name and no other person's, to the same service, the one thing it sends without a press.
+- **R22.11 What leaves the machine with a shared match** is in section 22.4: while the player has turned on Share matches, and never before, the game sends each finished match's file, with the display names of its players who share and no other person's, to the same service, the one thing it sends without a press.
 
 ### 7.12 Reaching eight players
 
@@ -7493,11 +7498,13 @@ It is the third stage of the plan for the AI that she approved in outline on 202
 It is not built until it is merged.
 Everything outside this section that it does not change holds as written; sections 2.4, 5.3, 7.11, 10.2, 10.9, 12.11, 13.2, 13.10 and 15.2 each say in one place that this section adds to them.
 
-**What it builds.** With the player's consent, asked when the game first opens, the game sends the file of each match it finishes, with the player's own display name, to the game's own service; the service stores it; treemom's account fetches the files.
+**What it builds.** With the player's consent, asked when the game first opens, the game sends the file of each match it finishes, with the display names of its players who agreed, to the game's own service; the service stores it; treemom's account fetches the files.
 What is made of the files, the board database of the plan's fourth stage and anything the AI reads, is not in this section (section 22.8).
 
 **Decisions.** treemom answered P80.1 to P80.8 on 2027-01-01 (A268 to A271), and P80.12 the same day (A273).
-P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answered: a rule that names one of them is written on its default and holds until she does.
+On 2027-01-02 she called the lobby's sharing agreement "a fine way for it to work, too, and probably more replay robust for players" (A274): each game tells the lobby its player's choice, and a copy keeps the names of the players who agreed (R22.12, R22.4).
+How that is built is A275, and the prompt's small text for it A276.
+P80.9 to P80.11 of `context/open-questions/P80.md` and P81.1 to P81.3 of `context/open-questions/P81.md` are readings she has not answered: a rule that names one of them is written on its default and holds until she does.
 
 ### 22.1 Consent: the setting and the prompt
 
@@ -7509,7 +7516,7 @@ P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answ
   An Apply that changes `share_matches` turns `share_asked` on too: a player who chose on the Settings screen is not asked.
 - **R22.2 The prompt (A268, A270).** The main menu (section 10.2) asks in a dialog over it (section 10.1, "Dialogs") while both keys are off: so when the game opens for the first time, and at a later start for a player who has not answered, as one who had the game before this section or who closed it with the dialog open.
   It is not shown with the debug tools on (section 13.7) or in a build with no service address (R18.16), which send nothing (R22.3).
-  The dialog reads "Share your finished matches with the game's developers, for improving and balancing the game?", under that in small muted text "A match is sent with your display name and without chat. You can change this in Settings, under Network.", and has the buttons "Share matches" and "No thanks".
+  The dialog reads "Share your finished matches with the game's developers, for improving and balancing the game?", under that in small muted text "A match is sent with the display names of the players who share, and without chat. You can change this in Settings, under Network." (A276; P81.2), and has the buttons "Share matches" and "No thanks".
   "Share matches" turns both keys on and writes the settings file at once; the matches that end from then on are sent (R22.3).
   "No thanks" turns `share_asked` on and writes the file at once.
   After either the prompt is not shown again, and the setting stays on the Network page.
@@ -7524,22 +7531,34 @@ P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answ
 
   A match against the AI is sent like an online one, and so is one that ended in a surrender or a forfeit.
   A replay, the bench scene and the sandbox write no match file (section 13.2) and send nothing.
-  In an online match each client decides by its own setting and sends its own copy; the game does not tell the other players of a match what a player's setting is.
-  That copy holds the sharer's own display name and no other person's (R22.4; A273), so the name of a player who has not agreed is in no copy that is sent.
+  In an online match each client decides by its own setting and sends its own copy.
+  Each game tells the lobby whether its player shares (R22.12; A274), so a copy holds the display names of the players who agreed and of nobody else (R22.4; A273): the name of a player who has not agreed is in no copy that is sent.
   A match is sent at most once by a client, when its file is written at Game over with `share_matches` on.
   Turning the setting on sends no earlier match.
+- **R22.12 The lobby's agreement (A274, A275; P81.1, P81.3).** In an online lobby and match a player's game says to the other players' games whether its player shares, that is whether its `share_matches` is on, and nothing else of its settings.
+  A joiner's `Hello` carries it as `shares`, and the host seats the joiner with it; the host's own seat holds the host's; each seat of `Lobby`, and so of `Welcome` and `Start`, carries its `shares` (section 7.2), which is no for an AI's seat and an empty one.
+  When the setting changes while the game is in a lobby or a match (an Apply on the Settings screen, which the lobby, the escape menu and Game over open; R22.1), the game says `SetShare` with the new value.
+  In the lobby the host gives the sender's seat that value and sends `Lobby`, and no `ready` changes (section 7.3).
+  From `Start` the host relays it, as it relays `Speed`, and every client gives that player the value, at Game over too, so that the `Lobby` of a rematch (R7.16) has each seat's choice as it stands.
+  A player who is gone keeps the choice their game last said: a change they make after they left the match or lost the connection reaches nobody, and the copies written later go by what they last said (P81.1).
+  A joiner whose seat holds another value than its setting, in `Welcome`, in `Start` or in the `Lobby` of a rematch, as after a change made while that message was on its way, says `SetShare` once as it enters the lobby or its match begins.
+  A copy goes by the values its game holds when it writes the match's file (R22.4): a player who turns Share matches off before Game over is named in no copy written after their `SetShare` arrived, and one who turns it on is named from then (P81.1).
+  No screen shows a player's choice to another player (P81.3), and no event, log line or match file holds it; the other players' games hold it for the length of the lobby and the match.
+  Against the AI with no network there is nobody to tell: the player's own seat holds the choice and nothing is said.
+  The debug tools change nothing here: a game with them on says its setting as it is, and sends no match itself (R22.3).
 
 ### 22.2 What is sent
 
-- **R22.4 The copy (A269, A273; P80.9).** The match file as section 13.3 lays it out and as `session` produced it at Game over, with `started` 0 and with the `name` of every person's seat but the sender's own emptied.
-  So it holds the game version, the match ID, the layout and the settings, each seat's slot, team, colour and whether it is a person or an AI of which level, the sender's display name and the names the match gave its AI seats, the ban lists, every round's plans with their nonces and the attempts with their digests, and the outcome.
-  The sender's name stays in it: a display name is not counted as personal information here, and the files are to show one player's boards across matches (A269).
-  The other people's names do not: a player's name is sent only by that player's own game, once they have agreed, so the name of a player who declined, or has not been asked, is in no copy (A273).
-  The copies the sharing players of one match send have the same match ID, and together they hold the names of those players whose copy arrived, and of nobody else.
-  The game remembers its seat in a match the player left, whose file is written when the game is back at the main menu.
-  Where it cannot tell which seat is its own, no person's name stays.
+- **R22.4 The copy (A269, A273, A274; P80.9).** The match file as section 13.3 lays it out and as `session` produced it at Game over, with `started` 0 and with the `name` emptied of every person's seat but the sender's own and those of the players who agreed (R22.12).
+  So it holds the game version, the match ID, the layout and the settings, each seat's slot, team, colour and whether it is a person or an AI of which level, the sender's display name, the display names of the other players who share and the names the match gave its AI seats, the ban lists, every round's plans with their nonces and the attempts with their digests, and the outcome.
+  The names stay in it: a display name is not counted as personal information here, and the files are to show one player's boards across matches (A269).
+  The name of a player who declined, or has not been asked, is in no copy (A273): a game keeps another player's name only while that player's own game says that they share, and its own because it sends only when its player shares.
+  The copies the sharing players of one match send have the same match ID, and each holds the names of the players who shared when it was written, so any one of them replays the match with those players named (A274).
+  The match says with each file it writes whose names stay: the seats of the people who share at that moment, the local player's among them.
+  So a `SetShare` taken in the same update as the match's end counts, and so does one taken before the file of a match the player left is written, as the game goes back to the main menu.
+  A file that comes with no such seats keeps no person's name.
   It holds no chat, no network address, no path and no clock time of the player's machine.
-  The one person's name in it shows which seat sent it.
+  Nothing in it says which seat sent it.
   The file in `matches/` stays as it is, and the copy of a match in a feedback file still has its names emptied (section 13.10).
 - **R22.5 The request.** One HTTPS `POST` to the service address (R18.16) plus `/v1/match`, with the copy's bytes packed with gzip as the body, `Content-Type: application/gzip` and the header `X-Game-Version`, made by the client of R18.15 with its limits: 30 seconds for the whole exchange, no redirect followed, the server's certificate checked against the system's roots, no proxy read.
   A copy that packs to more than 256 KiB is not sent: no match comes near that (an eight-player round robin of forty rounds packs to under 8 KiB), and the service takes no more (R22.8).
@@ -7564,7 +7583,7 @@ P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answ
   It keeps no sender address, no header of the request and no log of them, as for feedback, and nothing can be read through it.
 - **R22.9 The limit.** One address may make 20 requests to `/v1/match` in 60 seconds, counted by a rate limiting binding of its own, so that the eight players of a round robin behind one address are all taken and a match upload never uses up the 5 of `/v1/feedback`; a request over it is answered 429 and stored nowhere.
 - **R22.10 Fetching.** `python3 server/fetch.py --matches --since YYYY-MM-DD --out FOLDER` lists the rows of `matches` received on or after that date and writes each object to FOLDER as `ID.mgm`, unpacked, refusing one that unpacks to more than a match file's 12 bytes and 16 MiB.
-  A fetched file holds its sender's display name (R22.4): it is a tester's data, kept out of the repository like the files of a data folder (`context/notes.md`, "Hazards").
+  A fetched file holds display names, its sender's and those of the other players who share (R22.4): it is a tester's data, kept out of the repository like the files of a data folder (`context/notes.md`, "Hazards").
   Several clients send the same match, and anyone can post to a public address: the table shows each row's match ID, and what reads the files later keeps one copy of a match and only files that `mech-harness verify` replays to the digests they hold.
   The service is deployed as R18.17 says, on a merge to `main`; the new table is made by `schema.sql`, which that deploy runs.
 
@@ -7572,7 +7591,8 @@ P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answ
 
 - **R22.11** The upload of R22.5 is the third kind of connection the game opens, after a match's and the feedback upload, and the only thing the game sends without a press; it is made only while `share_matches` is on.
   Section 2.4's bullet on network traffic allows it: "and, while the player has turned on Share matches, the game's own service for each finished match (R22.11)".
-  The answer to Q11, "no telemetry", is narrowed by this section as it was by A200, and by treemom's answer that asks for the prompt (A268): a player's game still sends nothing about the machine, of the players only that player's own display name (A269, A273), and nothing at all until that player has said yes.
+  The answer to Q11, "no telemetry", is narrowed by this section as it was by A200, and by treemom's answer that asks for the prompt (A268): a player's game still sends nothing about the machine, of the players only the display names of those who agreed, its own player's among them (A269, A273, A274), and nothing at all until that player has said yes.
+  Over a match's own connection the game also tells the other players' games whether its player shares, and nothing more (R22.12).
   The service sees the sending machine's network address, as any server does, and does not keep it (R22.8).
   The service has no way for a player to find or take back a match that was sent; the root `README.md` says so where it describes the setting.
 
@@ -7593,10 +7613,12 @@ P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answ
   A missing key takes its default, so the file's `version` does not rise for these.
   A feedback file's `settings` (section 13.10) holds the two keys, as it holds every key but the three that section leaves out: they are no name and no address.
 - **Events (section 13.2).** `match_sent`, with `match`, `bytes` (the size of the copy, unpacked) and `ok` (`true` or `false`), written once for each match the game tried to send.
-- **The protocol, the match file and the simulation** are unchanged; no version rises for this section.
+- **The protocol** is version 8 since the lobby's agreement (R22.12, section 4.4): `shares` in `Hello` and in each seat of `Lobby`, and `SetShare`.
+  The match file's layout and the simulation are unchanged.
+  A match file's header carries the protocol version (R7.2), so a file written before the rise is one of another version, as after every rise (section 10.16).
 - **Threads (section 5.3).** `game` starts one short-lived thread for each match it sends (R22.6).
 - **Section 15.2 (Later)** loses "Uploading each match file at Game over, with a consent setting" and gains "The board database and what the AI reads from uploaded matches (the AI plan's fourth stage)".
-- **The root `README.md`** gains a section "Share your matches", which says what is sent, the player's own display name included, that it is off until the player says yes, where to turn it off, and that a sent match cannot be taken back.
+- **The root `README.md`** gains a section "Share your matches", which says what is sent, the display names of the players who share included, that the other players' games are told the choice and no screen shows it, that it is off until the player says yes, where to turn it off, and that a sent match cannot be taken back.
 
 ### 22.6 Screens
 
@@ -7610,28 +7632,30 @@ Their mark is "Uploads".
 
 | # | Mark | Criterion | Covers |
 | --- | --- | --- | --- |
-| AC149 | Uploads | With `share_matches` off, a match played to Game over posts nothing to a local test server, also after "No thanks"; with it on, one request reaches `/v1/match` for the match, its body unpacking to a match file with the match's ID, rounds and outcome, the sender's name and the AI seats' names as the match had them, every other person's name empty and `started` 0, and a `match_sent` event with `ok` true follows; a second write of the file posts nothing more; the Game over screen shows nothing of it. | LG8 |
+| AC149 | Uploads | With `share_matches` off, a match played to Game over posts nothing to a local test server, also after "No thanks"; with it on, one request reaches `/v1/match` for the match, its body unpacking to a match file with the match's ID, rounds and outcome, the sender's name and the AI seats' names as the match had them, the name of every other person who has not agreed empty and `started` 0, and a `match_sent` event with `ok` true follows; a second write of the file posts nothing more; the Game over screen shows nothing of it. | LG8 |
 | AC150 | Uploads | With both keys off and a service address, the main menu opens with the prompt over it and focus on "No thanks"; it does not show with the debug tools on, without a service address, or once either key is on; "Share matches" writes both keys, and the next match played to Game over is posted; "No thanks", and Escape, write `share_asked` alone; after an answer the prompt is gone, at the next start too, and focus is where the menu starts it. | LG8, UI31 |
 | AC151 | Uploads | An answer of 500, no answer within the time limit, and no server each leave the Game over screen usable and as it is without sharing, and write `match_sent` with `ok` false and a diagnostics line with no address; nothing is sent again. | LG8 |
 | AC152 | Uploads | The service's program, run locally, stores a match file's copy, packed or plain, as sent, and one row of `matches` with its version, protocol version, match ID and layout, and answers 201; it answers 413 for a body over 256 KiB, 400 for a body that does not start as a match file does or does not unpack, and 429 past the limit; a feedback file posted to `/v1/match` and a match file posted to `/v1/feedback` are refused; nothing it stores holds a header or an address of the request. | LG8 |
 | AC153 | Uploads | `server/fetch.py --matches` writes each stored copy unpacked under its ID, and `mech-harness verify` passes on a copy the game sent. | LG8 |
 | AC154 | Playtest | On a released build, a match played with Share matches on appears in the list `server/fetch.py --matches` prints, and replays. | LG8 |
+| AC155 | Uploads | In an online match of two, a joiner whose `share_matches` is on is seated with `shares` yes, and the host's copy holds both names; with the joiner's off it holds the host's name alone; a `SetShare` the joiner says during the match, and one it says in the lobby, changes what the host's copy holds, no `ready` changes for it, and a rematch's `Lobby` has it; the lobby and match screens show nothing of it; clients of protocol versions 7 and 8 refuse each other. | LG8 |
 
 ### 22.8 What is not in this section
 
 - What is made of the files: choosing one copy of a match, verifying in bulk, the board database, the AI's openings and the harness's test layouts (the plan's fourth stage), and the positioning model (the fifth).
 - Sending a match again after a failure, and sending the matches played before the setting was turned on.
 - A way to read, list or delete files through the service.
-- The host passing a player's choice to the other players of a match (A271).
+- Showing a player's choice to the other players on a screen (P81.3); their games are told it (R22.12).
 - A line on any screen that says a match was sent (A270).
 
 ### 22.9 Build plan
 
-One package, 80, on the rules of section 15.6 and of "Parallel branches" in `context/setup.md`; it does not change the simulation.
+Two packages, 80 and 81, on the rules of section 15.6 and of "Parallel branches" in `context/setup.md`; neither changes the simulation.
 
 | # | Package | Crate | Sections to read | Needs | Tier |
 | --- | --- | --- | --- | --- | --- |
 | 80 | Match uploads: the two settings keys and the Network page's row; the copy, the client's second path and the upload thread; the main menu's prompt; the event; the service's `/v1/match`, its table and limit; `fetch.py --matches`; the README's section | `settings`, `protocol`, `gamelog`, `game`, `ui`, and `server/` | 5.3, 7.11, 10.2, 10.9, 12.11, 13.2, 13.3, 13.10, 22 | package 60 merged | Deep |
+| 81 | The lobby's agreement (R22.12): `shares` in `Hello` and in each seat, `SetShare`, protocol version 8; the session's command for the choice and each player's choice in its match view; the names a copy keeps; the prompt's small text; the README's section | `protocol`, `session`, `game`, `ui` | 4.4, 7.2, 7.3, R7.16, R7.19, R7.20, 22 | package 80 merged | Deep |
 
 ## 23. The sandbox
 

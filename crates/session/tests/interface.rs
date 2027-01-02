@@ -91,6 +91,7 @@ fn lobby_state() -> LobbyState {
                 name: "Player 1".to_string(),
                 colour: 1,
                 ready: false,
+                shares: false,
             },
             Seat {
                 slot: 1,
@@ -99,6 +100,7 @@ fn lobby_state() -> LobbyState {
                 name: String::new(),
                 colour: 0,
                 ready: false,
+                shares: false,
             },
         ],
     }
@@ -117,6 +119,7 @@ fn players() -> Vec<PlayerView<'static>> {
             gone: false,
             points: 0,
             went_out: None,
+            shares: false,
         },
         PlayerView {
             slot: Slot(1),
@@ -129,6 +132,7 @@ fn players() -> Vec<PlayerView<'static>> {
             gone: false,
             points: 0,
             went_out: None,
+            shares: false,
         },
     ]
 }
@@ -276,6 +280,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
             Command::Remember(Box::default()),
             "12.11 remembered match settings",
         ),
+        (Command::SetShares(true), "22.1 Share matches"),
         (Command::SetColour(3), "10.3 Team entry"),
         (Command::SetReady(true), "10.3 Ready"),
         (Command::SetName("Wren".to_string()), "10.3 Own name"),
@@ -331,7 +336,7 @@ fn every_command() -> Vec<(Command, &'static str)> {
 #[test]
 fn sections_4_1_and_10_every_player_action_is_a_command() {
     let commands = every_command();
-    assert_eq!(commands.len(), 27);
+    assert_eq!(commands.len(), 28);
     for (command, _named_in) in &commands {
         match command {
             Command::Host { .. }
@@ -340,6 +345,7 @@ fn sections_4_1_and_10_every_player_action_is_a_command() {
             | Command::PlayAgainstAi { .. }
             | Command::DismissNotice
             | Command::Remember(_)
+            | Command::SetShares(_)
             | Command::SetColour(_)
             | Command::SetReady(_)
             | Command::SetName(_)
@@ -652,7 +658,8 @@ fn section_5_4_what_game_passes_in_with_the_update() {
 }
 
 /// Section 5.4, step 2: an update returns transport requests, game events,
-/// match-file contents, a request for a mismatch report when one is due, and
+/// match-file contents with the seats whose names a shared copy keeps
+/// (R22.4), a request for a mismatch report when one is due, and
 /// presentation events. An update in which nothing happened returns nothing.
 #[test]
 fn section_5_4_what_an_update_returns() {
@@ -660,6 +667,7 @@ fn section_5_4_what_an_update_returns() {
         transport,
         game_events,
         match_files,
+        shared_names,
         report_requests,
         presentation,
         ticks_run,
@@ -667,11 +675,13 @@ fn section_5_4_what_an_update_returns() {
     let _: &Vec<TransportRequest> = &transport;
     let _: &Vec<GameEvent> = &game_events;
     let _: &Vec<MatchFile> = &match_files;
+    let _: &Vec<Vec<u8>> = &shared_names;
     let _: &Vec<ReportRequest> = &report_requests;
     let _: &Vec<PresentationEvent> = &presentation;
     assert!(transport.is_empty());
     assert!(game_events.is_empty());
     assert!(match_files.is_empty());
+    assert!(shared_names.is_empty());
     assert!(report_requests.is_empty());
     assert!(presentation.is_empty());
     assert_eq!(ticks_run, 0);

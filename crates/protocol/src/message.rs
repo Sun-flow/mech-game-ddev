@@ -149,6 +149,7 @@ messages! {
     Pong = 19,
     Speed = 20,
     SetName = 21,
+    SetShare = 22,
 }
 
 wire_enum! {
@@ -411,6 +412,9 @@ pub struct Seat {
     pub colour: u8,
     /// Whether the seat is ready.
     pub ready: bool,
+    /// R22.12: whether the seat's player shares their matches, as their game
+    /// last said; no for an AI's seat and an empty one.
+    pub shares: bool,
 }
 
 /// The fields of `Lobby`, which `Welcome` and `Start` also carry.
@@ -433,6 +437,8 @@ pub struct Hello {
     pub game_version: String,
     /// The display name, at most 24 characters.
     pub name: String,
+    /// R22.12: whether the joiner shares their matches.
+    pub shares: bool,
 }
 
 /// Type 2, host to joiner.
@@ -651,6 +657,17 @@ pub struct SetName {
     pub name: String,
 }
 
+/// Type 22 (R22.12, A274): whether the sender shares their matches. Client
+/// to host in the lobby, where the host gives the sender's seat the value and
+/// says `Lobby`; relayed from `Start`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub struct SetShare {
+    /// The sender's slot.
+    pub from: u8,
+    /// Whether the sender's Share matches setting is on.
+    pub shares: bool,
+}
+
 /// Section 7.2: the longest display name, in characters.
 pub const MAX_NAME_CHARS: usize = 24;
 
@@ -798,9 +815,10 @@ fn check_lobby(lobby: &LobbyState) -> Result<(), DecodeError> {
 
 /// An empty seat has no name and colour 0; any other seat has a colour 1 to
 /// 8 and a name of at most 24 characters. R19.3: an AI seat has a level 1
-/// to 3, and any other seat 0.
+/// to 3, and any other seat 0. R22.12: only a person's seat shares.
 fn check_seat(seat: &Seat) -> Result<(), DecodeError> {
     require((seat.kind == SeatKind::Ai) != (seat.level == AiLevel::Random))?;
+    require(seat.kind == SeatKind::Person || !seat.shares)?;
     if seat.kind == SeatKind::Empty {
         require(seat.colour == 0 && seat.name.is_empty())
     } else {

@@ -659,6 +659,7 @@ mod round_robin_tests {
                             gone: false,
                             points: 0,
                             went_out: None,
+                            shares: false,
                         })
                         .collect(),
                     state: &self.state,
