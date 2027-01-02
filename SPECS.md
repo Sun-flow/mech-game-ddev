@@ -264,7 +264,7 @@ The old `src/` folder is removed as the new crates replace it.
 | `protocol` | Network messages and their envelope; encoding and decoding; BLAKE3 digests, commitments and seeds; the invite code; the match file's layout; the game-event type, the mismatch-report type and the feedback-file type (plain data, sections 13.2, 13.4 and 13.10) | `sim` | `serde`, `postcard`, `blake3` |
 | `net` | The `Transport` interface; the iroh transport; the in-memory transport for tests | `protocol` | `iroh`, `tokio` |
 | `ai` | The AI's levels and the random builder of section 8.12 | `sim`, `protocol` | none |
-| `session` | The lobby and the match state machine of section 4 for one client, headless: it takes messages, the current time and a random source as input, steps the battle, and produces messages, game events, presentation events, the match file's contents, and a view of the match for the interface; it also holds the stepper that rebuilds a match from its match file, which the game's replay drives (section 13.3), and the re-run function that builds a mismatch report (section 13.4), which drives the same stepper (Q287) | `sim`, `protocol`, `net` (the types of the `Transport` interface only), `ai` | none |
+| `session` | The lobby and the match state machine of section 4 for one client, headless: it takes messages, the current time and a random source as input, steps the battle, and produces messages, game events, presentation events, the match file's contents, and a view of the match for the interface; it also holds the stepper that rebuilds a match from its match file, which the game's replay drives (section 13.3), and the re-run function that builds a mismatch report (section 13.4), which drives the same stepper (Q287); and the sandbox's board, its edits, its tries, its battle and the numbers of its charts (section 23), a module of its own that no match touches | `sim`, `protocol`, `net` (the types of the `Transport` interface only), `ai` | none |
 | `gamelog` | Everything written to the data folder: game events as JSON lines, diagnostics through `tracing`, match files, mismatch reports, feedback files; the folders and file names of section 13.1 | `sim` (read-only types: the events and reports of `protocol` are made of them), `protocol` | `serde`, `serde_json`, `tracing-subscriber`, `tracing-log`, `directories`, `chrono` |
 | `settings` | Client settings, the input-action table and key bindings; the TOML file | none | `serde`, `toml`, `directories` |
 | `camera` | The camera value and its maths (section 10.12), with no window | none | none |
@@ -4987,7 +4987,7 @@ It never runs or replays what it writes out.
 
 A **situation** is the state of a match at the start of a round's build phase, written down instead of played to (A265).
 From it a match runs on by the normal rules, with a seed for everything that is drawn afterwards.
-It is a tool for tests and for work on the game: no lobby offers it, no message carries it (section 7.2), and no match between players starts from one.
+No lobby offers it, no message carries it (section 7.2), and no match between players starts from one.
 
 **What it holds.** Everything has a default, so a test names only what it is about:
 
@@ -5014,7 +5014,7 @@ What a player does from there on is checked by the normal rules (R8.22).
 It is refused only when no battle could hold it: players who are not those of the layout's seats, a kind, tech or card that does not exist, a tech its kind cannot have, a card's kind missing or not one the card is open to, an offer of more than four cards, a round of 0, a pack level of 0, a pack whose box leaves the arena or overlaps a wall, unit counters used up or given twice, fewer than two teams still in the match, or points, pairs or an unpaired player in a mode without them.
 The refusal names the field.
 
-**Starting from one.** `sim` makes the match state from a situation (`rules::situation`), and three callers use it:
+**Starting from one.** `sim` makes the match state from a situation (`rules::situation`), and four callers use it:
 
 - `session`: a session at the main menu can be told the situation its next match starts from.
   The match then begins in that round's build phase, with no ban phase, and is otherwise a normal match, against the AI or online.
@@ -5026,6 +5026,8 @@ The refusal names the field.
   A file that cannot be used prints "That situation file could not be read:" and the reason to the error stream and exits with status 1.
   `--rounds` counts the rounds played, not the round's number.
 - A match file with a `situation` (section 13.3).
+- The sandbox (section 23): a board becomes a situation of round 1 for each of its battles (R23.2), in `session`'s module `sandbox`.
+  It starts no match: the match state made from it is read for the one battle and then dropped.
 
 A situation gives the same battles as playing to it would.
 A test takes a match that was played, of each mode, cuts the first rounds from its file, puts the situation of the next build phase in their place, and has `verify` compare what is left with the digests and the AI's plans the match recorded.
@@ -7664,6 +7666,8 @@ It is written from their answers to the drawings and the summary of features mad
 It specifies the **first version**; the later ones are listed in section 23.9.
 Building starts once it is merged (A286).
 
+**Moved by package 82.** The sandbox is the fourth caller of a situation in section 13.11, and `session`'s row of section 5.1 names its module; the rules of sections 23.1 to 23.4 are built there as they stand here, with the readings P82.7 to P82.10, and stay in this section until the screens that show them are built.
+
 **What it builds.** A screen for everyone, opened from the main menu, on which a player puts together both armies of a duel without prices or limits, lets them fight, watches the battle at any speed, paused or tick by tick, reads in charts what each army is worth and what each unit type did, changes something and fights again, with every try kept beside the others and the board saved.
 
 **How this section meets the rest of the spec.** As in sections 17, 18, 20 and 21: each package of section 23.10 moves the rules it builds from this section into the sections they belong to (5.1, 10.1, 10.2, 10.10, 10.14, 12.10, 13.1, 13.2, 13.7, 13.10, 13.11), in its own pull request, in a commit before its code.
@@ -7722,7 +7726,7 @@ Everything else here is a proposal: where a point could reasonably be decided ot
   | Remove | Takes the selected packs off the board; the side keeps its techs |
   | Set the level | Of every selected pack |
   | Add a tech level, take one away, take a tech away | For a kind of a side, so for all its packs of that kind; adding a level puts it at the end of the side's techs, taking one away removes the last entry of that tech |
-  | Switch side | Moves the selected packs to the other side by the half turn (R23.6), or, where one cannot stand there, to the free spot nearest that place; techs and cards stay with the side |
+  | Switch side | Moves the selected packs to the other side by the half turn (R23.6), or, where one cannot stand there, to the free spot nearest that place, found as for a pack the player moves, without the margin (P82.8); the packs go in the order they were added, each after the one before has its place, and join the end of the other side's packs; techs and cards stay with the side |
   | Add a card, drop a card | For a side; dropping Cross-Training takes the tech it gave away with it, every level, and dropping the last card that allows a beacon takes the beacon away |
   | Draw a beacon, remove it | For a side that holds a card for one; a new one takes the place of the one before |
   | Mirror | Makes the other side a copy of the chosen one, by the half turn: its packs with their levels, its techs, its cards and its beacon; what stood there is gone |
@@ -7739,6 +7743,8 @@ Everything else here is a proposal: where a point could reasonably be decided ot
   Arrange for me and a choice of walls are refused with "No room on this side" when a pack would find no place.
 - **R23.9 Undo and Redo.** Undo takes back the latest edit and Redo makes the latest edit taken back again; a new edit empties what Redo holds.
   Both reach over battles, back to where the board was opened, and are never refused.
+  An edit that leaves the board as it was, such as setting the level a pack has, is made and is no step (P82.7).
+  No edit, Undo or Redo is made while a battle runs (A280); on the Result they are, and the first leads back to the setup.
   Changing the name, the view, the chosen side or the selection is no edit.
 - **R23.10 Arrange for me (A285).** Side 0 first, then side 1; a side's packs by kind in the order of section 12.1, and within a kind in the order they were added.
   Each is turned wide (R19.7) and stands with its centre at its kind's row depth (R19.10), the range read there being the one the side's units have with their techs and cards, at the clear position (R19.11) of that depth nearest the middle of the zone across, the lower coordinate on a tie.
@@ -7786,6 +7792,7 @@ treemom: "army value and charts should be available throughout, showing things l
   - its share of the **rest**: what the side's other cards cost, and the techs and cards of kinds it has no pack of, spread over all its units in proportion to their first numbers.
 
   Each spread rounds a unit's share down, and the gold left over goes one each to the first units in ID order, so the units together carry exactly the total value.
+  Cross-Training's cost goes with the cards that name its kind; a Veteran held for a kind the side has no pack of costs nothing (R23.14); and where a side has cards or techs and no unit, nothing carries them, which no battle shows, as such a board cannot be fought (P82.10).
   A unit spawned in the battle, a Thrall or a copy included, carries nothing, as nobody paid for it; a reviving unit is living and keeps what it carries.
   The alive value is known for every tick; the line over time takes it at tick 0, at every 15th tick and at the last.
   Split by unit type, a living unit's first two numbers go to its kind, and the third ones are the row "Other cards", which here holds what was paid for a kind without a pack too; split by pack, its first number goes to its pack, and the other two are the row "Techs and cards".
@@ -7917,7 +7924,7 @@ When the battle ends the Result opens by itself.
 - **Tries:** a table, newest last, with Try, What changed, Winner, Time, Your units left and Enemy units left, the last two as "8 of 11".
   It is one stop; Up and Down choose a row, this try's at first, and "Open try N again" under it opens the chosen one in the setup (R23.13).
   A try of another version has "version N" after its number.
-- **What changed** is worked out from the try's board and that of the try before it, in this order: for your army and then for the enemy's, the packs of each kind ("+1 Rangers", "-2 Chaff", by how many more or fewer packs of the kind there are), its levels ("Rangers: levels 1, 1, 2", the levels of its packs in rising order, when they are not those of before and the count is the same), the techs ("Pierce for Rangers", "Armour II for Rangers" for a level reached going up or down, "no Pierce for Rangers"), the cards, each with its kind where it was asked for one and Cross-Training with its tech ("Last Stand", "no Last Stand", "Reinforced for Rangers", "Cross-Training for Chaff: Armour"), the beacon ("Beacon", "no Beacon", "Moved beacon"), then packs moved or turned ("Moved Rangers"); then the walls ("Walls: Two pillars").
+- **What changed** is worked out from the try's board and that of the try before it, in this order: for your army and then for the enemy's, the packs of each kind ("+1 Rangers", "-2 Chaff", by how many more or fewer packs of the kind there are), its levels ("Rangers: levels 1, 1, 2", the levels of its packs in rising order, when they are not those of before and the count is the same), the techs ("Pierce for Rangers", "Armour II for Rangers" for a level reached going up or down, "no Pierce for Rangers"), the cards, each with its kind where it was asked for one and Cross-Training with its tech ("Last Stand", "no Last Stand", "Reinforced for Rangers", "Cross-Training for Chaff: Armour"), the beacon ("Beacon", "no Beacon", "Moved beacon"), then packs moved or turned ("Moved Rangers", once for a kind that has as many packs as before and not the same centres and rotations, P82.9); then the walls ("Walls: Two pillars").
   The enemy's start with "Enemy: ".
   The first two differences are written, and "and N more" after them.
   With no difference it reads "New seed" where the seed differs, and otherwise "Nothing"; the first try reads "First board", and the oldest one kept after earlier ones were dropped "Earlier tries not kept".
