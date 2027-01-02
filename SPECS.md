@@ -2649,6 +2649,7 @@ What is taller than the window scrolls.
 | Escape menu | | Escape, when there is nothing to cancel or clear |
 
 A move or rotation that would make the plan invalid (R8.25) is not applied; while a drag is over such a spot the dragged packs are drawn in the warning colour with a cross (A93).
+Packs let go or placed are drawn where they were let go from that very frame on: until the view's plan holds the move, which it does a frame later, the screen goes on drawing them, and their labels, moved by the drag's offset, and no frame shows them at their old place; packs let go over the shop are likewise not shown at their old place before they are gone.
 With several packs selected, a move, a rotation or a sale applies to all of them or to none, and the whole action is one step for Undo (Q78).
 Several packs turn together as one block about the centre of the group (R8.25, A230); packs that are grabbed or dragged turn where the plan has them, so there must be room there and not under the cursor; a refused rotation shows "No room to turn where they stand: try open ground, or fewer packs" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
 Move and rotate act only on the selected packs that are the local player's own packs of this round, and on those of earlier rounds while a move is left or that were moved already (R20.23); refund acts only on those bought this round; each leaves any other selected pack alone.
@@ -7002,6 +7003,7 @@ Package 71 makes a mockup of each of these first, and treemom reviews them befor
   - The leg that is not set yet is dashed; where it cannot be, it is in the warning colour, and a click there sets nothing and says why: "A beacon starts in your deploy zone", "The path stays inside the arena" or "The path cannot cross a wall".
   - Escape and a right click drop the last point, and with none set they stop the drawing.
   - The third point puts the beacon in the draft, in place of one drawn before, which shows until then; Undo takes it back.
+    No frame between the drawing and the draft's beacon shows neither.
   - The label "N units follow" has a button "Remove" beside it while the plan can still be changed, for a beacon in the draft; both are a stop after the field in the order of Tab.
   - The band is drawn where the arena is, and nowhere outside it.
   - After Lock in the beacon shows as it was drawn and the button is faded; the button shows only while the player has a beacon to draw (R20.25).
