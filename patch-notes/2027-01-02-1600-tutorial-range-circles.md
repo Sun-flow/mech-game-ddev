@@ -2,4 +2,4 @@
 
 | Type | Area | Change |
 | --- | --- | --- |
-| New | Screens | The tutorial has a step on the range circles: white dashes show how far a pack's units can hit, and red ground, which only Sniper and Artillery packs have, is too close for them to hit. |
+| New | Screens | The tutorial has a step on the range circles: white dashes mark a unit's maximum range, and the red aura, which only Sniper and Artillery packs have, its minimum range. |

@@ -3345,9 +3345,10 @@ Under the step's text stand two rows, each a mark 14 points square and, beside i
 
 | Mark | Text |
 | --- | --- |
-| a dashed circle in the light marks colour (section 12.12) | "White dashes: they can hit enemies inside this line." |
-| a disc in the minimum range colour (section 12.12), filled at a quarter of full opacity and outlined by a solid line | "Red ground: too close to hit. Only Sniper and Artillery packs have it, so every other pack shows only white." |
+| a dashed circle in the light marks colour (section 12.12) | "White dashes: maximum range. Units can target anything within their range circle." |
+| a disc in the minimum range colour (section 12.12), filled at a quarter of full opacity and outlined by a solid line | "Red aura: minimum range. Units must flee from or ignore any enemy within it. Only Sniper and Artillery packs have one." |
 
+- The two definitions are treemom's of 2027-01-02, shortened to fit the rows; the last sentence is ours, and answers why most packs show only white.
 - The marks look as the circles of section 10.5 do on the field, because the player's Chaff shows only white in round 1 and no red is on screen then.
 - The kinds named are those of section 12.1 whose minimum range is above 0, in the order of section 12.2.
 - The step stands right after step 6, which leaves a pack selected, so its white circle shows while the step does.
