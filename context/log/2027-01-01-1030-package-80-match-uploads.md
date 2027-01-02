@@ -14,16 +14,17 @@
 - Player-facing: [patch-notes/2027-01-01-1030-package-80-match-uploads.md](../../patch-notes/2027-01-01-1030-package-80-match-uploads.md): the prompt at the first start, the setting, what is sent.
 - Compatibility: `events` (the new event `match_sent`). The settings file gains two keys and keeps its version; the match file, the protocol and the simulation are unchanged.
 - Verified:
-  - `cargo nextest run -p game -p protocol -p ui -p settings -p gamelog`: 1,649 passed, 0 failed (the count is the same after A273, which changed tests and added none); of `harness` the test `ac153_a_shared_copy_of_a_match_verifies` alone. The whole gate is GitHub's (A259).
+  - `cargo nextest run -p game -p protocol -p ui -p settings -p gamelog`: 1,650 passed, 0 failed; of `harness` the test `ac153_a_shared_copy_of_a_match_verifies` alone. The whole gate is GitHub's (A259).
   - `node --test server/worker.test.mjs`: 30 passed. `python3 -m unittest discover -s server -p "test_*.py"`: 33 passed.
   - `cargo clippy --workspace --all-targets -- -D warnings` and `cargo fmt --check` clean; `python3 context/check.py` passes.
   - Measured with `mech-harness play`, forty rounds at most: a duel's file is 1,451 bytes, a free-for-all's 4,310, a round robin's 9,034 (6,300 packed), so the limit of 256 KiB is far over any match.
-  - Seen on a virtual display with software graphics, from a release build: the prompt over the main menu at a first start; "No thanks" wrote `share_asked` to the settings file, and the next start did not ask. Not seen: the focus ring on "No thanks", which the tests hold.
+  - Seen on a virtual display with software graphics, from a release build: the prompt over the main menu at a first start; "No thanks" wrote `share_asked` to the settings file, and the next start did not ask; seen again with the small text of A273. Not seen: the focus ring on "No thanks", which the tests hold.
   - Not run: any request to the deployed service, which gets the route when this merges; AC154, a playtest check on a released build.
-- Second readings: neither found a path that sends a match without the setting, twice, or for a match the spec leaves out, or a way to consent without pressing "Share matches". The first asked for the size limit and more tests. The second, of the change to treemom's answers, found that focus after the answer is not always on Host match, that the answer cleared the menu's message line, that a `share_matches` set by hand was not tested, and that the README had lost the line on which player a copy shows; all are in.
+- Second readings: none of the three found a path that sends a match without the setting, twice, or for a match the spec leaves out, or a way to consent without pressing "Share matches". The first asked for the size limit and more tests. The second, of the change to treemom's answers, found that focus after the answer is not always on Host match, that the answer cleared the menu's message line, that a `share_matches` set by hand was not tested, and that the README had lost the line on which player a copy shows; all are in. The third, of A273, found no way for another person's name to be sent, and that a match the player left was sent without their own name, as its file is written when the session is back at the menu; the game now remembers its seat.
 - Open:
   - P80.9 to P80.11 are readings treemom has not answered.
   - A273 is done without the lobby passing choices on: each copy keeps only its sender's name, so a sharer whose own upload failed is nameless in the other copies of that match.
+  - The seat the game takes as its own is tested against the AI, also after leaving; for a joiner in another slot only with the slot handed to the copy. No test plays an online match through `game`.
   - Merging deploys the service's new route at once; players send nothing until a release carries the game side, and then only after their yes.
   - The rate limiting binding is not exact (`server/README.md`), so 20 in 60 seconds slows a flood and is no hard cap.
   - A release build's first shared match is the first check of the whole path (AC154).

@@ -259,6 +259,10 @@ pub struct Core {
     /// Sharing finished matches (section 22): the match that could last be
     /// sent.
     sharing: Sharing,
+    /// The match the session was last in and this player's seat in it, for
+    /// the copy of its file that is shared (R22.4): the file of a match
+    /// the player left is written when the session is back at the menu.
+    own_seat: Option<(protocol::MatchId, u8)>,
     /// The file being replayed, for the files the Feedback screen offers.
     replay_path: Option<PathBuf>,
     /// The Replays screen's part that only `game` holds (section 10.16).
@@ -350,6 +354,7 @@ impl Core {
             feedback: Form::default(),
             feedback_service: Service::of_this_build(),
             sharing: Sharing::default(),
+            own_seat: None,
             replay_path: None,
             replays: replays::Page::default(),
             times: FrameTimes::default(),
@@ -1255,13 +1260,11 @@ impl Core {
     fn share_match_file(&mut self, file: &protocol::MatchFile) {
         let may = !self.debug_tools && file.match_id != TUTORIAL_MATCH_ID;
         // R22.4: the copy keeps the name of this player's own seat alone,
-        // which the match on screen tells; without it, no person's name.
-        let own = match &self.session.view().place {
-            Place::Match(in_match) if in_match.match_id == file.match_id => {
-                Some(in_match.local_slot.0)
-            }
-            _ => None,
-        };
+        // which the session's match told; without it, no person's name.
+        let own = self
+            .own_seat
+            .filter(|(match_id, _)| *match_id == file.match_id)
+            .map(|(_, slot)| slot);
         let to = self.sending();
         self.sharing.match_file_written(
             file,
@@ -1449,6 +1452,9 @@ impl Core {
     /// requests to the transport, and the presentation events to the
     /// interface's next frame, the renderer and the camera.
     fn route(&mut self, output: Output) {
+        if let Place::Match(in_match) = &self.session.view().place {
+            self.own_seat = Some((in_match.match_id, in_match.local_slot.0));
+        }
         for file in &output.match_files {
             self.share_match_file(file);
         }

@@ -126,7 +126,8 @@ pub struct FileSeat {
     pub builder: AiLevel,
     /// The name the match showed for the seat, at most 24 characters
     /// (A133); empty in the copy inside a mismatch report or a feedback
-    /// file.
+    /// file, and for every person but the sender in the copy a player
+    /// shares (R22.4).
     pub name: String,
 }
 

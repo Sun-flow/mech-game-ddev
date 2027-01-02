@@ -1,8 +1,8 @@
 //! SPECS.md section 22 through the whole frame, with a service of the
 //! test's own (AC149 to AC151): the main menu's prompt and its answers,
 //! written to the settings file; a match against the AI played to Game
-//! over, which the setting off does not send and on sends once, with its
-//! names, silently; and the tutorial's match, a match with no counted
+//! over, which the setting off does not send and on sends once, with the
+//! player's own name, silently; and the tutorial's match, a match with no counted
 //! battle and a game with the debug tools on, which send nothing.
 
 use std::sync::Arc;
@@ -487,6 +487,40 @@ fn r22_3_a_match_with_no_counted_battle_is_not_sent() {
     assert_eq!(rig.core.sharing.started(), 0, "no upload was started");
     assert!(sent_events(&log).is_empty());
     assert!(server.requests().is_empty());
+    remove_folder_of(&path);
+}
+
+/// R22.4: a match the player leaves after a counted battle is written when
+/// the session is back at the menu; its copy still holds the player's own
+/// name, as the game remembers its seat in that match.
+#[test]
+fn r22_4_a_match_the_player_left_is_sent_with_their_own_name() {
+    let server = TestServer::start(vec![Answer::Status(201)]);
+    let (mut rig, log, path) = rig_sending_to("share-left", sharing(), &server);
+    rig.start_match_against_the_ai();
+    let match_id = rig.match_id();
+    rig.play_round();
+    // On the Result screen of round 1, whose battle counted.
+    let _ = rig.press("Escape", egui::Key::Escape, false);
+    rig.frames(2);
+    rig.activate("Leave match");
+    rig.wait_for("Cancel");
+    rig.activate("Leave match");
+    rig.frames(3);
+    assert_eq!(rig.place(), "menu");
+    let written = last_file(&log);
+    assert_eq!(written.match_id, match_id);
+    assert_ne!(written.outcome, MatchOutcome::NotFinished);
+    rig.wait_for_the_upload();
+    let requests = server.requests();
+    assert_eq!(
+        requests.len(),
+        1,
+        "a left match with a counted battle is sent"
+    );
+    let sent = decode_match_file(&requests[0].file()).expect("a match file");
+    assert_eq!(sent.match_id, match_id);
+    assert!(sent.seats.iter().any(|seat| seat.name == "Player 1"));
     remove_folder_of(&path);
 }
 
