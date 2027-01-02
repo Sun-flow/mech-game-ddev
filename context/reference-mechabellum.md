@@ -4,7 +4,7 @@ topic: reference
 sources:
   - Mechabellum install folder on treemom's PC (Steam, read through approved read-only folder access, 2026-12-09). Files are cited by their path inside the install folder.
   - Public sources are added to the Details section with a link and the date checked.
-updated: 2026-12-09
+updated: 2027-01-02
 status: draft
 ---
 
@@ -80,6 +80,18 @@ Not visible from the files: the logs and file names say nothing about camera beh
 Two web searches on 2026-12-09 for the game's camera controls returned nothing about it (one result was about a different game), so no public source is cited.
 What treemom finds "crisp and intuitive" about the camera is asked as Q25, and the camera note ([design/camera.md](design/camera.md)) proposes behaviours without copying any.
 Watching the running game on treemom's machine, if treemom offers it, would fill this section.
+
+### Recommended formations in round 1
+
+treemom knows the game to show players "common deployment" patterns for their units in the first round of setup.
+Public sources confirm a button for it and little more (searched 2027-01-02):
+
+- A [beginners' guide](https://gamepretty.com/mechabellum-beginners-guide/) advises trying the recommended formations button in round 1, and calls most of them decent and not all good.
+- The notes of [update 0.7.17](https://wiki.mbxmas.com/updates/update-0717/) add such formations for one more mode, a compact 2v2.
+- In a [forum thread](https://steamcommunity.com/app/669330/discussions/0/5756210821487261765/) of June 2023 players ask that they be updated more often, be open to players' own, and show their win rate.
+
+No source found says where the formations come from or how the screen looks; the running game would show it.
+Idea for us: shared matches (`SPECS.md` section 22) hold every plan and result, so they could show which deployments of a player's packs are common, and how often each won.
 
 ## Open questions
 

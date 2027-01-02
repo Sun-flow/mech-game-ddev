@@ -282,6 +282,44 @@ B0.24 (2027-01-01 UTC, project chat, on a list of work that could start next, wh
 
 [Led to SPECS.md section 22, the third stage of the plan of B0.18, and to the questions of `context/open-questions/P80.md`.]
 
+B0.25 (2027-01-01 and 2027-01-02 UTC, project chat and project thread):
+
+> mock up sandbox mode
+
+> also draft a summary of UI features for sandbox mode that would be useful to players. research typical sandbox infrastructure, and include interface support for players to control elements of the game mid-match
+
+On the drawings of two ways to set up a board:
+
+> both the build screen method and the army list methods seem cool and useful. how difficult would it be to implement both and allow players to swap between them?
+
+> army value and charts should be available throughout, showing things like total team value, split of value by techs / units / cards, damage share until this point in the round / game broken down by various constraints (like unit type), currently alive value per side (broken down by player (color coded) and possibly broken down by unit type)
+
+Asked whether changes during a battle come in the first version or the second, and who can open the sandbox:
+
+> second version, main menu.
+
+Notes beside the answers to the section's open points (2027-01-02):
+
+> seeding should already be handling this, no? so refighting is about whether seed changes or not, as same seed should always play out the same. even interceptor accuracy should be engaging as a seeded experience.
+
+On replacing the debug tools' sandbox:
+
+> is there any loss of functionality here? if so, is it worth keeping and giving to the player?
+
+Told that typing in a seed was worth keeping:
+
+> typing in a seed is good. let's also include a button to randomize the seed (using a tiny refresh icon)
+
+On the damage shares:
+
+> also include a number of the total damage dealt (for that chart), to give perspective on the percentages
+
+On the button that arranges the packs:
+
+> mechabellum.has a system that shows players "common deployment" patterns for their units in the first round of setup. see if you can find info on that in the game and we can develop a way to utilize our match data in the future to develop recommendations for deployments (or auto deploy rules)
+
+[Led to SPECS.md section 23, the first version, and to the [decision note](decisions/2027-01-02-sandbox-first-version.md).]
+
 ## B1. The project
 
 You are starting **Mech Game Dev**.

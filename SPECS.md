@@ -7656,3 +7656,369 @@ Two packages, 80 and 81, on the rules of section 15.6 and of "Parallel branches"
 | --- | --- | --- | --- | --- | --- |
 | 80 | Match uploads: the two settings keys and the Network page's row; the copy, the client's second path and the upload thread; the main menu's prompt; the event; the service's `/v1/match`, its table and limit; `fetch.py --matches`; the README's section | `settings`, `protocol`, `gamelog`, `game`, `ui`, and `server/` | 5.3, 7.11, 10.2, 10.9, 12.11, 13.2, 13.3, 13.10, 22 | package 60 merged | Deep |
 | 81 | The lobby's agreement (R22.12): `shares` in `Hello` and in each seat, `SetShare`, protocol version 8; the session's command for the choice and each player's choice in its match view; the names a copy keeps; the prompt's small text; the README's section | `protocol`, `session`, `game`, `ui` | 4.4, 7.2, 7.3, R7.16, R7.19, R7.20, 22 | package 80 merged | Deep |
+
+## 23. The sandbox
+
+This section belongs to the work treemom opened on 2027-01-01 with "mock up sandbox mode" (brief B0.25) and the sandbox they had asked for earlier, "sandbox UI for players down the line (custom boards where players can test out units, builds, synergies, etc)" (Q481).
+It is written from their answers to the drawings and the summary of features made that day, and since 2027-01-02 from their answers to its open points (A277 to A280 and A282 to A288).
+It specifies the **first version**; the later ones are listed in section 23.9.
+Building starts once it is merged (A286).
+
+**What it builds.** A screen for everyone, opened from the main menu, on which a player puts together both armies of a duel without prices or limits, lets them fight, watches the battle at any speed, paused or tick by tick, reads in charts what each army is worth and what each unit type did, changes something and fights again, with every try kept beside the others and the board saved.
+
+**How this section meets the rest of the spec.** As in sections 17, 18, 20 and 21: each package of section 23.10 moves the rules it builds from this section into the sections they belong to (5.1, 10.1, 10.2, 10.10, 10.14, 12.10, 13.1, 13.2, 13.7, 13.10, 13.11), in its own pull request, in a commit before its code.
+Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
+
+**Decisions and defaults.** What treemom decided is A277 to A280 and A282 to A288.
+Everything else here is a proposal: where a point could reasonably be decided otherwise the rule names its question (P82.6 and P86.5, `context/open-questions/`), is written on that question's default, and holds until treemom answers.
+
+**The drawings.** `context/design/mockups/23-*.png` show the screens; the README there lists where this text differs from them, and this text holds.
+
+### 23.1 The board
+
+- **R23.1 What a board is.** A board is two armies on the `duel` layout (section 12.5), a wall layout, and a **seed**, a whole number from 1 to 999,999,999 that its battles are created with (R23.12).
+  The two armies are its **sides**: "Your army", slot 0 of the layout, in the first team entry of section 12.6, and "Enemy army", slot 1, in the second.
+  A side holds packs, each with its kind, centre, rotation and level; the techs its kinds own, in the order they were added; the cards it holds, in the order they were added; and at most one beacon (R23.5).
+  The player edits both sides alike; no AI plays either.
+  A new board has no packs, techs or cards, no walls, no beacon, and seed 1.
+- **R23.2 A board is a situation.** For a battle the board becomes a situation (section 13.11) of round 1: no kind banned, no offer, `gold` 0, each side's packs in the order they were added, with experience 0, and its techs and cards, each card as taken in round 1.
+  Each time, the units are numbered anew, pack after pack in that order from each side's first counter, so what was added and removed on the way to a board changes nothing in its battle.
+  A situation holds no beacon, so the sandbox sets each side's on the match state made from it, where a plan's would stand, after `sim`'s own check of R20.25.
+  `sim` makes the match state from it with the rules a lobby starts on (section 4.4), so a battle ends after 3:00 at the latest.
+  Package 82 makes the sandbox the fourth caller that section 13.11 lists, and takes out its words "It is a tool for tests and for work on the game"; no lobby offers a situation and no match between players starts from one, as before.
+- **R23.3 No prices, no gold, no bans.** Nothing on a board costs anything or is refused for its price, its tier or its round.
+  What a pack, a level, a tech or a card costs in a match is used for one thing, the army's total value (R23.14).
+- **R23.4 The limits that stay.**
+  - A pack stands where R8.24 allows it: wholly inside its own side's deploy zone, overlapping no other pack of its side and no wall's blocked rectangle.
+  - A board holds at most 2,000 units, both sides together, counting those its packs place: the size of a two-team battle the budgets are held to (section 9.2; A285).
+  - A pack's level is 1 to 9 (A287); from level 6 on the label and the info box say "Lv N" in place of diamonds, as on the Build screen (A171).
+    A level 9 Sentinel has 19,800 HP; a few cards on top reach the largest number `sim` holds, 32,767, where a value stops (R6.10).
+  - A kind owns only the techs section 12.3 lists for it and the one Cross-Training gives it, each up to its highest level.
+  - A side holds a card once, one marked "Again" too, and a template card (section 12.17) once for each kind it is open to.
+  - A beacon keeps the rules of R20.25: it needs Mobile Beacon or Command Beacon held, its centre lies in its side's deploy zone, its bend and its end in the arena, and its path touches no wall.
+    A side with both cards has one beacon all the same.
+- **R23.5 The cards (A282).** Every card of section 12.17 can be added to a side, whatever its round; treemom chose "All 72" over the ones that change a battle.
+  37 of them act in a single battle:
+  - 11 to 17, 25, 38, 39 and 41 to 64 act by being held, as in a match;
+  - Mobile Beacon and Command Beacon (36, 37) let the side draw its one beacon, here alike, as a board has one battle;
+  - Cross-Training (71) lets the kind chosen with it own the tech chosen with it, which is then added as any other tech.
+
+  The other 35 act on gold, prices, buying, experience or what a player may do in a build phase, or did their work at the moment they were taken: the drops, Elite, Veteran, Drilled Crews, and the rest of the economy, deployment and tech and veterancy cards.
+  A single battle has none of that, so such a card **does nothing in the sandbox** and says so wherever it is added or held (P82.6): it adds no pack, level or tech, which the player puts on the board directly, and counts in the total value alone (R23.14).
+  Adding a template asks for its kind, and adding Cross-Training for its kind and its tech by R20.18; no other card asks for anything.
+  Where the situation must name a kind or a tech for another card, it holds the first of section 12.1 and of section 12.3, which the sandbox neither shows nor reads.
+- **R23.6 The half turn.** Where an edit carries packs or a beacon from one side to the other, a pack with its centre at (x, y) goes to (2,000 - x, 3,500 - y) and keeps its rotation, and so goes each of a beacon's three points.
+  That is the same place seen from the other player's end of the field, and as every wall layout of a duel looks the same after a half turn, an army that stood validly on one side stands validly on the other.
+
+### 23.2 Editing a board
+
+- **R23.7 The edits.** Each is one step for Undo, whatever it touches:
+
+  | Edit | What it does |
+  | --- | --- |
+  | Add a pack | Puts a pack of the kind, at level 1 or at the level of the list's row it was added to, on the chosen side, at the free spot nearest the centre of that side's deploy zone by the search of R8.25, with its margin first and without it after, turned as R8.25 says for that side's seat |
+  | Duplicate | Adds a pack of the same kind, level and rotation for each selected pack, by the same search with the selected pack's centre in place of the zone's; the copies become the selection |
+  | Move, Rotate | As R8.25, for any packs of one side, several as one block |
+  | Remove | Takes the selected packs off the board; the side keeps its techs |
+  | Set the level | Of every selected pack |
+  | Add a tech level, take one away, take a tech away | For a kind of a side, so for all its packs of that kind; adding a level puts it at the end of the side's techs, taking one away removes the last entry of that tech |
+  | Switch side | Moves the selected packs to the other side by the half turn (R23.6), or, where one cannot stand there, to the free spot nearest that place; techs and cards stay with the side |
+  | Add a card, drop a card | For a side; dropping Cross-Training takes the tech it gave away with it, every level, and dropping the last card that allows a beacon takes the beacon away |
+  | Draw a beacon, remove it | For a side that holds a card for one; a new one takes the place of the one before |
+  | Mirror | Makes the other side a copy of the chosen one, by the half turn: its packs with their levels, its techs, its cards and its beacon; what stood there is gone |
+  | Swap armies | Exchanges the two sides whole, by the half turn |
+  | Clear side | Takes every pack, tech and card, and the beacon, off the chosen side |
+  | Arrange for me | Takes up every pack of both sides and places them again by R23.10 |
+  | Choose the walls | None or a wall layout of section 12.5; a pack whose box overlaps a blocked rectangle of the new walls moves to the free spot nearest where it stood, and a beacon whose path touches one is taken away |
+  | Set the seed | To the number typed in, or to a random one (R23.12) |
+  | Open a try | Makes the board what it was for that try, its seed included (R23.13) |
+  | Fight again | Adds 1 to the board's seed, after the highest going on from 1, and then fights (R23.12) |
+
+- **R23.8 An edit that cannot be made** changes nothing and says why as section 10.5 does for "Cannot buy": "No room on this side", "A board holds at most 2,000 units", "This side holds that card already", and for a beacon the words of section 10.5.
+  An edit that names several packs is made for all of them or for none.
+  Arrange for me and a choice of walls are refused with "No room on this side" when a pack would find no place.
+- **R23.9 Undo and Redo.** Undo takes back the latest edit and Redo makes the latest edit taken back again; a new edit empties what Redo holds.
+  Both reach over battles, back to where the board was opened, and are never refused.
+  Changing the name, the view, the chosen side or the selection is no edit.
+- **R23.10 Arrange for me (A285).** Side 0 first, then side 1; a side's packs by kind in the order of section 12.1, and within a kind in the order they were added.
+  Each is turned wide (R19.7) and stands with its centre at its kind's row depth (R19.10), the range read there being the one the side's units have with their techs and cards, at the clear position (R19.11) of that depth nearest the middle of the zone across, the lower coordinate on a tie.
+  A row that is full goes on 50 further back, and again, and a pack that finds no clear position down to the zone's back edge takes the free spot nearest the zone's centre (R8.25).
+  So frontline kinds stand in front, longer ranges behind them, and the same armies are always arranged alike.
+- **R23.11 Two views of one board.** The setup screen shows a board in two views, **Field** and **Army lists**, both in the first version (A278, A285), and a switch goes from one to the other at any time.
+  They are two ways to make the edits of R23.7 on the same board: both show every change at once, and the chosen side, the selection, Undo, the camera and the charts stay as they are over a switch.
+  The sandbox opens on Field, and keeps the view last used until the game closes (A285).
+
+### 23.3 The fight and its tries
+
+- **R23.12 Fight.** Fight creates the battle from the board by R23.2 and R8.14, with the board's seed as the round seed, and shows it.
+  All chance in a battle is drawn from that seed (R6.23), an Interceptor's misses and a Scout's dodges included, so the same board with the same seed always gives the same battle (A285): when something was changed, what is different in the result comes from the change.
+  treemom: "refighting is about whether seed changes or not, as same seed should always play out the same. even interceptor accuracy should be engaging as a seeded experience."
+  "Fight again", on the Result screen, adds 1 to the board's seed and fights the same board, which shows what chance does in it; on the setup screen the seed can also be typed in, to come back to a battle, or replaced by a random one (A288).
+  A random seed is 1 plus the remainder of 8 bytes of the random source (R5.3), read as a little-endian number, divided by 999,999,999, drawn again while it is the number the board has.
+  All three are edits, so Undo takes the number back.
+  Where a side has no pack there is no fight: the button is faded and says "Each army needs a pack" when tried.
+- **R23.13 Tries.** A battle that reaches its end is a **try** of its board and gets the next number, from 1.
+  A battle left before its end is none.
+  A try keeps its number, the board as it was fought, the version of the game, the result (won by a side, a draw, or the time ran out, by R8.16), the tick it ended on, and for each side how many units it began and ended with and its alive value at both (R23.15).
+  Living units at the end include those spawned in the battle, and a side's units at the start do not, so "units left" can be the higher of the two.
+  A board keeps its 20 newest tries (A285); the numbers go on counting.
+  Opening a try brings back its board and removes no try.
+
+### 23.4 What the charts show
+
+treemom: "army value and charts should be available throughout, showing things like total team value, split of value by techs / units / cards, damage share until this point in the round / game broken down by various constraints (like unit type), currently alive value per side (broken down by player (color coded) and possibly broken down by unit type)" (A279).
+
+- **R23.14 Total value.** What a side would have cost in a match, in gold, as the sum of four parts:
+  - **units:** the cost of each pack (section 12.2);
+  - **levels:** that cost once for each level above 1 (R17.10);
+  - **techs:** for each kind, 200 for its first tech or tech level, 400 for its second, 600 for its third and so on (R8.22);
+  - **cards:** the cost of each card held (section 12.17), a free one 0, and Veteran three quarters of its kind's pack cost for each pack of that kind the side has.
+
+  No card changes a price here (A285).
+  It is not the army value of a match (R8.26), which counts packs alone; on a board without levels, techs and cards the two are the same number.
+  Split by unit type, units, levels and techs go to their kind, as does a card that names a kind: a template, a variant and Cross-Training; the other cards are a row of their own, "Other cards".
+  Split by pack, a pack has its units and levels; the techs and cards, which belong to no one pack, are one row for the side, "Techs and cards".
+- **R23.15 Alive value (A283).** The share of a side's total value that its living units carry: it starts at the total value, levels, techs and cards included, falls as units die, and is 0 when none is left.
+  It is not the life points a win would take in a match (R8.16), which count neither levels, techs nor cards.
+  For it every unit that starts the battle carries three whole numbers of gold (P86.5):
+  - its share of its **pack**: the pack's cost, once for each level, spread evenly over the pack's units;
+  - its share of its **kind**: what the side paid for the kind's techs and for the cards that name the kind, spread over the side's units of that kind in proportion to their first numbers;
+  - its share of the **rest**: what the side's other cards cost, and the techs and cards of kinds it has no pack of, spread over all its units in proportion to their first numbers.
+
+  Each spread rounds a unit's share down, and the gold left over goes one each to the first units in ID order, so the units together carry exactly the total value.
+  A unit spawned in the battle, a Thrall or a copy included, carries nothing, as nobody paid for it; a reviving unit is living and keeps what it carries.
+  The alive value is known for every tick; the line over time takes it at tick 0, at every 15th tick and at the last.
+  Split by unit type, a living unit's first two numbers go to its kind, and the third ones are the row "Other cards", which here holds what was paid for a kind without a pack too; split by pack, its first number goes to its pack, and the other two are the row "Techs and cards".
+- **R23.16 Damage share.** Three measures of the battle up to the tick on screen: damage dealt, damage soaked and kills, from the statistics of R8.16, which every unit carries during a battle.
+  Split by unit type or by pack, a spawned unit counting for its pack and for that pack's kind.
+  Each row has its value and its share of its own side's total, rounded to the nearest whole per cent; with a total of 0 the share is 0% (A285).
+  The totals themselves are shown too, one number for each side, as what the percentages are of (A284).
+- **Rows.** Split by pack, a pack is named by its kind's pack name and its number among the side's packs of that kind, in the order they were added, as "Rangers 2"; a kind with one pack has no number.
+  Each split is one list of both sides' rows, highest first, by what it measures; on a tie your army first, then the order of section 12.1, then the order added.
+  A kind or a pack with a measure of 0 keeps its row.
+- **R23.17 Where the numbers come from.** `session` works all of this out, from the board and the battle state, with `sim`'s own functions for prices and unit values; `ui` only draws it.
+- **Example.** One pack of Shields and three of Rangers with Pierce and Entrench are worth 300 + 3 x 200 = 900 in units and 200 + 400 = 600 in techs, 1,500 in all.
+  A Shield carries 150, and the nine Rangers carry 67, 67 and 66 in each pack, and the same again for the techs, whose 600 is as much as their packs cost: 134, 134 and 132.
+  So the alive value starts at 1,500, and is 1,366 once the first Ranger in ID order, which carries 134, is dead.
+  Against them, four packs of Chaff, one of Bruisers and one of Sentinels are worth 400 + 200 + 200 = 800; of a pack of Chaff, ten units carry 6 and eight carry 5.
+
+### 23.5 Saved boards
+
+- **R23.18 Saved by itself (A285).** A board is saved without being asked: once an edit has stood for 1 second, after each try, when its name changes, and when the player leaves it or closes the game.
+  A new board is saved from its first edit on, so looking at an empty one leaves nothing behind.
+  The top bar says "Saved", or with a warning sign "Not saved" when the file could not be written, which also writes a diagnostics line that holds no name and no path; the next save tries again.
+- **R23.19 Names.** A board has a name of 1 to 40 characters, without control characters and trimmed; an emptied field takes the name it had.
+  A copy is called "NAME copy", with NAME cut so that the whole has at most 40 characters.
+  A new board is called "Board N", N being the lowest number from 1 that no board in the list has.
+  Two boards may have the same name.
+- **R23.20 The file.** One file for each board, `boards/board-N.json` in the data folder (section 13.1), N being the lowest number from 1 not in use, which says nothing about the board's name.
+  `gamelog` writes it as it writes a match file, whole, to a temporary file that then replaces it, and reads the folder on `game`'s worker thread (section 5.3).
+  Nothing deletes a board but its Delete button.
+  The file is a JSON object:
+
+  | Field | What it holds |
+  | --- | --- |
+  | `format` | 1 |
+  | `game_version` | the version that wrote the file |
+  | `name` | the board's name |
+  | `opened` | when it was last opened, in milliseconds since 1970-01-01 UTC |
+  | `seed` | the seed |
+  | `board` | the situation of R23.2, with `layout` and `walls`, in the form `mech-harness play --situation` reads (section 13.11) |
+  | `beacons` | a list of two, for your army and the enemy's: null, or `centre`, `bend` and `end`, each with `x` and `y` |
+  | `last_try` | the number of the latest try, 0 for none |
+  | `tries` | the tries kept, in order, each with `number`, `game_version`, `seed`, `result` ("your_army", "enemy_army", "draw" or "time"), `ticks`, and `units_start`, `units_left`, `value_start` and `value_left`, each a list of two numbers, and `board` and `beacons` as above |
+
+  The harness's reader of that situation form moves to `gamelog`, which the harness already uses, and gains a writer beside it, so that there is one of each.
+  The form gains one thing, which `beacons` has too: `x` and `y` may have a fraction that is a whole number of 65,536ths, since a turned pack pushed in from the zone's edge can stand on one, as a Chaff pack at 36.25; the reader refuses any other fraction.
+  What a board file holds is a type of `protocol`, plain data as the feedback file's is (section 5.1), around `sim`'s situation.
+  The object in `board`, saved as a file of its own, can be given to the harness, which then plays it without the beacons.
+- **R23.21 Reading a file (R5.5).** A file over 16 MiB, more than 2,000 packs and 20 tries of them come to, one that is not such an object, and one whose board or a try's board breaks a rule of section 23.1 is not opened and not changed; the list shows it as section 23.6 says.
+  A file another version wrote is opened when its board is valid by today's rules, which a changed arena, a changed tech or a removed card can prevent.
+  Its tries stay as they were recorded, and the table names their version, since the same board may fight differently now (A285).
+- **R23.22 What leaves the machine.** Nothing.
+  A try counts nowhere, writes no match file and no match event (section 13.2), and is never sent with Share matches (R22.3).
+  A board's name is the player's own text: it is written in no log, and no feedback file holds a board.
+
+### 23.6 Screens
+
+All of them follow section 10.1 and section 11: every control is a stop of the keyboard with a name, nothing is told by colour alone, and everything fits or scrolls by section 10.13 in a window of 1,280 x 720 at every scale.
+Their texts are rows of the text table (section 5.5).
+The sides are shown by the swatch of their team entry and the words "Your army" and "Enemy army".
+
+**The main menu (section 10.2; A277).** The button **Sandbox** stands after Tutorial and before Replays, for every player, whatever the debug tools.
+Enter opens the Boards screen; its Main menu button leads back, with focus on Sandbox.
+The sandbox cannot be opened from a lobby or a match.
+The debug tools' sandbox of section 13.7 and its button go: this one takes its place (A285).
+It keeps the seed field (A288); it has no 16x speed, as Skip to the end is faster, and no battle with one army alone, as such a battle is over after its first tick (R8.15).
+
+**Boards.**
+- **Contents.** The heading "Sandbox" with the line "Build both armies, fight, change one thing and fight again. Nothing here counts towards a match."; the button "New board"; under "Your boards" the list, newest opened first: each board's name, "N tries, last opened 1 Jan 2027" in small muted text, the kinds of each army as shapes with their pack counts, "against" between the two, and the buttons Copy, Delete and Open; Main menu; the Units icon.
+- **States.** Reading: "Reading boards...".
+  None: "No boards yet.", with focus on New board.
+  Otherwise focus is on the first board's Open.
+  A file that cannot be opened (R23.21) is a disabled row with its file name and "Made by version N: cannot be opened" or "Cannot be read"; only its Delete works.
+  A row with more kinds than fit ends in "+N".
+- **Controls.** Open, also a double click or Enter on a row, opens the setup; Copy makes a board "NAME copy" with the same board and no tries, and leaves it in the list; Delete asks "Delete NAME?" with Delete and Cancel, focus on Cancel; Escape and Main menu lead to the main menu.
+
+**Setup: what both views share.**
+- **Top bar.** "Sandbox"; the board's name with Rename, which turns it into a text field that Enter or leaving it confirms and Escape gives up; "Saved" or "Not saved"; the switch Field / Army lists; Charts; "Save as", which goes on with a copy under the name "NAME copy" and leaves the board it was made from as it stands; Boards, which leads to the Boards screen; the Units icon.
+- **Bottom bar.** Undo, Redo, Grid, "Walls: NAME", a drop-down with "None" and the five wall layouts by their names, "Seed" with the number in a text field that takes up to nine digits, which Enter or leaving it sets and Escape gives up, an empty field or 0 taking the number it had, and right beside the field a small icon button with a refresh arrow, tooltip "Random seed", which sets a random one and starts no fight (A288), a hint line as the Build screen's toolbar has, and at the right Fight, the primary button.
+- **The arena.** As the Build screen draws it (section 10.5), for both sides: every pack with its label, its level diamonds and its tech line, range circles, focus lines, the optional grid, and both deploy zones, the chosen side's outlined.
+  Every pack can be moved, so none carries the outline and tint that mark a pack of this round, and no label has the level-up arrow.
+  The camera is that of section 10.12, from slot 0's end, whichever side is chosen.
+- **Beacons.** Each side's beacon shows as on the Build screen (section 10.5), in its side's colour.
+  While the chosen side holds a card for one, the button "Beacon" stands over the top of the arena in both views, and draws and removes that side's beacon as the Build screen's button does, snapping to that side's packs; choosing the other side or switching the view stops a drawing that is not finished.
+- **The selection and the mouse** work as on the Build screen, grabbing, drag boxes, the right and the middle click included, for the packs of both sides, with these differences: a selection holds packs of one side; selecting a pack makes its side the chosen one; a drag box takes the packs of the chosen side; and every selected pack can be moved.
+  A pack dropped over the middle line is refused as any place that is not valid.
+- **The info box** is that of section 10.5 for any selected pack, with these differences:
+  in place of the experience bar and Level up, "Level" with the buttons − and + and the level between them;
+  the gains of a level show while + is hovered or focused;
+  the table of damage and kills is headed "Last try" and has that one column, left out before the first try and for a pack that was not in it;
+  the tech tiles carry no cost and are never faded: a click on one adds the tech or its next level, and a click on a tile at its highest level takes the tech away;
+  a right click, or `build.refund` on a focused tile, takes one level away;
+  at its foot stand Duplicate, Switch side, Rotate and Remove.
+  For several selected packs the box has "N packs selected", their total value, the Level buttons, which set one level for all ("mixed" stands between them while the levels differ), and the same four buttons.
+
+**Setup: Field.** At the left the list of the 16 kinds, as the Build screen's shop with its tiers, stat block and keyboard, headed "Units" with the line "Place as many as you like"; each item shows its match price in small muted text and none is faded for it.
+A click, or Enter, adds a pack to the chosen side and selects it.
+Over the top of the arena view stand: the two sides as a choice of two, each with its swatch, name, "N packs" and total value; "Cards: N"; "Mirror to enemy", or "Mirror to yours" while the enemy's side is chosen; and "Clear side".
+
+**Setup: Army lists.** One column for each side, yours at the left, the enemy's at the right, and the arena between them.
+- **A column** holds the side's swatch, name and total value; one row for each kind and level the side has, in the order of section 12.1 and then by level; the button "Add unit", which opens the list of kinds; and at its foot the cards held, each with a button that drops it, and "Add card", which opens the cards panel for that side.
+- **A row** holds the kind's shape and name; the count between − and +; "Level N", a drop-down of the nine levels; the techs of the kind, each a button named as "Pierce" or "Armour II" that opens its card with "Remove" and, where it has one, its next level; and "Add tech", which lists the techs still to be had with their texts.
+  + adds a pack at the row's level; − removes the pack of that row that was added last, and at 1 removes the row; the level drop-down sets the level of all packs of the row, which then joins the row of that level if there is one.
+  Techs belong to the kind: two rows of a kind at different levels show the same techs, and a change in one shows in both.
+  A row with focus, or under the pointer, has its packs marked in the arena as a hovered pack is.
+- **The arena** lets packs be selected, dragged and turned as in Field, and the info box opens the same way.
+  Over its top stand "Arrange for me" and "Swap armies".
+- Clear side and Mirror are in Field only.
+
+**The cards panel.** It lies over the arena view, with the heading "Cards", the choice of the two sides, the cards that side holds, each with a button that drops it, the line "Nothing has a price here.", a row of buttons for the seven categories of section 12.17, and the cards of the chosen category with their names and texts.
+A card that does nothing in the sandbox (R23.5) has the line "No effect in the sandbox" under its text, here and on its card wherever it is held, and stands after the category's others.
+A click or Enter on a card adds it, and on one the side holds drops it; a held card has the tick of section 10.1.
+A template card asks for its kind first, as the offer does (section 20.10), and is listed once for each kind held; Cross-Training asks for its kind and then its tech.
+With Mobile Beacon or Command Beacon held and no beacon drawn, its card says "Draw its path with Beacon".
+Done, Escape and `build.cards` close it.
+
+**Battle.** The Battle screen of section 10.6 without its speed control, status row and chat, with the board's name and "Try N" in place of the round and the players.
+- At the lower left, for each side: swatch, name, "Value N", the alive value (R23.15), and "n of m units", m being the units it began with.
+- **The bottom bar:** "Start again", the same battle from tick 0; Pause, which reads "Play on" while paused; "One step", which pauses and runs one tick; the time since the start as "0:05.0"; the speeds 1/4x, 1/2x, 1x, 2x, 4x and 8x as on the Battle screen, the chosen one kept until the game closes; "Skip to the end"; "Back to setup", which ends the battle with no try.
+- **Pace.** The sandbox's module of `session` paces the battle as section 5.4 says for a match, at the chosen speed.
+  At 1/4x and 1/2x the units still move on every frame, as at any speed (section 6.8).
+  For Skip to the end `game` asks that module for one tick after another, at least one in each frame and no more once 12 ms of the frame have gone by its clock (R5.3), and the charts and the field follow.
+- While paused everything that only looks still works: the camera, a unit's card, the charts.
+- Nothing about a battle can be changed while it runs or is paused (A280).
+- The speed actions are `battle.speed_up` and `battle.speed_down`; Escape closes a unit's card, or else opens the escape menu, which pauses the battle while it is open.
+
+When the battle ends the Result opens by itself.
+
+**Result.** The last state of the field stays, with its survivors, in the arena view at the left; the camera and the units' cards still work.
+- **Headline:** "Try N: your army won", "Try N: the enemy army won", "Try N: draw" or "Try N: time ran out", with the winner's swatch; under it "24.6 seconds, 8 of 11 units left", the winner's units; for a draw the time alone, and where the time ran out "180.0 seconds, units left: yours 8 of 11, the enemy's 10 of 76".
+- **Tries:** a table, newest last, with Try, What changed, Winner, Time, Your units left and Enemy units left, the last two as "8 of 11".
+  It is one stop; Up and Down choose a row, this try's at first, and "Open try N again" under it opens the chosen one in the setup (R23.13).
+  A try of another version has "version N" after its number.
+- **What changed** is worked out from the try's board and that of the try before it, in this order: for your army and then for the enemy's, the packs of each kind ("+1 Rangers", "-2 Chaff", by how many more or fewer packs of the kind there are), its levels ("Rangers: levels 1, 1, 2", the levels of its packs in rising order, when they are not those of before and the count is the same), the techs ("Pierce for Rangers", "Armour II for Rangers" for a level reached going up or down, "no Pierce for Rangers"), the cards, each with its kind where it was asked for one and Cross-Training with its tech ("Last Stand", "no Last Stand", "Reinforced for Rangers", "Cross-Training for Chaff: Armour"), the beacon ("Beacon", "no Beacon", "Moved beacon"), then packs moved or turned ("Moved Rangers"); then the walls ("Walls: Two pillars").
+  The enemy's start with "Enemy: ".
+  The first two differences are written, and "and N more" after them.
+  With no difference it reads "New seed" where the seed differs, and otherwise "Nothing"; the first try reads "First board", and the oldest one kept after earlier ones were dropped "Earlier tries not kept".
+- **Alive value** over the time of this try, and **Damage** in it, with the switches of section 23.4.
+- **Buttons:** "Change the board", with focus, the primary button, which leads to the setup; "Fight again" (R23.12); Charts and Boards in the top bar.
+  Escape opens the escape menu.
+
+**The Charts panel (A279).** The button Charts, or `sandbox.charts`, opens and closes it on the setup, the battle and the Result, and it stays open from one to the next.
+It lies over the right edge of the arena view, over its whole height, scrolls where it does not fit, and never resizes the field.
+While it is open the info box is not drawn, and the selection stays.
+It has two pages (A285):
+- **Value:** the total value of each side as a number and a bar, on one scale, divided into units, techs, levels and cards with the fills of Game over's Spending chart (section 10.8), a table of the four parts for both sides, and the split by "Unit type" or "Pack", one bar for each row.
+- **Battle:** the alive value now and at the start, as "620 of 800", for each side; its line over time, the sides' lines told apart by dash pattern and marker shape as in the army value chart of section 10.8; its split by "Unit type" or "Pack", each bar filled as long as the value alive, inside an outline as long as the value at the start, all on one scale; then the damage so far, with the measure switch "Dealt", "Soaked", "Kills", each side's total of that measure as a number with its swatch, as "41,250 dealt", and the split by "Unit type" or "Pack", ranked as the chart of section 10.7, each row with its value and its share.
+  The numbers follow the battle as it runs and stand still while it is paused.
+  In the setup and on the Result they are those of the latest try since the board was opened, or "No battle yet.".
+
+The setup opens it on Value and the battle on Battle, until the player chooses a page; the choice is kept until the sandbox is left.
+Each side is one player, so the colour-coded totals are the split by player that A279 asks for; a third choice, "Player", comes with more players on a side.
+Bars of a side are filled with its team colour and pattern, but those of the value's four parts, which are told apart by fill and drawn in the text colour.
+Each chart is a stop whose arrow keys move between its rows or points, and the one focused or hovered gives its values as text (section 10.8).
+
+**The escape menu (section 10.10)** offers Resume, Settings, Send feedback and "Leave sandbox", which leads to the main menu and asks nothing, since the board is saved; its status line reads "Paused".
+It opens over the setup, the battle and the Result.
+
+### 23.7 Keys, files, crates and versions
+
+- **Input actions (section 12.10),** new, all rebindable:
+
+  | Action | Default keys | Active when |
+  | --- | --- | --- |
+  | `sandbox.redo` | Ctrl+Y; none | the sandbox's setup |
+  | `sandbox.pause` | P; none | the sandbox's battle |
+  | `sandbox.step` | N; none | the sandbox's battle |
+  | `sandbox.charts` | B; none | the sandbox's setup, battle and Result |
+
+  The setup counts as Build for `build.rotate`, `build.undo`, `build.toggle_grid`, `build.next_pack`, `build.previous_pack`, `build.cards`, which opens and closes the cards panel, `build.lock_in`, which is Fight, and `build.refund`, which removes the selected packs or, on a focused tile, a tech level; `build.sell_pack` does nothing there.
+  The sandbox's battle counts as Battle and its Result as Result, so the camera's keys and Space work as there.
+  An older settings file that does not name the new actions gets their defaults, and one that gives a default key to another action leaves the new one unbound, as with `build.sell_pack`.
+- **Client settings (section 12.11):** none.
+- **Files (section 13.1):** the folder `boards/` joins the data folder.
+- **Events (section 13.2):** none; the sentence on the sandbox there stands.
+  In a feedback file (sections 10.14 and 13.10) the sandbox's screens have the code `sandbox`.
+- **Crates (section 5.1).** The board, its edits, its tries and its battle live in a module of `session`, headless like a match: it takes the time and the random source and gives a view.
+  `gamelog` reads and writes the files, `ui` draws the screens, `game` runs the frames and keeps the module between them.
+  No crate gains a dependency its row of section 5.1 does not already allow.
+- **The simulation, the protocol and the match file** do not change, and no version rises for this section.
+- **Debug tools (section 13.7).** The overlay, the debug panel and the fault injection work in the sandbox's battle; the overlay shows the board's seed.
+
+### 23.8 Acceptance criteria
+
+Their mark is "Sandbox".
+
+| # | Mark | Criterion | Covers |
+| --- | --- | --- | --- |
+| AC156 | Sandbox | Without the debug tools the main menu has Sandbox between Tutorial and Replays; it leads to the Boards screen, and from there, by keyboard alone, to a new board, two armies, a battle, its Result and back to the main menu. | UI32, W1 |
+| AC157 | Sandbox | Each edit of R23.7, followed by Undo, gives back the board as it was, and by Redo the board after it; a sequence of 200 random edits never leaves a board that `sim` refuses as a situation or that breaks R23.4. | UI32 |
+| AC158 | Sandbox | For every wall layout, a mirrored and a swapped army stand validly (R23.6), and mirroring twice from the same side gives the same board; a beacon goes with its army. | UI32 |
+| AC159 | Sandbox | A board fought twice gives the same final digest; its battle is the one `create_battle` gives for the same situation and seed; Fight again raises the seed by 1, and the number before typed in again gives the first battle again; the random seed button always gives another number from 1 to 999,999,999, and Undo the one before. | UI32, HR2 |
+| AC160 | Sandbox | A pack added, moved, levelled, given a tech and removed in Army lists shows at once in Field and the other way round, and the chosen side, the selection, the camera and Undo are unchanged by the switch. | UI32 |
+| AC161 | Sandbox | Packs of one kind at two levels are two rows with the same techs; − removes the pack of that row added last; setting a row to the other's level makes them one row. | UI32 |
+| AC162 | Sandbox | The two armies of the example in section 23.4 have total values 1,500 (units 900, techs 600) and 800, and the same alive values at tick 0; the alive value is 1,366 with only the first Ranger in ID order dead. | UI33 |
+| AC163 | Sandbox | For any board that can be fought the alive value is the total value at tick 0, never rises, and is 0 for a side with no living unit it started with; the rows of each split add up to the side's total, for value, alive value and each measure of damage, with spawned units, Thralls, copies, and techs of a kind without a pack; the damage chart shows each side's total. | UI33 |
+| AC164 | Sandbox | Charts opens on the setup, in a running and a paused battle and on the Result, stays open from one to the next, and never changes the arena view's size. | UI33 |
+| AC165 | Sandbox | Pause stops the ticks; One step runs exactly one; Start again begins the same battle; each speed runs its number of ticks for a given time; Skip to the end reaches the state that playing at 1x reaches. | UI32 |
+| AC166 | Sandbox | The tries table holds the 20 newest tries, its "What changed" follows section 23.6 for one change of each sort, and opening a try brings back its board and its seed; fighting it again gives its result. | UI32 |
+| AC167 | Sandbox | A saved board read back is the same board with the same tries; a file that is cut short, too large, not JSON or breaks section 23.1 is listed as a disabled row and left as it is; random bytes never make the reader panic. | UI32, CQ9 |
+| AC168 | Sandbox | A session in the sandbox writes no match event and no match file, sends nothing with Share matches on, and no log line holds a board's name. | LG8, HR7 |
+| AC169 | Playtest | treemom builds a board of their own in both views, reads the charts in a paused battle, and finds the change that wins it. | UI32, UI33 |
+| AC170 | Sandbox | Each of the 72 cards can be added to a side and dropped; a battle with any of the 35 that R23.5 says do nothing has the same result after the same number of ticks as without it; Cross-Training gives its kind its tech, and dropping it takes the tech away. | UI32 |
+| AC171 | Sandbox | A beacon drawn on a board moves the units that start in its circle as the same beacon in a match's plan does; it is saved, mirrored and undone with the board, and goes when its card is dropped or a wall chosen in its path. | UI32 |
+
+### 23.9 What is not in this section
+
+- **The second version: changing a battle while it runs (A280).** Going back to an earlier moment, a timeline, and changing, adding, removing, healing or freezing units in a paused battle.
+  It needs each change recorded with its tick, since a battle is otherwise made again from its board alone.
+- **The whole match:** playing on from a board as a match, choosing the round, the gold, the life points and the card offer, playing both sides or an AI, whole-match charts, and opening a round of a replay as a board.
+- **Sharing a board** as a code or a file, and a sandbox with a friend.
+- **Many runs at once,** as "won 17 of 20".
+- Other arenas, and more than one player on a side.
+- **Recommended deployments:** showing a player deployments others use for the packs they have, or placing packs by rules learned from them, worked out from the matches players share (section 22); for the first round of a match and for Arrange for me (treemom, 2027-01-02).
+- Ready-made boards and lessons.
+
+### 23.10 Build plan
+
+Seven packages, 82 to 88, on the rules of section 15.6 and of "Parallel branches" in `context/setup.md`.
+None changes the simulation.
+Building starts once this section is merged (A286).
+
+| # | Package | Crate | Sections to read | Needs | Tier |
+| --- | --- | --- | --- | --- | --- |
+| 82 | The board, headless: the board, its edits, Arrange for me, Undo and Redo, beacons and Cross-Training, the situation, the battle with its pace, the tries and what changed in them, the numbers of section 23.4 | `session` | 5.4, 8.8, 8.9 (R20.18, R20.25), 8.12 (R19.7 to R19.11), 12.2, 12.5, 12.15, 12.17, 13.11, 23.1 to 23.4, 23.6 (Battle, Result) | nothing | Deep |
+| 83 | Saved boards: the file, its reader and writer, the folder; the harness's situation reader moved | `protocol`, `gamelog`, `harness` | 5.1, 13.1, 13.3, 13.11, 23.5 | 82 | Standard |
+| 84 | The main menu's button, the Boards screen and the setup's Field view, with a plain Fight that leads to the battle; the escape menu and the feedback code | `ui`, `game` | 10.1, 10.2, 10.5, 10.10, 10.12 to 10.14, 12.10, 13.10, 23.2, 23.5, 23.6 | 82, 83 | Deep |
+| 85 | The battle's controls and the Result; the code of the debug sandbox removed | `ui`, `game` | 5.4, 10.6, 10.7, 12.10, 13.7, 23.3, 23.6 | 84 | Standard |
+| 86 | The Charts panel, and the charts of the Result | `ui` | 10.7, 10.8, 23.4, 23.6 | 84 | Standard |
+| 87 | The Army lists view | `ui` | 10.5, 23.1, 23.2, 23.6 | 84 | Standard |
+| 88 | The cards panel with all 72 cards, and drawing a beacon | `ui` | 8.9 (R20.25), 10.5, 12.17, 20.10, 23.1, 23.2, 23.6 | 84 | Standard |
+
+Packages 85 to 88 run side by side once 84 has merged; the longest chain is four.
+The second of packages 87 and 88 to merge joins the lists' "Add card" to the cards panel.
+Package 86 draws the alive value and the damage on the Result too, in a place package 85 leaves for them.
+The Field view reuses the Build screen's list, field and info box, which today send a player's draft edits with their prices and limits; package 84 gives those pieces a second way to report an edit and leaves the Build screen's behaviour as it is, which the Build screen's own tests hold.
+The sandbox reaches players with the first release after packages 82 to 88 have all merged; until then the button shows only with the debug tools on, where package 84 puts it in place of the old one.
+The last of packages 85 to 88 to merge makes it show for everyone, which is when AC156 is checked, and writes the patch notes.
