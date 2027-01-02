@@ -501,7 +501,10 @@ impl Core {
     /// and the state the world is drawn with. What it returns is therefore
     /// carried out at the start of the next frame: its commands before
     /// that frame's update ("what a command causes comes out of the next
-    /// update"), its camera input in that frame's camera step. The window's
+    /// update"), its camera input in that frame's camera step. The edits of
+    /// the draft plan that its commands begin with do not wait: they are
+    /// applied before this frame is drawn, and the interface is laid out
+    /// again over the changed plan (`carry_out_edits`). The window's
     /// events are still handed on in the order of step 1, as they arrive
     /// ([`Core::key_pressed`]), and the actions they fired are this
     /// frame's. The one exception is a press of Space or an arrow key
