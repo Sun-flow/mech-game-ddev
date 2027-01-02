@@ -14,7 +14,8 @@ use egui::accesskit::Role;
 use egui::text::LayoutJob;
 use egui::{
     Align2, Color32, EventFilter, FontFamily, FontId, Id, Key, Modifiers, Painter, PointerButton,
-    Rangef, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, WidgetInfo,
+    Pos2, Rangef, Rect, Response, RichText, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui, Vec2,
+    WidgetInfo,
 };
 
 use super::context::ScreenContext;
@@ -472,6 +473,24 @@ pub(crate) fn paint_tick(painter: &Painter, rect: Rect, ink: Color32) {
     let c = egui::pos2(r.right(), r.top() + 1.0);
     painter.line_segment([a, b], stroke);
     painter.line_segment([b, c], stroke);
+}
+
+/// Paints a circle of six dashes about `centre`: the icon of a range, and
+/// the mark of a range circle in the tutorial (sections 10.5 and 10.17).
+pub(crate) fn dashed_circle(painter: &Painter, centre: Pos2, radius: f32, stroke: Stroke) {
+    const DASHES: u8 = 6;
+    const STEPS: u8 = 4;
+    let dash = std::f32::consts::TAU / f32::from(DASHES);
+    for index in 0..DASHES {
+        let start = f32::from(index) * dash;
+        let points: Vec<Pos2> = (0..=STEPS)
+            .map(|step| {
+                let angle = start + dash * 0.6 * f32::from(step) / f32::from(STEPS);
+                centre + egui::vec2(angle.cos(), angle.sin()) * radius
+            })
+            .collect();
+        painter.add(Shape::line(points, stroke));
+    }
 }
 
 /// Paints a padlock in `ink` (section 10.3: a taken entry is marked).

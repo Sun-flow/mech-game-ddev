@@ -945,7 +945,7 @@ fn a_new_battle_forgets_the_marks_of_the_last() {
 /// No other unit has one, and with no card there is none.
 #[test]
 fn section_10_6_the_carded_unit_shows_its_range_circle() {
-    let colour = Rgba::translucent(world_colours().light, crate::world::planning::RANGE_OPACITY);
+    let colour = Rgba::translucent(world_colours().light, crate::look::RANGE_OPACITY);
     let striker = id(0, 1);
     let carded = [striker];
     let state = battle(vec![
@@ -988,7 +988,7 @@ fn section_10_6_the_carded_unit_shows_its_minimum_range() {
         scene.carded_units = &carded;
     }
     let list = paint_once(&input(&camera, &settings, Some(world)));
-    let fill = Rgba::translucent(red, crate::world::planning::MIN_RANGE_FILL);
+    let fill = Rgba::translucent(red, crate::look::MIN_RANGE_FILL);
     assert!(colours_at(&list, [600.0, 700.0]).contains(&fill));
     assert!(!colours_at(&list, [600.0, 770.0]).contains(&fill));
     let outline: Vec<[f32; 2]> = triangles(&list)

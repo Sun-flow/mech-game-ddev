@@ -10,34 +10,35 @@ fn rect(left: f32, top: f32, right: f32, bottom: f32) -> Rect {
     Rect::from_min_max(egui::pos2(left, top), egui::pos2(right, bottom))
 }
 
-/// "The steps": fourteen, in the table's order; only the button ends steps
-/// 1 and 14, where it reads "Next"; steps 2, 8 and 14 have no highlight.
+/// "The steps": fifteen, in the table's order; only the button ends steps
+/// 1, 7 and 15, where it reads "Next"; steps 2, 7, 9 and 15 have no
+/// highlight.
 #[test]
 fn section_10_17_the_step_table() {
-    assert_eq!(STEPS, 14);
+    assert_eq!(STEPS, 15);
     let next: Vec<usize> = (1..=STEPS).filter(|step| TABLE[step - 1].next).collect();
-    assert_eq!(next, [1, 14]);
+    assert_eq!(next, [1, 7, 15]);
     let no_highlight: Vec<usize> = (1..=STEPS)
         .filter(|step| TABLE[step - 1].target.is_none())
         .collect();
-    assert_eq!(no_highlight, [2, 8, 14]);
+    assert_eq!(no_highlight, [2, 7, 9, 15]);
     let screens: Vec<Screen> = TABLE.iter().map(|step| step.screen).collect();
-    assert_eq!(screens[..7], [Screen::Build; 7]);
-    assert_eq!(screens[7..9], [Screen::Battle, Screen::RoundResult]);
-    assert_eq!(screens[9..], [Screen::Build; 5]);
+    assert_eq!(screens[..8], [Screen::Build; 8]);
+    assert_eq!(screens[8..10], [Screen::Battle, Screen::RoundResult]);
+    assert_eq!(screens[10..], [Screen::Build; 5]);
     let rounds: Vec<u32> = TABLE.iter().map(|step| step.from_round).collect();
-    assert_eq!(rounds, [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3]);
-    // "Only steps 4, 5, 7, 8, 9 and 13 end with their screen."
+    assert_eq!(rounds, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3]);
+    // "Only steps 4, 5, 8, 9, 10 and 14 end with their screen."
     let with_screen: Vec<usize> = (1..=STEPS)
         .filter(|step| TABLE[step - 1].ends_with_screen)
         .collect();
-    assert_eq!(with_screen, [4, 5, 7, 8, 9, 13]);
-    // Steps 4, 5 and 11 point at the player's own zone; every other
+    assert_eq!(with_screen, [4, 5, 8, 9, 10, 14]);
+    // Steps 4, 5 and 12 point at the player's own zone; every other
     // highlight is on a control or area of its own.
     let zone: Vec<usize> = (1..=STEPS)
         .filter(|step| TABLE[step - 1].target == Some(Target::DeployZone))
         .collect();
-    assert_eq!(zone, [4, 5, 11]);
+    assert_eq!(zone, [4, 5, 12]);
     let others: Vec<Target> = TABLE
         .iter()
         .filter_map(|step| step.target)
@@ -176,4 +177,41 @@ fn section_10_17_a_stat_card_counts_only_while_step_6_shows() {
     assert!(!noted(Some(showing(6, false))), "step 7");
     assert!(!noted(Some(Shared::default())), "no step shows");
     assert!(!noted(None), "outside the tutorial");
+}
+
+/// "The range key": a white mark and a red one, each with its text. The
+/// kinds named are the two of section 12.1 with a minimum range, in the
+/// packs' order of section 12.2, and no other.
+#[test]
+fn section_10_17_the_range_key() {
+    let rows: Vec<(RowMark, String)> = range_key()
+        .into_iter()
+        .map(|row| (row.mark, row.words))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (
+                RowMark::Range,
+                "White dashes: maximum range. Units can target anything within their range circle.".to_string()
+            ),
+            (
+                RowMark::MinRange,
+                "Red aura: minimum range. Units must flee from or ignore any enemy within it. Only Sniper and Artillery packs have one.".to_string()
+            ),
+        ]
+    );
+}
+
+/// The list of names a text takes: one, two and three of them.
+#[test]
+fn a_list_in_words() {
+    let list = |items: &[&str]| {
+        let items: Vec<String> = items.iter().map(ToString::to_string).collect();
+        and_list(&items)
+    };
+    assert_eq!(list(&[]), "");
+    assert_eq!(list(&["Q"]), "Q");
+    assert_eq!(list(&["Q", "E"]), "Q and E");
+    assert_eq!(list(&["Q", "R", "E"]), "Q, R and E");
 }

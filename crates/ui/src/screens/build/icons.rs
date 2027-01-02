@@ -5,6 +5,8 @@
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke};
 use sim::Tech;
 
+use crate::base::controls::dashed_circle;
+
 /// The side of a stat's icon, in points.
 pub(super) const ICON_POINTS: f32 = 14.0;
 
@@ -136,23 +138,6 @@ pub(super) fn paint(painter: &Painter, rect: Rect, stat: Stat, ink: Color32) {
             painter.circle_stroke(centre, side * 0.4, stroke);
             painter.line_segment([at(0.3, 0.5), at(0.7, 0.5)], Stroke::new(width * 1.6, ink));
         }
-    }
-}
-
-/// A circle of six dashes about `centre`.
-fn dashed_circle(painter: &Painter, centre: Pos2, radius: f32, stroke: Stroke) {
-    const DASHES: u8 = 6;
-    const STEPS: u8 = 4;
-    let dash = std::f32::consts::TAU / f32::from(DASHES);
-    for index in 0..DASHES {
-        let start = f32::from(index) * dash;
-        let points: Vec<Pos2> = (0..=STEPS)
-            .map(|step| {
-                let angle = start + dash * 0.6 * f32::from(step) / f32::from(STEPS);
-                centre + egui::vec2(angle.cos(), angle.sin()) * radius
-            })
-            .collect();
-        painter.add(Shape::line(points, stroke));
     }
 }
 

@@ -1,6 +1,7 @@
 //! The tutorial's coach (SPECS.md section 10.17; UI26): the panel in the
-//! upper left corner of the arena view, its fourteen steps, the checklists
-//! of three of them and the highlight on what a step is about.
+//! upper left corner of the arena view, its fifteen steps, the checklists
+//! of three of them, the range key of one and the highlight on what a step
+//! is about.
 //!
 //! The tutorial is a real match that `game` started
 //! (`AppStatus::tutorial`); nothing here changes the match. The router
@@ -27,22 +28,23 @@ use egui::{
     WidgetInfo,
 };
 use protocol::MatchId;
+use render::look::{MIN_RANGE_FILL, RANGE_OPACITY, world_colours};
 use session::Command;
 use session::draft::can_buy;
 use session::view::{BuildStage, MatchView, PhaseView, Place, PlayMode};
 use settings::Action;
-use sim::data::packs;
-use sim::{PackId, UnitId};
+use sim::data::{packs, unit_stats};
+use sim::{Fx, PackId, UnitId};
 
 use super::{
     COACH_KEYS_TWO, COACH_LEAVE, COACH_LEAVE_CONFIRM, COACH_LEAVE_QUESTION, COACH_LEAVE_STAY,
-    COACH_NEXT, COACH_OPTIONAL, COACH_ROW_TURN_NO_KEY, COACH_ROWS_CAMERA, COACH_ROWS_PACKS,
-    COACH_ROWS_SEVERAL, COACH_SKIP, COACH_STEP_OF, COACH_STEPS, COACH_UNBOUND, NUMBER,
-    dialog_buttons, fill, key_label, question_over_screen,
+    COACH_NEXT, COACH_OPTIONAL, COACH_RANGE_KEY, COACH_ROW_TURN_NO_KEY, COACH_ROWS_CAMERA,
+    COACH_ROWS_PACKS, COACH_ROWS_SEVERAL, COACH_SKIP, COACH_STEP_OF, COACH_STEPS, COACH_UNBOUND,
+    NUMBER, dialog_buttons, fill, key_label, kind_name, question_over_screen,
 };
 use crate::Screen;
 use crate::base::context::{ScreenContext, text};
-use crate::base::controls::paint_tick;
+use crate::base::controls::{dashed_circle, paint_tick};
 use crate::base::focus::{self, GroupAxis};
 use crate::base::scale;
 use crate::base::text::TextEntry;
@@ -76,10 +78,10 @@ pub(crate) const HIGHLIGHT_GAP_POINTS: f32 = 3.0;
 /// milliseconds.
 pub(crate) const SELECTED_MS: u64 = 3_000;
 
-/// Step 8: how long the step shows before it ends, in milliseconds.
+/// Step 9: how long the step shows before it ends, in milliseconds.
 pub(crate) const BATTLE_MS: u64 = 10_000;
 
-/// Step 11: how long an own pack is selected, with its focus line drawn,
+/// Step 12: how long an own pack is selected, with its focus line drawn,
 /// before the step ends, in milliseconds.
 pub(crate) const ARROW_MS: u64 = 2_000;
 
@@ -93,7 +95,10 @@ pub(crate) const PAN_DRAG_PIXELS: f32 = 6.0;
 const ROW_BOX_POINTS: f32 = 14.0;
 const ROW_BOX_SPACE_POINTS: f32 = 8.0;
 
-/// The space between two rows of a checklist, in points.
+/// The width of the lines of the range key's marks, in points.
+const RANGE_MARK_POINTS: f32 = 1.5;
+
+/// The space between two rows, in points.
 const ROW_SPACE_POINTS: f32 = 4.0;
 
 /// The most rows a step's checklist has.
@@ -106,12 +111,13 @@ const STEP_BUY: usize = 2;
 const STEP_PACKS: usize = 3;
 const STEP_SEVERAL: usize = 4;
 const STEP_INFO_BOX: usize = 5;
-const STEP_LOCK_IN: usize = 6;
-const STEP_BATTLE: usize = 7;
-const STEP_ENEMY: usize = 9;
-const STEP_ARROW: usize = 10;
-const STEP_TECHS: usize = 11;
-const STEP_LEVELS: usize = 12;
+const STEP_RANGE: usize = 6;
+const STEP_LOCK_IN: usize = 7;
+const STEP_BATTLE: usize = 8;
+const STEP_ENEMY: usize = 10;
+const STEP_ARROW: usize = 11;
+const STEP_TECHS: usize = 12;
+const STEP_LEVELS: usize = 13;
 
 /// The placeholder of the step's number in [`COACH_STEP_OF`].
 const STEP_NUMBER: &str = "K";
@@ -120,6 +126,10 @@ const STEP_NUMBER: &str = "K";
 /// second key in [`COACH_KEYS_TWO`].
 const KEY: &str = "KEY";
 const OTHER: &str = "OTHER";
+
+/// The placeholder of the kinds that have a minimum range, in the range
+/// key's second text.
+const KINDS: &str = "KINDS";
 
 /// What a step's highlight is on (section 10.17, "The steps").
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -191,6 +201,10 @@ const TABLE: [Step; STEPS] = [
         ..step(Screen::Build, 1, Some(Target::DeployZone))
     },
     step(Screen::Build, 1, Some(Target::InfoBox)),
+    Step {
+        next: true,
+        ..step(Screen::Build, 1, None)
+    },
     Step {
         ends_with_screen: true,
         ..step(Screen::Build, 1, Some(Target::LockIn))
@@ -310,8 +324,49 @@ fn checklist(step: usize) -> (&'static [Row], &'static [TextEntry]) {
 struct RowShown {
     /// Its text, with "(optional)" where it is.
     words: String,
-    /// Its box is ticked.
-    ticked: bool,
+    /// What stands before the text.
+    mark: RowMark,
+}
+
+/// What stands before a row's text.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum RowMark {
+    /// A checklist's box, ticked or not.
+    Box { ticked: bool },
+    /// The range key's dashed circle, drawn as a range circle is.
+    Range,
+    /// The range key's disc, drawn as the ground within a minimum range is.
+    MinRange,
+}
+
+/// Section 10.17, "The range key": step 7's two rows. The kinds named are
+/// those with a minimum range, in the packs' order.
+fn range_key() -> Vec<RowShown> {
+    let kinds: Vec<String> = packs()
+        .iter()
+        .filter(|pack| unit_stats(pack.kind).min_range > Fx::ZERO)
+        .map(|pack| kind_name(pack.kind).to_string())
+        .collect();
+    let [range, min_range] = &COACH_RANGE_KEY;
+    vec![
+        RowShown {
+            words: text(range).to_string(),
+            mark: RowMark::Range,
+        },
+        RowShown {
+            words: fill(min_range, &[(KINDS, &and_list(&kinds))]),
+            mark: RowMark::MinRange,
+        },
+    ]
+}
+
+/// `items` as a list in words: "Q", "Q and E", "Q, R and E".
+fn and_list(items: &[String]) -> String {
+    match items.split_last() {
+        None => String::new(),
+        Some((only, [])) => only.clone(),
+        Some((last, others)) => fill(&COACH_KEYS_TWO, &[(KEY, &others.join(", ")), (OTHER, last)]),
+    }
 }
 
 /// The labels of the first keys bound to `actions`, in their order,
@@ -350,11 +405,7 @@ fn row_words(step: usize, at: usize, input: &UiInput<'_>) -> (String, bool) {
                 input,
                 &[Action::CameraRotateLeft, Action::CameraRotateRight],
             );
-            let both = match keys.as_slice() {
-                [first, second] => fill(&COACH_KEYS_TWO, &[(KEY, first), (OTHER, second)]),
-                keys => keys.join(""),
-            };
-            keyed(entry, &both)
+            keyed(entry, &and_list(&keys))
         }
         Deed::WholeField => {
             let keys = keys_of(input, &[Action::CameraRecentre]);
@@ -396,7 +447,7 @@ pub(crate) struct Coach {
     /// How long the step has shown with nothing open over the screen.
     shown_ms: u64,
     /// How long a pack has been selected while the step showed: any pack
-    /// in step 6, an own pack with its focus line in step 11.
+    /// in step 6, an own pack with its focus line in step 12.
     selected_ms: u64,
     /// The clock at the last frame the step showed.
     last_ms: Option<u64>,
@@ -433,7 +484,7 @@ struct Shared {
     opacity: f32,
     /// The step's text.
     words: String,
-    /// The rows of the step's checklist.
+    /// The rows under the step's text: its checklist's, or the range key's.
     rows: Vec<RowShown>,
     /// What the player did on the field this frame.
     deeds: Vec<Deed>,
@@ -481,7 +532,7 @@ fn read<T>(ctx: &Context, read: impl FnOnce(&Shared) -> T) -> Option<T> {
         .map(|shared| read(&shared))
 }
 
-/// Section 10.8: whether the tutorial's match reached or passed step 14,
+/// Section 10.8: whether the tutorial's match reached or passed step 15,
 /// so Game over says "Tutorial complete". False outside the tutorial.
 pub(crate) fn complete(ctx: &Context) -> bool {
     read(ctx, |shared| shared.complete).unwrap_or(false)
@@ -626,7 +677,7 @@ impl Coach {
     ) {
         let ctx = ui.ctx().clone();
         // The last step can be reached while another screen shows, as when
-        // step 13 ends with its build phase: `game` is told now.
+        // step 14 ends with its build phase: `game` is told now.
         self.tell_seen(out);
         self.pause_while_asking(input, out);
         let Some((step, covered)) = read(&ctx, |shared| {
@@ -715,7 +766,7 @@ impl Coach {
 
     /// Section 10.17, "Keyboard": whether the panel went away this frame
     /// while one of its buttons had focus, as after "Skip step" on a step
-    /// after which the coach waits, or "Next" on step 14. Focus is then
+    /// after which the coach waits, or "Next" on step 15. Focus is then
     /// not left on nothing (section 10.1, A155): the router gives it to
     /// the control the screen names for it. True once for each time.
     pub(crate) fn hands_focus(&mut self) -> bool {
@@ -771,11 +822,16 @@ impl Coach {
 
     /// The rows of step `step` as the panel shows them.
     fn rows_shown(&self, step: usize, input: &UiInput<'_>) -> Vec<RowShown> {
+        if step == STEP_RANGE {
+            return range_key();
+        }
         let (rows, _) = checklist(step);
         (0..rows.len())
             .map(|at| RowShown {
                 words: row_words(step, at, input).0,
-                ticked: self.ticks[at],
+                mark: RowMark::Box {
+                    ticked: self.ticks[at],
+                },
             })
             .collect()
     }
@@ -873,7 +929,7 @@ fn shows(step: usize, in_match: &MatchView<'_>, base: Screen) -> bool {
     base == row.screen && (row.screen != Screen::Build || round >= row.from_round)
 }
 
-/// Step 10: whether the selection holds a pack of another player.
+/// Step 11: whether the selection holds a pack of another player.
 fn selects_enemy_pack(input: &UiInput<'_>, selection: &[PackId]) -> bool {
     let Place::Match(in_match) = &input.view.place else {
         return false;
@@ -888,7 +944,7 @@ fn selects_enemy_pack(input: &UiInput<'_>, selection: &[PackId]) -> bool {
     })
 }
 
-/// Step 11: whether the selection holds one of the local player's own
+/// Step 12: whether the selection holds one of the local player's own
 /// packs while a focus line is drawn from it (section 10.5, "Focus
 /// lines"): an enemy pack stands on the field, which every unit of the
 /// pack then has a first target in (R17.16).
@@ -1120,7 +1176,7 @@ pub(crate) fn panel(
     let left = origin.x + PANEL_MARGIN_POINTS;
     let mut shapes = Vec::new();
 
-    // The first line: "Tutorial · step 3 of 14".
+    // The first line: "Tutorial · step 3 of 15".
     let number = (step + 1).to_string();
     let count = STEPS.to_string();
     let heading = fill(&COACH_STEP_OF, &[(STEP_NUMBER, &number), (NUMBER, &count)]);
@@ -1155,8 +1211,8 @@ pub(crate) fn panel(
     ));
     y = words_rect.bottom();
 
-    // The checklist: a box and the row's text, the box ticked once the
-    // row is done.
+    // The rows: a mark and the row's text. A checklist's mark is a box,
+    // ticked once the row is done.
     let mut row_rects = Vec::new();
     let text_left = left + ROW_BOX_POINTS + ROW_BOX_SPACE_POINTS;
     for (at, row) in rows.iter().enumerate() {
@@ -1183,12 +1239,14 @@ pub(crate) fn panel(
             egui::pos2(left, y),
             egui::pos2(left + inner, y + galley.size().y.max(ROW_BOX_POINTS)),
         );
-        shapes.push(Shape::rect_stroke(
-            mark,
-            CORNER_RADIUS_POINTS,
-            outline_stroke(CONTROL_OUTLINE),
-            StrokeKind::Inside,
-        ));
+        if matches!(row.mark, RowMark::Box { .. }) {
+            shapes.push(Shape::rect_stroke(
+                mark,
+                CORNER_RADIUS_POINTS,
+                outline_stroke(CONTROL_OUTLINE),
+                StrokeKind::Inside,
+            ));
+        }
         shapes.push(Shape::galley(
             egui::pos2(text_left, y),
             galley,
@@ -1211,11 +1269,19 @@ pub(crate) fn panel(
     }
     label(ui, heading_rect, id.with("heading"), &heading);
     label(ui, words_rect, id.with("words"), &words);
-    // A row is known to a screen reader as a check box with its state; it
-    // is no stop, since nothing is done on it.
+    // A checklist's row is known to a screen reader as a check box with its
+    // state, the range key's as a label; neither is a stop, since nothing is
+    // done on it.
     for (at, (row, (row_rect, _))) in rows.iter().zip(&row_rects).enumerate() {
         let response = ui.interact(*row_rect, id.with(("row", at)), Sense::hover());
-        response.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, row.ticked, &row.words));
+        response.widget_info(|| match row.mark {
+            RowMark::Box { ticked } => {
+                WidgetInfo::selected(Role::CheckBox, true, ticked, &row.words)
+            }
+            RowMark::Range | RowMark::MinRange => {
+                WidgetInfo::labeled(Role::Label, true, &row.words)
+            }
+        });
     }
 
     let first = if next { &COACH_NEXT } else { &COACH_SKIP };
@@ -1293,11 +1359,26 @@ pub(crate) fn panel(
     ];
     all.append(&mut shapes);
     painter.set(index, Shape::Vec(all));
-    // The ticks are lines, painted over the boxes: the layer's later
+    // The ticks and the range key's marks are painted over the panel: the
+    // layer's later
     // shapes are still under the info box, which is drawn after them.
     for (row, (_, mark)) in rows.iter().zip(&row_rects) {
-        if row.ticked {
-            paint_tick(&painter, *mark, colour(COLOURS.text));
+        match row.mark {
+            RowMark::Box { ticked: false } => {}
+            RowMark::Box { ticked: true } => paint_tick(&painter, *mark, colour(COLOURS.text)),
+            RowMark::Range => {
+                let ink = colour(world_colours().light).gamma_multiply(RANGE_OPACITY);
+                let stroke = Stroke::new(RANGE_MARK_POINTS, ink);
+                let radius = (mark.width() - RANGE_MARK_POINTS) / 2.0;
+                dashed_circle(&painter, mark.center(), radius, stroke);
+            }
+            RowMark::MinRange => {
+                let ink = colour(world_colours().min_range);
+                let stroke = Stroke::new(RANGE_MARK_POINTS, ink);
+                let radius = (mark.width() - RANGE_MARK_POINTS) / 2.0;
+                let fill = ink.gamma_multiply(MIN_RANGE_FILL);
+                painter.circle(mark.center(), radius, fill, stroke);
+            }
         }
     }
 

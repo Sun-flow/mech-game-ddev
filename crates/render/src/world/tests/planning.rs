@@ -796,7 +796,7 @@ fn section_10_5_dragged_packs_are_drawn_at_their_place_plus_the_offset() {
 /// The triangles of the range circles (A128): the light marks colour at
 /// the circles' opacity.
 fn range_triangles(list: &DrawList) -> Vec<[f32; 2]> {
-    let colour = Rgba::translucent(light(), crate::world::planning::RANGE_OPACITY);
+    let colour = Rgba::translucent(light(), crate::look::RANGE_OPACITY);
     triangles(list)
         .filter(|(_, c)| *c == colour)
         .map(|(t, _)| {
@@ -889,7 +889,7 @@ fn section_10_5_a_minimum_range_is_a_red_see_through_area() {
     let mut scene = build.scene(&[]);
     scene.ranges = &ranges;
     let list = frame_of(scene);
-    let fill = Rgba::translucent(red, crate::world::planning::MIN_RANGE_FILL);
+    let fill = Rgba::translucent(red, crate::look::MIN_RANGE_FILL);
     let centres = units_of(UnitKind::Bruiser, BRUISERS);
     // Inside: between the two units, and beside each, filled once only.
     for p in [

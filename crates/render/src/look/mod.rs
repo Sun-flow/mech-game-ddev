@@ -228,6 +228,13 @@ pub struct Proportions {
     pub shot_line_ms: u32,
 }
 
+/// The opacity of a range circle's dashes (sections 10.5 and 10.6, A128).
+pub const RANGE_OPACITY: f32 = 0.85;
+
+/// The opacity of the fill of the ground within a minimum range: a quarter
+/// (sections 10.5 and 10.6, A128).
+pub const MIN_RANGE_FILL: f32 = 0.25;
+
 /// The colours of the world. Section 12.12: "The world colours are every
 /// colour `render` draws in the world with, apart from the team colours and
 /// the pattern ink of section 12.6 and the theme colours named below

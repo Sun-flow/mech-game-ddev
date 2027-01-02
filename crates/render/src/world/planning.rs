@@ -18,7 +18,7 @@ use super::canvas::{Bounds, Canvas, Dash, Rgba, ScreenBox, add, direction, point
 use super::memory::Memory;
 use super::unit_look::{UnitAt, UnitLooks, UnitPaint, paint_unit, team_paint};
 use crate::frame::{PlanningScene, World};
-use crate::look::{Rgb, world_colours};
+use crate::look::{MIN_RANGE_FILL, RANGE_OPACITY, Rgb, world_colours};
 
 /// How far a pack's mark stands outside its box, in logical pixels, as in
 /// the mockups.
@@ -44,15 +44,13 @@ const OLD_PLACE_OPACITY: f32 = 0.6;
 const BRACKET_GAP: f32 = 5.0;
 const BRACKET_ARM: f32 = 12.0;
 const BRACKET_WIDTH: f32 = 3.0;
-/// A range circle (A128): its width and its dashes, in logical pixels,
-/// and its opacity.
+/// A range circle (A128): its width and its dashes, in logical pixels; its
+/// opacity is the look table's, which the tutorial's range key shares.
 pub(super) const RANGE_WIDTH: f32 = 1.5;
 pub(super) const RANGE_DASH: Dash = Dash { on: 8.0, off: 6.0 };
-pub(super) const RANGE_OPACITY: f32 = 0.85;
-/// The minimum range (A128): the outline's width in logical pixels, and
-/// the fill's opacity.
+/// The minimum range (A128): the outline's width in logical pixels; the
+/// fill's opacity is the look table's.
 pub(super) const MIN_RANGE_WIDTH: f32 = 2.0;
-pub(super) const MIN_RANGE_FILL: f32 = 0.25;
 /// The cross on an invalid spot: its size and its width, in logical
 /// pixels.
 const CROSS_SIZE: f32 = 26.0;
