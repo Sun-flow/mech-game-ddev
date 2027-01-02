@@ -1077,6 +1077,7 @@ impl SampleMatch {
             gone: false,
             points: 0,
             went_out: None,
+            shares: false,
         };
         View {
             place: Place::Match(MatchView {
@@ -1315,6 +1316,7 @@ impl LargerMatch {
                 gone: false,
                 points: self.points[index],
                 went_out: self.went_out[index],
+                shares: false,
             })
             .collect();
         let round_robin = (self.state.layout == sim::LayoutId::Rr8).then(|| {

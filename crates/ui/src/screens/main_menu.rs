@@ -797,7 +797,7 @@ texts! {
     /// The prompt's small text: what is sent, and where the setting is.
     pub(crate) const SHARE_NOTE: TextEntry = entry(
         "main_menu.share.note",
-        "A match is sent with your display name and without chat. You can change this in Settings, under Network.",
+        "A match is sent with the display names of the players who share, and without chat. You can change this in Settings, under Network.",
     );
     /// The prompt's yes.
     pub(crate) const SHARE_YES: TextEntry = entry("main_menu.share.yes", "Share matches");

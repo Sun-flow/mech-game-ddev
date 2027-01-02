@@ -30,6 +30,7 @@ fn person(slot: u8, name: &str, colour: u8, ready: bool) -> Seat {
         name: name.to_string(),
         colour,
         ready,
+        shares: false,
     }
 }
 
@@ -41,6 +42,7 @@ fn ai(slot: u8, colour: u8) -> Seat {
         name: String::new(),
         colour,
         ready: true,
+        shares: false,
     }
 }
 
@@ -52,6 +54,7 @@ fn empty(slot: u8) -> Seat {
         name: String::new(),
         colour: 0,
         ready: false,
+        shares: false,
     }
 }
 

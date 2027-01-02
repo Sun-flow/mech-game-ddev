@@ -112,6 +112,9 @@ pub(crate) struct Flow {
     /// Section 12.11: the host's remembered match settings, which a lobby
     /// this client opens starts from (A142).
     remembered: RememberedSettings,
+    /// R22.12: whether the local player shares their matches, as the
+    /// interface last said; no until it has.
+    shares: bool,
     /// Section 13.11: the situation the next match starts from; none in the
     /// game, whose matches begin as section 4.1 says.
     next_situation: Option<Situation>,
@@ -257,7 +260,41 @@ impl Flow {
         if let Some(game) = begun {
             self.next_situation = None;
             self.stage = Stage::Match(Box::new(game));
+            self.say_own_choice(ctx);
             self.follow_up(ctx);
+        }
+    }
+
+    /// R22.12: the local player's choice on Share matches changed, or was
+    /// said for the first time. In a lobby and in a match the other
+    /// players' games are told.
+    fn set_shares(&mut self, ctx: &mut Ctx<'_>, shares: bool) {
+        self.shares = shares;
+        match &mut self.stage {
+            Stage::Menu => {}
+            Stage::Lobby(lobby) => lobby.local_shares(ctx, shares),
+            Stage::Match(game) => game.local_shares(ctx, shares),
+        }
+    }
+
+    /// R22.12: a client whose seat, as the host said the lobby or the match
+    /// stands, holds another choice than its player's says `SetShare` once:
+    /// "as after a change made while `Start` was on its way". The owner of
+    /// a lobby keeps its own seat itself and says nothing here.
+    fn say_own_choice(&mut self, ctx: &mut Ctx<'_>) {
+        let shares = self.shares;
+        match &mut self.stage {
+            Stage::Menu => {}
+            Stage::Lobby(lobby) => {
+                if !lobby.paces() && lobby.local_seat_shares() == Some(!shares) {
+                    lobby.local_shares(ctx, shares);
+                }
+            }
+            Stage::Match(game) => {
+                if game.local_shares_now() == Some(!shares) {
+                    game.local_shares(ctx, shares);
+                }
+            }
         }
     }
 
@@ -267,10 +304,15 @@ impl Flow {
             self.remembered = *remembered;
             return Ok(());
         }
+        if let Command::SetShares(shares) = command {
+            self.set_shares(ctx, shares);
+            return Ok(());
+        }
         match &mut self.stage {
             Stage::Menu => match command {
                 Command::PlayAgainstAi { name } => {
-                    self.stage = Stage::Lobby(Lobby::against_ai(&name, &self.remembered));
+                    self.stage =
+                        Stage::Lobby(Lobby::against_ai(&name, &self.remembered, self.shares));
                     Ok(())
                 }
                 _ => Err(Refusal::NotNow),
@@ -309,6 +351,7 @@ impl Flow {
                 if let Message::Welcome(welcome) = message {
                     let (slot, lobby) = (Slot(welcome.your_slot), welcome.lobby.clone());
                     self.stage = Stage::Lobby(Lobby::joined(slot, lobby));
+                    self.say_own_choice(ctx);
                 }
             }
             Stage::Lobby(_) => self.hear_in_lobby(ctx, message),
@@ -321,6 +364,7 @@ impl Flow {
                         // of an online one.
                         self.stage =
                             Stage::Lobby(Lobby::joined(game.local_slot, said.lobby.clone()));
+                        self.say_own_choice(ctx);
                     }
                     return;
                 }
@@ -331,8 +375,9 @@ impl Flow {
     }
 
     /// Handles one message in the Lobby state (section 7.3). The host's
-    /// client applies `SetColour`, `SetReady` and `SetName`; a joiner takes the host's
-    /// `Lobby`, and its `Start` with the first `Phase`.
+    /// client applies `SetColour`, `SetReady`, `SetName` and `SetShare`; a
+    /// joiner takes the host's `Lobby`, and its `Start` with the first
+    /// `Phase`.
     fn hear_in_lobby(&mut self, ctx: &mut Ctx<'_>, message: &Message) {
         let Stage::Lobby(lobby) = &mut self.stage else {
             return;
@@ -348,6 +393,9 @@ impl Flow {
             }
             Message::SetName(said) if lobby.paces() => {
                 lobby.set_name(ctx, Slot(said.from), &said.name);
+            }
+            Message::SetShare(said) if lobby.paces() => {
+                lobby.set_shares(ctx, Slot(said.from), said.shares);
             }
             Message::Lobby(said) if from_host => lobby.state = said.lobby.clone(),
             Message::Start(said) if from_host => {
@@ -472,7 +520,7 @@ pub(crate) fn open_online_lobby(session: &mut Session, name: &str) {
 /// test of section 7.12 hosts its lobby on `test-8` through this.
 pub(crate) fn open_online_lobby_on(session: &mut Session, name: &str, layout: LayoutId) {
     if matches!(session.flow.stage, Stage::Menu) {
-        let lobby = Lobby::hosted(name, layout, &session.flow.remembered);
+        let lobby = Lobby::hosted(name, layout, &session.flow.remembered, session.flow.shares);
         session.flow.stage = Stage::Lobby(lobby);
     }
 }
@@ -483,6 +531,7 @@ pub(crate) fn open_online_lobby_on(session: &mut Session, name: &str, layout: La
 /// ties to the connection, or `None` when no seat is empty or the session is
 /// not in a lobby it hosts. Whether the joiner is let in at all (version,
 /// match already started) is checked by [`crate::online`] before the call.
+/// The seat takes `shares`, the choice the joiner's `Hello` said (R22.12).
 ///
 /// The `Lobby` goes into `Session::outgoing` like every message of the flow,
 /// with no addressee. R7.6 wants "`Welcome` ..., then `Lobby` to every other
@@ -490,12 +539,18 @@ pub(crate) fn open_online_lobby_on(session: &mut Session, name: &str, layout: La
 /// (R7.19): [`crate::online`] sends the `Welcome`, which carries the same
 /// lobby, to the joiner first, and leaves the joiner out of this one `Lobby`
 /// or sends it after the `Welcome`.
-pub(crate) fn seat_joiner(session: &mut Session, name: &str) -> Option<Slot> {
+pub(crate) fn seat_joiner(session: &mut Session, name: &str, shares: bool) -> Option<Slot> {
     let (flow, mut ctx, _) = parts(session);
     let Stage::Lobby(lobby) = &mut flow.stage else {
         return None;
     };
-    lobby.seat_joiner(&mut ctx, name)
+    lobby.seat_joiner(&mut ctx, name, shares)
+}
+
+/// R22.12: whether the local player shares their matches, as the interface
+/// last said: what a joiner's `Hello` carries.
+pub(crate) fn shares(session: &Session) -> bool {
+    session.flow.shares
 }
 
 /// Section 5.4, steps 2 and 3: advances the state machine and its timers to

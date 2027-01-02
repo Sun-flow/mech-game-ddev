@@ -165,6 +165,7 @@ pub fn person_seat(slot: u8, name: &str, colour: u8, ready: bool) -> Seat {
         name: name.to_string(),
         colour,
         ready,
+        shares: false,
     }
 }
 
@@ -178,6 +179,7 @@ pub fn ai_seat(slot: u8, name: &str, colour: u8) -> Seat {
         name: name.to_string(),
         colour,
         ready: true,
+        shares: false,
     }
 }
 
@@ -190,6 +192,7 @@ pub fn empty_seat(slot: u8) -> Seat {
         name: String::new(),
         colour: 0,
         ready: false,
+        shares: false,
     }
 }
 
@@ -961,6 +964,7 @@ impl Wire {
             from: 255,
             game_version: VERSION.to_string(),
             name: name.to_string(),
+            shares: false,
         }));
     }
 

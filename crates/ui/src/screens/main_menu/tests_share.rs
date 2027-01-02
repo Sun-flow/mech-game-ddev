@@ -16,7 +16,7 @@ type Rec = Driven<State>;
 
 const QUESTION: &str =
     "Share your finished matches with the game's developers, for improving and balancing the game?";
-const NOTE: &str = "A match is sent with your display name and without chat. You can change this in Settings, under Network.";
+const NOTE: &str = "A match is sent with the display names of the players who share, and without chat. You can change this in Settings, under Network.";
 
 /// The menu as `game` gives it while the player has not answered; with
 /// `first_start`, the tutorial has not been seen either.

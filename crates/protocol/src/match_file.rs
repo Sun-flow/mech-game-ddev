@@ -301,17 +301,19 @@ impl MatchFile {
 }
 
 impl MatchFile {
-    /// R22.4: the copy of a finished match that the player in slot
-    /// `sender` shares: the file with no clock time of the player's
-    /// machine and with the name of every other person's seat emptied
-    /// (A273). The sender's own name stays (A269), and so do the names the
-    /// match gave its AI seats. With no `sender`, where the game cannot
-    /// tell which seat is its own, no person's name stays.
-    pub fn shared_copy(&self, sender: Option<u8>) -> MatchFile {
+    /// R22.4: the copy of a finished match that a player shares: the file
+    /// with no clock time of the player's machine and with the name of
+    /// every person's seat emptied but those in the slots `named`. The
+    /// game names its own seat (A269) and the seats of the other players
+    /// who agreed (R22.12, A274); every other person's name goes (A273).
+    /// The names the match gave its AI seats stay. With nothing named,
+    /// where the game cannot tell which seat is its own, no person's name
+    /// stays.
+    pub fn shared_copy(&self, named: &[u8]) -> MatchFile {
         let mut copy = self.clone();
         copy.started = 0;
         for seat in &mut copy.seats {
-            if seat.kind == SeatKind::Person && Some(seat.slot) != sender {
+            if seat.kind == SeatKind::Person && !named.contains(&seat.slot) {
                 seat.name.clear();
             }
         }

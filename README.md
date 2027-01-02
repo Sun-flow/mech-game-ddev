@@ -153,12 +153,13 @@ The game can send each match you finish to its developers, for improving and bal
 
 **How you are asked.** The first time the game opens, it asks "Share your finished matches with the game's developers, for improving and balancing the game?" once. **Share matches** turns it on for the matches you finish from then on. **No thanks** leaves it off, and the game does not ask again. You can change it at any time in **Settings > Network > Share matches**.
 
-**What is sent.** A copy of the match file, over an encrypted connection, once, when the match ends: the game's version, the match's settings, your own display name, which seats were people and which were the AI, every round's armies and each battle's result. The other people's names are taken out of the copy, and it holds no chat, no network address, no file path and no time from your computer's clock. Nothing is sent for the tutorial, for a replay, or for a match that ended before a battle was fought.
+**What is sent.** A copy of the match file, over an encrypted connection, once, when the match ends: the game's version, the match's settings, your display name and the display names of the other players who share, which seats were people and which were the AI, every round's armies and each battle's result. The names of players who have not said yes are taken out of the copy, and it holds no chat, no network address, no file path and no time from your computer's clock. Nothing is sent for the tutorial, for a replay, or for a match that ended before a battle was fought.
 
 **What to know before you say yes.**
 
-- Your display name is sent with your matches. Use one you are happy for the developers to see.
-- Each player of an online match decides for themselves, and your choice is not shown to the others. A match you played is sent by every player of it who shares, with your armies in it. Your name is in it only if you share too: if you said no, your name is never sent.
+- Your display name is sent with your matches, by your game and by the games of the other players of a match who share. Use one you are happy for the developers to see.
+- Each player of an online match decides for themselves. Your game tells the other players' games whether you share, so that they know whether to keep your name; no screen shows your choice to the others. A match you played is sent by every player of it who shares, with your armies in it. Your name is in it only if you share too: if you said no, your name is never sent.
+- If you turn **Share matches** off during a match, your name is left out of the copies the others send when that match ends.
 - A sent match cannot be taken back.
 - The service sees the network address of the machine that sends, as any server does, and does not keep it.
 - Sending happens in the background and the game says nothing about it. If an upload fails, the game does not try again. The match file on your computer is not changed either way.

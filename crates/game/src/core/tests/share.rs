@@ -23,7 +23,7 @@ use crate::upload::test_support::{Answer, TestServer, refused_address};
 
 const QUESTION: &str =
     "Share your finished matches with the game's developers, for improving and balancing the game?";
-const NOTE: &str = "A match is sent with your display name and without chat. You can change this in Settings, under Network.";
+const NOTE: &str = "A match is sent with the display names of the players who share, and without chat. You can change this in Settings, under Network.";
 
 /// A time limit long enough for a server on this machine.
 const SOON: Duration = Duration::from_secs(20);

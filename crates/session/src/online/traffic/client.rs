@@ -138,6 +138,8 @@ pub(super) fn connected(
         from: protocol::envelope::FROM_NOBODY,
         game_version: session.config.game_version.clone(),
         name: joining.name.clone(),
+        // R22.12: the joiner's choice on Share matches travels with it.
+        shares: match_flow::shares(session),
     });
     post::log(
         session,
@@ -503,9 +505,11 @@ fn heard(online: &mut Online, session: &mut Session, bytes: &[u8]) {
         | Message::Digest(_)
         | Message::Continue(_)
         | Message::Rematch(_)
-        | Message::Speed(_) => {
+        | Message::Speed(_)
+        | Message::SetShare(_) => {
             // The host relays to "every other client": what names the local
-            // player was handled when it was said.
+            // player was handled when it was said. A `SetShare` is relayed
+            // from `Start` only (R22.12); one in the lobby is ignored.
             if message.sender() != local.0 {
                 relayed(online, session, &message);
             }

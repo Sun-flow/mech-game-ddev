@@ -166,6 +166,11 @@ pub struct PlayerView<'a> {
     pub speed: BattleSpeed,
     /// Whether this player has asked for a rematch (R7.16).
     pub wants_rematch: bool,
+    /// R22.12: whether this player shares their matches, as their game last
+    /// said: the copy of the match that is sent keeps the names of the
+    /// players it is true for (R22.4). No screen shows it. Never an AI's,
+    /// and no in a replay.
+    pub shares: bool,
     /// Whether this player is gone: their connection closed or their
     /// waiting allowance ran out (section 7.6).
     pub gone: bool,
