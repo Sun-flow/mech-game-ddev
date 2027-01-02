@@ -982,7 +982,7 @@ fn section_10_17_the_fifteen_steps_in_order() {
 #[test]
 fn section_10_8_game_over_of_the_tutorial() {
     let sample = SampleMatch::new();
-    for (step, complete) in [(5, false), (13, false), (14, true), (15, true)] {
+    for (step, complete) in [(5, false), (14, false), (15, true), (16, true)] {
         let mut view = against_ai(&sample, game_over_phase());
         // The AI asks for a rematch at once, as after any match; the
         // tutorial's match has none to offer, so nothing says so.

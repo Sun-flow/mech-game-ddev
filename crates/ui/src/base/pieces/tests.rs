@@ -39,7 +39,7 @@ fn the_base_texts_are_sound() {
     // (R21.13: the Thrall has none).
     assert_eq!(
         TEXT.len(),
-        101 + sim::UnitKind::TOTAL + sim::UnitKind::COUNT
+        104 + sim::UnitKind::TOTAL + sim::UnitKind::COUNT
     );
 }
 

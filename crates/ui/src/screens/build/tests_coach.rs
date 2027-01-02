@@ -284,7 +284,7 @@ fn section_10_17_the_panel_stands_in_the_arena_views_corner() {
 /// of a round with an offer is whole in the arena view, and its button works.
 #[test]
 fn section_20_10_the_coach_stands_below_the_offer() {
-    for step in [10, 11, 12, 13, 14] {
+    for step in [11, 12, 13, 14, 15] {
         let mut harness = tutored(step, |driver| {
             driver.match_state.offer = Some(super::offer::plain_offer());
         });
@@ -305,7 +305,7 @@ fn section_20_10_the_coach_stands_below_the_offer() {
         }
         assert!(tops[0] > tops[1], "{step}: {tops:?}");
         // Open again: no card lies over the coach, so its button is pressed.
-        let button = if step == 14 { "Next" } else { "Skip step" };
+        let button = if step == 15 { "Next" } else { "Skip step" };
         click_label(&mut harness, button);
         assert_ne!(step_shown(&harness), Some(step));
     }
