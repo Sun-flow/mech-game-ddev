@@ -2,7 +2,7 @@
 
 - Date and who: 2027-01-02, Claude (Fable 5.2) for treemom; a second reading by Opus at high effort
 - PR and branch: the pull request of branch `claude/project-thread-4i2ef7`, restarted from `main` after 228 merged
-- Input: treemom, project thread, 2027-01-02 00:22 UTC, a minute after she merged package 80: "I think the lobby sharing agreement Is a fine way for it to work, too, and probably more replay robust for players." ([decision note](../decisions/2027-01-02-lobby-sharing-agreement.md); A274). She was asked on a card whether to build it now and had not answered when this was written: merging this pull request is her yes.
+- Input: treemom, project thread, 2027-01-02 00:22 UTC, a minute after she merged package 80: "I think the lobby sharing agreement Is a fine way for it to work, too, and probably more replay robust for players." ([decision note](../decisions/2027-01-02-lobby-sharing-agreement.md); A274). She was asked on a card whether to build it now, and chose "Build the lobby agreement" on 2027-01-02 at 08:49 UTC, after the work was done.
 - Changed:
   - `SPECS.md`: R22.12 and new words in R22.2 to R22.4 and R22.11, section 22.5 and AC149; AC155; sections 4.4, 7.1, 7.2, 7.3, R7.6, R7.19 and R7.20 for `shares` and `SetShare`; package 81 in 22.9. `definition-of-done.md`: LG8's words on names.
   - `protocol`: version 8. `shares` in `Hello` and in each `Seat`, which only a person's seat may hold; the message `SetShare`, type 22; `MatchFile::shared_copy` takes the slots whose names stay.

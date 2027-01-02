@@ -3,6 +3,7 @@ title: Match uploads, the lobby's sharing agreement
 topic: decision
 sources:
   - treemom, project thread, 2027-01-02 00:22 UTC
+  - treemom, decision card in the project thread, 2027-01-02 08:49 UTC
 updated: 2027-01-02
 status: stable
 ---
@@ -14,7 +15,8 @@ status: stable
 Package 80 sent a match with its sender's own display name and no other person's (A273), and told no other player's game what a player had chosen (A271).
 The other way had been put to treemom beside it: each game tells the lobby whether its player shares, and a copy keeps the names of everyone who agreed.
 One minute after she merged package 80, treemom wrote that this is a fine way for it to work too.
-Package 81 builds it as a follow-up, in a pull request of its own that she merges or not.
+Package 81 builds it as a follow-up, in a pull request of its own.
+Asked on a card whether to build it, she chose "Build the lobby agreement".
 
 ## Details
 
@@ -23,7 +25,8 @@ Package 81 builds it as a follow-up, in a pull request of its own that she merge
 > I think the lobby sharing agreement Is a fine way for it to work, too, and probably more replay robust for players.
 
 She was then asked, on a card, whether to build it as a follow-up or to keep package 80 as merged.
-The card was not answered when the work began; the build went ahead on her words above, and the pull request is where she says yes or no.
+The card was not answered when the work began, and the build went ahead on her words above.
+On 2027-01-02 at 08:49 UTC, with the pull request open, she chose "Build the lobby agreement" on the card.
 
 ### What changes (A274)
 
@@ -45,7 +48,7 @@ These three are the readings P81.1 to P81.3 of [open-questions/P81.md](../open-q
 
 ## Decision
 
-treemom, 2027-01-02: the lobby's sharing agreement is a fine way for match uploads to work (A274).
+treemom, 2027-01-02: the lobby's sharing agreement is a fine way for match uploads to work, and it is built as a follow-up to package 80 (A274).
 Definition-of-done item LG8 changes its words on names; no item is added.
 
 ## Open questions
