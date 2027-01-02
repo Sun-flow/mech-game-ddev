@@ -1,5 +1,5 @@
-//! The levels of the stat techs and of Lingering Ground (SPECS.md rule R8.1,
-//! the column "Levels 2 and 3, each"; A150, A159).
+//! The levels of the stat techs, of Lingering Ground and of Swift Summoning
+//! (SPECS.md rule R8.1, the column "Levels 2 and 3, each"; A150, A159, A281).
 
 use super::techs::changes_for_kind;
 use super::{Stat, StatChange, Tech, UnitKind, ratio, tech_row, whole};
@@ -26,7 +26,7 @@ struct LevelRow {
 const SPLASH_STEP: &[StatChange] = &[StatChange::Add(Stat::SplashRadius, whole(5))];
 
 /// The techs with levels, in the order of section 12.3.
-static LEVEL_ROWS: [LevelRow; 13] = [
+static LEVEL_ROWS: [LevelRow; 14] = [
     LevelRow {
         tech: Tech::RangeBoost,
         changes: &[StatChange::Add(Stat::AttackRange, whole(20))],
@@ -117,6 +117,13 @@ static LEVEL_ROWS: [LevelRow; 13] = [
         changes: &[],
         kind_changes: &[],
     },
+    // The second behaviour tech with levels (A281): R21.14 reads its level
+    // when a Summoner's timer starts again.
+    LevelRow {
+        tech: Tech::SwiftSummoning,
+        changes: &[],
+        kind_changes: &[],
+    },
 ];
 
 /// The row of `tech` among the techs with levels, if it has levels.
@@ -126,8 +133,8 @@ fn level_row(tech: Tech) -> Option<&'static LevelRow> {
 
 impl Tech {
     /// R8.1: how many times a player can own the tech for one kind: 3 for
-    /// the twelve stat techs with levels and for Lingering Ground, 1 for
-    /// every other tech (A150, A159).
+    /// the twelve stat techs with levels, for Lingering Ground and for
+    /// Swift Summoning, 1 for every other tech (A150, A159, A281).
     pub fn levels(self) -> u8 {
         if level_row(self).is_some() { LEVELS } else { 1 }
     }
@@ -182,13 +189,15 @@ mod tests {
                 vec![add(Stat::MaxHp, 125, 1), add(Stat::Armour, 75, 10)],
             ),
             (Tech::WideCanisters, vec![add(Stat::SplashRadius, 5, 1)]),
-            // Lingering Ground's levels change no stat (R17.18).
+            // Lingering Ground's levels change no stat (R17.18), and Swift
+            // Summoning's none either (R21.14).
             (Tech::LingeringGround, vec![]),
+            (Tech::SwiftSummoning, vec![]),
         ]
     }
 
     #[test]
-    fn r8_1_twelve_stat_techs_and_lingering_ground_have_three_levels_and_every_other_tech_one() {
+    fn r8_1_twelve_stat_techs_and_two_behaviour_techs_have_three_levels_and_every_other_tech_one() {
         let with_levels: Vec<Tech> = Tech::ALL
             .into_iter()
             .filter(|tech| tech.levels() == 3)
@@ -209,14 +218,18 @@ mod tests {
                 Tech::Fortify,
                 Tech::WideCanisters,
                 Tech::LingeringGround,
+                Tech::SwiftSummoning,
             ]
         );
         for tech in Tech::ALL {
             if !with_levels.contains(&tech) {
                 assert_eq!(tech.levels(), 1, "{tech:?}");
             }
-            // Lingering Ground is the one behaviour tech with levels.
-            if tech_row(tech).tech_type == TechType::Behaviour && tech != Tech::LingeringGround {
+            // Lingering Ground and Swift Summoning are the behaviour techs
+            // with levels.
+            if tech_row(tech).tech_type == TechType::Behaviour
+                && !matches!(tech, Tech::LingeringGround | Tech::SwiftSummoning)
+            {
                 assert_eq!(tech.levels(), 1, "{tech:?}");
             }
         }
@@ -230,7 +243,7 @@ mod tests {
     fn r8_1_the_rows_are_in_the_order_of_section_12_3() {
         assert!(LEVEL_ROWS.is_sorted_by_key(|row| row.tech));
         for row in &LEVEL_ROWS {
-            let expected = if row.tech == Tech::LingeringGround {
+            let expected = if matches!(row.tech, Tech::LingeringGround | Tech::SwiftSummoning) {
                 TechType::Behaviour
             } else {
                 TechType::Stat

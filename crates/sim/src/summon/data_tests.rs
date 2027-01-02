@@ -1,5 +1,5 @@
 //! AC139: the data tables hold the Summoner's and the Thrall's rows, the
-//! Summoner's pack and techs 48 to 52 as SPECS.md sections 12.1 to 12.4
+//! Summoner's pack and techs 48 to 53 as SPECS.md sections 12.1 to 12.4
 //! give them, and a plan or a ban naming the Thrall is rejected.
 
 use crate::data::{
@@ -128,7 +128,12 @@ fn ac139_the_thrall_has_no_pack_and_its_three_numbers_are_those_of_section_12_4(
 #[test]
 fn the_numbers_of_summoning_and_soul_link_are_those_of_section_12_4() {
     let constants = rule_constants();
-    assert_eq!(constants.summon_ticks, 210);
+    assert_eq!(constants.summon_ticks, 300);
+    assert_eq!(constants.swift_summoning_ticks, 30);
+    assert_eq!(
+        [0, 1, 2, 3].map(|level| constants.summoning_ticks(level)),
+        [300, 270, 240, 210]
+    );
     assert_eq!(
         (
             constants.soul_link_per_spawn.n,
@@ -176,9 +181,10 @@ fn ac139_tech_52_is_soul_link_a_behaviour_tech_of_the_summoner() {
 }
 
 /// Section 12.3: the Summoner has Armour, Hardened Frame and High-Caliber,
-/// with their three levels, and its five own; the Thrall has none.
+/// with their three levels, its five own of one level and Swift Summoning
+/// with three (A281); the Thrall has none.
 #[test]
-fn ac139_the_summoner_has_eight_techs_and_the_thrall_none() {
+fn ac139_the_summoner_has_nine_techs_and_the_thrall_none() {
     assert_eq!(
         techs_for(UnitKind::Summoner),
         [
@@ -190,9 +196,15 @@ fn ac139_the_summoner_has_eight_techs_and_the_thrall_none() {
             Tech::AcidicRetort,
             Tech::HealingSpawns,
             Tech::SoulLink,
+            Tech::SwiftSummoning,
         ]
     );
-    for tech in [Tech::ArmourBoost, Tech::HardenedFrame, Tech::HighCaliber] {
+    for tech in [
+        Tech::ArmourBoost,
+        Tech::HardenedFrame,
+        Tech::HighCaliber,
+        Tech::SwiftSummoning,
+    ] {
         assert_eq!(tech.levels(), 3, "{tech:?}");
     }
     assert!(techs_for(UnitKind::Thrall).is_empty());
@@ -222,7 +234,29 @@ fn section_12_3_techs_49_to_51_are_behaviour_techs_of_the_summoner() {
         assert!(row.stat_changes.is_empty());
         assert!(row.kind_changes.is_empty());
     }
-    assert_eq!(Tech::from_number(53), None);
+    assert_eq!(Tech::from_number(54), None);
+}
+
+/// Section 12.3, row 53 (A281): a behaviour tech of the Summoner alone, with
+/// three levels, that changes no stat: R21.14 reads its level.
+#[test]
+fn section_12_3_tech_53_is_swift_summoning_a_behaviour_tech_with_three_levels() {
+    let tech = Tech::SwiftSummoning;
+    assert_eq!(tech as u8, 53);
+    assert_eq!(tech.identifier(), "swift_summoning");
+    assert_eq!(Tech::from_number(53), Some(tech));
+    assert_eq!(tech.levels(), 3);
+    let row = tech_row(tech);
+    assert_eq!(row.tech, tech);
+    assert_eq!(row.tech_type, TechType::Behaviour);
+    assert_eq!(row.applies_to, [UnitKind::Summoner]);
+    assert!(row.stat_changes.is_empty());
+    assert!(row.kind_changes.is_empty());
+    for level in 1..=3 {
+        for kind in [UnitKind::Summoner, UnitKind::Thrall] {
+            assert!(crate::data::changes_at_level(tech, kind, level).is_empty());
+        }
+    }
 }
 
 fn rejected(fault: PlanFault, index: u32) -> Result<u32, PlanError> {

@@ -537,7 +537,7 @@ fn ac141_a_copied_summoner_summons_in_the_tick_after_it_appeared() {
             assert_eq!((copy.summon_ticks, copy.summoned, copy.essence), (1, 0, 0));
             appeared = Some(tick);
         } else {
-            assert_eq!((copy.summon_ticks, copy.summoned), (210, 4));
+            assert_eq!((copy.summon_ticks, copy.summoned), (300, 4));
             // Its four are the last spawned for player 0, at its position
             // plus offsets 1 to 4 (the place they were created at).
             let last = state.spawn_count[0];

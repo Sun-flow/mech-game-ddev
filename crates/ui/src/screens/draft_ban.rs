@@ -181,7 +181,7 @@ pub(crate) fn role(kind: UnitKind) -> String {
 /// HP, damage, range, attacks per second, pack size and cost, before techs.
 /// "A kind whose damage is 0, the Seeder and the Summoner, shows a dash, "-",
 /// where its damage would stand" (A159), and the Summoner the line "Summons
-/// 4 Thralls every 7 s" where its attacks per second would (R21.12).
+/// 4 Thralls every 10 s" where its attacks per second would (R21.12).
 pub(crate) fn detail(kind: UnitKind) -> String {
     let stats = unit_stats(kind);
     let row = pack(kind);
@@ -192,7 +192,7 @@ pub(crate) fn detail(kind: UnitKind) -> String {
     };
     // The Summoner attacks nothing: what it does stands there (R21.12).
     let attacks = if kind == UnitKind::Summoner {
-        summons_words()
+        summons_words(0)
     } else {
         let rate = attack_rate(stats.attacks_per_second);
         fill(&DETAIL_ATTACKS, &[(NUMBER, &rate)])

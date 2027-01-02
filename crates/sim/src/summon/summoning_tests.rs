@@ -73,17 +73,17 @@ fn about_to_summon(state: &mut BattleState, summoned: u16) {
 // ---- When ----
 
 /// AC140: a Summoner alone summons a group of four Thralls at the end of
-/// the battle's first tick (T = 0), of its 211th and each 210 after, the
+/// the battle's first tick (T = 0), of its 301st and each 300 after, the
 /// n-th Thrall at its position plus offset n of the Chaff Bay table. (A
 /// Thrall that appears inside the Summoner's circle is pushed apart from it
 /// by R8.4 in the ticks after, so the position is the Summoner's of that
 /// tick.)
 #[test]
-fn ac140_a_lone_summoner_summons_four_in_the_first_tick_and_each_210_after() {
+fn ac140_a_lone_summoner_summons_four_in_the_first_tick_and_each_300_after() {
     let mut state = lone_summoner();
     let mut frame = frame_of(&state);
     let mut seen = Vec::new();
-    for tick in 0..700 {
+    for tick in 0..1_000 {
         assert_eq!(state.tick, tick);
         step(&mut state, &mut frame);
         for event in &frame.events {
@@ -107,34 +107,75 @@ fn ac140_a_lone_summoner_summons_four_in_the_first_tick_and_each_210_after() {
         }
     }
 
-    // Four groups, in T = 0, 210, 420 and 630, with the spawn IDs 1 to 16.
+    // Four groups, in T = 0, 300, 600 and 900, with the spawn IDs 1 to 16.
     let expected: Vec<(u32, UnitId)> = (0..16)
-        .map(|n| (n / 4 * 210, UnitId(SPAWN_1 + n)))
+        .map(|n| (n / 4 * 300, UnitId(SPAWN_1 + n)))
         .collect();
     assert_eq!(seen, expected);
     assert_eq!(of(&state, SUMMONER).summoned, 16);
-    // It became 210 at the end of T = 630 and fell in the 69 ticks after.
-    assert_eq!(of(&state, SUMMONER).summon_ticks, 141);
+    // It became 300 at the end of T = 900 and fell in the 99 ticks after.
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 201);
     assert_eq!(state.spawn_count[0], 16);
     assert_eq!(state.spawns, [16, 0, 0, 0, 0, 0, 0, 0]);
 }
 
 /// R21.14: the timer is 1 when a Summoner is created, so the first tick it
-/// counts summons; then it counts 210, one a tick.
+/// counts summons; then it counts 300, one a tick.
 #[test]
-fn r21_14_the_timer_starts_at_1_and_becomes_210_at_each_group() {
+fn r21_14_the_timer_starts_at_1_and_becomes_300_at_each_group() {
     let mut state = lone_summoner();
     assert_eq!(of(&state, SUMMONER).summon_ticks, 1);
     assert_eq!(spawned_in(&mut state, 1).len(), 4);
-    assert_eq!(of(&state, SUMMONER).summon_ticks, 210);
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 300);
     assert_eq!(of(&state, SUMMONER).summoned, 4);
     assert!(spawned_in(&mut state, 1).is_empty());
-    assert_eq!(of(&state, SUMMONER).summon_ticks, 209);
-    assert!(spawned_in(&mut state, 208).is_empty());
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 299);
+    assert!(spawned_in(&mut state, 298).is_empty());
     assert_eq!(of(&state, SUMMONER).summon_ticks, 1);
     assert_eq!(spawned_in(&mut state, 1).len(), 4);
-    assert_eq!(of(&state, SUMMONER).summon_ticks, 210);
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 300);
     assert_eq!(of(&state, SUMMONER).summoned, 8);
+}
+
+/// R21.14, A281: each level of Swift Summoning its owner has for the
+/// Summoner takes 30 ticks off the time: 300, 270, 240 and 210. The level
+/// is read when the timer starts again, so a level gained while it runs
+/// counts from the next group on, and another player's tech does nothing.
+#[test]
+fn r21_14_swift_summoning_takes_30_ticks_off_the_time_for_each_level() {
+    let swift = Tech::SwiftSummoning;
+    for (bought, time) in [
+        (&[][..], 300),
+        (&[swift][..], 270),
+        (&[swift, swift][..], 240),
+        (&[swift, swift, swift][..], 210),
+    ] {
+        let mut state = lone_summoner();
+        give_techs(&mut state, 0, UnitKind::Summoner, bought);
+        assert_eq!(spawned_in(&mut state, 1).len(), 4, "{bought:?}");
+        assert_eq!(of(&state, SUMMONER).summon_ticks, time, "{bought:?}");
+        // The next group comes `time` ticks after the first, not before.
+        let wait = u32::from(time) - 1;
+        assert!(spawned_in(&mut state, wait).is_empty(), "{bought:?}");
+        let second = spawned_in(&mut state, 1);
+        assert_eq!(second.len(), 4, "{bought:?}");
+        assert_eq!(second[0].0, u32::from(time), "{bought:?}");
+    }
+
+    // Read when the timer starts again: the running 300 stay 300.
+    let mut state = lone_summoner();
+    spawned_in(&mut state, 1);
+    give_techs(&mut state, 0, UnitKind::Summoner, &[swift, swift, swift]);
+    assert!(spawned_in(&mut state, 299).is_empty());
+    assert_eq!(spawned_in(&mut state, 1).len(), 4);
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 210);
+
+    // The tech of a kind other than the Summoner's owner's own is nothing
+    // to it: the level is the owner's, for the Summoner.
+    let mut state = lone_summoner();
+    give_techs(&mut state, 0, UnitKind::Seeder, &[swift]);
+    spawned_in(&mut state, 1);
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 300);
 }
 
 /// Section 12.4: the three numbers of Summoning, and a Summoner as R8.14
@@ -148,7 +189,7 @@ fn r21_14_a_created_summoner_has_the_first_tick_of_section_12_4() {
             constants.summon_first_ticks,
             constants.summon_ticks
         ),
-        (4, 1, 210)
+        (4, 1, 300)
     );
     for kind in UnitKind::EVERY {
         let stats = crate::state::effective_stats(kind, &[]);
@@ -167,12 +208,35 @@ fn r21_14_a_created_summoner_has_the_first_tick_of_section_12_4() {
     }
 }
 
-/// R21.14: without a limit; a battle of 180 seconds, 5,400 ticks, is 26
-/// groups, 104 Thralls, a Summoner: in T = 0, 210 and on to 5,250 (the 27th
-/// would come in T = 5,460).
+/// R21.14: without a limit; a battle of 180 seconds, 5,400 ticks, is 18
+/// groups, 72 Thralls, a Summoner: in T = 0, 300 and on to 5,100 (the 19th
+/// would come in T = 5,400).
 #[test]
-fn r21_14_a_battle_of_5400_ticks_is_twenty_six_groups_a_summoner() {
+fn r21_14_a_battle_of_5400_ticks_is_eighteen_groups_a_summoner() {
     let mut state = lone_summoner();
+    let seen = spawned_in(&mut state, 5_400);
+    assert_eq!(seen.len(), 72);
+    assert_eq!(seen[68].0, 17 * 300);
+    assert_eq!(seen[71].0, 17 * 300);
+    // 72 = 3 x 20 + 12: the count has gone round three times (A241).
+    assert_eq!(of(&state, SUMMONER).summoned, 12);
+    let thralls = state.units.iter().filter(|u| u.kind == UnitKind::Thrall);
+    assert_eq!(thralls.count(), 72);
+    assert!(state.units.is_sorted_by_key(|unit| unit.id));
+}
+
+/// R21.14, A281: with Swift Summoning at level 3 it is the 26 groups, 104
+/// Thralls, of the 210 ticks: in T = 0, 210 and on to 5,250 (the 27th would
+/// come in T = 5,460).
+#[test]
+fn r21_14_a_battle_of_5400_ticks_is_twenty_six_groups_with_swift_summoning_at_level_3() {
+    let mut state = lone_summoner();
+    give_techs(
+        &mut state,
+        0,
+        UnitKind::Summoner,
+        &[Tech::SwiftSummoning; 3],
+    );
     let seen = spawned_in(&mut state, 5_400);
     assert_eq!(seen.len(), 104);
     assert_eq!(seen[100].0, 25 * 210);
@@ -209,7 +273,7 @@ fn r21_14_the_four_of_a_group_come_one_after_another() {
         assert_eq!(of(&state, SPAWN_1 + n).hp, whole(460), "Thrall {n}");
     }
     assert_eq!(of(&state, SUMMONER).summoned, 4);
-    assert_eq!(of(&state, SUMMONER).summon_ticks, 210);
+    assert_eq!(of(&state, SUMMONER).summon_ticks, 300);
 }
 
 // ---- What a Thrall is created with ----
@@ -463,7 +527,7 @@ fn r21_14_a_thrall_acts_from_the_next_tick() {
 /// AC140: a frozen Summoner's timer stands still. Frozen for 10 ticks, it
 /// is frozen at the end of step 8 in nine of them (step 4 of the tenth ends
 /// it), so its first group comes nine ticks late, in T = 9, and its second
-/// 210 ticks after that.
+/// 300 ticks after that.
 #[test]
 fn ac140_a_frozen_summoners_timer_stands_still() {
     let mut state = lone_summoner();
@@ -474,9 +538,9 @@ fn ac140_a_frozen_summoners_timer_stands_still() {
     assert_eq!(of(&state, SUMMONER).summon_ticks, 1);
     assert_eq!(of(&state, SUMMONER).frozen_ticks, 1);
 
-    let seen = spawned_in(&mut state, 300);
+    let seen = spawned_in(&mut state, 310);
     let ticks: Vec<u32> = seen.iter().map(|(tick, ..)| *tick).collect();
-    assert_eq!(ticks, [9, 9, 9, 9, 219, 219, 219, 219]);
+    assert_eq!(ticks, [9, 9, 9, 9, 309, 309, 309, 309]);
 
     // The end of step 8 alone: one tick from its group, and frozen.
     let mut frozen = lone_summoner();

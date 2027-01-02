@@ -905,7 +905,7 @@ mod tests {
     }
 
     #[test]
-    fn r6_26_a_player_is_slot_team_204_stats_16_times_52_tech_levels_cards_beacon_and_salvage() {
+    fn r6_26_a_player_is_slot_team_204_stats_16_times_53_tech_levels_cards_beacon_and_salvage() {
         let mut state = bare_state();
         let mut p = player(4, 5);
         p.salvage = 0x0102_0304;
@@ -961,11 +961,11 @@ mod tests {
         // One byte per tech number, in order, kind that can be bought after
         // kind; no count. The Thrall has no levels of its own (R21.13).
         for kind in 0u8..16 {
-            for tech in 0u8..52 {
+            for tech in 0u8..53 {
                 players.push(level_of(kind, tech));
             }
         }
-        assert_eq!(players.len(), 4 + 2 + 17 * 12 * 4 + 16 * 52);
+        assert_eq!(players.len(), 4 + 2 + 17 * 12 * 4 + 16 * 53);
         // The cards held: a count, then card, kind and tech, 255 for none.
         players.extend([3, 0, 0, 0]);
         players.extend([16, 2, 255, 72, 0, 1, 44, 255, 255]);
@@ -1083,9 +1083,9 @@ mod tests {
         // 131 for the bare state, two players, two units, one projectile, one
         // delayed blast and one ground; the two fields of 96 x 168 cells
         // add nothing (A264).
-        assert_eq!(bytes.len(), 131 + 2 * 1_662 + 2 * 162 + 56 + 24 + 26);
+        assert_eq!(bytes.len(), 131 + 2 * 1_678 + 2 * 162 + 56 + 24 + 26);
         // The eight `spawns` stand between the players and the units.
-        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_662 + 16 + 4;
+        let units_at = 11 + 4 + 32 + 4 + 32 + 8 + 4 + 4 + 2 * 1_678 + 16 + 4;
         assert_eq!(bytes[units_at..units_at + 162], unit_bytes(&state.units[0]));
         assert_eq!(
             bytes[units_at + 162..units_at + 324],

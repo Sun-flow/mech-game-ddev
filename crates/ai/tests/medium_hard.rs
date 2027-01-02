@@ -742,16 +742,16 @@ fn r19_21_hard_picks_among_the_best_three_and_medium_among_the_best_five() {
 /// R19.21: "Medium picks one of the first five at random".
 #[test]
 fn r19_21_medium_picks_among_five_when_there_are_more() {
-    // A Summoner at level 4, G = 1,200, 200 gold: six techs are worth it,
-    // the best by rate Acidic Retort (448), Healing Spawns (272), Armour
-    // (256), Soul Link (192) and Hardened Frame (160), then Necromancy
-    // (104).
+    // A Summoner at level 4, G = 1,200, 200 gold: eight techs are worth it,
+    // the best by worth Acidic Retort (1,152), Healing Spawns (1,104), Soul
+    // Link (864), Hardened Frame (576) and Armour (368), then Ranged Spawns
+    // (352).
     let best = [
         Tech::AcidicRetort,
         Tech::HealingSpawns,
-        Tech::ArmourBoost,
         Tech::SoulLink,
         Tech::HardenedFrame,
+        Tech::ArmourBoost,
     ];
     let summoner = PlacedPack {
         level: 4,

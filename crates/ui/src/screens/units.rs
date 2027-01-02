@@ -734,7 +734,7 @@ texts! {
         ),
         entry(
             "units.summary.summoner",
-            "Summons four fighters at once, and four more every seven seconds.",
+            "Summons four fighters at once, and four more every ten seconds.",
         ),
     ];
 

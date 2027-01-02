@@ -334,19 +334,20 @@ mod tests {
             techs: vec![caliber; 2],
         };
         assert_eq!(options(&state, &two, 5_000), vec![]);
-        // A Summoner at level 4 that bought Armour this round may buy its
-        // second level, worth half: 16 x 1,200 / 75 = 256 for 400.
+        // A Summoner at level 4 that bought Hardened Frame this round may
+        // buy its second level, worth half of 36: 18 x 1,200 / 75 = 288 for
+        // 400.
         let state = ai_with(&[(Summoner, 4, false)]);
-        let armour = OwnedTech {
+        let frame = OwnedTech {
             kind: Summoner,
-            tech: Tech::ArmourBoost,
+            tech: Tech::HardenedFrame,
         };
         let one = Upgrades {
             levels: Vec::new(),
-            techs: vec![armour],
+            techs: vec![frame],
         };
         let listed = options(&state, &one, 5_000);
-        assert!(listed.contains(&(Choice::Tech(armour), 400, 64)));
+        assert!(listed.contains(&(Choice::Tech(frame), 400, 72)));
     }
 
     /// R19.21: a level "is worth the pack's cost and costs the level's
@@ -355,22 +356,22 @@ mod tests {
     fn r19_21_a_level_has_the_rate_100_and_comes_before_a_tech_at_100() {
         use UnitKind::{Skirmisher, Sniper, Summoner};
         // A Summoner at level 2 (G = 600) between two Snipers that can
-        // level. Before the levels Acidic Retort 56: 448, rate 224, Healing
-        // Spawns 34: 272, rate 136, and Armour 32: 256, rate 128; after
-        // them Soul Link 24: 192, rate 96, and Hardened Frame 20: 160, rate
-        // 80.
+        // level. Before the levels Acidic Retort 72: 576, rate 288, Healing
+        // Spawns 69: 552, rate 276, Soul Link 54: 432, rate 216, and
+        // Hardened Frame 36: 288, rate 144; after them Armour 23: 184, rate
+        // 92.
         let state = ai_with(&[(Sniper, 1, true), (Summoner, 2, false), (Sniper, 1, true)]);
         let listed = options(&state, &nothing_bought(), 5_000);
         assert_eq!(
             &listed[..7],
             &[
-                (tech(Summoner, Tech::AcidicRetort), 200, 224),
-                (tech(Summoner, Tech::HealingSpawns), 200, 136),
-                (tech(Summoner, Tech::ArmourBoost), 200, 128),
+                (tech(Summoner, Tech::AcidicRetort), 200, 288),
+                (tech(Summoner, Tech::HealingSpawns), 200, 276),
+                (tech(Summoner, Tech::SoulLink), 200, 216),
+                (tech(Summoner, Tech::HardenedFrame), 200, 144),
                 (Choice::Level(pack_id(0)), 100, 100),
                 (Choice::Level(pack_id(2)), 100, 100),
-                (tech(Summoner, Tech::SoulLink), 200, 96),
-                (tech(Summoner, Tech::HardenedFrame), 200, 80),
+                (tech(Summoner, Tech::ArmourBoost), 200, 92),
             ]
         );
         // A tech at the levels' own rate comes after them: Skirmishers at
@@ -395,7 +396,7 @@ mod tests {
             techs: Vec::new(),
         };
         let listed = options(&state, &bought, 5_000);
-        assert_eq!(listed[3].0, Choice::Level(pack_id(2)));
+        assert_eq!(listed[4].0, Choice::Level(pack_id(2)));
         assert!(!listed.iter().any(|o| o.0 == Choice::Level(pack_id(0))));
     }
 
@@ -405,17 +406,17 @@ mod tests {
     #[test]
     fn r19_21_a_later_level_is_worth_half_and_two_techs_end_the_techs() {
         use UnitKind::Summoner;
-        // A Summoner at level 4, G = 1,200, that owns Armour: the next tech
-        // costs 400. Armour's second level, half of 32: 16 x 1,200 / 75 =
-        // 256, rate 64; Hardened Frame 20: 320, rate 80.
+        // A Summoner at level 4, G = 1,200, that owns Hardened Frame: the
+        // next tech costs 400. Hardened Frame's second level, half of 36:
+        // 18 x 1,200 / 75 = 288, rate 72; Armour 23: 368, rate 92.
         let mut state = ai_with(&[(Summoner, 4, false)]);
         state.player_mut(AI).unwrap().techs.push(OwnedTech {
             kind: Summoner,
-            tech: Tech::ArmourBoost,
+            tech: Tech::HardenedFrame,
         });
         let listed = options(&state, &nothing_bought(), 5_000);
-        assert!(listed.contains(&(tech(Summoner, Tech::ArmourBoost), 400, 64)));
-        assert!(listed.contains(&(tech(Summoner, Tech::HardenedFrame), 400, 80)));
+        assert!(listed.contains(&(tech(Summoner, Tech::HardenedFrame), 400, 72)));
+        assert!(listed.contains(&(tech(Summoner, Tech::ArmourBoost), 400, 92)));
         // With one bought this round the next costs 600; with two, none is
         // an option.
         let one = Upgrades {

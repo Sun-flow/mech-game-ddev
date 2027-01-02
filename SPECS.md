@@ -496,7 +496,7 @@ Its fields, in digest order:
 | 8 | `spawns` | 8 x `u16` | Per slot, the number of living spawns its player owns (R21.19); 0 for a slot with no player |
 
 Effective stats of one kind, in this order, all `Fx`: maximum HP, damage, attack range, minimum range, attacks per second, projectile speed per tick, move speed per tick, radius, armour, splash radius, barrier radius, barrier HP.
-The tech levels of a kind are 52 `u8`, one per tech number of section 12.3 from 1 to 52, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
+The tech levels of a kind are 53 `u8`, one per tech number of section 12.3 from 1 to 53, stat techs and behaviour techs alike: how many times the player owns that tech for that kind, which is its level (R8.1), and 0 for a tech not owned (A150).
 The Thrall has no tech levels: no tech is bought for it (R21.13).
 A tech without levels is at 0 or 1, and a behaviour tech applies when its level is 1.
 The header keeps each player's effective stats per kind at level 1; a unit's maximum HP, damage and armour are those of its `level` (R17.7).
@@ -765,7 +765,7 @@ During a battle the network carries only digests, chat, speed choices and keep-a
 The `plan` of a `Reveal` is the postcard encoding of a `RoundPlan` (R8.21: `packs` as a list of `kind` `u8`, `x` `i32`, `y` `i32`, `rotated` yes/no, `first_unit_id` `u32`; then `techs` as a list of `kind` `u8`, `tech` `u8` with the tech's number from section 12.3; then `levels` as a list of `u32`, each a pack's `first_unit_id`; then the fields of R20.8: `card` `u8`, `card_kind` `u8`, `card_tech` `u8`, `card_pack` `u32`, `drops` as a list of packs like `packs`, each followed by its `level` `u8`, `moves` as a list of `first_unit_id` `u32`, `x` `i32`, `y` `i32`, `rotated` yes/no, `sells` as a list of `u32`, and `beacon` as a list of six `i32`, the x and y of the circle's centre, of the bend and of the end) in a build phase, or of a ban list (a list of kind numbers as `u8`) in the ban phase.
 `x` and `y` are the raw `Fx` values of the pack's centre, and so is every coordinate of a move and of a beacon.
 An empty plan is 11 bytes: three empty lists, `card` 0, `card_kind` 255, `card_tech` 255, `card_pack` 0 and four empty lists.
-Kind numbers are 0 to 15 in the order of section 12.1, the 16 kinds that can be bought, and tech numbers 1 to 52 (section 12.3).
+Kind numbers are 0 to 15 in the order of section 12.1, the 16 kinds that can be bought, and tech numbers 1 to 53 (section 12.3).
 Kind 16, the Thrall, is a kind of the battle state only (section 6.5): a plan or a ban list that names it is rejected as one that names an unknown kind (R8.22, R8.29).
 The widening of these two ranges for the Summoner did not raise the protocol version: the game version tells the builds apart (R7.6), as it did for the Seeder and for Chaff Bay.
 Bytes left over after decoding a `plan` make it an invalid plan (R7.11).
@@ -1039,7 +1039,7 @@ Geometry follows section 6.2 exactly.
 
 - **R8.1 Effective stats.** A unit's stats are its kind's row in section 12.1 with its owner's techs for that kind applied, in the order the player bought them (domain rule 9), and then its owner's held cards (R20.19).
   Nothing else changes stats.
-  Twelve of the stat techs and one behaviour tech, Lingering Ground, have **levels**: a player can own each up to three times for a kind, and the second and the third purchase are its levels 2 and 3 (Q349, A150).
+  Twelve of the stat techs and two behaviour techs, Lingering Ground and Swift Summoning, have **levels**: a player can own each up to three times for a kind, and the second and the third purchase are its levels 2 and 3 (Q349, A150).
   Every other tech, stat or behaviour, has one level.
   Each purchase is applied at its place in the purchase order: the first purchase of a tech for a kind makes the change of its "Level 1" column, each later one the change of its "Levels 2 and 3, each" column.
   The stat techs do exactly this:
@@ -1065,6 +1065,8 @@ Geometry follows section 6.2 exactly.
 
   Lingering Ground is a behaviour tech with levels, the one exception to the rule that only the techs that change a stat have them: the time a ground lasts is not a stat of section 12.1 (A159).
   Its first level adds 60 ticks to the time a ground of its owner's Seeders lies and each later level 30, read from its level when a canister is created (R17.18).
+  Swift Summoning is the second such tech (A281): the time between a Summoner's groups is not a stat of section 12.1 either.
+  Each of its three levels takes 30 ticks off that time, read from its level when the Summoner's timer starts again (R21.14).
   The decimals of this table are converted by R6.7 and the fractions applied by R6.10, each level on the result of the purchases before it: a Striker's Hardened Frame gives 600 x 6/5 = 720, then 720 x 11/10 = 792, then 792 x 11/10 = 871.2.
   After the techs and the cards: move speed per tick = move speed / 30 and projectile speed per tick = projectile speed / 30 (R6.11, dividing by the whole number 30).
   A unit starts a battle with HP = maximum HP and barrier HP = its barrier HP stat.
@@ -1578,15 +1580,18 @@ Geometry follows section 6.2 exactly.
   A copy has its own kind's row with its owner's techs and cards for that kind, so Ranged Spawns and the Summoner's stat techs change a copied Thrall and no copy of another kind but the Summoner's.
   Two players' Summoners at 15 each make a copy of the same death.
 - **R21.14 Summoning (A216, Q464).** Each unit has the fields `summon_ticks` and `summoned` (`u16` each); a Summoner has `summon_ticks` = 1 when it is created, at the start of a battle (R8.14) or in it (R21.16), and every other unit 0.
-  At the end of step 8 of the tick, after every kill effect, for each living Summoner s that is not frozen (R17.20), in ID order, the list being the Summoners alive at that moment but for the copies this step has made (R21.16): `summon_ticks` falls by 1, and at 0 it becomes 210 and s summons a group of 4 Thralls, one after another.
+  At the end of step 8 of the tick, after every kill effect, for each living Summoner s that is not frozen (R17.20), in ID order, the list being the Summoners alive at that moment but for the copies this step has made (R21.16): `summon_ticks` falls by 1, and at 0 it becomes s's **summoning time** and s summons a group of 4 Thralls, one after another.
+  The summoning time is 300 ticks less 30 for each level of Swift Summoning that s's owner has for the Summoner, as the levels stand at that moment: 300, 270, 240 or 210 ticks, so 10, 9, 8 or 7 seconds (A281; treemom: "increase the base spawn time and add a tech with 3 levels that takes 1 second off the spawn time", "10s spawn instead of 7").
+  A copied Summoner's time is read from the levels of the owner it fights for (R21.16).
   A frozen Summoner's timer stands still.
-  It summons from the start of the battle, whether or not an enemy is near, the first group in the battle's first tick and the next in its 211th, and without a limit: a battle of 180 seconds is at most 26 groups, 104 Thralls, a Summoner.
+  It summons from the start of the battle, whether or not an enemy is near, the first group in the battle's first tick and the next in its 301st, and without a limit: a battle of 180 seconds is at most 18 groups, 72 Thralls, a Summoner, and 26 groups, 104 Thralls, with Swift Summoning at level 3.
+  Until A281 the time was 210 ticks for every Summoner.
   A copied Summoner's timer is first lowered in the tick after the one it appeared in, so its first group comes in that tick (P79.5).
   Until package 79's measurement a Summoner summoned one Thrall at a time, the first in the 210th tick (A239).
   Each Thrall appears at s's position plus offset number `summoned` + 1 of the Chaff Bay table of section 12.7, then moved as Scavenge moves a new position (R8.10), by a Thrall's radius; `summoned` then rises by 1, and becomes 0 instead of 20, so it has no largest count to run into (A241; P76.5).
   It is created as Scavenge creates a unit: the next spawn ID of s's owner (R6.19), s's `owner`, `team` and `pack_id`, the kind Thrall, `level` = s's level, `alive` = 1, full HP at the count of R21.19 that includes it, `start_pos` and `anchor` = its position, and zero in every other field; `spawns` of its owner rises by 1 (R21.19); it is inserted so the unit list stays in ID order, a `Spawned` event is produced, and it acts from the next tick, as Scavenge's Chaff do.
   A Summoner that died in the tick, in any step, does not summon in it.
-  4 Thralls, 1 tick and 210 ticks are numbers of section 12.4.
+  4 Thralls, 1 tick, 300 ticks and the 30 ticks of a level of Swift Summoning are numbers of section 12.4.
 
 ### 8.8 Start and end of a battle, and the round result
 
@@ -2196,8 +2201,8 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 9 | Any single message | 64 KiB (R7.2) | all | the decoder's limit; a round plan that buys no pack level is under 700 bytes with the five packs a host can allow and three drops, plus 16 for each further pack, 17 for each further drop and 5 for each level bought (Q371, A173; R20.8): the fields of R20.8 add 7 bytes for the card and its choices, 1 + 3 x 17 for three drops, 1 + 3 x 15 for three moves, 1 + 3 x 4 for three sells and 1 + 30 for a beacon, 149 in all | first |
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds, the cells worked out each time (A260) | first |
 
-Budget 9's round plan: the largest legal one names 219 tech purchases, every level of every tech of every kind (section 12.3; the Summoner's fourteen among them, three levels each of Armour, Hardened Frame and High-Caliber and its five single techs), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 219 x 2 + 4 = 522 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
-The fields of R20.8 add at most the 149 bytes of the table's row, which makes it at most 671; a player who holds Cross-Training (R20.18) can name one more tech for one kind, at most three purchases and 6 bytes more, 677.
+Budget 9's round plan: the largest legal one names 222 tech purchases, every level of every tech of every kind (section 12.3; the Summoner's seventeen among them, three levels each of Armour, Hardened Frame, High-Caliber and Swift Summoning and its five single techs), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 222 x 2 + 4 = 528 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
+The fields of R20.8 add at most the 149 bytes of the table's row, which makes it at most 677; a player who holds Cross-Training (R20.18) can name one more tech for one kind, at most three purchases and 6 bytes more, 683.
 
 Scenarios.
 They are built directly as battle states by a module of `sim`, so the benchmark, the harness and the game's bench scene all use the same ones.
@@ -2228,7 +2233,7 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 **`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 1,800, then times every tick with the standard library's monotonic clock.
 It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with status 1 if a first-milestone limit, or one of the second-milestone limits of section 16.9, is exceeded (DV3, Q97, Q317).
 The runs are 1,800 ticks, 60 seconds of battle (treemom, Q478, A272); they were 900 until version 0.7.0, half of a battle at the pace of A253.
-`duel-2000`'s armies first hit in tick 142, its slowest tick is near tick 260, and 40 units still live when its run ends; `summoners-200`'s first hit in tick 400, its unit list grows to 11,208 units, of which at most 3,400 live at once, and its battle ends inside the run, in tick 1,811.
+`duel-2000`'s armies first hit in tick 142, its slowest tick is near tick 260, and 40 units still live when its run ends; `summoners-200`'s first hit in tick 400, its unit list grows to 7,361 units, of which at most 2,830 live at once, and its battle ends inside the run, in tick 1,390 (11,208 units, 3,400 and tick 1,811 until A281, whose Summoners there own Swift Summoning at its first level and summon each 270 ticks).
 The second half of a run holds fewer units in every scenario but `summoners-200`, so the averages of budgets 1, 3 and 11 read lower than over 900 ticks and are not compared with the older ones; the slowest ticks of budgets 2 and 12 are.
 The boards of `rr8-4000` are all over by tick 645, so budget 13 reads as before.
 The third milestone leaves the scenarios and the limits of budgets 1 to 4 and 10 as they are: the armies stay the 13 kinds listed, and the budgets are measured on the state with its new fields (section 6.5), the levels, the status counters, the delayed blasts and the grounds.
@@ -2457,7 +2462,7 @@ Escape does nothing on the main menu when no panel is open.
 ### 10.4 Draft/ban
 
 **Contents.** No match top bar (section 10.1; Q194).
-The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 15 seconds (Q300, A198), and over the cards the timer alert of section 10.1 for the same seconds; 16 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; a kind whose damage is 0, the Seeder and the Summoner, shows a dash there, as "Damage -", as the info box does (section 10.5; A159), and the Summoner, which never attacks, "Summons 4 Thralls every 7 s" where its attacks per second would stand (R21.12); the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name ("instant" for the Sniper, "canister" for the Seeder, "summons" for the Summoner), then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
+The heading "Choose up to m kinds to ban", m being the bans per player (section 4.4), "Choose 1 kind to ban" when it is 1; the timer, with the warning of section 10.1 for its last 15 seconds (Q300, A198), and over the cards the timer alert of section 10.1 for the same seconds; 16 cards in the order of section 12.2, each with the kind's shape, name (the kind's, as "Bruiser", not the pack's; Q195) and tier; a detail line for the focused card (name, its role, HP, damage, range, attacks per second, written as "1.0 attacks per second" for one attack (section 10.1; Q294), pack size and cost; a kind whose damage is 0, the Seeder and the Summoner, shows a dash there, as "Damage -", as the info box does (section 10.5; A159), and the Summoner, which never attacks, "Summons 4 Thralls every 10 s" where its attacks per second would stand (R21.12), the time being the 300 ticks of section 12.4 in seconds, without a tech; the role is put together from data: the kind's category of R8.33, "Frontline", "Ranged", "Support" or "Swarm", then "melee" or its projectile's name ("instant" for the Sniper, "canister" for the Seeder, "summons" for the Summoner), then "splash" if it has a splash radius, "barrier" if it has one, and "shoots down rockets" for the Interceptor); "Your bans: n / m", m being the bans per player (section 4.4); Confirm bans.
 
 **Layout (A238).** The cards, the detail line and the row under it share one block in the middle of the window, as wide as the nine cards of tier 2 side by side, or as the window has room for.
 The cards stand in rows by tier, each tier's name in small muted text above its row; the name and the cards of a row are centred in the block.
@@ -2564,7 +2569,8 @@ What is taller than the window scrolls.
          In place of an icon it carries the letters "DPS" in small muted text, with "Damage per second" as their label; its card is that of the other stats.
          Its base value is the kind's own damage x attacks per second at level 1.
        - **Projectile speed.** The kind's projectile speed of section 12.1, which no tech or level changes; for a kind whose projectile is "instant" (the Sniper) the word "instant" stands where the number would; a melee kind, whose projectile is "none", has no such stat.
-       - **Summoning (section 21.12).** Under the Summoner's stats stands one line more: the Thrall's shape in the pack owner's team colour and the words "Summons 4 Thralls every 7 s", the 4 and the 7 being the group and the summoning time of section 12.4, the time in seconds.
+       - **Summoning (section 21.12).** Under the Summoner's stats stands one line more: the Thrall's shape in the pack owner's team colour and the words "Summons 4 Thralls every 10 s", the 4 and the 10 being the group and the summoning time of section 12.4, the time in seconds.
+         The time is the pack owner's summoning time (R21.14): "every 9 s", "every 8 s" or "every 7 s" with one, two or three levels of Swift Summoning, the levels bought in this round's plan counted, as the stats above it count the plan's techs (A281).
          While the pointer is on the line it shows a card, placed and framed as a stat's card is, headed "Thrall" with the pack's level as "Lv N", and under it the stats of the Thralls this pack summons in the box's grid: with the techs and cards its owner has for the Summoner and at the pack's level (R21.13), a changed stat's base value beside it.
          Our reading (P78.1): the Thrall's stats are in a card and not in the box, as the box must stay as high as it is at a scale of 150% (section 10.13); without a pointer the Thrall's stats before techs are read in the Units guide.
        - **The gains of a level (A171).** While the pointer is on Level up or Level up has the keyboard focus, each stat a level would raise shows that gain beside its value as "+N", in small text in the success colour: the stat at the next level with the same techs, less the stat now, written as the stat is, so HP, damage and armour (R17.7) and, with damage, DPS.
@@ -3148,7 +3154,7 @@ Below, on the page Units, two columns:
 | Seeder | Lays ground that slows, burns or freezes; deals no damage itself. | It fights from the middle of your army, ahead of your long-range units and behind your front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights. |
 | Artillery | Slow rockets with a large splash: crushes clumps, helpless up close. | Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters. |
 | Shield | Projects a barrier that stops shots aimed at the units inside it. | A Shield's barrier absorbs bullets, lasers, rockets and Sniper shots until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves. |
-| Summoner | Summons four fighters at once, and four more every seven seconds. | Stands behind the line and grows an army the longer the battle lasts. It cannot fight for itself, so anything that reaches it kills it. Its techs choose what its Thralls are for. |
+| Summoner | Summons four fighters at once, and four more every ten seconds. | Stands behind the line and grows an army the longer the battle lasts. It cannot fight for itself, so anything that reaches it kills it. Its techs choose what its Thralls are for. |
 
 **States.**
 - Closed: only the icon shows.
@@ -3394,7 +3400,7 @@ The Echo's HP, damage, attacks per second and splash radius of the fourth milest
 Its HP, damage and splash radius were 1,600, 240 and 20 by A193 until treemom chose 1,800, 280 and 25 after package 55's measurement (A212).
 The ranges of the Dragoon, the Echo and the Artillery were 150, 280 and 450 until treemom set them to 120, 200 and 400, in her words to "normalize ranges a bit" (A214).
 The attacks per second, the projectile speed and the move speed of every row are half of what they were up to version 0.6.1 (A253): treemom chose that "all actions take 2x as long", so that a battle lasts more ticks and a player speeds it up at will with the battle speed (R7.18).
-Nothing that is measured in ticks or seconds changed with them, the Summoner's 210 ticks between two groups among them: in treemom's words, "anything measured in seconds should gain here, that's intended".
+Nothing that is measured in ticks or seconds changed with them, the Summoner's 210 ticks between two groups among them (300 since A281): in treemom's words, "anything measured in seconds should gain here, that's intended".
 The Chaff's damage and move speed were 30 and 75 at that pace until treemom set them to 45 and 100, in her words "let's try out 45 damage on chaff, with 100 speed" (A257): at 30 and 75 it had fallen out of its place, losing to Scouts alone and worth 3.3 points of win percentage less than the average kind for each 100 gold in `mech-harness balance mixes`; at 45 and 100 that is 1.7 less.
 
 | Kind | HP | Damage | Range | Min range | Attacks/s | Projectile | Projectile speed | Move speed | Radius | Armour | Splash radius | Barrier radius | Barrier HP |
@@ -3450,12 +3456,13 @@ The Echo's pack is one Echo, named "Echo" as the Sniper's pack is "Sniper", sinc
 
 ### 12.3 Techs
 
-52 techs, with the numbers 1 to 52.
+53 techs, with the numbers 1 to 53.
 A tech is bought for one unit kind and applies to every unit of that kind the player owns (domain rules 7 to 9).
 "Stat" techs change the kind's stats when units are created; "behaviour" techs change rules in battle.
 Multipliers are exact fractions (R6.10).
 Twelve stat techs have three levels, bought one at a time (R8.1; A150): Range, Armour, Splash, Hardened Frame, Overdrive, High-Caliber, Rapid Fire, Frenzy, Expand Barrier, Blast Radius, Fortify and Wide Canisters.
 One behaviour tech has three levels too, Lingering Ground (R8.1; A159): its first level adds 60 ticks to a ground's time and each later level 30, so a ground lasts 2, 4, 5 or 6 seconds.
+So has a second, Swift Summoning (R8.1, R21.14; A281): each of its levels takes 30 ticks off the time between a Summoner's groups, so it summons every 10, 9, 8 or 7 seconds.
 The "Effect" column is a tech's first level; the table of R8.1 has what each later level adds.
 **A tech may differ by kind (A234).** Its values, and how it works, may be other for one kind than for another.
 Where they are, the "Effect" cell gives the effect most of its kinds have, and then each other kind's, after the kind's name and a colon.
@@ -3516,10 +3523,12 @@ Every other tech has one level.
 | 50 | `acidic_retort` | Acidic Retort | behaviour | Summoner | A Thrall or a Necromancy copy that dies explodes: 100 damage within 60, and acid on the ground there for 6 seconds that halves armour and adds 20% to damage taken. |
 | 51 | `healing_spawns` | Healing Spawns | behaviour | Summoner | A Thrall or a Necromancy copy that dies heals allies within 60 by its maximum HP. |
 | 52 | `soul_link` | Soul Link | behaviour | Summoner | Each of your Thralls and Necromancy copies has +5% HP, armour and damage for every other one of yours alive. |
+| 53 | `swift_summoning` | Swift Summoning | behaviour | Summoner | It summons its Thralls 1 second sooner. |
 
 "Chaff Bay" was a working name (section 18.3) until treemom kept it, with its effect text (A213).
 Techs 41 to 47 came with section 21 (A216, A227); each package moves its techs' rules from there into section 8, under their own numbers.
 The Summoner's techs for Armour, Hardened Frame and High-Caliber change its Thralls' stats too, and High-Caliber theirs only (R21.12, R21.13); Ranged Spawns changes the Thrall's row and nothing of the Summoner's (R21.15); Necromancy is R21.16, Acidic Retort and Healing Spawns are effects 6 and 7 of R8.10, and Soul Link is R21.19.
+Swift Summoning came after section 21 (A281): it is R21.14's, its name is ours and treemom's to change (Q484), and each of its later levels reads "It summons its Thralls another second sooner."
 
 Techs available to each kind, in table order:
 
@@ -3540,7 +3549,7 @@ Techs available to each kind, in table order:
 | Interceptor | 6 | Range, Armour, Hardened Frame, High-Caliber, Dual Weapon, Flak Burst |
 | Echo | 6 | Range, Armour, Hardened Frame, High-Caliber, Slow Shells, Aftershock |
 | Seeder | 9 | Range, Armour, Hardened Frame, Incendiary Canisters, Cryo Canisters, Twin Launch, Wide Canisters, Lingering Ground, Regeneration |
-| Summoner | 8 | Armour, Hardened Frame, High-Caliber, Ranged Spawns, Necromancy, Acidic Retort, Healing Spawns, Soul Link |
+| Summoner | 9 | Armour, Hardened Frame, High-Caliber, Ranged Spawns, Necromancy, Acidic Retort, Healing Spawns, Soul Link, Swift Summoning |
 
 ### 12.4 Match, economy and rule constants
 
@@ -3620,7 +3629,8 @@ Every number below lives once and is read from there by rules and interface alik
 | Deployment Shields | a shield of 3/20 of maximum HP | R8.14, R8.12, R21.16 (R20.21; A255) |
 | Last Stand | below 2/5 of maximum HP, amounts taken x 13/20 | R8.12 (R20.21; A255) |
 | Field Repairs | after 60 ticks without damage, each 15 ticks, maximum HP x 1/25 | R8.11 (R20.21; A255) |
-| Summoning | a Summoner summons 4 Thralls at once, in the first tick it counts and then each 210 ticks | R21.14 (A216, A239) |
+| Summoning | a Summoner summons 4 Thralls at once, in the first tick it counts and then each 300 ticks | R21.14 (A216, A239, A281) |
+| Swift Summoning | each level takes 30 ticks off the time between a Summoner's groups | R21.14 (A281) |
 | A Thrall, where a rule reads a pack's numbers | unit value 15; tier 1; 30 experience x its level for its death | R21.13 (A216) |
 | Necromancy | a copy at 15 essence | R21.16 (A216) |
 | Acidic Retort | 100 damage within 60, and an acid ground of radius 60 for 180 ticks | R8.10 (A216, A228) |
@@ -4201,6 +4211,8 @@ The Striker's against the Ranger went from 0 to +2 and the Ranger's against the 
 With the Chaff at 45 damage and a move speed of 100 (A257) the matrix was run again; it is kept with the project's files as `balance/chaff-2026-12-26/s100d45-matrix.md`.
 Ten numbers changed with it, all the Chaff's: alone it now beats the Scout, the Dragoon, the Berserker and the Echo, from -2 to +2 and theirs against it from +2 to -2, and the Shield, from 0 to +2 and from 0 to -2.
 It still loses to the Sentinel and the Bruiser, whose armour and splash are what stops it.
+With a Summoner summoning every 300 ticks (A281) the matrix was run again; it is kept with the project's files as `balance/summoner-2027-01-02/after/matrix.md`.
+Six numbers changed with it, all the Summoner's: alone it now loses to the Sniper and the Echo, from 0 and from +2 to -2 and theirs against it from 0 and from -2 to +2, and draws with the Interceptor, from +2 to 0 and from -2 to 0.
 The Thrall, a spawned kind, has no row and no column (R21.13).
 A balance change runs the matrix again and changes the table with it (`context/balance/README.md`).
 
@@ -4213,15 +4225,15 @@ A balance change runs the matrix again and changes the table with it (`context/b
 | Bruiser | -2 | +2 | -2 | -2 | 0 | +2 | +2 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Artillery | +2 | -2 | +2 | -2 | -2 | 0 | -2 | -2 | 0 | -2 | -2 | -2 | -2 | +2 | +2 | +2 |
 | Chaff | +2 | -2 | +2 | +2 | -2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 | +2 | +2 | +2 | +2 |
-| Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | 0 |
+| Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Skirmisher | +2 | -2 | +2 | +2 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
 | Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | -2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 | -2 |
 | Berserker | +2 | +2 | +2 | -2 | +2 | +2 | -2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 |
 | Shield | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 | -2 |
-| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 |
-| Echo | -2 | 0 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | -2 |
+| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | 0 |
+| Echo | -2 | 0 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | +2 |
 | Seeder | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 |
-| Summoner | -2 | +2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | -2 | +2 | +2 | +2 | +2 | 0 |
+| Summoner | -2 | +2 | +2 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | +2 | 0 | -2 | +2 | 0 |
 
 ### 12.17 Reinforcement cards
 
@@ -4424,6 +4436,7 @@ The Sentinel's army there holds 1,000 gold of Sentinels, so its numbers are thre
 A point is taken as 8 gold, which is where the 75 of R19.21 comes from (600 / 8): 200 gold of packs added 25 points to such an army, averaged over the kinds.
 A tech for a kind that has no number here, as one Cross-Training opened, is worth 0.
 The table was measured again with the Chaff of A257 and the burn of A256, 30 a second: the reference army of the swarm holds Chaff, so the Chaff's numbers move most rows, 60 of the 103 numbers, and Incendiary Rounds is worth 15 where the burn of A255 gave 39 at this pace; the run is kept with the project's files as `balance/chaff-2026-12-26/s100d45-techs.md`.
+The Summoner's row was measured again with its 300 ticks and Swift Summoning (A281), no other row moving: its own techs add more to an army whose base is weaker, and Swift Summoning's first level adds 7; that run is `balance/summoner-2027-01-02/after/techs.md`.
 
 | Kind | Worths |
 | --- | --- |
@@ -4442,7 +4455,7 @@ The table was measured again with the Chaff of A257 and the burn of A256, 30 a s
 | Interceptor | Range 0, Armour 1, Hardened Frame 0, High-Caliber 5, Dual Weapon 0, Flak Burst 2 |
 | Echo | Range 9, Armour 6, Hardened Frame 6, High-Caliber 10, Slow Shells 1, Aftershock 18 |
 | Seeder | Range 0, Armour 0, Hardened Frame 0, Incendiary Canisters 9, Cryo Canisters 0, Twin Launch 0, Wide Canisters 0, Lingering Ground 0, Regeneration 0 |
-| Summoner | Armour 32, Hardened Frame 20, High-Caliber 6, Ranged Spawns 3, Necromancy 13, Acidic Retort 56, Healing Spawns 34, Soul Link 24 |
+| Summoner | Armour 23, Hardened Frame 36, High-Caliber 13, Ranged Spawns 22, Necromancy 18, Acidic Retort 72, Healing Spawns 69, Soul Link 54, Swift Summoning 7 |
 
 ## 13. Dev tools, logging and test environment
 
@@ -5048,7 +5061,7 @@ Each criterion can be checked by a test, a command or a walkthrough, and names t
 | AC9 | First | A search of `sim` finds no random source other than the generator of section 6.4, and that generator's words are in the digest. | HR10 |
 | AC10 | First | Each of the 15 packs can be bought and fielded, and the data test shows every value of sections 12.1 and 12.2. | UN1, UN5 |
 | AC11 | First | For each of the 15 kinds a test written from section 8 shows it moving, choosing a target, attacking and dying, and its defining behaviour (rage, barrier, interception, retreat inside minimum range, splash). | UN2, UN9 |
-| AC12 | First | For each of the 52 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
+| AC12 | First | For each of the 53 techs a test written from sections 8 and 12.3 shows its effect; Chaff cannot buy Armour; a Sentinel with Barrier absorbs projectiles until 1,500 damage. | UN6 |
 | AC13 | First | Tests show the rulings of 2026-12-09: Death Throes damages the dead Berserker's enemies; Expendable triggers when a Chaff is shot dead; a shell damages the unit it hit once; a piercing shot hits two different units; an evading Scout rolls once per shot; an entrenched unit keeps its stacks when nudged by less than 10 and loses them when it walks further. | UN17 |
 | AC14 | First | Tests show the rulings of 2026-12-10: two units that kill each other in the same tick both die; a shell that ends its flight without a hit bursts there, and one stopped by a wall does not; an Interceptor does not shoot down a rocket behind a wall; no unit is ever in a blocked cell, whether by a push, by its own step, by placement or when it appears; Scavenge spawns Chaff when the Chaff that made the kill died in the same tick. | UN20 |
 | AC15 | First | Each worked example of section 8.13 passes as a test with the numbers printed there. | UN9, S7 |
@@ -7407,6 +7420,7 @@ The AI and the benchmark scenario below are package 79's.
 - **Kinds.** "The 15 kinds" reads "the 16 kinds that can be bought" wherever a rule lists what a player can buy, ban or be shown (sections 7.2, 8.10, 8.12, 10.4, 10.5, 10.15, 12.2, 12.16), and a `kind` field of the battle state allows 0 to 16; a plan, a ban and a card may name 0 to 15 only.
   Domain rule 3 (`context/domain.md`) becomes: sixteen kinds have a pack, and one, the Thrall, is spawned.
 - **Section 12.3** has 52 techs; a `tech` field allows 1 to 52; the tech levels of a kind are 52 `u8` for each of the 16 kinds that can be bought.
+  Since A281 they are 53, with Swift Summoning, and the largest round plan below names 222 purchases, 6 bytes more; sections 6.5, 7.2, 9.3 and 12.3 hold.
 - **The battle state (section 6.5):** the fields `summon_ticks`, `summoned`, `essence` and `acid_ticks` at the end of a unit's, `copied` after them, `acid` at the end of a ground's, `spawns` in the header, and each player's effective stats for 17 kinds.
 - **The largest round plan** names 219 purchases with the Summoner's fourteen: 28 bytes more than with the techs of section 21.6: 3 x 16 + 219 x 2 + 4 + 149 = 639 bytes with the cards' fields, so budget 9 as section 20.11 words it, "under 700 bytes at 3 packs a round", holds.
 - **Entity counts (section 9.2).** A Summoner adds at most 104 Thralls in a battle of 180 seconds and 208 in the longest a host can set, 10,800 ticks (section 4.4; A239, A253), and Necromancy adds copies; `duel-2000` and `ffa-5000` are not changed, and package 79 adds `summoners-200`, 100 Summoners a side with every tech, and measures budgets 1 to 4 on it (section 9.3).
@@ -7440,7 +7454,7 @@ Their mark is "Techs" for the first part and "Summoner" for the second.
 | AC137 | Techs | A battle with every tech of sections 21.2 to 21.5 in play gives the same digest on Windows and Linux, and every golden scenario in which none is owned ends on the same tick with the same survivors, HP and statistics as before. | UN37, HR2 |
 | AC138 | Techs | Each state of section 21.6 is drawn with its mark and named on the unit card, none told apart by colour alone; `mech-harness balance techs` has a row for each of the seven, and its reports are in package 75's pull request. | UI29, UN40 |
 | AC139 | Summoner | The data tables hold the Summoner's and the Thrall's rows, the Summoner's pack and techs 48 to 52, and a test compares them; a plan or a ban naming the Thrall is rejected. | UN38 |
-| AC140 | Summoner | A Summoner alone summons 4 Thralls at the end of its first tick, its 211th and each 210 after, at the offsets of R21.14, with its `pack_id` and its level; a surviving Thrall counts 15 life points, a killed one gives 30 experience x its level and one Chaff to Scavenge, and its kills count for the Summoner's pack; a frozen Summoner's timer stands still; the Summoner never attacks; a Thrall of a player with Armour, Hardened Frame and High-Caliber for the Summoner has the stats worked by hand, and with Ranged Spawns shoots a bullet from 140. | UN38 |
+| AC140 | Summoner | A Summoner alone summons 4 Thralls at the end of its first tick, its 301st and each 300 after, and each 270, 240 or 210 with one, two or three levels of Swift Summoning (A281), at the offsets of R21.14, with its `pack_id` and its level; a surviving Thrall counts 15 life points, a killed one gives 30 experience x its level and one Chaff to Scavenge, and its kills count for the Summoner's pack; a frozen Summoner's timer stands still; the Summoner never attacks; a Thrall of a player with Armour, Hardened Frame and High-Caliber for the Summoner has the stats worked by hand, and with Ranged Spawns shoots a bullet from 140. | UN38 |
 | AC141 | Summoner | A Summoner with Necromancy gains one essence for each death within 200 of it, an ally's too, and none for one at 201; at 15 the next death there leaves a copy of that kind and level on its side with its owner's techs, and its essence is 0; two Summoners of one player at 15 make one copy and the second keeps 15; a copied Summoner summons its first group in the tick after it appeared and a copied Shield has its barrier; a copy's death gives no essence and leaves no copy. | UN39 |
 | AC142 | Summoner | A Thrall, and a copied Sentinel, that dies with Acidic Retort deals 100 less armour to each enemy within 60 and leaves a ground of radius 60 for 180 ticks on which a unit of either side has half its armour and takes 6/5 of each amount; with Healing Spawns each ally within 60 gains the dead unit's maximum HP, up to its own. | UN39 |
 | AC143 | Summoner | With Soul Link, three living Thralls and a copied Sentinel each have 23/20 of their HP, armour and damage; when one dies the others have 22/20 and no HP above their maximum; another player's spawns change nothing. | UN39 |
