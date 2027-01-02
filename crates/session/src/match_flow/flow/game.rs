@@ -755,6 +755,22 @@ impl Match {
         self.say_and_hear(ctx, Message::SetShare(wire::SetShare { from, shares }));
     }
 
+    /// Hands the match file as it stands to the update's output (section
+    /// 13.3), and with it the seats whose names a shared copy of it keeps
+    /// (R22.4): the people who share now. They are read here, as the file
+    /// is written, so that a `SetShare` taken just before counts whatever
+    /// the match does next.
+    pub(super) fn write_file(&self, ctx: &mut Ctx<'_>) {
+        let named = self
+            .players
+            .iter()
+            .filter(|player| player.kind == SeatKind::Person && player.shares)
+            .map(|player| player.slot.0)
+            .collect();
+        ctx.pending.match_files.push(self.record.file());
+        ctx.pending.shared_names.push(named);
+    }
+
     /// What the match holds of the local player's choice on Share matches,
     /// if the local player is a person.
     pub(super) fn local_shares_now(&self) -> Option<bool> {

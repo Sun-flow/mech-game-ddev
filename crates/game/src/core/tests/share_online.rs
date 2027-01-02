@@ -120,9 +120,8 @@ fn meet(host: &mut Player, joiner: &mut Player) {
     joiner.rig.frames(2);
 }
 
-/// From the lobby into Build 1, and through round 1 to its Result screen on
-/// both games: the battle counted.
-fn play_round_one(host: &mut Player, joiner: &mut Player) {
+/// From the lobby into Build 1 on both games.
+fn start(host: &mut Player, joiner: &mut Player) {
     joiner.rig.activate("Ready");
     host.rig.activate("Ready");
     until(host, joiner, |host, _| {
@@ -135,6 +134,14 @@ fn play_round_one(host: &mut Player, joiner: &mut Player) {
     });
     host.rig.frames(2);
     joiner.rig.frames(2);
+}
+
+/// From the lobby through round 1 to its Result screen on both games: the
+/// battle counted.
+fn play_round_one(host: &mut Player, joiner: &mut Player) {
+    if host.rig.place() == "lobby" {
+        start(host, joiner);
+    }
     for player in [&mut *host, &mut *joiner] {
         assert_eq!(
             player.rig.press("Enter", egui::Key::Enter, true),
@@ -157,6 +164,22 @@ fn host_leaves(host: &mut Player, joiner: &mut Player) {
     host.rig.activate("Leave match");
     until(host, joiner, |host, joiner| {
         host.place() == "menu" && joiner.place() == "game over"
+    });
+    host.rig.frames(3);
+    joiner.rig.frames(3);
+}
+
+/// The joiner leaves the match from the Result screen of round 1: its file
+/// is written as it goes back to the menu, once the host has said so, and
+/// the host is on Game over.
+fn joiner_leaves(host: &mut Player, joiner: &mut Player) {
+    let _ = joiner.rig.press("Escape", egui::Key::Escape, false);
+    joiner.rig.frames(2);
+    joiner.rig.activate("Leave match");
+    joiner.rig.wait_for("Cancel");
+    joiner.rig.activate("Leave match");
+    until(host, joiner, |host, joiner| {
+        joiner.place() == "menu" && host.place() == "game over"
     });
     host.rig.frames(3);
     joiner.rig.frames(3);
@@ -187,6 +210,25 @@ fn ac155_the_copies_of_two_sharing_players_hold_both_names() {
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].match_id, match_id);
         assert_ne!(sent[0].outcome, MatchOutcome::NotFinished);
+        assert_eq!(names(&sent[0]), ["Kestrel", "Halcyon"]);
+    }
+    clean_up(&host, &joiner);
+}
+
+/// AC155: the same when the joiner is the one who leaves: its file is
+/// written in the update that takes it back to the menu, with the names
+/// the match said with it.
+#[test]
+fn ac155_the_copy_of_a_joiner_who_leaves_holds_both_names() {
+    let network = MemoryNetwork::new(35);
+    let mut host = Player::new(&network, "agreed-joiner-leaves", "Kestrel", true);
+    let mut joiner = Player::new(&network, "agreed-joiner-leaves", "Halcyon", true);
+    meet(&mut host, &mut joiner);
+    play_round_one(&mut host, &mut joiner);
+    joiner_leaves(&mut host, &mut joiner);
+    for player in [&mut host, &mut joiner] {
+        let sent = player.sent();
+        assert_eq!(sent.len(), 1);
         assert_eq!(names(&sent[0]), ["Kestrel", "Halcyon"]);
     }
     clean_up(&host, &joiner);
@@ -268,8 +310,8 @@ fn screen(rig: &Rig) -> (Vec<String>, Vec<String>) {
 }
 
 /// AC155 (R22.12): "no screen shows a player's choice to another player":
-/// the lobby and the Build screen of a game read the same whether the
-/// other player shares or not.
+/// the lobby, the Build screen and the Result screen of a game read the
+/// same whether the other player shares or not.
 #[test]
 fn ac155_the_lobby_and_the_match_show_nothing_of_the_other_players_choice() {
     let screens = |other_shares: bool| {
@@ -280,10 +322,12 @@ fn ac155_the_lobby_and_the_match_show_nothing_of_the_other_players_choice() {
         meet(&mut host, &mut joiner);
         assert_eq!(host.lobby_shares(), [false, other_shares]);
         let lobby = screen(&host.rig);
+        start(&mut host, &mut joiner);
+        let build = screen(&host.rig);
         play_round_one(&mut host, &mut joiner);
         let result = screen(&host.rig);
         clean_up(&host, &joiner);
-        (lobby, result)
+        (lobby, build, result)
     };
     assert_eq!(screens(true), screens(false));
 }

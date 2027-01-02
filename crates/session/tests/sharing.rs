@@ -53,6 +53,14 @@ fn lobby_of(host: bool, joiner: bool, delay: net::DelayModel) -> Table {
     table
 }
 
+/// R22.4: the seats whose names a shared copy of the file a client last
+/// wrote keeps. Every file came with its seats.
+fn last_names(table: &Table, client: usize) -> Vec<u8> {
+    let client = &table.clients[client];
+    assert_eq!(client.files.len(), client.shared_names.len());
+    client.shared_names.last().expect("a match file").clone()
+}
+
 fn set_share(from: u8, shares: bool) -> Message {
     Message::SetShare(wire::SetShare { from, shares })
 }
@@ -235,6 +243,11 @@ fn r22_12_a_choice_changed_during_a_match_reaches_both_clients_and_the_rematch()
     table.ok(0, Command::Surrender);
     table.run(FRAME_MS, 300);
     assert!(table.end(0).is_some() && table.end(1).is_some());
+    // R22.4: the match said with its file whose names stay: the people who
+    // shared as it was written.
+    for client in 0..2 {
+        assert_eq!(last_names(&table, client), [1], "{client}");
+    }
     table.ok(1, Command::SetShares(false));
     table.ok(0, Command::SetShares(true));
     table.run(FRAME_MS, 300);
@@ -250,6 +263,15 @@ fn r22_12_a_choice_changed_during_a_match_reaches_both_clients_and_the_rematch()
     });
     for client in 0..2 {
         assert_eq!(lobby_shares(&table, client), [true, false], "{client}");
+    }
+
+    // The second match's file goes by the second match's choices.
+    table.start();
+    table.ok(1, Command::Surrender);
+    table.run(FRAME_MS, 300);
+    assert!(table.end(0).is_some() && table.end(1).is_some());
+    for client in 0..2 {
+        assert_eq!(last_names(&table, client), [0], "{client}");
     }
 }
 
@@ -430,4 +452,104 @@ fn r22_12_against_the_ai_the_players_own_seat_holds_the_choice() {
     assert_eq!(in_match(&solo), [false, false]);
     solo.ok(Command::SetShares(true));
     assert_eq!(in_match(&solo), [true, false]);
+}
+
+/// R7.4 for `SetShare`: a client that names another seat in `from` commits
+/// a protocol error, and changes nobody's choice.
+#[test]
+fn r7_4_a_set_share_that_names_another_seat_is_a_protocol_error() {
+    let (mut table, mut wire, lobby) = welcomed(false, false);
+    wire.say(set_share(0, true));
+    table.step(FRAME_MS);
+    assert_eq!(wire.closed_with(), Some(1));
+    let (_, now) = table.lobby(0).expect("the host's lobby");
+    assert_eq!(now.seats[0], lobby.seats[0]);
+    assert!(!now.seats[0].shares);
+}
+
+/// R22.12: "a player who is gone keeps the choice their game last said":
+/// the host's file, written when the joiner's connection is lost, still
+/// comes with the joiner's seat.
+#[test]
+fn r22_12_a_player_who_is_gone_keeps_the_choice_their_game_last_said() {
+    let mut table = lobby_of(true, true, NONE);
+    table.start();
+    table.unplug(1);
+    table.until(FRAME_MS, 60_000, "the host's match ends", |table| {
+        table.end(0).is_some()
+    });
+    assert_eq!(match_shares(&table, 0), [true, true]);
+    assert_eq!(last_names(&table, 0), [0, 1]);
+}
+
+/// R22.4: "a `SetShare` taken in the same update as the match's end
+/// counts". A joiner leaves its match, which waits for the host to say its
+/// `Surrender`; the host's player turns sharing off in that moment, and
+/// both messages arrive together. The file the joiner writes, as it goes
+/// back to the main menu, comes without the host's seat.
+#[test]
+fn r22_4_a_choice_taken_back_as_the_match_ends_is_not_named() {
+    for taken_back in [false, true] {
+        let lobby_with = |ready: bool| {
+            let mut lobby = LobbyState {
+                layout: 0,
+                settings: PLAIN,
+                seats: vec![
+                    support::person_seat(0, "Player 1", 1, ready),
+                    support::person_seat(1, "Player 2", 2, ready),
+                ],
+            };
+            lobby.seats[0].shares = true;
+            lobby.seats[1].shares = true;
+            lobby
+        };
+        let mut table = Table::new(2);
+        let (mut host, invite) = Wire::host(&table.network);
+        let joiner = table.add();
+        table.ok(joiner, Command::SetShares(true));
+        table.ok(
+            joiner,
+            Command::Join {
+                invite,
+                name: "Player 2".to_string(),
+            },
+        );
+        table.run(FRAME_MS, 3 * FRAME_MS);
+        assert_eq!(types(&host.take()), vec![MessageType::Hello]);
+        host.say(Message::Welcome(wire::Welcome {
+            from: 0,
+            your_slot: 1,
+            lobby: lobby_with(false),
+        }));
+        host.say(Message::Start(wire::Start {
+            from: 0,
+            match_id: MatchId([0x4E; 16]),
+            lobby: lobby_with(true),
+        }));
+        host.say(Message::Phase(wire::Phase {
+            from: 0,
+            round: 1,
+            attempt: 0,
+            phase: PhaseKind::Build,
+        }));
+        table.run(FRAME_MS, 3 * FRAME_MS);
+        assert_eq!(match_shares(&table, 0), [true, true]);
+        let _ = host.take();
+
+        table.ok(joiner, Command::Leave);
+        table.run(FRAME_MS, 3 * FRAME_MS);
+        assert_eq!(types(&host.take()), vec![MessageType::Surrender]);
+        assert!(!table.at_menu(0), "it waits for the host's word");
+        assert!(table.clients[0].files.is_empty());
+
+        if taken_back {
+            host.say(set_share(0, false));
+        }
+        host.say(Message::Surrender(wire::Surrender { from: 1 }));
+        // One update takes both, ends the match and leaves it.
+        table.step(FRAME_MS);
+        assert!(table.at_menu(0));
+        let expected: &[u8] = if taken_back { &[1] } else { &[0, 1] };
+        assert_eq!(last_names(&table, 0), expected, "{taken_back}");
+    }
 }

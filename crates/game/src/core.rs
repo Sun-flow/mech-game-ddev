@@ -39,7 +39,7 @@ use crate::input::{Gate, InputLayer, KeyPress, KeyRoute};
 use crate::logsink::{LogSink, hand_to_log, levels_of};
 use crate::replays;
 use crate::scene;
-use crate::share::{self, Sharing};
+use crate::share::Sharing;
 use crate::startup::{app_event, save_settings, this_os};
 use crate::tools::{Phase, PhaseWatch, ToolEvent, Tools, current_view};
 use crate::transport::{Online, TransportFactory, has_network_session};
@@ -259,11 +259,6 @@ pub struct Core {
     /// Sharing finished matches (section 22): the match that could last be
     /// sent.
     sharing: Sharing,
-    /// The match the session was last in, this player's seat in it and the
-    /// players who share, for the copy of its file that is shared (R22.4):
-    /// the file of a match the player left is written when the session is
-    /// back at the menu.
-    own_seat: Option<share::Seats>,
     /// The file being replayed, for the files the Feedback screen offers.
     replay_path: Option<PathBuf>,
     /// The Replays screen's part that only `game` holds (section 10.16).
@@ -360,7 +355,6 @@ impl Core {
             feedback: Form::default(),
             feedback_service: Service::of_this_build(),
             sharing: Sharing::default(),
-            own_seat: None,
             replay_path: None,
             replays: replays::Page::default(),
             times: FrameTimes::default(),
@@ -1263,21 +1257,16 @@ impl Core {
     /// R22.3: a match file was written. One that can be sent is sent when
     /// the player shares their matches; never the tutorial's match, and
     /// nothing while the debug tools are on.
-    fn share_match_file(&mut self, file: &protocol::MatchFile) {
+    ///
+    /// R22.4: the copy keeps the names of the seats in the slots `named`,
+    /// the people who share, this player among them (R22.12), as the
+    /// session's match said them with the file.
+    fn share_match_file(&mut self, file: &protocol::MatchFile, named: &[u8]) {
         let may = !self.debug_tools && file.match_id != TUTORIAL_MATCH_ID;
-        // R22.4: the copy keeps the names of this player's own seat and of
-        // the players who agreed (R22.12), which the session's match told;
-        // without them, no person's name.
-        let named = self
-            .own_seat
-            .as_ref()
-            .filter(|seats| seats.match_id == file.match_id)
-            .map(share::Seats::named)
-            .unwrap_or_default();
         let to = self.sending();
         self.sharing.match_file_written(
             file,
-            &named,
+            named,
             may,
             &self.settings.network,
             to.as_ref(),
@@ -1473,11 +1462,13 @@ impl Core {
     /// requests to the transport, and the presentation events to the
     /// interface's next frame, the renderer and the camera.
     fn route(&mut self, output: Output) {
-        if let Place::Match(in_match) = &self.session.view().place {
-            self.own_seat = Some(share::Seats::of(in_match));
-        }
-        for file in &output.match_files {
-            self.share_match_file(file);
+        for (index, file) in output.match_files.iter().enumerate() {
+            // A file that comes with no seats keeps no person's name.
+            let named = output
+                .shared_names
+                .get(index)
+                .map_or(&[][..], Vec::as_slice);
+            self.share_match_file(file, named);
         }
         hand_to_log(self.log.as_ref(), output.game_events, output.match_files);
         for request in output.report_requests {

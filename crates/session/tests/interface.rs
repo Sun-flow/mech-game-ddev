@@ -658,7 +658,8 @@ fn section_5_4_what_game_passes_in_with_the_update() {
 }
 
 /// Section 5.4, step 2: an update returns transport requests, game events,
-/// match-file contents, a request for a mismatch report when one is due, and
+/// match-file contents with the seats whose names a shared copy keeps
+/// (R22.4), a request for a mismatch report when one is due, and
 /// presentation events. An update in which nothing happened returns nothing.
 #[test]
 fn section_5_4_what_an_update_returns() {
@@ -666,6 +667,7 @@ fn section_5_4_what_an_update_returns() {
         transport,
         game_events,
         match_files,
+        shared_names,
         report_requests,
         presentation,
         ticks_run,
@@ -673,11 +675,13 @@ fn section_5_4_what_an_update_returns() {
     let _: &Vec<TransportRequest> = &transport;
     let _: &Vec<GameEvent> = &game_events;
     let _: &Vec<MatchFile> = &match_files;
+    let _: &Vec<Vec<u8>> = &shared_names;
     let _: &Vec<ReportRequest> = &report_requests;
     let _: &Vec<PresentationEvent> = &presentation;
     assert!(transport.is_empty());
     assert!(game_events.is_empty());
     assert!(match_files.is_empty());
+    assert!(shared_names.is_empty());
     assert!(report_requests.is_empty());
     assert!(presentation.is_empty());
     assert_eq!(ticks_run, 0);

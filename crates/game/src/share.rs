@@ -12,9 +12,7 @@ use std::sync::Arc;
 use std::thread;
 
 use protocol::match_file::{AttemptStatus, MatchOutcome, encode_match_file};
-use protocol::message::SeatKind;
 use protocol::{EventContext, EventKind, GameEvent, MatchFile, MatchId};
-use session::view::MatchView;
 use settings::NetworkSettings;
 
 use crate::logsink::LogSink;
@@ -47,44 +45,6 @@ pub fn can_be_sent(file: &MatchFile) -> bool {
 /// A274), and no other person's (A273).
 pub fn copy_of(file: &MatchFile, named: &[u8]) -> MatchFile {
     file.shared_copy(named)
-}
-
-/// What the game remembers of the match its session was last in, for the
-/// copy of its file (R22.4): the local player's seat, and the seats of the
-/// players whose games last said that they share (R22.12).
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Seats {
-    /// The match.
-    pub match_id: MatchId,
-    /// The local player's slot.
-    own: u8,
-    /// The slots of the people who share, as the match holds them now.
-    agreed: Vec<u8>,
-}
-
-impl Seats {
-    /// The seats of the match the session is in, as it stands.
-    pub fn of(in_match: &MatchView<'_>) -> Seats {
-        Seats {
-            match_id: in_match.match_id,
-            own: in_match.local_slot.0,
-            agreed: in_match
-                .players
-                .iter()
-                .filter(|player| player.kind == SeatKind::Person && player.shares)
-                .map(|player| player.slot.0)
-                .collect(),
-        }
-    }
-
-    /// The slots whose names stay in this player's copy: its own, which is
-    /// sent only when this player shares (R22.3), and those of the other
-    /// players who agreed.
-    pub fn named(&self) -> Vec<u8> {
-        let mut named = vec![self.own];
-        named.extend(self.agreed.iter().filter(|slot| **slot != self.own));
-        named
-    }
 }
 
 /// R22.5: one attempt to send the bytes of a match's copy, with its
