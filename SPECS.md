@@ -3528,7 +3528,7 @@ Every other tech has one level.
 "Chaff Bay" was a working name (section 18.3) until treemom kept it, with its effect text (A213).
 Techs 41 to 47 came with section 21 (A216, A227); each package moves its techs' rules from there into section 8, under their own numbers.
 The Summoner's techs for Armour, Hardened Frame and High-Caliber change its Thralls' stats too, and High-Caliber theirs only (R21.12, R21.13); Ranged Spawns changes the Thrall's row and nothing of the Summoner's (R21.15); Necromancy is R21.16, Acidic Retort and Healing Spawns are effects 6 and 7 of R8.10, and Soul Link is R21.19.
-Swift Summoning came after section 21 (A281): it is R21.14's, its name is ours and treemom's to change (Q484), and each of its later levels reads as its first, "It summons its Thralls 1 second sooner."
+Swift Summoning came after section 21 (A281): it is R21.14's, its name is ours and treemom's to change (Q484), and each of its later levels reads "It summons its Thralls another second sooner."
 
 Techs available to each kind, in table order:
 
