@@ -3,7 +3,7 @@
 | # | Question | Answer | Decision note |
 | --- | --- | --- | --- |
 | P82.1 | How many units may a board hold? | 2,000, both sides together, as proposed (A285). | [note](../decisions/2027-01-02-sandbox-first-version.md) |
-| P82.2 | Which levels can a pack have? | 1 to 9 (A281). | [note](../decisions/2027-01-02-sandbox-first-version.md) |
+| P82.2 | Which levels can a pack have? | 1 to 9 (A287). | [note](../decisions/2027-01-02-sandbox-first-version.md) |
 | P82.3 | Which cards can a side hold? | All 72; the ones about gold and buying do nothing in the sandbox (A282). | [note](../decisions/2027-01-02-sandbox-first-version.md) |
 | P82.4 | Some effects in a battle are chance. Does fighting the same board again give the same battle? | Yes, as proposed: the same seed always plays out the same, and only a new seed changes it (A285). | [note](../decisions/2027-01-02-sandbox-first-version.md) |
 | P82.5 | How many tries does a board keep? | The 20 newest, as proposed (A285). | [note](../decisions/2027-01-02-sandbox-first-version.md) |

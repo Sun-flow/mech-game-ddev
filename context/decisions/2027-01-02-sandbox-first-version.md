@@ -42,7 +42,7 @@ So a Charts panel is on the setup, the battle and the result (A279).
 
 **The open points.** treemom answered all of them on a page with options, and chose otherwise than proposed in three:
 
-- **Levels (P82.2):** "1 to 9", "Room for extreme tests", not 1 to 5 (A281).
+- **Levels (P82.2):** "1 to 9", "Room for extreme tests", not 1 to 5 (A287).
 - **Cards (P82.3):** "All 72", "Every card can be added, and the ones about gold and buying do nothing in the sandbox", not the 34 that act by being held (A282).
   Beacons and Cross-Training are about neither, so they work; that is our reading of the option.
 - **Value still alive (P86.2):** "A share of the total value", which "starts at the total value and falls as units die, levels and techs included, but no longer matches the life points lost" (A283).

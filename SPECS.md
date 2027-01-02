@@ -7660,7 +7660,7 @@ Two packages, 80 and 81, on the rules of section 15.6 and of "Parallel branches"
 ## 23. The sandbox
 
 This section belongs to the work treemom opened on 2027-01-01 with "mock up sandbox mode" (brief B0.25) and the sandbox they had asked for earlier, "sandbox UI for players down the line (custom boards where players can test out units, builds, synergies, etc)" (Q481).
-It is written from their answers to the drawings and the summary of features made that day, and since 2027-01-02 from their answers to its open points (A277 to A286).
+It is written from their answers to the drawings and the summary of features made that day, and since 2027-01-02 from their answers to its open points (A277 to A280 and A282 to A287).
 It specifies the **first version**; the later ones are listed in section 23.9.
 Building starts once it is merged (A286).
 
@@ -7669,7 +7669,7 @@ Building starts once it is merged (A286).
 **How this section meets the rest of the spec.** As in sections 17, 18, 20 and 21: each package of section 23.10 moves the rules it builds from this section into the sections they belong to (5.1, 10.1, 10.2, 10.10, 10.14, 12.10, 13.1, 13.2, 13.7, 13.10, 13.11), in its own pull request, in a commit before its code.
 Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
 
-**Decisions and defaults.** What treemom decided is A277 to A286.
+**Decisions and defaults.** What treemom decided is A277 to A280 and A282 to A287.
 Everything else here is a proposal: where a point could reasonably be decided otherwise the rule names its question (P82.6, P85.2 and P86.5, `context/open-questions/`), is written on that question's default, and holds until treemom answers.
 
 **The drawings.** `context/design/mockups/23-*.png` show the screens; the README there lists where this text differs from them, and this text holds.
@@ -7691,7 +7691,7 @@ Everything else here is a proposal: where a point could reasonably be decided ot
 - **R23.4 The limits that stay.**
   - A pack stands where R8.24 allows it: wholly inside its own side's deploy zone, overlapping no other pack of its side and no wall's blocked rectangle.
   - A board holds at most 2,000 units, both sides together, counting those its packs place: the size of a two-team battle the budgets are held to (section 9.2; A285).
-  - A pack's level is 1 to 9 (A281); from level 6 on the label and the info box say "Lv N" in place of diamonds, as on the Build screen (A171).
+  - A pack's level is 1 to 9 (A287); from level 6 on the label and the info box say "Lv N" in place of diamonds, as on the Build screen (A171).
     A level 9 Sentinel has 19,800 HP; a few cards on top reach the largest number `sim` holds, 32,767, where a value stops (R6.10).
   - A kind owns only the techs section 12.3 lists for it and the one Cross-Training gives it, each up to its highest level.
   - A side holds a card once, one marked "Again" too, and a template card (section 12.17) once for each kind it is open to.
