@@ -65,15 +65,15 @@ Phases and gates are from brief B10.
 - [x] `SPECS.md` section 16: free-for-all of four and round robin of eight; treemom answers Q242 to Q251
 - [x] Build packages 37 to 44 (`SPECS.md` 16.11)
 
-## Phase 9: playtest 2
+## Phases 9 and 10: playtests 2 and 3
 
-- [x] `SPECS.md` section 17; treemom answers Q338 to Q360
-- [x] Build packages 45 to 53 (`SPECS.md` 17.13)
+- [x] `SPECS.md` sections 17 and 18
+- [x] Packages 45 to 53 (17.13) and 54 to 61 (18.13)
 
-## Phase 10: playtest 3
+## Phase 11: the sandbox
 
-- [x] `SPECS.md` section 18 (Q426 to Q438)
-- [x] Packages 54 to 61 (18.13)
+- [ ] treemom reviews `SPECS.md` section 23
+- [ ] Packages 82 to 87 (23.10)
 
 ## Later
 

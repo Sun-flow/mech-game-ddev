@@ -145,3 +145,30 @@ She reviewed the rest on 2026-12-22 ([decision note](../../decisions/2026-12-22-
 Made by `make_mockups_20.py`, which reuses `mocklib.py`; its contrast check, of what is drawn over the pictures, is written to [contrast-20.md](contrast-20.md), and every pair passes.
 Run `python3 context/design/mockups/make_mockups_20.py`, then `node context/design/mockups/render_png.js 20-`.
 The PNGs were rendered with the interface library's own fonts (Ubuntu Light, Hack), installed from the `epaint_default_fonts` crate.
+
+## The sandbox's screens (packages 82 to 87)
+
+`SPECS.md` section 23 describes the sandbox.
+Drawn on 2027-01-01 and 2027-01-02, before the section was written; treemom saw them and chose both setup views, the charts on every screen and the button on the main menu (A277 to A280, [decision](../../decisions/2027-01-02-sandbox-first-version.md)).
+The fights in them are real runs of the simulation of 0.7.0, so the numbers belong together; the looks are drawings.
+They are pictures of pages made outside the repository, so they have no SVG source here and no contrast table; the packages check contrast on the built screens (R11.3).
+
+| Image | Spec section | State shown |
+| --- | --- | --- |
+| [23-boards.png](23-boards.png) | 23.6, Boards | Four saved boards |
+| [23-setup-field.png](23-setup-field.png) | 23.6, Setup: Field | A pack of Rangers selected, its techs in the info box |
+| [23-setup-lists.png](23-setup-lists.png) | 23.6, Setup: Army lists | The same board as two lists |
+| [23-cards.png](23-cards.png) | 23.6, The cards panel | One army-wide card held |
+| [23-battle.png](23-battle.png) | 23.6, Battle; The Charts panel | Paused at 0:05.0, the charts open |
+| [23-result.png](23-result.png) | 23.6, Result | The fourth try beside the three before it |
+| [23-charts.png](23-charts.png) | 23.6, The Charts panel | The total value of both armies on the setup |
+
+Where they differ from section 23, the section holds:
+
+- "Open a replay round", "Paste a board code", "Share", "Play as a match", "Play on as a match", "Repeat 20 times" and "Rewind this battle" belong to later versions (section 23.9); the boards have a Delete button that is not drawn.
+- The cards panel leaves out the categories whose cards do not act in a battle (R23.5) and the line of each card's first round.
+- The Charts panel has two pages, Value and Battle, where the drawing of the setup has three and that of the battle none.
+  Its split by "Player" waits for more players on a side.
+- The share of a damage row is of its own side's total, where the battle's drawing takes it of both sides' together.
+- The Result has a Charts button, and the sentence that compares a try with the one before is left to the table.
+- The info box is the Build screen's, with its stat icons, tech tiles and DPS.
