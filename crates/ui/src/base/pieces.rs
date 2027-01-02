@@ -310,16 +310,16 @@ texts! {
     pub(crate) const COACH_OPTIONAL: TextEntry = entry("base.coach.row.optional", "(optional)");
 
     /// Section 10.17, "The range key": the texts of step 7's two marks, the
-    /// white circle and the red ground. `KINDS` is the kinds that have a
+    /// white circle and the red aura. `KINDS` is the kinds that have a
     /// minimum range.
     pub(crate) const COACH_RANGE_KEY: [TextEntry; 2] = [
         entry(
             "base.coach.range_key.range",
-            "White dashes: they can hit enemies inside this line.",
+            "White dashes: maximum range. Units can target anything within their range circle.",
         ),
         entry(
             "base.coach.range_key.min_range",
-            "Red ground: too close to hit. Only KINDS packs have it, so every other pack shows only white.",
+            "Red aura: minimum range. Units must flee from or ignore any enemy within it. Only KINDS packs have one.",
         ),
     ];
 

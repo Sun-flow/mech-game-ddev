@@ -1010,8 +1010,8 @@ fn section_10_17_step_7_explains_the_range_circles() {
     assert!(the_coach::marks(&harness.ctx).is_empty(), "no highlight");
     for words in [
         "A pack you select or point at shows how far its units can hit.",
-        "White dashes: they can hit enemies inside this line.",
-        "Red ground: too close to hit. Only Sniper and Artillery packs have it, so every other pack shows only white.",
+        "White dashes: maximum range. Units can target anything within their range circle.",
+        "Red aura: minimum range. Units must flee from or ignore any enemy within it. Only Sniper and Artillery packs have one.",
     ] {
         assert!(shows(&harness, words), "{words}");
     }

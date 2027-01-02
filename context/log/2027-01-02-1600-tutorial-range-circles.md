@@ -15,4 +15,5 @@
   - `cargo clippy -p ui -p render --all-targets -- -D warnings`, `cargo fmt --check` and `python3 context/check.py` pass.
   - Seen on a virtual display at 1280 by 720, from the start of the tutorial to step 7, with a Chaff pack and with a Sniper selected.
 - Found on the way: the Battle screen's accessibility check of "Leave the tutorial?" was set to the Lock in step, which that screen does not show; it is set to the battle's step now, and passes.
+- After the first version: treemom gave the two definitions in her own words (2027-01-02 16:08 UTC), which the rows now use.
 - Open: F2, cards that overlap with techs, waits for treemom.

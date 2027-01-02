@@ -193,11 +193,11 @@ fn section_10_17_the_range_key() {
         [
             (
                 RowMark::Range,
-                "White dashes: they can hit enemies inside this line.".to_string()
+                "White dashes: maximum range. Units can target anything within their range circle.".to_string()
             ),
             (
                 RowMark::MinRange,
-                "Red ground: too close to hit. Only Sniper and Artillery packs have it, so every other pack shows only white.".to_string()
+                "Red aura: minimum range. Units must flee from or ignore any enemy within it. Only Sniper and Artillery packs have one.".to_string()
             ),
         ]
     );
