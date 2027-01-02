@@ -691,7 +691,7 @@ This happens outside `sim`, in floats, and never changes the state (CA4, ST5).
 
 No client ever sends game state.
 Players exchange their plans before each battle, every client runs the battle itself, and clients compare digests of their states to prove they agree (HR1 to HR3).
-During a battle the network carries only digests, chat, speed choices and keep-alives (and, rarely, a surrender or the news that a player is gone), so latency and loss cannot change or stall a fight (NE3).
+During a battle the network carries only digests, chat, speed choices and keep-alives (and, rarely, a surrender, the news that a player is gone or a changed choice on sharing, R22.12), so latency and loss cannot change or stall a fight (NE3).
 
 - **R7.1 Topology.** A match is a star: every client has one connection, to the host's client.
   The host relays the messages marked "relayed" below, unchanged, to every other client; its own messages of those types go to every client.
@@ -785,9 +785,9 @@ Two things never change, so that clients of different versions can still tell ea
   | A host-only type (`Welcome`, `Refuse`, `Lobby`, `Start`, `Phase`, `Gone`) arriving at the host; `Hello` a second time; a second `Commit` or `Reveal` from the same player for the same round and phase; a second `Digest` from the same player for the same round, attempt and tick; a `Digest` whose tick is not a multiple of 30 and that is not `last`, or whose tick is over the match's longest battle in ticks (section 4.4); a `Phase` that does not follow from the receiver's match state (R7.7); a client-only type (`Hello`, `SetColour`, `SetReady`, `SetName`, `Leave`) arriving at a client; a second `Welcome`; `Lobby` or `Start` arriving during a match before Game over; a first message to the host that is not `Hello`; `Start` arriving anywhere but in the lobby; `Lobby` before `Welcome`; `Refuse` after `Welcome`; a `Commit`, `Reveal`, `Digest` or `Continue` for a round or attempt that has not started yet, or a `Commit` or `Reveal` whose `attempt` is not 0; a host-only type whose `from` is not the host's slot 0 | Protocol error |
   | Anything about a round, attempt or phase that is already over (`Commit`, `Reveal`, `Digest`, `Continue`); `SetColour`, `SetReady` or `SetName` after `Start`; a match message (`Phase`, `Commit`, `Reveal`, `Digest`, `Continue`, `Surrender`, `Speed`) in the lobby or after the receiver reached Game over; `SetColour` for an entry another seat holds; a second `Continue` for the same round and attempt; a `Rematch` that arrives when the receiver is back in the lobby; a `SetShare` arriving at a client in the lobby, where the host's `Lobby` says a seat's choice | Ignored |
   | `Reveal` before the receiver has every `Commit`; `Digest` for the current round and attempt at a tick the receiver's battle has not reached (handled when it gets there, or as a difference if its battle ends first, section 7.5); `Continue` before the receiver's Result screen; `Rematch` before the receiver reached Game over | Kept, and handled when the receiver gets there |
-  | `Chat`, `Ping`, `Pong`, `Speed` during a match | Handled in every state |
+  | `Chat`, `Ping`, `Pong`, `Speed` during a match; `SetShare` at the host in the lobby, and everywhere from `Start`, Game over included (R22.12) | Handled in every state |
 
-  Where more than one row fits: a message of a type its sender may never send is a protocol error whatever else holds; otherwise a message about something already over, or one arriving in the lobby or after Game over, is ignored; otherwise a message for the current round and attempt that fits the "kept" row is kept.
+  Where more than one row fits: a message of a type its sender may never send is a protocol error whatever else holds; otherwise a message about something already over, or one arriving in the lobby or after Game over, is ignored, but for a `SetShare`, which the last row takes; otherwise a message for the current round and attempt that fits the "kept" row is kept.
   "Already over" and "not started yet" are judged against the receiver's own match state: the round and attempt it is in.
 
   Readings that stand (Q180): before `Welcome` a joiner expects only `Welcome` or `Refuse`; it ignores `Ping` and `Pong`, and anything else is a protocol error, shown as an unreachable host (section 7.3).
@@ -7540,8 +7540,8 @@ P80.9 to P80.11 of `context/open-questions/P80.md` and P81.1 to P81.3 of `contex
   When the setting changes while the game is in a lobby or a match (an Apply on the Settings screen, which the lobby, the escape menu and Game over open; R22.1), the game says `SetShare` with the new value.
   In the lobby the host gives the sender's seat that value and sends `Lobby`, and no `ready` changes (section 7.3).
   From `Start` the host relays it, as it relays `Speed`, and every client gives that player the value, at Game over too, so that the `Lobby` of a rematch (R7.16) has each seat's choice as it stands.
-  A player who is gone keeps the choice their game last said.
-  A joiner whose seat in `Start` holds another value than its setting, as after a change made while `Start` was on its way, says `SetShare` once when its match begins.
+  A player who is gone keeps the choice their game last said: a change they make after they left the match or lost the connection reaches nobody, and the copies written later go by what they last said (P81.1).
+  A joiner whose seat holds another value than its setting, in `Welcome`, in `Start` or in the `Lobby` of a rematch, as after a change made while that message was on its way, says `SetShare` once as it enters the lobby or its match begins.
   A copy goes by the values its game holds when it writes the match's file (R22.4): a player who turns Share matches off before Game over is named in no copy written after their `SetShare` arrived, and one who turns it on is named from then (P81.1).
   No screen shows a player's choice to another player (P81.3), and no event, log line or match file holds it; the other players' games hold it for the length of the lobby and the match.
   Against the AI with no network there is nobody to tell: the player's own seat holds the choice and nothing is said.
@@ -7554,8 +7554,9 @@ P80.9 to P80.11 of `context/open-questions/P80.md` and P81.1 to P81.3 of `contex
   The names stay in it: a display name is not counted as personal information here, and the files are to show one player's boards across matches (A269).
   The name of a player who declined, or has not been asked, is in no copy (A273): a game keeps another player's name only while that player's own game says that they share, and its own because it sends only when its player shares.
   The copies the sharing players of one match send have the same match ID, and each holds the names of the players who shared when it was written, so any one of them replays the match with those players named (A274).
-  The game remembers its seat and the players who agreed in a match the player left, whose file is written when the game is back at the main menu.
-  Where it cannot tell which seat is its own and who agreed, no person's name stays.
+  The match says with each file it writes whose names stay: the seats of the people who share at that moment, the local player's among them.
+  So a `SetShare` taken in the same update as the match's end counts, and so does one taken before the file of a match the player left is written, as the game goes back to the main menu.
+  A file that comes with no such seats keeps no person's name.
   It holds no chat, no network address, no path and no clock time of the player's machine.
   Nothing in it says which seat sent it.
   The file in `matches/` stays as it is, and the copy of a match in a feedback file still has its names emptied (section 13.10).
