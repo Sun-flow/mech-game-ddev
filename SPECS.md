@@ -115,7 +115,7 @@ With `system-proxy` off the upload does not read a proxy from the system or the 
   Accepted by treemom for the tree as first resolved (Q54), in the uses named: Unicode-3.0 (the Unicode data tables used by the network library's address handling and the interface library's text layout), the SIL Open Font License 1.1 with the Ubuntu Font Licence 1.0 (the fonts bundled with the interface library), the Boost Software License 1.0 (the Windows clipboard), CDLA-Permissive-2.0 (the list of root certificates) and the Unlicense (crates in the lock file for the web only, never compiled).
   A crate under any other licence, or under one of these five in a new use, is listed for her again.
   No licence file is added to the repository until treemom chooses one.
-- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, to the relay and the address lookup of the network library that connect them, the network library's request to the player's own router to open a port for the match, and, when the player presses Send on the Feedback screen, the game's own feedback service (Q11, Q71; R18.19; section 7.11).
+- Accounts, logins, telemetry, analytics, or any network traffic other than to the players of a match, to the relay and the address lookup of the network library that connect them, the network library's request to the player's own router to open a port for the match, and, when the player presses Send on the Feedback screen, the game's own feedback service (Q11, Q71; R18.19; section 7.11), and, while the player has turned on Share matches, the game's own service for each finished match (R22.11).
   A feedback file is written to the player's own disk and sent by the game only on Send; the feedback form can hand the system's browser the address of a new issue on the game's GitHub repository, filled in with the form's codes, and the browser sends it only when the player submits it there (sections 10.14 and 13.10; Q226, A200).
 - Any file, asset or extracted data from Mechabellum or another game (HR8).
 - Real names, email addresses, account, machine or user names, network addresses or home paths anywhere in the repository, its examples, logs or tests; examples use slot numbers ("player 0", "player 1"), "Player 1" and "Player 2", or the placeholder NAME (HR5, HR6; domain rule 18).
@@ -320,6 +320,7 @@ Dropping the transport closes every connection with code 0, waiting at most 3 s 
   It also gathers a feedback file's contents (section 10.14) and packs and makes the feedback upload (R18.15), one job at a time, so a job that arrives during an upload waits for it, at most the packing and the upload's 30 seconds.
   Closing the game waits for the job that is running, so the process may stay up to the packing and the upload's 30 seconds after the window is gone, and a start in that time runs as a second instance, under the next instance name (section 13.2).
   `reqwest`'s blocking client runs a thread of its own for as long as the client lives.
+- `game` sends a finished match, where the player shares them, on a short-lived thread of its own, `match-upload`, which nothing waits for, closing the game included (R22.6).
 - `game` starts hosting on a short-lived thread, which makes the network transport, waits for its sockets and hands the transport and its answer back to the main thread; the answer reaches `session` at the first update after it is in (section 5.2; Q298).
 - A battle state is only ever touched by one thread, and no battle is computed in parallel.
 
@@ -1013,6 +1014,7 @@ The delays come from a seeded generator and a fake clock.
   For it the operating system looks up the service's name, and on Windows the system's certificate check may ask the certificate's issuer whether the certificate was withdrawn; the game sends neither of these itself (P60.7).
   What a feedback file may contain is unchanged (HR7, LG6; section 13.10): no display name, chat, relay address, log folder or path, and network addresses only in a diagnostics log the player ticked although the form marked it.
   The service sees the sending machine's network address, as any server does, and does not keep it (R18.17).
+- **R22.11 What leaves the machine with a shared match** is in section 22.4: while the player has turned on Share matches, and never before, the game sends each finished match's file, with that player's display name and no other person's, to the same service, the one thing it sends without a press.
 
 ### 7.12 Reaching eight players
 
@@ -2358,8 +2360,14 @@ The line is not cleared by a key press or a click, and the message line and the 
 "Not now" sets `tutorial_seen` and the line goes; so do finishing the tutorial and leaving it (section 10.17).
 The button Tutorial stays on the menu whatever the setting.
 
+**The share prompt (R22.2; A268).** While the settings `share_matches` and `share_asked` are both off (section 12.11), as they are when the game opens for the first time, the main menu opens with a dialog over it that asks whether the player's finished matches may be sent to the game's developers.
+Section 22.1 has its words, its two buttons and when it is not shown.
+
 **States.**
 - Default: focus on Host match.
+- Share prompt showing: the dialog of R22.2 is over the menu, which takes no input, with focus on "No thanks".
+  The message line, when one shows under it, is not cleared by the key or the click that answers it.
+  Once it is answered, focus is back on the control the menu started it on: "Play the tutorial" while the tutorial is offered, otherwise the menu's first control.
 - Tutorial offered: focus starts on "Play the tutorial", also when the crash line's "Send feedback" stands above it (P61.9).
   When "Not now" has removed the line, focus goes to Host match (section 10.1, "Focus").
 - First run: the name field holds a generated name, "Player" and four digits, made once at the first start and saved; the game is fully usable without typing a name.
@@ -2391,7 +2399,8 @@ The button Tutorial stays on the menu whatever the setting.
 | Settings | Enter | Settings; Back returns here |
 | Send feedback | Enter | The Feedback screen (section 10.14); Cancel or Done returns here |
 | Send feedback (after the line "The game closed unexpectedly last time.") | Enter | The same screen, on the form "Report a problem" with About set to "Crash or freeze", and the files of that run offered (Q230) |
-| Display name | type; Enter, or moving focus away, saves | Saved in the settings file at once; sent only to the players of a match |
+| Display name | type; Enter, or moving focus away, saves | Saved in the settings file at once; sent only to the players of a match and, in the copy of a match the player shares themselves, to the game's service (R22.4) |
+| "Share matches" and "No thanks" on the share prompt | Enter; Escape answers "No thanks" | Closes the prompt and writes the answer to the settings file (R22.2) |
 | Quit | Enter | Closes the game |
 | Sandbox (only while the debug tools are on) | Enter | The sandbox (section 13.7; Q116) |
 | Units icon | Enter | Opens the Units guide (section 10.15); pressed again, closes it |
@@ -2837,7 +2846,7 @@ Numbers read "N%", "N° per second", "N ms" and "N fps", and Settings opens on t
 - **Controls:** the key-binding list (every action of section 12.10, the debug actions included also while the debug tools are off (Q120), with its two key slots, each with Change and Clear; then the fixed keys, read-only; in a narrow window an action's key slots stack under its name, Q121); pan speed, zoom speed, rotation speed, edge scrolling, camera easing; "Arrow keys move packs", with the line "Accessibility: on the Build screen the arrow keys move the selected packs, not the camera" under its name (Q148).
 - **Interface:** reduced motion; team patterns; health bars, with the choices "Never", "Impaired" and "Always" in that order (A169); damage numbers; "Pack names", with the line "On the Build screen, write each pack's name above it" under its name (A196).
   Then "Timer alert", with the line "A large countdown for the last 15 seconds of a timer" under its name (section 10.1; A198).
-- **Network:** display name; under "Advanced", the relay address, a field of up to 255 characters that the screen does not check (Q121).
+- **Network:** display name; "Share matches", with the line "Send each finished match to the game's developers, for improving and balancing the game" under its name (R22.1); under "Advanced", the relay address, a field of up to 255 characters that the screen does not check (Q121).
 - **Logging:** game event level; diagnostics level; network diagnostics, named "Network diagnostics" with the line "Records network addresses in the diagnostics log" under its name (Q121); "Open data folder" (it opens the folder that holds `logs`, `matches`, `reports` and `feedback`); and a read-only line, "Log folder: default" or "Log folder: custom".
   The folder itself is set with `--log-dir` or the `log_dir` key of the settings file and is never shown, because its path contains the user name.
 - **Audio** does not exist in the first milestone.
@@ -3947,6 +3956,8 @@ tutorial_seen = false        # the main menu no longer offers the tutorial
 [network]
 display_name = ""            # the first start fills in "Player" and four digits
 relay = ""                   # "" is the library's public relays; otherwise a relay URL
+share_matches = false        # send each finished match to the game's developers
+share_asked = false          # the main menu no longer asks about share_matches
 
 [logging]
 event_level = "normal"       # "normal", "detail"
@@ -3960,6 +3971,8 @@ ai_level = "medium"          # "easy", "medium", "hard": the level a new AI seat
 
 `tutorial_seen` (UI26) is written at once when it is set, as a changed display name is; nothing sets it back, and Apply on the Settings screen keeps it as it is.
 A missing key takes its default, so `version` did not rise for it.
+
+`share_asked` (R22.1) is written at once in the same way, with `share_matches` when the main menu's prompt is answered "Share matches" (R22.2); nothing sets it back, Apply keeps it as it is, and `version` did not rise for the two keys.
 
 `ai_level` (R19.2) is the level the local player, as host or against the AI, last gave an AI seat; one key serves the online lobbies and those against the AI (P63.3).
 The game writes it when the player changes an AI seat's level, at once, as it writes a changed display name.
@@ -4023,6 +4036,8 @@ A binding is the key's physical name with `Ctrl+` and `Alt+` in front where they
 | Interface | Tutorial offer (sections 10.2 and 10.17) | seen, not seen | not seen | no: the main menu and the tutorial set it |
 | Network | Display name | up to 24 characters; a longer one found in the settings file is replaced by the default (Q74) | "Player" and four digits, made at the first start | yes |
 | Network | Relay address (under Advanced) | empty, or a relay URL | empty | yes |
+| Network | Share matches (section 22.1) | on, off | off | yes, with the line "Send each finished match to the game's developers, for improving and balancing the game" |
+| Network | Share matches asked (section 22.1) | asked, not asked | not asked | no: the main menu's prompt sets it |
 | Logging | Game event level | normal, detail | normal | yes |
 | Logging | Diagnostics level (our own crates; other crates stay at warn) | error, warn, info, debug | warn | yes |
 | Logging | Log folder | empty (the default folder), or a folder | empty | no: the file or `--log-dir` only; the screen shows "default" or "custom" |
@@ -4548,6 +4563,7 @@ A status or outcome of an attempt or match that has not finished is written "not
 | `match_file_saved` | `kept` (`true` or `false`) | a match file is written (`false`, or `true` for a file already in `matches/kept/`) or moved to `matches/kept/` (`true`); written by `gamelog`, which writes the file (section 13.3) and writes this event after each write and each "Save match file" (Q92, Q221). The event's `match` says which file it is: the file's name holds display names, so no log holds it (A236) |
 | `feedback_saved` | `file` (name only), `kind`, `severity`, `screen`, `attachments` (how many files it holds) | a feedback file is written (section 13.10) |
 | `feedback_sent` | `file` (name only), `bytes` (the file's size), `ok` (`true` or `false`) | an upload of a feedback file has ended, sent or not, once for each attempt (R18.15) |
+| `match_sent` | `bytes` (the size of the copy that was to be sent, unpacked), `ok` (`true` or `false`) | the game tried to send a finished match to its service, once for each such match (R22.5); the event's `match` says which |
 | `unclean_exit` | `started` (the start time the file `INSTANCE.running` held) | the start finds that the previous run did not close cleanly (section 13.1) |
 
 At the "detail" level these are added, each with `tick`: `unit_died` (`unit`, `kind`, `killer`), `unit_spawned` (`unit`, `kind`), `barrier_broken` (`unit`), `rocket_intercepted` (`unit`), `interception_missed` (`unit`, the Interceptor whose shot at a rocket missed; R8.7, A186).
@@ -4935,6 +4951,7 @@ Network addresses appear only in a diagnostics log that holds them and that the 
 - **R18.18 One service for both uploads.** The path `/v1/match` is kept for uploading each match file at Game over, a later stage of the AI builder work that treemom approved in outline on 2026-12-21 and that is specified when it is opened: it is sent without a press, so it needs a consent setting that feedback does not.
   Until then the service answers that path 404, as any other.
   That stage reuses R18.15's client, R18.16's address and R18.17's program and storage.
+  It is section 22: once package 80 is deployed the service takes `POST /v1/match` as R22.8 says.
 
 What leaves the machine with an upload is R18.19, in section 7.11.
 
@@ -5134,7 +5151,7 @@ Nothing here is started until treemom opens the next milestone.
 - A unit with a beam that sweeps along a line on the ground and damages what it passes over, as an original design (treemom, Q345, 2026-12-18).
 - Tech trees, in which one branch closes another; a kind that only lays ground effects, if Q359 is answered so.
 - In a match of three or more players, a player who is out may keep watching, with a full view of every other player during the build phase, or leave to their own Game over screen, which shows the match so far and leads back to the main menu (Q77).
-- Uploading each match file at Game over, with a consent setting (the AI builder's later stage; R18.18).
+- The board database and what the AI reads from uploaded matches (the AI plan's fourth stage; section 22.8).
 - Old backlog ideas listed at the end of `context/legacy.md`.
 
 ### 15.3 Out of scope
@@ -6581,6 +6598,7 @@ Her answer to Q438 (A201): a guided match against the AI.
   | Interface | Tutorial offer | seen, not seen | not seen | no: the main menu sets it |
 
   A missing key takes its default, so the file's `version` does not rise for these.
+  A feedback file's `settings` (section 13.10) holds the two keys, as it holds every key but the three that section leaves out: they are no name and no address.
   Moved by package 57: `pack_names`, its row and its line on the Interface page are in sections 12.11 and 10.9.
 - **The protocol and the match file** are unchanged by this section but for the range of `tech`, 1 to 40 (section 7.2); the battle state holds 40 tech levels for a kind where it held 39 (section 18.3), so a mismatch report's state has that layout.
 - **The feedback file** is format 2 (section 18.9).
@@ -7467,3 +7485,150 @@ So that the packages do not meet in one place:
 Packages 73 and 74 both add tech rows and unit fields: the rows stand in the order of their numbers and 73's fields come first, and the second of the two to merge takes `main` first.
 Package 74 touches R8.12 nowhere: the dodge is asked before a hit's damage and Regeneration heals in step 4, so the amount's order is package 73's alone.
 Each writes its tests in a file of its own, and neither changes the other's rule files.
+
+## 22. Match uploads
+
+This section belongs to the work treemom opened on 2027-01-01 with "let's do match uploads too" (brief B0.24).
+It is the third stage of the plan for the AI that she approved in outline on 2026-12-21, the stage R18.18 kept the path `/v1/match` for; her words for it (brief B0.18): "methods for online games to live-report game statistics at the end of their matches, to a database we can use to sample them", and "ability to submit games to a database that can be drawn from for positioning insights and drafts of strong boards".
+It is not built until it is merged.
+Everything outside this section that it does not change holds as written; sections 2.4, 5.3, 7.11, 10.2, 10.9, 12.11, 13.2, 13.10 and 15.2 each say in one place that this section adds to them.
+
+**What it builds.** With the player's consent, asked when the game first opens, the game sends the file of each match it finishes, with the player's own display name, to the game's own service; the service stores it; treemom's account fetches the files.
+What is made of the files, the board database of the plan's fourth stage and anything the AI reads, is not in this section (section 22.8).
+
+**Decisions.** treemom answered P80.1 to P80.8 on 2027-01-01 (A268 to A271), and P80.12 the same day (A273).
+P80.9 to P80.11 of `context/open-questions/P80.md` are readings she has not answered: a rule that names one of them is written on its default and holds until she does.
+
+### 22.1 Consent: the setting and the prompt
+
+- **R22.1 The setting (A268, A270).** Two keys of `[network]` in the settings file (section 12.11): `share_matches`, off by default, and `share_asked`, off by default.
+  While `share_matches` is off the game sends no match, and opens no connection for one.
+  The Settings screen's Network page (section 10.9) shows it under the display name, as "Share matches", on or off, with the line "Send each finished match to the game's developers, for improving and balancing the game" under its name.
+  It is staged and applied like the page's other settings, and a change acts on the matches that end after the Apply.
+  `share_asked` is not on the screen: the prompt below sets it, it is written at once, nothing sets it back, and Apply keeps it as it is.
+  An Apply that changes `share_matches` turns `share_asked` on too: a player who chose on the Settings screen is not asked.
+- **R22.2 The prompt (A268, A270).** The main menu (section 10.2) asks in a dialog over it (section 10.1, "Dialogs") while both keys are off: so when the game opens for the first time, and at a later start for a player who has not answered, as one who had the game before this section or who closed it with the dialog open.
+  It is not shown with the debug tools on (section 13.7) or in a build with no service address (R18.16), which send nothing (R22.3).
+  The dialog reads "Share your finished matches with the game's developers, for improving and balancing the game?", under that in small muted text "A match is sent with your display name and without chat. You can change this in Settings, under Network.", and has the buttons "Share matches" and "No thanks".
+  "Share matches" turns both keys on and writes the settings file at once; the matches that end from then on are sent (R22.3).
+  "No thanks" turns `share_asked` on and writes the file at once.
+  After either the prompt is not shown again, and the setting stays on the Network page.
+  Focus starts on "No thanks", which Escape also answers, as in every dialog (A179; P80.11), so a key pressed to get on does not give consent.
+  After the answer focus is back on the control the menu started it on (section 10.2, "States").
+- **R22.3 Which matches are sent (A271).** A match can be sent when its file is written with an outcome (section 13.3, field 9 not 0), so at Game over, and all of these hold:
+  - some attempt of it has status 1, verified: a battle of it counted;
+  - it is not the tutorial's match (section 10.17);
+  - it did not start from a situation (section 13.11);
+  - the debug tools are off (section 13.7), so a debug build and a run with `--debug` send none;
+  - the build has a service address (R18.16).
+
+  A match against the AI is sent like an online one, and so is one that ended in a surrender or a forfeit.
+  A replay, the bench scene and the sandbox write no match file (section 13.2) and send nothing.
+  In an online match each client decides by its own setting and sends its own copy; the game does not tell the other players of a match what a player's setting is.
+  That copy holds the sharer's own display name and no other person's (R22.4; A273), so the name of a player who has not agreed is in no copy that is sent.
+  A match is sent at most once by a client, when its file is written at Game over with `share_matches` on.
+  Turning the setting on sends no earlier match.
+
+### 22.2 What is sent
+
+- **R22.4 The copy (A269, A273; P80.9).** The match file as section 13.3 lays it out and as `session` produced it at Game over, with `started` 0 and with the `name` of every person's seat but the sender's own emptied.
+  So it holds the game version, the match ID, the layout and the settings, each seat's slot, team, colour and whether it is a person or an AI of which level, the sender's display name and the names the match gave its AI seats, the ban lists, every round's plans with their nonces and the attempts with their digests, and the outcome.
+  The sender's name stays in it: a display name is not counted as personal information here, and the files are to show one player's boards across matches (A269).
+  The other people's names do not: a player's name is sent only by that player's own game, once they have agreed, so the name of a player who declined, or has not been asked, is in no copy (A273).
+  The copies the sharing players of one match send have the same match ID, and together they hold the names of those players whose copy arrived, and of nobody else.
+  The game remembers its seat in a match the player left, whose file is written when the game is back at the main menu.
+  Where it cannot tell which seat is its own, no person's name stays.
+  It holds no chat, no network address, no path and no clock time of the player's machine.
+  The one person's name in it shows which seat sent it.
+  The file in `matches/` stays as it is, and the copy of a match in a feedback file still has its names emptied (section 13.10).
+- **R22.5 The request.** One HTTPS `POST` to the service address (R18.16) plus `/v1/match`, with the copy's bytes packed with gzip as the body, `Content-Type: application/gzip` and the header `X-Game-Version`, made by the client of R18.15 with its limits: 30 seconds for the whole exchange, no redirect followed, the server's certificate checked against the system's roots, no proxy read.
+  A copy that packs to more than 256 KiB is not sent: no match comes near that (an eight-player round robin of forty rounds packs to under 8 KiB), and the service takes no more (R22.8).
+  A response with status 201 is success; anything else, and any failure to connect, is a failure.
+  There is one attempt: a match that was not sent is not tried again, then or at a later start (A271).
+  Each attempt, and a copy too large to send, ends with a `match_sent` event (section 22.5), and a failure also with one diagnostics line at level warn that holds the status or the kind of failure and no address.
+- **R22.6 Off the play path.** The request is made on a thread of its own, named `match-upload`, started for that one match and ended with it; the match, the Game over screen and a rematch never wait for it.
+  Closing the game does not wait for it either: an upload cut off by Quit is lost.
+  The feedback upload keeps the worker thread of section 5.3.
+- **R22.7 What the player sees (A270).** Nothing: sending is silent.
+  No screen says that a match is being sent, was sent or could not be sent; the `match_sent` event and, after a failure, the diagnostics line of R22.5 are the record.
+
+### 22.3 The service
+
+- **R22.8 `POST /v1/match`.** The program of R18.17 takes the copy packed, as R22.5 sends it, or plain; a body that starts with gzip's two bytes is a packed one.
+  It refuses a body over 256 KiB as sent (status 413), so that nobody fills the storage through it.
+  Of a packed body it keeps only the start, at most the first 1 KiB of what it unpacks to.
+  It reads the start of the file and nothing more: the 12 header bytes of R7.2, which must have the four bytes `4D 47 44 31`, type 100, a zero reserved byte and a length of at most 16 MiB; the protocol version, which it keeps; then `game_version`, a version text; then the 16 bytes of `match_id` and the byte `layout`.
+  A body without such a start is refused (400).
+  The rest of the file has a layout that changes from version to version, so the service does not read it: whether a file is a true match is found when it is fetched and replayed (R22.10).
+  Otherwise it stores the body as sent as one object, `match/YYYY/MM/DD/ID.mgm`, ID being 16 random hexadecimal digits, adds one row to the index table `matches` (the time received, ID, `game_version`, the protocol version, the match ID as 32 hexadecimal digits, `layout`, the size of the body in bytes) and answers 201.
+  It keeps no sender address, no header of the request and no log of them, as for feedback, and nothing can be read through it.
+- **R22.9 The limit.** One address may make 20 requests to `/v1/match` in 60 seconds, counted by a rate limiting binding of its own, so that the eight players of a round robin behind one address are all taken and a match upload never uses up the 5 of `/v1/feedback`; a request over it is answered 429 and stored nowhere.
+- **R22.10 Fetching.** `python3 server/fetch.py --matches --since YYYY-MM-DD --out FOLDER` lists the rows of `matches` received on or after that date and writes each object to FOLDER as `ID.mgm`, unpacked, refusing one that unpacks to more than a match file's 12 bytes and 16 MiB.
+  A fetched file holds its sender's display name (R22.4): it is a tester's data, kept out of the repository like the files of a data folder (`context/notes.md`, "Hazards").
+  Several clients send the same match, and anyone can post to a public address: the table shows each row's match ID, and what reads the files later keeps one copy of a match and only files that `mech-harness verify` replays to the digests they hold.
+  The service is deployed as R18.17 says, on a merge to `main`; the new table is made by `schema.sql`, which that deploy runs.
+
+### 22.4 What leaves the machine
+
+- **R22.11** The upload of R22.5 is the third kind of connection the game opens, after a match's and the feedback upload, and the only thing the game sends without a press; it is made only while `share_matches` is on.
+  Section 2.4's bullet on network traffic allows it: "and, while the player has turned on Share matches, the game's own service for each finished match (R22.11)".
+  The answer to Q11, "no telemetry", is narrowed by this section as it was by A200, and by treemom's answer that asks for the prompt (A268): a player's game still sends nothing about the machine, of the players only that player's own display name (A269, A273), and nothing at all until that player has said yes.
+  The service sees the sending machine's network address, as any server does, and does not keep it (R22.8).
+  The service has no way for a player to find or take back a match that was sent; the root `README.md` says so where it describes the setting.
+
+### 22.5 Settings, events and versions
+
+- **Client settings (section 12.11),** two keys in `[network]`:
+
+  ```toml
+  share_matches = false        # send each finished match to the game's developers
+  share_asked = false          # the main menu no longer asks about share_matches
+  ```
+
+  | Group | Setting | Values | Default | On the settings screen |
+  | --- | --- | --- | --- | --- |
+  | Network | Share matches (section 22.1) | on, off | off | yes, with the line "Send each finished match to the game's developers, for improving and balancing the game" |
+  | Network | Share matches asked (section 22.1) | asked, not asked | not asked | no: the main menu's prompt sets it |
+
+  A missing key takes its default, so the file's `version` does not rise for these.
+  A feedback file's `settings` (section 13.10) holds the two keys, as it holds every key but the three that section leaves out: they are no name and no address.
+- **Events (section 13.2).** `match_sent`, with `match`, `bytes` (the size of the copy, unpacked) and `ok` (`true` or `false`), written once for each match the game tried to send.
+- **The protocol, the match file and the simulation** are unchanged; no version rises for this section.
+- **Threads (section 5.3).** `game` starts one short-lived thread for each match it sends (R22.6).
+- **Section 15.2 (Later)** loses "Uploading each match file at Game over, with a consent setting" and gains "The board database and what the AI reads from uploaded matches (the AI plan's fourth stage)".
+- **The root `README.md`** gains a section "Share your matches", which says what is sent, the player's own display name included, that it is off until the player says yes, where to turn it off, and that a sent match cannot be taken back.
+
+### 22.6 Screens
+
+- **Main menu (section 10.2).** The prompt of R22.2, a dialog over the menu.
+- **Game over (section 10.8)** is as it was: nothing on it tells of sharing (R22.7).
+- **Settings (section 10.9),** the Network page: display name; "Share matches" with its line; under "Advanced", the relay address.
+
+### 22.7 Acceptance criteria
+
+Their mark is "Uploads".
+
+| # | Mark | Criterion | Covers |
+| --- | --- | --- | --- |
+| AC149 | Uploads | With `share_matches` off, a match played to Game over posts nothing to a local test server, also after "No thanks"; with it on, one request reaches `/v1/match` for the match, its body unpacking to a match file with the match's ID, rounds and outcome, the sender's name and the AI seats' names as the match had them, every other person's name empty and `started` 0, and a `match_sent` event with `ok` true follows; a second write of the file posts nothing more; the Game over screen shows nothing of it. | LG8 |
+| AC150 | Uploads | With both keys off and a service address, the main menu opens with the prompt over it and focus on "No thanks"; it does not show with the debug tools on, without a service address, or once either key is on; "Share matches" writes both keys, and the next match played to Game over is posted; "No thanks", and Escape, write `share_asked` alone; after an answer the prompt is gone, at the next start too, and focus is where the menu starts it. | LG8, UI31 |
+| AC151 | Uploads | An answer of 500, no answer within the time limit, and no server each leave the Game over screen usable and as it is without sharing, and write `match_sent` with `ok` false and a diagnostics line with no address; nothing is sent again. | LG8 |
+| AC152 | Uploads | The service's program, run locally, stores a match file's copy, packed or plain, as sent, and one row of `matches` with its version, protocol version, match ID and layout, and answers 201; it answers 413 for a body over 256 KiB, 400 for a body that does not start as a match file does or does not unpack, and 429 past the limit; a feedback file posted to `/v1/match` and a match file posted to `/v1/feedback` are refused; nothing it stores holds a header or an address of the request. | LG8 |
+| AC153 | Uploads | `server/fetch.py --matches` writes each stored copy unpacked under its ID, and `mech-harness verify` passes on a copy the game sent. | LG8 |
+| AC154 | Playtest | On a released build, a match played with Share matches on appears in the list `server/fetch.py --matches` prints, and replays. | LG8 |
+
+### 22.8 What is not in this section
+
+- What is made of the files: choosing one copy of a match, verifying in bulk, the board database, the AI's openings and the harness's test layouts (the plan's fourth stage), and the positioning model (the fifth).
+- Sending a match again after a failure, and sending the matches played before the setting was turned on.
+- A way to read, list or delete files through the service.
+- The host passing a player's choice to the other players of a match (A271).
+- A line on any screen that says a match was sent (A270).
+
+### 22.9 Build plan
+
+One package, 80, on the rules of section 15.6 and of "Parallel branches" in `context/setup.md`; it does not change the simulation.
+
+| # | Package | Crate | Sections to read | Needs | Tier |
+| --- | --- | --- | --- | --- | --- |
+| 80 | Match uploads: the two settings keys and the Network page's row; the copy, the client's second path and the upload thread; the main menu's prompt; the event; the service's `/v1/match`, its table and limit; `fetch.py --matches`; the README's section | `settings`, `protocol`, `gamelog`, `game`, `ui`, and `server/` | 5.3, 7.11, 10.2, 10.9, 12.11, 13.2, 13.3, 13.10, 22 | package 60 merged | Deep |

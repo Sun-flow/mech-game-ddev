@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use super::test_support::{Answer, TestServer, noise, refused_address};
 use super::{
-    FEEDBACK_PATH, Failure, PACKED_TYPE, SERVICE_ADDRESS, Service, TIME_LIMIT, UPLOAD_LIMIT_BYTES,
-    VERSION_HEADER, post_feedback,
+    FEEDBACK_PATH, Failure, MATCH_LIMIT_BYTES, MATCH_PATH, PACKED_TYPE, SERVICE_ADDRESS, Service,
+    TIME_LIMIT, UPLOAD_LIMIT_BYTES, VERSION_HEADER, post_feedback, post_match,
 };
 
 /// A time limit long enough for a server on this machine.
@@ -100,6 +100,50 @@ fn r18_15_one_post_with_the_file_as_its_body() {
     for name in ["cookie", "authorization", "referer", "from"] {
         assert_eq!(request.header(name), None, "{name}");
     }
+}
+
+/// R22.5: a match's copy goes the same way to `/v1/match`: one packed
+/// `POST` with the same headers, 201 is success, and any other status is a
+/// failure that is not tried again.
+#[test]
+fn r22_5_a_match_is_posted_to_its_own_path() {
+    assert_eq!(MATCH_PATH, "/v1/match");
+    let copy = [b"MGD1".as_slice(), &noise(2_000)].concat();
+    let server = TestServer::start(vec![Answer::Status(201), Answer::Status(429)]);
+    assert_eq!(post_match(&server.service(SOON), &copy, "0.7.0"), Ok(()));
+    assert_eq!(
+        post_match(&server.service(SOON), &copy, "0.7.0"),
+        Err(Failure::Status(429))
+    );
+    let requests = server.requests();
+    assert_eq!(requests.len(), 2, "one request for each call");
+    let request = &requests[0];
+    assert_eq!(request.method, "POST");
+    assert_eq!(request.path, "/v1/match");
+    assert_eq!(request.header("content-type"), Some("application/gzip"));
+    assert_eq!(request.header("content-encoding"), None);
+    assert_eq!(request.header("x-game-version"), Some("0.7.0"));
+    assert_eq!(request.body[..2], [0x1f, 0x8b]);
+    assert_eq!(request.file(), copy);
+    for name in ["cookie", "authorization", "referer", "from"] {
+        assert_eq!(request.header(name), None, "{name}");
+    }
+    // R22.5: a copy that packs to more than 256 KiB is not sent; feedback
+    // of that size is (R18.15).
+    assert_eq!(MATCH_LIMIT_BYTES, 256 * 1024);
+    let large = noise(400 * 1024);
+    assert_eq!(
+        post_match(&server.service(SOON), &large, "0.7.0"),
+        Err(Failure::TooLarge)
+    );
+    assert_eq!(server.requests().len(), 2);
+    let taken = TestServer::start(vec![Answer::Status(201)]);
+    assert_eq!(post_feedback(&taken.service(SOON), &large, "0.7.0"), Ok(()));
+    // A match as large as any played goes.
+    assert_eq!(
+        post_match(&taken.service(SOON), &noise(100 * 1024), "0.7.0"),
+        Ok(())
+    );
 }
 
 /// R18.15: anything but 201 is "Not sent", with the status as the kind of

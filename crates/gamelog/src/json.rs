@@ -241,6 +241,7 @@ fn event_fields(kind: &EventKind) -> Value {
         EventKind::FeedbackSent { file, bytes, ok } => {
             json!({"file": file, "bytes": bytes, "ok": ok})
         }
+        EventKind::MatchSent { bytes, ok } => json!({"bytes": bytes, "ok": ok}),
         EventKind::UncleanExit { started } => json!({"started": started}),
         EventKind::UnitDied { unit, kind, killer } => json!({
             "unit": unit.0,

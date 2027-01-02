@@ -46,6 +46,7 @@ pub use values::LobbyMode;
 pub use values::LobbyTable;
 pub use values::LobbyTables;
 pub use values::LoggingSettings;
+pub use values::NetworkSettings;
 pub use values::NumberSetting;
 pub use values::Settings;
 pub use values::TeamPatterns;

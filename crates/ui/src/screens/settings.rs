@@ -608,6 +608,7 @@ impl PageDrawer<'_, '_> {
             }
             Page::Network => {
                 self.row(ui, Row::DisplayName);
+                self.row(ui, Row::ShareMatches);
                 ui.add_space(ITEM_SPACING_POINTS);
                 ui.label(RichText::new(text(&ADVANCED)).strong());
                 self.row(ui, Row::Relay);
@@ -1001,6 +1002,13 @@ texts! {
 
     /// Network.
     pub(crate) const DISPLAY_NAME: TextEntry = entry("settings.display_name", "Display name");
+    /// Network (R22.1).
+    pub(crate) const SHARE_MATCHES: TextEntry = entry("settings.share_matches", "Share matches");
+    /// Network: the line under "Share matches" (section 10.9).
+    pub(crate) const SHARE_MATCHES_NOTE: TextEntry = entry(
+        "settings.share_matches.note",
+        "Send each finished match to the game's developers, for improving and balancing the game",
+    );
     /// Network: the heading the relay address is under.
     pub(crate) const ADVANCED: TextEntry = entry("settings.advanced", "Advanced");
     /// Network, under "Advanced".
@@ -1230,6 +1238,7 @@ fn row_note(row: Row) -> Option<&'static TextEntry> {
         Row::TimerAlert => Some(&TIMER_ALERT_NOTE),
         Row::NetworkDiagnostics => Some(&NETWORK_DIAGNOSTICS_NOTE),
         Row::PackNames => Some(&PACK_NAMES_NOTE),
+        Row::ShareMatches => Some(&SHARE_MATCHES_NOTE),
         _ => None,
     }
 }
@@ -1257,6 +1266,7 @@ fn row_text(row: Row) -> &'static TextEntry {
         Row::PackNames => &PACK_NAMES,
         Row::TimerAlert => &TIMER_ALERT,
         Row::DisplayName => &DISPLAY_NAME,
+        Row::ShareMatches => &SHARE_MATCHES,
         Row::Relay => &RELAY,
         Row::EventLevel => &EVENT_LEVEL,
         Row::DiagLevel => &DIAG_LEVEL,

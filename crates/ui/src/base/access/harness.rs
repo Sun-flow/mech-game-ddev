@@ -77,6 +77,7 @@ pub(crate) fn app_status() -> AppStatus<'static> {
         crash_offer: false,
         tutorial: false,
         camera_input: camera::CameraInput::default(),
+        ask_share_matches: false,
         feedback: FeedbackStatus::default(),
         replays: ReplaysStatus::default(),
     }

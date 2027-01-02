@@ -606,7 +606,8 @@ fn section_13_10_the_settings_without_name_relay_and_log_folder() {
         groups,
         ["display", "controls", "interface", "network", "logging"]
     );
-    assert!(keys_of(&table, "network").is_empty());
+    // The two keys of section 22.1 are no name and no address.
+    assert_eq!(keys_of(&table, "network"), ["share_matches", "share_asked"]);
     assert_eq!(
         keys_of(&table, "logging"),
         ["event_level", "diag_level", "network_diagnostics"]

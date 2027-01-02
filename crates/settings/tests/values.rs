@@ -59,6 +59,9 @@ fn the_defaults_are_those_of_the_spec() {
     assert!(!interface.tutorial_seen);
     assert_eq!(settings.network.display_name, "");
     assert_eq!(settings.network.relay, "");
+    // R22.1: off until the player says yes, and not yet asked.
+    assert!(!settings.network.share_matches);
+    assert!(!settings.network.share_asked);
     let logging = &settings.logging;
     assert_eq!(logging.event_level, EventLevel::Normal);
     assert_eq!(logging.diag_level, DiagLevel::Warn);

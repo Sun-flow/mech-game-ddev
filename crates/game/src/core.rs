@@ -39,6 +39,7 @@ use crate::input::{Gate, InputLayer, KeyPress, KeyRoute};
 use crate::logsink::{LogSink, hand_to_log, levels_of};
 use crate::replays;
 use crate::scene;
+use crate::share::Sharing;
 use crate::startup::{app_event, save_settings, this_os};
 use crate::tools::{Phase, PhaseWatch, ToolEvent, Tools, current_view};
 use crate::transport::{Online, TransportFactory, has_network_session};
@@ -253,8 +254,15 @@ pub struct Core {
     feedback: Form,
     /// Where Send uploads a feedback file (R18.15, R18.16): the game's own
     /// service, which no setting changes. A build whose address is empty
-    /// offers no Send.
+    /// offers no Send. A shared match goes to the same service (R22.5).
     feedback_service: Service,
+    /// Sharing finished matches (section 22): the match that could last be
+    /// sent.
+    sharing: Sharing,
+    /// The match the session was last in and this player's seat in it, for
+    /// the copy of its file that is shared (R22.4): the file of a match
+    /// the player left is written when the session is back at the menu.
+    own_seat: Option<(protocol::MatchId, u8)>,
     /// The file being replayed, for the files the Feedback screen offers.
     replay_path: Option<PathBuf>,
     /// The Replays screen's part that only `game` holds (section 10.16).
@@ -345,6 +353,8 @@ impl Core {
             graphics_backend: GraphicsBackend::None,
             feedback: Form::default(),
             feedback_service: Service::of_this_build(),
+            sharing: Sharing::default(),
+            own_seat: None,
             replay_path: None,
             replays: replays::Page::default(),
             times: FrameTimes::default(),
@@ -873,6 +883,7 @@ impl Core {
             } else {
                 CameraInput::default()
             },
+            ask_share_matches: self.asks_to_share_matches(),
             feedback: self.feedback.status(self.feedback_service.exists()),
             replays: self.replays.status(self.tools.replay_from_list()),
         };
@@ -1014,6 +1025,7 @@ impl Core {
             AppRequest::DismissNotice => self.match_file_unreadable = false,
             AppRequest::ApplySettings(staged) => self.apply_settings(*staged),
             AppRequest::KeepMatchFile => self.keep_match_file(),
+            AppRequest::AnswerShareMatches { share } => self.answer_share_matches(share),
             AppRequest::KeepDisplay => self.keep_display(),
             AppRequest::RevertDisplay => self.revert_display(),
             AppRequest::CaptureKey => self.input.start_capture(),
@@ -1239,6 +1251,62 @@ impl Core {
     }
 
     // -----------------------------------------------------------------
+    // Sharing finished matches (section 22).
+    // -----------------------------------------------------------------
+
+    /// R22.3: a match file was written. One that can be sent is sent when
+    /// the player shares their matches; never the tutorial's match, and
+    /// nothing while the debug tools are on.
+    fn share_match_file(&mut self, file: &protocol::MatchFile) {
+        let may = !self.debug_tools && file.match_id != TUTORIAL_MATCH_ID;
+        // R22.4: the copy keeps the name of this player's own seat alone,
+        // which the session's match told; without it, no person's name.
+        let own = self
+            .own_seat
+            .filter(|(match_id, _)| *match_id == file.match_id)
+            .map(|(_, slot)| slot);
+        let to = self.sending();
+        self.sharing.match_file_written(
+            file,
+            own,
+            may,
+            &self.settings.network,
+            to.as_ref(),
+            &self.log,
+        );
+    }
+
+    /// R22.2: whether the main menu shows its prompt: the player has not
+    /// answered and shares nothing, and this run could send a match: the
+    /// build has a service and the debug tools are off.
+    fn asks_to_share_matches(&self) -> bool {
+        let network = &self.settings.network;
+        !network.share_asked
+            && !network.share_matches
+            && !self.debug_tools
+            && self.feedback_service.exists()
+    }
+
+    /// R22.2: the answer to the main menu's prompt. "Share matches" turns
+    /// both keys on, "No thanks" turns `share_asked` on, and the settings
+    /// file is written at once. An answer when nothing was asked changes
+    /// nothing.
+    fn answer_share_matches(&mut self, share: bool) {
+        if !self.asks_to_share_matches() {
+            return;
+        }
+        self.settings.network.share_asked = true;
+        self.settings.network.share_matches = share;
+        self.write_settings();
+    }
+
+    /// Waits for a match upload that is on its way to end.
+    #[cfg(test)]
+    pub fn wait_for_match_upload(&mut self) {
+        self.sharing.wait();
+    }
+
+    // -----------------------------------------------------------------
     // Settings and display modes (section 10.9).
     // -----------------------------------------------------------------
 
@@ -1252,6 +1320,10 @@ impl Core {
         // Not on the Settings screen (section 12.11): what was staged
         // before the tutorial was seen does not bring its offer back.
         staged.interface.tutorial_seen |= self.settings.interface.tutorial_seen;
+        // Nor is `share_asked` (R22.1): nothing sets it back, and a choice
+        // made on the Settings screen is an answer to the prompt.
+        let chose_sharing = staged.network.share_matches != self.settings.network.share_matches;
+        staged.network.share_asked |= self.settings.network.share_asked || chose_sharing;
         let applied = apply_staged(&self.settings, staged);
         self.settings = applied.settings;
         // What the player applied is what the file holds from now on.
@@ -1380,6 +1452,12 @@ impl Core {
     /// requests to the transport, and the presentation events to the
     /// interface's next frame, the renderer and the camera.
     fn route(&mut self, output: Output) {
+        if let Place::Match(in_match) = &self.session.view().place {
+            self.own_seat = Some((in_match.match_id, in_match.local_slot.0));
+        }
+        for file in &output.match_files {
+            self.share_match_file(file);
+        }
         hand_to_log(self.log.as_ref(), output.game_events, output.match_files);
         for request in output.report_requests {
             self.worker.request(request);

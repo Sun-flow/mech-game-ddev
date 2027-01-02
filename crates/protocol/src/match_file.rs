@@ -126,7 +126,8 @@ pub struct FileSeat {
     pub builder: AiLevel,
     /// The name the match showed for the seat, at most 24 characters
     /// (A133); empty in the copy inside a mismatch report or a feedback
-    /// file.
+    /// file, and for every person but the sender in the copy a player
+    /// shares (R22.4).
     pub name: String,
 }
 
@@ -296,6 +297,25 @@ impl MatchFile {
             seat.name.clear();
         }
         self
+    }
+}
+
+impl MatchFile {
+    /// R22.4: the copy of a finished match that the player in slot
+    /// `sender` shares: the file with no clock time of the player's
+    /// machine and with the name of every other person's seat emptied
+    /// (A273). The sender's own name stays (A269), and so do the names the
+    /// match gave its AI seats. With no `sender`, where the game cannot
+    /// tell which seat is its own, no person's name stays.
+    pub fn shared_copy(&self, sender: Option<u8>) -> MatchFile {
+        let mut copy = self.clone();
+        copy.started = 0;
+        for seat in &mut copy.seats {
+            if seat.kind == SeatKind::Person && Some(seat.slot) != sender {
+                seat.name.clear();
+            }
+        }
+        copy
     }
 }
 

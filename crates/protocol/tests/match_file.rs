@@ -164,6 +164,41 @@ fn section_13_3_match_file_round_trips() {
     assert_round_trips(&minimal_file());
 }
 
+/// R22.8: the start of every match file, which the upload service reads
+/// and nothing else does by position: the 12 header bytes (the four fixed
+/// bytes, the protocol version, type 100, a zero byte, the payload's
+/// length), then the game version as a length byte and its characters, the
+/// 16 bytes of the match ID and the layout's byte. A change here needs the
+/// same change in `server/src/worker.js`.
+#[test]
+fn r22_8_the_start_the_upload_service_reads() {
+    for file in [sample_file(), minimal_file()] {
+        let bytes = encode_match_file(&file);
+        assert_eq!(&bytes[0..4], &[0x4D, 0x47, 0x44, 0x31]);
+        assert_eq!(
+            u16::from_le_bytes([bytes[4], bytes[5]]),
+            protocol::envelope::PROTOCOL_VERSION
+        );
+        assert_eq!(bytes[6], 100);
+        assert_eq!(bytes[7], 0);
+        let length = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
+        assert_eq!(length as usize, bytes.len() - 12);
+        let version = file.game_version.as_bytes();
+        assert!(version.len() <= 32, "one length byte");
+        assert_eq!(usize::from(bytes[12]), version.len());
+        let id_at = 13 + version.len();
+        assert_eq!(&bytes[13..id_at], version);
+        assert_eq!(&bytes[id_at..id_at + 16], &file.match_id.0);
+        assert_eq!(bytes[id_at + 16], file.layout);
+        // The copy a player shares (R22.4) starts the same way, but for
+        // its length, which the clock time and the names no longer add
+        // to.
+        let copy = encode_match_file(&file.shared_copy(None));
+        assert_eq!(&copy[..8], &bytes[..8]);
+        assert_eq!(&copy[12..id_at + 17], &bytes[12..id_at + 17]);
+    }
+}
+
 #[test]
 fn section_13_3_minimal_file_bytes() {
     let mut payload = vec![1, b'v'];
@@ -582,6 +617,46 @@ fn a133_without_names_empties_every_seat_name_and_nothing_else() {
         seat.name = String::new();
     }
     assert_eq!(copy, expected);
+}
+
+/// R22.4 (A269, A273): the copy a player shares keeps that player's own
+/// name and the AI seats' names, empties every other person's, and has no
+/// clock time; it is the file otherwise.
+#[test]
+fn r22_4_the_shared_copy_keeps_the_senders_name_alone() {
+    let mut file = sample_file();
+    file.started = 1_798_797_000_000;
+    let seat = |slot: u8, kind: SeatKind, name: &str| FileSeat {
+        slot,
+        team: slot,
+        kind,
+        colour: slot + 1,
+        builder: AiLevel::Random,
+        name: name.to_string(),
+    };
+    file.seats = vec![
+        seat(0, SeatKind::Person, "Kestrel"),
+        seat(1, SeatKind::Person, "Halcyon"),
+        seat(2, SeatKind::Ai, "Vector"),
+    ];
+    let names = |sender| -> Vec<String> {
+        let copy = file.shared_copy(sender);
+        assert_eq!(copy.started, 0);
+        let mut expected = file.clone();
+        expected.started = 0;
+        for (seat, copied) in expected.seats.iter_mut().zip(&copy.seats) {
+            seat.name.clone_from(&copied.name);
+        }
+        assert_eq!(copy, expected, "nothing else changes");
+        copy.seats.into_iter().map(|seat| seat.name).collect()
+    };
+    assert_eq!(names(Some(0)), ["Kestrel", "", "Vector"]);
+    assert_eq!(names(Some(1)), ["", "Halcyon", "Vector"]);
+    // An AI seat's slot, a slot that is not there, and no seat known: no
+    // person's name stays.
+    assert_eq!(names(Some(2)), ["", "", "Vector"]);
+    assert_eq!(names(Some(7)), ["", "", "Vector"]);
+    assert_eq!(names(None), ["", "", "Vector"]);
 }
 
 #[test]

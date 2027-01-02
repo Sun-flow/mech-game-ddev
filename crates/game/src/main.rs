@@ -20,6 +20,7 @@ mod name;
 mod random;
 mod replays;
 mod scene;
+mod share;
 mod shell;
 mod startup;
 mod tools;

@@ -10,7 +10,7 @@ mod common;
 use ai::Opponent;
 use common::{
     battle_of, battle_with, duel_file, fight, file_plan, harness, life_points, nonce, people,
-    round_1_plan, state_after_round_1_plans, write_match_file,
+    played_on, round_1_plan, state_after_round_1_plans, write_match_file,
 };
 use protocol::StateDigest;
 use protocol::match_file::{
@@ -72,6 +72,32 @@ fn section_13_5_a_file_whose_attempts_replay_as_recorded_verifies() {
     let verified = verify("verify-true", &true_file());
     assert_eq!(verified.status, Some(0), "{}", verified.stderr);
     assert!(verified.stdout.ends_with("end unfinished - -\n"));
+}
+
+/// AC153 (R22.4, R22.10): the copy of a match a player shares, the file
+/// with the sender's name alone and with `started` 0, replays as the file
+/// does: what is fetched from the service can be verified.
+#[test]
+fn ac153_a_shared_copy_of_a_match_verifies() {
+    let (_, mut file) = played_on("verify-shared-source", "duel", 11, 3);
+    assert!(!file.rounds.is_empty());
+    for (seat, name) in file.seats.iter_mut().zip(["Kestrel", "Halcyon"]) {
+        seat.name = name.to_string();
+    }
+    file.started = 1_798_797_000_000;
+    let whole = verify("verify-shared-whole", &file);
+    assert_eq!(whole.status, Some(0), "{}", whole.stderr);
+
+    let mut copy = file.shared_copy(Some(file.seats[0].slot));
+    assert_eq!(copy.seats[0].name, "Kestrel");
+    assert_eq!(copy.started, 0);
+    let shared = verify("verify-shared-copy", &copy);
+    assert_eq!(shared.status, Some(0), "{}", shared.stderr);
+    assert_eq!(shared.stdout, whole.stdout);
+
+    // A copy someone changed does not.
+    copy.rounds[0].attempts[0].digest.0[0] ^= 1;
+    assert_eq!(verify("verify-shared-changed", &copy).status, Some(1));
 }
 
 #[test]

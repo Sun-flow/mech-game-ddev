@@ -12,14 +12,17 @@ import { gzipSync } from "node:zlib";
 import worker from "./src/worker.js";
 
 const URL_FEEDBACK = "https://service.example/v1/feedback";
+const URL_MATCH = "https://service.example/v1/match";
 const MAX_BODY = 8 * 1024 * 1024;
+const MAX_MATCH_BODY = 256 * 1024;
 
-function fakeEnv({ allow = true, failInsert = false, failPut = false } = {}) {
+function fakeEnv({ allow = true, allowMatch = true, failInsert = false, failPut = false } = {}) {
   const env = {
     objects: new Map(),
     rows: [],
     statements: [],
     limiterKeys: [],
+    matchLimiterKeys: [],
     BUCKET: {
       async put(key, value, options) {
         if (failPut) {
@@ -50,6 +53,12 @@ function fakeEnv({ allow = true, failInsert = false, failPut = false } = {}) {
       async limit({ key }) {
         env.limiterKeys.push(key);
         return { success: allow };
+      },
+    },
+    MATCH_LIMITER: {
+      async limit({ key }) {
+        env.matchLimiterKeys.push(key);
+        return { success: allowMatch };
       },
     },
   };
@@ -375,7 +384,12 @@ test("404 for every other method and path, without asking the limiter", async ()
     new Request(URL_FEEDBACK, { method: "DELETE" }),
     new Request("https://service.example/"),
     post(body, { url: "https://service.example/" }),
-    post(body, { url: "https://service.example/v1/match" }),
+    new Request(URL_MATCH),
+    new Request(URL_MATCH, { method: "PUT", body }),
+    post(body, { url: "https://service.example/v1/match/" }),
+    post(body, { url: "https://service.example/v1/matches" }),
+    post(body, { url: "https://service.example/v1/match/0123456789abcdef.mgm" }),
+    new Request("https://service.example/match/2027/01/01/0123456789abcdef.mgm"),
     post(body, { url: "https://service.example/v1/feedback/" }),
     post(body, { url: "https://service.example/v1/feedback/0123456789abcdef.json" }),
     post(body, { url: "https://service.example/V1/FEEDBACK" }),
@@ -387,6 +401,7 @@ test("404 for every other method and path, without asking the limiter", async ()
     assert.equal(response.status, 404, `${request.method} ${request.url}`);
     await assertEmpty(response, 404);
     assert.deepEqual(env.limiterKeys, []);
+    assert.deepEqual(env.matchLimiterKeys, []);
     assertNothingStored(env);
   }
 });
@@ -450,4 +465,300 @@ test("the program writes no log", async () => {
   const source = await readFile(new URL("./src/worker.js", import.meta.url), "utf8");
   const code = source.split("\n").filter((line) => !line.trim().startsWith("//")).join("\n");
   assert.ok(!/console\s*\./.test(code));
+});
+
+// ---------------------------------------------------------------------------
+// Match files (SPECS.md section 22, R22.8 and R22.9; AC152).
+// ---------------------------------------------------------------------------
+
+const MATCH_ID = Uint8Array.from({ length: 16 }, (_, n) => 0xa0 + n);
+const MATCH_ID_HEX = "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf";
+
+// A match file as the game writes it (sections 7.2 and 13.3): 12 header
+// bytes, then the payload, which starts with the game version as a text (a
+// length byte and its characters), the 16 bytes of the match ID and the
+// layout's byte. `rest` stands for the fields after them, which the service
+// does not read.
+function matchFile({
+  version = "0.7.1",
+  protocol = 7,
+  type = 100,
+  reserved = 0,
+  layout = 2,
+  magic = [0x4d, 0x47, 0x44, 0x31],
+  rest = 300,
+  length = null,
+} = {}) {
+  const text = new TextEncoder().encode(version);
+  const payload = new Uint8Array(1 + text.length + 16 + 1 + rest);
+  payload[0] = text.length;
+  payload.set(text, 1);
+  payload.set(MATCH_ID, 1 + text.length);
+  payload[1 + text.length + 16] = layout;
+  for (let n = 1 + text.length + 17; n < payload.length; n += 1) {
+    payload[n] = (n * 31) % 251;
+  }
+  const file = new Uint8Array(12 + payload.length);
+  file.set(magic, 0);
+  const view = new DataView(file.buffer);
+  view.setUint16(4, protocol, true);
+  file[6] = type;
+  file[7] = reserved;
+  view.setUint32(8, length ?? payload.length, true);
+  file.set(payload, 12);
+  return file;
+}
+
+function postMatch(body, headers = {}) {
+  return post(body, {
+    url: URL_MATCH,
+    headers: { "Content-Type": "application/gzip", ...headers },
+  });
+}
+
+test("a match file is stored as sent, packed or plain, indexed and answered 201", async () => {
+  for (const packed of [true, false]) {
+    const env = fakeEnv();
+    const file = matchFile();
+    const sent = packed ? new Uint8Array(gzipSync(file)) : file;
+    const before = new Date().toISOString();
+    const response = await worker.fetch(postMatch(sent), env);
+    const after = new Date().toISOString();
+    await assertEmpty(response, 201);
+
+    assert.equal(env.objects.size, 1);
+    const [[key, object]] = [...env.objects];
+    assert.match(key, /^match\/[0-9]{4}\/[0-9]{2}\/[0-9]{2}\/[0-9a-f]{16}\.mgm$/);
+    assert.deepEqual(object.bytes, sent, "the body as sent");
+    assert.equal(
+      object.options.httpMetadata.contentType,
+      packed ? "application/gzip" : "application/octet-stream",
+    );
+    // Nothing of the request is kept with the object.
+    assert.deepEqual(Object.keys(object.options), ["httpMetadata"]);
+    assert.deepEqual(Object.keys(object.options.httpMetadata), ["contentType"]);
+
+    assert.equal(env.rows.length, 1);
+    assert.match(env.statements[0], /^INSERT INTO matches \(/);
+    const [received, id, version, protocol, matchId, layout, size, ...more] = env.rows[0];
+    assert.deepEqual(more, []);
+    assert.ok(before <= received && received <= after, received);
+    assert.equal(key, `match/${received.slice(0, 4)}/${received.slice(5, 7)}/${received.slice(8, 10)}/${id}.mgm`);
+    assert.equal(version, "0.7.1");
+    assert.equal(protocol, 7);
+    assert.equal(matchId, MATCH_ID_HEX);
+    assert.equal(layout, 2);
+    assert.equal(size, sent.byteLength);
+    // The match's limiter was asked, the feedback's was not.
+    assert.deepEqual(env.matchLimiterKeys, ["192.0.2.7"]);
+    assert.deepEqual(env.limiterKeys, []);
+  }
+});
+
+test("a match upload keeps no address and no header of the request", async () => {
+  const env = fakeEnv();
+  const sent = new Uint8Array(gzipSync(matchFile()));
+  const response = await worker.fetch(
+    postMatch(sent, { "CF-Connecting-IP": "198.51.100.23", "User-Agent": "someone's machine" }),
+    env,
+  );
+  assert.equal(response.status, 201);
+  const kept = JSON.stringify([...env.objects.keys(), ...env.rows.flat()]) +
+    JSON.stringify([...env.objects.values()].map((object) => object.options));
+  for (const secret of ["198.51.100.23", "someone", "0.7.0"]) {
+    // "0.7.0" is the request's X-Game-Version; the row's version is the file's.
+    assert.ok(!kept.includes(secret), secret);
+  }
+});
+
+test("the start of a match file: versions, layouts and the longest version text", async () => {
+  const taken = [
+    { version: "0.7.1" },
+    { version: "12.345.6789" },
+    { version: "1.0.0-rc.1" },
+    { version: "1.2.3-" + "a".repeat(26) }, // 32 characters
+    { protocol: 6 },
+    { protocol: 65535 },
+    { layout: 0 },
+    { layout: 255 },
+    { rest: 0 },
+    { length: 16 * 1024 * 1024 },
+  ];
+  for (const fields of taken) {
+    for (const packed of [true, false]) {
+      const env = fakeEnv();
+      const file = matchFile(fields);
+      const response = await worker.fetch(postMatch(packed ? gzipSync(file) : file), env);
+      assert.equal(response.status, 201, JSON.stringify(fields));
+      const [, , version, protocol, , layout] = env.rows[0];
+      assert.equal(version, fields.version ?? "0.7.1");
+      assert.equal(protocol, fields.protocol ?? 7);
+      assert.equal(layout, fields.layout ?? 2);
+    }
+  }
+});
+
+test("400 for a body that does not start as a match file does", async () => {
+  const whole = matchFile();
+  const refused = {
+    "empty": new Uint8Array(0),
+    "a feedback file": new TextEncoder().encode(JSON.stringify(validFile())),
+    "other first bytes": matchFile({ magic: [0x4d, 0x47, 0x44, 0x32] }),
+    "a message's type": matchFile({ type: 1 }),
+    "a reserved byte that is not zero": matchFile({ reserved: 1 }),
+    "a length over 16 MiB": matchFile({ length: 16 * 1024 * 1024 + 1 }),
+    "a length shorter than the start": matchFile({ length: 10 }),
+    "no version": matchFile({ version: "" }),
+    "a version that is no version": matchFile({ version: "seven" }),
+    "a version with a line break": matchFile({ version: "0.7.1\n" }),
+    "a version text of 33 characters": matchFile({ version: "1.2.3-" + "a".repeat(27) }),
+    "cut off in the header": whole.subarray(0, 11),
+    "cut off in the version": whole.subarray(0, 15),
+    "cut off in the match ID": whole.subarray(0, 12 + 1 + 5 + 15),
+    "cut off before the layout": whole.subarray(0, 12 + 1 + 5 + 16),
+  };
+  for (const [name, file] of Object.entries(refused)) {
+    for (const packed of [true, false]) {
+      const env = fakeEnv();
+      const response = await worker.fetch(postMatch(packed ? gzipSync(file) : file), env);
+      await assertEmpty(response, 400);
+      assert.equal(response.status, 400, name);
+      assertNothingStored(env);
+    }
+  }
+  // A packed body that does not unpack.
+  const broken = new Uint8Array(gzipSync(whole));
+  broken.fill(0xff, 10, 40);
+  const env = fakeEnv();
+  await assertEmpty(await worker.fetch(postMatch(broken.subarray(0, 40)), env), 400);
+  assertNothingStored(env);
+});
+
+test("a match file posted as feedback is refused", async () => {
+  for (const packed of [true, false]) {
+    const env = fakeEnv();
+    const file = matchFile();
+    const response = await worker.fetch(post(packed ? gzipSync(file) : file), env);
+    await assertEmpty(response, 400);
+    assertNothingStored(env);
+  }
+});
+
+test("a packed match file far over a megabyte unpacked is taken, and little of it is unpacked", async (t) => {
+  const env = fakeEnv();
+  // 8 MiB of one byte after the start packs to a few kilobytes.
+  const file = matchFile({ rest: 0, length: 8 * 1024 * 1024 });
+  const long = new Uint8Array(12 + 8 * 1024 * 1024);
+  long.set(file);
+  const sent = new Uint8Array(gzipSync(long));
+  let unpacked = 0;
+  const Real = globalThis.DecompressionStream;
+  globalThis.DecompressionStream = class {
+    constructor(format) {
+      const real = new Real(format);
+      const counted = new TransformStream({
+        transform(chunk, controller) {
+          unpacked += chunk.byteLength;
+          controller.enqueue(chunk);
+        },
+      });
+      this.writable = real.writable;
+      this.readable = real.readable.pipeThrough(counted);
+    }
+  };
+  t.after(() => {
+    globalThis.DecompressionStream = Real;
+  });
+  const response = await worker.fetch(postMatch(sent), env);
+  assert.equal(response.status, 201);
+  assert.deepEqual(env.objects.values().next().value.bytes, sent);
+  assert.ok(unpacked < 2 * 1024 * 1024, `${unpacked} bytes were unpacked`);
+});
+
+test("413 for a match body over the limit, by its header or by its bytes", async () => {
+  const env = fakeEnv();
+  const raw = rawRequest([new Uint8Array(16)], {
+    "Content-Length": String(MAX_MATCH_BODY + 1),
+    "CF-Connecting-IP": "192.0.2.7",
+  });
+  raw.request.url = URL_MATCH;
+  await assertEmpty(await worker.fetch(raw.request, env), 413);
+  assert.equal(raw.pulled(), 0, "the body was not read");
+  assertNothingStored(env);
+
+  // One byte over, with no header to say so, and with a header that lies.
+  const file = matchFile({ rest: 0 });
+  const over = new Uint8Array(MAX_MATCH_BODY + 1);
+  over.set(file);
+  const unsaid = fakeEnv();
+  await assertEmpty(await worker.fetch(postMatch(over), unsaid), 413);
+  assertNothingStored(unsaid);
+  const lying = rawRequest([over.subarray(0, 100_000), over.subarray(100_000)], {
+    "Content-Length": "100",
+    "CF-Connecting-IP": "192.0.2.7",
+  });
+  lying.request.url = URL_MATCH;
+  const lied = fakeEnv();
+  await assertEmpty(await worker.fetch(lying.request, lied), 413);
+  assertNothingStored(lied);
+
+  // Exactly the limit is taken; what feedback may send is far over it.
+  const exact = new Uint8Array(MAX_MATCH_BODY);
+  exact.set(matchFile({ rest: 0, length: MAX_MATCH_BODY - 12 }));
+  const taken = fakeEnv();
+  assert.equal((await worker.fetch(postMatch(exact), taken)).status, 201);
+  assert.equal(taken.rows[0][6], MAX_MATCH_BODY);
+  assert.equal(MAX_MATCH_BODY, 262144);
+  assert.ok(MAX_MATCH_BODY < MAX_BODY);
+});
+
+test("429 when the match limiter refuses, before the body is read; the feedback's is not asked", async () => {
+  const env = fakeEnv({ allowMatch: false });
+  const raw = rawRequest([matchFile()], { "CF-Connecting-IP": "192.0.2.7" });
+  raw.request.url = URL_MATCH;
+  await assertEmpty(await worker.fetch(raw.request, env), 429);
+  assert.equal(raw.pulled(), 0);
+  assert.deepEqual(env.matchLimiterKeys, ["192.0.2.7"]);
+  assert.deepEqual(env.limiterKeys, []);
+  assertNothingStored(env);
+
+  // Each path has its own limit: feedback refused, a match still taken.
+  const other = fakeEnv({ allow: false });
+  assert.equal((await worker.fetch(postMatch(matchFile()), other)).status, 201);
+  assert.equal((await worker.fetch(post(JSON.stringify(validFile())), other)).status, 429);
+});
+
+test("500 when the storage or the index fails for a match, with nothing logged", async (t) => {
+  const logged = [];
+  for (const name of ["log", "warn", "error", "info", "debug"]) {
+    const real = console[name];
+    console[name] = (...words) => logged.push(words);
+    t.after(() => {
+      console[name] = real;
+    });
+  }
+  for (const failure of [{ failPut: true }, { failInsert: true }]) {
+    const env = fakeEnv(failure);
+    await assertEmpty(await worker.fetch(postMatch(gzipSync(matchFile())), env), 500);
+    assert.equal(env.rows.length, 0);
+  }
+  assert.deepEqual(logged, []);
+});
+
+test("the configuration has a limit of 20 in 60 seconds for matches and a table for them", async () => {
+  const { readFileSync } = await import("node:fs");
+  const here = new URL(".", import.meta.url);
+  const toml = readFileSync(new URL("wrangler.toml", here), "utf8");
+  const limits = [...toml.matchAll(
+    /\[\[ratelimits\]\]\nname = "([A-Z_]+)"\nnamespace_id = "([0-9]+)"\nsimple = \{ limit = ([0-9]+), period = ([0-9]+) \}/g,
+  )].map(([, name, namespace, limit, period]) => [name, namespace, Number(limit), Number(period)]);
+  assert.deepEqual(limits, [
+    ["LIMITER", "1001", 5, 60],
+    ["MATCH_LIMITER", "1002", 20, 60],
+  ]);
+  const schema = readFileSync(new URL("schema.sql", here), "utf8");
+  const table = /CREATE TABLE IF NOT EXISTS matches \(([^;]*)\);/.exec(schema);
+  assert.ok(table, "schema.sql makes the table matches");
+  const columns = table[1].split("\n").map((line) => line.trim().split(" ")[0]).filter(Boolean);
+  assert.deepEqual(columns, ["received", "id", "game_version", "protocol", "match_id", "layout", "size"]);
 });

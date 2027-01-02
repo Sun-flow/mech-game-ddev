@@ -203,6 +203,8 @@ const INTERFACE: &[Key<Settings>] = keys! {
 const NETWORK: &[Key<Settings>] = keys! {
     "display_name" => network.display_name, "# the first start fills in \"Player\" and four digits";
     "relay" => network.relay, "# \"\" is the library's public relays; otherwise a relay URL";
+    "share_matches" => network.share_matches, "# send each finished match to the game's developers";
+    "share_asked" => network.share_asked, "# the main menu no longer asks about share_matches";
 };
 
 const LOGGING: &[Key<Settings>] = keys! {

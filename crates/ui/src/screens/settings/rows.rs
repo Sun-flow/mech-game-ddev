@@ -90,6 +90,8 @@ pub(crate) enum Row {
     TimerAlert,
     /// Network, Display name.
     DisplayName,
+    /// Network, Share matches (R22.1).
+    ShareMatches,
     /// Network, under "Advanced", the relay address.
     Relay,
     /// Logging, Game event level.
@@ -211,7 +213,7 @@ pub(crate) const RELAY_LIMIT: usize = 255;
 
 impl Row {
     /// Every row, in the order the pages show them.
-    pub(crate) const ALL: [Row; 24] = [
+    pub(crate) const ALL: [Row; 25] = [
         Row::Mode,
         Row::Monitor,
         Row::Resolution,
@@ -232,6 +234,7 @@ impl Row {
         Row::PackNames,
         Row::TimerAlert,
         Row::DisplayName,
+        Row::ShareMatches,
         Row::Relay,
         Row::EventLevel,
         Row::DiagLevel,
@@ -260,7 +263,7 @@ impl Row {
             | Row::DamageNumbers
             | Row::PackNames
             | Row::TimerAlert => Page::Interface,
-            Row::DisplayName | Row::Relay => Page::Network,
+            Row::DisplayName | Row::ShareMatches | Row::Relay => Page::Network,
             Row::EventLevel | Row::DiagLevel | Row::NetworkDiagnostics => Page::Logging,
         }
     }
@@ -325,6 +328,7 @@ impl Row {
             Row::PackNames => Value::Flag(place!(interface.pack_names)),
             Row::TimerAlert => Value::Flag(place!(interface.timer_alert)),
             Row::DisplayName => Value::Text(place!(network.display_name), MAX_NAME_CHARS),
+            Row::ShareMatches => Value::Flag(place!(network.share_matches)),
             Row::Relay => Value::Text(place!(network.relay), RELAY_LIMIT),
             Row::EventLevel => Value::Listed(listed!(
                 logging.event_level,

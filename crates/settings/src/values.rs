@@ -207,6 +207,12 @@ pub struct NetworkSettings {
     pub display_name: String,
     /// `relay`: empty is the library's public relays; otherwise a relay URL.
     pub relay: String,
+    /// `share_matches`; default off: the game sends each finished match to
+    /// its own service (R22.1). While it is off no match is sent.
+    pub share_matches: bool,
+    /// `share_asked`; default off: the main menu no longer asks about
+    /// `share_matches` (R22.2). It is not on the Settings screen.
+    pub share_asked: bool,
 }
 
 /// `[logging]`.
@@ -341,6 +347,8 @@ impl Default for Settings {
             network: NetworkSettings {
                 display_name: String::new(),
                 relay: String::new(),
+                share_matches: false,
+                share_asked: false,
             },
             logging: LoggingSettings {
                 event_level: EventLevel::Normal,
