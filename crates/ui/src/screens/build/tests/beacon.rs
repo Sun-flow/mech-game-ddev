@@ -2,7 +2,7 @@
 //! 20.10 ("Moves and beacons"; P71.13), with R20.25. They use the driver of
 //! the Build screen's tests, whose draft plan is a real one.
 
-use egui::{Key, Modifiers, PointerButton};
+use egui::{Event, Key, Modifiers, PointerButton};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use session::DraftEdit;
@@ -111,7 +111,21 @@ fn section_20_10_three_clicks_draw_a_beacon() {
     assert!(shown.end.is_some_and(|end| near(end, point(700, 700))));
     assert!(edits(&harness).is_empty());
 
-    click(&mut harness, 700.0, 700.0);
+    // The frame of the click that sets the end still shows the beacon: the
+    // draft shows it from the next frame on.
+    let at = on_screen(&harness, 700.0, 700.0);
+    for pressed in [true, false] {
+        harness.event(Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+    }
+    harness.step();
+    assert_eq!(edits(&harness).len(), 1);
+    assert_eq!(drawing(&harness), Some(shown));
+    harness.run_ok();
     assert!(!is_pressed(&harness, BEACON));
     assert!(drawing(&harness).is_none());
     let beacon = drawn(&harness).expect("the draft holds it");

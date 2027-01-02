@@ -4,7 +4,7 @@
 //! use the driver of the Build screen's tests, whose draft plan is a real
 //! one.
 
-use egui::{Key, Modifiers, PointerButton, Rect};
+use egui::{Event, Key, Modifiers, PointerButton, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use session::DraftEdit;
@@ -274,7 +274,20 @@ fn section_20_10_a_drag_onto_the_shop_refunds() {
             words.iter().any(|text| text.words == "Refund · 100")
         }
     );
-    drop_at(&mut harness, shop, Modifiers::NONE);
+    // The frame that refunds it does not show it back at its old place.
+    let held = harness.state().out.world.drag.clone();
+    assert!(held.is_some());
+    harness.event(Event::PointerButton {
+        pos: shop,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    harness.step();
+    assert_eq!(edits(&harness).len(), 1);
+    assert_eq!(harness.state().out.world.drag, held);
+    harness.run_ok();
+    assert!(harness.state().out.world.drag.is_none());
     let packs = vec![FIRST_NEW];
     assert_eq!(edits(&harness), vec![DraftEdit::Refund { packs }]);
     assert!(harness.state().draft.plan().packs.is_empty());

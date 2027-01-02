@@ -76,6 +76,9 @@ pub struct State {
     selection: Vec<PackId>,
     /// A drag with the left button over the field, if one is under way.
     drag: Option<field::Drag>,
+    /// The packs let go this frame, which the plan shown this frame has at
+    /// their old place.
+    let_go: Option<field::Carried>,
     /// Whether the grid is shown. It lasts until the game closes and is not
     /// saved (section 10.5).
     grid: bool,
@@ -124,6 +127,9 @@ pub struct State {
     /// The beacon being drawn, while the button "Beacon" is pressed
     /// (section 20.10).
     beacon: Option<beacon::Drawing>,
+    /// The beacon whose last point was set this frame, which the draft
+    /// shown this frame does not hold yet.
+    beacon_set: Option<beacon::Drawing>,
     /// How many edits of the plan were sent this frame. Every edit asked
     /// for is sent, in order (section 10.5; Q133); only the first of a
     /// frame meets the plan this frame's view shows, so only it is held
@@ -730,6 +736,9 @@ impl State {
     fn begin_frame(&mut self, build: &Build<'_>, now_ms: u64) {
         self.now_ms = now_ms;
         self.edits_sent = 0;
+        // The view now holds what the last frame sent.
+        self.let_go = None;
+        self.beacon_set = None;
         // Another match, or the same one played again from its first
         // round (the tutorial's match ID is the same every time).
         let match_id = build.view.match_id;

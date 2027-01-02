@@ -234,7 +234,10 @@ impl State {
         } else {
             let beacon = drawing.so_far();
             match self.edit(out, build, DraftEdit::DrawBeacon { beacon }) {
-                Ok(()) => self.beacon = None,
+                Ok(()) => {
+                    self.beacon = None;
+                    self.beacon_set = Some(drawing);
+                }
                 Err(refusal) => self.say(refusal, build.packs_most(), self.now_ms),
             }
             return;
@@ -242,9 +245,15 @@ impl State {
         self.beacon = Some(drawing);
     }
 
+    /// The beacon being drawn, or the one set this frame, which the draft
+    /// shows from the next on.
+    fn beacon_shown(&self) -> Option<&Drawing> {
+        self.beacon.as_ref().or(self.beacon_set.as_ref())
+    }
+
     /// The beacon being drawn, for the world's drawing.
     pub(super) fn beacon_drawn(&self, build: &Build<'_>) -> Option<BeaconDrawing> {
-        let drawing = self.beacon.as_ref()?;
+        let drawing = self.beacon_shown()?;
         Some(drawing.preview(fault(build, drawing).is_none()))
     }
 }
@@ -315,12 +324,13 @@ pub(super) fn label(
     projection: Projection,
 ) -> Option<(Rect, bool)> {
     let drawn = build.plan().beacon.first();
-    let beacon = match (&state.beacon, drawn) {
+    let being_drawn = state.beacon_shown();
+    let beacon = match (being_drawn, drawn) {
         (Some(drawing), _) => drawing.so_far(),
         (None, Some(drawn)) => *drawn,
         (None, None) => return None,
     };
-    let removable = state.beacon.is_none() && build.planning();
+    let removable = being_drawn.is_none() && build.planning();
     let corner = |at: Vec2| {
         projection.to_screen(WorldPoint {
             x: world_units(at.x),

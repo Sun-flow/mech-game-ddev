@@ -10,7 +10,8 @@ use std::sync::Arc;
 
 use camera::{ScreenPoint, WorldPoint};
 use egui_winit::egui::{self, PointerButton};
-use sim::PackId;
+use render::frame::Scene;
+use sim::{PackId, Vec2};
 
 use super::{Rig, player_one, recording_rig};
 use crate::logsink::test_support::Recording;
@@ -98,6 +99,26 @@ impl Rig {
             x: view.x + 30.0,
             y: view.y + view.height - 60.0,
         }
+    }
+
+    /// Where the renderer is handed the player's packs: each one's centre
+    /// in the draft, moved by the offset of a drag that holds it.
+    fn packs_drawn_at(&self) -> Vec<Vec2> {
+        self.core.with_world(|input| {
+            let world = input.world.as_ref().expect("the arena");
+            let Scene::Planning(planning) = &world.scene else {
+                panic!("the Build screen shows the packs being planned");
+            };
+            let packs = &planning.owner_after.expect("a seat").packs;
+            packs
+                .iter()
+                .map(|pack| {
+                    let id = PackId(pack.first_unit_id.0);
+                    let drag = planning.drag.filter(|drag| drag.packs.contains(&id));
+                    drag.map_or(pack.centre, |drag| pack.centre + drag.delta)
+                })
+                .collect()
+        })
     }
 
     fn buy_chaff(&mut self) {
@@ -243,6 +264,54 @@ fn a_middle_click_turns_a_pack_that_is_dragged() {
     rig.frames(3);
     assert!(!rig.grabbed());
     assert_ne!(rig.draft_packs()[0].centre, bought.centre, "dropped there");
+}
+
+/// Section 10.5, "Controls": a pack let go of is drawn where it was let go
+/// from that very frame on, and no frame shows it at its old place: after a
+/// drag, and after the click that places a grabbed pack.
+#[test]
+fn a_pack_let_go_is_never_drawn_at_its_old_place() {
+    let (mut rig, _log) = with_a_pack();
+    let bought = rig.draft_packs()[0].centre;
+    let from = rig.first_pack_at();
+    let to = ScreenPoint {
+        x: from.x + 60.0,
+        y: from.y,
+    };
+    rig.point_at(from);
+    rig.frame();
+    rig.button(from, PointerButton::Primary, true);
+    rig.frame();
+    for x in [from.x + 30.0, to.x] {
+        rig.point_at(ScreenPoint { x, y: to.y });
+        rig.frame();
+    }
+    let dropped = rig.packs_drawn_at();
+    assert_ne!(dropped, [bought], "it follows the drag");
+    rig.button(to, PointerButton::Primary, false);
+    for frame in 0..4 {
+        rig.frame();
+        assert_eq!(rig.packs_drawn_at(), dropped, "frame {frame} after it");
+    }
+    assert!(!rig.grabbed());
+    assert_eq!(rig.draft_packs()[0].centre, dropped[0]);
+
+    // Grabbed with a click, it is carried back and placed with another.
+    rig.click_at(to, PointerButton::Primary);
+    assert!(rig.grabbed());
+    rig.point_at(from);
+    rig.frame();
+    let placed = rig.packs_drawn_at();
+    assert_ne!(placed, dropped, "it follows the cursor");
+    rig.button(from, PointerButton::Primary, true);
+    rig.frame();
+    rig.button(from, PointerButton::Primary, false);
+    for frame in 0..4 {
+        rig.frame();
+        assert_eq!(rig.packs_drawn_at(), placed, "frame {frame} after it");
+    }
+    assert!(!rig.grabbed());
+    assert_eq!(rig.draft_packs()[0].centre, placed[0]);
 }
 
 /// Section 10.17, step 2: the rows of the camera checklist are ticked by

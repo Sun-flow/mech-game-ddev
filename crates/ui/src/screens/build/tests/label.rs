@@ -3,7 +3,7 @@
 //! AC110): no round in the label, one tile per tech above the level line
 //! with bars for levels 2 and 3, and the setting "Pack names".
 
-use egui::{Event, PointerButton, Rect, Shape};
+use egui::{Event, Modifiers, PointerButton, Rect, Shape};
 use session::DraftEdit;
 use session::view::{BuildStage, PhaseView, Place};
 use sim::{OwnedTech, Tech, UnitKind};
@@ -12,7 +12,7 @@ use super::super::field::{
     TechMark, label_size, level_line_width, place_label, tech_line_width, tech_marks,
 };
 use super::super::{Build, field_label};
-use super::{Driver, STRIKERS, click_at, match_view, on_screen, started};
+use super::{Driver, STRIKERS, click_at, drag, edits, match_view, on_screen, started};
 use crate::base::access::harness::{painted_shapes, painted_texts};
 use crate::base::theme::{COLOURS, CONTROL_OUTLINE, colour};
 
@@ -410,4 +410,35 @@ fn a196_the_label_shows_after_lock_in() {
         assert!(painted.iter().any(|text| text == name), "{name}");
     }
     assert_eq!(tech_tiles(&harness).len(), 2);
+}
+
+/// "Packs let go or placed are drawn where they were let go from that very
+/// frame on [...] and their labels": in the frame that sends the move, and
+/// in the next, which has it in the plan.
+#[test]
+fn section_10_5_the_label_of_a_pack_let_go_stays_with_it() {
+    let mut harness = started(|driver| {
+        driver.fixture.settings.interface.pack_names = true;
+        driver.place(UnitKind::Chaff, 100, 300, false);
+    });
+    let from = on_screen(&harness, 100.0, 300.0);
+    let to = on_screen(&harness, 130.0, 1300.0);
+    let before = painted_at(&harness, "Chaff").expect("the label");
+    drag(&mut harness, from, to, Modifiers::NONE);
+    harness.run_ok();
+    let dragged = painted_at(&harness, "Chaff").expect("the label");
+    assert!(before.center().distance(dragged.center()) > 100.0);
+    let sent = edits(&harness).len();
+    harness.event(Event::PointerButton {
+        pos: to,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    harness.step();
+    assert_eq!(edits(&harness).len(), sent + 1, "the frame that sends it");
+    assert_eq!(painted_at(&harness, "Chaff"), Some(dragged));
+    harness.step();
+    assert!(harness.state().out.world.drag.is_none());
+    assert_eq!(painted_at(&harness, "Chaff"), Some(dragged));
 }
