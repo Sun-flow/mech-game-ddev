@@ -3154,7 +3154,7 @@ Below, on the page Units, two columns:
 | Seeder | Lays ground that slows, burns or freezes; deals no damage itself. | It fights from the middle of your army, ahead of your long-range units and behind your front line. Its ground acts on everyone standing in it, your own units too, so mind where your melee fights. |
 | Artillery | Slow rockets with a large splash: crushes clumps, helpless up close. | Artillery wrecks swarms and packed armies from far away, but cannot fire at anything closer than 150. Keep it well back behind a frontline. Fast melee that closes the gap, and Interceptors, are its counters. |
 | Shield | Projects a barrier that stops shots aimed at the units inside it. | A Shield's barrier absorbs bullets, lasers, rockets and Sniper shots until its barrier HP runs out, which makes it the counter to ranged armies. Melee walks straight through the barrier, and steady fire drains it. Fortress Mode turns it into a huge anchor that never moves. |
-| Summoner | Summons four fighters at once, and four more every seven seconds. | Stands behind the line and grows an army the longer the battle lasts. It cannot fight for itself, so anything that reaches it kills it. Its techs choose what its Thralls are for. |
+| Summoner | Summons four fighters at once, and four more every ten seconds. | Stands behind the line and grows an army the longer the battle lasts. It cannot fight for itself, so anything that reaches it kills it. Its techs choose what its Thralls are for. |
 
 **States.**
 - Closed: only the icon shows.
