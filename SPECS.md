@@ -2233,7 +2233,7 @@ A unit that starts closer to a wall than its radius, or outside the bounds of R8
 **`mech-bench`** first runs 30 ticks that are not timed and do not count towards the 1,800, then times every tick with the standard library's monotonic clock.
 It prints one line per budget (the name, the measured value, the limit, and "ok" or "over") and exits with status 1 if a first-milestone limit, or one of the second-milestone limits of section 16.9, is exceeded (DV3, Q97, Q317).
 The runs are 1,800 ticks, 60 seconds of battle (treemom, Q478, A272); they were 900 until version 0.7.0, half of a battle at the pace of A253.
-`duel-2000`'s armies first hit in tick 142, its slowest tick is near tick 260, and 40 units still live when its run ends; `summoners-200`'s first hit in tick 400, its unit list grows to 11,208 units, of which at most 3,400 live at once, and its battle ends inside the run, in tick 1,811.
+`duel-2000`'s armies first hit in tick 142, its slowest tick is near tick 260, and 40 units still live when its run ends; `summoners-200`'s first hit in tick 400, its unit list grows to 7,361 units, of which at most 2,830 live at once, and its battle ends inside the run, in tick 1,390 (11,208 units, 3,400 and tick 1,811 until A281, whose Summoners there own Swift Summoning at its first level and summon each 270 ticks).
 The second half of a run holds fewer units in every scenario but `summoners-200`, so the averages of budgets 1, 3 and 11 read lower than over 900 ticks and are not compared with the older ones; the slowest ticks of budgets 2 and 12 are.
 The boards of `rr8-4000` are all over by tick 645, so budget 13 reads as before.
 The third milestone leaves the scenarios and the limits of budgets 1 to 4 and 10 as they are: the armies stay the 13 kinds listed, and the budgets are measured on the state with its new fields (section 6.5), the levels, the status counters, the delayed blasts and the grounds.
@@ -4211,6 +4211,8 @@ The Striker's against the Ranger went from 0 to +2 and the Ranger's against the 
 With the Chaff at 45 damage and a move speed of 100 (A257) the matrix was run again; it is kept with the project's files as `balance/chaff-2026-12-26/s100d45-matrix.md`.
 Ten numbers changed with it, all the Chaff's: alone it now beats the Scout, the Dragoon, the Berserker and the Echo, from -2 to +2 and theirs against it from +2 to -2, and the Shield, from 0 to +2 and from 0 to -2.
 It still loses to the Sentinel and the Bruiser, whose armour and splash are what stops it.
+With a Summoner summoning every 300 ticks (A281) the matrix was run again; it is kept with the project's files as `balance/summoner-2027-01-02/after/matrix.md`.
+Six numbers changed with it, all the Summoner's: alone it now loses to the Sniper and the Echo, from 0 and from +2 to -2 and theirs against it from 0 and from -2 to +2, and draws with the Interceptor, from +2 to 0 and from -2 to 0.
 The Thrall, a spawned kind, has no row and no column (R21.13).
 A balance change runs the matrix again and changes the table with it (`context/balance/README.md`).
 
@@ -4223,15 +4225,15 @@ A balance change runs the matrix again and changes the table with it (`context/b
 | Bruiser | -2 | +2 | -2 | -2 | 0 | +2 | +2 | +2 | +2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Artillery | +2 | -2 | +2 | -2 | -2 | 0 | -2 | -2 | 0 | -2 | -2 | -2 | -2 | +2 | +2 | +2 |
 | Chaff | +2 | -2 | +2 | +2 | -2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 | +2 | +2 | +2 | +2 |
-| Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | 0 |
+| Sniper | +2 | 0 | -2 | -2 | -2 | +2 | -2 | 0 | -2 | -2 | -2 | +2 | +2 | +2 | +2 | +2 |
 | Skirmisher | +2 | -2 | +2 | +2 | -2 | 0 | -2 | +2 | 0 | -2 | -2 | +2 | +2 | -2 | +2 | +2 |
 | Dragoon | 0 | +2 | +2 | -2 | +2 | +2 | -2 | +2 | +2 | 0 | -2 | +2 | +2 | +2 | +2 | -2 |
 | Berserker | +2 | +2 | +2 | -2 | +2 | +2 | -2 | +2 | +2 | +2 | 0 | +2 | +2 | +2 | +2 | +2 |
 | Shield | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 | -2 | +2 | -2 |
-| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | -2 |
-| Echo | -2 | 0 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | -2 |
+| Interceptor | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | -2 | -2 | -2 | +2 | 0 | +2 | +2 | 0 |
+| Echo | -2 | 0 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | -2 | +2 | -2 | 0 | +2 | +2 |
 | Seeder | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | -2 | 0 | -2 |
-| Summoner | -2 | +2 | +2 | -2 | -2 | -2 | -2 | 0 | -2 | +2 | -2 | +2 | +2 | +2 | +2 | 0 |
+| Summoner | -2 | +2 | +2 | -2 | -2 | -2 | -2 | -2 | -2 | +2 | -2 | +2 | 0 | -2 | +2 | 0 |
 
 ### 12.17 Reinforcement cards
 
@@ -4434,6 +4436,7 @@ The Sentinel's army there holds 1,000 gold of Sentinels, so its numbers are thre
 A point is taken as 8 gold, which is where the 75 of R19.21 comes from (600 / 8): 200 gold of packs added 25 points to such an army, averaged over the kinds.
 A tech for a kind that has no number here, as one Cross-Training opened, is worth 0.
 The table was measured again with the Chaff of A257 and the burn of A256, 30 a second: the reference army of the swarm holds Chaff, so the Chaff's numbers move most rows, 60 of the 103 numbers, and Incendiary Rounds is worth 15 where the burn of A255 gave 39 at this pace; the run is kept with the project's files as `balance/chaff-2026-12-26/s100d45-techs.md`.
+The Summoner's row was measured again with its 300 ticks and Swift Summoning (A281), no other row moving: its own techs add more to an army whose base is weaker, and Swift Summoning's first level adds 7; that run is `balance/summoner-2027-01-02/after/techs.md`.
 
 | Kind | Worths |
 | --- | --- |
@@ -4452,7 +4455,7 @@ The table was measured again with the Chaff of A257 and the burn of A256, 30 a s
 | Interceptor | Range 0, Armour 1, Hardened Frame 0, High-Caliber 5, Dual Weapon 0, Flak Burst 2 |
 | Echo | Range 9, Armour 6, Hardened Frame 6, High-Caliber 10, Slow Shells 1, Aftershock 18 |
 | Seeder | Range 0, Armour 0, Hardened Frame 0, Incendiary Canisters 9, Cryo Canisters 0, Twin Launch 0, Wide Canisters 0, Lingering Ground 0, Regeneration 0 |
-| Summoner | Armour 32, Hardened Frame 20, High-Caliber 6, Ranged Spawns 3, Necromancy 13, Acidic Retort 56, Healing Spawns 34, Soul Link 24 |
+| Summoner | Armour 23, Hardened Frame 36, High-Caliber 13, Ranged Spawns 22, Necromancy 18, Acidic Retort 72, Healing Spawns 69, Soul Link 54, Swift Summoning 7 |
 
 ## 13. Dev tools, logging and test environment
 
