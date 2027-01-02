@@ -167,7 +167,7 @@ Where they differ from section 23, the section holds:
 
 - "Open a replay round", "Paste a board code", "Share", "Play as a match", "Play on as a match", "Repeat 20 times" and "Rewind this battle" belong to later versions (section 23.9); the boards have a Delete button that is not drawn.
 - The cards panel has all seven categories, marks the cards that do nothing in the sandbox (R23.5) and leaves out the line of each card's first round.
-- A pack's level goes up to 9 (R23.4), and the setup has a field for the seed and, with a card for it, the button "Beacon"; none of this is drawn.
+- A pack's level goes up to 9 (R23.4), and the setup has a field for the seed with its refresh icon and, with a card for it, the button "Beacon"; none of this is drawn.
 - The value still alive starts at the total value (R23.15): the two armies drawn start at 1,500 and 800, not at 894 and 760.
 - The Charts panel has two pages, Value and Battle, where the drawing of the setup has three and that of the battle none.
   Its split by "Player" waits for more players on a side.

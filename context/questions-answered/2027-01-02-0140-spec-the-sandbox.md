@@ -12,6 +12,7 @@
 | P84.1 | Which of the two views does the setup open on? | Field, and after that the one last used, as proposed (A285). | [note](../decisions/2027-01-02-sandbox-first-version.md) |
 | P84.2 | Are both views built, with the switch, in the first version? | Yes, field first, as proposed (A285). | [note](../decisions/2027-01-02-sandbox-first-version.md) |
 | P85.1 | Does the new sandbox replace the one of the debug tools? | Yes, as proposed (A285); treemom asked whether anything lost is worth keeping for players, which is P85.2. | [note](../decisions/2027-01-02-sandbox-first-version.md) |
+| P85.2 | Which of the debug sandbox's three extras does the players' sandbox keep? | The seed, typed in as proposed, and a button for a random one (A288); 16x speed and a battle with one army alone stay out, on which treemom said nothing. | [note](../decisions/2027-01-02-sandbox-first-version.md) |
 | P86.1 | What is an army's total value? | What it would cost in a match, as proposed (A285). | [note](../decisions/2027-01-02-sandbox-first-version.md) |
 | P86.2 | What is the value still alive? | A share of the total value, which starts at it and falls as units die, levels and techs included (A283). | [note](../decisions/2027-01-02-sandbox-first-version.md) |
 | P86.3 | What is a damage share a share of? | Its own army's damage, as proposed (A285), with the total damage shown as a number too (A284). | [note](../decisions/2027-01-02-sandbox-first-version.md) |

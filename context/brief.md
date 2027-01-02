@@ -306,6 +306,10 @@ On replacing the debug tools' sandbox:
 
 > is there any loss of functionality here? if so, is it worth keeping and giving to the player?
 
+Told that typing in a seed was worth keeping:
+
+> typing in a seed is good. let's also include a button to randomize the seed (using a tiny refresh icon)
+
 On the damage shares:
 
 > also include a number of the total damage dealt (for that chart), to give perspective on the percentages

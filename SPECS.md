@@ -7660,7 +7660,7 @@ Two packages, 80 and 81, on the rules of section 15.6 and of "Parallel branches"
 ## 23. The sandbox
 
 This section belongs to the work treemom opened on 2027-01-01 with "mock up sandbox mode" (brief B0.25) and the sandbox they had asked for earlier, "sandbox UI for players down the line (custom boards where players can test out units, builds, synergies, etc)" (Q481).
-It is written from their answers to the drawings and the summary of features made that day, and since 2027-01-02 from their answers to its open points (A277 to A280 and A282 to A287).
+It is written from their answers to the drawings and the summary of features made that day, and since 2027-01-02 from their answers to its open points (A277 to A280 and A282 to A288).
 It specifies the **first version**; the later ones are listed in section 23.9.
 Building starts once it is merged (A286).
 
@@ -7669,8 +7669,8 @@ Building starts once it is merged (A286).
 **How this section meets the rest of the spec.** As in sections 17, 18, 20 and 21: each package of section 23.10 moves the rules it builds from this section into the sections they belong to (5.1, 10.1, 10.2, 10.10, 10.14, 12.10, 13.1, 13.2, 13.7, 13.10, 13.11), in its own pull request, in a commit before its code.
 Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
 
-**Decisions and defaults.** What treemom decided is A277 to A280 and A282 to A287.
-Everything else here is a proposal: where a point could reasonably be decided otherwise the rule names its question (P82.6, P85.2 and P86.5, `context/open-questions/`), is written on that question's default, and holds until treemom answers.
+**Decisions and defaults.** What treemom decided is A277 to A280 and A282 to A288.
+Everything else here is a proposal: where a point could reasonably be decided otherwise the rule names its question (P82.6 and P86.5, `context/open-questions/`), is written on that question's default, and holds until treemom answers.
 
 **The drawings.** `context/design/mockups/23-*.png` show the screens; the README there lists where this text differs from them, and this text holds.
 
@@ -7730,7 +7730,7 @@ Everything else here is a proposal: where a point could reasonably be decided ot
   | Clear side | Takes every pack, tech and card, and the beacon, off the chosen side |
   | Arrange for me | Takes up every pack of both sides and places them again by R23.10 |
   | Choose the walls | None or a wall layout of section 12.5; a pack whose box overlaps a blocked rectangle of the new walls moves to the free spot nearest where it stood, and a beacon whose path touches one is taken away |
-  | Set the seed | To the number typed in (R23.12) |
+  | Set the seed | To the number typed in, or to a random one (R23.12) |
   | Open a try | Makes the board what it was for that try, its seed included (R23.13) |
   | Fight again | Adds 1 to the board's seed, after the highest going on from 1, and then fights (R23.12) |
 
@@ -7753,8 +7753,9 @@ Everything else here is a proposal: where a point could reasonably be decided ot
 - **R23.12 Fight.** Fight creates the battle from the board by R23.2 and R8.14, with the board's seed as the round seed, and shows it.
   All chance in a battle is drawn from that seed (R6.23), an Interceptor's misses and a Scout's dodges included, so the same board with the same seed always gives the same battle (A285): when something was changed, what is different in the result comes from the change.
   treemom: "refighting is about whether seed changes or not, as same seed should always play out the same. even interceptor accuracy should be engaging as a seeded experience."
-  "Fight again", on the Result screen, adds 1 to the board's seed and fights the same board, which shows what chance does in it; the seed can also be typed in on the setup screen, to come back to a battle (P85.2).
-  Both are edits, so Undo takes the number back.
+  "Fight again", on the Result screen, adds 1 to the board's seed and fights the same board, which shows what chance does in it; on the setup screen the seed can also be typed in, to come back to a battle, or replaced by a random one (A288).
+  A random seed is 1 plus the remainder of 8 bytes of the random source (R5.3), read as a little-endian number, divided by 999,999,999, drawn again while it is the number the board has.
+  All three are edits, so Undo takes the number back.
   Where a side has no pack there is no fight: the button is faded and says "Each army needs a pack" when tried.
 - **R23.13 Tries.** A battle that reaches its end is a **try** of its board and gets the next number, from 1.
   A battle left before its end is none.
@@ -7848,7 +7849,7 @@ The sides are shown by the swatch of their team entry and the words "Your army" 
 Enter opens the Boards screen; its Main menu button leads back, with focus on Sandbox.
 The sandbox cannot be opened from a lobby or a match.
 The debug tools' sandbox of section 13.7 and its button go: this one takes its place (A285).
-It keeps the seed field (P85.2); it has no 16x speed, as Skip to the end is faster, and no battle with one army alone, as such a battle is over after its first tick (R8.15).
+It keeps the seed field (A288); it has no 16x speed, as Skip to the end is faster, and no battle with one army alone, as such a battle is over after its first tick (R8.15).
 
 **Boards.**
 - **Contents.** The heading "Sandbox" with the line "Build both armies, fight, change one thing and fight again. Nothing here counts towards a match."; the button "New board"; under "Your boards" the list, newest opened first: each board's name, "N tries, last opened 1 Jan 2027" in small muted text, the kinds of each army as shapes with their pack counts, "against" between the two, and the buttons Copy, Delete and Open; Main menu; the Units icon.
@@ -7861,7 +7862,7 @@ It keeps the seed field (P85.2); it has no 16x speed, as Skip to the end is fast
 
 **Setup: what both views share.**
 - **Top bar.** "Sandbox"; the board's name with Rename, which turns it into a text field that Enter or leaving it confirms and Escape gives up; "Saved" or "Not saved"; the switch Field / Army lists; Charts; "Save as", which goes on with a copy under the name "NAME copy" and leaves the board it was made from as it stands; Boards, which leads to the Boards screen; the Units icon.
-- **Bottom bar.** Undo, Redo, Grid, "Walls: NAME", a drop-down with "None" and the five wall layouts by their names, "Seed" with the number in a text field that takes up to nine digits, which Enter or leaving it sets and Escape gives up, an empty field or 0 taking the number it had, a hint line as the Build screen's toolbar has, and at the right Fight, the primary button.
+- **Bottom bar.** Undo, Redo, Grid, "Walls: NAME", a drop-down with "None" and the five wall layouts by their names, "Seed" with the number in a text field that takes up to nine digits, which Enter or leaving it sets and Escape gives up, an empty field or 0 taking the number it had, and right beside the field a small icon button with a refresh arrow, tooltip "Random seed", which sets a random one and starts no fight (A288), a hint line as the Build screen's toolbar has, and at the right Fight, the primary button.
 - **The arena.** As the Build screen draws it (section 10.5), for both sides: every pack with its label, its level diamonds and its tech line, range circles, focus lines, the optional grid, and both deploy zones, the chosen side's outlined.
   Every pack can be moved, so none carries the outline and tint that mark a pack of this round, and no label has the level-up arrow.
   The camera is that of section 10.12, from slot 0's end, whichever side is chosen.
@@ -7959,7 +7960,7 @@ It opens over the setup, the battle and the Result.
 - **Files (section 13.1):** the folder `boards/` joins the data folder.
 - **Events (section 13.2):** none; the sentence on the sandbox there stands.
   In a feedback file (sections 10.14 and 13.10) the sandbox's screens have the code `sandbox`.
-- **Crates (section 5.1).** The board, its edits, its tries and its battle live in a module of `session`, headless like a match: it takes the time and gives a view.
+- **Crates (section 5.1).** The board, its edits, its tries and its battle live in a module of `session`, headless like a match: it takes the time and the random source and gives a view.
   `gamelog` reads and writes the files, `ui` draws the screens, `game` runs the frames and keeps the module between them.
   No crate gains a dependency its row of section 5.1 does not already allow.
 - **The simulation, the protocol and the match file** do not change, and no version rises for this section.
@@ -7974,7 +7975,7 @@ Their mark is "Sandbox".
 | AC156 | Sandbox | Without the debug tools the main menu has Sandbox between Tutorial and Replays; it leads to the Boards screen, and from there, by keyboard alone, to a new board, two armies, a battle, its Result and back to the main menu. | UI32, W1 |
 | AC157 | Sandbox | Each edit of R23.7, followed by Undo, gives back the board as it was, and by Redo the board after it; a sequence of 200 random edits never leaves a board that `sim` refuses as a situation or that breaks R23.4. | UI32 |
 | AC158 | Sandbox | For every wall layout, a mirrored and a swapped army stand validly (R23.6), and mirroring twice from the same side gives the same board; a beacon goes with its army. | UI32 |
-| AC159 | Sandbox | A board fought twice gives the same final digest; its battle is the one `create_battle` gives for the same situation and seed; Fight again raises the seed by 1, and the number before typed in again gives the first battle again. | UI32, HR2 |
+| AC159 | Sandbox | A board fought twice gives the same final digest; its battle is the one `create_battle` gives for the same situation and seed; Fight again raises the seed by 1, and the number before typed in again gives the first battle again; the random seed button always gives another number from 1 to 999,999,999, and Undo the one before. | UI32, HR2 |
 | AC160 | Sandbox | A pack added, moved, levelled, given a tech and removed in Army lists shows at once in Field and the other way round, and the chosen side, the selection, the camera and Undo are unchanged by the switch. | UI32 |
 | AC161 | Sandbox | Packs of one kind at two levels are two rows with the same techs; − removes the pack of that row added last; setting a row to the other's level makes them one row. | UI32 |
 | AC162 | Sandbox | The two armies of the example in section 23.4 have total values 1,500 (units 900, techs 600) and 800, and the same alive values at tick 0; the alive value is 1,366 with only the first Ranger in ID order dead. | UI33 |

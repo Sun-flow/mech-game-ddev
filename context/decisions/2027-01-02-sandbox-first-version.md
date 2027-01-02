@@ -54,18 +54,19 @@ The other twelve are as proposed (A285), four of them with a note:
   The section now says "seed" where it said "chance number".
 - On replacing the debug tools' sandbox (P85.1): "is there any loss of functionality here? if so, is it worth keeping and giving to the player?"
   Three things would go: typing in a seed, 16x speed and a battle with one army alone.
-  The seed is worth keeping and is now on the setup screen; the other two are not (P85.2).
+  We proposed to keep the seed, on the setup screen, and to leave the other two out (P85.2).
+  treemom answered in the project thread: "typing in a seed is good. let's also include a button to randomize the seed (using a tiny refresh icon)" (A288), and said nothing of the other two.
 - On the damage shares (P86.3): "also include a number of the total damage dealt (for that chart), to give perspective on the percentages" (A284).
 - On arranging the packs (P87.1): Mechabellum shows common deployments in the first round; see what can be found on it, and "we can develop a way to utilize our match data in the future to develop recommendations for deployments (or auto deploy rules)".
   What was found is in [reference-mechabellum.md](../reference-mechabellum.md); the idea stands in section 23.9 and under Later in the plan.
 
 Building starts "Once the spec is merged" (A286).
 
-**What did not come from treemom.** The details of these rules are readings; P82.6, P85.2 and P86.5 list the ones that could reasonably go another way.
+**What did not come from treemom.** The details of these rules are readings; P82.6 and P86.5 list the ones that could reasonably go another way.
 
 ## Open questions
 
-P82.6, P85.2 and P86.5, each written into section 23 on its default.
+P82.6 and P86.5, each written into section 23 on its default.
 
 ## Related
 
