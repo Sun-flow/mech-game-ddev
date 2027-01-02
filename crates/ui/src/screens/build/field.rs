@@ -72,29 +72,6 @@ pub(super) enum Drag {
     },
 }
 
-/// Packs drawn away from where the plan shown has them.
-#[derive(Clone, PartialEq, Debug)]
-pub(super) struct Carried {
-    /// The packs.
-    pub packs: Vec<PackId>,
-    /// How far from their place in the plan, in whole world units.
-    pub delta: Vec2,
-}
-
-impl State {
-    /// The packs that are not drawn where the plan shown has them, and how
-    /// far from there: those of a drag or a grab, or those let go this
-    /// frame. An edit reaches the plan only after the frame that sends it,
-    /// so without the second they would jump back to their old place for
-    /// one frame (section 10.5, "Controls").
-    fn carried(&self) -> Option<(&[PackId], Vec2)> {
-        match &self.drag {
-            Some(Drag::Packs { packs, delta, .. }) => Some((packs, *delta)),
-            _ => self.let_go.as_ref().map(|gone| (&*gone.packs, gone.delta)),
-        }
-    }
-}
-
 /// What the field hands out for the world's drawing.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Shown {
@@ -367,17 +344,20 @@ pub(super) fn show(
         }
     }
 
-    shown.drag = state.carried().map(|(packs, delta)| DragPreview {
-        packs: packs.to_vec(),
-        delta,
-        valid: delta == Vec2::ZERO
-            || build
-                .check(&DraftEdit::Move {
-                    packs: packs.to_vec(),
-                    delta,
-                })
-                .is_ok(),
-    });
+    shown.drag = match &state.drag {
+        Some(Drag::Packs { packs, delta, .. }) => Some(DragPreview {
+            packs: packs.clone(),
+            delta: *delta,
+            valid: *delta == Vec2::ZERO
+                || build
+                    .check(&DraftEdit::Move {
+                        packs: packs.clone(),
+                        delta: *delta,
+                    })
+                    .is_ok(),
+        }),
+        _ => None,
+    };
 
     if let Some(projection) = projection {
         if state.offer.waits_for_pack(build) {
@@ -627,7 +607,8 @@ fn mouse(
             if refunded.is_empty() {
                 end_drag(ctx, state, build, projection, out);
             } else {
-                refund_drag(state, build, refunded, out);
+                state.drag = None;
+                state.refund(build, out, refunded);
             }
         }
         return;
@@ -854,22 +835,6 @@ fn end_drag(
     }
 }
 
-/// The button is released over the shop: the dragged packs in `refunded`
-/// are given back.
-fn refund_drag(state: &mut State, build: &Build<'_>, refunded: &[PackId], out: &mut UiOutput) {
-    let Some(Drag::Packs { delta, .. }) = state.drag.take() else {
-        return;
-    };
-    let sent = state.edits_sent;
-    state.refund(build, out, refunded);
-    if state.edits_sent > sent {
-        state.let_go = Some(Carried {
-            packs: refunded.to_vec(),
-            delta,
-        });
-    }
-}
-
 /// Sends the move of `packs` as one edit, and returns whether the plan
 /// accepts it. One that would take more moves than are left says so (R20.23);
 /// a spot that is not free was marked while the packs were over it.
@@ -880,15 +845,8 @@ fn move_packs(
     packs: Vec<PackId>,
     delta: Vec2,
 ) -> bool {
-    let edit = DraftEdit::Move {
-        packs: packs.clone(),
-        delta,
-    };
-    match state.edit(out, build, edit) {
-        Ok(()) => {
-            state.let_go = Some(Carried { packs, delta });
-            true
-        }
+    match state.edit(out, build, DraftEdit::Move { packs, delta }) {
+        Ok(()) => true,
         Err(refusal) => {
             if refusal == EditRefusal::NoMoveLeft {
                 state.say(refusal, build.packs_most(), state.now_ms);
@@ -1090,9 +1048,12 @@ fn paint_labels(
     let painter = ui.painter_at(rect);
     let small = font(&TextStyle::Small);
     let muted: Color32 = colour(COLOURS.muted_text);
-    let (carried, offset) = state.carried().unwrap_or((&[], Vec2::ZERO));
+    let dragged: &[PackId] = match &state.drag {
+        Some(Drag::Packs { packs, .. }) => packs,
+        _ => &[],
+    };
     let rank = |pack: &FieldPack| {
-        if carried.contains(&pack.id) {
+        if dragged.contains(&pack.id) {
             0
         } else if state.selection.contains(&pack.id) {
             1
@@ -1108,10 +1069,9 @@ fn paint_labels(
     let mut placed: Vec<Rect> = Vec::new();
     let mut labels = Vec::new();
     for pack in order {
-        let delta = if carried.contains(&pack.id) {
-            offset
-        } else {
-            Vec2::ZERO
+        let delta = match &state.drag {
+            Some(Drag::Packs { packs, delta, .. }) if packs.contains(&pack.id) => *delta,
+            _ => Vec2::ZERO,
         };
         let corners = screen_corners(pack, delta, projection);
         let top = corners

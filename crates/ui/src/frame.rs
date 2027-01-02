@@ -504,8 +504,7 @@ pub struct WorldOverlay {
     /// The selected packs: any pack on the field can be selected (section
     /// 10.5, "Select"). While it is empty the info box is hidden.
     pub selection: Vec<PackId>,
-    /// The packs being dragged with the mouse, if a drag is under way, or
-    /// those let go this frame.
+    /// The packs being dragged with the mouse, if a drag is under way.
     pub drag: Option<DragPreview>,
     /// The beacon being drawn, if one is (section 20.10).
     pub beacon: Option<BeaconDrawing>,
@@ -525,9 +524,8 @@ pub struct WorldOverlay {
 /// Placed packs of this round that are being dragged with the mouse and
 /// have not moved yet (section 10.5, "Move"). The Build screen holds the
 /// drag and sends one `DraftEdit::Move` when the button is released, so a
-/// drag is one step of the undo history (R8.25); until the view's plan
-/// holds the move, a frame later, the world's drawing shows the packs at
-/// their place plus the offset.
+/// drag is one step of the undo history (R8.25); until then the world's
+/// drawing shows the packs at their place plus the offset.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct DragPreview {
     /// The packs that move together.

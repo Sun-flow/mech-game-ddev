@@ -70,6 +70,15 @@ fn test_config(settings: Settings, transports: TransportFactory) -> CoreConfig {
     }
 }
 
+/// Adds every text in `shape`, and where it stands, to `texts`.
+fn note_texts(shape: &egui::Shape, texts: &mut Vec<(String, egui::Pos2)>) {
+    match shape {
+        egui::Shape::Text(text) => texts.push((text.galley.text().to_string(), text.pos)),
+        egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| note_texts(shape, texts)),
+        _ => {}
+    }
+}
+
 /// The game with a fake window: what the event loop does, without one.
 struct Rig {
     core: Core,
@@ -83,6 +92,8 @@ struct Rig {
     focused: Option<String>,
     /// The texts the last frame showed: the values of its labels.
     texts: Vec<String>,
+    /// Every text the last frame painted, and where.
+    painted: Vec<(String, egui::Pos2)>,
     window: WindowInfo,
 }
 
@@ -131,6 +142,7 @@ impl Rig {
             controls: Vec::new(),
             focused: None,
             texts: Vec::new(),
+            painted: Vec::new(),
             window: WINDOW,
         };
         rig.frame();
@@ -185,6 +197,10 @@ impl Rig {
                 .filter(|(_, node)| node.role() == accesskit::Role::Label)
                 .filter_map(|(_, node)| Some(node.value()?.to_string()))
                 .collect();
+        }
+        self.painted.clear();
+        for clipped in &picture.shapes {
+            note_texts(&clipped.shape, &mut self.painted);
         }
         // Nothing is painted here.
         picture.drop_without_applying_deltas();

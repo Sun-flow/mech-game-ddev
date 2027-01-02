@@ -276,11 +276,11 @@ pub struct Core {
     interface_saw: Option<(Camera, ViewRect)>,
 }
 
-/// What the two interface passes of a match's first frame returned, as
-/// one: the second pass's output, with the first pass's commands and
-/// requests before its own and the keys either pass took. A press is in
-/// the first pass's events only, so a key the first pass lists stays
-/// listed. [`Core::frame`] calls it.
+/// What two interface passes of one frame returned, as one: the second
+/// pass's output, with the first pass's commands and requests before its
+/// own and the keys either pass took. A press is in the first pass's
+/// events only, so a key the first pass lists stays listed.
+/// [`Core::frame`] calls it.
 fn merged_passes(first: UiOutput, second: UiOutput) -> UiOutput {
     let UiOutput {
         mut commands,
@@ -568,6 +568,14 @@ impl Core {
             picture.append(newer);
             out = merged_passes(out, again);
         }
+        if self.carry_out_edits(&mut out.commands) {
+            // Section 5.4, "Commands": the frame that asked for an edit
+            // shows the plan with it, so the interface is laid out again
+            // over the changed plan, as above.
+            let (newer, again) = self.interface_frame(ctx, raw.take(), &[], false);
+            picture.append(newer);
+            out = merged_passes(out, again);
+        }
         // Step 1 of this frame's keys, finished: the interface has now said
         // which of Space and the arrow keys a focused control used
         // (section 12.10), and the actions of those it left begin, for the
@@ -830,6 +838,21 @@ impl Core {
         for request in std::mem::take(&mut self.shown.requests) {
             self.request(request);
         }
+    }
+
+    /// Section 5.4, "Commands": applies the edits of the draft plan that
+    /// `commands` begins with and takes them out of it. Returns whether
+    /// there were any. What follows another command waits for the next
+    /// frame with it, so that everything is carried out in the order asked.
+    fn carry_out_edits(&mut self, commands: &mut Vec<Command>) -> bool {
+        let edits = commands
+            .iter()
+            .take_while(|command| matches!(command, Command::Draft(_)))
+            .count();
+        for edit in commands.drain(..edits) {
+            self.command(edit);
+        }
+        edits > 0
     }
 
     /// Runs the interface for this frame and returns its picture and what
