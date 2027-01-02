@@ -474,6 +474,7 @@ texts! {
         entry("build.tech.acidic_retort", "Acidic Retort"),
         entry("build.tech.healing_spawns", "Healing Spawns"),
         entry("build.tech.soul_link", "Soul Link"),
+        entry("build.tech.swift_summoning", "Swift Summoning"),
     ];
 
     /// The effects of section 12.3, in the order of the table, without the
@@ -654,6 +655,10 @@ texts! {
             "build.effect.soul_link",
             "Each of your Thralls and Necromancy copies has +5% HP, armour and damage for every other one of yours alive.",
         ),
+        entry(
+            "build.effect.swift_summoning",
+            "It summons its Thralls 1 second sooner.",
+        ),
     ];
 
     /// The effects that differ by kind (A234): for the kind named, the text
@@ -680,7 +685,7 @@ texts! {
     /// The effect of a level 2 or 3 of each tech that has levels: the
     /// column "Levels 2 and 3, each" of R8.1, in the words of
     /// [`TECH_EFFECTS`]. In the order of section 12.3.
-    pub(crate) const LATER_LEVEL_EFFECTS: [(&str, TextEntry); 13] = [
+    pub(crate) const LATER_LEVEL_EFFECTS: [(&str, TextEntry); 14] = [
         ("range_boost", entry("build.later.range_boost", "Attack range +20.")),
         ("armour_boost", entry("build.later.armour_boost", "Armour +15.")),
         (
@@ -703,6 +708,13 @@ texts! {
             "lingering_ground",
             entry("build.later.lingering_ground", "Its ground lasts 1 second longer."),
         ),
+        (
+            "swift_summoning",
+            entry(
+                "build.later.swift_summoning",
+                "It summons its Thralls another second sooner.",
+            ),
+        ),
     ];
 
     /// The effects of a level 2 or 3 that differ by kind (A234), in place of
@@ -714,7 +726,7 @@ texts! {
 
     /// The two letters a behaviour tech's tile shows in place of an icon
     /// (section 10.5, "Icons"), each with the tech's name in the data.
-    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 36] = [
+    pub(crate) const TECH_LETTERS: [(&str, TextEntry); 37] = [
         ("pierce", entry("build.letters.pierce", "Pi")),
         ("evasion", entry("build.letters.evasion", "Ev")),
         ("cleave", entry("build.letters.cleave", "Cl")),
@@ -751,6 +763,7 @@ texts! {
         ("acidic_retort", entry("build.letters.acidic_retort", "AR")),
         ("healing_spawns", entry("build.letters.healing_spawns", "HS")),
         ("soul_link", entry("build.letters.soul_link", "SL")),
+        ("swift_summoning", entry("build.letters.swift_summoning", "Sw")),
     ];
 }
 

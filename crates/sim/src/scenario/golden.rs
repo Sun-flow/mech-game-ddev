@@ -179,7 +179,7 @@ const CHAFF_BAY_DUEL: &str = "kinds-striker-vs-sentinel";
 /// slot 0 and for slot 1: towards opposite corners of the duel arena, about
 /// 2,300 apart, so that Thralls are summoned before and while the armies
 /// meet (section 13.8, "in which Thralls are summoned"; a group comes each
-/// 210 ticks, and armies that start 200 apart have fought it out by the
+/// 300 ticks, and armies that start 200 apart have fought it out by the
 /// second).
 const FAR_COLUMNS: [(i32, i32); 2] = [(380, 790), (1_620, 2_710)];
 

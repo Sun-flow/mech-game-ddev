@@ -571,6 +571,7 @@ fn r20_32_easy_chooses_a_kind_and_a_tech_at_random() {
         Tech::AcidicRetort,
         Tech::HealingSpawns,
         Tech::SoulLink,
+        Tech::SwiftSummoning,
     ];
     for id in ids_easy_takes_on(5) {
         let d = draws(id, 5, AI, 4);

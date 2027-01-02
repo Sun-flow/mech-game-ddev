@@ -211,7 +211,7 @@ fn plan_decoding_does_not_judge_kinds() {
     }
 }
 
-/// Section 7.2: a `kind` is 0 to 15 and a `tech` 1 to 52, each one byte: the
+/// Section 7.2: a `kind` is 0 to 15 and a `tech` 1 to 53, each one byte: the
 /// Summoner, kind 15, with its techs 48 and 52, travels as every other
 /// purchase does, and so does a ban of it.
 #[test]

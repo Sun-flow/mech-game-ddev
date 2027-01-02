@@ -95,9 +95,10 @@ fn techs_are_numbered_as_in_section_12_3() {
         (Tech::AcidicRetort, 50),
         (Tech::HealingSpawns, 51),
         (Tech::SoulLink, 52),
+        (Tech::SwiftSummoning, 53),
     ];
-    assert_eq!(Tech::COUNT, 52);
-    assert_eq!(table.len(), 52);
+    assert_eq!(Tech::COUNT, 53);
+    assert_eq!(table.len(), 53);
     for (tech, number) in table {
         assert_eq!(tech as u8, number, "{tech:?}");
         assert_eq!(
@@ -194,6 +195,7 @@ fn techs_have_the_identifiers_of_section_12_3() {
         "acidic_retort",
         "healing_spawns",
         "soul_link",
+        "swift_summoning",
     ];
     assert_eq!(Tech::IDENTIFIERS, identifiers);
     assert_eq!(

@@ -58,7 +58,7 @@ fn a_battle_with_summoners_run_twice_gives_the_same_state_at_every_tick() {
         let first = run(scenario.state.clone(), scenario.ticks);
         let second = run(build(name).state, scenario.ticks);
         assert!(
-            first.states.len() > 211,
+            first.states.len() > 301,
             "{name} ended before a second group"
         );
         assert_eq!(first.states.len(), second.states.len(), "{name}: the ticks");

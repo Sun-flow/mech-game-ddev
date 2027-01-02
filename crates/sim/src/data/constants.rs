@@ -306,9 +306,12 @@ pub struct RuleConstants {
     /// Summoning: a Summoner's `summon_ticks` when it is created, so the
     /// tick it counts in which its first group comes: 1 (R21.14, A239).
     pub summon_first_ticks: u16,
-    /// Summoning: the ticks between two groups of a Summoner: 210
-    /// (R21.14).
+    /// Summoning: the ticks between two groups of a Summoner whose owner
+    /// has no level of Swift Summoning: 300 (R21.14, A281).
     pub summon_ticks: u16,
+    /// Swift Summoning: the ticks each of its levels takes off the time
+    /// between two groups: 30 (R21.14, A281).
+    pub swift_summoning_ticks: u16,
     /// A Thrall's unit value, where a rule reads one: 15 (R21.13).
     pub thrall_unit_value: u32,
     /// A Thrall's tier, where a rule reads one: 1 (R21.13).
@@ -373,6 +376,16 @@ pub struct RuleConstants {
     /// A beacon: how near a unit comes to a point of its path to reach it:
     /// 20 (R20.25).
     pub beacon_reach: Fx,
+}
+
+impl RuleConstants {
+    /// R21.14 (A281): the ticks between two groups of a Summoner whose
+    /// owner has Swift Summoning for it at `level`: 300 less 30 for each
+    /// level, so 300, 270, 240 or 210.
+    pub fn summoning_ticks(&self, level: u8) -> u16 {
+        self.summon_ticks
+            .saturating_sub(self.swift_summoning_ticks.saturating_mul(u16::from(level)))
+    }
 }
 
 /// The constants of section 12.4.
@@ -505,7 +518,8 @@ static RULE_CONSTANTS: RuleConstants = RuleConstants {
     chaff_bay_count: 5,
     summon_group: 4,
     summon_first_ticks: 1,
-    summon_ticks: 210,
+    summon_ticks: 300,
+    swift_summoning_ticks: 30,
     thrall_unit_value: 15,
     thrall_tier: 1,
     thrall_experience: 30,
@@ -740,7 +754,8 @@ mod tests {
         let constants = rule_constants();
         assert_eq!(constants.summon_group, 4);
         assert_eq!(constants.summon_first_ticks, 1);
-        assert_eq!(constants.summon_ticks, 210);
+        assert_eq!(constants.summon_ticks, 300);
+        assert_eq!(constants.swift_summoning_ticks, 30);
         assert_eq!(constants.necromancy_essence, 15);
         assert_eq!(constants.acidic_retort_damage, Fx::from_int(100));
         assert_eq!(constants.acidic_retort_radius, Fx::from_int(60));

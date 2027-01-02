@@ -3,7 +3,7 @@
 use super::{ProjectileKind, UnitKind, ratio, whole};
 use crate::num::{Fx, Ratio};
 
-/// A tech. Its number, 1 to 52, is the "#" column of section 12.3; that
+/// A tech. Its number, 1 to 53, is the "#" column of section 12.3; that
 /// number is what plans and files carry, and its place in the tech levels of
 /// the state. It is
 /// the enum's value: `tech as u8`.
@@ -114,11 +114,13 @@ pub enum Tech {
     HealingSpawns = 51,
     /// Tech 52, `soul_link` (A216).
     SoulLink = 52,
+    /// Tech 53, `swift_summoning` (A281).
+    SwiftSummoning = 53,
 }
 
 impl Tech {
     /// The number of techs in section 12.3.
-    pub const COUNT: usize = 52;
+    pub const COUNT: usize = 53;
 
     /// Every tech in the order of section 12.3, so `ALL[n - 1]` has number
     /// `n`.
@@ -175,6 +177,7 @@ impl Tech {
         Tech::AcidicRetort,
         Tech::HealingSpawns,
         Tech::SoulLink,
+        Tech::SwiftSummoning,
     ];
 
     /// Every tech's identifier from section 12.3, as logs write it (section
@@ -234,9 +237,10 @@ impl Tech {
         "acidic_retort",
         "healing_spawns",
         "soul_link",
+        "swift_summoning",
     ];
 
-    /// The tech with number `n`, or `None` when `n` is not 1 to 52.
+    /// The tech with number `n`, or `None` when `n` is not 1 to 53.
     pub fn from_number(n: u8) -> Option<Tech> {
         let index = usize::from(n).checked_sub(1)?;
         Tech::ALL.get(index).copied()
@@ -836,6 +840,15 @@ static TECH_ROWS: [TechRow; Tech::COUNT] = [
         stat_changes: &[],
         kind_changes: &[],
     },
+    // A281: a behaviour tech with levels; R21.14 reads its level when a
+    // Summoner's timer starts again.
+    TechRow {
+        tech: Tech::SwiftSummoning,
+        tech_type: TechType::Behaviour,
+        applies_to: &[UnitKind::Summoner],
+        stat_changes: &[],
+        kind_changes: &[],
+    },
 ];
 
 /// The techs available to `kind`, in the order of the table of section 12.3
@@ -1409,10 +1422,11 @@ mod tests {
                     Tech::AcidicRetort,
                     Tech::HealingSpawns,
                     Tech::SoulLink,
+                    Tech::SwiftSummoning,
                 ],
             ),
         ];
-        let counts = [6, 7, 7, 5, 9, 6, 6, 4, 4, 6, 9, 5, 6, 6, 9, 8];
+        let counts = [6, 7, 7, 5, 9, 6, 6, 4, 4, 6, 9, 5, 6, 6, 9, 9];
         for ((kind, techs), count) in expected.into_iter().zip(counts) {
             assert_eq!(techs.len(), count, "{kind:?} literal count");
             assert_eq!(techs_for(kind), techs.as_slice(), "{kind:?}");
@@ -1431,7 +1445,7 @@ mod tests {
     }
 
     #[test]
-    fn from_number_knows_one_to_fifty_two_only() {
+    fn from_number_knows_one_to_fifty_three_only() {
         assert_eq!(Tech::from_number(0), None);
         assert_eq!(Tech::from_number(1), Some(Tech::RangeBoost));
         assert_eq!(Tech::from_number(14), Some(Tech::FortressMode));
@@ -1454,7 +1468,8 @@ mod tests {
         assert_eq!(Tech::from_number(47), Some(Tech::Regeneration));
         assert_eq!(Tech::from_number(48), Some(Tech::RangedSpawns));
         assert_eq!(Tech::from_number(52), Some(Tech::SoulLink));
-        assert_eq!(Tech::from_number(53), None);
+        assert_eq!(Tech::from_number(53), Some(Tech::SwiftSummoning));
+        assert_eq!(Tech::from_number(54), None);
         assert_eq!(Tech::from_number(255), None);
     }
 }

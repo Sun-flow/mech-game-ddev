@@ -571,7 +571,10 @@ fn one_pack(
     if let Some(thrall) = &one.thrall {
         let at = row(inner, &mut y, STAT_ROW);
         let team = team_colour(looks, build.view, selected.owner);
-        summons_line(ui, at, looks, team);
+        let swift = build.player(selected.owner).map_or(0, |player| {
+            player.tech_level_of(UnitKind::Summoner, Tech::SwiftSummoning)
+        });
+        summons_line(ui, at, looks, team, swift);
         if ui.rect_contains_pointer(at) {
             // The Thralls' stats, where a stat's card stands (P78.1).
             let foot = egui::pos2(inner.left() - MARGIN - ITEM_SPACING_POINTS, y);
@@ -715,19 +718,22 @@ fn stat_words(ui: &mut Ui, stat: &StatLine, gains: bool) {
     }
 }
 
-/// The line "Summons 4 Thralls every 7 s" in `at`, after the Thrall's shape
-/// in `team`, the owner's colour (section 10.5, "Summoning").
-fn summons_line(ui: &mut Ui, at: Rect, looks: &Looks, team: egui::Color32) {
+/// The line "Summons 4 Thralls every 10 s" in `at`, after the Thrall's shape
+/// in `team`, the owner's colour, with the time of an owner who has `swift`
+/// levels of Swift Summoning (section 10.5, "Summoning"; A281).
+fn summons_line(ui: &mut Ui, at: Rect, looks: &Looks, team: egui::Color32, swift: usize) {
     let mut ui = part(ui, "summons", at, Layout::left_to_right(Align::Center));
     kind_icon(&mut ui, looks, UnitKind::Thrall, team);
-    ui.label(summons_words());
+    ui.label(summons_words(swift));
 }
 
-/// "Summons 4 Thralls every 7 s": the group and the time of R21.14, the
-/// time in seconds.
-pub(crate) fn summons_words() -> String {
+/// "Summons 4 Thralls every 10 s": the group and the time of R21.14, the
+/// time in seconds, for a player with `swift` levels of Swift Summoning
+/// (A281): 0 where no player's techs count.
+pub(crate) fn summons_words(swift: usize) -> String {
     let constants = rule_constants();
-    let seconds = u32::from(constants.summon_ticks) / constants.ticks_per_second.max(1);
+    let level = u8::try_from(swift).unwrap_or(u8::MAX);
+    let seconds = u32::from(constants.summoning_ticks(level)) / constants.ticks_per_second.max(1);
     let group = constants.summon_group.to_string();
     fill(
         &texts::SUMMONS,
@@ -735,7 +741,7 @@ pub(crate) fn summons_words() -> String {
     )
 }
 
-/// The card of the line "Summons 4 Thralls every 7 s": the stats `lines` of
+/// The card of the line "Summons 4 Thralls every 10 s": the stats `lines` of
 /// the Thralls a pack of level `level` summons, in the box's grid, framed
 /// and placed as a stat's card, its lower right corner at `foot`
 /// (section 10.5, "Summoning"; P78.1).

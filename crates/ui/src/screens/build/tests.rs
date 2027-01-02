@@ -797,10 +797,10 @@ fn section_10_5_the_screens_texts() {
     // no move left (R20.23, R20.24), eleven of the beacon (20.10),
     // what a Summoner summons (R21.12) and the shop's heading of its
     // Thralls (A233), three numerals, a name and an
-    // effect per tech (52, the Summoner's five of its own among them), 13
+    // effect per tech (53, the Summoner's six of its own among them), 14
     // effects of a later level, the four effects that differ by kind (A234)
-    // and 36 pairs of letters.
-    assert_eq!(TEXT.len(), 105 + 20 + 4 + 2 * 52 + 13 + 4 + 36);
+    // and 37 pairs of letters.
+    assert_eq!(TEXT.len(), 105 + 20 + 4 + 2 * 53 + 14 + 4 + 37);
     for name in crate::base::pieces::PACK_NAMES
         .iter()
         .chain(&crate::base::pieces::KIND_NAMES)
@@ -3696,7 +3696,7 @@ fn r21_12_the_summoners_stats() {
 /// kind's box has the line.
 #[test]
 fn r21_13_the_summoners_box_shows_its_thralls() {
-    let words = "Summons 4 Thralls every 7 s";
+    let words = "Summons 4 Thralls every 10 s";
     let state = |techs: &[Tech]| {
         let mut player = Driver::new().match_state.players[0].clone();
         player.techs = techs
@@ -3744,6 +3744,28 @@ fn r21_13_the_summoners_box_shows_its_thralls() {
         driver.screen.selection = vec![FIRST_NEW];
     });
     assert!(harness.query_by_label(words).is_none());
+
+    // A281: the time is the pack owner's, a second less for each level of
+    // Swift Summoning they have for the Summoner.
+    assert_eq!(info_box::summons_words(0), words);
+    assert_eq!(info_box::summons_words(1), "Summons 4 Thralls every 9 s");
+    assert_eq!(info_box::summons_words(2), "Summons 4 Thralls every 8 s");
+    assert_eq!(info_box::summons_words(3), "Summons 4 Thralls every 7 s");
+    let harness = started(|driver| {
+        let swift = sim::OwnedTech {
+            kind: UnitKind::Summoner,
+            tech: Tech::SwiftSummoning,
+        };
+        driver.match_state.players[0].techs.extend([swift; 2]);
+        driver.edit(buy(UnitKind::Summoner));
+        driver.screen.selection = vec![FIRST_NEW];
+    });
+    assert!(harness.query_by_label(words).is_none());
+    assert!(
+        harness
+            .query_by_label("Summons 4 Thralls every 8 s")
+            .is_some()
+    );
 }
 
 /// Section 10.5, the shop (R21.13; AC145): the Summoner is the last item,

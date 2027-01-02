@@ -2112,9 +2112,9 @@ mod tests {
                 );
             }
         }
-        // 58 pairs of a kind and a tech with levels (section 12.3): the
-        // Summoner adds three to the 55 of the first fifteen kinds.
-        assert_eq!(seen, 58);
+        // 59 pairs of a kind and a tech with levels (section 12.3): the
+        // Summoner adds four to the 55 of the first fifteen kinds.
+        assert_eq!(seen, 59);
     }
 
     #[test]
