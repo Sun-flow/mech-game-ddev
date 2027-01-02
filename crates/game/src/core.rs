@@ -276,11 +276,11 @@ pub struct Core {
     interface_saw: Option<(Camera, ViewRect)>,
 }
 
-/// What the two interface passes of a match's first frame returned, as
-/// one: the second pass's output, with the first pass's commands and
-/// requests before its own and the keys either pass took. A press is in
-/// the first pass's events only, so a key the first pass lists stays
-/// listed. [`Core::frame`] calls it.
+/// What two interface passes of one frame returned, as one: the second
+/// pass's output, with the first pass's commands and requests before its
+/// own and the keys either pass took. A press is in the first pass's
+/// events only, so a key the first pass lists stays listed.
+/// [`Core::frame`] calls it.
 fn merged_passes(first: UiOutput, second: UiOutput) -> UiOutput {
     let UiOutput {
         mut commands,
@@ -501,7 +501,10 @@ impl Core {
     /// and the state the world is drawn with. What it returns is therefore
     /// carried out at the start of the next frame: its commands before
     /// that frame's update ("what a command causes comes out of the next
-    /// update"), its camera input in that frame's camera step. The window's
+    /// update"), its camera input in that frame's camera step. The edits of
+    /// the draft plan that its commands begin with do not wait: they are
+    /// applied before this frame is drawn, and the interface is laid out
+    /// again over the changed plan (`carry_out_edits`). The window's
     /// events are still handed on in the order of step 1, as they arrive
     /// ([`Core::key_pressed`]), and the actions they fired are this
     /// frame's. The one exception is a press of Space or an arrow key
@@ -564,6 +567,14 @@ impl Core {
             // view the camera starts in. The interface is laid out again
             // through the started camera, as the interface library does it
             // for a pass it discards: with the same input less its events.
+            let (newer, again) = self.interface_frame(ctx, raw.take(), &[], false);
+            picture.append(newer);
+            out = merged_passes(out, again);
+        }
+        if self.carry_out_edits(&mut out.commands) {
+            // Section 5.4, "Commands": the frame that asked for an edit
+            // shows the plan with it, so the interface is laid out again
+            // over the changed plan, as above.
             let (newer, again) = self.interface_frame(ctx, raw.take(), &[], false);
             picture.append(newer);
             out = merged_passes(out, again);
@@ -830,6 +841,21 @@ impl Core {
         for request in std::mem::take(&mut self.shown.requests) {
             self.request(request);
         }
+    }
+
+    /// Section 5.4, "Commands": applies the edits of the draft plan that
+    /// `commands` begins with and takes them out of it. Returns whether
+    /// there were any. What follows another command waits for the next
+    /// frame with it, so that everything is carried out in the order asked.
+    fn carry_out_edits(&mut self, commands: &mut Vec<Command>) -> bool {
+        let edits = commands
+            .iter()
+            .take_while(|command| matches!(command, Command::Draft(_)))
+            .count();
+        for edit in commands.drain(..edits) {
+            self.command(edit);
+        }
+        edits > 0
     }
 
     /// Runs the interface for this frame and returns its picture and what

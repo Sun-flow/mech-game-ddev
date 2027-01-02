@@ -344,6 +344,7 @@ Dropping the transport closes every connection with code 0, waiting at most 3 s 
 
 **Commands.** A command from the interface is applied at once and is either accepted or refused, with no reason given back: the view tells the interface beforehand whether and why a command would be refused.
 What a command causes comes out of the next update.
+An edit of the draft plan is applied before the frame that asked for it is drawn, and the interface is then laid out again over the changed plan, with the same input less its events, so that nothing asked for counts twice; so that very frame shows the edit, in the world and in the interface, and no frame shows the plan as it was before.
 The Join command carries the text of the Join panel's field, which `session` reads as an invite; the display name travels with Host match, Join match and Play against the AI.
 One leave command serves the lobby's Leave, the escape menu's Leave match and Game over's Main menu.
 
@@ -2655,6 +2656,7 @@ What is taller than the window scrolls.
 | Escape menu | | Escape, when there is nothing to cancel or clear |
 
 A move or rotation that would make the plan invalid (R8.25) is not applied; while a drag is over such a spot the dragged packs are drawn in the warning colour with a cross (A93).
+Packs let go or placed, and their labels, are drawn where they were let go from that very frame on, and packs let go over the shop are gone from it on: no frame shows them at their old place (section 5.4, "Commands").
 With several packs selected, a move, a rotation or a sale applies to all of them or to none, and the whole action is one step for Undo (Q78).
 Several packs turn together as one block about the centre of the group (R8.25, A230); packs that are grabbed or dragged turn where the plan has them, so there must be room there and not under the cursor; a refused rotation shows "No room to turn where they stand: try open ground, or fewer packs" in place of the hint line for 5 seconds, with the warning sign, as "Cannot buy" shows its reasons.
 Move and rotate act only on the selected packs that are the local player's own packs of this round, and on those of earlier rounds while a move is left or that were moved already (R20.23); refund acts only on those bought this round; each leaves any other selected pack alone.

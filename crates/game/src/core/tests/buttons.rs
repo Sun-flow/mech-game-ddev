@@ -10,7 +10,8 @@ use std::sync::Arc;
 
 use camera::{ScreenPoint, WorldPoint};
 use egui_winit::egui::{self, PointerButton};
-use sim::PackId;
+use render::frame::Scene;
+use sim::{PackId, Vec2};
 
 use super::{Rig, player_one, recording_rig};
 use crate::logsink::test_support::Recording;
@@ -98,6 +99,32 @@ impl Rig {
             x: view.x + 30.0,
             y: view.y + view.height - 60.0,
         }
+    }
+
+    /// Where the renderer is handed the player's packs: each one's centre
+    /// in the draft, moved by the offset of a drag that holds it.
+    fn packs_drawn_at(&self) -> Vec<Vec2> {
+        self.core.with_world(|input| {
+            let world = input.world.as_ref().expect("the arena");
+            let Scene::Planning(planning) = &world.scene else {
+                panic!("the Build screen shows the packs being planned");
+            };
+            let packs = &planning.owner_after.expect("a seat").packs;
+            packs
+                .iter()
+                .map(|pack| {
+                    let id = PackId(pack.first_unit_id.0);
+                    let drag = planning.drag.filter(|drag| drag.packs.contains(&id));
+                    drag.map_or(pack.centre, |drag| pack.centre + drag.delta)
+                })
+                .collect()
+        })
+    }
+
+    /// Where the last frame painted `words`.
+    fn painted_at(&self, words: &str) -> Vec<egui::Pos2> {
+        let painted = self.painted.iter().filter(|(text, _)| text == words);
+        painted.map(|&(_, at)| at).collect()
     }
 
     fn buy_chaff(&mut self) {
@@ -243,6 +270,122 @@ fn a_middle_click_turns_a_pack_that_is_dragged() {
     rig.frames(3);
     assert!(!rig.grabbed());
     assert_ne!(rig.draft_packs()[0].centre, bought.centre, "dropped there");
+}
+
+/// Sections 5.4, "Commands", and 10.5, "Controls": a pack let go of and its
+/// label are drawn where it was let go from that very frame on, and no
+/// frame shows them at their old place: after a drag, and after the click
+/// that places a grabbed pack.
+#[test]
+fn a_pack_let_go_is_never_drawn_at_its_old_place() {
+    let (mut rig, _log) = with_a_pack();
+    let bought = rig.draft_packs()[0].centre;
+    let label = rig.painted_at("Chaff");
+    let from = rig.first_pack_at();
+    let to = ScreenPoint {
+        x: from.x + 60.0,
+        y: from.y,
+    };
+    rig.point_at(from);
+    rig.frame();
+    rig.button(from, PointerButton::Primary, true);
+    rig.frame();
+    for x in [from.x + 30.0, to.x] {
+        rig.point_at(ScreenPoint { x, y: to.y });
+        rig.frame();
+    }
+    let dropped = (rig.packs_drawn_at(), rig.painted_at("Chaff"));
+    assert_ne!(dropped.0, [bought], "it follows the drag");
+    assert_ne!(dropped.1, label, "its label too");
+    rig.button(to, PointerButton::Primary, false);
+    for frame in 0..4 {
+        rig.frame();
+        let drawn = (rig.packs_drawn_at(), rig.painted_at("Chaff"));
+        assert_eq!(drawn, dropped, "frame {frame} after it");
+        assert!(!rig.grabbed());
+        assert_eq!(rig.draft_packs()[0].centre, dropped.0[0]);
+    }
+
+    // Grabbed with a click, it is carried back and placed with another.
+    rig.click_at(to, PointerButton::Primary);
+    assert!(rig.grabbed());
+    rig.point_at(from);
+    rig.frame();
+    let placed = (rig.packs_drawn_at(), rig.painted_at("Chaff"));
+    assert_ne!(placed, dropped, "it follows the cursor");
+    rig.button(from, PointerButton::Primary, true);
+    rig.frame();
+    rig.button(from, PointerButton::Primary, false);
+    for frame in 0..4 {
+        rig.frame();
+        let drawn = (rig.packs_drawn_at(), rig.painted_at("Chaff"));
+        assert_eq!(drawn, placed, "frame {frame} after it");
+    }
+    assert!(!rig.grabbed());
+}
+
+/// Section 5.4, "Commands": the frame that asks for an edit shows the plan
+/// with it, and the interface laid out a second time in that frame asks
+/// for nothing again: a click buys one pack, a key turns it once, and Undo
+/// takes back one edit.
+#[test]
+fn an_edit_shows_in_its_own_frame_and_counts_once() {
+    let (mut rig, _log) = with_a_pack();
+    let item = rig
+        .labels()
+        .into_iter()
+        .find(|label| label.starts_with("Chaff"))
+        .map(str::to_string)
+        .expect("the shop offers Chaff");
+    rig.click(&item);
+    rig.frame();
+    assert_eq!(
+        rig.draft_packs().len(),
+        2,
+        "bought in the frame of the click"
+    );
+    assert_eq!(rig.packs_drawn_at().len(), 2);
+    let second = PackId(rig.draft_packs()[1].first_unit_id.0);
+    assert_eq!(rig.selection(), [second], "and selected in it");
+    rig.frames(5);
+    assert_eq!(rig.draft_packs().len(), 2, "one pack for one click");
+
+    let turned = rig.draft_packs()[1].rotated;
+    let _ = rig.press("KeyR", egui::Key::R, false);
+    rig.frames(5);
+    assert_eq!(rig.draft_packs()[1].rotated, !turned, "turned once");
+
+    let _ = rig.press("KeyZ", egui::Key::Z, true);
+    rig.frames(5);
+    assert_eq!(rig.draft_packs().len(), 2, "the turn alone is undone");
+    assert_eq!(rig.draft_packs()[1].rotated, turned);
+    let _ = rig.press("KeyZ", egui::Key::Z, true);
+    rig.frames(5);
+    assert_eq!(rig.draft_packs().len(), 1, "then the purchase");
+}
+
+/// Section 20.10, "Refund and Sell": a pack let go over the shop is gone in
+/// that very frame.
+#[test]
+fn a_pack_let_go_over_the_shop_is_never_drawn_at_its_old_place() {
+    let (mut rig, _log) = with_a_pack();
+    let from = rig.first_pack_at();
+    let arena = rig.core.shown.arena_view;
+    let shop = ScreenPoint {
+        x: arena.x / 2.0,
+        y: arena.y + arena.height / 2.0,
+    };
+    rig.point_at(from);
+    rig.frame();
+    rig.button(from, PointerButton::Primary, true);
+    rig.frame();
+    rig.point_at(shop);
+    rig.frames(2);
+    assert!(rig.grabbed());
+    rig.button(shop, PointerButton::Primary, false);
+    rig.frame();
+    assert!(rig.packs_drawn_at().is_empty());
+    assert!(rig.draft_packs().is_empty());
 }
 
 /// Section 10.17, step 2: the rows of the camera checklist are ticked by
