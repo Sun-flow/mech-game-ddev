@@ -7642,7 +7642,7 @@ It is not built until it is merged, and building waits for treemom's word.
 
 **What it builds.** A screen for everyone, opened from the main menu, on which a player puts together both armies of a duel without prices or limits, lets them fight, watches the battle at any speed, paused or tick by tick, reads in charts what each army is worth and what each unit type did, changes something and fights again, with every try kept beside the others and the board saved.
 
-**How this section meets the rest of the spec.** As in sections 17, 18, 20 and 21: each package of section 23.10 moves the rules it builds from this section into the sections they belong to (5.1, 10.1, 10.2, 10.10, 12.10, 13.1, 13.2, 13.7, 13.11), in its own pull request, in a commit before its code.
+**How this section meets the rest of the spec.** As in sections 17, 18, 20 and 21: each package of section 23.10 moves the rules it builds from this section into the sections they belong to (5.1, 10.1, 10.2, 10.10, 10.14, 12.10, 13.1, 13.2, 13.7, 13.10, 13.11), in its own pull request, in a commit before its code.
 Until a package has done so, this section is the law for what it changes, and the older text is the law for the game as built.
 
 **Decisions and defaults.** What treemom decided is A277 to A280.
@@ -7659,8 +7659,8 @@ Everything else here is a proposal: where a point could reasonably be decided ot
   A new board has no packs, techs or cards, no walls, and chance number 1.
 - **R23.2 A board is a situation.** For a battle the board becomes a situation (section 13.11) of round 1: no kind banned, no offer, `gold` 0, each side's packs in the order they were added, with experience 0, and its techs and cards.
   `sim` makes the match state from it with the rules a lobby starts on (section 4.4), so a battle ends after 3:00 at the latest.
-  So section 13.11's sentences "no lobby offers it" and "no match between players starts from one" stay true, and "It is a tool for tests and for work on the game" and "The game never calls it" end with package 82: the game makes one for each battle of the sandbox.
-- **R23.3 No prices, no gold, no bans (A277).** Nothing on a board costs anything or is refused for its price, its tier or its round.
+  Package 82 makes the sandbox the fourth caller that section 13.11 lists, and takes out its words "It is a tool for tests and for work on the game"; no lobby offers a situation and no match between players starts from one, as before.
+- **R23.3 No prices, no gold, no bans.** Nothing on a board costs anything or is refused for its price, its tier or its round.
   What a pack, a level, a tech or a card costs in a match is used for one thing, the army's total value (R23.14).
 - **R23.4 The limits that stay.**
   - A pack stands where R8.24 allows it: wholly inside its own side's deploy zone, overlapping no other pack of its side and no wall's blocked rectangle.
@@ -7692,7 +7692,7 @@ Everything else here is a proposal: where a point could reasonably be decided ot
   | Swap armies | Exchanges the two sides whole, by the half turn |
   | Clear side | Takes every pack, tech and card off the chosen side |
   | Arrange for me | Takes up every pack of both sides and places them again by R23.10 |
-  | Choose the walls | None or a wall layout of section 12.5; a pack a new wall would touch moves to the free spot nearest where it stood |
+  | Choose the walls | None or a wall layout of section 12.5; a pack whose box overlaps a blocked rectangle of the new walls moves to the free spot nearest where it stood |
   | Open a try | Makes the board what it was for that try, its chance number included (R23.13) |
   | Fight again | Adds 1 to the board's chance number, and then fights (R23.12) |
 
@@ -7706,7 +7706,7 @@ Everything else here is a proposal: where a point could reasonably be decided ot
   Each is turned wide (R19.7) and stands with its centre at its kind's row depth (R19.10), the range read there being the one the side's units have with their techs and cards, at the clear position (R19.11) of that depth nearest the middle of the zone across, the lower coordinate on a tie.
   A row that is full goes on 50 further back, and again, and a pack that finds no clear position down to the zone's back edge takes the free spot nearest the zone's centre (R8.25).
   So frontline kinds stand in front, longer ranges behind them, and the same armies are always arranged alike.
-- **R23.11 Two views of one board (A278).** The setup screen shows a board in two views, **Field** and **Army lists**, both in the first version (P84.2), and a switch goes from one to the other at any time.
+- **R23.11 Two views of one board.** The setup screen shows a board in two views, **Field** and **Army lists**, both in the first version (A278, P84.2), and a switch goes from one to the other at any time.
   They are two ways to make the edits of R23.7 on the same board: both show every change at once, and the chosen side, the selection, Undo, the camera and the charts stay as they are over a switch.
   The sandbox opens on Field, and keeps the view last used until the game closes (P84.1).
 
@@ -7739,12 +7739,15 @@ treemom: "army value and charts should be available throughout, showing things l
   Split by unit type, units, levels and techs go to their kind, as does a card that names a kind; army-wide cards are a row of their own, "Army-wide cards".
   Split by pack, a pack has its units and levels; the techs and cards, which belong to no one pack, are one row for the side, "Techs and cards".
 - **R23.15 Alive value.** The sum of the unit values (section 12.2) of a side's living units, counted as the round result counts them (R8.16): a spawned Chaff as a Chaff, a Thrall 15, a copy as its kind.
-  It is what the other side would lose in life points if the battle ended there, so it counts no level, tech or card, and is a smaller number than the total value (P86.2).
+  It is what the other side would lose in life points if this side stood alone on the field at that moment, so it counts no level, tech or card and mostly is a smaller number than the total value (P86.2).
   It is known for every tick; the line over time takes the value at tick 0, at every 15th tick and at the last.
   Split by unit type a living unit counts for its own kind, the Thrall included; split by pack for the pack it counts towards (R8.16).
 - **R23.16 Damage share.** Three measures of the battle up to the tick on screen: damage dealt, damage soaked and kills, from the statistics of R8.16, which every unit carries during a battle.
   Split by unit type or by pack, a spawned unit counting for its pack and for that pack's kind.
   Each row has its value and its share of its own side's total, rounded to the nearest whole per cent; with a total of 0 the share is 0% (P86.3).
+- **Rows.** Split by pack, a pack is named by its kind's pack name and its number among the side's packs of that kind, in the order they were added, as "Rangers 2"; a kind with one pack has no number.
+  Each split is one list of both sides' rows, highest first, by what it measures; on a tie your army first, then the order of section 12.1, then the order added.
+  A kind or a pack with a measure of 0 keeps its row.
 - **R23.17 Where the numbers come from.** `session` works all of this out, from the board and the battle state, with `sim`'s own functions for prices and unit values; `ui` only draws it.
 - **Example.** One pack of Shields and three of Rangers with Pierce and Entrench are worth 300 + 3 x 200 = 900 in units and 200 + 400 = 600 in techs, 1,500 in all; their alive value at the start is 2 x 150 + 9 x 66 = 894.
   Against them, four packs of Chaff, one of Bruisers and one of Sentinels are worth 400 + 200 + 200 = 800, and 72 x 5 + 2 x 100 + 2 x 100 = 760 alive.
@@ -7755,6 +7758,7 @@ treemom: "army value and charts should be available throughout, showing things l
   A new board is saved from its first edit on, so looking at an empty one leaves nothing behind.
   The top bar says "Saved", or with a warning sign "Not saved" when the file could not be written, which also writes a diagnostics line that holds no name and no path; the next save tries again.
 - **R23.19 Names.** A board has a name of 1 to 40 characters, without control characters and trimmed; an emptied field takes the name it had.
+  A copy is called "NAME copy", with NAME cut so that the whole has at most 40 characters.
   A new board is called "Board N", N being the lowest number from 1 that no board in the list has.
   Two boards may have the same name.
 - **R23.20 The file.** One file for each board, `boards/board-N.json` in the data folder (section 13.1), N being the lowest number from 1 not in use, which says nothing about the board's name.
@@ -7773,9 +7777,11 @@ treemom: "army value and charts should be available throughout, showing things l
   | `last_try` | the number of the latest try, 0 for none |
   | `tries` | the tries kept, in order, each with `number`, `game_version`, `chance`, `result` ("your_army", "enemy_army", "draw" or "time"), `ticks`, and `units_start`, `units_left`, `value_start` and `value_left`, each a list of two numbers, and `board` as above |
 
-  The reader and the writer of that situation form move from the harness to `gamelog`, which the harness already uses, so that there is one of each.
+  The harness's reader of that situation form moves to `gamelog`, which the harness already uses, and gains a writer beside it, so that there is one of each.
+  The form gains one thing: a pack's `x` and `y` may have a fraction that is a whole number of 65,536ths, since a turned pack pushed in from the zone's edge can stand on one, as a Chaff pack at 36.25; the reader refuses any other fraction.
+  What a board file holds is a type of `protocol`, plain data as the feedback file's is (section 5.1), around `sim`'s situation.
   The object in `board`, saved as a file of its own, can be given to the harness.
-- **R23.21 Reading a file (R5.5).** A file over 4 MiB, one that is not such an object, and one whose board or a try's board breaks a rule of section 23.1 is not opened and not changed; the list shows it as section 23.6 says.
+- **R23.21 Reading a file (R5.5).** A file over 16 MiB, more than 2,000 packs and 20 tries of them come to, one that is not such an object, and one whose board or a try's board breaks a rule of section 23.1 is not opened and not changed; the list shows it as section 23.6 says.
   A file another version wrote is opened when its board is valid by today's rules, which a changed arena, a changed tech or a removed card can prevent.
   Its tries stay as they were recorded, and the table names their version, since the same board may fight differently now (P83.2).
 - **R23.22 What leaves the machine.** Nothing.
@@ -7791,7 +7797,7 @@ The sides are shown by the swatch of their team entry and the words "Your army" 
 **The main menu (section 10.2; A277).** The button **Sandbox** stands after Tutorial and before Replays, for every player, whatever the debug tools.
 Enter opens the Boards screen; its Main menu button leads back, with focus on Sandbox.
 The sandbox cannot be opened from a lobby or a match.
-The debug tools' sandbox of section 13.7 and its button go: this one does what it did (P85.1).
+The debug tools' sandbox of section 13.7 and its button go: this one does what it did, but for 16x speed, typing in a seed and a battle with one army alone (P85.1).
 
 **Boards.**
 - **Contents.** The heading "Sandbox" with the line "Build both armies, fight, change one thing and fight again. Nothing here counts towards a match."; the button "New board"; under "Your boards" the list, newest opened first: each board's name, "N tries, last opened 1 Jan 2027" in small muted text, the kinds of each army as shapes with their pack counts, "against" between the two, and the buttons Copy, Delete and Open; Main menu; the Units icon.
@@ -7841,9 +7847,9 @@ Done, Escape and `build.cards` close it.
 **Battle.** The Battle screen of section 10.6 without its speed control, status row and chat, with the board's name and "Try N" in place of the round and the players.
 - At the lower left, for each side: swatch, name, "Value N", the alive value (R23.15), and "n of m units", m being the units it began with.
 - **The bottom bar:** "Start again", the same battle from tick 0; Pause, which reads "Play on" while paused; "One step", which pauses and runs one tick; the time since the start as "0:05.0"; the speeds 1/4x, 1/2x, 1x, 2x, 4x and 8x as on the Battle screen, the chosen one kept until the game closes; "Skip to the end"; "Back to setup", which ends the battle with no try.
-- **Pace.** `game` paces the battle as section 5.4 says, at the chosen speed.
+- **Pace.** The sandbox's module of `session` paces the battle as section 5.4 says for a match, at the chosen speed.
   At 1/4x and 1/2x the units still move on every frame, as at any speed (section 6.8).
-  Skip to the end runs as many ticks in each frame as fit in 12 ms and at least one, as `game` measures them, and the charts and the field follow.
+  For Skip to the end `game` asks that module for one tick after another, at least one in each frame and no more once 12 ms of the frame have gone by its clock (R5.3), and the charts and the field follow.
 - While paused everything that only looks still works: the camera, a unit's card, the charts.
 - Nothing about a battle can be changed while it runs or is paused (A280).
 - The speed actions are `battle.speed_up` and `battle.speed_down`; Escape closes a unit's card, or else opens the escape menu, which pauses the battle while it is open.
@@ -7851,11 +7857,11 @@ Done, Escape and `build.cards` close it.
 When the battle ends the Result opens by itself.
 
 **Result.** The last state of the field stays, with its survivors, in the arena view at the left; the camera and the units' cards still work.
-- **Headline:** "Try N: your army won", "Try N: the enemy army won", "Try N: draw" or "Try N: time ran out", with the winner's swatch; under it "24.6 seconds, 8 of 11 units left", for a draw without the units.
+- **Headline:** "Try N: your army won", "Try N: the enemy army won", "Try N: draw" or "Try N: time ran out", with the winner's swatch; under it "24.6 seconds, 8 of 11 units left", the winner's units; for a draw the time alone, and where the time ran out "180.0 seconds, units left: yours 8 of 11, the enemy's 10 of 76".
 - **Tries:** a table, newest last, with Try, What changed, Winner, Time, Your units left and Enemy units left, the last two as "8 of 11".
   It is one stop; Up and Down choose a row, this try's at first, and "Open try N again" under it opens the chosen one in the setup (R23.13).
   A try of another version has "version N" after its number.
-- **What changed** is worked out from the try's board and that of the try before it, in this order: for your army and then for the enemy's, the packs by kind and level ("+1 Rangers", "-2 Chaff", "Rangers to level 2"), the techs ("Pierce for Rangers", "no Pierce for Rangers"), the cards ("Last Stand", "no Last Stand"), then packs moved or turned ("Moved Rangers"); then the walls ("Walls: Two pillars").
+- **What changed** is worked out from the try's board and that of the try before it, in this order: for your army and then for the enemy's, the packs of each kind ("+1 Rangers", "-2 Chaff", by how many more or fewer packs of the kind there are), its levels ("Rangers: levels 1, 1, 2", the levels of its packs in rising order, when they are not those of before and the count is the same), the techs ("Pierce for Rangers", "Armour II for Rangers" for a level reached going up or down, "no Pierce for Rangers"), the cards ("Last Stand", "no Last Stand"), then packs moved or turned ("Moved Rangers"); then the walls ("Walls: Two pillars").
   The enemy's start with "Enemy: ".
   The first two differences are written, and "and N more" after them.
   With no difference it reads "New chance" where the chance number differs, and otherwise "Nothing"; the first try reads "First board", and the oldest one kept after earlier ones were dropped "Earlier tries not kept".
@@ -7868,7 +7874,7 @@ It lies over the right edge of the arena view, over its whole height, scrolls wh
 While it is open the info box is not drawn, and the selection stays.
 It has two pages (P86.4):
 - **Value:** the total value of each side as a number and a bar, on one scale, divided into units, techs, levels and cards with the fills of Game over's Spending chart (section 10.8), a table of the four parts for both sides, and the split by "Unit type" or "Pack", one bar for each row.
-- **Battle:** the alive value now and at the start, as "595 of 760", for each side; its line over time, the sides' lines told apart by dash pattern and marker shape as in the army value chart of section 10.8; its split by "Unit type" or "Pack", each bar an outline as long as the value at the start, filled as far as it is alive; then the damage so far, with the measure switch "Dealt", "Soaked", "Kills" and the split by "Unit type" or "Pack", ranked as the chart of section 10.7, each row with its value and its share.
+- **Battle:** the alive value now and at the start, as "595 of 760", for each side; its line over time, the sides' lines told apart by dash pattern and marker shape as in the army value chart of section 10.8; its split by "Unit type" or "Pack", each bar filled as long as the value alive, inside an outline as long as the value at the start where that is longer, all on one scale; units spawned in the battle can make the alive value the higher of the two, and a Thrall's row starts at 0; then the damage so far, with the measure switch "Dealt", "Soaked", "Kills" and the split by "Unit type" or "Pack", ranked as the chart of section 10.7, each row with its value and its share.
   The numbers follow the battle as it runs and stand still while it is paused.
   In the setup and on the Result they are those of the latest try since the board was opened, or "No battle yet.".
 
@@ -7897,10 +7903,10 @@ It opens over the setup, the battle and the Result.
 - **Client settings (section 12.11):** none.
 - **Files (section 13.1):** the folder `boards/` joins the data folder.
 - **Events (section 13.2):** none; the sentence on the sandbox there stands.
-  In a feedback form the sandbox is a screen of its own, `sandbox`.
+  In a feedback file (sections 10.14 and 13.10) the sandbox's screens have the code `sandbox`.
 - **Crates (section 5.1).** The board, its edits, its tries and its battle live in a module of `session`, headless like a match: it takes the time and gives a view.
   `gamelog` reads and writes the files, `ui` draws the screens, `game` runs the frames and keeps the module between them.
-  No crate gains a dependency.
+  No crate gains a dependency its row of section 5.1 does not already allow.
 - **The simulation, the protocol and the match file** do not change, and no version rises for this section.
 - **Debug tools (section 13.7).** The overlay, the debug panel and the fault injection work in the sandbox's battle; the overlay shows the chance number as the seed.
 
@@ -7917,7 +7923,7 @@ Their mark is "Sandbox".
 | AC160 | Sandbox | A pack added, moved, levelled, given a tech and removed in Army lists shows at once in Field and the other way round, and the chosen side, the selection, the camera and Undo are unchanged by the switch. | UI32 |
 | AC161 | Sandbox | Packs of one kind at two levels are two rows with the same techs; − removes the pack of that row added last; setting a row to the other's level makes them one row. | UI32 |
 | AC162 | Sandbox | The two armies of the example in section 23.4 have total values 1,500 (units 900, techs 600) and 800, and alive values 894 and 760 at tick 0. | UI33 |
-| AC163 | Sandbox | At the end of a battle a side's alive value is what R8.16 takes from the loser; the rows of each split add up to the side's total, for value, alive value and each measure of damage, with spawned units, Thralls and copies in the battle. | UI33 |
+| AC163 | Sandbox | At the end of a battle that one side won, its alive value is what R8.16 takes from the loser; the rows of each split add up to the side's total, for value, alive value and each measure of damage, with spawned units, Thralls and copies in the battle. | UI33 |
 | AC164 | Sandbox | Charts opens on the setup, in a running and a paused battle and on the Result, stays open from one to the next, and never changes the arena view's size. | UI33 |
 | AC165 | Sandbox | Pause stops the ticks; One step runs exactly one; Start again begins the same battle; each speed runs its number of ticks for a given time; Skip to the end reaches the state that playing at 1x reaches. | UI32 |
 | AC166 | Sandbox | The tries table holds the 20 newest tries, its "What changed" follows section 23.6 for one change of each sort, and opening a try brings back its board and its chance number; fighting it again gives its result. | UI32 |
@@ -7943,14 +7949,15 @@ Building starts when treemom has reviewed this section and says so.
 
 | # | Package | Crate | Sections to read | Needs | Tier |
 | --- | --- | --- | --- | --- | --- |
-| 82 | The board, headless: the board, its edits, Arrange for me, Undo and Redo, the situation, the battle with its pace, the tries and what changed in them | `session` | 5.4, 8.9, 8.12 (R19.7 to R19.11), 12.5, 12.15, 12.17, 13.11, 23.1 to 23.3, 23.6 (Battle, Result) | nothing | Deep |
-| 83 | Saved boards: the file, its reader and writer, the folder; the harness's situation form moved | `gamelog`, `harness` | 13.1, 13.3, 13.11, 23.5 | 82 | Standard |
-| 84 | The main menu's button, the Boards screen and the setup's Field view, with a plain Fight that leads to the battle | `ui`, `game` | 10.1, 10.2, 10.5, 10.12, 10.13, 12.10, 23.2, 23.5, 23.6 | 82, 83 | Deep |
-| 85 | The battle's controls and the Result; the debug sandbox removed | `ui`, `game` | 5.4, 10.6, 10.7, 12.10, 13.7, 23.3, 23.6 | 84 | Standard |
-| 86 | The charts: the numbers and the panel | `session`, `ui` | 8.8, 10.7, 10.8, 12.2, 12.17, 23.4, 23.6 | 82, 84 | Standard |
+| 82 | The board, headless: the board, its edits, Arrange for me, Undo and Redo, the situation, the battle with its pace, the tries and what changed in them, the numbers of section 23.4 | `session` | 5.4, 8.8, 8.9, 8.12 (R19.7 to R19.11), 12.2, 12.5, 12.15, 12.17, 13.11, 23.1 to 23.4, 23.6 (Battle, Result) | nothing | Deep |
+| 83 | Saved boards: the file, its reader and writer, the folder; the harness's situation reader moved | `protocol`, `gamelog`, `harness` | 5.1, 13.1, 13.3, 13.11, 23.5 | 82 | Standard |
+| 84 | The main menu's button, the Boards screen and the setup's Field view, with a plain Fight that leads to the battle; the escape menu and the feedback code | `ui`, `game` | 10.1, 10.2, 10.5, 10.10, 10.12 to 10.14, 12.10, 13.10, 23.2, 23.5, 23.6 | 82, 83 | Deep |
+| 85 | The battle's controls and the Result; the code of the debug sandbox removed | `ui`, `game` | 5.4, 10.6, 10.7, 12.10, 13.7, 23.3, 23.6 | 84 | Standard |
+| 86 | The Charts panel, and the charts of the Result | `ui` | 10.7, 10.8, 23.4, 23.6 | 84 | Standard |
 | 87 | The Army lists view and the cards panel | `ui` | 10.5, 20.10, 23.1, 23.2, 23.6 | 84 | Standard |
 
 Packages 85, 86 and 87 run side by side once 84 has merged; the longest chain is four.
 Package 86 draws the alive value and the damage on the Result too, in a place package 85 leaves for them.
 The Field view reuses the Build screen's list, field and info box, which today send a player's draft edits with their prices and limits; package 84 gives those pieces a second way to report an edit and leaves the Build screen's behaviour as it is, which the Build screen's own tests hold.
-The sandbox reaches players with the first release after packages 82 to 87 have all merged; until then the button shows only with the debug tools on.
+The sandbox reaches players with the first release after packages 82 to 87 have all merged; until then the button shows only with the debug tools on, where package 84 puts it in place of the old one.
+The last of packages 85, 86 and 87 to merge makes it show for everyone, which is when AC156 is checked, and writes the patch notes.

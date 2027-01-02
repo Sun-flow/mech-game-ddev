@@ -12,7 +12,7 @@ status: stable
 ## Summary
 
 treemom asked for drawings of a sandbox mode and a researched summary of features, and answered both.
-The sandbox is open to everyone from the main menu, its setup has two views with a switch, army value and charts are on every screen, and changing a battle while it runs waits for the second version.
+The sandbox is open to everyone from the main menu, both views drawn for its setup are wanted, army value and charts are on every screen, and changing a battle while it runs waits for the second version.
 `SPECS.md` section 23 specifies the first version on those answers; everything in it that is not one of them is a proposal with its question in `context/open-questions/`.
 Building waits for treemom's review of the section.
 
@@ -30,8 +30,8 @@ treemom wrote:
 
 > both the build screen method and the army list methods seem cool and useful. how difficult would it be to implement both and allow players to swap between them?
 
-So the setup gets both with a switch (A278).
-treemom was told that it is a moderate addition, as both edit one board, and that the field comes first; that both belong to the first version is a default (P84.2), not their word.
+So both are wanted, if they can be built (A278).
+treemom was told that it is a moderate addition, as both edit one board, and that the field comes first; that both are built, and in the first version, is a default (P84.2), not their word.
 
 **Charts.** treemom wrote:
 
