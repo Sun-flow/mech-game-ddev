@@ -57,6 +57,7 @@ pub use prices::level_price;
 pub use prices::next_tech_price;
 pub use prices::pack_price;
 pub use prices::techs_price;
+pub use veterancy::can_be_cross_trained;
 pub use veterancy::tech_applies_for;
 
 use super::plan::{PlanError, PlanFault, RoundPlan};

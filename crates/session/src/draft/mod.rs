@@ -19,6 +19,8 @@ mod shown;
 pub use edit::DraftEdit;
 pub use edit::EditRefusal;
 pub use plan::DraftPlan;
+pub(crate) use plan::drops_rotated;
+pub(crate) use plan::free_spot;
 pub use preview::can_buy;
 pub use preview::check_edit;
 pub use preview::gold_back;

@@ -11,6 +11,8 @@ mod card_tests;
 #[cfg(test)]
 mod deployment_tests;
 mod drop;
+pub(crate) use drop::drops_rotated;
+pub(crate) use drop::free_spot;
 #[cfg(test)]
 mod drops_tests;
 pub(super) mod edits;

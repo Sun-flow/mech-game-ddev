@@ -26,6 +26,7 @@ pub use cards::HeldCard;
 pub use cards::Offer;
 pub use cards::OfferedCard;
 pub use cards::bought_level;
+pub use cards::can_be_cross_trained;
 pub use cards::can_take;
 pub use cards::card_cost;
 pub use cards::deal_offer;

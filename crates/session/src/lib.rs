@@ -21,6 +21,8 @@
 //! the flow says into transport requests.
 //! [`replay`] rebuilds a match from its match file, for the replay in the
 //! game and for [`report`]'s re-run (section 13.3).
+//! [`sandbox`] stands beside all of them: a board the player edits and its
+//! battles, which no match touches (section 23).
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -34,6 +36,7 @@ mod output;
 mod random;
 pub mod replay;
 pub mod report;
+pub mod sandbox;
 mod session;
 pub mod view;
 

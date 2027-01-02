@@ -331,3 +331,56 @@ fn the_search_agrees_with_trying_every_point() {
     assert!((100..350).contains(&with_a_spot), "{with_a_spot}");
     assert!(off_centre >= 50, "{off_centre}");
 }
+
+/// R23.7: the sandbox's search takes the free spot nearest any point, by
+/// the same order of ties, with the margin of Q322 first where it is asked
+/// for and any free spot only without one.
+#[test]
+fn r23_7_the_search_takes_the_free_spot_nearest_a_point() {
+    use super::free_spot;
+    let zone = rect(0, 0, 100_000, 100_000);
+    let half = Vec2 {
+        x: hundredths(1_000),
+        y: hundredths(1_000),
+    };
+    let at = |x: i64, y: i64| Vec2 {
+        x: hundredths(x * 100),
+        y: hundredths(y * 100),
+    };
+    // A free point is its own nearest spot; without one, the zone's centre.
+    assert_eq!(
+        free_spot(&zone, half, &[], &[], Some(at(300, 700)), true),
+        Some(at(300, 700))
+    );
+    assert_eq!(
+        free_spot(&zone, half, &[], &[], None, true),
+        Some(at(500, 500))
+    );
+    // A point outside the zone: the nearest centre inside it.
+    assert_eq!(
+        free_spot(&zone, half, &[], &[], Some(at(-50, 2_000)), false),
+        Some(at(10, 990))
+    );
+    // Beside a pack that covers the point: 20 clear with the margin, and
+    // touching without it. Of four spots as near, the smaller y wins.
+    let pack = [rect(29_000, 69_000, 31_000, 71_000)];
+    assert_eq!(
+        free_spot(&zone, half, &pack, &[], Some(at(300, 700)), true),
+        Some(at(300, 660))
+    );
+    assert_eq!(
+        free_spot(&zone, half, &pack, &[], Some(at(300, 700)), false),
+        Some(at(300, 680))
+    );
+    // A wall keeps no margin.
+    assert_eq!(
+        free_spot(&zone, half, &[], &pack, Some(at(300, 700)), true),
+        Some(at(300, 680))
+    );
+    // No room at all.
+    let full = [rect(0, 0, 100_000, 100_000)];
+    assert_eq!(
+        free_spot(&zone, half, &full, &[], Some(at(300, 700)), true),
+        None
+    );
+}

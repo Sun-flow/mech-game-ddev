@@ -13,6 +13,10 @@ use crate::view::TickFraction;
 /// number of units at 1x, 2x, 4x, 8x and 16x.
 const HIGHEST_SPEED: u64 = 16;
 
+/// The quarters in a whole speed: the sandbox's slowest is 1/4x (section
+/// 23.6).
+const QUARTERS: u32 = 4;
+
 /// Milliseconds in a second.
 const MS_PER_SECOND: u64 = 1_000;
 
@@ -37,14 +41,21 @@ impl BattlePacer {
     /// frame never causes a burst. While a battle is paused no time is
     /// added.
     pub fn ticks_due(&mut self, elapsed_ms: u64, speed: u32, most: u32) -> u32 {
+        self.ticks_due_at_quarters(elapsed_ms, speed.saturating_mul(QUARTERS), most)
+    }
+
+    /// [`BattlePacer::ticks_due`] at a speed given in quarters: 1 for 1/4x,
+    /// 2 for 1/2x, 4 for 1x and so on, as the sandbox's battle has them
+    /// (section 23.6).
+    pub fn ticks_due_at_quarters(&mut self, elapsed_ms: u64, quarters: u32, most: u32) -> u32 {
         // A speed of 0 runs nothing and, like a pause, adds no time.
-        if speed == 0 {
+        if quarters == 0 {
             return 0;
         }
         self.accumulated = self
             .accumulated
             .saturating_add(elapsed_ms.saturating_mul(units_per_ms()));
-        let tick = tick_length(speed);
+        let tick = tick_length(quarters);
         let due = self.accumulated / tick;
         match u32::try_from(due) {
             Ok(due) if due <= most => {
@@ -64,7 +75,12 @@ impl BattlePacer {
     /// Section 6.8: the fraction of a tick that has passed in real time
     /// since the latest tick, at `speed`.
     pub fn tick_fraction(&self, speed: u32) -> TickFraction {
-        let tick = tick_length(speed.max(1));
+        self.tick_fraction_at_quarters(speed.saturating_mul(QUARTERS))
+    }
+
+    /// [`BattlePacer::tick_fraction`] at a speed given in quarters.
+    pub fn tick_fraction_at_quarters(&self, quarters: u32) -> TickFraction {
+        let tick = tick_length(quarters.max(1));
         // After a change to a higher speed the time accumulated can be a
         // tick or more until the next frame runs it; the fraction stays
         // below 1.
@@ -81,11 +97,12 @@ fn units_per_ms() -> u64 {
     u64::from(rule_constants().ticks_per_second) * HIGHEST_SPEED
 }
 
-/// The real time one tick takes at `speed` (above zero), in units of the
-/// accumulator: a second's units divided by the ticks a second has at that
-/// speed. It is exact for every speed the game has, and at least 1.
-fn tick_length(speed: u32) -> u64 {
-    let units_per_second = units_per_ms() * MS_PER_SECOND;
-    let ticks_per_second = u64::from(rule_constants().ticks_per_second) * u64::from(speed);
+/// The real time one tick takes at a speed of `quarters` quarters (above
+/// zero), in units of the accumulator: a second's units divided by the
+/// ticks a second has at that speed. It is exact for every speed the game
+/// has, from 1/4x to 16x, and at least 1.
+fn tick_length(quarters: u32) -> u64 {
+    let units_per_second = units_per_ms() * MS_PER_SECOND * u64::from(QUARTERS);
+    let ticks_per_second = u64::from(rule_constants().ticks_per_second) * u64::from(quarters);
     (units_per_second / ticks_per_second).max(1)
 }

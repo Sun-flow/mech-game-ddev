@@ -42,7 +42,7 @@ const ONE: i64 = 1 << Fx::FRACTION_BITS;
 /// direction is along x, as for both seats of `duel`, and not rotated where
 /// it is along y. `build.rotate` turns it from there as usual; the rules of
 /// placement are not changed by it.
-pub(super) fn drops_rotated(camera_up: Direction) -> bool {
+pub(crate) fn drops_rotated(camera_up: Direction) -> bool {
     camera_up.x != 0 && camera_up.y == 0
 }
 
@@ -84,6 +84,47 @@ pub(super) fn drop_spot(
     })
 }
 
+/// The search of R8.25 for the sandbox's board (R23.7): where a box of half
+/// size `half_size` goes in `zone`, clear of `packs`, the boxes of its
+/// side's other packs, and of `walls`, the blocked rectangles: the free
+/// spot nearest `near`, or nearest the zone's centre with `None`, by the
+/// same order of ties. With `margin` a spot that keeps the margin of Q322
+/// from `packs` is taken first, and any free spot only without one.
+pub(crate) fn free_spot(
+    zone: &Rect,
+    half_size: Vec2,
+    packs: &[Rect],
+    walls: &[Rect],
+    near: Option<Vec2>,
+    margin: bool,
+) -> Option<Vec2> {
+    let target = match near {
+        Some(near) => (2 * raw(near.x), 2 * raw(near.y)),
+        None => centre_twice(zone),
+    };
+    let spaced = margin.then(|| {
+        let spaced: Vec<Rect> = packs
+            .iter()
+            .map(|pack| grow(pack, LABEL_MARGIN))
+            .chain(walls.iter().copied())
+            .collect();
+        nearest_free_centre_to(zone, half_size, &spaced, target)
+    });
+    spaced.flatten().or_else(|| {
+        let tight: Vec<Rect> = packs.iter().chain(walls).copied().collect();
+        nearest_free_centre_to(zone, half_size, &tight, target)
+    })
+}
+
+/// Twice the centre of `zone`, raw: distances are compared doubled, so that
+/// a centre on a half raw unit stays a whole number.
+fn centre_twice(zone: &Rect) -> (i64, i64) {
+    (
+        raw(zone.min.x) + raw(zone.max.x),
+        raw(zone.min.y) + raw(zone.max.y),
+    )
+}
+
 /// R8.25 (Q322): the margin a bought pack keeps, where the zone has room,
 /// from the boxes of the player's other packs: 20 world units on every
 /// side, about the size of a pack's label at the zoom the Build screen
@@ -108,16 +149,21 @@ fn grow(rect: &Rect, by: i32) -> Rect {
 /// the centre of `zone`; on a tie the one with the smaller y, then the
 /// smaller x. `None` when there is no such point.
 fn nearest_free_centre(zone: &Rect, half_size: Vec2, obstacles: &[Rect]) -> Option<Vec2> {
+    nearest_free_centre_to(zone, half_size, obstacles, centre_twice(zone))
+}
+
+/// [`nearest_free_centre`] with any point in place of the zone's centre:
+/// `centre_twice` is that point, doubled and raw.
+fn nearest_free_centre_to(
+    zone: &Rect,
+    half_size: Vec2,
+    obstacles: &[Rect],
+    centre_twice: (i64, i64),
+) -> Option<Vec2> {
     let (half_x, half_y) = (raw(half_size.x), raw(half_size.y));
     // The centres at which the box is inside the zone, as whole numbers.
     let columns = whole_numbers_within(raw(zone.min.x) + half_x, raw(zone.max.x) - half_x)?;
     let rows = whole_numbers_within(raw(zone.min.y) + half_y, raw(zone.max.y) - half_y)?;
-    // Twice the zone's centre, raw: distances are compared doubled, so that
-    // a centre on a half raw unit stays a whole number.
-    let centre_twice = (
-        raw(zone.min.x) + raw(zone.max.x),
-        raw(zone.min.y) + raw(zone.max.y),
-    );
     // Each obstacle that has an inside, grown by the half size: the box
     // overlaps the obstacle exactly when its centre is strictly inside.
     let grown: Vec<Grown> = obstacles

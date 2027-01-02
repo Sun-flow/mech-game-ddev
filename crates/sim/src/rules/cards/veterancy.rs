@@ -88,8 +88,9 @@ fn accepts_tech(
 /// R20.18: whether Cross-Training opens `tech` to `kind`: "section 12.3 does
 /// not list the kind for it", and it is "one of Range (ranged kinds only),
 /// Armour, Hardened Frame, Overdrive and High-Caliber"; the last "cannot be
-/// chosen for the Seeder" (P66.4).
-fn can_be_cross_trained(kind: UnitKind, tech: Tech) -> bool {
+/// chosen for the Seeder" (P66.4). The sandbox asks it too, where a card is
+/// added to a side without an offer (R23.5).
+pub fn can_be_cross_trained(kind: UnitKind, tech: Tech) -> bool {
     CROSS_TRAINING_TECHS.contains(&tech)
         && !tech.applies_to(kind)
         && match tech {
