@@ -23,7 +23,7 @@ use crate::upload::test_support::{Answer, TestServer, refused_address};
 
 const QUESTION: &str =
     "Share your finished matches with the game's developers, for improving and balancing the game?";
-const NOTE: &str = "A match is sent with your display name and without chat. You can change this in Settings, under Network.";
+const NOTE: &str = "A match is sent with the display names of the players who share, and without chat. You can change this in Settings, under Network.";
 
 /// A time limit long enough for a server on this machine.
 const SOON: Duration = Duration::from_secs(20);
@@ -540,7 +540,7 @@ fn r22_3_debug_tools_the_tutorial_and_a_build_with_no_service_send_nothing() {
     let log = Arc::new(Recording::default());
     let mut tools = Rig::with(log.clone(), None, sharing(), true);
     tools.core.set_feedback_service(server.service(SOON));
-    tools.core.share_match_file(&file);
+    tools.core.share_match_file(&file, &[0]);
     assert_eq!(tools.core.sharing.started(), 0);
 
     // The tutorial's match.
@@ -550,21 +550,21 @@ fn r22_3_debug_tools_the_tutorial_and_a_build_with_no_service_send_nothing() {
         match_id: TUTORIAL_MATCH_ID,
         ..file.clone()
     };
-    plain.core.share_match_file(&tutorial);
+    plain.core.share_match_file(&tutorial, &[0]);
     assert_eq!(plain.core.sharing.started(), 0);
 
     // A build with no service (a test build starts with none).
     let mut alone = Rig::with(log.clone(), None, sharing(), false);
-    alone.core.share_match_file(&file);
+    alone.core.share_match_file(&file, &[0]);
     assert_eq!(alone.core.sharing.started(), 0);
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
 
-    // The same file in a plain game that shares its matches is sent. That
-    // game is at its menu and cannot tell which seat was its own, so no
-    // person's name is in the copy (R22.4).
+    // The same file in a plain game that shares its matches is sent. It
+    // comes with no seats here, so no person's name is in the copy
+    // (R22.4).
     let (mut rig, log, path) = rig_sending_to("share-plain", sharing(), &server);
-    rig.core.share_match_file(&file);
+    rig.core.share_match_file(&file, &[]);
     rig.core.wait_for_match_upload();
     let requests = server.requests();
     assert_eq!(requests.len(), 1);

@@ -34,7 +34,7 @@ A packed file can unpack to far more than 8 MiB, and the free plan gives a reque
 So the program unpacks only the start of it, at most 64 KiB, up to the key `files`, and checks and indexes that.
 A file that is damaged further in is stored like any other; `fetch.py` says so when it is fetched.
 
-`POST /v1/match` takes the copy of a finished match's file that a player shares (`SPECS.md` R22.4): the match file, with the sender's own display name, no other person's, and no clock time.
+`POST /v1/match` takes the copy of a finished match's file that a player shares (`SPECS.md` R22.4): the match file, with the display names of its players who share, no other person's, and no clock time.
 
 | Case | Answer |
 | --- | --- |

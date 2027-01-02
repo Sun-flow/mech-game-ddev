@@ -193,7 +193,7 @@ fn r22_8_the_start_the_upload_service_reads() {
         // The copy a player shares (R22.4) starts the same way, but for
         // its length, which the clock time and the names no longer add
         // to.
-        let copy = encode_match_file(&file.shared_copy(None));
+        let copy = encode_match_file(&file.shared_copy(&[]));
         assert_eq!(&copy[..8], &bytes[..8]);
         assert_eq!(&copy[12..id_at + 17], &bytes[12..id_at + 17]);
     }
@@ -226,12 +226,12 @@ fn section_13_3_minimal_file_bytes() {
         0,    // started
         0,    // situation: none (A266)
     ]);
-    let mut expected = header_bytes(7, 100, payload.len());
+    let mut expected = header_bytes(8, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(
         &expected[0..12],
         &[
-            0x4D, 0x47, 0x44, 0x31, 0x07, 0x00, 100, 0x00, 49, 0x00, 0x00, 0x00
+            0x4D, 0x47, 0x44, 0x31, 0x08, 0x00, 100, 0x00, 49, 0x00, 0x00, 0x00
         ]
     );
     assert_eq!(encode_match_file(&minimal_file()), expected);
@@ -296,7 +296,7 @@ fn section_13_3_seat_plan_round_and_attempt_bytes() {
     payload.extend_from_slice(&[0x80, 0xB9, 0x9D, 0xFA, 0xB3, 0x33]);
     // situation: none (A266).
     payload.push(0);
-    let mut expected = header_bytes(7, 100, payload.len());
+    let mut expected = header_bytes(8, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
     assert_eq!(decode_match_file(&expected), Ok(file));
@@ -331,7 +331,7 @@ fn section_13_3_wrong_type_or_version_or_header() {
 
 #[test]
 fn section_13_3_payload_up_to_16_mib() {
-    let mut over = header_bytes(7, 100, MAX_MATCH_FILE_PAYLOAD_LEN + 1);
+    let mut over = header_bytes(8, 100, MAX_MATCH_FILE_PAYLOAD_LEN + 1);
     over.push(0);
     assert_eq!(decode_match_file(&over), Err(DecodeError::TooLong));
 
@@ -376,7 +376,7 @@ fn section_13_3_truncated_and_left_over() {
     // A payload with a byte past its last field, and a header that counts it.
     let mut payload = bytes[12..].to_vec();
     payload.push(0);
-    let mut padded = header_bytes(7, 100, payload.len());
+    let mut padded = header_bytes(8, 100, payload.len());
     padded.extend_from_slice(&payload);
     assert_eq!(decode_match_file(&padded), Err(DecodeError::Leftover));
 }
@@ -385,7 +385,7 @@ fn section_13_3_truncated_and_left_over() {
 fn section_13_3_payload_that_does_not_decode() {
     // game_version that is not UTF-8.
     let payload = [2, 0xC3, 0x28];
-    let mut bytes = header_bytes(7, 100, payload.len());
+    let mut bytes = header_bytes(8, 100, payload.len());
     bytes.extend_from_slice(&payload);
     assert_eq!(decode_match_file(&bytes), Err(DecodeError::Payload));
 }
@@ -450,7 +450,7 @@ fn section_13_3_settings_and_walls_ranges() {
 #[test]
 fn section_16_5_a_version_1_match_file_is_another_version() {
     let mut bytes = encode_match_file(&minimal_file());
-    assert_eq!(&bytes[4..6], &[0x07, 0x00]);
+    assert_eq!(&bytes[4..6], &[0x08, 0x00]);
     bytes[4] = 1;
     assert_eq!(
         decode_match_file(&bytes),
@@ -511,7 +511,7 @@ fn section_16_7_placings_bytes_follow_the_outcome() {
     payload.extend_from_slice(&[1, 3]);
     // started: not known (A236), and no situation (A266).
     payload.extend_from_slice(&[0, 0]);
-    let mut expected = header_bytes(7, 100, payload.len());
+    let mut expected = header_bytes(8, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
     assert_eq!(decode_match_file(&expected), Ok(file));
@@ -619,11 +619,12 @@ fn a133_without_names_empties_every_seat_name_and_nothing_else() {
     assert_eq!(copy, expected);
 }
 
-/// R22.4 (A269, A273): the copy a player shares keeps that player's own
-/// name and the AI seats' names, empties every other person's, and has no
-/// clock time; it is the file otherwise.
+/// R22.4 (A269, A273, A274): the copy a player shares keeps the names of
+/// the seats it is given, the sender's own and those of the players who
+/// agreed, and the AI seats' names, empties every other person's, and has
+/// no clock time; it is the file otherwise.
 #[test]
-fn r22_4_the_shared_copy_keeps_the_senders_name_alone() {
+fn r22_4_the_shared_copy_keeps_the_names_of_the_named_seats_alone() {
     let mut file = sample_file();
     file.started = 1_798_797_000_000;
     let seat = |slot: u8, kind: SeatKind, name: &str| FileSeat {
@@ -638,9 +639,10 @@ fn r22_4_the_shared_copy_keeps_the_senders_name_alone() {
         seat(0, SeatKind::Person, "Kestrel"),
         seat(1, SeatKind::Person, "Halcyon"),
         seat(2, SeatKind::Ai, "Vector"),
+        seat(3, SeatKind::Person, "Marlow"),
     ];
-    let names = |sender| -> Vec<String> {
-        let copy = file.shared_copy(sender);
+    let names = |named: &[u8]| -> Vec<String> {
+        let copy = file.shared_copy(named);
         assert_eq!(copy.started, 0);
         let mut expected = file.clone();
         expected.started = 0;
@@ -650,13 +652,19 @@ fn r22_4_the_shared_copy_keeps_the_senders_name_alone() {
         assert_eq!(copy, expected, "nothing else changes");
         copy.seats.into_iter().map(|seat| seat.name).collect()
     };
-    assert_eq!(names(Some(0)), ["Kestrel", "", "Vector"]);
-    assert_eq!(names(Some(1)), ["", "Halcyon", "Vector"]);
+    assert_eq!(names(&[0]), ["Kestrel", "", "Vector", ""]);
+    assert_eq!(names(&[1]), ["", "Halcyon", "Vector", ""]);
+    // The sender and a player who agreed; in any order.
+    assert_eq!(names(&[3, 0]), ["Kestrel", "", "Vector", "Marlow"]);
+    assert_eq!(
+        names(&[0, 1, 3]),
+        ["Kestrel", "Halcyon", "Vector", "Marlow"]
+    );
     // An AI seat's slot, a slot that is not there, and no seat known: no
-    // person's name stays.
-    assert_eq!(names(Some(2)), ["", "", "Vector"]);
-    assert_eq!(names(Some(7)), ["", "", "Vector"]);
-    assert_eq!(names(None), ["", "", "Vector"]);
+    // person's name stays, and the AI's does.
+    assert_eq!(names(&[2]), ["", "", "Vector", ""]);
+    assert_eq!(names(&[7]), ["", "", "Vector", ""]);
+    assert_eq!(names(&[]), ["", "", "Vector", ""]);
 }
 
 #[test]
@@ -678,11 +686,11 @@ fn section_10_16_read_game_version_reads_field_1_alone() {
     assert_eq!(read_game_version(&bytes), Some("0.1.0".to_string()));
 
     // Not a match file, a short file, or a text that is not a game version.
-    let mut bytes = header_bytes(7, 1, payload.len());
+    let mut bytes = header_bytes(8, 1, payload.len());
     bytes.extend_from_slice(&payload);
     assert_eq!(read_game_version(&bytes), None);
     assert_eq!(read_game_version(&[0x4D, 0x47]), None);
-    let mut bytes = header_bytes(7, 100, 3);
+    let mut bytes = header_bytes(8, 100, 3);
     bytes.extend_from_slice(&[2, 0xC3, 0xA9]);
     assert_eq!(read_game_version(&bytes), None);
 }
@@ -829,7 +837,7 @@ fn section_16_9_pairs_and_out_bytes() {
     payload.extend_from_slice(&[4, 2, 3, 5, 7]);
     // started: not known (A236), and no situation (A266).
     payload.extend_from_slice(&[0, 0]);
-    let mut expected = header_bytes(7, 100, payload.len());
+    let mut expected = header_bytes(8, 100, payload.len());
     expected.extend_from_slice(&payload);
     assert_eq!(encode_match_file(&file), expected);
     assert_eq!(decode_match_file(&expected), Ok(file));
@@ -1037,7 +1045,7 @@ proptest! {
 
     #[test]
     fn random_payloads_never_panic(payload in proptest::collection::vec(any::<u8>(), 0..600)) {
-        let mut bytes = header_bytes(7, 100, payload.len());
+        let mut bytes = header_bytes(8, 100, payload.len());
         bytes.extend_from_slice(&payload);
         if let Ok(file) = decode_match_file(&bytes) {
             prop_assert_eq!(decode_match_file(&encode_match_file(&file)), Ok(file));

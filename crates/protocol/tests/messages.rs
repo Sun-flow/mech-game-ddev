@@ -13,13 +13,13 @@ use protocol::hash::{Commitment, MatchId, Nonce, StateDigest};
 use protocol::message::{
     AiLevel, BattleSpeed, Chat, Commit, Continue, Digest, ForeignRefuse, Gone, GoneReason, Hello,
     Leave, Lobby, LobbyState, MatchSettings, Message, MessageType, Phase, PhaseKind, Ping, Pong,
-    Refuse, RefuseReason, Rematch, Reveal, Seat, SeatKind, SetColour, SetName, SetReady, Speed,
-    Start, Surrender, Welcome, decode_foreign_refuse, decode_message, encode_message,
+    Refuse, RefuseReason, Rematch, Reveal, Seat, SeatKind, SetColour, SetName, SetReady, SetShare,
+    Speed, Start, Surrender, Welcome, decode_foreign_refuse, decode_message, encode_message,
 };
 
-/// A whole message of protocol version 7 with a hand-written payload.
+/// A whole message of protocol version 8 with a hand-written payload.
 fn raw_message(message_type: u8, payload: &[u8]) -> Vec<u8> {
-    let mut bytes = header_bytes(7, message_type, payload.len());
+    let mut bytes = header_bytes(8, message_type, payload.len());
     bytes.extend_from_slice(payload);
     bytes
 }
@@ -40,6 +40,7 @@ fn two_seat_lobby() -> LobbyState {
                 name: "Player 1".to_string(),
                 colour: 3,
                 ready: true,
+                shares: true,
             },
             Seat {
                 slot: 1,
@@ -48,18 +49,20 @@ fn two_seat_lobby() -> LobbyState {
                 name: String::new(),
                 colour: 0,
                 ready: false,
+                shares: false,
             },
         ],
     }
 }
 
-/// One message of each of the twenty types, in type order.
+/// One message of each of the types, in type order.
 fn one_of_each() -> Vec<Message> {
     vec![
         Message::Hello(Hello {
             from: 255,
             game_version: "0.2.0".to_string(),
             name: "NAME".to_string(),
+            shares: false,
         }),
         Message::Welcome(Welcome {
             from: 0,
@@ -148,6 +151,10 @@ fn one_of_each() -> Vec<Message> {
             from: 1,
             name: "NAME".to_string(),
         }),
+        Message::SetShare(SetShare {
+            from: 1,
+            shares: true,
+        }),
     ]
 }
 
@@ -157,7 +164,7 @@ fn one_of_each() -> Vec<Message> {
 #[test]
 fn section_13_8_every_message_round_trips() {
     let messages = one_of_each();
-    assert_eq!(messages.len(), 21);
+    assert_eq!(messages.len(), 22);
     for message in messages {
         let bytes = encode_message(&message);
         assert_eq!(decode_message(&bytes), Ok(message.clone()), "{message:?}");
@@ -175,7 +182,7 @@ fn message_types_and_header_types_agree() {
         );
         let bytes = encode_message(&message);
         assert_eq!(bytes[6], number, "{message:?}");
-        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x07, 0x00]);
+        assert_eq!(&bytes[0..6], &[0x4D, 0x47, 0x44, 0x31, 0x08, 0x00]);
         assert_eq!(bytes[7], 0);
         let payload_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
         assert_eq!(payload_len as usize, bytes.len() - HEADER_LEN);
@@ -183,12 +190,12 @@ fn message_types_and_header_types_agree() {
 }
 
 #[test]
-fn message_type_numbers_outside_1_to_21_are_none() {
+fn message_type_numbers_outside_1_to_22_are_none() {
     assert_eq!(MessageType::from_number(0), None);
-    assert_eq!(MessageType::from_number(22), None);
+    assert_eq!(MessageType::from_number(23), None);
     assert_eq!(MessageType::from_number(100), None);
     assert_eq!(MessageType::from_number(255), None);
-    for n in 1..=21 {
+    for n in 1..=22 {
         assert_eq!(
             MessageType::from_number(n).map(MessageType::number),
             Some(n)
@@ -230,7 +237,7 @@ fn r7_4_sender_is_the_from_field() {
     assert_eq!(
         senders,
         vec![
-            255, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1
+            255, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1
         ]
     );
 }
@@ -245,7 +252,7 @@ fn ping_bytes() {
     assert_eq!(
         bytes,
         vec![
-            0x4D, 0x47, 0x44, 0x31, 0x07, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
+            0x4D, 0x47, 0x44, 0x31, 0x08, 0x00, 18, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0xAC, 0x02
         ]
     );
 }
@@ -256,9 +263,11 @@ fn hello_bytes() {
         from: 255,
         game_version: "0.2.0".to_string(),
         name: "NAME".to_string(),
+        shares: true,
     }));
+    // R22.12: `shares` after the name.
     let payload = [
-        0xFF, 5, b'0', b'.', b'2', b'.', b'0', 4, b'N', b'A', b'M', b'E',
+        0xFF, 5, b'0', b'.', b'2', b'.', b'0', 4, b'N', b'A', b'M', b'E', 1,
     ];
     assert_eq!(bytes, raw_message(1, &payload));
 }
@@ -270,12 +279,12 @@ fn lobby_bytes() {
         lobby: two_seat_lobby(),
     }));
     // R19.3: no `ai_builder` after `draft_ban`, and each seat's `level`
-    // after its `kind`.
+    // after its `kind`. R22.12: each seat's `shares` after its `ready`.
     let mut payload = vec![0, 0, 6, 1];
     payload.extend_from_slice(&STARTING_SETTINGS_BYTES);
     payload.extend_from_slice(&[2, 0, 0, 0, 8]);
     payload.extend_from_slice(b"Player 1");
-    payload.extend_from_slice(&[3, 1, 1, 2, 0, 0, 0, 0]);
+    payload.extend_from_slice(&[3, 1, 1, 1, 2, 0, 0, 0, 0, 0]);
     assert_eq!(bytes, raw_message(4, &payload));
 }
 
@@ -292,7 +301,7 @@ fn start_bytes_put_the_match_id_before_the_lobby() {
     payload.extend_from_slice(&STARTING_SETTINGS_BYTES);
     payload.extend_from_slice(&[2, 0, 0, 0, 8]);
     payload.extend_from_slice(b"Player 1");
-    payload.extend_from_slice(&[3, 1, 1, 2, 0, 0, 0, 0]);
+    payload.extend_from_slice(&[3, 1, 1, 1, 2, 0, 0, 0, 0, 0]);
     assert_eq!(bytes, raw_message(7, &payload));
 }
 
@@ -468,7 +477,7 @@ fn r7_3_fewer_bytes_than_the_header_is_truncated() {
 
 #[test]
 fn r7_3_fewer_bytes_than_the_header_says_is_truncated() {
-    let mut bytes = header_bytes(7, 18, 3);
+    let mut bytes = header_bytes(8, 18, 3);
     bytes.extend_from_slice(&[1, 0xAC]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::Truncated));
 }
@@ -510,7 +519,7 @@ fn r7_3_reserved_byte_not_zero() {
 
 #[test]
 fn r7_3_unknown_type() {
-    for message_type in [0_u8, 22, 99, 100, 255] {
+    for message_type in [0_u8, 23, 99, 100, 255] {
         assert_eq!(
             decode_message(&raw_message(message_type, &[1])),
             Err(DecodeError::UnknownType {
@@ -522,12 +531,12 @@ fn r7_3_unknown_type() {
 
 #[test]
 fn r7_3_length_over_the_limit() {
-    let mut bytes = header_bytes(7, 14, MAX_PAYLOAD_LEN + 1);
+    let mut bytes = header_bytes(8, 14, MAX_PAYLOAD_LEN + 1);
     bytes.extend_from_slice(&[0, 0]);
     assert_eq!(decode_message(&bytes), Err(DecodeError::TooLong));
 
     let huge = encode_header(Header {
-        version: 7,
+        version: 8,
         message_type: 14,
         payload_len: u32::MAX,
     });
@@ -704,6 +713,7 @@ fn r7_4_from_is_255_in_hello_and_a_slot_0_to_7_elsewhere() {
             from,
             game_version: "0.2.0".to_string(),
             name: "NAME".to_string(),
+            shares: false,
         }));
     }
     for from in [8_u8, 100, 255] {
@@ -833,16 +843,16 @@ fn section_16_5_digest_board_is_0_to_4() {
     }
 }
 
-/// Section 4.4 (A142, A151, A190, R19.3, R20.1): protocol version 7; a client of
-/// version 6, 5, 4, 3, 2 or 1 is refused with close code 2, whatever its
-/// message.
+/// Section 4.4 (A142, A151, A190, R19.3, R20.1, R22.12): protocol version 8; a
+/// client of version 7, 6, 5, 4, 3, 2 or 1 is refused with close code 2,
+/// whatever its message.
 #[test]
-fn section_4_4_protocol_version_7_refuses_versions_6_5_4_3_2_and_1() {
-    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 7);
+fn section_4_4_protocol_version_8_refuses_versions_7_to_1() {
+    assert_eq!(protocol::envelope::PROTOCOL_VERSION, 8);
     for message in one_of_each() {
         let mut bytes = encode_message(&message);
-        assert_eq!(&bytes[4..6], &[0x07, 0x00], "{message:?}");
-        for older in [6, 5, 4, 3, 2, 1] {
+        assert_eq!(&bytes[4..6], &[0x08, 0x00], "{message:?}");
+        for older in [7, 6, 5, 4, 3, 2, 1] {
             bytes[4] = older;
             let error = decode_message(&bytes);
             let found = u16::from(older);
@@ -866,6 +876,7 @@ fn r19_3_a_seats_level_is_1_to_3_for_an_ai_and_0_for_any_other_seat() {
             name: if kind == SeatKind::Empty { "" } else { "Anvil" }.to_string(),
             colour: if kind == SeatKind::Empty { 0 } else { 4 },
             ready: kind == SeatKind::Ai,
+            shares: false,
         };
         lobby
     };
@@ -959,6 +970,7 @@ fn lobby_seats_are_in_slot_order_one_per_slot() {
             name: String::new(),
             colour: 0,
             ready: false,
+            shares: false,
         })
         .collect();
     assert_out_of_range(&lobby_message(lobby.clone()));
@@ -990,6 +1002,7 @@ fn section_7_2_versions_are_ascii_and_at_most_32_bytes() {
         from: 255,
         game_version: longest.clone(),
         name: "NAME".to_string(),
+        shares: false,
     });
     assert_eq!(decode_message(&encode_message(&hello)), Ok(hello));
     let refuse = Message::Refuse(Refuse {
@@ -1004,6 +1017,7 @@ fn section_7_2_versions_are_ascii_and_at_most_32_bytes() {
         from: 255,
         game_version: too_long.clone(),
         name: "NAME".to_string(),
+        shares: false,
     }));
     assert_out_of_range(&Message::Refuse(Refuse {
         from: 0,
@@ -1014,6 +1028,7 @@ fn section_7_2_versions_are_ascii_and_at_most_32_bytes() {
         from: 255,
         game_version: "0.2.0-é".to_string(),
         name: "NAME".to_string(),
+        shares: false,
     }));
 }
 
@@ -1022,6 +1037,7 @@ fn hello_named(name: String) -> Message {
         from: 255,
         game_version: "0.2.0".to_string(),
         name,
+        shares: false,
     })
 }
 
@@ -1054,6 +1070,51 @@ fn r7_3_a_name_over_24_characters_is_refused() {
     assert_out_of_range(&hello_named("é".repeat(25)));
     assert_out_of_range(&hello_named(format!("{}✓", "a".repeat(24))));
     assert_out_of_range(&hello_named("é".repeat(30)));
+}
+
+/// Section 7.2 (R22.12, A274): `SetShare` travels as `from`, then yes or no.
+#[test]
+fn section_7_2_set_share_carries_yes_or_no() {
+    let said = |shares: bool| Message::SetShare(SetShare { from: 2, shares });
+    assert_eq!(encode_message(&said(true)), raw_message(22, &[2, 1]));
+    assert_eq!(encode_message(&said(false)), raw_message(22, &[2, 0]));
+    assert_round_trips(&said(true));
+    assert_round_trips(&said(false));
+    assert_out_of_range(&Message::SetShare(SetShare {
+        from: 8,
+        shares: true,
+    }));
+    // Yes and no are the only values.
+    assert!(decode_message(&raw_message(22, &[2, 2])).is_err());
+}
+
+/// R22.12: a person's seat says whether its player shares; an AI's seat and
+/// an empty one never do.
+#[test]
+fn r22_12_only_a_persons_seat_shares() {
+    let mut lobby = two_seat_lobby();
+    assert!(lobby.seats[0].shares);
+    assert_round_trips(&lobby_message(lobby.clone()));
+    lobby.seats[0].shares = false;
+    assert_round_trips(&lobby_message(lobby.clone()));
+
+    let mut empty = lobby.clone();
+    empty.seats[1].shares = true;
+    assert_out_of_range(&lobby_message(empty));
+
+    let mut ai = lobby;
+    ai.seats[1] = Seat {
+        slot: 1,
+        kind: SeatKind::Ai,
+        level: AiLevel::Medium,
+        name: "Ada".to_string(),
+        colour: 2,
+        ready: true,
+        shares: false,
+    };
+    assert_round_trips(&lobby_message(ai.clone()));
+    ai.seats[1].shares = true;
+    assert_out_of_range(&lobby_message(ai));
 }
 
 /// Section 7.2 (A190): `SetName` carries a name under the same limit, and
@@ -1118,6 +1179,7 @@ fn r7_3_seat_names_over_24_characters_are_refused() {
         name: "y".repeat(25),
         colour: 4,
         ready: true,
+        shares: false,
     };
     for message in in_each(lobby) {
         assert_out_of_range(&message);
@@ -1165,9 +1227,9 @@ fn section_7_3_refuse_of_another_version_is_read() {
     );
     // A reason this version does not know stays a number.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(8, 9, "1.0.0")),
+        decode_foreign_refuse(&foreign_refuse_bytes(9, 9, "1.0.0")),
         Some(ForeignRefuse {
-            protocol_version: 8,
+            protocol_version: 9,
             reason: 9,
             host_version: "1.0.0".to_string(),
         })
@@ -1186,7 +1248,7 @@ fn section_7_3_the_same_message_is_a_version_error_to_decode_message() {
 fn section_7_3_foreign_refuse_is_none_for_anything_else() {
     // This client's own version.
     assert_eq!(
-        decode_foreign_refuse(&foreign_refuse_bytes(7, 1, "0.3.0")),
+        decode_foreign_refuse(&foreign_refuse_bytes(8, 1, "0.3.0")),
         None
     );
     // Another type.

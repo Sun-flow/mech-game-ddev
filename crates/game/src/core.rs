@@ -259,10 +259,6 @@ pub struct Core {
     /// Sharing finished matches (section 22): the match that could last be
     /// sent.
     sharing: Sharing,
-    /// The match the session was last in and this player's seat in it, for
-    /// the copy of its file that is shared (R22.4): the file of a match
-    /// the player left is written when the session is back at the menu.
-    own_seat: Option<(protocol::MatchId, u8)>,
     /// The file being replayed, for the files the Feedback screen offers.
     replay_path: Option<PathBuf>,
     /// The Replays screen's part that only `game` holds (section 10.16).
@@ -315,6 +311,11 @@ impl Core {
         };
         let plan = resolve(&config.settings.display, &[], true);
         let (random, tutor) = tutorial::Tutor::new(random);
+        let mut session = Session::new(session_config, Box::new(random));
+        // R22.12: the session holds the player's choice on Share matches
+        // from the start, for the seat of a lobby it hosts or joins.
+        let shares = config.settings.network.share_matches;
+        let _never_refused = session.command(Command::SetShares(shares));
         Core {
             game_version: config.game_version,
             debug_tools: config.debug_tools,
@@ -322,7 +323,7 @@ impl Core {
             settings_path: config.settings_path,
             settings: config.settings,
             file_bindings: config.file_bindings,
-            session: Session::new(session_config, Box::new(random)),
+            session,
             tools: Tools::new(config.corrupt_tick),
             ui: ui::Ui::new(),
             camera: Camera::default(),
@@ -354,7 +355,6 @@ impl Core {
             feedback: Form::default(),
             feedback_service: Service::of_this_build(),
             sharing: Sharing::default(),
-            own_seat: None,
             replay_path: None,
             replays: replays::Page::default(),
             times: FrameTimes::default(),
@@ -1257,18 +1257,16 @@ impl Core {
     /// R22.3: a match file was written. One that can be sent is sent when
     /// the player shares their matches; never the tutorial's match, and
     /// nothing while the debug tools are on.
-    fn share_match_file(&mut self, file: &protocol::MatchFile) {
+    ///
+    /// R22.4: the copy keeps the names of the seats in the slots `named`,
+    /// the people who share, this player among them (R22.12), as the
+    /// session's match said them with the file.
+    fn share_match_file(&mut self, file: &protocol::MatchFile, named: &[u8]) {
         let may = !self.debug_tools && file.match_id != TUTORIAL_MATCH_ID;
-        // R22.4: the copy keeps the name of this player's own seat alone,
-        // which the session's match told; without it, no person's name.
-        let own = self
-            .own_seat
-            .filter(|(match_id, _)| *match_id == file.match_id)
-            .map(|(_, slot)| slot);
         let to = self.sending();
         self.sharing.match_file_written(
             file,
-            own,
+            named,
             may,
             &self.settings.network,
             to.as_ref(),
@@ -1297,7 +1295,16 @@ impl Core {
         }
         self.settings.network.share_asked = true;
         self.settings.network.share_matches = share;
+        self.tell_session_of_sharing();
         self.write_settings();
+    }
+
+    /// R22.12: the player's choice on Share matches changed: the session is
+    /// told, which holds it for the next lobby and says it to the other
+    /// players' games of the lobby or match it is in.
+    fn tell_session_of_sharing(&mut self) {
+        let shares = self.settings.network.share_matches;
+        let _never_refused = self.session.command(Command::SetShares(shares));
     }
 
     /// Waits for a match upload that is on its way to end.
@@ -1326,6 +1333,9 @@ impl Core {
         staged.network.share_asked |= self.settings.network.share_asked || chose_sharing;
         let applied = apply_staged(&self.settings, staged);
         self.settings = applied.settings;
+        if chose_sharing {
+            self.tell_session_of_sharing();
+        }
         // What the player applied is what the file holds from now on.
         self.file_bindings = None;
         self.log.set_levels(levels_of(&self.settings.logging));
@@ -1452,11 +1462,13 @@ impl Core {
     /// requests to the transport, and the presentation events to the
     /// interface's next frame, the renderer and the camera.
     fn route(&mut self, output: Output) {
-        if let Place::Match(in_match) = &self.session.view().place {
-            self.own_seat = Some((in_match.match_id, in_match.local_slot.0));
-        }
-        for file in &output.match_files {
-            self.share_match_file(file);
+        for (index, file) in output.match_files.iter().enumerate() {
+            // A file that comes with no seats keeps no person's name.
+            let named = output
+                .shared_names
+                .get(index)
+                .map_or(&[][..], Vec::as_slice);
+            self.share_match_file(file, named);
         }
         hand_to_log(self.log.as_ref(), output.game_events, output.match_files);
         for request in output.report_requests {

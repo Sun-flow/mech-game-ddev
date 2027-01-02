@@ -136,12 +136,14 @@ fn empty(slot: u8) -> Seat {
         name: String::new(),
         colour: 0,
         ready: false,
+        shares: false,
     }
 }
 
 /// The seat of a person who just sat down in `slot`, under `name` and with
-/// the team entry `colour`: not ready yet.
-fn person(slot: u8, name: String, colour: u8) -> Seat {
+/// the team entry `colour`: not ready yet. `shares` is what their game said
+/// of Share matches (R22.12).
+fn person(slot: u8, name: String, colour: u8, shares: bool) -> Seat {
     Seat {
         slot,
         kind: SeatKind::Person,
@@ -149,6 +151,7 @@ fn person(slot: u8, name: String, colour: u8) -> Seat {
         name,
         colour,
         ready: false,
+        shares,
     }
 }
 
@@ -163,6 +166,7 @@ fn ai(slot: u8, name: &str, colour: u8, level: AiLevel) -> Seat {
         name: name.to_string(),
         colour,
         ready: true,
+        shares: false,
     }
 }
 
@@ -173,8 +177,10 @@ impl Lobby {
     /// an AI seat (R19.2).
     ///
     /// Its match settings are the duel's that `remembered` holds, or those
-    /// section 4.4 starts a lobby against the AI at.
-    pub(super) fn against_ai(name: &str, remembered: &RememberedSettings) -> Lobby {
+    /// section 4.4 starts a lobby against the AI at. The player's seat holds
+    /// `shares`, their choice on Share matches; "there is nobody to tell"
+    /// (R22.12).
+    pub(super) fn against_ai(name: &str, remembered: &RememberedSettings, shares: bool) -> Lobby {
         let mut lobby = Lobby {
             mode: PlayMode::AgainstAi,
             local_slot: Slot(0),
@@ -185,7 +191,7 @@ impl Lobby {
                     &remembered.against_ai,
                     MatchSettings::against_ai_start(),
                 ),
-                seats: vec![person(0, clean_name(name), 1), empty(1)],
+                seats: vec![person(0, clean_name(name), 1, shares), empty(1)],
             },
             starting: None,
             remembered: remembered.against_ai,
@@ -219,6 +225,7 @@ impl Lobby {
             name: String::new(),
             colour: slot.saturating_add(1),
             ready: true,
+            shares: false,
         };
         Lobby {
             mode: PlayMode::AgainstAi,
@@ -243,9 +250,15 @@ impl Lobby {
     /// holds for the layout, or those section 4.4 starts an online lobby
     /// at.
     /// A host who emptied the name field "is shown to others as "Player" and
-    /// their seat number" (section 10.2), as a joiner is (R7.6).
-    pub(super) fn hosted(name: &str, layout: LayoutId, remembered: &RememberedSettings) -> Lobby {
-        let mut seats = vec![person(0, name_in_seat(name, 0), 1)];
+    /// their seat number" (section 10.2), as a joiner is (R7.6). "The host's
+    /// own seat holds the host's" choice on Share matches, `shares` (R22.12).
+    pub(super) fn hosted(
+        name: &str,
+        layout: LayoutId,
+        remembered: &RememberedSettings,
+        shares: bool,
+    ) -> Lobby {
+        let mut seats = vec![person(0, name_in_seat(name, 0), 1, shares)];
         seats.extend((1..seat_count(layout)).map(empty));
         Lobby {
             mode: PlayMode::Online,
@@ -268,9 +281,15 @@ impl Lobby {
     /// R7.6: the host seats a player who said `Hello`: "the lowest empty
     /// slot and the lowest free colour entry", then `Lobby`. "The name is
     /// trimmed and stripped of control characters ...; an empty name becomes
-    /// "Player" and the slot number plus 1." `None` when no seat is empty,
-    /// or when this is not a lobby this client hosts.
-    pub(super) fn seat_joiner(&mut self, ctx: &mut Ctx<'_>, name: &str) -> Option<Slot> {
+    /// "Player" and the slot number plus 1." The seat takes the `shares` of
+    /// the `Hello` (R22.12). `None` when no seat is empty, or when this is
+    /// not a lobby this client hosts.
+    pub(super) fn seat_joiner(
+        &mut self,
+        ctx: &mut Ctx<'_>,
+        name: &str,
+        shares: bool,
+    ) -> Option<Slot> {
         if !self.hosts_online() {
             return None;
         }
@@ -282,7 +301,7 @@ impl Lobby {
             .filter(|seat| seat.kind == SeatKind::Empty)
             .min_by_key(|seat| seat.slot)?;
         let slot = Slot(seat.slot);
-        *seat = person(slot.0, name_in_seat(name, slot.0), colour);
+        *seat = person(slot.0, name_in_seat(name, slot.0), colour, shares);
         self.say_lobby(ctx);
         Some(slot)
     }
@@ -607,6 +626,48 @@ impl Lobby {
             seat.name = name;
             self.say_lobby(ctx);
         }
+    }
+
+    /// R22.12: the owner of the lobby gives a seat its player's choice on
+    /// Share matches, and says the lobby if it changed. Nobody's ready
+    /// changes.
+    pub(super) fn set_shares(&mut self, ctx: &mut Ctx<'_>, slot: Slot, shares: bool) {
+        let Some(seat) = self.person_seat_mut(slot) else {
+            return;
+        };
+        if seat.shares != shares {
+            seat.shares = shares;
+            self.say_lobby(ctx);
+        }
+    }
+
+    /// R22.12: the local player's choice on Share matches is now `shares`.
+    /// The owner of the lobby changes its own seat, "with no message"; a
+    /// joiner says `SetShare`, and its seat changes when the host's `Lobby`
+    /// comes back. A joiner says every change, whatever its seat holds: a
+    /// choice made twice before the host answered would otherwise stay as
+    /// the first.
+    pub(super) fn local_shares(&mut self, ctx: &mut Ctx<'_>, shares: bool) {
+        let local = self.local_slot;
+        if self.paces() {
+            self.set_shares(ctx, local, shares);
+        } else if self.local_seat_shares().is_some() {
+            ctx.outgoing.push(Message::SetShare(wire::SetShare {
+                from: local.0,
+                shares,
+            }));
+        }
+    }
+
+    /// What the local player's seat holds of Share matches, if a person
+    /// sits in it.
+    pub(super) fn local_seat_shares(&self) -> Option<bool> {
+        let local = self.local_slot.0;
+        self.state
+            .seats
+            .iter()
+            .find(|seat| seat.slot == local && seat.kind == SeatKind::Person)
+            .map(|seat| seat.shares)
     }
 
     /// The seat in `slot`, if a person sits in it.

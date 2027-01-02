@@ -48,7 +48,7 @@ fn against(current: (u32, u8), round: u32, attempt: u8) -> Against {
 }
 
 /// R7.19 for a relayed message of a match (`Commit`, `Reveal`, `Digest`,
-/// `Continue`, `Rematch`, `Speed`) that arrived from the player in its
+/// `Continue`, `Rematch`, `Speed`, `SetShare`) that arrived from the player in its
 /// `from`, in the match as `snap` reads it; `None` outside a match. What is
 /// kept is kept in `watch`.
 pub(super) fn judge(
@@ -62,6 +62,10 @@ pub(super) fn judge(
     let Some(snap) = snap else {
         return Verdict::Ignore;
     };
+    // R22.12: a `SetShare` is handled from `Start` on, "at Game over too".
+    if matches!(message, Message::SetShare(_)) {
+        return Verdict::Handle;
+    }
     let Some(current) = snap.current() else {
         return match message {
             Message::Rematch(_) => Verdict::Handle,

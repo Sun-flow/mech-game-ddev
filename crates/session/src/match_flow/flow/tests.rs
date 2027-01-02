@@ -2032,7 +2032,10 @@ fn section_7_3_hosting_does_not_replace_a_lobby_or_a_match() {
 
     // A host's own lobby, with a joiner seated, is not opened afresh.
     let mut client = hosting();
-    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
+    assert_eq!(
+        seat_joiner(&mut client.session, "Player 2", false),
+        Some(Slot(1))
+    );
     client.step(0);
     let before = lobby_shown(&client);
     open_online_lobby(&mut client.session, "NAME");
@@ -2069,14 +2072,17 @@ fn section_7_12_a_lobby_on_test_8_seats_seven_joiners() {
     );
 
     for slot in 1..8u8 {
-        assert_eq!(seat_joiner(&mut client.session, ""), Some(Slot(slot)));
+        assert_eq!(
+            seat_joiner(&mut client.session, "", false),
+            Some(Slot(slot))
+        );
         let (lobby, ..) = lobby_shown(&client);
         let seat = &lobby.seats[usize::from(slot)];
         assert_eq!(seat.slot, slot);
         assert_eq!(seat.colour, slot + 1);
         assert_eq!(seat.name, format!("Player {}", slot + 1));
     }
-    assert_eq!(seat_joiner(&mut client.session, ""), None);
+    assert_eq!(seat_joiner(&mut client.session, "", false), None);
 }
 
 /// R7.6: "`Welcome` with the lowest empty slot and the lowest free colour
@@ -2087,7 +2093,7 @@ fn section_7_12_a_lobby_on_test_8_seats_seven_joiners() {
 fn r7_6_a_joiner_gets_the_lowest_empty_slot_and_the_lowest_free_colour() {
     let mut client = hosting();
     assert_eq!(
-        seat_joiner(&mut client.session, "  NA\u{7}ME \n"),
+        seat_joiner(&mut client.session, "  NA\u{7}ME \n", false),
         Some(Slot(1))
     );
     let (lobby, ..) = lobby_shown(&client);
@@ -2101,6 +2107,7 @@ fn r7_6_a_joiner_gets_the_lowest_empty_slot_and_the_lowest_free_colour() {
             // The host holds entry 1.
             colour: 2,
             ready: false,
+            shares: false,
         }
     );
     assert_eq!(
@@ -2113,7 +2120,7 @@ fn r7_6_a_joiner_gets_the_lowest_empty_slot_and_the_lowest_free_colour() {
 
     // No seat is empty now.
     client.step(0);
-    assert_eq!(seat_joiner(&mut client.session, "Player 3"), None);
+    assert_eq!(seat_joiner(&mut client.session, "Player 3", false), None);
     assert_eq!(lobby_shown(&client).0, lobby);
     assert!(client.said().is_empty());
 }
@@ -2124,7 +2131,10 @@ fn r7_6_a_joiner_gets_the_lowest_empty_slot_and_the_lowest_free_colour() {
 fn r7_6_the_lowest_free_colour_and_the_name_of_a_nameless_joiner() {
     let mut client = hosting();
     client.ok(Command::SetColour(2));
-    assert_eq!(seat_joiner(&mut client.session, " \t "), Some(Slot(1)));
+    assert_eq!(
+        seat_joiner(&mut client.session, " \t ", false),
+        Some(Slot(1))
+    );
     let (lobby, ..) = lobby_shown(&client);
     assert_eq!(lobby.seats[0].colour, 2);
     assert_eq!(lobby.seats[1].colour, 1);
@@ -2136,14 +2146,17 @@ fn r7_6_the_lowest_free_colour_and_the_name_of_a_nameless_joiner() {
 #[test]
 fn r7_6_only_a_hosts_lobby_seats_a_joiner() {
     let mut at_menu = Client::new();
-    assert_eq!(seat_joiner(&mut at_menu.session, "Player 2"), None);
+    assert_eq!(seat_joiner(&mut at_menu.session, "Player 2", false), None);
     assert_eq!(at_menu.session.view().place, Place::Menu);
 
     let mut against_ai = Client::new();
     against_ai.ok(Command::PlayAgainstAi {
         name: "Player 1".to_string(),
     });
-    assert_eq!(seat_joiner(&mut against_ai.session, "Player 2"), None);
+    assert_eq!(
+        seat_joiner(&mut against_ai.session, "Player 2", false),
+        None
+    );
 
     // A joiner's copy of a lobby that has an empty seat: the seat is the
     // host's to give.
@@ -2158,12 +2171,12 @@ fn r7_6_only_a_hosts_lobby_seats_a_joiner() {
     }));
     let before = lobby_shown(&joiner);
     assert_eq!(before.1, Slot(1));
-    assert_eq!(seat_joiner(&mut joiner.session, "NAME"), None);
+    assert_eq!(seat_joiner(&mut joiner.session, "NAME", false), None);
     assert_eq!(lobby_shown(&joiner), before);
     assert!(joiner.said().is_empty());
 
     let mut in_match = Client::in_build_1();
-    assert_eq!(seat_joiner(&mut in_match.session, "Player 2"), None);
+    assert_eq!(seat_joiner(&mut in_match.session, "Player 2", false), None);
 }
 
 /// Section 7.3: "The host's client owns the lobby: it applies `SetColour`
@@ -2172,7 +2185,10 @@ fn r7_6_only_a_hosts_lobby_seats_a_joiner() {
 #[test]
 fn section_7_3_the_host_applies_a_joiners_colour_and_ready() {
     let mut client = hosting();
-    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
+    assert_eq!(
+        seat_joiner(&mut client.session, "Player 2", false),
+        Some(Slot(1))
+    );
     client.step(0);
 
     // Entry 1 is the host's: nothing changes and nothing is said.
@@ -2217,7 +2233,10 @@ fn section_7_3_a_host_starts_when_every_seat_is_filled_and_ready() {
         client.session.command(Command::StartMatch),
         Err(Refusal::Start(StartBlocked::SeatsNotFilled))
     );
-    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
+    assert_eq!(
+        seat_joiner(&mut client.session, "Player 2", false),
+        Some(Slot(1))
+    );
     assert_eq!(lobby_shown(&client).3, Err(StartBlocked::NotAllReady));
     client.hear(Message::SetReady(SetReady {
         from: 1,
@@ -2266,7 +2285,10 @@ fn section_7_3_a_host_starts_when_every_seat_is_filled_and_ready() {
 #[test]
 fn section_7_3_the_host_empties_the_seat_of_a_player_who_is_gone() {
     let mut client = hosting();
-    assert_eq!(seat_joiner(&mut client.session, "Player 2"), Some(Slot(1)));
+    assert_eq!(
+        seat_joiner(&mut client.session, "Player 2", false),
+        Some(Slot(1))
+    );
     client.step(0);
 
     player_gone(&mut client.session, Slot(1), OutReason::Left);
@@ -2281,7 +2303,10 @@ fn section_7_3_the_host_empties_the_seat_of_a_player_who_is_gone() {
     );
     client.step(0);
 
-    assert_eq!(seat_joiner(&mut client.session, "NAME"), Some(Slot(1)));
+    assert_eq!(
+        seat_joiner(&mut client.session, "NAME", false),
+        Some(Slot(1))
+    );
     let (lobby, ..) = lobby_shown(&client);
     assert_eq!(lobby.seats[1].name, "NAME");
     assert_eq!(lobby.seats[1].colour, 2);

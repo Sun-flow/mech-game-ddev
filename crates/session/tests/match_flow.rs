@@ -729,6 +729,7 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
                     gone: false,
                     points: 0,
                     went_out: None,
+                    shares: false,
                 },
                 PlayerView {
                     slot: Slot(1),
@@ -742,6 +743,7 @@ fn section_7_3_start_draws_the_match_id_and_opens_build_1() {
                     gone: false,
                     points: 0,
                     went_out: None,
+                    shares: false,
                 },
             ],
             state: &state,

@@ -185,6 +185,7 @@ fn match_view<'a>(
         gone: false,
         points: 0,
         went_out: None,
+        shares: false,
     };
     View {
         place: Place::Match(MatchView {

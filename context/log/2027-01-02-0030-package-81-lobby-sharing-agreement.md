@@ -1,0 +1,27 @@
+# Package 81: the lobby's sharing agreement, a shared match keeps the names of every player who agreed
+
+- Date and who: 2027-01-02, Claude (Fable 5.2) for treemom; a second reading by Opus at high effort
+- PR and branch: the pull request of branch `claude/project-thread-4i2ef7`, restarted from `main` after 228 merged
+- Input: treemom, project thread, 2027-01-02 00:22 UTC, a minute after she merged package 80: "I think the lobby sharing agreement Is a fine way for it to work, too, and probably more replay robust for players." ([decision note](../decisions/2027-01-02-lobby-sharing-agreement.md); A274). She was asked on a card whether to build it now, and chose "Build the lobby agreement" on 2027-01-02 at 08:49 UTC, after the work was done.
+- Changed:
+  - `SPECS.md`: R22.12 and new words in R22.2 to R22.4 and R22.11, section 22.5 and AC149; AC155; sections 4.4, 7.1, 7.2, 7.3, R7.6, R7.19 and R7.20 for `shares` and `SetShare`; package 81 in 22.9. `definition-of-done.md`: LG8's words on names.
+  - `protocol`: version 8. `shares` in `Hello` and in each `Seat`, which only a person's seat may hold; the message `SetShare`, type 22; `MatchFile::shared_copy` takes the slots whose names stay.
+  - `session`: the command `SetShares`; the lobby's owner gives a seat its choice and says `Lobby`, with no ready changed; from `Start` the host relays `SetShare` and every client holds each player's choice, at Game over too, so a rematch's lobby has it; a client whose seat differs from its setting says so once; `PlayerView.shares`; and `Output.shared_names`, the seats whose names stay, said with each match file at the moment it is written.
+  - `game`: the core gives the session the setting at start, after the prompt's answer and after an Apply that changes it, and hands each file's seats to the copy; it no longer remembers its own seat.
+  - `ui`: the prompt's small text (A276). No screen shows a choice.
+  - `README.md` and `server/README.md`: whose names a copy holds, that the other players' games are told, and what a change during a match does. The unreleased patch note of package 80 is corrected.
+- Player-facing: [patch-notes/2027-01-02-0030-package-81-lobby-sharing-agreement.md](../../patch-notes/2027-01-02-0030-package-81-lobby-sharing-agreement.md): a shared match names every player of it who shares; the prompt's small text.
+- Compatibility: `protocol` (version 8: `Hello`, `Seat`, `SetShare`). A match file's header carries the protocol version, so a build with this change lists a file written before it as one of another version; the file's layout, the events, the settings file and the simulation are unchanged.
+- Verified:
+  - `cargo nextest run -p protocol -p session -p game -p ui -p gamelog`: 2,160 passed, 0 failed; of `harness` the test `ac153_a_shared_copy_of_a_match_verifies` alone. The whole gate is GitHub's (A259).
+  - New tests: the bytes of `Hello`, a seat and `SetShare`; twelve in `session/tests/sharing.rs`, two sessions and a bare client or host on the in-memory network; five in `game`, two games playing an online match to its end with a service each. Taking out the check at a match's start, the judge's verdict or the rule that a joiner says every change makes one of them fail.
+  - `node --test server/worker.test.mjs`: 30 passed. `cargo clippy --workspace --all-targets -- -D warnings` and `cargo fmt --check` clean; `python3 context/check.py` passes.
+  - Seen on a virtual display, from a release build: the prompt with its new small text on two lines; "No thanks" wrote `share_asked` alone.
+  - Not run: two machines; any request to the deployed service.
+- Second reading: found that the game went by the choices it saw a frame before a file was written, so a choice taken back in the very update that ended a match a joiner was leaving was still named. Fixed: the session says the seats with the file. It also found the gone player's case below, three places of section 7 that did not name `SetShare`, the package 80 patch note, and missing tests, all done. It found no way to change another seat's choice and no place a choice is logged.
+- Open:
+  - P81.1 to P81.3 are readings treemom has not answered: a change during a match counts; the small text's words; no screen shows who shares.
+  - A player who left a match or lost the connection is named as their game last said: turning the setting off afterwards reaches nobody. The README says so, and it is part of P81.1.
+  - A joiner whose change crosses `Start` says `SetShare` twice, which changes nothing the second time.
+  - A `SetShare` at Game over relayed to a third client has no test of its own; the relay is the one a match's other messages use.
+  - The game version must rise before a zip with this change reaches players, as for every protocol change since 0.7.0.

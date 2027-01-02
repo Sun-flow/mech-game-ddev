@@ -131,6 +131,6 @@ impl Match {
             // that ends the match is saved once, not twice.
             return;
         }
-        ctx.pending.match_files.push(self.record.file());
+        self.write_file(ctx);
     }
 }

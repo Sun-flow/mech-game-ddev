@@ -87,6 +87,12 @@ pub struct Output {
     /// to be written again: after every Result screen and at Game over.
     /// Handed to `gamelog`.
     pub match_files: Vec<MatchFile>,
+    /// R22.4: for each entry of `match_files`, in the same order, the slots
+    /// whose person's name stays in a copy of that file that is shared: the
+    /// people whose games last said that they share (R22.12), the local
+    /// player among them, as the match holds them at the moment it writes
+    /// the file. Empty for a match with nobody to name, as a replay.
+    pub shared_names: Vec<Vec<u8>>,
     /// A request for a mismatch report when one is due (section 13.4):
     /// handed to the worker thread, which calls [`crate::report::rerun`].
     pub report_requests: Vec<ReportRequest>,

@@ -323,6 +323,16 @@ pub(super) fn message(
                 match_flow::receive(session, &message);
             }
         }
+        Message::SetShare(_) => {
+            // R22.12: "in the lobby the host gives the sender's seat that
+            // value and sends Lobby"; "from Start the host relays it, as it
+            // relays Speed", at Game over too.
+            if match_flow::at(session) == At::Lobby {
+                match_flow::receive(session, &message);
+            } else {
+                relayed(online, session, connection, &message);
+            }
+        }
         Message::Surrender(_) => surrender(online, session, slot, &message),
         Message::Commit(_)
         | Message::Reveal(_)
@@ -351,7 +361,8 @@ fn first_message(
     super::flush(online, session);
     let seat = match refused {
         Some(reason) => Err(reason),
-        None => match_flow::seat_joiner(session, &hello.name).ok_or(RefuseReason::MatchFull),
+        None => match_flow::seat_joiner(session, &hello.name, hello.shares)
+            .ok_or(RefuseReason::MatchFull),
     };
     match seat {
         Ok(slot) => welcome(online, session, connection, slot),

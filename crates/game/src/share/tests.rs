@@ -166,14 +166,15 @@ fn r22_3_which_match_files_can_be_sent() {
     assert!(!can_be_sent(&later));
 }
 
-/// R22.4 (A269, A273): the copy keeps the sender's own display name and
+/// R22.4 (A269, A273, A274): the copy keeps the display names of the seats
+/// it is given, the sender's own and those of the players who agreed, and
 /// no other person's, and has no clock time; it is the file otherwise and
 /// still reads as a match file. With no seat known, no name stays.
 #[test]
-fn r22_4_the_copy_keeps_the_senders_own_name_alone() {
+fn r22_4_the_copy_keeps_the_names_of_the_players_who_agreed_alone() {
     let file = finished(2);
-    let names = |own| -> Vec<String> {
-        let copy = copy_of(&file, own);
+    let names = |named: &[u8]| -> Vec<String> {
+        let copy = copy_of(&file, named);
         assert_eq!(copy.started, 0);
         let mut expected = file.clone();
         expected.started = 0;
@@ -185,9 +186,10 @@ fn r22_4_the_copy_keeps_the_senders_own_name_alone() {
         assert_eq!(decode_match_file(&bytes), Ok(copy.clone()));
         copy.seats.into_iter().map(|seat| seat.name).collect()
     };
-    assert_eq!(names(Some(0)), ["Kestrel", ""]);
-    assert_eq!(names(Some(1)), ["", "Halcyon"]);
-    assert_eq!(names(None), ["", ""]);
+    assert_eq!(names(&[0]), ["Kestrel", ""]);
+    assert_eq!(names(&[1]), ["", "Halcyon"]);
+    assert_eq!(names(&[0, 1]), ["Kestrel", "Halcyon"]);
+    assert_eq!(names(&[]), ["", ""]);
     // The file on disk is not touched.
     assert_eq!(file.seats[1].name, "Halcyon");
     assert_eq!(file.started, 1_798_797_000_000);
@@ -203,7 +205,7 @@ fn ac149_off_sends_nothing() {
     for (number, network) in [declined(), not_asked()].into_iter().enumerate() {
         let mut sharing = Sharing::default();
         let file = finished(3 + number as u8);
-        sharing.match_file_written(&file, Some(0), true, &network, Some(&service), &sink);
+        sharing.match_file_written(&file, &[0], true, &network, Some(&service), &sink);
         assert_eq!(sharing.started(), 0, "no upload was started");
     }
     assert!(server.requests().is_empty());
@@ -221,7 +223,7 @@ fn ac149_on_sends_the_copy_once() {
     let mut sharing = Sharing::default();
     let file = finished(5);
     let service = to(server.service(SOON));
-    sharing.match_file_written(&file, Some(0), true, &shares(), Some(&service), &sink);
+    sharing.match_file_written(&file, &[0], true, &shares(), Some(&service), &sink);
     sharing.wait();
 
     let requests = server.requests();
@@ -234,7 +236,7 @@ fn ac149_on_sends_the_copy_once() {
     assert_eq!(request.header("x-game-version"), Some(VERSION));
     let sent = request.file();
     let read = decode_match_file(&sent).expect("a match file");
-    assert_eq!(read, copy_of(&file, Some(0)));
+    assert_eq!(read, copy_of(&file, &[0]));
     assert_eq!(read.seats[0].name, "Kestrel");
     assert_eq!(
         read.seats[1].name, "",
@@ -251,7 +253,7 @@ fn ac149_on_sends_the_copy_once() {
     );
 
     // The file is written again (kept, or a later frame): not sent again.
-    sharing.match_file_written(&file, Some(0), true, &shares(), Some(&service), &sink);
+    sharing.match_file_written(&file, &[0], true, &shares(), Some(&service), &sink);
     sharing.wait();
     assert_eq!(sharing.started(), 1, "one upload for the match");
     assert_eq!(server.requests().len(), 1);
@@ -267,13 +269,13 @@ fn r22_3_turning_the_setting_on_sends_no_earlier_match() {
     let service = to(server.service(SOON));
     let mut sharing = Sharing::default();
     let earlier = finished(6);
-    sharing.match_file_written(&earlier, Some(0), true, &not_asked(), Some(&service), &sink);
-    sharing.match_file_written(&earlier, Some(0), true, &shares(), Some(&service), &sink);
+    sharing.match_file_written(&earlier, &[0], true, &not_asked(), Some(&service), &sink);
+    sharing.match_file_written(&earlier, &[0], true, &shares(), Some(&service), &sink);
     assert_eq!(sharing.started(), 0, "no upload was started");
     assert!(server.requests().is_empty());
 
     let next = finished(7);
-    sharing.match_file_written(&next, Some(0), true, &shares(), Some(&service), &sink);
+    sharing.match_file_written(&next, &[0], true, &shares(), Some(&service), &sink);
     sharing.wait();
     assert_eq!(sharing.started(), 1);
     assert_eq!(
@@ -296,13 +298,13 @@ fn r22_3_nothing_for_a_match_that_may_not_be_sent() {
     let mut sharing = Sharing::default();
     let file = finished(8);
     // May not.
-    sharing.match_file_written(&file, Some(0), false, &shares(), Some(&service), &sink);
+    sharing.match_file_written(&file, &[0], false, &shares(), Some(&service), &sink);
     // Cannot: not finished.
     let mut running = finished(9);
     running.outcome = MatchOutcome::NotFinished;
-    sharing.match_file_written(&running, Some(0), true, &shares(), Some(&service), &sink);
+    sharing.match_file_written(&running, &[0], true, &shares(), Some(&service), &sink);
     // No service in this build.
-    sharing.match_file_written(&file, Some(0), true, &shares(), None, &sink);
+    sharing.match_file_written(&file, &[0], true, &shares(), None, &sink);
     assert_eq!(sharing.started(), 0, "no upload was started");
     assert!(server.requests().is_empty());
     assert!(sent_events(&log).is_empty());
@@ -331,14 +333,14 @@ fn ac151_a_failed_upload_is_dropped() {
         let service = to(service);
         let mut sharing = Sharing::default();
         let file = finished(0x10 + number as u8);
-        sharing.match_file_written(&file, Some(0), true, &shares(), Some(&service), &sink);
+        sharing.match_file_written(&file, &[0], true, &shares(), Some(&service), &sink);
         sharing.wait();
         let events = sent_events(&log);
         assert_eq!(events.len(), 1, "case {number}");
         assert_eq!(events[0].0, Some(file.match_id));
         assert!(!events[0].2, "case {number}");
         // Not tried again, whatever is written of the match later.
-        sharing.match_file_written(&file, Some(0), true, &shares(), Some(&service), &sink);
+        sharing.match_file_written(&file, &[0], true, &shares(), Some(&service), &sink);
         sharing.wait();
         assert_eq!(sharing.started(), 1, "case {number}: one attempt");
         if let Some(server) = server {
@@ -362,7 +364,7 @@ fn ac151_a_failed_upload_writes_one_line_with_no_address() {
         address: refused.clone(),
         time_limit: SOON,
     };
-    let bytes = protocol::match_file::encode_match_file(&copy_of(&finished(0x40), Some(0)));
+    let bytes = protocol::match_file::encode_match_file(&copy_of(&finished(0x40), &[0]));
     let id = MatchId([0x40; 16]);
     let lines = Lines::default();
     tracing::subscriber::with_default(lines.clone(), || {
@@ -425,7 +427,7 @@ fn r22_6_nothing_waits_for_the_upload() {
     let mut sharing = Sharing::default();
     let file = finished(0x20);
     let before = std::time::Instant::now();
-    sharing.match_file_written(&file, Some(0), true, &shares(), Some(&service), &sink);
+    sharing.match_file_written(&file, &[0], true, &shares(), Some(&service), &sink);
     assert!(before.elapsed() < Duration::from_secs(1));
     assert!(sent_events(&log).is_empty(), "the attempt is still going");
     sharing.wait();

@@ -165,6 +165,7 @@ pub fn person_seat(slot: u8, name: &str, colour: u8, ready: bool) -> Seat {
         name: name.to_string(),
         colour,
         ready,
+        shares: false,
     }
 }
 
@@ -178,6 +179,7 @@ pub fn ai_seat(slot: u8, name: &str, colour: u8) -> Seat {
         name: name.to_string(),
         colour,
         ready: true,
+        shares: false,
     }
 }
 
@@ -190,6 +192,7 @@ pub fn empty_seat(slot: u8) -> Seat {
         name: String::new(),
         colour: 0,
         ready: false,
+        shares: false,
     }
 }
 
@@ -262,6 +265,9 @@ pub struct Client {
     answers: Vec<TransportInput>,
     pub events: Vec<GameEvent>,
     pub files: Vec<MatchFile>,
+    /// For each of `files`, the slots whose names a shared copy keeps
+    /// (R22.4).
+    pub shared_names: Vec<Vec<u8>>,
     pub reports: Vec<ReportRequest>,
     /// Every presentation event, in order (section 5.4, step 2).
     pub presentation: Vec<PresentationEvent>,
@@ -286,6 +292,7 @@ impl Client {
         let output = self.session.update(now_ms, arrived);
         self.events.extend(output.game_events);
         self.files.extend(output.match_files);
+        self.shared_names.extend(output.shared_names);
         self.reports.extend(output.report_requests);
         self.presentation.extend(output.presentation);
         for request in output.transport {
@@ -375,6 +382,7 @@ impl Table {
             answers: Vec::new(),
             events: Vec::new(),
             files: Vec::new(),
+            shared_names: Vec::new(),
             reports: Vec::new(),
             presentation: Vec::new(),
             sent: Vec::new(),
@@ -961,6 +969,7 @@ impl Wire {
             from: 255,
             game_version: VERSION.to_string(),
             name: name.to_string(),
+            shares: false,
         }));
     }
 

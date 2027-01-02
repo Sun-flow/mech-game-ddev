@@ -12,7 +12,8 @@ use protocol::match_file::{
 use protocol::message::{
     AiLevel, BattleSpeed, Chat, Commit, Continue, Digest, Gone, GoneReason, Hello, Leave, Lobby,
     MessageType, Phase, PhaseKind, Ping, Pong, Refuse, RefuseReason, Rematch, Reveal, SeatKind,
-    SetColour, SetName, SetReady, Speed, Start, Surrender, WALLS_OFF, WALLS_RANDOM, Welcome,
+    SetColour, SetName, SetReady, SetShare, Speed, Start, Surrender, WALLS_OFF, WALLS_RANDOM,
+    Welcome,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -21,7 +22,7 @@ use serde::de::DeserializeOwned;
 fn r7_2_envelope_constants() {
     assert_eq!(MAGIC, *b"MGD1");
     assert_eq!(MAGIC, [0x4D, 0x47, 0x44, 0x31]);
-    assert_eq!(PROTOCOL_VERSION, 7);
+    assert_eq!(PROTOCOL_VERSION, 8);
     assert_eq!(HEADER_LEN, 12);
     assert_eq!(MAX_PAYLOAD_LEN, 65_536);
     // Section 5.2: whole messages are byte strings up to 65,548 bytes.
@@ -56,8 +57,9 @@ fn message_types_are_numbered_as_in_section_7_2() {
         (MessageType::Pong, 19),
         (MessageType::Speed, 20),
         (MessageType::SetName, 21),
+        (MessageType::SetShare, 22),
     ];
-    assert_eq!(table.len(), 21);
+    assert_eq!(table.len(), 22);
     for (message_type, number) in table {
         assert_eq!(message_type as u8, number, "{message_type:?}");
     }
@@ -163,6 +165,7 @@ fn every_payload_type_has_its_encoding() {
     encodes_and_decodes::<Pong>();
     encodes_and_decodes::<Speed>();
     encodes_and_decodes::<SetName>();
+    encodes_and_decodes::<SetShare>();
     encodes_and_decodes::<MatchFile>();
 }
 

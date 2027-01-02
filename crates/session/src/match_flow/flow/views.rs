@@ -42,6 +42,7 @@ impl Match {
                     colour: player.colour,
                     speed: player.speed,
                     wants_rematch: player.wants_rematch,
+                    shares: player.shares,
                     gone: player.gone.is_some(),
                     points: player.points,
                     went_out: player.went_out,

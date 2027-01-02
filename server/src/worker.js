@@ -7,8 +7,8 @@
 // index row:
 //
 // - `POST /v1/feedback`, a feedback file of format 2 (R18.15);
-// - `POST /v1/match`, a finished match's file, the sender's display name in
-//   it and no clock time (R22.4), from a player
+// - `POST /v1/match`, a finished match's file, the display names of its
+//   players who share in it and no clock time (R22.4), from a player
 //   who shares their matches (section 22, R22.5 and R22.8), counted by a
 //   rate limiting binding of its own (MATCH_LIMITER, R22.9).
 //
