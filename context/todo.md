@@ -57,7 +57,7 @@ Phases and gates are from brief B10.
 
 ## Phase 7: for playtesters
 
-- [x] Package 36: the feedback form and file (`SPECS.md` 10.14 and 13.10, `deliverables/prototype.md` section 3b); then the root `README.md` section "Report a problem or give feedback" points to it
+- [x] Package 36: the feedback form and file
 - [x] The Units guide and the shop's stat block (playtest finding F1; `SPECS.md` 10.15)
 
 ## Phase 8: larger battles (second milestone)
@@ -72,8 +72,8 @@ Phases and gates are from brief B10.
 
 ## Phase 11: the sandbox
 
-- [ ] treemom reviews `SPECS.md` section 23
-- [ ] Packages 82 to 87 (23.10)
+- [x] treemom reviews `SPECS.md` section 23
+- [ ] Packages 82 to 88 (23.10)
 
 ## Later
 
@@ -92,4 +92,5 @@ Nothing here is started until treemom opens the next milestone.
 - Measure tech prices again with playtest 2's armies before changing them from 200 + 200 (treemom, Q269, 2026-12-12)
 - Reconnecting after a dropped connection; a font for names and chat in other scripts; a list for the exclusive-mode resolution (Q304)
 - Replaying a match file made by another version (treemom, Q314, 2026-12-13)
+- Recommended deployments, or rules for automatic ones, from shared match data (treemom, 2027-01-02)
 - Old backlog items: end of `legacy.md`

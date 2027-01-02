@@ -298,7 +298,23 @@ Asked whether changes during a battle come in the first version or the second, a
 
 > second version, main menu.
 
-[Led to SPECS.md section 23, the first version, and to the questions of `context/open-questions/P82.md` to `P87.md`.]
+Notes beside the answers to the section's open points (2027-01-02):
+
+> seeding should already be handling this, no? so refighting is about whether seed changes or not, as same seed should always play out the same. even interceptor accuracy should be engaging as a seeded experience.
+
+On replacing the debug tools' sandbox:
+
+> is there any loss of functionality here? if so, is it worth keeping and giving to the player?
+
+On the damage shares:
+
+> also include a number of the total damage dealt (for that chart), to give perspective on the percentages
+
+On the button that arranges the packs:
+
+> mechabellum.has a system that shows players "common deployment" patterns for their units in the first round of setup. see if you can find info on that in the game and we can develop a way to utilize our match data in the future to develop recommendations for deployments (or auto deploy rules)
+
+[Led to SPECS.md section 23, the first version, and to the [decision note](decisions/2027-01-02-sandbox-first-version.md).]
 
 ## B1. The project
 

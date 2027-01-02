@@ -146,7 +146,7 @@ Made by `make_mockups_20.py`, which reuses `mocklib.py`; its contrast check, of 
 Run `python3 context/design/mockups/make_mockups_20.py`, then `node context/design/mockups/render_png.js 20-`.
 The PNGs were rendered with the interface library's own fonts (Ubuntu Light, Hack), installed from the `epaint_default_fonts` crate.
 
-## The sandbox's screens (packages 82 to 87)
+## The sandbox's screens (packages 82 to 88)
 
 `SPECS.md` section 23 describes the sandbox.
 Drawn on 2027-01-01 and 2027-01-02, before the section was written; treemom saw them and chose both setup views, the charts on every screen and the button on the main menu (A277 to A280, [decision](../../decisions/2027-01-02-sandbox-first-version.md)).
@@ -166,9 +166,11 @@ They are pictures of pages made outside the repository, so they have no SVG sour
 Where they differ from section 23, the section holds:
 
 - "Open a replay round", "Paste a board code", "Share", "Play as a match", "Play on as a match", "Repeat 20 times" and "Rewind this battle" belong to later versions (section 23.9); the boards have a Delete button that is not drawn.
-- The cards panel leaves out the categories whose cards do not act in a battle (R23.5) and the line of each card's first round.
+- The cards panel has all seven categories, marks the cards that do nothing in the sandbox (R23.5) and leaves out the line of each card's first round.
+- A pack's level goes up to 9 (R23.4), and the setup has a field for the seed and, with a card for it, the button "Beacon"; none of this is drawn.
+- The value still alive starts at the total value (R23.15): the two armies drawn start at 1,500 and 800, not at 894 and 760.
 - The Charts panel has two pages, Value and Battle, where the drawing of the setup has three and that of the battle none.
   Its split by "Player" waits for more players on a side.
-- The share of a damage row is of its own side's total, where the battle's drawing takes it of both sides' together.
+- The share of a damage row is of its own side's total, where the battle's drawing takes it of both sides' together, and each side's total stands beside them as a number.
 - The Result has a Charts button, and the sentence that compares a try with the one before is left to the table.
 - The info box is the Build screen's, with its stat icons, tech tiles and DPS.
