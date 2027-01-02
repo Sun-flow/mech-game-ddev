@@ -2202,7 +2202,7 @@ A real duel reaches a few hundred units; the benchmark scenarios are built direc
 | 10 | One distance-field rebuild | 3 ms | team 0's field on the tick-0 state of `duel-2000` | `mech-bench field`: the median of 100 rebuilds, the cells worked out each time (A260) | first |
 
 Budget 9's round plan: the largest legal one names 222 tech purchases, every level of every tech of every kind (section 12.3; the Summoner's seventeen among them, three levels each of Armour, Hardened Frame, High-Caliber and Swift Summoning and its five single techs), and with the five packs a host can allow (section 4.4) it is at most 5 x 16 + 222 x 2 + 4 = 528 bytes, the three counts and one more byte for the count of the purchases included, when it buys no pack level.
-The fields of R20.8 add at most the 149 bytes of the table's row, which makes it at most 671; a player who holds Cross-Training (R20.18) can name one more tech for one kind, at most three purchases and 6 bytes more, 677.
+The fields of R20.8 add at most the 149 bytes of the table's row, which makes it at most 677; a player who holds Cross-Training (R20.18) can name one more tech for one kind, at most three purchases and 6 bytes more, 683.
 
 Scenarios.
 They are built directly as battle states by a module of `sim`, so the benchmark, the harness and the game's bench scene all use the same ones.
