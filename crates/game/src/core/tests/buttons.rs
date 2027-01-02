@@ -256,7 +256,7 @@ fn the_tutorials_camera_checklist_is_ticked_by_the_camera() {
     rig.activate("Play the tutorial");
     rig.frames(2);
     rig.activate("Next");
-    assert!(rig.shows("Tutorial · step 2 of 14"), "{:?}", rig.texts);
+    assert!(rig.shows("Tutorial · step 2 of 15"), "{:?}", rig.texts);
     let open = rig.open_arena();
     rig.point_at(open);
     rig.frame();
@@ -277,7 +277,7 @@ fn the_tutorials_camera_checklist_is_ticked_by_the_camera() {
     let _ = rig.press("Space", egui::Key::Space, false);
     rig.frames(2);
     assert!(
-        rig.shows("Tutorial · step 2 of 14"),
+        rig.shows("Tutorial · step 2 of 15"),
         "four rows are done, and the click was no drag: {:?}",
         rig.texts
     );
@@ -288,8 +288,8 @@ fn the_tutorials_camera_checklist_is_ticked_by_the_camera() {
     };
     rig.drag(open, to, PointerButton::Secondary);
     rig.frames(2);
-    assert!(rig.shows("Tutorial · step 2 of 14"), "{:?}", rig.texts);
+    assert!(rig.shows("Tutorial · step 2 of 15"), "{:?}", rig.texts);
     rig.activate("Next");
     rig.frames(2);
-    assert!(rig.shows("Tutorial · step 3 of 14"), "{:?}", rig.texts);
+    assert!(rig.shows("Tutorial · step 3 of 15"), "{:?}", rig.texts);
 }

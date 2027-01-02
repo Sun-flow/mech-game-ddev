@@ -83,7 +83,7 @@ fn tutored(step: usize, setup: impl FnOnce(&mut Driver)) -> Harness<'static, Tut
 
 /// The number of the step whose panel shows, from 1.
 fn step_shown(harness: &Harness<'_, Tutored>) -> Option<usize> {
-    (1..=the_coach::STEPS).find(|step| shows(harness, &format!("Tutorial · step {step} of 14")))
+    (1..=the_coach::STEPS).find(|step| shows(harness, &format!("Tutorial · step {step} of 15")))
 }
 
 /// The one rectangle the highlight is on.
@@ -267,7 +267,7 @@ fn section_10_17_the_panel_stands_in_the_arena_views_corner() {
     assert_eq!(panel.width(), 320.0);
     assert_eq!(panel.left() - arena.left(), 10.0);
     assert_eq!(panel.top() - arena.top(), 10.0);
-    for label in ["Tutorial · step 1 of 14", "Next", "Leave tutorial"] {
+    for label in ["Tutorial · step 1 of 15", "Next", "Leave tutorial"] {
         assert!(panel.contains_rect(rect_of(&harness, label)), "{label}");
     }
     let covers = &harness.state().driver.out.arena_covers;
@@ -326,7 +326,7 @@ fn section_10_17_no_coach_outside_the_tutorial() {
 /// moves to "Leave tutorial", and Tab leaves for the toolbar.
 #[test]
 fn section_10_17_the_panel_is_one_stop_after_the_field_and_the_info_box() {
-    let mut harness = tutored(12, |_| {});
+    let mut harness = tutored(13, |_| {});
     // Kestrel's Strikers, selected: the info box is a stop too.
     click_ground(&mut harness, 300.0, 600.0);
     let stops: Vec<String> = tab_cycle(&mut harness)
@@ -364,7 +364,7 @@ fn section_10_17_the_panel_is_one_stop_after_the_field_and_the_info_box() {
     assert_eq!(focused_label(&harness).as_deref(), Some("Skip step"));
     // Enter presses the focused button.
     press(&mut harness, Modifiers::NONE, Key::Enter);
-    assert_eq!(step_shown(&harness), Some(13));
+    assert_eq!(step_shown(&harness), Some(14));
 }
 
 /// P61.3: the texts stand as the table writes them, at normal size, on as
@@ -372,7 +372,7 @@ fn section_10_17_the_panel_is_one_stop_after_the_field_and_the_info_box() {
 #[test]
 fn section_10_17_each_text_is_whole_in_the_panel() {
     let mut lines = Vec::new();
-    for step in [1, 3, 6, 7, 10, 11, 12, 13, 14] {
+    for step in [1, 3, 6, 7, 8, 11, 12, 13, 14, 15] {
         // Nothing is bought, so no step is passed over.
         let harness = tutored(step, |_| {});
         assert_eq!(step_shown(&harness), Some(step));
@@ -951,7 +951,7 @@ fn section_10_17_step_6_ends_after_three_seconds_of_a_selection() {
     assert_eq!(step_shown(&harness), Some(6));
     assert!(shows(
         &harness,
-        "Select a pack. The box shows its stats; point at one to see what it means. The dashed circle is its range."
+        "Select a pack. The box shows its stats; point at one to see what it means."
     ));
     assert!(
         the_coach::marks(&harness.ctx).is_empty(),
@@ -992,57 +992,99 @@ fn section_10_17_step_6_ends_when_a_stat_card_was_shown() {
     assert_eq!(step_shown(&harness), Some(7));
 }
 
-/// Step 7: the highlight is on Lock in, and the step ends when the plan
+/// Step 7, "The range key": the pack selected in step 6 stays selected, so
+/// its range circle shows beside the two rows; they are labels, not check
+/// boxes, and no stop; only "Next" ends the step.
+#[test]
+fn section_10_17_step_7_explains_the_range_circles() {
+    let mut harness = tutored(6, |_| {});
+    click_ground(&mut harness, 300.0, 600.0);
+    pass_ms(&mut harness, 3_100);
+    harness.run_ok();
+    assert_eq!(step_shown(&harness), Some(7));
+    assert_eq!(selection(&harness), vec![STRIKERS]);
+    let circles = &harness.state().driver.out.world.ranges;
+    assert_eq!(circles.len(), 1);
+    assert_eq!(circles[0].0, STRIKERS);
+    assert_eq!(circles[0].2, sim::Fx::ZERO, "only white");
+    assert!(the_coach::marks(&harness.ctx).is_empty(), "no highlight");
+    for words in [
+        "A pack you select or point at shows how far its units can hit.",
+        "White dashes: they can hit enemies inside this line.",
+        "Red ground: too close to hit. Only Sniper and Artillery packs have it, so every other pack shows only white.",
+    ] {
+        assert!(shows(&harness, words), "{words}");
+    }
+    let boxes = harness.query_all_by_role(egui::accesskit::Role::CheckBox);
+    assert_eq!(boxes.count(), 0, "nothing to tick");
+    pass_ms(&mut harness, 60_000);
+    assert_eq!(step_shown(&harness), Some(7), "only Next ends it");
+    assert!(!shows(&harness, "Skip step"));
+    click_label(&mut harness, "Next");
+    assert_eq!(step_shown(&harness), Some(8));
+}
+
+/// A player who locks in without pressing "Next" has not passed step 7: it
+/// waits for the next build phase.
+#[test]
+fn section_10_17_step_7_waits_for_next_through_a_lock_in() {
+    let mut harness = tutored(7, |_| {});
+    click_label(&mut harness, "Lock in");
+    assert_eq!(harness.state().driver.stage, BuildStage::LockedIn);
+    assert_eq!(harness.state().coach.step(), 6);
+}
+
+/// Step 8: the highlight is on Lock in, and the step ends when the plan
 /// is locked in; the next step is the battle's, so no panel shows here.
 #[test]
 fn section_10_17_step_7_ends_at_lock_in() {
-    let mut harness = tutored(7, |_| {});
-    assert_eq!(step_shown(&harness), Some(7));
+    let mut harness = tutored(8, |_| {});
+    assert_eq!(step_shown(&harness), Some(8));
     assert!(close(highlight(&harness), rect_of(&harness, "Lock in")));
     click_label(&mut harness, "Lock in");
     assert_eq!(harness.state().driver.stage, BuildStage::LockedIn);
-    assert_eq!(step_shown(&harness), None, "step 8 waits for the battle");
-    assert_eq!(harness.state().coach.step(), 7);
+    assert_eq!(step_shown(&harness), None, "step 9 waits for the battle");
+    assert_eq!(harness.state().coach.step(), 8);
     assert!(the_coach::marks(&harness.ctx).is_empty());
 }
 
-/// Step 10: the highlight is on the opponent's deploy zone, and the step
+/// Step 11: the highlight is on the opponent's deploy zone, and the step
 /// ends when an enemy pack is selected while it shows.
 #[test]
 fn section_10_17_step_10_ends_when_an_enemy_pack_is_selected() {
-    let mut harness = tutored(10, |_| {});
-    assert_eq!(step_shown(&harness), Some(10));
+    let mut harness = tutored(11, |_| {});
+    assert_eq!(step_shown(&harness), Some(11));
     let zone = highlight(&harness);
     assert!(arena(&harness).contains_rect(zone));
     // An own pack does not end it.
     click_ground(&mut harness, 300.0, 600.0);
-    assert_eq!(step_shown(&harness), Some(10));
+    assert_eq!(step_shown(&harness), Some(11));
     // Halcyon's Artillery.
     click_ground(&mut harness, 700.0, 500.0);
-    assert_eq!(step_shown(&harness), Some(11));
+    assert_eq!(step_shown(&harness), Some(12));
 }
 
-/// An enemy pack still selected when step 10 first shows, as one selected
+/// An enemy pack still selected when step 11 first shows, as one selected
 /// in an earlier round, is deselected and does not end the step.
 #[test]
 fn section_10_17_step_10_does_not_count_an_earlier_selection() {
-    let mut harness = tutored(9, |_| {});
-    assert_eq!(step_shown(&harness), None, "step 9 is the Round result's");
+    let mut harness = tutored(10, |_| {});
+    assert_eq!(step_shown(&harness), None, "step 10 is the Round result's");
     click_ground(&mut harness, 700.0, 500.0);
     assert_eq!(selection(&harness).len(), 1);
-    harness.state_mut().coach = Coach::at_step(MATCH, 9);
+    harness.state_mut().coach = Coach::at_step(MATCH, 10);
     harness.run_ok();
-    assert_eq!(step_shown(&harness), Some(10));
+    assert_eq!(step_shown(&harness), Some(11));
     assert!(selection(&harness).is_empty());
 }
 
-/// Step 11: the highlight is on the player's own zone; the step ends once
+/// Step 12: the highlight is on the player's own zone; the step ends once
 /// one of the player's packs has been selected, its focus line drawn, for
 /// 2 seconds. An enemy pack does not count.
 #[test]
 fn section_10_17_step_11_ends_after_two_seconds_of_an_own_pack() {
-    let mut harness = tutored(11, |_| {});
-    assert_eq!(step_shown(&harness), Some(11));
+    let mut harness = tutored(12, |_| {});
+    assert_eq!(step_shown(&harness), Some(12));
     assert!(shows(
         &harness,
         "Select one of your packs. The arrow points at the enemy it will head for when the battle starts."
@@ -1057,36 +1099,36 @@ fn section_10_17_step_11_ends_after_two_seconds_of_an_own_pack() {
     click_ground(&mut harness, 700.0, 500.0);
     pass_ms(&mut harness, 2_000);
     pass_ms(&mut harness, 2_000);
-    assert_eq!(step_shown(&harness), Some(11), "an enemy pack");
+    assert_eq!(step_shown(&harness), Some(12), "an enemy pack");
     // Kestrel's Strikers.
     click_ground(&mut harness, 300.0, 600.0);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     pass_ms(&mut harness, 1_000);
     pass_ms(&mut harness, 900);
-    assert_eq!(step_shown(&harness), Some(11), "1.9 seconds");
+    assert_eq!(step_shown(&harness), Some(12), "1.9 seconds");
     pass_ms(&mut harness, 200);
     harness.run_ok();
-    assert_eq!(step_shown(&harness), Some(12));
+    assert_eq!(step_shown(&harness), Some(13));
 }
 
-/// Step 11 counts an own pack only while its focus line is drawn: with no
+/// Step 12 counts an own pack only while its focus line is drawn: with no
 /// enemy pack on the field there is none, and the step waits.
 #[test]
 fn section_10_17_step_11_needs_a_line() {
-    let mut harness = tutored(11, |driver| driver.match_state.players[1].packs.clear());
+    let mut harness = tutored(12, |driver| driver.match_state.players[1].packs.clear());
     click_ground(&mut harness, 300.0, 600.0);
     assert_eq!(selection(&harness), vec![STRIKERS]);
     pass_ms(&mut harness, 3_000);
     pass_ms(&mut harness, 3_000);
-    assert_eq!(step_shown(&harness), Some(11));
+    assert_eq!(step_shown(&harness), Some(12));
 }
 
-/// Step 12: the highlight is on the info box's tiles, and the step ends
+/// Step 13: the highlight is on the info box's tiles, and the step ends
 /// when the player owns a tech, this phase's included.
 #[test]
 fn section_10_17_step_12_ends_when_a_tech_is_bought() {
-    let mut harness = tutored(12, |_| {});
-    assert_eq!(step_shown(&harness), Some(12));
+    let mut harness = tutored(13, |_| {});
+    assert_eq!(step_shown(&harness), Some(13));
     assert!(
         the_coach::marks(&harness.ctx).is_empty(),
         "no pack selected: no tiles"
@@ -1105,21 +1147,21 @@ fn section_10_17_step_12_ends_when_a_tech_is_bought() {
         tech: Tech::RangeBoost,
     });
     harness.run_ok();
-    assert_eq!(step_shown(&harness), Some(13));
+    assert_eq!(step_shown(&harness), Some(14));
 }
 
-/// Step 13: the highlight is on the first own pack that can level, or on
+/// Step 14: the highlight is on the first own pack that can level, or on
 /// nothing; the step ends when a level is bought, or at Lock in.
 #[test]
 fn section_10_17_step_13_ends_when_a_level_is_bought_or_at_lock_in() {
-    let harness = tutored(13, |_| {});
-    assert_eq!(step_shown(&harness), Some(13));
+    let harness = tutored(14, |_| {});
+    assert_eq!(step_shown(&harness), Some(14));
     assert!(
         the_coach::marks(&harness.ctx).is_empty(),
         "no pack can level: no highlight"
     );
 
-    let mut harness = tutored(13, |driver| strikers_xp(driver, 1_560));
+    let mut harness = tutored(14, |driver| strikers_xp(driver, 1_560));
     let pack = highlight(&harness);
     let driver = &harness.state().driver;
     let centre = camera::world_to_screen(
@@ -1133,19 +1175,19 @@ fn section_10_17_step_13_ends_when_a_level_is_bought_or_at_lock_in() {
         .driver
         .edit(DraftEdit::BuyLevel { pack: STRIKERS });
     harness.run_ok();
-    assert_eq!(step_shown(&harness), Some(14));
+    assert_eq!(step_shown(&harness), Some(15));
 
-    let mut harness = tutored(13, |_| {});
+    let mut harness = tutored(14, |_| {});
     click_label(&mut harness, "Lock in");
-    assert_eq!(step_shown(&harness), Some(14));
+    assert_eq!(step_shown(&harness), Some(15));
 }
 
-/// Step 14: no highlight; "Next" ends it, the panel is gone, and `game`
+/// Step 15: no highlight; "Next" ends it, the panel is gone, and `game`
 /// was told the tutorial is finished when the step was reached.
 #[test]
 fn section_10_17_step_14_ends_the_tutorial() {
-    let mut harness = tutored(14, |_| {});
-    assert_eq!(step_shown(&harness), Some(14));
+    let mut harness = tutored(15, |_| {});
+    assert_eq!(step_shown(&harness), Some(15));
     assert!(shows(&harness, "Next") && !shows(&harness, "Skip step"));
     assert!(the_coach::marks(&harness.ctx).is_empty());
     assert_eq!(harness.state().requests, [AppRequest::TutorialSeen]);
@@ -1183,7 +1225,7 @@ fn section_10_17_skip_step_ends_any_step() {
 
 /// "A step whose condition is already met when it is reached is passed
 /// over": with the round's packs bought, step 3 is; with a tech owned and
-/// a level bought, step 11's Skip leads to step 14. The steps with a
+/// a level bought, step 12's Skip leads to step 15. The steps with a
 /// checklist count only what is done while they show, and are never
 /// passed over.
 #[test]
@@ -1200,7 +1242,7 @@ fn section_10_17_a_step_already_met_is_passed_over() {
     click_label(&mut harness, "Skip step");
     assert_eq!(step_shown(&harness), Some(5), "nor is step 4");
 
-    let mut harness = tutored(11, |driver| {
+    let mut harness = tutored(12, |driver| {
         driver.match_state.players[0].techs.push(OwnedTech {
             kind: UnitKind::Striker,
             tech: Tech::RangeBoost,
@@ -1208,7 +1250,7 @@ fn section_10_17_a_step_already_met_is_passed_over() {
         driver.match_state.players[0].packs[0].level = 2;
     });
     click_label(&mut harness, "Skip step");
-    assert_eq!(step_shown(&harness), Some(14), "steps 12 and 13 are passed");
+    assert_eq!(step_shown(&harness), Some(15), "steps 13 and 14 are passed");
 }
 
 /// "Nothing else is blocked": a pack can be bought, selected and sold at
@@ -1253,8 +1295,8 @@ fn checked_show(context: &mut ScreenContext<'_, '_>, (state, coach): &mut Checke
 
 /// R11.8: the Build screen with the coach panel passes the checks at every
 /// scale: with "Next" and with "Skip step", with the longest text, with
-/// each checklist, with a pack selected, whose info box lies over the panel where a small window
-/// makes them meet, and with "Leave the tutorial?" asked.
+/// each checklist, with the range key, with a pack selected, whose info box
+/// lies over the panel where a small window makes them meet, and with "Leave the tutorial?" asked.
 #[test]
 fn r11_8_the_build_screen_with_the_coach_passes_the_checks() {
     let state = match_state();
@@ -1299,10 +1341,11 @@ fn r11_8_the_build_screen_with_the_coach_passes_the_checks() {
     check(4, vec![FIRST_NEW], false);
     check(5, vec![STRIKERS], false);
     check(6, vec![STRIKERS], false);
-    check(11, vec![STRIKERS], false);
+    check(7, vec![STRIKERS], false);
     check(12, vec![STRIKERS], false);
-    check(13, Vec::new(), false);
-    check(14, vec![FIRST_NEW], false);
+    check(13, vec![STRIKERS], false);
+    check(14, Vec::new(), false);
+    check(15, vec![FIRST_NEW], false);
     check(4, vec![STRIKERS], true);
 }
 

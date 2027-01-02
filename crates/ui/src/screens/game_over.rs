@@ -288,7 +288,7 @@ texts! {
     /// Section 10.8 (UI26): in the tutorial's match, where Rematch stands.
     pub(crate) const PLAY_AI: TextEntry = entry("game_over.play_ai", "Play against the AI");
 
-    /// Section 10.8 (UI26): above the headline once the tutorial's step 12
+    /// Section 10.8 (UI26): above the headline once the tutorial's step 15
     /// was reached or passed.
     pub(crate) const TUTORIAL_COMPLETE: TextEntry =
         entry("game_over.tutorial_complete", "Tutorial complete");
@@ -1068,7 +1068,7 @@ struct Parts<'c, 'v> {
     /// Whether the debug tools are on, which show the verification words
     /// (section 10.1, Q214).
     debug_tools: bool,
-    /// The tutorial's match reached or passed step 12 (section 10.8).
+    /// The tutorial's match reached or passed step 15 (section 10.8).
     tutorial_complete: bool,
 }
 

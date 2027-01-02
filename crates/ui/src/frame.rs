@@ -595,7 +595,7 @@ pub enum AppRequest {
         name: String,
     },
     /// Sections 10.2 and 10.17: "Not now" on the main menu's offer line, or
-    /// step 12 of the tutorial reached: set `tutorial_seen` in the settings
+    /// step 15 of the tutorial reached: set `tutorial_seen` in the settings
     /// file, at once. `game` sets it itself when the tutorial's match is
     /// left for the main menu.
     TutorialSeen,

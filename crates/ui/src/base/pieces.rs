@@ -203,9 +203,9 @@ texts! {
     pub(crate) const COACH_STEP_OF: TextEntry =
         entry("base.coach.step_of", "Tutorial · step K of N");
 
-    /// Section 10.17, "The steps": the fourteen texts, in order. `N` in the
+    /// Section 10.17, "The steps": the fifteen texts, in order. `N` in the
     /// third is how many packs a round allows.
-    pub(crate) const COACH_STEPS: [TextEntry; 14] = [
+    pub(crate) const COACH_STEPS: [TextEntry; 15] = [
         entry(
             "base.coach.step.1",
             "Two armies fight on their own. You choose what to field and where it stands. The first to run out of life points loses.",
@@ -219,38 +219,42 @@ texts! {
         entry("base.coach.step.5", "Handle several, and turn them."),
         entry(
             "base.coach.step.6",
-            "Select a pack. The box shows its stats; point at one to see what it means. The dashed circle is its range.",
+            "Select a pack. The box shows its stats; point at one to see what it means.",
         ),
         entry(
             "base.coach.step.7",
-            "Lock in when you are ready. The battle starts when both sides have.",
+            "A pack you select or point at shows how far its units can hit.",
         ),
         entry(
             "base.coach.step.8",
-            "The battle runs by itself. The buttons at the lower right set its speed.",
+            "Lock in when you are ready. The battle starts when both sides have.",
         ),
         entry(
             "base.coach.step.9",
-            "The loser pays life points for the enemy units left standing, by their value. Units you bought stay for the whole match.",
+            "The battle runs by itself. The buttons at the lower right set its speed.",
         ),
         entry(
             "base.coach.step.10",
-            "You can now see what the enemy fielded. Click one of their packs to inspect it. The book in the corner explains every unit.",
+            "The loser pays life points for the enemy units left standing, by their value. Units you bought stay for the whole match.",
         ),
         entry(
             "base.coach.step.11",
-            "Select one of your packs. The arrow points at the enemy it will head for when the battle starts.",
+            "You can now see what the enemy fielded. Click one of their packs to inspect it. The book in the corner explains every unit.",
         ),
         entry(
             "base.coach.step.12",
-            "Techs improve every unit of one kind. Select one of your packs and buy a tech from its box.",
+            "Select one of your packs. The arrow points at the enemy it will head for when the battle starts.",
         ),
         entry(
             "base.coach.step.13",
-            "Units earn experience from kills. When a pack shows a green arrow, it can level up: its HP, damage and armour rise by the kind's own again.",
+            "Techs improve every unit of one kind. Select one of your packs and buy a tech from its box.",
         ),
         entry(
             "base.coach.step.14",
+            "Units earn experience from kills. When a pack shows a green arrow, it can level up: its HP, damage and armour rise by the kind's own again.",
+        ),
+        entry(
+            "base.coach.step.15",
             "That is everything. Play the match out, or leave when you like.",
         ),
     ];
@@ -305,11 +309,25 @@ texts! {
     /// its step.
     pub(crate) const COACH_OPTIONAL: TextEntry = entry("base.coach.row.optional", "(optional)");
 
+    /// Section 10.17, "The range key": the texts of step 7's two marks, the
+    /// white circle and the red ground. `KINDS` is the kinds that have a
+    /// minimum range.
+    pub(crate) const COACH_RANGE_KEY: [TextEntry; 2] = [
+        entry(
+            "base.coach.range_key.range",
+            "White dashes: they can hit enemies inside this line.",
+        ),
+        entry(
+            "base.coach.range_key.min_range",
+            "Red ground: too close to hit. Only KINDS packs have it, so every other pack shows only white.",
+        ),
+    ];
+
     /// Section 10.17: where a row's keys would be, while its actions have
     /// none.
     pub(crate) const COACH_UNBOUND: TextEntry = entry("base.coach.row.unbound", "unbound");
 
-    /// Section 10.17: two keys of one row, as "Q and E".
+    /// Section 10.17: two keys of one row, as "Q and E", or two kinds.
     pub(crate) const COACH_KEYS_TWO: TextEntry = entry("base.coach.row.keys_two", "KEY and OTHER");
 
     /// Section 10.17: the coach's first button.

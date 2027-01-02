@@ -85,7 +85,7 @@ fn ask_for_a_rematch(view: &mut View<'_>) {
 
 /// The number of the step whose panel shows, from 1.
 fn step_shown(harness: &Harness<'_, Driver<'_>>) -> Option<usize> {
-    (1..=the_coach::STEPS).find(|step| shows(harness, &format!("Tutorial · step {step} of 14")))
+    (1..=the_coach::STEPS).find(|step| shows(harness, &format!("Tutorial · step {step} of 15")))
 }
 
 fn stop_labels(harness: &mut Harness<'_, Driver<'_>>) -> Vec<String> {
@@ -164,18 +164,18 @@ fn section_10_17_leaving_the_match_forgets_the_step() {
 #[test]
 fn section_10_17_a_step_waits_for_its_round_and_its_screen() {
     let sample = SampleMatch::new();
-    let mut harness = tutored(&sample, build_phase(1, BuildStage::Planning), 10);
-    assert_eq!(step_shown(&harness), None, "step 10 is from round 2");
+    let mut harness = tutored(&sample, build_phase(1, BuildStage::Planning), 11);
+    assert_eq!(step_shown(&harness), None, "step 11 is from round 2");
     assert!(the_coach::marks(&harness.ctx).is_empty());
     harness.state_mut().view = against_ai(&sample, build_phase(2, BuildStage::Planning));
     harness.run_ok();
-    assert_eq!(step_shown(&harness), Some(10));
+    assert_eq!(step_shown(&harness), Some(11));
 
-    let mut harness = tutored(&sample, build_phase(2, BuildStage::Planning), 13);
-    assert_eq!(step_shown(&harness), None, "step 13 is from round 3");
+    let mut harness = tutored(&sample, build_phase(2, BuildStage::Planning), 14);
+    assert_eq!(step_shown(&harness), None, "step 14 is from round 3");
     harness.state_mut().view = against_ai(&sample, build_phase(3, BuildStage::Planning));
     harness.run_ok();
-    assert_eq!(step_shown(&harness), Some(13));
+    assert_eq!(step_shown(&harness), Some(14));
 }
 
 // ---------------------------------------------------------------------------
@@ -236,7 +236,7 @@ fn section_10_17_leave_tutorial_pauses_while_it_asks() {
             })
             .collect()
     };
-    let mut harness = tutored(&sample, battle_phase(&battle), 8);
+    let mut harness = tutored(&sample, battle_phase(&battle), 9);
     assert!(pauses(&harness).is_empty());
     click(&mut harness, "Leave tutorial");
     assert!(shows(&harness, "Leave the tutorial?"));
@@ -245,7 +245,7 @@ fn section_10_17_leave_tutorial_pauses_while_it_asks() {
     // The step's ten seconds do not run under the question.
     pass_ms(&mut harness, 0);
     pass_ms(&mut harness, 20_000);
-    assert_eq!(step_shown(&harness), Some(8));
+    assert_eq!(step_shown(&harness), Some(9));
 
     click(&mut harness, "Keep playing");
     harness.run_ok();
@@ -339,13 +339,13 @@ static NO_CHANGE: [LpChange; 2] = [
 
 /// "When the panel goes away while one of its buttons has focus ... focus
 /// is not left on nothing: on the Build screen it goes to the field":
-/// after "Next" on step 14, and after "Skip step" on step 7, after which
+/// after "Next" on step 15, and after "Skip step" on step 8, after which
 /// the coach waits for the battle. A "Skip step" that leads to a step of
 /// the same screen leaves focus on the button.
 #[test]
 fn section_10_17_focus_goes_to_the_field_when_the_panel_goes() {
     let sample = SampleMatch::new();
-    for (step, button) in [(14, "Next"), (7, "Skip step")] {
+    for (step, button) in [(15, "Next"), (8, "Skip step")] {
         let mut harness = tutored(&sample, build_phase(3, BuildStage::Planning), step);
         assert_eq!(step_shown(&harness), Some(step));
         tab_to(&mut harness, button);
@@ -374,21 +374,21 @@ fn section_10_17_focus_goes_to_the_speed_control_and_to_continue() {
     let sample = SampleMatch::new();
     let battle = sim::state::create_battle(&sample.state, 7);
 
-    let mut harness = tutored(&sample, battle_phase(&battle), 8);
+    let mut harness = tutored(&sample, battle_phase(&battle), 9);
     assert_eq!(focused_label(&harness), None, "the Battle screen's start");
     tab_to(&mut harness, "Skip step");
     key(&mut harness, Key::Enter);
     harness.run_ok();
-    assert_eq!(step_shown(&harness), None, "step 9 waits for the result");
+    assert_eq!(step_shown(&harness), None, "step 10 waits for the result");
     assert_eq!(focused_label(&harness).as_deref(), Some("1x"));
 
     let ended = result_phase(&battle, &DRAW, &NO_CHANGE);
-    let mut harness = tutored(&sample, ended, 9);
-    assert_eq!(step_shown(&harness), Some(9));
+    let mut harness = tutored(&sample, ended, 10);
+    assert_eq!(step_shown(&harness), Some(10));
     tab_to(&mut harness, "Skip step");
     key(&mut harness, Key::Enter);
     harness.run_ok();
-    assert_eq!(step_shown(&harness), None, "step 10 waits for round 2");
+    assert_eq!(step_shown(&harness), None, "step 11 waits for round 2");
     assert_eq!(focused_label(&harness).as_deref(), Some("Continue"));
 }
 
@@ -396,7 +396,7 @@ fn section_10_17_focus_goes_to_the_speed_control_and_to_continue() {
 // The Battle and Round result screens.
 // ---------------------------------------------------------------------------
 
-/// Step 8 shows on the Battle screen, with no highlight, as its last
+/// Step 9 shows on the Battle screen, with no highlight, as its last
 /// stop; it ends after it has shown for 10 seconds. Its text names the
 /// speed control, which stands at the lower right.
 #[test]
@@ -405,12 +405,12 @@ fn section_10_17_step_8_shows_on_the_battle_for_ten_seconds() {
     let battle = sim::state::create_battle(&sample.state, 7);
     let phase = battle_phase(&battle);
     // Reached at Lock in, on the Build screen: it waits there.
-    let mut harness = tutored(&sample, build_phase(1, BuildStage::LockedIn), 8);
+    let mut harness = tutored(&sample, build_phase(1, BuildStage::LockedIn), 9);
     assert_eq!(step_shown(&harness), None);
     harness.state_mut().view = against_ai(&sample, phase);
     harness.run_ok();
     assert_eq!(top(&harness), Some(Screen::Battle));
-    assert_eq!(step_shown(&harness), Some(8));
+    assert_eq!(step_shown(&harness), Some(9));
     assert!(shows(
         &harness,
         "The battle runs by itself. The buttons at the lower right set its speed."
@@ -439,16 +439,16 @@ fn section_10_17_step_8_shows_on_the_battle_for_ten_seconds() {
 
     pass_ms(&mut harness, 0);
     pass_ms(&mut harness, 9_900);
-    assert_eq!(step_shown(&harness), Some(8), "9.9 seconds");
+    assert_eq!(step_shown(&harness), Some(9), "9.9 seconds");
     pass_ms(&mut harness, 200);
     harness.run_ok();
-    assert_eq!(step_shown(&harness), None, "step 9 waits for the result");
-    assert_eq!(harness.state().ui.coach.step(), 8);
+    assert_eq!(step_shown(&harness), None, "step 10 waits for the result");
+    assert_eq!(harness.state().ui.coach.step(), 9);
 }
 
-/// Step 8 ends with the battle, and step 9 shows on the Round result with
+/// Step 9 ends with the battle, and step 10 shows on the Round result with
 /// its highlight on the players' life point lines, as the last stop; it
-/// ends when the Round result closes, and step 10 shows in round 2.
+/// ends when the Round result closes, and step 11 shows in round 2.
 #[test]
 fn section_10_17_steps_8_to_10_follow_the_screens() {
     let sample = SampleMatch::new();
@@ -456,12 +456,12 @@ fn section_10_17_steps_8_to_10_follow_the_screens() {
     let fighting = battle_phase(&battle);
     let ended = result_phase(&battle, &DRAW, &NO_CHANGE);
 
-    let mut harness = tutored(&sample, fighting, 8);
-    assert_eq!(step_shown(&harness), Some(8));
+    let mut harness = tutored(&sample, fighting, 9);
+    assert_eq!(step_shown(&harness), Some(9));
     harness.state_mut().view = against_ai(&sample, ended);
     harness.run_ok();
     assert_eq!(top(&harness), Some(Screen::RoundResult));
-    assert_eq!(step_shown(&harness), Some(9), "the battle ended");
+    assert_eq!(step_shown(&harness), Some(10), "the battle ended");
     let marks = the_coach::marks(&harness.ctx);
     assert_eq!(marks.len(), 1, "{marks:?}");
     for name in ["Kestrel", "Halcyon"] {
@@ -482,32 +482,32 @@ fn section_10_17_steps_8_to_10_follow_the_screens() {
     harness.state_mut().view = against_ai(&sample, build_phase(2, BuildStage::Planning));
     harness.run_ok();
     assert_eq!(top(&harness), Some(Screen::Build));
-    assert_eq!(step_shown(&harness), Some(10), "the Round result closed");
+    assert_eq!(step_shown(&harness), Some(11), "the Round result closed");
 }
 
 /// Against the AI Lock in leads straight to the battle: the Build screen
-/// never shows a locked plan. Steps 7 and 13, which end at Lock in, then
+/// never shows a locked plan. Steps 8 and 14, which end at Lock in, then
 /// end with their build phase, as the Battle screen takes its place.
 #[test]
 fn section_10_17_lock_in_against_the_ai_ends_steps_7_and_13() {
     let sample = SampleMatch::new();
     let battle = sim::state::create_battle(&sample.state, 7);
 
-    let mut harness = tutored(&sample, build_phase(1, BuildStage::Planning), 7);
-    assert_eq!(step_shown(&harness), Some(7));
+    let mut harness = tutored(&sample, build_phase(1, BuildStage::Planning), 8);
+    assert_eq!(step_shown(&harness), Some(8));
     harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
     harness.run_ok();
     assert_eq!(top(&harness), Some(Screen::Battle));
-    assert_eq!(step_shown(&harness), Some(8), "step 7 ended with Lock in");
+    assert_eq!(step_shown(&harness), Some(9), "step 8 ended with Lock in");
     assert_eq!(requests(&harness), []);
 
-    let mut harness = tutored(&sample, build_phase(3, BuildStage::Planning), 13);
-    assert_eq!(step_shown(&harness), Some(13));
+    let mut harness = tutored(&sample, build_phase(3, BuildStage::Planning), 14);
+    assert_eq!(step_shown(&harness), Some(14));
     harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
     harness.run_ok();
     assert_eq!(top(&harness), Some(Screen::Battle));
-    assert_eq!(step_shown(&harness), None, "step 14 is the Build screen's");
-    assert_eq!(harness.state().ui.coach.step(), 13);
+    assert_eq!(step_shown(&harness), None, "step 15 is the Build screen's");
+    assert_eq!(harness.state().ui.coach.step(), 14);
 }
 
 /// Steps 4 and 5 each end with the build phase they showed in (P61.12):
@@ -553,15 +553,15 @@ fn section_10_17_steps_4_and_5_end_with_their_build_phase() {
     assert_eq!(step_shown(&harness), Some(4));
 }
 
-/// "The setting": `tutorial_seen` is set "when step 14 is reached",
-/// whatever screen shows. Step 13 ends with Lock in, so step 14 is reached
+/// "The setting": `tutorial_seen` is set "when step 15 is reached",
+/// whatever screen shows. Step 14 ends with Lock in, so step 15 is reached
 /// as the battle starts: `game` is told then, one time, and a match that
 /// ends in that battle says "Tutorial complete" with the setting set.
 #[test]
 fn section_10_17_step_14_reached_in_a_battle_sets_the_setting() {
     let sample = SampleMatch::new();
     let battle = sim::state::create_battle(&sample.state, 7);
-    let mut harness = tutored(&sample, build_phase(3, BuildStage::Planning), 13);
+    let mut harness = tutored(&sample, build_phase(3, BuildStage::Planning), 14);
     assert_eq!(requests(&harness), []);
     harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
     harness.run_ok();
@@ -576,17 +576,17 @@ fn section_10_17_step_14_reached_in_a_battle_sets_the_setting() {
     assert_eq!(requests(&harness), [AppRequest::TutorialSeen], "told once");
 }
 
-/// Step 10 ends when the Units guide is opened while it shows.
+/// Step 11 ends when the Units guide is opened while it shows.
 #[test]
 fn section_10_17_step_10_ends_when_the_guide_is_opened() {
     let sample = SampleMatch::new();
-    let mut harness = tutored(&sample, build_phase(2, BuildStage::Planning), 10);
-    assert_eq!(step_shown(&harness), Some(10));
+    let mut harness = tutored(&sample, build_phase(2, BuildStage::Planning), 11);
+    assert_eq!(step_shown(&harness), Some(11));
     ask(&mut harness, ScreenRequest::Open(Screen::Units));
     assert_eq!(top(&harness), Some(Screen::Units));
     ask(&mut harness, ScreenRequest::Close);
     assert_eq!(top(&harness), Some(Screen::Build));
-    assert_eq!(step_shown(&harness), Some(11));
+    assert_eq!(step_shown(&harness), Some(12));
 }
 
 /// Step 6 ends on a stat card of the Build screen's info box, not on one
@@ -860,10 +860,10 @@ fn three_chaff(sample: &SampleMatch) -> sim::RoundPlan {
 
 /// The whole tutorial through the router, each step ended by what its
 /// table row says, or by "Skip step" where the step's own ending is the
-/// Build screen's to test: fourteen steps, in order, none shown twice,
-/// `game` told one time, when step 14 is reached.
+/// Build screen's to test: fifteen steps, in order, none shown twice,
+/// `game` told one time, when step 15 is reached.
 #[test]
-fn section_10_17_the_fourteen_steps_in_order() {
+fn section_10_17_the_fifteen_steps_in_order() {
     let sample = SampleMatch::new();
     let battle = sim::state::create_battle(&sample.state, 7);
     let plan = three_chaff(&sample);
@@ -917,54 +917,58 @@ fn section_10_17_the_fourteen_steps_in_order() {
         note(&harness);
     }
     assert_eq!(step_shown(&harness), Some(7));
-    // 7: Lock in, which against the AI starts the battle.
+    // 7: Next.
+    click(&mut harness, "Next");
+    note(&harness);
+    assert_eq!(step_shown(&harness), Some(8));
+    // 8: Lock in, which against the AI starts the battle.
     harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
     harness.run_ok();
     note(&harness);
-    assert_eq!(step_shown(&harness), Some(8));
-    // 8: the battle ends.
+    assert_eq!(step_shown(&harness), Some(9));
+    // 9: the battle ends.
     harness.state_mut().view = against_ai(&sample, result_phase(&battle, &DRAW, &NO_CHANGE));
     harness.run_ok();
     note(&harness);
-    assert_eq!(step_shown(&harness), Some(9));
-    // 9: the Round result closes.
+    assert_eq!(step_shown(&harness), Some(10));
+    // 10: the Round result closes.
     harness.state_mut().view = against_ai(&sample, build_phase(2, BuildStage::Planning));
     harness.run_ok();
     note(&harness);
-    assert_eq!(step_shown(&harness), Some(10));
-    // 10: the Units guide is opened.
+    assert_eq!(step_shown(&harness), Some(11));
+    // 11: the Units guide is opened.
     ask(&mut harness, ScreenRequest::Open(Screen::Units));
     ask(&mut harness, ScreenRequest::Close);
     note(&harness);
-    assert_eq!(step_shown(&harness), Some(11));
-    // 11 and 12: the Build screen's own.
-    for _ in 11..=12 {
+    assert_eq!(step_shown(&harness), Some(12));
+    // 12 and 13: the Build screen's own.
+    for _ in 12..=13 {
         click(&mut harness, "Skip step");
         note(&harness);
     }
-    assert_eq!(step_shown(&harness), None, "step 13 is from round 3");
+    assert_eq!(step_shown(&harness), None, "step 14 is from round 3");
     assert_eq!(requests(&harness), []);
-    // 13: shows in round 3, and ends at Lock in.
+    // 14: shows in round 3, and ends at Lock in.
     harness.state_mut().view = against_ai(&sample, build_phase(3, BuildStage::Planning));
     harness.run_ok();
     note(&harness);
-    assert_eq!(step_shown(&harness), Some(13));
+    assert_eq!(step_shown(&harness), Some(14));
     harness.state_mut().view = against_ai(&sample, battle_phase(&battle));
     harness.run_ok();
     note(&harness);
     assert_eq!(requests(&harness), [AppRequest::TutorialSeen]);
-    // 14: Next.
+    // 15: Next.
     harness.state_mut().view = against_ai(&sample, build_phase(4, BuildStage::Planning));
     harness.run_ok();
     note(&harness);
-    assert_eq!(step_shown(&harness), Some(14));
+    assert_eq!(step_shown(&harness), Some(15));
     click(&mut harness, "Next");
     note(&harness);
     assert_eq!(step_shown(&harness), None);
     assert_eq!(requests(&harness), [AppRequest::TutorialSeen], "told once");
 
     let steps: Vec<usize> = seen.iter().flatten().copied().collect();
-    assert_eq!(steps, (1..=14).collect::<Vec<_>>());
+    assert_eq!(steps, (1..=15).collect::<Vec<_>>());
 }
 
 // ---------------------------------------------------------------------------
@@ -972,7 +976,7 @@ fn section_10_17_the_fourteen_steps_in_order() {
 // ---------------------------------------------------------------------------
 
 /// "On Game over the line "Tutorial complete" stands above the headline
-/// when step 14 was reached or passed, and Rematch is replaced by "Play
+/// when step 15 was reached or passed, and Rematch is replaced by "Play
 /// against the AI", which opens the lobby against the AI." Game over shows
 /// no coach.
 #[test]
@@ -1023,7 +1027,7 @@ fn section_10_8_game_over_of_the_tutorial() {
         assert_eq!(sent[0], Command::Leave);
         assert!(matches!(sent[1], Command::Remember(_)), "{sent:?}");
         assert_eq!(sent[2], Command::PlayAgainstAi { name });
-        // The button asks nothing of `game`; a coach that comes to step 14
+        // The button asks nothing of `game`; a coach that comes to step 15
         // here, with no frame before, tells `game` so now.
         let told = if complete {
             vec![AppRequest::TutorialSeen]
@@ -1039,7 +1043,7 @@ fn section_10_8_game_over_of_the_tutorial() {
 #[test]
 fn section_10_8_no_rematch_in_the_tutorial() {
     let sample = SampleMatch::new();
-    let mut harness = tutored(&sample, game_over_phase(), 14);
+    let mut harness = tutored(&sample, game_over_phase(), 15);
     harness.state_mut().fixture.actions = vec![Action::GameoverRematch];
     harness.step();
     harness.state_mut().fixture.actions.clear();
